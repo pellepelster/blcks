@@ -21,6 +21,7 @@ Multi-project Gradle build:
 
 - JUnit 5 (Jupiter) platform — `@Test`, lifecycle annotations, Testcontainers JUnit integration.
 - Assertions: [Kotest](https://kotest.io/docs/assertions/assertions.html) (`io.kotest:kotest-assertions-core`) only — no AssertJ, JUnit `Assertions`, or `kotlin.test`.
+- Name `@Test` methods with backtick-enclosed natural language describing the behavior (e.g. `` `addUser persists the user` ``), not camelCase. Lifecycle/helper methods keep normal identifiers. (Frontend vitest/Playwright tests use natural `it('…')` descriptions.)
 
 ## Build & environment
 

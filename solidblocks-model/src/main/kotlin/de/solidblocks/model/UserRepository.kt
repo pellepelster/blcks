@@ -1,9 +1,12 @@
 package de.solidblocks.model
 
-import de.solidblocks.model.jooq.Tables.USERS
-import de.solidblocks.model.jooq.tables.records.UsersRecord
+import de.solidblocks.model.ModelConstants.newId
+import de.solidblocks.model.db.tables.records.UsersRecord
+import de.solidblocks.model.db.tables.references.USERS
 import org.jooq.DSLContext
+import org.springframework.stereotype.Repository
 
+@Repository
 class UserRepository(
     private val dsl: DSLContext,
 ) {
@@ -17,6 +20,7 @@ class UserRepository(
     ): User =
         dsl
             .insertInto(USERS)
+            .set(USERS.ID, newId())
             .set(USERS.NAME, name)
             .set(USERS.KEYCLOAK_SUB, keycloakSub)
             .returning(USERS.ID, USERS.NAME, USERS.KEYCLOAK_SUB)
@@ -30,5 +34,5 @@ class UserRepository(
             .fetchOne()
             ?.toUser()
 
-    private fun UsersRecord.toUser() = User(id, name, keycloakSub)
+    private fun UsersRecord.toUser() = User(id!!, name!!, keycloakSub!!)
 }

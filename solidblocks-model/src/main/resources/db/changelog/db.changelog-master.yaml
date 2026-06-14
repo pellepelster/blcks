@@ -8,8 +8,7 @@ databaseChangeLog:
             columns:
               - column:
                   name: id
-                  type: BIGINT
-                  autoIncrement: true
+                  type: uuid
                   constraints:
                     primaryKey: true
                     nullable: false
@@ -18,16 +17,50 @@ databaseChangeLog:
                   type: VARCHAR(255)
                   constraints:
                     nullable: false
-  - changeSet:
-      id: 2-add-keycloak-sub
-      author: blcks
-      changes:
-        - addColumn:
-            tableName: users
-            columns:
               - column:
                   name: keycloak_sub
                   type: VARCHAR(255)
                   constraints:
                     nullable: false
                     unique: true
+        - createTable:
+            tableName: configuration_values
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: entity
+                  type: uuid
+                  constraints:
+                    nullable: true
+              - column:
+                  name: version
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: varchar(256)
+                  constraints:
+                    nullable: true
+              - column:
+                  name: timestamp
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: config_value
+                  type: clob
+                  constraints:
+                    nullable: true
+              - column:
+                  name: parent
+                  type: uuid
+                  constraints:
+                    nullable: true
+                    foreignKeyName: fk_configuration_values_parent
+                    references: configuration_values(id)

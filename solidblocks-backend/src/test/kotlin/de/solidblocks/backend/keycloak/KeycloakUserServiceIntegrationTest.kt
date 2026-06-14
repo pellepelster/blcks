@@ -60,7 +60,7 @@ class KeycloakUserServiceIntegrationTest {
     }
 
     @Test
-    fun createsEnabledUserWithoutPassword() {
+    fun `createUser creates an enabled user without a password`() {
         val sub = service.createUser("foo-bar", "foo@bar.com")
 
         sub.shouldNotBeBlank()
@@ -85,7 +85,7 @@ class KeycloakUserServiceIntegrationTest {
     }
 
     @Test
-    fun createsActiveUserWithPassword() {
+    fun `createActiveUser creates an enabled user with a password`() {
         val sub = service.createActiveUser("tenant1", "tenant1@blcks.local", "password1")
 
         sub.shouldNotBeBlank()
@@ -112,7 +112,7 @@ class KeycloakUserServiceIntegrationTest {
     }
 
     @Test
-    fun createActiveUserIsIdempotent() {
+    fun `createActiveUser returns the existing id when the user already exists`() {
         val first = service.createActiveUser("tenant1", "tenant1@blcks.local", "password1")
         val second = service.createActiveUser("tenant1", "tenant1@blcks.local", "password1")
 
@@ -120,7 +120,7 @@ class KeycloakUserServiceIntegrationTest {
     }
 
     @Test
-    fun throwsWhenUserAlreadyExists() {
+    fun `createUser throws when the user already exists`() {
         service.createUser("foo-bar", "foo@bar.com")
 
         shouldThrow<UserAlreadyExistsException> {

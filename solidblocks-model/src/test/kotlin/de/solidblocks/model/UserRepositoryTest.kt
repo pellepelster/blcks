@@ -1,7 +1,6 @@
 package de.solidblocks.model
 
-import de.solidblocks.model.jooq.Tables
-import io.kotest.matchers.longs.shouldBePositive
+import de.solidblocks.model.db.tables.references.USERS
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import liquibase.Contexts
@@ -32,7 +31,7 @@ class UserRepositoryTest {
 
     @BeforeEach
     fun setUp() {
-        dsl.deleteFrom(Tables.USERS).execute()
+        dsl.deleteFrom(USERS).execute()
         repository = UserRepository(dsl)
     }
 
@@ -45,7 +44,7 @@ class UserRepositoryTest {
     fun `addUser persists the user`() {
         val created = repository.addUser("alice", "sub-alice")
 
-        created.id.shouldBePositive()
+        created.id.version() shouldBe 7
         created.name shouldBe "alice"
         created.keycloakSub shouldBe "sub-alice"
         repository.hasUser("alice") shouldBe true
