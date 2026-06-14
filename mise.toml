@@ -1,0 +1,96 @@
+[tools]
+java = "temurin-21"
+node = "22.22.3"
+terraform = "1.9"
+
+[tasks."dev:generate"]
+description = "Run all code generation in order: model (Liquibase/jOOQ), backend OpenAPI spec, then frontend OpenAPI client"
+dir = "{{config_root}}"
+run = """
+./gradlew \
+  :blcks-model:jooqCodegen \
+  :blcks-backend:generateOpenApiDocs \
+  :blcks-frontend:openApiGenerate
+"""
+
+[tasks."dev:backend:run"]
+dir = "{{config_root}}"
+run = """
+# detects the updated classes and restarts the running app.
+./gradlew -t :blcks-backend:classes &
+watcher=$!
+trap 'kill $watcher 2>/dev/null' EXIT INT TERM
+./gradlew :blcks-backend:bootRun
+"""
+
+[tasks."dev:frontend:run"]
+dir = "{{config_root}}/blcks-frontend"
+run = "npm start"
+
+[tasks."keycloak:storybook"]
+dir = "{{config_root}}/blcks-keycloak"
+run = "npm run storybook"
+
+[tasks."e2e"]
+description = "Run the Playwright e2e suite (requires `env:local:start` + `dev run` to be up)"
+dir = "{{config_root}}"
+env = { E2E = "1" }
+run = "./gradlew :blcks-e2e:test"
+
+[tasks."keycloak:docker:build"]
+run = "./gradlew :blcks-keycloak:buildKeycloakImage"
+
+[tasks."dev:run"]
+depends = ["dev:backend:run", "dev:frontend:run"]
+
+[tasks."env:local:base:start"]
+run = """
+docker compose -f environments/local/docker-compose.base.yml up -d --wait
+"""
+
+[tasks."env:local:base:provision"]
+dir = "{{config_root}}/environments/local/base"
+run = """
+terraform init -input=false
+terraform apply -input=false -auto-approve
+"""
+
+[tasks."env:local:base:clean"]
+run = """
+docker compose -f environments/local/docker-compose.base.yml down --volumes --remove-orphans
+"""
+
+[tasks."env:local:core:start"]
+dir = "{{config_root}}"
+run = """
+docker compose -f environments/local/docker-compose.core.yml up -d --wait
+"""
+
+[tasks."env:local:core:provision"]
+dir = "{{config_root}}/environments/local/core"
+run = """
+terraform init -input=false
+terraform apply -input=false -auto-approve
+"""
+
+[tasks."env:local:core:clean"]
+run = """
+docker compose -f environments/local/docker-compose.core.yml down --volumes --remove-orphans
+"""
+
+[tasks."env:local:start"]
+description = "Start the full local environment: base, provision, then core (in order)"
+run = [
+  "mise run dev:generate",
+  "mise run keycloak:docker:build",
+  "mise run env:local:base:start",
+  "mise run env:local:base:provision",
+  "mise run env:local:core:start",
+  "mise run env:local:core:provision",
+]
+
+[tasks."env:local:clean"]
+run = [
+  "mise run env:local:base:clean",
+  "mise run env:local:core:clean",
+]

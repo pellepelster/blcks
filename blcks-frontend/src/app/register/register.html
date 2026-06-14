@@ -1,0 +1,35 @@
+<div class="container py-4">
+<form [formGroup]="form" (ngSubmit)="submit()" class="mb-3" novalidate>
+  <h2 class="h4 mb-3">Register</h2>
+
+  @if (success(); as result) {
+    <div class="alert alert-success" role="alert">
+      Registered {{ result.name }} ({{ result.email }}).
+    </div>
+  }
+
+  @if (generalErrors().length > 0) {
+    <div class="alert alert-danger" role="alert">
+      <ul class="mb-0">
+        @for (error of generalErrors(); track error.code) {
+          <li>{{ error.message }}</li>
+        }
+      </ul>
+    </div>
+  }
+
+  <div class="mb-3">
+    <app-input label="Name" field="name" formControlName="name" [errors]="errors()" />
+  </div>
+
+  <div class="mb-3">
+    <app-input label="Email" field="email" type="email" formControlName="email" [errors]="errors()" />
+  </div>
+
+  <button type="submit" class="btn btn-primary" [disabled]="submitting()">
+    {{ submitting() ? 'Submitting…' : 'Register' }}
+  </button>
+</form>
+
+<a routerLink="/" class="btn btn-link px-0">Back to home</a>
+</div>

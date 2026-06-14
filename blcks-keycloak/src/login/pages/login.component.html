@@ -1,0 +1,187 @@
+@let realm = kcContext.realm;
+@let usernameHidden = kcContext.usernameHidden;
+@let auth = kcContext.auth;
+@let messagesPerField = kcContext.messagesPerField;
+@let url = kcContext.url;
+@let login = kcContext.login;
+@let social = kcContext.social;
+
+<ng-template #headerNode>
+    {{ i18n.msgStr('loginAccountTitle') }}
+</ng-template>
+
+<ng-template #infoNode>
+    <span class="text-muted">
+        {{ i18n.msgStr('noAccount') }}
+        <a
+            tabindex="8"
+            [href]="url?.registrationUrl"
+        >
+            {{ i18n.msgStr('doRegister') }}
+        </a>
+    </span>
+</ng-template>
+
+<ng-template #socialProvidersNode>
+    @if (!!realm?.password && !!social?.providers?.length) {
+        <div class="mt-4">
+            <div class="d-flex align-items-center text-muted my-3">
+                <hr class="flex-grow-1 m-0" />
+                <span class="px-2 small">{{ i18n.msgStr('identity-provider-login-label') }}</span>
+                <hr class="flex-grow-1 m-0" />
+            </div>
+            <div class="d-grid gap-2">
+                @for (provider of social?.providers; track provider.alias) {
+                    <a
+                        class="btn btn-outline-secondary d-flex align-items-center justify-content-center gap-2"
+                        [id]="provider.alias"
+                        [href]="provider.loginUrl"
+                    >
+                        @if (provider.iconClasses) {
+                            <i
+                                aria-hidden="true"
+                                [class]="provider.iconClasses"
+                            ></i>
+                        }
+                        <span [innerHTML]="provider.displayName | kcSanitize: 'html'"></span>
+                    </a>
+                }
+            </div>
+        </div>
+    }
+</ng-template>
+
+@if (realm?.password) {
+    <form
+        id="kc-form-login"
+        method="post"
+        class="mt-3"
+        [action]="url?.loginAction"
+        (submit)="isLoginButtonDisabled.set(true)"
+    >
+        @if (!usernameHidden) {
+            <div class="mb-3">
+                <label
+                    for="username"
+                    class="form-label"
+                >
+                    @if (!realm?.loginWithEmailAllowed) {
+                        {{ i18n.msgStr('username') }}
+                    } @else if (!realm?.registrationEmailAsUsername) {
+                        {{ i18n.msgStr('usernameOrEmail') }}
+                    } @else {
+                        {{ i18n.msgStr('email') }}
+                    }
+                </label>
+                <input
+                    tabindex="2"
+                    id="username"
+                    name="username"
+                    type="text"
+                    class="form-control"
+                    [class.is-invalid]="messagesPerField?.existsError('username', 'password')"
+                    autofocus
+                    autocomplete="username"
+                    [value]="login?.username || ''"
+                    [attr.aria-invalid]="messagesPerField?.existsError('username', 'password')"
+                />
+                @if (messagesPerField?.existsError('username', 'password')) {
+                    <div
+                        id="input-error"
+                        class="invalid-feedback"
+                        aria-live="polite"
+                        [innerHTML]="messagesPerField.getFirstError('username', 'password') | kcSanitize: 'html'"
+                    ></div>
+                }
+            </div>
+        }
+
+        <div class="mb-3">
+            <label
+                for="password"
+                class="form-label"
+            >
+                {{ i18n.msgStr('password') }}
+            </label>
+            <div class="input-group">
+                <input
+                    tabindex="3"
+                    id="password"
+                    name="password"
+                    [type]="isPasswordRevealed() ? 'text' : 'password'"
+                    class="form-control"
+                    [class.is-invalid]="usernameHidden && messagesPerField?.existsError('username', 'password')"
+                    autocomplete="current-password"
+                    [attr.aria-invalid]="messagesPerField.existsError('username', 'password')"
+                />
+                <button
+                    class="btn btn-outline-secondary"
+                    type="button"
+                    [attr.aria-label]="i18n.msgStr(isPasswordRevealed() ? 'hidePassword' : 'showPassword')"
+                    (click)="togglePasswordVisibility()"
+                >
+                    {{ i18n.msgStr(isPasswordRevealed() ? 'hidePassword' : 'showPassword') }}
+                </button>
+            </div>
+            @if (usernameHidden && messagesPerField?.existsError('username', 'password')) {
+                <div
+                    id="input-error"
+                    class="invalid-feedback d-block"
+                    aria-live="polite"
+                    [innerHTML]="messagesPerField.getFirstError('username', 'password') | kcSanitize: 'html'"
+                ></div>
+            }
+        </div>
+
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            @if (realm?.rememberMe && !usernameHidden) {
+                <div class="form-check">
+                    <input
+                        tabindex="5"
+                        id="rememberMe"
+                        name="rememberMe"
+                        type="checkbox"
+                        class="form-check-input"
+                        [checked]="!!login?.rememberMe"
+                    />
+                    <label
+                        class="form-check-label"
+                        for="rememberMe"
+                    >
+                        {{ i18n.msgStr('rememberMe') }}
+                    </label>
+                </div>
+            } @else {
+                <span></span>
+            }
+
+            @if (realm?.resetPasswordAllowed) {
+                <a
+                    tabindex="6"
+                    [href]="url?.loginResetCredentialsUrl"
+                >
+                    {{ i18n.msgStr('doForgotPassword') }}
+                </a>
+            }
+        </div>
+
+        <input
+            type="hidden"
+            id="id-hidden-input"
+            name="credentialId"
+            [value]="auth?.selectedCredential"
+        />
+        <div class="d-grid">
+            <button
+                tabindex="7"
+                name="login"
+                id="kc-login"
+                type="submit"
+                class="btn btn-primary btn-lg"
+                [disabled]="isLoginButtonDisabled()"
+            >
+                {{ i18n.msgStr('doLogIn') }}
+            </button>
+        </div>
+    </form>
+}

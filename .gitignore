@@ -1,0 +1,29 @@
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Java
+*.class
+
+# Node / Angular
+node_modules/
+blcks-frontend/dist/
+blcks-frontend/.angular/
+
+# Generated OpenAPI client (regenerated from the backend spec at build time)
+blcks-frontend/src/app/api/
+
+# IDE
+.idea/
+*.iml
+
+# OS
+.DS_Store
+
+.storybook
+
+.terraform
+.terraform.lock.hcl
+terraform.tfstate
+terraform.tfstate.backup
