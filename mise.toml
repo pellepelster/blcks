@@ -8,37 +8,40 @@ description = "Run all code generation in order: model (Liquibase/jOOQ), backend
 dir = "{{config_root}}"
 run = """
 ./gradlew \
-  :blcks-model:jooqCodegen \
-  :blcks-backend:generateOpenApiDocs \
-  :blcks-frontend:openApiGenerate
+  :solidblocks-model:jooqCodegen \
+  :solidblocks-backend:generateOpenApiDocs \
+  :solidblocks-frontend:openApiGenerate
 """
 
 [tasks."dev:backend:run"]
 dir = "{{config_root}}"
+# Seed the local test user (tenant1 / password1) so login can be used without
+# going through the full registration flow.
+env = { BLCKS_TEST = "true" }
 run = """
 # detects the updated classes and restarts the running app.
-./gradlew -t :blcks-backend:classes &
+./gradlew -t :solidblocks-backend:classes &
 watcher=$!
 trap 'kill $watcher 2>/dev/null' EXIT INT TERM
-./gradlew :blcks-backend:bootRun
+./gradlew :solidblocks-backend:bootRun
 """
 
 [tasks."dev:frontend:run"]
-dir = "{{config_root}}/blcks-frontend"
+dir = "{{config_root}}/solidblocks-frontend"
 run = "npm start"
 
 [tasks."keycloak:storybook"]
-dir = "{{config_root}}/blcks-keycloak"
+dir = "{{config_root}}/solidblocks-keycloak"
 run = "npm run storybook"
 
 [tasks."e2e"]
 description = "Run the Playwright e2e suite (requires `env:local:start` + `dev run` to be up)"
 dir = "{{config_root}}"
 env = { E2E = "1" }
-run = "./gradlew :blcks-e2e:test"
+run = "./gradlew :solidblocks-e2e:test"
 
 [tasks."keycloak:docker:build"]
-run = "./gradlew :blcks-keycloak:buildKeycloakImage"
+run = "./gradlew :solidblocks-keycloak:buildKeycloakImage"
 
 [tasks."dev:run"]
 depends = ["dev:backend:run", "dev:frontend:run"]
@@ -93,4 +96,13 @@ run = [
 run = [
   "mise run env:local:base:clean",
   "mise run env:local:core:clean",
+]
+
+[tasks."format"]
+description = "Run all formatters: Spotless (Kotlin/Gradle) and Prettier (Angular/TS)"
+dir = "{{config_root}}"
+run = [
+  "./gradlew spotlessApply",
+  "npm --prefix solidblocks-frontend run format",
+  "npm --prefix solidblocks-keycloak run format",
 ]

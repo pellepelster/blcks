@@ -11,7 +11,7 @@ resource "postgresql_database" "keycloak" {
 
 # Application database for the blcks backend (jOOQ/Liquibase). Owned by the
 # bootstrap `postgres` superuser the provider connects as; the backend connects
-# with the same credentials (see blcks-backend/application.properties).
+# with the same credentials (see solidblocks-backend/application.properties).
 resource "postgresql_database" "blcks" {
   name  = "blcks"
   owner = "postgres"

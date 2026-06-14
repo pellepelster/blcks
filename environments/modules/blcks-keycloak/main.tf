@@ -2,6 +2,20 @@ resource "keycloak_realm" "blcks" {
   realm   = "blcks"
   enabled = true
 
+  # Visible brand. Rendered below the logo on the login theme and used as the
+  # realm name in email bodies. (The realm id stays `blcks` as an identifier.)
+  display_name      = "Solidblocks"
+  display_name_html = "Solidblocks"
+
+  # Solidblocks-branded HTML email theme, shipped as a provider JAR in the custom
+  # Keycloak image (blcks-email-theme.jar), mirroring the login theme activation.
+  email_theme = "blcks-keycloak"
+
+  # Surface the "Forgot password?" link on the login page. The blcks login theme
+  # gates the link on realm.resetPasswordAllowed and ships a styled
+  # login-reset-password page, so the whole flow is branded once this is on.
+  reset_password_allowed = true
+
   # Route all realm mail to the local Mailpit sink (docker-compose.core.yml).
   # `mailpit` resolves on the shared `blcks-local` network; Mailpit accepts
   # plain SMTP on 1025 with no auth/TLS.
@@ -9,7 +23,7 @@ resource "keycloak_realm" "blcks" {
     host              = "mailpit"
     port              = "1025"
     from              = "no-reply@blcks.local"
-    from_display_name = "blcks"
+    from_display_name = "Solidblocks"
     ssl               = false
     starttls          = false
   }

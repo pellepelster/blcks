@@ -1,0 +1,6 @@
+# ktlint (via Spotless) reads this. Scoped to Kotlin/Gradle files so it does not
+# affect the Angular projects' own .editorconfig.
+[*.{kt,kts}]
+indent_style = space
+indent_size = 4
+ktlint_code_style = ktlint_official

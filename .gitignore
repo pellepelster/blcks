@@ -8,11 +8,11 @@ build/
 
 # Node / Angular
 node_modules/
-blcks-frontend/dist/
-blcks-frontend/.angular/
+solidblocks-frontend/dist/
+solidblocks-frontend/.angular/
 
 # Generated OpenAPI client (regenerated from the backend spec at build time)
-blcks-frontend/src/app/api/
+solidblocks-frontend/src/app/api/
 
 # IDE
 .idea/

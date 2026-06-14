@@ -1,8 +1,13 @@
-// Root project for the blcks multi-project build.
+// Root project for the solidblocks multi-project build.
 // Backend (Spring Boot) and frontend (Angular) are configured in their own modules.
 
-tasks.register("build") {
-	group = "build"
-	description = "Builds both the backend and the frontend."
-	dependsOn(":blcks-backend:build", ":blcks-frontend:build")
+plugins {
+    id("de.solidblocks.spotless-conventions")
+}
+
+// Spotless applies the `base` plugin, which already registers `build`; extend it
+// to also build the backend and frontend.
+tasks.named("build") {
+    description = "Builds both the backend and the frontend."
+    dependsOn(":solidblocks-backend:build", ":solidblocks-frontend:build")
 }

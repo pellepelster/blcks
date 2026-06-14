@@ -1,0 +1,93 @@
+package de.solidblocks.e2e
+
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
+import java.net.URI
+import java.net.URLEncoder
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.nio.charset.StandardCharsets
+
+/**
+ * Minimal client for the Mailpit REST API (the local SMTP sink, web UI on :8025).
+ * Used by the e2e test to read the registration email Keycloak sends.
+ */
+class Mailpit(
+    private val baseUrl: String = "http://localhost:8025",
+) {
+    private val http = HttpClient.newHttpClient()
+    private val mapper = ObjectMapper()
+
+    /**
+     * Polls until the registration / execute-actions email for [recipient] is
+     * found, then returns its Keycloak action-token link.
+     */
+    fun awaitActionLink(
+        recipient: String,
+        timeoutMillis: Long = 30_000,
+    ): String = awaitLink(recipient, subject = null, "an action-token link", timeoutMillis)
+
+    /**
+     * Polls until the forgot-password email for [recipient] is found, then
+     * returns its Keycloak action-token link. Filtered by subject because the
+     * reset link uses the same `action-token` path as the registration email,
+     * so matching by URL alone could return the stale registration token.
+     */
+    fun awaitResetPasswordLink(
+        recipient: String,
+        timeoutMillis: Long = 30_000,
+    ): String = awaitLink(recipient, subject = "Reset your Solidblocks password", "a password-reset link", timeoutMillis)
+
+    private fun awaitLink(
+        recipient: String,
+        subject: String?,
+        what: String,
+        timeoutMillis: Long,
+    ): String {
+        val deadline = System.currentTimeMillis() + timeoutMillis
+        while (System.currentTimeMillis() < deadline) {
+            val messageId = findLatestMessageId(recipient, subject)
+            if (messageId != null) {
+                val body = messageBody(messageId)
+                val link = ACTION_LINK.find(body)?.value?.replace("&amp;", "&")
+                if (link != null) return link
+            }
+            Thread.sleep(1_000)
+        }
+        error("No email with $what for '$recipient' within ${timeoutMillis}ms")
+    }
+
+    private fun findLatestMessageId(
+        recipient: String,
+        subject: String?,
+    ): String? {
+        val rawQuery = "to:$recipient" + (subject?.let { " subject:\"$it\"" } ?: "")
+        val query = URLEncoder.encode(rawQuery, StandardCharsets.UTF_8)
+        val response = get("/api/v1/search?query=$query")
+        val messages = mapper.readTree(response).path("messages")
+        return messages
+            .firstOrNull()
+            ?.path("ID")
+            ?.asText()
+            ?.takeIf { it.isNotBlank() }
+    }
+
+    private fun messageBody(messageId: String): String {
+        val node: JsonNode = mapper.readTree(get("/api/v1/message/$messageId"))
+        return node.path("HTML").asText("") + "\n" + node.path("Text").asText("")
+    }
+
+    private fun get(path: String): String {
+        val request = HttpRequest.newBuilder(URI.create(baseUrl + path)).GET().build()
+        val response = http.send(request, HttpResponse.BodyHandlers.ofString())
+        check(response.statusCode() == 200) { "GET $path returned ${response.statusCode()}" }
+        return response.body()
+    }
+
+    private fun JsonNode.firstOrNull(): JsonNode? = if (isArray && size() > 0) get(0) else null
+
+    companion object {
+        private val ACTION_LINK = Regex("""https?://[^\s"'<>]*action-token[^\s"'<>]*""")
+    }
+}
