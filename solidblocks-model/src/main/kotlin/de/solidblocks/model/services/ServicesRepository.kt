@@ -8,6 +8,7 @@ import de.solidblocks.model.configuration.ConfigurationRepository
 import de.solidblocks.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.model.db.tables.references.SERVICES
 import de.solidblocks.model.db.tables.references.TENANTS
+import de.solidblocks.model.entities.EntityName
 import de.solidblocks.model.entities.ResourceGroupId
 import de.solidblocks.model.entities.ServiceId
 import de.solidblocks.model.entities.ServiceName
@@ -35,6 +36,8 @@ class ServicesRepository(
         type: String,
         permissions: ResourcePermissions,
     ): ServiceEntity {
+        EntityName.requireValid(name)
+
         val id = ServiceId(newId())
 
         dsl

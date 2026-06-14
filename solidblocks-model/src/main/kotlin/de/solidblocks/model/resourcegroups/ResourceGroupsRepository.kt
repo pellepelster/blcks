@@ -6,6 +6,7 @@ import de.solidblocks.model.ModelConstants.newId
 import de.solidblocks.model.ModelConstants.newResourceId
 import de.solidblocks.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.model.db.tables.references.TENANTS
+import de.solidblocks.model.entities.EntityName
 import de.solidblocks.model.entities.ResourceGroupId
 import de.solidblocks.model.entities.ResourceGroupName
 import de.solidblocks.model.entities.ResourceGroupResourceId
@@ -62,6 +63,8 @@ class ResourceGroupsRepository(
         name: String,
         permissions: ResourcePermissions,
     ): ResourceGroupEntity {
+        EntityName.requireValid(name)
+
         val id = ResourceGroupId(newId())
 
         dsl

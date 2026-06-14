@@ -96,6 +96,16 @@ data class ResourcePermission(
                     environment = if (parts[3] == WILDCARD_CHAR) null else parts[3],
                 )
 
+            // Resource groups and environments are children of a tenant and their names are only
+            // unique within that tenant. A wildcard tenant combined with a concrete child would
+            // therefore match that child name across every tenant, so it is rejected: a concrete
+            // child requires a concrete tenant.
+            if (tenant.wildcard && (!resourceGroup.wildcard || !environment.wildcard)) {
+                throw RuntimeException(
+                    "invalid permission '$permission': a wildcard tenant cannot be combined with a concrete resource group or environment",
+                )
+            }
+
             return ResourcePermission(tenant, resourceGroup, environment)
         }
     }

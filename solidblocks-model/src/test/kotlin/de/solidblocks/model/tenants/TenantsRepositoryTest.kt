@@ -12,6 +12,7 @@ import de.solidblocks.model.resourcegroups.ResourceGroupsRepository
 import de.solidblocks.model.resources.ResourcePermissions
 import de.solidblocks.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.model.resources.parsePermissions
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -55,6 +56,16 @@ class TenantsRepositoryTest
 
             repository.get(created.id, adminPermissions()).shouldNotBeNull()
             repository.get(TenantName(name), adminPermissions())?.id shouldBe created.id
+        }
+
+        @Test
+        fun `create rejects a name that could forge an srn permission`() {
+            shouldThrow<IllegalArgumentException> {
+                repository.create("*", adminPermissions())
+            }
+            shouldThrow<IllegalArgumentException> {
+                repository.create("acme:globex", adminPermissions())
+            }
         }
 
         @Test

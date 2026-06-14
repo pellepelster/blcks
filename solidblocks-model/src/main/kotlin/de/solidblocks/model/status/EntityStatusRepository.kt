@@ -18,12 +18,12 @@ class EntityStatusRepository(
 ) {
     fun updateStatus(
         id: EntityId,
-        status: String,
+        status: EntityStatus,
     ) {
         dsl
             .insertInto(ENTITY_STATUS)
             .columns(ENTITY_STATUS.ID, ENTITY_STATUS.ENTITY, ENTITY_STATUS.STATUS, ENTITY_STATUS.TIMESTAMP)
-            .values(newId(), id.uuid, status, modelNow())
+            .values(newId(), id.uuid, status.name, modelNow())
             .execute()
     }
 
@@ -32,11 +32,6 @@ class EntityStatusRepository(
     }
 
     fun latest(
-        id: UUID,
-        condition: Condition = DSL.noCondition(),
-    ) = list(id, condition).firstOrNull()
-
-    fun list(
         id: UUID,
         condition: Condition = DSL.noCondition(),
     ) = dsl
@@ -53,5 +48,5 @@ class EntityStatusRepository(
                 EntityStatus.valueOf(it.status!!),
                 it.timestamp!!.toInstant(ZoneOffset.UTC),
             )
-        }
+        }.firstOrNull()
 }

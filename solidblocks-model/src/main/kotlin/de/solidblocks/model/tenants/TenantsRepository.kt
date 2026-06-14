@@ -7,6 +7,7 @@ import de.solidblocks.model.ModelConstants.newResourceId
 import de.solidblocks.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.model.db.tables.references.TENANTS
+import de.solidblocks.model.entities.EntityName
 import de.solidblocks.model.entities.EnvironmentId
 import de.solidblocks.model.entities.EnvironmentName
 import de.solidblocks.model.entities.EnvironmentResourceId
@@ -35,6 +36,8 @@ class TenantsRepository(
         name: String,
         permissions: ResourcePermissions,
     ): TenantEntity {
+        EntityName.requireValid(name)
+
         val id = TenantId(newId())
 
         dsl
@@ -103,6 +106,8 @@ class TenantsRepository(
         name: TenantName,
         permissions: ResourcePermissions,
         showDeleted: Boolean,
+        // Tenant names are globally unique (idx_tenants_name), so singleOrNull never sees ambiguity
+        // and the parent-scoped singleByName used by the other named repositories does not apply.
     ) = list(permissions, TENANTS.NAME.eq(name.name), showDeleted = showDeleted).singleOrNull()
 
     override fun get(

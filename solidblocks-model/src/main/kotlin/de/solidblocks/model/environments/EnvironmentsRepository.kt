@@ -8,6 +8,7 @@ import de.solidblocks.model.SolidblocksBaseConfiguration
 import de.solidblocks.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.model.db.tables.references.TENANTS
 import de.solidblocks.model.deployments.DeploymentsRepository
+import de.solidblocks.model.entities.EntityName
 import de.solidblocks.model.entities.EnvironmentId
 import de.solidblocks.model.entities.EnvironmentName
 import de.solidblocks.model.entities.EnvironmentResourceId
@@ -92,6 +93,8 @@ class EnvironmentsRepository(
         publicDefault: Boolean,
         permissions: ResourcePermissions,
     ): EnvironmentEntity {
+        EntityName.requireValid(name)
+
         val id = EnvironmentId(newId())
 
         if (publicDefault) {

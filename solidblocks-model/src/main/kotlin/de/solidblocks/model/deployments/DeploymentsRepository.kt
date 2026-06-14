@@ -7,6 +7,7 @@ import de.solidblocks.model.ModelConstants.newResourceId
 import de.solidblocks.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.model.db.tables.references.ENTITY_STATUS
 import de.solidblocks.model.db.tables.references.ENVIRONMENTS
+import de.solidblocks.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.model.db.tables.references.SERVICES
 import de.solidblocks.model.db.tables.references.TENANTS
 import de.solidblocks.model.entities.DeploymentId
@@ -100,6 +101,8 @@ class DeploymentsRepository(
                 DEPLOYMENTS
                     .join(SERVICES)
                     .on(DEPLOYMENTS.SERVICE.eq(SERVICES.ID))
+                    .join(RESOURCE_GROUPS)
+                    .on(SERVICES.RESOURCE_GROUP.eq(RESOURCE_GROUPS.ID))
                     .join(ENVIRONMENTS)
                     .on(DEPLOYMENTS.ENVIRONMENT.eq(ENVIRONMENTS.ID))
                     .join(TENANTS)
@@ -115,6 +118,7 @@ class DeploymentsRepository(
                     createPermissionConditions(
                         permissions.permissions,
                         tenants = TENANTS,
+                        resourceGroups = RESOURCE_GROUPS,
                         environments = ENVIRONMENTS,
                     ),
                 ),
@@ -158,12 +162,12 @@ class DeploymentsRepository(
     override fun get(
         id: DeploymentId,
         permissions: ResourcePermissions,
-    ): DeploymentEntity? = list(permissions, DEPLOYMENTS.ID.eq(id.uuid), null).firstOrNull()
+    ): DeploymentEntity? = list(permissions, DEPLOYMENTS.ID.eq(id.uuid), null).singleOrNull()
 
     fun get(
         id: DeploymentResourceId,
         permissions: ResourcePermissions,
-    ): DeploymentEntity? = list(permissions, DEPLOYMENTS.RESOURCE_ID.eq(id.id), null).firstOrNull()
+    ): DeploymentEntity? = list(permissions, DEPLOYMENTS.RESOURCE_ID.eq(id.id), null).singleOrNull()
 
     fun list(
         service: ServiceId,

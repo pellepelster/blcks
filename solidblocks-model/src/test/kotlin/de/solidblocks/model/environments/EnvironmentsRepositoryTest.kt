@@ -176,6 +176,44 @@ class EnvironmentsRepositoryTest
             repository.list("srn:acme:*:*".parsePermissions()) shouldHaveSize 1
         }
 
+        @Test
+        fun `an environment scoped permission does not leak the same name from another tenant`() {
+            val acme = tenantsRepository.create("acme", adminPermissions())
+            val globex = tenantsRepository.create("globex", adminPermissions())
+            val acmeProd =
+                repository.create(
+                    tenant = acme.id,
+                    name = "prod",
+                    cidrBlock = "10.0.0.0/16",
+                    sshPrivateKey = "private",
+                    sshPublicKey = "public",
+                    publicDefault = false,
+                    permissions = adminPermissions(),
+                )
+            repository.create(
+                tenant = globex.id,
+                name = "prod",
+                cidrBlock = "10.0.0.0/16",
+                sshPrivateKey = "private",
+                sshPublicKey = "public",
+                publicDefault = false,
+                permissions = adminPermissions(),
+            )
+
+            repository.list("srn:acme:*:prod".parsePermissions()).map { it.id } shouldBe listOf(acmeProd.id)
+        }
+
+        @Test
+        fun `a wildcard permission combined with a narrower one still grants everything`() {
+            val acme = tenantsRepository.create("acme", adminPermissions())
+            val globex = tenantsRepository.create("globex", adminPermissions())
+            createEnvironment(acme.id, publicDefault = false)
+            createEnvironment(globex.id, publicDefault = false)
+
+            // The wildcard grant must not be swallowed when OR-combined with the tenant-scoped one.
+            repository.list(listOf("srn:acme:*:*", "srn:*:*:*").parsePermissions()) shouldHaveSize 2
+        }
+
         private fun createEnvironment(
             tenant: TenantId,
             publicDefault: Boolean,

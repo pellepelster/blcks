@@ -12,6 +12,7 @@ import de.solidblocks.model.entities.ServiceId
 import de.solidblocks.model.environments.EnvironmentsRepository
 import de.solidblocks.model.resourcegroups.ResourceGroupsRepository
 import de.solidblocks.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.model.resources.parsePermissions
 import de.solidblocks.model.services.ServicesRepository
 import de.solidblocks.model.status.EntityStatus
 import de.solidblocks.model.status.EntityStatusRepository
@@ -138,6 +139,59 @@ class DeploymentsRepositoryTest
         }
 
         @Test
+        fun `the active deployment is reachable by service, tenant and globally`() {
+            val tenant = tenantsRepository.create(randomName(), adminPermissions())
+            val resourceGroup = resourceGroupsRepository.create(tenant.id, randomName(), adminPermissions())
+            val service = servicesRepository.create(resourceGroup.id, randomName(), "docker", adminPermissions())
+            val environment =
+                environmentsRepository.create(
+                    tenant = tenant.id,
+                    name = randomName(),
+                    cidrBlock = "10.0.0.0/16",
+                    sshPrivateKey = "private",
+                    sshPublicKey = "public",
+                    publicDefault = false,
+                    permissions = adminPermissions(),
+                )
+
+            val first = repository.create(service.id, 0, environment.id, adminPermissions())
+            val second = repository.create(service.id, 1, environment.id, adminPermissions())
+
+            repository.activeDeployment(environment.id, service.id, adminPermissions())?.id shouldBe second.id
+            repository.activeDeployments(service.id, adminPermissions()).map { it.id } shouldBe listOf(second.id)
+            repository.activeDeployments(tenant.id, adminPermissions()).map { it.id } shouldBe listOf(second.id)
+            repository.activeDeployments().map { it.id } shouldBe listOf(second.id)
+            repository.previousDeployment(second.id)?.id shouldBe first.id
+        }
+
+        @Test
+        fun `a resource group scoped permission only exposes that group's deployments`() {
+            val tenant = tenantsRepository.create(randomName(), adminPermissions())
+            val groupA = resourceGroupsRepository.create(tenant.id, "rga", adminPermissions())
+            val groupB = resourceGroupsRepository.create(tenant.id, "rgb", adminPermissions())
+            val serviceA = servicesRepository.create(groupA.id, randomName(), "docker", adminPermissions())
+            val serviceB = servicesRepository.create(groupB.id, randomName(), "docker", adminPermissions())
+            val environment =
+                environmentsRepository.create(
+                    tenant = tenant.id,
+                    name = randomName(),
+                    cidrBlock = "10.0.0.0/16",
+                    sshPrivateKey = "private",
+                    sshPublicKey = "public",
+                    publicDefault = false,
+                    permissions = adminPermissions(),
+                )
+
+            val deploymentA = repository.create(serviceA.id, 0, environment.id, adminPermissions())
+            repository.create(serviceB.id, 0, environment.id, adminPermissions())
+
+            repository.list(adminPermissions()) shouldHaveSize 2
+            repository
+                .list("srn:${tenant.name.name}:rga:*".parsePermissions())
+                .map { it.id } shouldBe listOf(deploymentA.id)
+        }
+
+        @Test
         fun `entity status surfaces on the deployment and drives runningDeployments`() {
             val fixture = fixture()
             val deployment = repository.create(fixture.serviceId, 0, fixture.environmentId, adminPermissions())
@@ -145,7 +199,7 @@ class DeploymentsRepositoryTest
             repository.get(deployment.id, adminPermissions())?.status.shouldBeNull()
             repository.runningDeployments(fixture.serviceId, fixture.environmentId) shouldBe 0
 
-            statusRepository.updateStatus(deployment.id, EntityStatus.applyRunning.name)
+            statusRepository.updateStatus(deployment.id, EntityStatus.applyRunning)
 
             repository.get(deployment.id, adminPermissions())?.status shouldBe EntityStatus.applyRunning
             repository.runningDeployments(fixture.serviceId, fixture.environmentId) shouldBe 1

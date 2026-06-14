@@ -50,7 +50,11 @@ abstract class BaseRepository<T : Entity<ID>, ID : EntityId>(
             var conditions: Condition = DSL.noCondition()
 
             for (permission in permissions) {
-                var condition: Condition = DSL.noCondition()
+                // Start from trueCondition so a permission that constrains nothing in scope (e.g. a
+                // full wildcard) grants everything. A noCondition() start would be silently dropped
+                // by the surrounding .or(), under-granting a match-all permission combined with a
+                // narrower one.
+                var condition: Condition = DSL.trueCondition()
 
                 if (!permission.tenant.wildcard && permission.tenant.tenant != null) {
                     condition = condition.and(tenants.NAME.eq(permission.tenant.tenant))

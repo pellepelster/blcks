@@ -40,6 +40,20 @@ class StatusRepositoriesTest
         }
 
         @Test
+        fun `health list returns most recent first and honours the limit even when timestamps tie`() {
+            val id = EntityId(UUID.randomUUID())
+
+            // Written in the same tick; the UUIDv7 id tie-breaks by insertion order.
+            healthRepository.updateStatus(id, EntityHealthStatus.unknown)
+            healthRepository.updateStatus(id, EntityHealthStatus.unhealthy)
+            healthRepository.updateStatus(id, EntityHealthStatus.healthy)
+
+            healthRepository.list(id, 3).map { it.status } shouldBe
+                listOf(EntityHealthStatus.healthy, EntityHealthStatus.unhealthy, EntityHealthStatus.unknown)
+            healthRepository.list(id, 1).map { it.status } shouldBe listOf(EntityHealthStatus.healthy)
+        }
+
+        @Test
         fun `latestWithDefault falls back to unknown for an entity without health`() {
             val id = UUID.randomUUID()
 
@@ -55,8 +69,8 @@ class StatusRepositoriesTest
 
             statusRepository.latest(id.uuid).shouldBeNull()
 
-            statusRepository.updateStatus(id, EntityStatus.applyPending.name)
-            statusRepository.updateStatus(id, EntityStatus.ok.name)
+            statusRepository.updateStatus(id, EntityStatus.applyPending)
+            statusRepository.updateStatus(id, EntityStatus.ok)
 
             statusRepository.latest(id.uuid)?.status shouldBe EntityStatus.ok
         }
