@@ -1,0 +1,191 @@
+package de.solidblocks.model.environments
+
+import de.solidblocks.model.ModelTestConfiguration
+import de.solidblocks.model.db.tables.references.DEPLOYMENTS
+import de.solidblocks.model.db.tables.references.ENVIRONMENTS
+import de.solidblocks.model.db.tables.references.RESOURCE_GROUPS
+import de.solidblocks.model.db.tables.references.SERVICES
+import de.solidblocks.model.db.tables.references.TENANTS
+import de.solidblocks.model.entities.EnvironmentName
+import de.solidblocks.model.entities.TenantId
+import de.solidblocks.model.resources.ResourcePermissions
+import de.solidblocks.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.model.resources.parsePermissions
+import de.solidblocks.model.tenants.TenantsRepository
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import org.jooq.DSLContext
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import java.util.UUID
+
+private fun randomName() = "e-" + UUID.randomUUID().toString().replace("-", "")
+
+@SpringBootTest(classes = [ModelTestConfiguration::class])
+class EnvironmentsRepositoryTest
+    @Autowired
+    constructor(
+        private val repository: EnvironmentsRepository,
+        private val tenantsRepository: TenantsRepository,
+        private val dsl: DSLContext,
+    ) {
+        @BeforeEach
+        fun clean() {
+            dsl.deleteFrom(DEPLOYMENTS).execute()
+            dsl.deleteFrom(SERVICES).execute()
+            dsl.deleteFrom(ENVIRONMENTS).execute()
+            dsl.deleteFrom(RESOURCE_GROUPS).execute()
+            dsl.deleteFrom(TENANTS).execute()
+        }
+
+        @Test
+        fun `create stores an environment and round-trips the encrypted ssh private key`() {
+            val tenant = tenantsRepository.create(randomName(), adminPermissions())
+            val name = randomName()
+
+            val created =
+                repository.create(
+                    tenant = tenant.id,
+                    name = name,
+                    cidrBlock = "10.0.0.0/16",
+                    sshPrivateKey = "the-private-key",
+                    sshPublicKey = "the-public-key",
+                    publicDefault = false,
+                    permissions = adminPermissions(),
+                )
+
+            created.name shouldBe EnvironmentName(name)
+            created.tenant.id shouldBe tenant.id
+            created.sshPrivateKey shouldBe "the-private-key"
+            created.sshPublicKey shouldBe "the-public-key"
+
+            // The private key is encrypted at rest, not stored in plaintext.
+            dsl
+                .select(ENVIRONMENTS.SSH_PRIVATE_KEY)
+                .from(ENVIRONMENTS)
+                .where(ENVIRONMENTS.ID.eq(created.id.uuid))
+                .fetchSingle()
+                .value1() shouldNotBe "the-private-key"
+
+            repository.get(created.id, adminPermissions())?.sshPrivateKey shouldBe "the-private-key"
+            repository.get(tenant.id, name, adminPermissions())?.id shouldBe created.id
+        }
+
+        @Test
+        fun `creating a public default environment unsets the previous default for the tenant`() {
+            val tenant = tenantsRepository.create(randomName(), adminPermissions())
+
+            val first = createEnvironment(tenant.id, publicDefault = true)
+            repository.get(first.id, adminPermissions())?.publicDefault shouldBe true
+
+            val second = createEnvironment(tenant.id, publicDefault = true)
+
+            repository.get(first.id, adminPermissions())?.publicDefault shouldBe false
+            repository.get(second.id, adminPermissions())?.publicDefault shouldBe true
+            repository.hasPublic(adminPermissions()) shouldBe true
+        }
+
+        @Test
+        fun `markDeleted hides the environment from the default listing`() {
+            val tenant = tenantsRepository.create(randomName(), adminPermissions())
+            val environment = createEnvironment(tenant.id, publicDefault = false)
+
+            repository.markDeleted(environment.id, adminPermissions()) shouldBe true
+
+            repository.get(environment.id, adminPermissions()).shouldBeNull()
+            repository.getDeleted(environment.id, adminPermissions()).shouldNotBeNull()
+            repository.list(tenant.id, adminPermissions()) shouldHaveSize 0
+        }
+
+        @Test
+        fun `deleted but not cleaned environments are listed until marked cleaned`() {
+            val tenant = tenantsRepository.create(randomName(), adminPermissions())
+            val environment = createEnvironment(tenant.id, publicDefault = false)
+
+            repository.markDeleted(environment.id, adminPermissions())
+            repository.listDeletedNotCleaned(adminPermissions()).map { it.id } shouldBe listOf(environment.id)
+
+            repository.markCleaned(environment.id, adminPermissions()) shouldBe true
+            repository.listDeletedNotCleaned(adminPermissions()) shouldHaveSize 0
+        }
+
+        @Test
+        fun `get by resource id and hasPublic reflect persisted state`() {
+            val tenant = tenantsRepository.create(randomName(), adminPermissions())
+            repository.hasPublic(adminPermissions()) shouldBe false
+
+            val environment = createEnvironment(tenant.id, publicDefault = true)
+
+            repository.hasPublic(adminPermissions()) shouldBe true
+            repository.get(environment.resourceId, adminPermissions())?.id shouldBe environment.id
+        }
+
+        @Test
+        fun `get by name is ambiguous across tenants and must be scoped`() {
+            val tenantA = tenantsRepository.create(randomName(), adminPermissions())
+            val tenantB = tenantsRepository.create(randomName(), adminPermissions())
+            val sharedName = "shared-env"
+            val environmentA =
+                repository.create(
+                    tenant = tenantA.id,
+                    name = sharedName,
+                    cidrBlock = "10.0.0.0/16",
+                    sshPrivateKey = "private",
+                    sshPublicKey = "public",
+                    publicDefault = false,
+                    permissions = adminPermissions(),
+                )
+            repository.create(
+                tenant = tenantB.id,
+                name = sharedName,
+                cidrBlock = "10.0.0.0/16",
+                sshPrivateKey = "private",
+                sshPublicKey = "public",
+                publicDefault = false,
+                permissions = adminPermissions(),
+            )
+
+            shouldThrow<IllegalStateException> {
+                repository.get(EnvironmentName(sharedName), adminPermissions())
+            }
+            repository.get(tenantA.id, sharedName, adminPermissions())?.id shouldBe environmentA.id
+        }
+
+        @Test
+        fun `empty permissions grant no visibility`() {
+            val tenant = tenantsRepository.create(randomName(), adminPermissions())
+            val environment = createEnvironment(tenant.id, publicDefault = false)
+
+            repository.list(tenant.id, ResourcePermissions()) shouldHaveSize 0
+            repository.get(environment.id, ResourcePermissions()).shouldBeNull()
+        }
+
+        @Test
+        fun `tenant scoped permissions only expose that tenant's environments`() {
+            val acme = tenantsRepository.create("acme", adminPermissions())
+            val globex = tenantsRepository.create("globex", adminPermissions())
+            createEnvironment(acme.id, publicDefault = false)
+            createEnvironment(globex.id, publicDefault = false)
+
+            repository.list("srn:acme:*:*".parsePermissions()) shouldHaveSize 1
+        }
+
+        private fun createEnvironment(
+            tenant: TenantId,
+            publicDefault: Boolean,
+        ) = repository.create(
+            tenant = tenant,
+            name = randomName(),
+            cidrBlock = "10.0.0.0/16",
+            sshPrivateKey = "private",
+            sshPublicKey = "public",
+            publicDefault = publicDefault,
+            permissions = adminPermissions(),
+        )
+    }

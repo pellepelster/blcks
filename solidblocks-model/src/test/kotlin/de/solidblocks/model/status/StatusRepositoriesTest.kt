@@ -1,0 +1,63 @@
+package de.solidblocks.model.status
+
+import de.solidblocks.model.ModelTestConfiguration
+import de.solidblocks.model.db.tables.references.ENTITY_HEALTH
+import de.solidblocks.model.db.tables.references.ENTITY_STATUS
+import de.solidblocks.model.entities.EntityId
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.shouldBe
+import org.jooq.DSLContext
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import java.util.UUID
+
+@SpringBootTest(classes = [ModelTestConfiguration::class])
+class StatusRepositoriesTest
+    @Autowired
+    constructor(
+        private val healthRepository: EntityHealthRepository,
+        private val statusRepository: EntityStatusRepository,
+        private val dsl: DSLContext,
+    ) {
+        @BeforeEach
+        fun clean() {
+            dsl.deleteFrom(ENTITY_HEALTH).execute()
+            dsl.deleteFrom(ENTITY_STATUS).execute()
+        }
+
+        @Test
+        fun `latest health returns the most recently written status`() {
+            val id = EntityId(UUID.randomUUID())
+
+            healthRepository.latest(id).shouldBeNull()
+
+            healthRepository.updateStatus(id, EntityHealthStatus.unhealthy)
+            healthRepository.updateStatus(id, EntityHealthStatus.healthy)
+
+            healthRepository.latest(id)?.status shouldBe EntityHealthStatus.healthy
+        }
+
+        @Test
+        fun `latestWithDefault falls back to unknown for an entity without health`() {
+            val id = UUID.randomUUID()
+
+            healthRepository.latestWithDefault(id).let {
+                it.status shouldBe EntityHealthStatus.unknown
+                it.entity shouldBe id
+            }
+        }
+
+        @Test
+        fun `latest status returns the most recently written status`() {
+            val id = EntityId(UUID.randomUUID())
+
+            statusRepository.latest(id.uuid).shouldBeNull()
+
+            statusRepository.updateStatus(id, EntityStatus.applyPending.name)
+            statusRepository.updateStatus(id, EntityStatus.ok.name)
+
+            statusRepository.latest(id.uuid)?.status shouldBe EntityStatus.ok
+        }
+    }

@@ -64,3 +64,380 @@ databaseChangeLog:
                     nullable: true
                     foreignKeyName: fk_configuration_values_parent
                     references: configuration_values(id)
+  - changeSet:
+      id: 2-create-tenants-resource-groups-environments
+      author: blcks
+      changes:
+        - createTable:
+            tableName: tenants
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: varchar(12)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: varchar(256)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: true
+              - column:
+                  name: deleted
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: true
+        - createIndex:
+            columns:
+              - column:
+                  name: name
+            indexName: idx_tenants_name
+            tableName: tenants
+            unique: true
+        - createIndex:
+            columns:
+              - column:
+                  name: resource_id
+            indexName: idx_tenants_resource_id
+            tableName: tenants
+            unique: true
+
+        - createTable:
+            tableName: resource_groups
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: varchar(12)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: varchar(256)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: tenant
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_resource_groups_tenant
+                    references: tenants(id)
+              - column:
+                  name: created
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: true
+              - column:
+                  name: deleted
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: true
+        - createIndex:
+            columns:
+              - column:
+                  name: tenant
+              - column:
+                  name: name
+            indexName: idx_resource_groups_tenant_name
+            tableName: resource_groups
+            unique: true
+        - createIndex:
+            columns:
+              - column:
+                  name: resource_id
+            indexName: idx_resource_groups_resource_id
+            tableName: resource_groups
+            unique: true
+
+        - createTable:
+            tableName: environments
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: varchar(12)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: public_default
+                  type: boolean
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: varchar(256)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: tenant
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_environments_tenant
+                    references: tenants(id)
+              - column:
+                  name: cidr_block
+                  type: varchar(256)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: ssh_private_key
+                  type: clob
+                  constraints:
+                    nullable: false
+              - column:
+                  name: ssh_private_key_salt
+                  type: clob
+                  constraints:
+                    nullable: false
+              - column:
+                  name: ssh_public_key
+                  type: clob
+                  constraints:
+                    nullable: false
+              - column:
+                  name: deleted
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: true
+              - column:
+                  name: cleaned
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: true
+              - column:
+                  name: created
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: true
+        - createIndex:
+            columns:
+              - column:
+                  name: tenant
+              - column:
+                  name: name
+            indexName: idx_environments_tenant_name
+            tableName: environments
+            unique: true
+        - createIndex:
+            columns:
+              - column:
+                  name: resource_id
+            indexName: idx_environments_resource_id
+            tableName: environments
+            unique: true
+
+        - createTable:
+            tableName: entity_health
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: entity
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: varchar(256)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: timestamp
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: false
+  - changeSet:
+      id: 3-create-services-deployments
+      author: blcks
+      changes:
+        - createTable:
+            tableName: services
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: varchar(12)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: varchar(256)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: type
+                  type: varchar(256)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: resource_group
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_services_resource_group
+                    references: resource_groups(id)
+              - column:
+                  name: created
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: true
+              - column:
+                  name: deleted
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: true
+        - createIndex:
+            columns:
+              - column:
+                  name: resource_group
+              - column:
+                  name: name
+            indexName: idx_services_resource_group_name
+            tableName: services
+            unique: true
+        - createIndex:
+            columns:
+              - column:
+                  name: resource_id
+            indexName: idx_services_resource_id
+            tableName: services
+            unique: true
+
+        - createTable:
+            tableName: deployments
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: varchar(12)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: environment
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_deployments_environment
+                    references: environments(id)
+              - column:
+                  name: service
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_deployments_service
+                    references: services(id)
+              - column:
+                  name: service_version
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: superseded_by
+                  type: uuid
+                  constraints:
+                    nullable: true
+                    foreignKeyName: fk_deployments_superseded_by
+                    references: deployments(id)
+              - column:
+                  name: deleted
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: true
+              - column:
+                  name: cleaned
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: true
+              - column:
+                  name: created
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: false
+        - createIndex:
+            columns:
+              - column:
+                  name: resource_id
+            indexName: idx_deployments_resource_id
+            tableName: deployments
+            unique: true
+
+        - createTable:
+            tableName: entity_status
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: entity
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: varchar(256)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: timestamp
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: false

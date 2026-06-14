@@ -30,6 +30,7 @@ dependencies {
     implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310")
     implementation("com.github.f4b6a3:uuid-creator:6.1.1")
     implementation("org.liquibase:liquibase-core")
+    implementation("org.springframework.security:spring-security-crypto")
 
     jooqCodegen("org.jooq:jooq-meta-extensions-liquibase:3.20.3")
     jooqCodegen("com.h2database:h2:2.3.232")

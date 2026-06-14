@@ -1,0 +1,38 @@
+package de.solidblocks.model.entities
+
+open class EntityResourceId(
+    val id: String,
+) {
+    override fun toString() = id
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (javaClass != other?.javaClass) return false
+
+        other as EntityResourceId
+
+        return id == other.id
+    }
+
+    override fun hashCode(): Int = id.hashCode()
+}
+
+class TenantResourceId(
+    id: String,
+) : EntityResourceId(id)
+
+class ResourceGroupResourceId(
+    id: String,
+) : EntityResourceId(id)
+
+class EnvironmentResourceId(
+    id: String,
+) : EntityResourceId(id)
+
+class ServiceResourceId(
+    id: String,
+) : EntityResourceId(id)
+
+class DeploymentResourceId(
+    id: String,
+) : EntityResourceId(id)

@@ -1,0 +1,124 @@
+package de.solidblocks.model.services
+
+import de.solidblocks.model.ModelTestConfiguration
+import de.solidblocks.model.db.tables.references.DEPLOYMENTS
+import de.solidblocks.model.db.tables.references.ENVIRONMENTS
+import de.solidblocks.model.db.tables.references.RESOURCE_GROUPS
+import de.solidblocks.model.db.tables.references.SERVICES
+import de.solidblocks.model.db.tables.references.TENANTS
+import de.solidblocks.model.entities.ServiceName
+import de.solidblocks.model.resourcegroups.ResourceGroupsRepository
+import de.solidblocks.model.resources.ResourcePermissions
+import de.solidblocks.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.model.resources.parsePermissions
+import de.solidblocks.model.tenants.TenantsRepository
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import org.jooq.DSLContext
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import java.util.UUID
+
+private fun randomName() = "s-" + UUID.randomUUID().toString().replace("-", "")
+
+@SpringBootTest(classes = [ModelTestConfiguration::class])
+class ServicesRepositoryTest
+    @Autowired
+    constructor(
+        private val repository: ServicesRepository,
+        private val resourceGroupsRepository: ResourceGroupsRepository,
+        private val tenantsRepository: TenantsRepository,
+        private val dsl: DSLContext,
+    ) {
+        @BeforeEach
+        fun clean() {
+            dsl.deleteFrom(DEPLOYMENTS).execute()
+            dsl.deleteFrom(SERVICES).execute()
+            dsl.deleteFrom(ENVIRONMENTS).execute()
+            dsl.deleteFrom(RESOURCE_GROUPS).execute()
+            dsl.deleteFrom(TENANTS).execute()
+        }
+
+        @Test
+        fun `create persists a service attached to its resource group`() {
+            val tenant = tenantsRepository.create(randomName(), adminPermissions())
+            val resourceGroup = resourceGroupsRepository.create(tenant.id, randomName(), adminPermissions())
+            val name = randomName()
+
+            val created = repository.create(resourceGroup.id, name, "docker", adminPermissions())
+
+            created.name shouldBe ServiceName(name)
+            created.type shouldBe "docker"
+            created.resourceGroup.id shouldBe resourceGroup.id
+
+            repository.get(created.id, adminPermissions())?.name shouldBe ServiceName(name)
+            repository.get(ServiceName(name), adminPermissions())?.id shouldBe created.id
+        }
+
+        @Test
+        fun `list by resource group returns only that group's services`() {
+            val tenant = tenantsRepository.create(randomName(), adminPermissions())
+            val groupA = resourceGroupsRepository.create(tenant.id, randomName(), adminPermissions())
+            val groupB = resourceGroupsRepository.create(tenant.id, randomName(), adminPermissions())
+
+            repository.create(groupA.id, randomName(), "docker", adminPermissions())
+            repository.create(groupA.id, randomName(), "docker", adminPermissions())
+            repository.create(groupB.id, randomName(), "docker", adminPermissions())
+
+            repository.list(groupA.id, adminPermissions()) shouldHaveSize 2
+            repository.list(groupB.id, adminPermissions()) shouldHaveSize 1
+        }
+
+        @Test
+        fun `markDeleted hides the service`() {
+            val tenant = tenantsRepository.create(randomName(), adminPermissions())
+            val resourceGroup = resourceGroupsRepository.create(tenant.id, randomName(), adminPermissions())
+            val service = repository.create(resourceGroup.id, randomName(), "docker", adminPermissions())
+
+            repository.markDeleted(service.id, adminPermissions()) shouldBe true
+
+            repository.get(service.id, adminPermissions()).shouldBeNull()
+            repository.get(service.name, adminPermissions(), showDeleted = true).shouldNotBeNull()
+        }
+
+        @Test
+        fun `tenant scoped permissions only expose that tenant's services`() {
+            val acme = tenantsRepository.create("acme", adminPermissions())
+            val globex = tenantsRepository.create("globex", adminPermissions())
+            val acmeGroup = resourceGroupsRepository.create(acme.id, randomName(), adminPermissions())
+            val globexGroup = resourceGroupsRepository.create(globex.id, randomName(), adminPermissions())
+            repository.create(acmeGroup.id, randomName(), "docker", adminPermissions())
+            repository.create(globexGroup.id, randomName(), "docker", adminPermissions())
+
+            repository.list("srn:acme:*:*".parsePermissions()) shouldHaveSize 1
+        }
+
+        @Test
+        fun `empty permissions grant no visibility`() {
+            val tenant = tenantsRepository.create(randomName(), adminPermissions())
+            val resourceGroup = resourceGroupsRepository.create(tenant.id, randomName(), adminPermissions())
+            val service = repository.create(resourceGroup.id, randomName(), "docker", adminPermissions())
+
+            repository.list(ResourcePermissions()) shouldHaveSize 0
+            repository.get(service.id, ResourcePermissions()).shouldBeNull()
+        }
+
+        @Test
+        fun `get by name is ambiguous across resource groups and must be scoped`() {
+            val tenant = tenantsRepository.create(randomName(), adminPermissions())
+            val groupA = resourceGroupsRepository.create(tenant.id, randomName(), adminPermissions())
+            val groupB = resourceGroupsRepository.create(tenant.id, randomName(), adminPermissions())
+            val shared = ServiceName("shared-service")
+            repository.create(groupA.id, shared.name, "docker", adminPermissions())
+            repository.create(groupB.id, shared.name, "docker", adminPermissions())
+
+            shouldThrow<IllegalStateException> {
+                repository.get(shared, adminPermissions())
+            }
+        }
+    }

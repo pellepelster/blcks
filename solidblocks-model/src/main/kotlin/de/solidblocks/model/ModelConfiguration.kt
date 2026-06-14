@@ -3,6 +3,7 @@ package de.solidblocks.model
 import org.jooq.conf.RenderNameCase
 import org.jooq.impl.DefaultConfiguration
 import org.springframework.boot.autoconfigure.jooq.DefaultConfigurationCustomizer
+import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.ComponentScan
 import org.springframework.context.annotation.Configuration
@@ -15,6 +16,7 @@ import org.springframework.context.annotation.Configuration
  */
 @Configuration
 @ComponentScan(basePackageClasses = [ModelConfiguration::class])
+@EnableConfigurationProperties(SolidblocksBaseConfiguration::class)
 class ModelConfiguration {
     @Bean
     fun renderLowerCaseCustomizer() =
