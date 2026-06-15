@@ -1,0 +1,13 @@
+@switch (option().type) {
+  @case (optionType.list) {
+    <app-list-option [option]="listOption()" [array]="array()" />
+  }
+  @default {
+    <app-input
+      [label]="option().name"
+      [field]="option().name"
+      [type]="inputType()"
+      [formControl]="control()"
+    />
+  }
+}

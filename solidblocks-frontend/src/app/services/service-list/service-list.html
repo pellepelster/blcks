@@ -1,31 +1,46 @@
-<div class="d-flex align-items-center justify-content-between mb-3">
-  <h2 class="h4 mb-0">Services</h2>
-  <a routerLink="create" class="btn btn-primary">Create service</a>
-</div>
+<div class="page">
+  <div class="page-header d-flex align-items-start justify-content-between">
+    <div>
+      <h1 class="mb-1">Services</h1>
+      <div class="page-subtitle">
+        @if (!loading() && !error()) {
+          {{ services().length }} managed {{ services().length === 1 ? 'instance' : 'instances' }}
+        } @else {
+          managed service instances
+        }
+      </div>
+    </div>
+    <a routerLink="create" class="btn btn-primary">+ New service</a>
+  </div>
 
-@if (loading()) {
-  <p class="text-muted">Loading…</p>
-} @else if (error()) {
-  <div class="alert alert-danger" role="alert">Could not load services.</div>
-} @else if (services().length === 0) {
-  <p class="text-muted">No services yet. Create your first one.</p>
-} @else {
-  <table class="table table-hover align-middle">
-    <thead>
-      <tr>
-        <th scope="col">Name</th>
-        <th scope="col">Type</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (service of services(); track service.id) {
-        <tr>
-          <td>
-            <a [routerLink]="[service.id]">{{ service.name }}</a>
-          </td>
-          <td>{{ service.type }}</td>
-        </tr>
-      }
-    </tbody>
-  </table>
-}
+  @if (loading()) {
+    <p class="text-muted">Loading…</p>
+  } @else if (error()) {
+    <div class="alert alert-danger" role="alert">Could not load services.</div>
+  } @else if (services().length === 0) {
+    <p class="text-muted">No services yet. Create your first one.</p>
+  } @else {
+    <div class="card overflow-hidden">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th scope="col" class="label-mono">Name</th>
+            <th scope="col" class="label-mono">Type</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (service of services(); track service.id) {
+            <tr>
+              <td>
+                <a class="font-mono fw-semibold text-decoration-none" [routerLink]="[service.id]">
+                  {{ service.name }}
+                </a>
+              </td>
+              <td class="font-mono text-secondary">{{ service.type }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>

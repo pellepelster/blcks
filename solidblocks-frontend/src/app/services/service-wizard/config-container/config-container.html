@@ -1,0 +1,16 @@
+@if (container().options.length > 0) {
+  <fieldset class="mb-3">
+    <legend class="fs-6 text-muted">{{ container().name }}</legend>
+    <div class="d-flex gap-3" [class.flex-row]="horizontal()" [class.flex-column]="!horizontal()">
+      @for (option of container().options; track option.name) {
+        <div class="flex-fill">
+          <app-config-option [option]="option" [group]="group()" />
+        </div>
+      }
+    </div>
+  </fieldset>
+}
+
+@for (child of container().children; track child.name) {
+  <app-config-container [container]="child" [stepGroup]="stepGroup()" />
+}

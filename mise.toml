@@ -88,6 +88,7 @@ docker compose -f environments/local/docker-compose.core.yml down --volumes --re
 [tasks."env:local:start"]
 description = "Start the full local environment: base, provision, then core (in order)"
 run = [
+  "mise run env:local:clean",
   "mise run dev:generate",
   "mise run keycloak:docker:build",
   "mise run env:local:base:start",

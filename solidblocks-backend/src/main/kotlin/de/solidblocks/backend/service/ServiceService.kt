@@ -25,6 +25,19 @@ class ServiceService(
         return servicesRepository.create(resourceGroup.id, name, DEFAULT_SERVICE_TYPE, permissions)
     }
 
+    fun createFromWizard(
+        tenant: TenantId,
+        type: String,
+        name: String,
+        configuration: Map<String, Any>,
+        permissions: ResourcePermissions,
+    ): ServiceEntity {
+        val resourceGroup =
+            resourceGroupService.getDefault(tenant, permissions)
+                ?: throw IllegalStateException("tenant ${tenant.uuid} has no default resource group")
+        return servicesRepository.create(resourceGroup.id, name, type, permissions, configuration)
+    }
+
     fun list(
         tenant: TenantId,
         permissions: ResourcePermissions,

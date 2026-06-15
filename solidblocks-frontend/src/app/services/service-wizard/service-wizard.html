@@ -1,0 +1,102 @@
+<div class="page" style="max-width: 1180px">
+  @if (loading()) {
+    <p class="text-muted">Loading…</p>
+  } @else if (error()) {
+    <div class="alert alert-danger" role="alert">Could not load service configuration.</div>
+  } @else if (!selected()) {
+    <div class="page-header">
+      <h1 class="mb-1">Create service</h1>
+      <div class="page-subtitle">choose a service type</div>
+    </div>
+    <div class="list-group">
+      @for (config of configs(); track config.type) {
+        <button
+          type="button"
+          class="list-group-item list-group-item-action font-mono"
+          (click)="select(config)"
+        >
+          {{ config.type }}
+        </button>
+      }
+    </div>
+    <a routerLink="/services" class="btn btn-link mt-3 px-0">× Cancel</a>
+  } @else {
+    <div class="page-header d-flex align-items-start justify-content-between">
+      <div>
+        <h1 class="mb-1">{{ wizard()!.title }}</h1>
+        <div class="page-subtitle">{{ selected()!.type }}</div>
+      </div>
+      <a routerLink="/services" class="btn btn-link px-0">× Cancel</a>
+    </div>
+
+    <div class="wizard-grid">
+      <ol class="stepper">
+        @for (step of steps(); track step.name; let i = $index) {
+          <li
+            class="stepper-item"
+            [class.done]="i < stepIndex()"
+            [class.current]="i === stepIndex()"
+            [class.last]="i === steps().length - 1"
+          >
+            <button
+              type="button"
+              class="stepper-marker"
+              (click)="goTo(i)"
+              [attr.aria-current]="i === stepIndex()"
+            >
+              @if (i < stepIndex()) {
+                ✓
+              } @else {
+                {{ i + 1 }}
+              }
+            </button>
+            <button type="button" class="stepper-label" (click)="goTo(i)">{{ step.name }}</button>
+          </li>
+        }
+      </ol>
+
+      <div class="card">
+        <div class="card-body">
+          @if (generalErrors().length > 0) {
+            <div class="alert alert-danger" role="alert">
+              <ul class="mb-0">
+                @for (error of generalErrors(); track error.code) {
+                  <li>{{ error.message }}</li>
+                }
+              </ul>
+            </div>
+          }
+
+          @if (currentStep(); as step) {
+            <app-wizard-step [step]="step" [stepGroup]="stepGroup()" />
+          }
+        </div>
+
+        <div class="card-footer d-flex gap-2">
+          <button
+            type="button"
+            class="btn btn-outline-secondary"
+            [disabled]="isFirst()"
+            (click)="previous()"
+          >
+            ← Back
+          </button>
+          <div class="ms-auto">
+            @if (isLast()) {
+              <button
+                type="button"
+                class="btn btn-primary"
+                [disabled]="submitting()"
+                (click)="submit()"
+              >
+                {{ submitting() ? 'Creating…' : 'Create service' }}
+              </button>
+            } @else {
+              <button type="button" class="btn btn-primary" (click)="next()">Continue →</button>
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+</div>

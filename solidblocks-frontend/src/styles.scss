@@ -1,6 +1,19 @@
-/* You can add global styles to this file, and also import other style files */
+// Global stylesheet. The infra::provision "terminal" theme already imports
+// Bootstrap, so it must not be imported separately here. IBM Plex fonts are
+// self-hosted via @fontsource and wired in through angular.json's styles array.
+@import 'styles/infra-terminal';
 
-// Override Bootstrap variables before importing Bootstrap (defaults are !default).
-$primary: #ff00ff;
+// App-level layout helpers shared across screens.
+.page {
+  max-width: 1240px;
+  padding: 24px 28px;
+}
 
-@import 'bootstrap/scss/bootstrap';
+.page-header {
+  margin-bottom: 1.25rem;
+}
+
+.page-subtitle {
+  font-size: 0.8rem;
+  color: var(--bs-secondary-color);
+}

@@ -1,10 +1,12 @@
-.app-body {
+.app-shell {
   display: flex;
   align-items: stretch;
-  min-height: calc(100vh - 3.5rem);
+  height: 100vh;
+  overflow: hidden;
 }
 
 .app-main {
   flex: 1;
   min-width: 0;
+  overflow: auto;
 }

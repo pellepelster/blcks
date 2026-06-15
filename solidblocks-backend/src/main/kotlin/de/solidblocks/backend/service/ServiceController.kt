@@ -1,8 +1,17 @@
 package de.solidblocks.backend.service
 
 import de.solidblocks.backend.security.SolidblocksPrincipal
+import de.solidblocks.backend.service.model.ConfigurationOptionContainer
+import de.solidblocks.backend.service.model.ConfigurationOptionContainerType
+import de.solidblocks.backend.service.model.CreateServiceFromWizardRequest
 import de.solidblocks.backend.service.model.CreateServiceRequest
+import de.solidblocks.backend.service.model.NumberConfigurationOption
+import de.solidblocks.backend.service.model.ServiceConfiguration
+import de.solidblocks.backend.service.model.ServiceConfigurationCreateWizard
+import de.solidblocks.backend.service.model.ServiceConfigurationEditor
+import de.solidblocks.backend.service.model.ServiceConfigurationWizardStep
 import de.solidblocks.backend.service.model.ServiceResponse
+import de.solidblocks.backend.service.model.TextConfigurationOption
 import de.solidblocks.backend.service.model.UpdateServiceRequest
 import de.solidblocks.model.entities.ServiceId
 import de.solidblocks.model.resources.ResourcePermissions
@@ -34,6 +43,20 @@ class ServiceController(
             .create(principal.tenant, request.name, permissions(principal))
             .toResponse()
 
+    @PostMapping(value = ["/services/wizard"], consumes = [MediaType.APPLICATION_JSON_VALUE])
+    fun createFromWizard(
+        @AuthenticationPrincipal principal: SolidblocksPrincipal,
+        @RequestBody request: CreateServiceFromWizardRequest,
+    ): ServiceResponse =
+        serviceService
+            .createFromWizard(
+                principal.tenant,
+                request.type,
+                request.name,
+                request.configuration,
+                permissions(principal),
+            ).toResponse()
+
     @GetMapping(value = ["/services"])
     fun list(
         @AuthenticationPrincipal principal: SolidblocksPrincipal,
@@ -41,6 +64,44 @@ class ServiceController(
         serviceService
             .list(principal.tenant, permissions(principal))
             .map { it.toResponse() }
+
+    @GetMapping(value = ["/services/ui/configuration"])
+    fun createWizard(
+        @AuthenticationPrincipal principal: SolidblocksPrincipal,
+    ): List<ServiceConfiguration> =
+        listOf(
+            ServiceConfiguration(
+                "postgresql",
+                ServiceConfigurationCreateWizard(
+                    "foo-bar",
+                    listOf(
+                        ServiceConfigurationWizardStep(
+                            "page1",
+                            listOf(
+                                ConfigurationOptionContainer(
+                                    "basic",
+                                    ConfigurationOptionContainerType.vertical,
+                                    listOf(TextConfigurationOption("name")),
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
+                ServiceConfigurationEditor(
+                    "foo-bar",
+                    listOf(
+                        ConfigurationOptionContainer(
+                            "basic",
+                            ConfigurationOptionContainerType.vertical,
+                            listOf(
+                                TextConfigurationOption("name"),
+                                NumberConfigurationOption("name"),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        )
 
     @GetMapping(value = ["/services/{id}"])
     fun get(

@@ -17,6 +17,7 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import org.jooq.DSLContext
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -120,5 +121,23 @@ class ServicesRepositoryTest
             shouldThrow<IllegalStateException> {
                 repository.get(shared, adminPermissions())
             }
+        }
+
+        @Test
+        fun `create persists the wizard configuration as a json value`() {
+            val tenant = tenantsRepository.create(randomName(), adminPermissions())
+            val resourceGroup = resourceGroupsRepository.create(tenant.id, randomName(), adminPermissions())
+            val configuration = mapOf("page1" to mapOf("basic" to mapOf("name" to mapOf("value" to "db"))))
+
+            val created =
+                repository.create(resourceGroup.id, randomName(), "postgresql", adminPermissions(), configuration)
+
+            val stored =
+                repository.configurationRepository.latestValue(
+                    ServicesRepository.WIZARD_CONFIGURATION,
+                    created.id,
+                )
+            stored.shouldNotBeNull()
+            stored shouldContain "\"value\":\"db\""
         }
     }

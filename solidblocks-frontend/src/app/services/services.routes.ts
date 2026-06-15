@@ -2,7 +2,7 @@ import { Routes } from '@angular/router';
 
 import { Services } from './services';
 import { ServiceList } from './service-list/service-list';
-import { ServiceCreate } from './service-create/service-create';
+import { ServiceWizard } from './service-wizard/service-wizard';
 import { ServiceEdit } from './service-edit/service-edit';
 
 export const servicesRoutes: Routes = [
@@ -11,7 +11,7 @@ export const servicesRoutes: Routes = [
     component: Services,
     children: [
       { path: '', component: ServiceList },
-      { path: 'create', component: ServiceCreate },
+      { path: 'create', component: ServiceWizard },
       { path: ':id', component: ServiceEdit },
     ],
   },

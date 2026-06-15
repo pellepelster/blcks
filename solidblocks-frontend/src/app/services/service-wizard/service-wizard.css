@@ -1,0 +1,76 @@
+.wizard-grid {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
+.stepper {
+  list-style: none;
+  margin: 0;
+  padding: 0.5rem 0 0;
+  position: sticky;
+  top: 24px;
+}
+
+.stepper-item {
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  align-items: center;
+  gap: 0.6rem;
+  padding-bottom: 1.1rem;
+  position: relative;
+}
+
+.stepper-item:not(.last)::after {
+  content: '';
+  position: absolute;
+  left: 14px;
+  top: 30px;
+  bottom: 0;
+  width: 2px;
+  background: var(--bs-secondary-bg);
+}
+
+.stepper-marker {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  border: 1px solid var(--bs-border-color);
+  background: transparent;
+  color: var(--bs-secondary-color);
+  font-family: var(--bs-font-monospace);
+  font-weight: 700;
+  font-size: 0.8rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stepper-item.done .stepper-marker {
+  background: #30c070;
+  border-color: transparent;
+  color: #08140d;
+}
+
+.stepper-item.current .stepper-marker {
+  background: var(--bs-emphasis-color);
+  border-color: transparent;
+  color: var(--bs-body-bg);
+  box-shadow: 0 0 0 4px rgba(48, 192, 112, 0.13);
+}
+
+.stepper-label {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  font-size: 0.85rem;
+  color: var(--bs-secondary-color);
+}
+
+.stepper-item.current .stepper-label,
+.stepper-item.done .stepper-label {
+  color: var(--bs-emphasis-color);
+  font-weight: 600;
+}

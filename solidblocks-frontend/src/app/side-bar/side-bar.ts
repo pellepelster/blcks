@@ -1,31 +1,40 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
+import { WhoamiControllerService } from '../api';
 import { Auth } from '../auth/auth';
-
-const COLLAPSED_KEY = 'blcks.sidebar.collapsed';
+import { Theme } from '../theme/theme';
 
 /**
- * App-level navigation rail. Collapses to icons-only or expands to icon + label;
- * the choice is remembered across reloads. Navigation targets that hit the
- * authenticated API (Services) are only shown to signed-in users.
+ * App navigation rail (infra::provision terminal theme). Holds the brand mark,
+ * sectioned nav, and a footer with the theme toggle and the user chip — the
+ * latter owns login/logout (there is no top bar). Server-validated identity
+ * comes from whoami; the bearer token is attached by the auth interceptor.
  */
 @Component({
   selector: 'app-side-bar',
   imports: [RouterLink, RouterLinkActive],
   templateUrl: './side-bar.html',
   styleUrl: './side-bar.css',
-  host: { '[class.collapsed]': 'collapsed()' },
 })
 export class SideBar {
   protected readonly auth = inject(Auth);
-  protected readonly collapsed = signal(localStorage.getItem(COLLAPSED_KEY) === 'true');
+  protected readonly theme = inject(Theme);
+  private readonly whoamiService = inject(WhoamiControllerService);
 
-  protected toggle(): void {
-    this.collapsed.update((collapsed) => {
-      const next = !collapsed;
-      localStorage.setItem(COLLAPSED_KEY, String(next));
-      return next;
-    });
+  protected readonly whoami = toSignal(this.whoamiService.whoami());
+
+  protected readonly signedIn = computed(() => this.whoami()?.authenticated ?? false);
+  protected readonly username = computed(() => this.whoami()?.username);
+  protected readonly tenant = computed(() => this.whoami()?.tenant);
+  protected readonly initials = computed(() => (this.username() ?? '?').slice(0, 2).toUpperCase());
+
+  protected login(): void {
+    this.auth.login();
+  }
+
+  protected logout(): void {
+    this.auth.logout();
   }
 }

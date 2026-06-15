@@ -1,0 +1,321 @@
+// ============================================================================
+//  infra::provision — terminal / technical Bootstrap theme
+//  Palette derived from the rack-LED icon (green / yellow / amber on black)
+//  Target: Bootstrap 5.3+
+//
+//  Fonts (load however you prefer — CDN shown, or self-host with @font-face):
+//  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
+// ============================================================================
+
+// ─── 1. Brand palette ───────────────────────────────────────────────────────
+$term-green: #30c070; // running / primary / success
+$term-yellow: #f0d030; // degraded / warning
+$term-amber: #e09050; // provisioning / info
+$term-red: #e0604f; // failed / danger (derived to match the warm palette)
+$term-gray: #7c857f; // stopped / neutral state
+
+// Neutrals — light "paper" surface (default mode)
+$paper-bg: #eee9dd;
+$paper-surface: #faf8f2; // cards / panels
+$paper-raised: #f1ece0; // inputs / table head / secondary fills
+$paper-line: #ddd5c3;
+$paper-ink: #1a1710;
+$paper-muted: #736b58;
+
+// Neutrals — dark "terminal" surface
+$term-bg: #0b0d0c;
+$term-surface: #121514;
+$term-raised: #191d1b;
+$term-line: #222826;
+$term-ink: #e3e8e4;
+$term-muted: #8a938d;
+
+// ─── 2. Bootstrap theme-color overrides ─────────────────────────────────────
+$primary: $term-green;
+$secondary: $term-gray;
+$success: $term-green;
+$info: $term-amber;
+$warning: $term-yellow;
+$danger: $term-red;
+$light: $paper-raised;
+$dark: $paper-ink;
+
+$min-contrast-ratio: 2.4; // let solid green/amber/yellow buttons keep dark text
+
+// ─── 3. Typography ──────────────────────────────────────────────────────────
+$font-family-sans-serif:
+  'IBM Plex Sans',
+  system-ui,
+  -apple-system,
+  sans-serif;
+$font-family-monospace: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', monospace;
+
+$font-size-base: 0.9375rem; // 15px
+$body-font-weight: 400;
+$headings-font-weight: 600;
+$h1-font-size: 1.5rem;
+$h2-font-size: 1.125rem;
+$code-font-size: 0.85em;
+
+// ─── 4. Surfaces, borders, radii, motion ────────────────────────────────────
+$body-bg: $paper-bg;
+$body-color: $paper-ink;
+$secondary-color: $paper-muted;
+$secondary-bg: $paper-raised;
+$tertiary-bg: $paper-raised;
+$border-color: $paper-line;
+
+$border-width: 1px;
+$border-radius: 0.375rem;
+$border-radius-sm: 0.25rem;
+$border-radius-lg: 0.55rem;
+$border-radius-xl: 0.625rem;
+
+$enable-shadows: false; // flat, technical — depth comes from hard 1px borders
+$enable-gradients: false;
+
+// ─── 5. Component variable overrides ────────────────────────────────────────
+// Buttons
+$btn-font-weight: 600;
+$btn-font-size: 0.8125rem;
+$btn-border-radius: 0.375rem;
+$btn-border-radius-sm: 0.25rem;
+$btn-focus-width: 0.2rem;
+
+// Cards / panels
+$card-bg: $paper-surface;
+$card-border-color: $paper-line;
+$card-border-radius: 0.55rem;
+$card-cap-bg: $paper-raised;
+$card-spacer-y: 0.85rem;
+$card-spacer-x: 1rem;
+
+// Forms
+$input-bg: $paper-raised;
+$input-border-color: $paper-line;
+$input-border-radius: 0.375rem;
+$input-focus-border-color: $term-green;
+$focus-ring-color: rgba($term-green, 0.22);
+$component-active-bg: $primary;
+$form-label-font-size: 0.6875rem;
+$form-label-font-weight: 500;
+
+// Tables
+$table-color: $paper-ink;
+$table-border-color: $paper-line;
+$table-hover-bg: rgba($term-green, 0.06);
+$table-cell-padding-y: 0.8rem;
+$table-th-font-weight: 600;
+
+// Nav (underline tabs match the detail screen)
+$nav-underline-border-width: 2px;
+$nav-underline-link-active-color: $paper-ink;
+$nav-link-font-size: 0.875rem;
+
+// Badges
+$badge-font-weight: 600;
+$badge-font-size: 0.65em;
+$badge-border-radius: 0.25rem;
+
+// ─── 6. Bootstrap ───────────────────────────────────────────────────────────
+@import 'bootstrap/scss/bootstrap';
+
+// ─── 7. Dark "terminal" mode (Bootstrap 5.3 color modes) ────────────────────
+// Activate with <html data-bs-theme="dark">
+@include color-mode(dark) {
+  --bs-body-bg: #{$term-bg};
+  --bs-body-bg-rgb: 11, 13, 12;
+  --bs-body-color: #{$term-ink};
+  --bs-body-color-rgb: 227, 232, 228;
+  --bs-emphasis-color: #{$term-ink};
+  --bs-secondary-color: #{$term-muted};
+  --bs-secondary-bg: #{$term-raised};
+  --bs-tertiary-bg: #{$term-raised};
+  --bs-border-color: #{$term-line};
+  --bs-heading-color: #{$term-ink};
+
+  .card {
+    --bs-card-bg: #{$term-surface};
+    --bs-card-border-color: #{$term-line};
+    --bs-card-cap-bg: #{$term-raised};
+  }
+  .form-control,
+  .form-select {
+    background-color: #{$term-raised};
+    border-color: #{$term-line};
+    color: #{$term-ink};
+  }
+  .table {
+    --bs-table-color: #{$term-ink};
+    --bs-table-bg: transparent;
+    --bs-table-border-color: #{$term-line};
+    --bs-table-hover-bg: rgba($term-green, 0.07);
+  }
+  .border {
+    border-color: #{$term-line} !important;
+  }
+}
+
+// ─── 8. Custom components — the terminal character ──────────────────────────
+// Mono everywhere data lives: identifiers, metrics, regions, endpoints.
+.font-mono {
+  font-family: $font-family-monospace !important;
+}
+
+// Tiny uppercase field/section label (mono, tracked-out)
+.label-mono {
+  font-family: $font-family-monospace;
+  font-size: 0.625rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--bs-secondary-color);
+}
+
+// Brand dot — the rack-LED square logo
+.brand-dot {
+  display: inline-block;
+  width: 0.95rem;
+  height: 0.95rem;
+  background: $term-green;
+  border-radius: 0.2rem;
+  box-shadow: 0 0 8px rgba($term-green, 0.55);
+}
+
+// Status pill with LED square (replaces rounded Bootstrap badges for state)
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: $font-family-monospace;
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  padding: 0.18rem 0.55rem 0.18rem 0.45rem;
+  border: 1px solid transparent;
+  border-radius: 0.25rem;
+
+  &::before {
+    content: '';
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 1px;
+    background: currentColor;
+    box-shadow: 0 0 5px currentColor;
+  }
+}
+
+$status-colors: (
+  'running': $term-green,
+  'provisioning': $term-amber,
+  'degraded': $term-yellow,
+  'failed': $term-red,
+);
+@each $name, $c in $status-colors {
+  .status-#{$name} {
+    color: $c;
+    background: rgba($c, 0.13);
+    border-color: rgba($c, 0.34);
+  }
+}
+// Stopped / idle — no glow
+.status-stopped {
+  color: $term-gray;
+  background: rgba($term-gray, 0.13);
+  border-color: rgba($term-gray, 0.34);
+  &::before {
+    box-shadow: none;
+  }
+}
+
+// Terminal / log panel — always dark, regardless of theme
+.terminal {
+  background: #0a0c0b;
+  color: #cdd6d0;
+  font-family: $font-family-monospace;
+  font-size: 0.78rem;
+  line-height: 1.9;
+  border: 1px solid var(--bs-border-color);
+  border-radius: $border-radius-lg;
+  overflow: hidden;
+
+  &__bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 0.9rem;
+    border-bottom: 1px solid #1c2320;
+    color: #7d8881;
+    font-size: 0.72rem;
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 1px;
+    }
+    .dot--g {
+      background: $term-green;
+    }
+    .dot--y {
+      background: $term-yellow;
+    }
+    .dot--a {
+      background: $term-amber;
+    }
+  }
+  &__body {
+    padding: 0.9rem;
+  }
+
+  .log-time {
+    color: #5c655f;
+  }
+  .log-info {
+    color: $term-green;
+  }
+  .log-warn {
+    color: $term-yellow;
+  }
+  .log-error {
+    color: $term-red;
+  }
+  .cursor {
+    display: inline-block;
+    width: 8px;
+    height: 0.85em;
+    background: $term-green;
+    vertical-align: -2px;
+    animation: term-blink 1s steps(1) infinite;
+  }
+}
+@keyframes term-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+// Primary buttons: keep dark ink on the bright green
+.btn-primary,
+.btn-success {
+  --bs-btn-color: #08140d;
+  --bs-btn-hover-color: #08140d;
+  --bs-btn-active-color: #08140d;
+}
+
+// Headings: tighten tracking for the technical feel
+h1,
+h2,
+h3,
+.h1,
+.h2,
+.h3 {
+  letter-spacing: -0.01em;
+}

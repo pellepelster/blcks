@@ -1,32 +1,68 @@
-<aside class="sidebar bg-body-tertiary border-end">
-  <button
-    type="button"
-    class="btn btn-link sidebar-toggle d-flex align-items-center gap-2"
-    [attr.aria-expanded]="!collapsed()"
-    [attr.aria-label]="collapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
-    (click)="toggle()"
-  >
-    <svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-      <path
-        d="M2 2.5A.5.5 0 0 1 2.5 2h11a.5.5 0 0 1 0 1h-11a.5.5 0 0 1-.5-.5Zm0 5A.5.5 0 0 1 2.5 7h11a.5.5 0 0 1 0 1h-11a.5.5 0 0 1-.5-.5Zm0 5a.5.5 0 0 1 .5-.5h11a.5.5 0 0 1 0 1h-11a.5.5 0 0 1-.5-.5Z"
-      />
-    </svg>
-  </button>
+<aside class="sidebar">
+  <div class="brand">
+    <span class="brand-dot"></span>
+    <span class="brand-name">blcks<span class="brand-sep">::</span>console</span>
+  </div>
 
-  <nav class="nav flex-column">
+  <nav class="nav-section">
+    <div class="label-mono nav-section-label">Manage</div>
+    <a
+      class="nav-item"
+      routerLink="/"
+      routerLinkActive="active"
+      [routerLinkActiveOptions]="{ exact: true }"
+    >
+      <span class="nav-square"></span>
+      <span class="nav-text">Overview</span>
+    </a>
     @if (auth.authenticated()) {
-      <a
-        class="nav-link sidebar-link d-flex align-items-center gap-2"
-        routerLink="/services"
-        routerLinkActive="active"
-      >
-        <svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-          <path
-            d="M2 2a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V2Zm0 5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7Zm0 5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-2Z"
-          />
-        </svg>
-        <span class="label">Services</span>
+      <a class="nav-item" routerLink="/services" routerLinkActive="active">
+        <span class="nav-square"></span>
+        <span class="nav-text">Services</span>
       </a>
     }
   </nav>
+
+  <div class="sidebar-footer">
+    <div class="theme-toggle" role="group" aria-label="Color theme">
+      <button
+        type="button"
+        class="theme-segment"
+        [class.active]="theme.mode() === 'light'"
+        (click)="theme.set('light')"
+      >
+        Light
+      </button>
+      <button
+        type="button"
+        class="theme-segment"
+        [class.active]="theme.mode() === 'dark'"
+        (click)="theme.set('dark')"
+      >
+        Dark
+      </button>
+    </div>
+
+    @if (signedIn()) {
+      <div class="user-chip">
+        <span class="avatar">{{ initials() }}</span>
+        <span class="user-meta">
+          <span class="user-name font-mono">{{ username() }}</span>
+          @if (tenant()) {
+            <span class="user-tenant label-mono">{{ tenant() }}</span>
+          }
+        </span>
+        <button
+          type="button"
+          class="btn btn-sm btn-link logout"
+          (click)="logout()"
+          aria-label="Log out"
+        >
+          Log out
+        </button>
+      </div>
+    } @else {
+      <button type="button" class="btn btn-sm btn-primary w-100" (click)="login()">Log in</button>
+    }
+  </div>
 </aside>

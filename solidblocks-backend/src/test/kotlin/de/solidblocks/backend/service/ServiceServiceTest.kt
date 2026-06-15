@@ -81,6 +81,19 @@ class ServiceServiceTest
         }
 
         @Test
+        fun `createFromWizard creates a service of the given type in the default resource group`() {
+            val tenant = provisionTenant()
+            val configuration = mapOf("page1" to mapOf("basic" to mapOf("name" to mapOf("value" to "pg"))))
+
+            val service =
+                serviceService.createFromWizard(tenant.id, "postgresql", "pg", configuration, permissions(tenant))
+
+            service.name shouldBe ServiceName("pg")
+            service.type shouldBe "postgresql"
+            service.resourceGroup.name shouldBe ResourceGroupName(DEFAULT_RESOURCE_GROUP_NAME)
+        }
+
+        @Test
         fun `list returns the tenant's services`() {
             val tenant = provisionTenant()
             serviceService.create(tenant.id, "service-a", permissions(tenant))

@@ -16,6 +16,7 @@ import de.solidblocks.model.entities.TenantId
 import de.solidblocks.model.resourcegroups.ResourceGroupsRepository
 import de.solidblocks.model.resources.ResourcePermissions
 import de.solidblocks.model.status.EntityHealthRepository
+import de.solidblocks.model.utils.blcksObjectMapper
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
@@ -35,6 +36,7 @@ class ServicesRepository(
         name: String,
         type: String,
         permissions: ResourcePermissions,
+        configuration: Map<String, Any>? = null,
     ): ServiceEntity {
         EntityName.requireValid(name)
 
@@ -52,7 +54,11 @@ class ServicesRepository(
             ).values(id.uuid, newResourceId(), name, type, modelNow(), resourceGroup.uuid)
             .execute()
 
-        configurationRepository.setValue(id)
+        if (configuration != null) {
+            configurationRepository.setValue(id, WIZARD_CONFIGURATION, blcksObjectMapper().writeValueAsString(configuration))
+        } else {
+            configurationRepository.setValue(id)
+        }
 
         return get(id, permissions)!!
     }
@@ -146,5 +152,9 @@ class ServicesRepository(
             .set(SERVICES.DELETED, modelNow())
             .where(SERVICES.ID.eq(id.uuid))
             .execute() == 1
+    }
+
+    companion object {
+        const val WIZARD_CONFIGURATION = "wizard"
     }
 }
