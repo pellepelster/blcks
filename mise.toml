@@ -26,6 +26,10 @@ trap 'kill $watcher 2>/dev/null' EXIT INT TERM
 ./gradlew :solidblocks-backend:bootRun
 """
 
+[tasks."dev:frontend:install"]
+dir = "{{config_root}}/solidblocks-frontend"
+run = "npm install"
+
 [tasks."dev:frontend:run"]
 dir = "{{config_root}}/solidblocks-frontend"
 run = "npm start"

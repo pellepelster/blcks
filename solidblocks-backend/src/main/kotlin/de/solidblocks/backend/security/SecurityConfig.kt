@@ -16,7 +16,9 @@ import org.springframework.security.web.SecurityFilterChain
  */
 @Configuration
 @EnableWebSecurity
-class SecurityConfig {
+class SecurityConfig(
+    private val jwtAuthenticationConverter: SolidblocksJwtAuthenticationConverter,
+) {
     @Bean
     fun securityFilterChain(http: HttpSecurity): SecurityFilterChain {
         http
@@ -32,7 +34,9 @@ class SecurityConfig {
                     .permitAll()
                     .anyRequest()
                     .authenticated()
-            }.oauth2ResourceServer { it.jwt {} }
+            }.oauth2ResourceServer { resourceServer ->
+                resourceServer.jwt { it.jwtAuthenticationConverter(jwtAuthenticationConverter) }
+            }
         return http.build()
     }
 }

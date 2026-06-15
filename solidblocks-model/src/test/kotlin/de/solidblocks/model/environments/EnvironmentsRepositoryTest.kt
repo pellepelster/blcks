@@ -53,7 +53,6 @@ class EnvironmentsRepositoryTest
                 repository.create(
                     tenant = tenant.id,
                     name = name,
-                    cidrBlock = "10.0.0.0/16",
                     sshPrivateKey = "the-private-key",
                     sshPublicKey = "the-public-key",
                     publicDefault = false,
@@ -135,7 +134,6 @@ class EnvironmentsRepositoryTest
                 repository.create(
                     tenant = tenantA.id,
                     name = sharedName,
-                    cidrBlock = "10.0.0.0/16",
                     sshPrivateKey = "private",
                     sshPublicKey = "public",
                     publicDefault = false,
@@ -144,7 +142,6 @@ class EnvironmentsRepositoryTest
             repository.create(
                 tenant = tenantB.id,
                 name = sharedName,
-                cidrBlock = "10.0.0.0/16",
                 sshPrivateKey = "private",
                 sshPublicKey = "public",
                 publicDefault = false,
@@ -184,7 +181,6 @@ class EnvironmentsRepositoryTest
                 repository.create(
                     tenant = acme.id,
                     name = "prod",
-                    cidrBlock = "10.0.0.0/16",
                     sshPrivateKey = "private",
                     sshPublicKey = "public",
                     publicDefault = false,
@@ -193,7 +189,6 @@ class EnvironmentsRepositoryTest
             repository.create(
                 tenant = globex.id,
                 name = "prod",
-                cidrBlock = "10.0.0.0/16",
                 sshPrivateKey = "private",
                 sshPublicKey = "public",
                 publicDefault = false,
@@ -220,7 +215,6 @@ class EnvironmentsRepositoryTest
         ) = repository.create(
             tenant = tenant,
             name = randomName(),
-            cidrBlock = "10.0.0.0/16",
             sshPrivateKey = "private",
             sshPublicKey = "public",
             publicDefault = publicDefault,

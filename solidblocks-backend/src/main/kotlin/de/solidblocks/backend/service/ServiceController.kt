@@ -1,0 +1,59 @@
+package de.solidblocks.backend.service
+
+import de.solidblocks.backend.security.SolidblocksPrincipal
+import de.solidblocks.backend.service.model.CreateServiceRequest
+import de.solidblocks.backend.service.model.ServiceResponse
+import de.solidblocks.model.entities.ServiceId
+import de.solidblocks.model.entities.TenantName
+import de.solidblocks.model.resources.ResourcePermissions
+import de.solidblocks.model.services.ServiceEntity
+import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
+import org.springframework.security.core.annotation.AuthenticationPrincipal
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.server.ResponseStatusException
+import java.util.UUID
+
+@RestController
+@RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
+class ServiceController(
+    private val serviceService: ServiceService,
+) {
+    @PostMapping(value = ["/services"], consumes = [MediaType.APPLICATION_JSON_VALUE])
+    fun create(
+        @AuthenticationPrincipal principal: SolidblocksPrincipal,
+        @RequestBody request: CreateServiceRequest,
+    ): ServiceResponse =
+        serviceService
+            .create(tenant(principal), request.name, permissions(principal))
+            .toResponse()
+
+    @GetMapping(value = ["/services"])
+    fun list(
+        @AuthenticationPrincipal principal: SolidblocksPrincipal,
+    ): List<ServiceResponse> =
+        serviceService
+            .list(tenant(principal), permissions(principal))
+            .map { it.toResponse() }
+
+    @GetMapping(value = ["/services/{id}"])
+    fun get(
+        @AuthenticationPrincipal principal: SolidblocksPrincipal,
+        @PathVariable id: UUID,
+    ): ServiceResponse =
+        serviceService
+            .get(ServiceId(id), permissions(principal))
+            ?.toResponse()
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+    private fun tenant(principal: SolidblocksPrincipal) = TenantName(principal.getTenant())
+
+    private fun permissions(principal: SolidblocksPrincipal) = ResourcePermissions.tenantPermissions(tenant(principal))
+
+    private fun ServiceEntity.toResponse() = ServiceResponse(id.uuid.toString(), name.name, type)
+}

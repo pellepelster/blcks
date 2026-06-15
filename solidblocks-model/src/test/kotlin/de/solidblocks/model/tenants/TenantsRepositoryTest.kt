@@ -114,7 +114,6 @@ class TenantsRepositoryTest
                 environmentsRepository.create(
                     tenant = tenant.id,
                     name = randomName(),
-                    cidrBlock = "10.0.0.0/16",
                     sshPrivateKey = "private",
                     sshPublicKey = "public",
                     publicDefault = false,

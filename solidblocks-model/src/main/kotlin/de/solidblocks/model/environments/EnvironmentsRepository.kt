@@ -63,7 +63,6 @@ class EnvironmentsRepository(
                 tenant =
                     tenantsRepository.get(TenantId(it.get(ENVIRONMENTS.TENANT)!!), permissions)
                         ?: throw RuntimeException("no tenant found for environment ${it.get(ENVIRONMENTS.TENANT)}"),
-                cidrBlock = it.get(ENVIRONMENTS.CIDR_BLOCK)!!,
                 sshPrivateKey =
                     decrypt(
                         baseConfiguration,
@@ -87,7 +86,6 @@ class EnvironmentsRepository(
     fun create(
         tenant: TenantId,
         name: String,
-        cidrBlock: String,
         sshPrivateKey: String,
         sshPublicKey: String,
         publicDefault: Boolean,
@@ -113,7 +111,6 @@ class EnvironmentsRepository(
                 ENVIRONMENTS.ID,
                 ENVIRONMENTS.RESOURCE_ID,
                 ENVIRONMENTS.NAME,
-                ENVIRONMENTS.CIDR_BLOCK,
                 ENVIRONMENTS.SSH_PRIVATE_KEY,
                 ENVIRONMENTS.SSH_PRIVATE_KEY_SALT,
                 ENVIRONMENTS.SSH_PUBLIC_KEY,
@@ -124,7 +121,6 @@ class EnvironmentsRepository(
                 id.uuid,
                 newResourceId(),
                 name,
-                cidrBlock,
                 encryptedSshPrivateKey.secret,
                 encryptedSshPrivateKey.salt,
                 sshPublicKey,

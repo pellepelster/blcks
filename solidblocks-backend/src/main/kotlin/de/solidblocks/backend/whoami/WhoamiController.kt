@@ -1,9 +1,9 @@
 package de.solidblocks.backend.whoami
 
+import de.solidblocks.backend.security.SolidblocksPrincipal
 import de.solidblocks.backend.whoami.model.WhoamiResponse
 import org.springframework.http.MediaType
-import org.springframework.security.core.Authentication
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken
+import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
@@ -12,11 +12,12 @@ import org.springframework.web.bind.annotation.RestController
 @RequestMapping("/api/v1")
 class WhoamiController {
     @GetMapping(value = ["/whoami"], produces = [MediaType.APPLICATION_JSON_VALUE])
-    fun whoami(authentication: Authentication?): WhoamiResponse {
-        val jwt = (authentication as? JwtAuthenticationToken)?.token
-        return WhoamiResponse(
-            authenticated = jwt != null,
-            username = jwt?.getClaimAsString("preferred_username"),
+    fun whoami(
+        @AuthenticationPrincipal principal: SolidblocksPrincipal?,
+    ): WhoamiResponse =
+        WhoamiResponse(
+            authenticated = principal != null,
+            username = principal?.email,
+            tenant = principal?.getTenant(),
         )
-    }
 }

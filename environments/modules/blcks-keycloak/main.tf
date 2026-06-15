@@ -58,3 +58,19 @@ resource "keycloak_openid_client" "frontend" {
     "http://localhost:4200",
   ]
 }
+
+# Surface group membership in the tokens so the app can derive the caller's tenant.
+# `full_path = true` emits the group path (e.g. "/acme"); a single-segment path is a
+# tenant reference, parsed centrally into SolidblocksPrincipal on the backend.
+resource "keycloak_openid_group_membership_protocol_mapper" "frontend_groups" {
+  realm_id  = keycloak_realm.blcks.id
+  client_id = keycloak_openid_client.frontend.id
+
+  name       = "groups"
+  claim_name = "groups"
+  full_path  = true
+
+  add_to_id_token     = true
+  add_to_access_token = true
+  add_to_userinfo     = true
+}

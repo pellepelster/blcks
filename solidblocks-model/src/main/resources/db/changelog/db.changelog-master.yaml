@@ -207,11 +207,6 @@ databaseChangeLog:
                     foreignKeyName: fk_environments_tenant
                     references: tenants(id)
               - column:
-                  name: cidr_block
-                  type: varchar(256)
-                  constraints:
-                    nullable: false
-              - column:
                   name: ssh_private_key
                   type: clob
                   constraints:

@@ -35,8 +35,9 @@ class RegistrationE2ETest {
         }
 
         // In a fresh context (no SSO session) log in with the new credentials.
+        // The login identity is the email, not the display name.
         browser.newContext().use { context ->
-            login(context.newPage(), name, password)
+            login(context.newPage(), email, password)
         }
     }
 
@@ -60,7 +61,7 @@ class RegistrationE2ETest {
             openKeycloakLogin(page)
 
             page.locator("a:has-text(\"Forgot Password\")").click()
-            page.locator("#username").fill(name)
+            page.locator("#username").fill(email)
             page.locator("#kc-reset-password, button[type='submit'], input[type='submit']").first().click()
 
             val resetLink = mailpit.awaitResetPasswordLink(email)
@@ -73,7 +74,7 @@ class RegistrationE2ETest {
 
         // Assert: the new password works (and, implicitly, the old one is gone).
         browser.newContext().use { context ->
-            login(context.newPage(), name, newPassword)
+            login(context.newPage(), email, newPassword)
         }
     }
 

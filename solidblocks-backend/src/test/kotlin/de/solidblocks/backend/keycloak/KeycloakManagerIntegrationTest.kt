@@ -5,6 +5,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotBeBlank
 import org.junit.jupiter.api.AfterAll
@@ -17,9 +18,9 @@ import org.keycloak.admin.client.Keycloak
 import org.keycloak.admin.client.KeycloakBuilder
 import org.keycloak.representations.idm.RealmRepresentation
 
-class KeycloakUserServiceIntegrationTest {
+class KeycloakManagerIntegrationTest {
     private lateinit var adminClient: Keycloak
-    private lateinit var service: KeycloakUserService
+    private lateinit var service: KeycloakManager
 
     @BeforeEach
     fun setUp() {
@@ -50,7 +51,7 @@ class KeycloakUserServiceIntegrationTest {
                 ),
             )
 
-        service = KeycloakUserService(adminClient, properties)
+        service = KeycloakManager(adminClient, properties)
     }
 
     @AfterEach
@@ -60,15 +61,19 @@ class KeycloakUserServiceIntegrationTest {
     }
 
     @Test
-    fun `createUser creates an enabled user without a password`() {
+    fun `createUser creates an enabled user without a password and logs in by email`() {
         val sub = service.createUser("foo-bar", "foo@bar.com")
 
         sub.shouldNotBeBlank()
 
-        val users = adminClient.realm(REALM).users().search("foo-bar")
-        users shouldHaveSize 1
-        val user = users[0]
+        val user =
+            adminClient
+                .realm(REALM)
+                .users()
+                .get(sub)
+                .toRepresentation()
         user.id shouldBe sub
+        user.username shouldBe "foo@bar.com"
         user.email shouldBe "foo@bar.com"
         user.isEnabled shouldBe true
         user.isEmailVerified shouldBe false
@@ -120,12 +125,80 @@ class KeycloakUserServiceIntegrationTest {
     }
 
     @Test
-    fun `createUser throws when the user already exists`() {
+    fun `createUser throws when a user with the same email already exists`() {
         service.createUser("foo-bar", "foo@bar.com")
 
         shouldThrow<UserAlreadyExistsException> {
-            service.createUser("foo-bar", "other@bar.com")
+            service.createUser("other-name", "foo@bar.com")
         }
+    }
+
+    @Test
+    fun `createGroup creates a group and findGroupId returns its id`() {
+        val groupId = service.createGroup("acme")
+
+        groupId.shouldNotBeBlank()
+        service.findGroupId("acme") shouldBe groupId
+        service.findGroupId("missing").shouldBeNull()
+    }
+
+    @Test
+    fun `createGroup throws when the group already exists`() {
+        service.createGroup("acme")
+
+        shouldThrow<TenantAlreadyExistsException> {
+            service.createGroup("acme")
+        }
+    }
+
+    @Test
+    fun `addUserToGroup makes the user a member of the group`() {
+        val sub = service.createUser("acme-user", "user@acme.com")
+        val groupId = service.createGroup("acme")
+
+        service.addUserToGroup(sub, groupId)
+
+        val groups =
+            adminClient
+                .realm(REALM)
+                .users()
+                .get(sub)
+                .groups()
+        groups.map { it.name } shouldContain "acme"
+    }
+
+    @Test
+    fun `validateEmail flags a blank email`() {
+        service.validateEmail("").map { it.code } shouldContain "MISSING_EMAIL"
+    }
+
+    @Test
+    fun `validateEmail flags a malformed email`() {
+        service.validateEmail("not-an-email").map { it.code } shouldContain "INVALID_EMAIL"
+    }
+
+    @Test
+    fun `validateEmail accepts a valid email`() {
+        service.validateEmail("user@example.com").shouldBeEmpty()
+    }
+
+    @Test
+    fun `validateAvailability is empty when the name and email are free`() {
+        service.validateAvailability("free-name", "free@example.com").shouldBeEmpty()
+    }
+
+    @Test
+    fun `validateAvailability reports USER_EXISTS for a taken email`() {
+        service.createUser("someone", "taken@example.com")
+
+        service.validateAvailability("free-name", "taken@example.com").map { it.code } shouldContain "USER_EXISTS"
+    }
+
+    @Test
+    fun `validateAvailability reports NAME_TAKEN for a taken group name`() {
+        service.createGroup("taken-name")
+
+        service.validateAvailability("taken-name", "free@example.com").map { it.code } shouldContain "NAME_TAKEN"
     }
 
     private fun createRealm() {

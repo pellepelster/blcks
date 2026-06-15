@@ -12,6 +12,16 @@ Multi-project Gradle build:
 - **Source code** uses `solidblocks`: module names/dirs `solidblocks-*`, JVM package / Gradle group `de.solidblocks`.
 - **Generated artifacts and runtime/infra identifiers use `blcks`** — Keycloak realm, client ids (`blcks-frontend`), theme name/image (`blcks-keycloak`), database/datasource, compose project/network (`blcks-local`), email domain (`blcks.local`), theme assets. npm/Angular `name` fields stay `blcks-*`. Keep new artifacts on this split.
 
+## Architecture
+
+- Every business entity (`User`, `Group`, `Environment`, `Tenant`, …) is owned by a `<Entity>Service` in `solidblocks-backend`. All business logic and orchestration for that entity lives in its service.
+- A `<Entity>Service` is the **only** code that talks to its own `<Entity>Repository` (the jOOQ repositories in `solidblocks-model`). Controllers, seeders and other callers go through the service, never the repository.
+- A `<Entity>Service` **never** uses another entity's `<Entity>Repository` directly — it depends on that entity's `<Entity>Service` instead (e.g. `EnvironmentService` calls `TenantService`, not `TenantsRepository`). This keeps each entity's invariants in one place and avoids cross-entity coupling at the data layer.
+- Classes that manage an external system (Keycloak, …) are named `<System>Manager` (e.g. `KeycloakManager`), not `*Service`. They are the only code that talks to that external system's client/SDK; services and orchestration go through the manager.
+- REST API DTOs are named `<Type>Request` (request bodies) and `<Type>Response` (responses) and live in the web layer next to their controller (e.g. `register/model/`). They are a wire-format contract, nothing more.
+- These `<Type>Request` / `<Type>Response` classes must **never** be referenced by an `<Entity>Service`, a `<System>Manager`, or the model. Controllers translate between DTOs and plain service inputs/outputs, so internal fields can't accidentally leak out through the API and domain logic stays decoupled from the wire format.
+- In `<Type>Request` classes, attributes that are required must be declared **non-optional** (non-nullable Kotlin types); only genuinely optional inputs are nullable.
+
 ## Code style
 
 - Don't add comments to generated code, and keep comments sparse in hand-written code — only where intent isn't obvious.
