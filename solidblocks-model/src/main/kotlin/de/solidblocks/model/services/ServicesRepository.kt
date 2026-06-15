@@ -114,6 +114,27 @@ class ServicesRepository(
         permissions: ResourcePermissions,
     ) = list(permissions, SERVICES.ID.eq(id.uuid))
 
+    @Transactional
+    fun update(
+        id: ServiceId,
+        name: String,
+        permissions: ResourcePermissions,
+    ): ServiceEntity? {
+        EntityName.requireValid(name)
+
+        if (get(id, permissions) == null) {
+            return null
+        }
+
+        dsl
+            .update(SERVICES)
+            .set(SERVICES.NAME, name)
+            .where(SERVICES.ID.eq(id.uuid))
+            .execute()
+
+        return get(id, permissions)
+    }
+
     fun markDeleted(
         id: ServiceId,
         permissions: ResourcePermissions,

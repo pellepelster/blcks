@@ -4,6 +4,7 @@ import de.solidblocks.backend.BackendModelTestConfiguration
 import de.solidblocks.backend.environment.EnvironmentService
 import de.solidblocks.backend.resourcegroup.ResourceGroupService
 import de.solidblocks.backend.resourcegroup.ResourceGroupService.Companion.DEFAULT_RESOURCE_GROUP_NAME
+import de.solidblocks.backend.security.SolidblocksJwtAuthenticationConverter
 import de.solidblocks.backend.service.ServiceService
 import de.solidblocks.backend.tenant.TenantService
 import de.solidblocks.backend.user.UserService
@@ -34,6 +35,7 @@ import java.util.UUID
         EnvironmentService::class,
         ServiceService::class,
         TenantProvisioner::class,
+        SolidblocksJwtAuthenticationConverter::class,
     ],
 )
 class TenantProvisionerTest

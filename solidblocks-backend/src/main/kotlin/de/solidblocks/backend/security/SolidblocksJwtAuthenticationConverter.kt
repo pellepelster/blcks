@@ -1,5 +1,7 @@
 package de.solidblocks.backend.security
 
+import de.solidblocks.backend.tenant.TenantService
+import de.solidblocks.model.resources.ResourcePermissions.Companion.adminPermissions
 import org.springframework.core.convert.converter.Converter
 import org.springframework.security.authentication.AbstractAuthenticationToken
 import org.springframework.security.core.GrantedAuthority
@@ -15,16 +17,19 @@ import org.springframework.stereotype.Component
  * are carried over via the standard [JwtGrantedAuthoritiesConverter].
  */
 @Component
-class SolidblocksJwtAuthenticationConverter : Converter<Jwt, AbstractAuthenticationToken> {
+class SolidblocksJwtAuthenticationConverter(
+    private val tenantService: TenantService,
+) : Converter<Jwt, AbstractAuthenticationToken> {
     private val authoritiesConverter = JwtGrantedAuthoritiesConverter()
 
     override fun convert(jwt: Jwt): AbstractAuthenticationToken {
-        // Parse the principal and resolve the tenant eagerly so a token that is
-        // missing mandatory claims or has ambiguous group membership is denied
-        // access (401) at authentication time rather than failing later.
+        // Parse the principal and resolve its tenant eagerly so a token that is
+        // missing mandatory claims, has ambiguous group membership, or names a
+        // tenant that does not exist is denied access (401) at authentication time
+        // rather than failing later.
         val principal =
             try {
-                SolidblocksPrincipal.fromJwt(jwt).also { it.getTenant() }
+                buildPrincipal(jwt)
             } catch (exception: IllegalArgumentException) {
                 throw InvalidBearerTokenException(exception.message ?: "invalid token", exception)
             } catch (exception: IllegalStateException) {
@@ -36,6 +41,19 @@ class SolidblocksJwtAuthenticationConverter : Converter<Jwt, AbstractAuthenticat
             principal = principal,
             authorities = authoritiesConverter.convert(jwt) ?: emptyList(),
         )
+    }
+
+    private fun buildPrincipal(jwt: Jwt): SolidblocksPrincipal {
+        val subject = requireNotNull(jwt.subject) { "token is missing a subject" }
+        val email = requireNotNull(jwt.getClaimAsString("email")) { "token is missing the email claim" }
+        val groups = jwt.getClaimAsStringList("groups") ?: emptyList()
+
+        val tenantName = SolidblocksPrincipal.tenantNameFromGroups(groups)
+        val tenant =
+            tenantService.getByName(tenantName, adminPermissions())
+                ?: throw IllegalStateException("no tenant found for '${tenantName.name}'")
+
+        return SolidblocksPrincipal(subject, email, groups, tenant.id, tenant.name)
     }
 }
 
@@ -52,5 +70,5 @@ class SolidblocksAuthenticationToken(
 
     override fun getPrincipal(): Any = principal
 
-    override fun getName(): String = principal.email ?: principal.subject ?: ""
+    override fun getName(): String = principal.email
 }

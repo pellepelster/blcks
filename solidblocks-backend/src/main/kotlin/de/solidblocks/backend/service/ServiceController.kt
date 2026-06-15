@@ -3,8 +3,8 @@ package de.solidblocks.backend.service
 import de.solidblocks.backend.security.SolidblocksPrincipal
 import de.solidblocks.backend.service.model.CreateServiceRequest
 import de.solidblocks.backend.service.model.ServiceResponse
+import de.solidblocks.backend.service.model.UpdateServiceRequest
 import de.solidblocks.model.entities.ServiceId
-import de.solidblocks.model.entities.TenantName
 import de.solidblocks.model.resources.ResourcePermissions
 import de.solidblocks.model.services.ServiceEntity
 import org.springframework.http.HttpStatus
@@ -13,6 +13,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
@@ -30,7 +31,7 @@ class ServiceController(
         @RequestBody request: CreateServiceRequest,
     ): ServiceResponse =
         serviceService
-            .create(tenant(principal), request.name, permissions(principal))
+            .create(principal.tenant, request.name, permissions(principal))
             .toResponse()
 
     @GetMapping(value = ["/services"])
@@ -38,7 +39,7 @@ class ServiceController(
         @AuthenticationPrincipal principal: SolidblocksPrincipal,
     ): List<ServiceResponse> =
         serviceService
-            .list(tenant(principal), permissions(principal))
+            .list(principal.tenant, permissions(principal))
             .map { it.toResponse() }
 
     @GetMapping(value = ["/services/{id}"])
@@ -51,9 +52,18 @@ class ServiceController(
             ?.toResponse()
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
-    private fun tenant(principal: SolidblocksPrincipal) = TenantName(principal.getTenant())
+    @PutMapping(value = ["/services/{id}"], consumes = [MediaType.APPLICATION_JSON_VALUE])
+    fun update(
+        @AuthenticationPrincipal principal: SolidblocksPrincipal,
+        @PathVariable id: UUID,
+        @RequestBody request: UpdateServiceRequest,
+    ): ServiceResponse =
+        serviceService
+            .update(ServiceId(id), request.name, permissions(principal))
+            ?.toResponse()
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
-    private fun permissions(principal: SolidblocksPrincipal) = ResourcePermissions.tenantPermissions(tenant(principal))
+    private fun permissions(principal: SolidblocksPrincipal) = ResourcePermissions.tenantPermissions(principal.tenantName)
 
     private fun ServiceEntity.toResponse() = ServiceResponse(id.uuid.toString(), name.name, type)
 }

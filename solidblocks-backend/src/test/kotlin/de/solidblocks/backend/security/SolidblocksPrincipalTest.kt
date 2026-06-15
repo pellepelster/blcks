@@ -1,48 +1,67 @@
 package de.solidblocks.backend.security
 
+import de.solidblocks.model.entities.TenantId
+import de.solidblocks.model.entities.TenantName
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
+import java.util.UUID
 
 class SolidblocksPrincipalTest {
     @Test
-    fun `getTenant returns the first-level group as the tenant`() {
-        principal("/acme").getTenant() shouldBe "acme"
+    fun `tenantNameFromGroups returns the first-level group as the tenant`() {
+        SolidblocksPrincipal.tenantNameFromGroups(listOf("/acme")) shouldBe TenantName("acme")
     }
 
     @Test
-    fun `getTenant uses the shared first level across deeper group paths`() {
-        principal("/acme/env1", "/acme/rg1", "/acme").getTenant() shouldBe "acme"
+    fun `tenantNameFromGroups uses the shared first level across deeper group paths`() {
+        SolidblocksPrincipal.tenantNameFromGroups(listOf("/acme/env1", "/acme/rg1", "/acme")) shouldBe TenantName("acme")
     }
 
     @Test
-    fun `getTenant denies access when groups span different tenants`() {
+    fun `tenantNameFromGroups denies access when groups span different tenants`() {
         shouldThrow<IllegalStateException> {
-            principal("/acme", "/globex").getTenant()
+            SolidblocksPrincipal.tenantNameFromGroups(listOf("/acme", "/globex"))
+        }
+    }
+
+    @Test
+    fun `tenantNameFromGroups denies access when there are no groups`() {
+        shouldThrow<IllegalStateException> {
+            SolidblocksPrincipal.tenantNameFromGroups(emptyList())
         }
     }
 
     @Test
     fun `construction fails when there are no groups`() {
         shouldThrow<IllegalArgumentException> {
-            SolidblocksPrincipal(subject = "sub", email = "user@example.com", groups = emptyList())
+            principal(groups = emptyList())
         }
     }
 
     @Test
     fun `construction fails when the subject is blank`() {
         shouldThrow<IllegalArgumentException> {
-            SolidblocksPrincipal(subject = "", email = "user@example.com", groups = listOf("/acme"))
+            principal(subject = "")
         }
     }
 
     @Test
     fun `construction fails when the email is blank`() {
         shouldThrow<IllegalArgumentException> {
-            SolidblocksPrincipal(subject = "sub", email = "", groups = listOf("/acme"))
+            principal(email = "")
         }
     }
 
-    private fun principal(vararg groups: String) =
-        SolidblocksPrincipal(subject = "sub", email = "user@example.com", groups = groups.toList())
+    private fun principal(
+        subject: String = "sub",
+        email: String = "user@example.com",
+        groups: List<String> = listOf("/acme"),
+    ) = SolidblocksPrincipal(
+        subject = subject,
+        email = email,
+        groups = groups,
+        tenant = TenantId(UUID.randomUUID()),
+        tenantName = TenantName("acme"),
+    )
 }

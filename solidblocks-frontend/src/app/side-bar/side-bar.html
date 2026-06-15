@@ -1,0 +1,32 @@
+<aside class="sidebar bg-body-tertiary border-end">
+  <button
+    type="button"
+    class="btn btn-link sidebar-toggle d-flex align-items-center gap-2"
+    [attr.aria-expanded]="!collapsed()"
+    [attr.aria-label]="collapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
+    (click)="toggle()"
+  >
+    <svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+      <path
+        d="M2 2.5A.5.5 0 0 1 2.5 2h11a.5.5 0 0 1 0 1h-11a.5.5 0 0 1-.5-.5Zm0 5A.5.5 0 0 1 2.5 7h11a.5.5 0 0 1 0 1h-11a.5.5 0 0 1-.5-.5Zm0 5a.5.5 0 0 1 .5-.5h11a.5.5 0 0 1 0 1h-11a.5.5 0 0 1-.5-.5Z"
+      />
+    </svg>
+  </button>
+
+  <nav class="nav flex-column">
+    @if (auth.authenticated()) {
+      <a
+        class="nav-link sidebar-link d-flex align-items-center gap-2"
+        routerLink="/services"
+        routerLinkActive="active"
+      >
+        <svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <path
+            d="M2 2a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V2Zm0 5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7Zm0 5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-2Z"
+          />
+        </svg>
+        <span class="label">Services</span>
+      </a>
+    }
+  </nav>
+</aside>

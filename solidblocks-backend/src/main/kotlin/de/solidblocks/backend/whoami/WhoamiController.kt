@@ -18,6 +18,6 @@ class WhoamiController {
         WhoamiResponse(
             authenticated = principal != null,
             username = principal?.email,
-            tenant = principal?.getTenant(),
+            tenant = principal?.tenantName?.name,
         )
 }

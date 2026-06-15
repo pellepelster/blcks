@@ -1,0 +1,29 @@
+@if (loading()) {
+  <p class="text-muted">Loading…</p>
+} @else if (notFound()) {
+  <div class="alert alert-danger" role="alert">Service not found.</div>
+  <a routerLink="/services" class="btn btn-link px-0">Back to services</a>
+} @else {
+  <form [formGroup]="form" (ngSubmit)="submit()" class="mb-3" novalidate>
+    <h2 class="h4 mb-3">Edit service</h2>
+
+    @if (generalErrors().length > 0) {
+      <div class="alert alert-danger" role="alert">
+        <ul class="mb-0">
+          @for (error of generalErrors(); track error.code) {
+            <li>{{ error.message }}</li>
+          }
+        </ul>
+      </div>
+    }
+
+    <div class="mb-3">
+      <app-input label="Name" field="name" formControlName="name" [errors]="errors()" />
+    </div>
+
+    <button type="submit" class="btn btn-primary" [disabled]="submitting()">
+      {{ submitting() ? 'Saving…' : 'Save' }}
+    </button>
+    <a routerLink="/services" class="btn btn-link">Cancel</a>
+  </form>
+}
