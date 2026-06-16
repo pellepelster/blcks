@@ -1,5 +1,5 @@
-<h3 class="h5 mb-3">{{ step().name }}</h3>
+<h3 class="h5 mb-3">{{ step().name ?? step().id }}</h3>
 
-@for (container of step().options; track container.name) {
-  <app-config-container [container]="container" [stepGroup]="stepGroup()" />
+@for (container of step().options; track container.id) {
+  <app-config-container [container]="container" [stepGroup]="stepGroup()" [errors]="errors()" />
 }

@@ -10,7 +10,12 @@ import io.swagger.v3.oas.annotations.media.Schema
  * the `type` indicates which kind of input control to render on the frontend and acts as the
  * polymorphic discriminator for (de)serialization and the generated OpenAPI schema
  */
-@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.EXISTING_PROPERTY, property = "type", visible = true)
+@JsonTypeInfo(
+    use = JsonTypeInfo.Id.NAME,
+    include = JsonTypeInfo.As.EXISTING_PROPERTY,
+    property = "type",
+    visible = true,
+)
 @JsonSubTypes(
     JsonSubTypes.Type(value = TextConfigurationOption::class, name = "text"),
     JsonSubTypes.Type(value = SecretConfigurationOption::class, name = "secret"),
@@ -27,12 +32,18 @@ import io.swagger.v3.oas.annotations.media.Schema
     ],
 )
 sealed class ConfigurationOption(
+    val id: String,
     val name: String,
 ) {
     abstract val type: String
 }
 
-@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.EXISTING_PROPERTY, property = "type", visible = true)
+@JsonTypeInfo(
+    use = JsonTypeInfo.Id.NAME,
+    include = JsonTypeInfo.As.EXISTING_PROPERTY,
+    property = "type",
+    visible = true,
+)
 @JsonSubTypes(
     JsonSubTypes.Type(value = TextConfigurationOption::class, name = "text"),
     JsonSubTypes.Type(value = SecretConfigurationOption::class, name = "secret"),
@@ -47,15 +58,17 @@ sealed class ConfigurationOption(
     ],
 )
 sealed class SimpleConfigurationOption(
+    id: String,
     name: String,
-) : ConfigurationOption(name)
+) : ConfigurationOption(id, name)
 
 /**
  * text control, not masked
  */
 class TextConfigurationOption(
+    id: String,
     name: String,
-) : SimpleConfigurationOption(name) {
+) : SimpleConfigurationOption(id, name) {
     override val type = "text"
 }
 
@@ -63,8 +76,9 @@ class TextConfigurationOption(
  * masked text control
  */
 class SecretConfigurationOption(
+    id: String,
     name: String,
-) : SimpleConfigurationOption(name) {
+) : SimpleConfigurationOption(id, name) {
     override val type = "secret"
 }
 
@@ -72,8 +86,9 @@ class SecretConfigurationOption(
  * control for full non-decimal numbers
  */
 class NumberConfigurationOption(
+    id: String,
     name: String,
-) : SimpleConfigurationOption(name) {
+) : SimpleConfigurationOption(id, name) {
     override val type = "number"
 }
 
@@ -82,9 +97,10 @@ class NumberConfigurationOption(
  * modal dialog and options can be removed via an delete function
  */
 class ListConfigurationOption(
+    id: String,
     name: String,
     val options: List<SimpleConfigurationOption>,
-) : ConfigurationOption(name) {
+) : ConfigurationOption(id, name) {
     override val type = "list"
 }
 
@@ -92,30 +108,43 @@ class ListConfigurationOption(
 enum class ConfigurationOptionContainerType {
     horizontal,
     vertical,
+    tabs,
 }
 
 class ConfigurationOptionContainer(
-    val name: String,
+    val id: String,
     val type: ConfigurationOptionContainerType,
+    val name: String? = null,
     val options: List<ConfigurationOption> = emptyList(),
     @get:ArraySchema(schema = Schema(ref = "#/components/schemas/ConfigurationOptionContainer"))
     val children: List<ConfigurationOptionContainer> = emptyList(),
 )
 
+class ConfigurationOptionTabContainer(
+    val id: String,
+    val name: String? = null,
+    @get:ArraySchema(schema = Schema(ref = "#/components/schemas/ConfigurationOptionContainer"))
+    val children: List<ConfigurationOptionContainer> = emptyList(),
+)
+
 data class ServiceConfigurationWizardStep(
-    val name: String,
+    val id: String,
+    val name: String? = null,
     val options: List<ConfigurationOptionContainer>,
 )
 
 /**
  * configuration for a service configuration wizard, each `ServiceConfigurationWizardStep` should
- * be a single step in the wizard, the resulting object that should be created by the wizard is a
- * json structure in the format of
+ * be a single step in the wizard. the resulting json structure is decoupled from the ui structure:
+ * a step/container nests its children under its `name` only when a `name` is set; steps/containers
+ * without a `name` are layout-only and add no nesting level (their options are spread into the
+ * enclosing level). options always carry a `name`. there is no fallback to `id`, which only names
+ * the ui elements.
  * ```
  * {
  *   "<step_name>": {
  *          "<container_name>": {
- *              "<option_name": {
+ *              "<option_name>": {
  *                  "value": "<option_value>"
  *              }
  *          }
@@ -130,7 +159,7 @@ data class ServiceConfigurationCreateWizard(
 
 data class ServiceConfigurationEditor(
     val title: String,
-    val children: List<ConfigurationOptionContainer>,
+    val tabs: List<ConfigurationOptionTabContainer>,
 )
 
 data class ServiceConfiguration(

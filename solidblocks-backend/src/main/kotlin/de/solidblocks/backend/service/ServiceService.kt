@@ -48,11 +48,23 @@ class ServiceService(
         permissions: ResourcePermissions,
     ): ServiceEntity? = servicesRepository.get(id, permissions)
 
+    fun getConfiguration(
+        id: ServiceId,
+        permissions: ResourcePermissions,
+    ): Map<String, Any>? = servicesRepository.getConfiguration(id, permissions)
+
     fun update(
         id: ServiceId,
         name: String,
         permissions: ResourcePermissions,
     ): ServiceEntity? = servicesRepository.update(id, name, permissions)
+
+    fun update(
+        id: ServiceId,
+        name: String,
+        configuration: Map<String, Any>,
+        permissions: ResourcePermissions,
+    ): ServiceEntity? = servicesRepository.update(id, name, configuration, permissions)
 
     companion object {
         const val DEFAULT_SERVICE_TYPE = "docker"

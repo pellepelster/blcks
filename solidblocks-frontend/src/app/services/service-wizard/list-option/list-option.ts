@@ -1,7 +1,7 @@
 import { Component, inject, input, signal } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 
-import { ListConfigurationOption } from '../../../api';
+import { ErrorMessageResponse, ListConfigurationOption } from '../../../api';
 import { Input } from '../../../input/input';
 import { buildListItemGroup } from '../wizard-form';
 
@@ -21,6 +21,7 @@ export class ListOption {
 
   readonly option = input.required<ListConfigurationOption>();
   readonly array = input.required<FormArray>();
+  readonly errors = input<ErrorMessageResponse[]>([]);
 
   protected readonly modalOpen = signal(false);
   protected readonly draft = signal<FormGroup | null>(null);
@@ -31,7 +32,7 @@ export class ListOption {
 
   protected summary(item: FormGroup): string {
     return this.option()
-      .options.map((sub) => `${sub.name}: ${item.get(sub.name)?.value || '—'}`)
+      .options.map((sub) => `${sub.name}: ${item.get(sub.id)?.value || '—'}`)
       .join(', ');
   }
 

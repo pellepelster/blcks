@@ -1,17 +1,7 @@
 <div class="page">
-  <div class="page-header d-flex align-items-start justify-content-between">
-    <div>
-      <h1 class="mb-1">Services</h1>
-      <div class="page-subtitle">
-        @if (!loading() && !error()) {
-          {{ services().length }} managed {{ services().length === 1 ? 'instance' : 'instances' }}
-        } @else {
-          managed service instances
-        }
-      </div>
-    </div>
+  <app-page-header title="Services" [subtitle]="subtitle()">
     <a routerLink="create" class="btn btn-primary">+ New service</a>
-  </div>
+  </app-page-header>
 
   @if (loading()) {
     <p class="text-muted">Loading…</p>

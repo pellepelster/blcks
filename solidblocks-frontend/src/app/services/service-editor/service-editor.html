@@ -1,0 +1,60 @@
+<div class="page" style="max-width: 1180px">
+  @if (loading()) {
+    <p class="text-muted">Loading…</p>
+  } @else if (notFound()) {
+    <div class="alert alert-danger" role="alert">Service not found.</div>
+    <a routerLink="/services" class="btn btn-link px-0">Back to services</a>
+  } @else {
+    <app-page-header [title]="editor()!.title" [subtitle]="selected()!.type">
+      <a routerLink="/services" class="btn btn-link px-0">× Cancel</a>
+    </app-page-header>
+
+    <div class="card">
+      <div class="card-header">
+        <ul class="nav nav-tabs card-header-tabs">
+          @for (tab of tabs(); track tab.id; let i = $index) {
+            <li class="nav-item">
+              <button
+                type="button"
+                class="nav-link"
+                [class.active]="i === tabIndex()"
+                [attr.aria-current]="i === tabIndex()"
+                (click)="goTo(i)"
+              >
+                {{ tab.name ?? tab.id }}
+              </button>
+            </li>
+          }
+        </ul>
+      </div>
+
+      <div class="card-body">
+        <app-form-errors [errors]="errors()" />
+
+        @if (currentTab(); as tab) {
+          @for (container of tab.children; track container.id) {
+            <app-config-container
+              [container]="container"
+              [stepGroup]="tabGroup()"
+              [errors]="errors()"
+            />
+          }
+        }
+      </div>
+
+      <div class="card-footer d-flex gap-2">
+        <a routerLink="/services" class="btn btn-outline-secondary">Cancel</a>
+        <div class="ms-auto">
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="submitting()"
+            (click)="submit()"
+          >
+            {{ submitting() ? 'Saving…' : 'Save' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+</div>

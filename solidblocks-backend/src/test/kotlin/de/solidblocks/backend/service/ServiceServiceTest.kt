@@ -112,6 +112,28 @@ class ServiceServiceTest
         }
 
         @Test
+        fun `getConfiguration returns the configuration stored by the wizard`() {
+            val tenant = provisionTenant()
+            val configuration = mapOf("page1" to mapOf("basic" to mapOf("name" to mapOf("value" to "pg"))))
+            val service =
+                serviceService.createFromWizard(tenant.id, "postgresql", "pg", configuration, permissions(tenant))
+
+            serviceService.getConfiguration(service.id, permissions(tenant)) shouldBe configuration
+            serviceService.getConfiguration(ServiceId(UUID.randomUUID()), permissions(tenant)).shouldBeNull()
+        }
+
+        @Test
+        fun `update persists the given configuration`() {
+            val tenant = provisionTenant()
+            val service = serviceService.create(tenant.id, "my-service", permissions(tenant))
+            val configuration = mapOf("general" to mapOf("basic" to mapOf("name" to mapOf("value" to "edited"))))
+
+            serviceService.update(service.id, "edited", configuration, permissions(tenant))
+
+            serviceService.getConfiguration(service.id, permissions(tenant)) shouldBe configuration
+        }
+
+        @Test
         fun `update renames the service`() {
             val tenant = provisionTenant()
             val created = serviceService.create(tenant.id, "my-service", permissions(tenant))

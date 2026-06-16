@@ -31,8 +31,8 @@ describe('ServiceList', () => {
   it('lists the services returned by the API', () => {
     const el = render(() =>
       flushList([
-        { id: '1', name: 'alpha', type: 'docker' },
-        { id: '2', name: 'beta', type: 'docker' },
+        { id: '1', name: 'alpha', type: 'docker', configuration: {} },
+        { id: '2', name: 'beta', type: 'docker', configuration: {} },
       ]),
     );
     expect(el.textContent).toContain('alpha');

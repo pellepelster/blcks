@@ -1,7 +1,7 @@
 import { Component, input } from '@angular/core';
 import { FormGroup } from '@angular/forms';
 
-import { ServiceConfigurationWizardStep } from '../../../api';
+import { ErrorMessageResponse, ServiceConfigurationWizardStep } from '../../../api';
 import { ConfigContainer } from '../config-container/config-container';
 
 /** Renders a single wizard step: its title and top-level containers. */
@@ -13,4 +13,5 @@ import { ConfigContainer } from '../config-container/config-container';
 export class WizardStep {
   readonly step = input.required<ServiceConfigurationWizardStep>();
   readonly stepGroup = input.required<FormGroup>();
+  readonly errors = input<ErrorMessageResponse[]>([]);
 }

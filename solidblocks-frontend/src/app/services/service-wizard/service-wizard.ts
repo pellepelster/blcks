@@ -4,8 +4,10 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 
 import { ErrorMessageResponse, ServiceConfiguration, ServiceControllerService } from '../../api';
+import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
+import { PageHeader } from '../../page-header/page-header';
 import { WizardStep } from './wizard-step/wizard-step';
-import { buildWizardForm, extractServiceName, wizardFormToJson } from './wizard-form';
+import { buildForm, extractServiceName, formToJson, wizardSections } from './wizard-form';
 
 /**
  * Generic, config-driven service-creation wizard. It loads the available
@@ -14,7 +16,7 @@ import { buildWizardForm, extractServiceName, wizardFormToJson } from './wizard-
  */
 @Component({
   selector: 'app-service-wizard',
-  imports: [WizardStep, RouterLink],
+  imports: [WizardStep, RouterLink, FormErrors, PageHeader],
   templateUrl: './service-wizard.html',
   styleUrl: './service-wizard.css',
 })
@@ -32,22 +34,25 @@ export class ServiceWizard {
   protected readonly selected = signal<ServiceConfiguration | null>(null);
   protected readonly stepIndex = signal(0);
 
-  private form: FormGroup | null = null;
+  /** Types whose `logo.png` failed to load — rendered as a monogram instead. */
+  private readonly failedLogos = signal<ReadonlySet<string>>(new Set());
+
+  private readonly form = signal<FormGroup | null>(null);
 
   protected readonly wizard = computed(() => this.selected()?.create ?? null);
   protected readonly steps = computed(() => this.wizard()?.steps ?? []);
   protected readonly currentStep = computed(() => this.steps()[this.stepIndex()] ?? null);
   protected readonly isFirst = computed(() => this.stepIndex() === 0);
   protected readonly isLast = computed(() => this.stepIndex() === this.steps().length - 1);
+  protected readonly stepGroup = computed(
+    () => this.form()?.get(this.currentStep()?.id ?? '') as FormGroup,
+  );
 
   constructor() {
-    this.serviceService.createWizard().subscribe({
+    this.serviceService.uiConfigurations().subscribe({
       next: (configs) => {
         this.configs.set(configs);
         this.loading.set(false);
-        if (configs.length === 1) {
-          this.select(configs[0]);
-        }
       },
       error: () => {
         this.error.set(true);
@@ -56,13 +61,26 @@ export class ServiceWizard {
     });
   }
 
-  protected stepGroup(): FormGroup {
-    return this.form!.get(this.currentStep()!.name) as FormGroup;
+  /** Public-folder path for a service type's logo (see `public/services/<type>/logo.png`). */
+  protected logoUrl(type: string): string {
+    return `services/${type}/logo.png`;
+  }
+
+  protected logoFailed(type: string): boolean {
+    return this.failedLogos().has(type);
+  }
+
+  protected onLogoError(type: string): void {
+    this.failedLogos.update((failed) => new Set(failed).add(type));
+  }
+
+  protected monogram(type: string): string {
+    return type.slice(0, 2).toUpperCase();
   }
 
   protected select(config: ServiceConfiguration): void {
     this.selected.set(config);
-    this.form = buildWizardForm(this.fb, config.create);
+    this.form.set(buildForm(this.fb, wizardSections(config.create)));
     this.stepIndex.set(0);
   }
 
@@ -82,27 +100,24 @@ export class ServiceWizard {
     this.stepIndex.set(index);
   }
 
-  protected generalErrors(): ErrorMessageResponse[] {
-    return this.errors().filter((error) => !error.field);
-  }
-
   protected submit(): void {
     const wizard = this.wizard();
     const config = this.selected();
-    if (!wizard || !config || !this.form) {
+    const form = this.form();
+    if (!wizard || !config || !form) {
       return;
     }
 
     this.submitting.set(true);
     this.errors.set([]);
 
-    const configuration = wizardFormToJson(wizard, this.form);
+    const configuration = formToJson(wizardSections(wizard), form);
     const name = extractServiceName(configuration) ?? config.type;
 
     this.serviceService.createFromWizard({ type: config.type, name, configuration }).subscribe({
       next: () => this.router.navigate(['/services']),
       error: (error: HttpErrorResponse) => {
-        this.errors.set(error.error?.errors ?? [{ message: 'Could not create service.' }]);
+        this.errors.set(toErrorMessages(error, 'Could not create service.'));
         this.submitting.set(false);
       },
     });

@@ -3,9 +3,12 @@ package de.solidblocks.backend.service
 import de.solidblocks.backend.security.SolidblocksPrincipal
 import de.solidblocks.backend.service.model.ConfigurationOptionContainer
 import de.solidblocks.backend.service.model.ConfigurationOptionContainerType
+import de.solidblocks.backend.service.model.ConfigurationOptionTabContainer
 import de.solidblocks.backend.service.model.CreateServiceFromWizardRequest
 import de.solidblocks.backend.service.model.CreateServiceRequest
+import de.solidblocks.backend.service.model.ListConfigurationOption
 import de.solidblocks.backend.service.model.NumberConfigurationOption
+import de.solidblocks.backend.service.model.SecretConfigurationOption
 import de.solidblocks.backend.service.model.ServiceConfiguration
 import de.solidblocks.backend.service.model.ServiceConfigurationCreateWizard
 import de.solidblocks.backend.service.model.ServiceConfigurationEditor
@@ -38,10 +41,7 @@ class ServiceController(
     fun create(
         @AuthenticationPrincipal principal: SolidblocksPrincipal,
         @RequestBody request: CreateServiceRequest,
-    ): ServiceResponse =
-        serviceService
-            .create(principal.tenant, request.name, permissions(principal))
-            .toResponse()
+    ): ServiceResponse = serviceService.create(principal.tenant, request.name, permissions(principal)).toResponse()
 
     @PostMapping(value = ["/services/wizard"], consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun createFromWizard(
@@ -60,43 +60,145 @@ class ServiceController(
     @GetMapping(value = ["/services"])
     fun list(
         @AuthenticationPrincipal principal: SolidblocksPrincipal,
-    ): List<ServiceResponse> =
-        serviceService
-            .list(principal.tenant, permissions(principal))
-            .map { it.toResponse() }
+    ): List<ServiceResponse> = serviceService.list(principal.tenant, permissions(principal)).map { it.toResponse() }
 
     @GetMapping(value = ["/services/ui/configuration"])
-    fun createWizard(
+    fun uiConfigurations(
         @AuthenticationPrincipal principal: SolidblocksPrincipal,
     ): List<ServiceConfiguration> =
         listOf(
             ServiceConfiguration(
                 "postgresql",
                 ServiceConfigurationCreateWizard(
-                    "foo-bar",
+                    "PostgreSQL",
                     listOf(
                         ServiceConfigurationWizardStep(
-                            "page1",
-                            listOf(
-                                ConfigurationOptionContainer(
-                                    "basic",
-                                    ConfigurationOptionContainerType.vertical,
-                                    listOf(TextConfigurationOption("name")),
+                            id = "general",
+                            name = "general",
+                            options =
+                                listOf(
+                                    ConfigurationOptionContainer(
+                                        id = "connection",
+                                        type = ConfigurationOptionContainerType.vertical,
+                                        name = "connection",
+                                        options =
+                                            listOf(
+                                                TextConfigurationOption("name", "name"),
+                                                NumberConfigurationOption("port", "port"),
+                                            ),
+                                    ),
+                                    ConfigurationOptionContainer(
+                                        id = "credentials",
+                                        type = ConfigurationOptionContainerType.vertical,
+                                        name = "credentials",
+                                        options =
+                                            listOf(
+                                                TextConfigurationOption("username", "username"),
+                                                SecretConfigurationOption("password", "password"),
+                                            ),
+                                    ),
                                 ),
-                            ),
+                        ),
+                        ServiceConfigurationWizardStep(
+                            id = "extensions",
+                            name = "extensions",
+                            options =
+                                listOf(
+                                    ConfigurationOptionContainer(
+                                        id = "extensions-layout",
+                                        type = ConfigurationOptionContainerType.vertical,
+                                        options =
+                                            listOf(
+                                                ListConfigurationOption(
+                                                    "extensions",
+                                                    "extensions",
+                                                    listOf(
+                                                        TextConfigurationOption("name", "name"),
+                                                        TextConfigurationOption("version", "version"),
+                                                    ),
+                                                ),
+                                            ),
+                                    ),
+                                ),
                         ),
                     ),
                 ),
                 ServiceConfigurationEditor(
-                    "foo-bar",
+                    "PostgreSQL",
                     listOf(
-                        ConfigurationOptionContainer(
-                            "basic",
-                            ConfigurationOptionContainerType.vertical,
-                            listOf(
-                                TextConfigurationOption("name"),
-                                NumberConfigurationOption("name"),
-                            ),
+                        ConfigurationOptionTabContainer(
+                            id = "general",
+                            name = "general",
+                            children =
+                                listOf(
+                                    ConfigurationOptionContainer(
+                                        id = "connection",
+                                        type = ConfigurationOptionContainerType.vertical,
+                                        name = "connection",
+                                        options =
+                                            listOf(
+                                                TextConfigurationOption("name", "name"),
+                                                NumberConfigurationOption("port", "port"),
+                                            ),
+                                    ),
+                                    ConfigurationOptionContainer(
+                                        id = "credentials",
+                                        type = ConfigurationOptionContainerType.vertical,
+                                        name = "credentials",
+                                        options =
+                                            listOf(
+                                                TextConfigurationOption("username", "username"),
+                                                SecretConfigurationOption("password", "password"),
+                                            ),
+                                    ),
+                                ),
+                        ),
+                    ),
+                ),
+            ),
+            ServiceConfiguration(
+                "docker",
+                ServiceConfigurationCreateWizard(
+                    "Docker",
+                    listOf(
+                        ServiceConfigurationWizardStep(
+                            id = "general",
+                            name = "general",
+                            options =
+                                listOf(
+                                    ConfigurationOptionContainer(
+                                        id = "basic",
+                                        type = ConfigurationOptionContainerType.vertical,
+                                        name = "basic",
+                                        options =
+                                            listOf(
+                                                TextConfigurationOption("name", "name"),
+                                                TextConfigurationOption("image", "image"),
+                                            ),
+                                    ),
+                                ),
+                        ),
+                    ),
+                ),
+                ServiceConfigurationEditor(
+                    "Docker",
+                    listOf(
+                        ConfigurationOptionTabContainer(
+                            id = "general",
+                            name = "general",
+                            children =
+                                listOf(
+                                    ConfigurationOptionContainer(
+                                        id = "basic",
+                                        type = ConfigurationOptionContainerType.vertical,
+                                        name = "basic",
+                                        options =
+                                            listOf(
+                                                TextConfigurationOption("name", "name"),
+                                                TextConfigurationOption("image", "image"),
+                                            ),
+                                    ),
+                                ),
                         ),
                     ),
                 ),
@@ -107,24 +209,27 @@ class ServiceController(
     fun get(
         @AuthenticationPrincipal principal: SolidblocksPrincipal,
         @PathVariable id: UUID,
-    ): ServiceResponse =
-        serviceService
-            .get(ServiceId(id), permissions(principal))
-            ?.toResponse()
-            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+    ): ServiceResponse {
+        val permissions = permissions(principal)
+        val service = serviceService.get(ServiceId(id), permissions) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        return service.toResponse(serviceService.getConfiguration(ServiceId(id), permissions) ?: emptyMap())
+    }
 
     @PutMapping(value = ["/services/{id}"], consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun update(
         @AuthenticationPrincipal principal: SolidblocksPrincipal,
         @PathVariable id: UUID,
         @RequestBody request: UpdateServiceRequest,
-    ): ServiceResponse =
-        serviceService
-            .update(ServiceId(id), request.name, permissions(principal))
-            ?.toResponse()
-            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+    ): ServiceResponse {
+        val permissions = permissions(principal)
+        val service =
+            serviceService.update(ServiceId(id), request.name, request.configuration, permissions)
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        return service.toResponse(serviceService.getConfiguration(ServiceId(id), permissions) ?: emptyMap())
+    }
 
     private fun permissions(principal: SolidblocksPrincipal) = ResourcePermissions.tenantPermissions(principal.tenantName)
 
-    private fun ServiceEntity.toResponse() = ServiceResponse(id.uuid.toString(), name.name, type)
+    private fun ServiceEntity.toResponse(configuration: Map<String, Any> = emptyMap()) =
+        ServiceResponse(id.uuid.toString(), name.name, type, configuration)
 }

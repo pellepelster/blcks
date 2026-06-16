@@ -4,12 +4,13 @@ import { RouterLink } from '@angular/router';
 import { catchError, map, of } from 'rxjs';
 
 import { ServiceControllerService, ServiceResponse } from '../../api';
+import { PageHeader } from '../../page-header/page-header';
 
 type ListResult = { services: ServiceResponse[]; error: boolean };
 
 @Component({
   selector: 'app-service-list',
-  imports: [RouterLink],
+  imports: [RouterLink, PageHeader],
   templateUrl: './service-list.html',
   styleUrl: './service-list.css',
 })
@@ -27,4 +28,12 @@ export class ServiceList {
   protected readonly loading = computed(() => this.result() === undefined);
   protected readonly error = computed(() => this.result()?.error ?? false);
   protected readonly services = computed(() => this.result()?.services ?? []);
+
+  protected readonly subtitle = computed(() => {
+    if (this.loading() || this.error()) {
+      return 'managed service instances';
+    }
+    const count = this.services().length;
+    return `${count} managed ${count === 1 ? 'instance' : 'instances'}`;
+  });
 }
