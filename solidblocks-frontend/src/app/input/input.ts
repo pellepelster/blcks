@@ -1,4 +1,4 @@
-import { Component, forwardRef, input, signal } from '@angular/core';
+import { Component, computed, forwardRef, input, signal } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { ErrorMessageResponse } from '../api';
 
@@ -34,9 +34,9 @@ export class Input implements ControlValueAccessor {
   protected readonly disabled = signal(false);
 
   /** Errors from the response whose `field` matches this input. */
-  protected fieldErrors(): ErrorMessageResponse[] {
-    return this.errors().filter((error) => error.field === this.field());
-  }
+  protected readonly fieldErrors = computed(() =>
+    this.errors().filter((error) => error.field === this.field()),
+  );
 
   private onChange: (value: string) => void = () => {};
   protected onTouched: () => void = () => {};

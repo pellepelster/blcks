@@ -1,0 +1,9 @@
+@if (general().length > 0) {
+  <div class="alert alert-danger" role="alert">
+    <ul class="mb-0">
+      @for (error of general(); track error.code) {
+        <li>{{ error.message }}</li>
+      }
+    </ul>
+  </div>
+}

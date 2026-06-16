@@ -1,7 +1,7 @@
 import { Component, computed, input } from '@angular/core';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 
-import { ConfigurationOption, ListConfigurationOption } from '../../../api';
+import { ConfigurationOption, ErrorMessageResponse, ListConfigurationOption } from '../../../api';
 import { Input } from '../../../input/input';
 import { ListOption } from '../list-option/list-option';
 import { OPTION_TYPE } from '../wizard-form';
@@ -19,11 +19,12 @@ import { OPTION_TYPE } from '../wizard-form';
 export class ConfigOption {
   readonly option = input.required<ConfigurationOption>();
   readonly group = input.required<FormGroup>();
+  readonly errors = input<ErrorMessageResponse[]>([]);
 
   protected readonly optionType = OPTION_TYPE;
 
-  protected readonly control = computed(() => this.group().get(this.option().name) as FormControl);
-  protected readonly array = computed(() => this.group().get(this.option().name) as FormArray);
+  protected readonly control = computed(() => this.group().get(this.option().id) as FormControl);
+  protected readonly array = computed(() => this.group().get(this.option().id) as FormArray);
   protected readonly listOption = computed(() => this.option() as ListConfigurationOption);
 
   /** HTML input type for the reused {@link Input} control. */

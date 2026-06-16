@@ -39,9 +39,14 @@
           ></button>
         </div>
         <div class="modal-body">
-          @for (sub of option().options; track sub.name) {
+          @for (sub of option().options; track sub.id) {
             <div class="mb-3">
-              <app-input [label]="sub.name" [field]="sub.name" [formControlName]="sub.name" />
+              <app-input
+                [label]="sub.name"
+                [field]="sub.id"
+                [formControlName]="sub.id"
+                [errors]="errors()"
+              />
             </div>
           }
         </div>

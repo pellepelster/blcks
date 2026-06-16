@@ -4,11 +4,12 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 
 import { ErrorMessageResponse, RegisterControllerService, RegisterResponse } from '../api';
+import { FormErrors, toErrorMessages } from '../form-errors/form-errors';
 import { Input } from '../input/input';
 
 @Component({
   selector: 'app-register',
-  imports: [ReactiveFormsModule, Input, RouterLink],
+  imports: [ReactiveFormsModule, Input, RouterLink, FormErrors],
   templateUrl: './register.html',
   styleUrl: './register.css',
 })
@@ -24,11 +25,6 @@ export class Register {
   protected readonly submitting = signal(false);
   protected readonly success = signal<RegisterResponse | null>(null);
   protected readonly errors = signal<ErrorMessageResponse[]>([]);
-
-  /** Errors not tied to a specific field. */
-  protected generalErrors(): ErrorMessageResponse[] {
-    return this.errors().filter((error) => !error.field);
-  }
 
   protected submit(): void {
     if (this.form.invalid) {
@@ -46,7 +42,7 @@ export class Register {
         this.submitting.set(false);
       },
       error: (error: HttpErrorResponse) => {
-        this.errors.set(error.error?.errors ?? [{ message: 'Registration failed.' }]);
+        this.errors.set(toErrorMessages(error, 'Registration failed.'));
         this.submitting.set(false);
       },
     });

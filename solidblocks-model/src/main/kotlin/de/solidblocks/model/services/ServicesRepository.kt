@@ -1,5 +1,6 @@
 package de.solidblocks.model.services
 
+import com.fasterxml.jackson.core.type.TypeReference
 import de.solidblocks.model.BaseNamedRepository
 import de.solidblocks.model.ModelConstants.modelNow
 import de.solidblocks.model.ModelConstants.newId
@@ -120,10 +121,30 @@ class ServicesRepository(
         permissions: ResourcePermissions,
     ) = list(permissions, SERVICES.ID.eq(id.uuid))
 
+    fun getConfiguration(
+        id: ServiceId,
+        permissions: ResourcePermissions,
+    ): Map<String, Any>? {
+        if (get(id, permissions) == null) {
+            return null
+        }
+
+        val value = configurationRepository.latestValue(WIZARD_CONFIGURATION, id) ?: return emptyMap()
+        return blcksObjectMapper().readValue(value, object : TypeReference<Map<String, Any>>() {})
+    }
+
     @Transactional
     fun update(
         id: ServiceId,
         name: String,
+        permissions: ResourcePermissions,
+    ): ServiceEntity? = update(id, name, null, permissions)
+
+    @Transactional
+    fun update(
+        id: ServiceId,
+        name: String,
+        configuration: Map<String, Any>?,
         permissions: ResourcePermissions,
     ): ServiceEntity? {
         EntityName.requireValid(name)
@@ -137,6 +158,10 @@ class ServicesRepository(
             .set(SERVICES.NAME, name)
             .where(SERVICES.ID.eq(id.uuid))
             .execute()
+
+        if (configuration != null) {
+            configurationRepository.setValue(id, WIZARD_CONFIGURATION, blcksObjectMapper().writeValueAsString(configuration))
+        }
 
         return get(id, permissions)
     }
