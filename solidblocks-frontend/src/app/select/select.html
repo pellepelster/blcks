@@ -1,0 +1,25 @@
+<label [for]="id" class="form-label">
+  {{ label() }}
+  @if (required()) {
+    <span class="text-danger" aria-hidden="true">&nbsp;*</span>
+  }
+</label>
+<select
+  [id]="id"
+  class="form-select"
+  [class.is-invalid]="fieldErrors().length > 0 || controlError()"
+  [disabled]="disabled()"
+  (change)="onSelect($event)"
+  (blur)="onTouched()"
+>
+  <option value="" disabled hidden [selected]="!value()">Select…</option>
+  @for (choice of choices(); track choice.name) {
+    <option [value]="choice.name" [selected]="choice.name === value()">{{ choice.label }}</option>
+  }
+</select>
+@for (error of fieldErrors(); track error.code) {
+  <div class="invalid-feedback">{{ error.message }}</div>
+}
+@if (controlError() && fieldErrors().length === 0) {
+  <div class="invalid-feedback">A selection is required.</div>
+}

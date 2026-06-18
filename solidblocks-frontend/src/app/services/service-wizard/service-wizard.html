@@ -42,6 +42,7 @@
               type="button"
               class="stepper-marker"
               (click)="goTo(i)"
+              [disabled]="validating()"
               [attr.aria-current]="i === stepIndex()"
             >
               @if (i < stepIndex()) {
@@ -50,7 +51,7 @@
                 {{ i + 1 }}
               }
             </button>
-            <button type="button" class="stepper-label" (click)="goTo(i)">
+            <button type="button" class="stepper-label" (click)="goTo(i)" [disabled]="validating()">
               {{ step.name ?? step.id }}
             </button>
           </li>
@@ -80,13 +81,20 @@
               <button
                 type="button"
                 class="btn btn-primary"
-                [disabled]="submitting()"
+                [disabled]="submitting() || formInvalid()"
                 (click)="submit()"
               >
                 {{ submitting() ? 'Creating…' : 'Create service' }}
               </button>
             } @else {
-              <button type="button" class="btn btn-primary" (click)="next()">Continue →</button>
+              <button
+                type="button"
+                class="btn btn-primary"
+                [disabled]="stepInvalid() || validating()"
+                (click)="next()"
+              >
+                {{ validating() ? 'Checking…' : 'Continue →' }}
+              </button>
             }
           </div>
         </div>

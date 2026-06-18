@@ -3,15 +3,26 @@ import { FormBuilder, FormGroup } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 
-import { ErrorMessageResponse, ServiceConfiguration, ServiceControllerService } from '../../api';
+import {
+  ErrorMessageResponse,
+  ServiceFrontendConfiguration,
+  ServicesControllerService,
+} from '../../api';
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { PageHeader } from '../../page-header/page-header';
 import { WizardStep } from './wizard-step/wizard-step';
-import { buildForm, extractServiceName, formToJson, wizardSections } from './wizard-form';
+import {
+  buildForm,
+  formToJson,
+  sectionToJson,
+  takeServiceLinks,
+  takeServiceName,
+  wizardSections,
+} from './wizard-form';
 
 /**
  * Generic, config-driven service-creation wizard. It loads the available
- * {@link ServiceConfiguration}s, builds a reactive form from the selected
+ * {@link ServiceFrontendConfiguration}s, builds a reactive form from the selected
  * type's `create` wizard and walks the user through its steps.
  */
 @Component({
@@ -22,16 +33,17 @@ import { buildForm, extractServiceName, formToJson, wizardSections } from './wiz
 })
 export class ServiceWizard {
   private readonly fb = inject(FormBuilder);
-  private readonly serviceService = inject(ServiceControllerService);
+  private readonly serviceService = inject(ServicesControllerService);
   private readonly router = inject(Router);
 
   protected readonly loading = signal(true);
   protected readonly error = signal(false);
   protected readonly submitting = signal(false);
+  protected readonly validating = signal(false);
   protected readonly errors = signal<ErrorMessageResponse[]>([]);
 
-  protected readonly configs = signal<ServiceConfiguration[]>([]);
-  protected readonly selected = signal<ServiceConfiguration | null>(null);
+  protected readonly configs = signal<ServiceFrontendConfiguration[]>([]);
+  protected readonly selected = signal<ServiceFrontendConfiguration | null>(null);
   protected readonly stepIndex = signal(0);
 
   /** Types whose `logo.png` failed to load — rendered as a monogram instead. */
@@ -78,10 +90,22 @@ export class ServiceWizard {
     return type.slice(0, 2).toUpperCase();
   }
 
-  protected select(config: ServiceConfiguration): void {
+  protected select(config: ServiceFrontendConfiguration): void {
     this.selected.set(config);
     this.form.set(buildForm(this.fb, wizardSections(config.create)));
     this.stepIndex.set(0);
+  }
+
+  /** The current step's controls have validation errors (e.g. a required field is empty). */
+  protected stepInvalid(): boolean {
+    const group = this.stepGroup();
+    return !!group && group.invalid;
+  }
+
+  /** The whole form has validation errors — guards the final submit. */
+  protected formInvalid(): boolean {
+    const form = this.form();
+    return !!form && form.invalid;
   }
 
   protected previous(): void {
@@ -91,13 +115,53 @@ export class ServiceWizard {
   }
 
   protected next(): void {
-    if (!this.isLast()) {
-      this.stepIndex.update((index) => index + 1);
+    if (this.isLast()) {
+      return;
     }
+    this.advanceTo(this.stepIndex() + 1);
   }
 
   protected goTo(index: number): void {
-    this.stepIndex.set(index);
+    if (index === this.stepIndex()) {
+      return;
+    }
+    // moving backwards is always allowed; moving forward validates the current step first
+    if (index < this.stepIndex()) {
+      this.stepIndex.set(index);
+      return;
+    }
+    this.advanceTo(index);
+  }
+
+  /**
+   * Moves to step [index] only after the service type validates the current step's inputs. The
+   * current step's controls are checked client-side first; if they pass, its attributes are sent to
+   * the backend and the move proceeds only when no validation errors are returned.
+   */
+  private advanceTo(index: number): void {
+    const config = this.selected();
+    const step = this.currentStep();
+    const group = this.stepGroup();
+    if (!config || !step || !group || this.validating() || this.stepInvalid()) {
+      return;
+    }
+
+    this.validating.set(true);
+    const attributes = sectionToJson(step.children, group);
+
+    this.serviceService
+      .validateWizardStep({ type: config.type, stepId: step.id, ...attributes })
+      .subscribe({
+        next: () => {
+          this.errors.set([]);
+          this.stepIndex.set(index);
+          this.validating.set(false);
+        },
+        error: (error: HttpErrorResponse) => {
+          this.errors.set(toErrorMessages(error, 'Could not validate step.'));
+          this.validating.set(false);
+        },
+      });
   }
 
   protected submit(): void {
@@ -112,14 +176,17 @@ export class ServiceWizard {
     this.errors.set([]);
 
     const configuration = formToJson(wizardSections(wizard), form);
-    const name = extractServiceName(configuration) ?? config.type;
+    const name = takeServiceName(configuration);
+    const links = takeServiceLinks(configuration);
 
-    this.serviceService.createFromWizard({ type: config.type, name, configuration }).subscribe({
-      next: () => this.router.navigate(['/services']),
-      error: (error: HttpErrorResponse) => {
-        this.errors.set(toErrorMessages(error, 'Could not create service.'));
-        this.submitting.set(false);
-      },
-    });
+    this.serviceService
+      .createFromWizard({ type: config.type, name, links, ...configuration })
+      .subscribe({
+        next: () => this.router.navigate(['/services']),
+        error: (error: HttpErrorResponse) => {
+          this.errors.set(toErrorMessages(error, 'Could not create service.'));
+          this.submitting.set(false);
+        },
+      });
   }
 }

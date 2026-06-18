@@ -20,7 +20,10 @@ import io.swagger.v3.oas.annotations.media.Schema
     JsonSubTypes.Type(value = TextConfigurationOption::class, name = "text"),
     JsonSubTypes.Type(value = SecretConfigurationOption::class, name = "secret"),
     JsonSubTypes.Type(value = NumberConfigurationOption::class, name = "number"),
+    JsonSubTypes.Type(value = ChoiceConfigurationOption::class, name = "choice"),
     JsonSubTypes.Type(value = ListConfigurationOption::class, name = "list"),
+    JsonSubTypes.Type(value = KeyValueConfigurationOption::class, name = "keyvalue"),
+    JsonSubTypes.Type(value = ServiceLinkConfigurationOption::class, name = "service-link"),
 )
 @Schema(
     discriminatorProperty = "type",
@@ -28,12 +31,16 @@ import io.swagger.v3.oas.annotations.media.Schema
         DiscriminatorMapping(value = "text", schema = TextConfigurationOption::class),
         DiscriminatorMapping(value = "secret", schema = SecretConfigurationOption::class),
         DiscriminatorMapping(value = "number", schema = NumberConfigurationOption::class),
+        DiscriminatorMapping(value = "choice", schema = ChoiceConfigurationOption::class),
         DiscriminatorMapping(value = "list", schema = ListConfigurationOption::class),
+        DiscriminatorMapping(value = "keyvalue", schema = KeyValueConfigurationOption::class),
+        DiscriminatorMapping(value = "service-link", schema = ServiceLinkConfigurationOption::class),
     ],
 )
 sealed class ConfigurationOption(
-    val id: String,
     val name: String,
+    /** when `true` the control must hold a value (text/number entered, or at least one selection) */
+    val required: Boolean = false,
 ) {
     abstract val type: String
 }
@@ -48,6 +55,7 @@ sealed class ConfigurationOption(
     JsonSubTypes.Type(value = TextConfigurationOption::class, name = "text"),
     JsonSubTypes.Type(value = SecretConfigurationOption::class, name = "secret"),
     JsonSubTypes.Type(value = NumberConfigurationOption::class, name = "number"),
+    JsonSubTypes.Type(value = ChoiceConfigurationOption::class, name = "choice"),
 )
 @Schema(
     discriminatorProperty = "type",
@@ -55,20 +63,21 @@ sealed class ConfigurationOption(
         DiscriminatorMapping(value = "text", schema = TextConfigurationOption::class),
         DiscriminatorMapping(value = "secret", schema = SecretConfigurationOption::class),
         DiscriminatorMapping(value = "number", schema = NumberConfigurationOption::class),
+        DiscriminatorMapping(value = "choice", schema = ChoiceConfigurationOption::class),
     ],
 )
 sealed class SimpleConfigurationOption(
-    id: String,
     name: String,
-) : ConfigurationOption(id, name)
+    required: Boolean = false,
+) : ConfigurationOption(name, required)
 
 /**
  * text control, not masked
  */
 class TextConfigurationOption(
-    id: String,
     name: String,
-) : SimpleConfigurationOption(id, name) {
+    required: Boolean = false,
+) : SimpleConfigurationOption(name, required) {
     override val type = "text"
 }
 
@@ -76,9 +85,9 @@ class TextConfigurationOption(
  * masked text control
  */
 class SecretConfigurationOption(
-    id: String,
     name: String,
-) : SimpleConfigurationOption(id, name) {
+    required: Boolean = false,
+) : SimpleConfigurationOption(name, required) {
     override val type = "secret"
 }
 
@@ -86,10 +95,45 @@ class SecretConfigurationOption(
  * control for full non-decimal numbers
  */
 class NumberConfigurationOption(
-    id: String,
     name: String,
-) : SimpleConfigurationOption(id, name) {
+    required: Boolean = false,
+) : SimpleConfigurationOption(name, required) {
     override val type = "number"
+}
+
+/**
+ * a single choice of a [ChoiceConfigurationOption]: `label` is shown in the frontend, `name` is
+ * the value written to the produced json
+ */
+data class DropdownChoice(
+    val label: String,
+    val name: String,
+)
+
+/**
+ * how a [ChoiceConfigurationOption] is rendered and whether one or several choices can be picked:
+ * `dropdown` is a single-select dropdown, `multi` a checkbox list and `tag` a tag/chip selector;
+ * `multi` and `tag` are multi-select
+ */
+@Suppress("ktlint:standard:enum-entry-name-case")
+enum class ChoiceDisplay {
+    dropdown,
+    multi,
+    tag,
+}
+
+/**
+ * choice control. [display] selects the rendering and selection mode: `dropdown` is single-select
+ * and stores the selected choice's `name`; `multi` (checkbox list) and `tag` (tag/chip selector)
+ * are multi-select and store the list of selected `name`s
+ */
+class ChoiceConfigurationOption(
+    name: String,
+    val choices: List<DropdownChoice>,
+    val display: ChoiceDisplay = ChoiceDisplay.dropdown,
+    required: Boolean = false,
+) : SimpleConfigurationOption(name, required) {
+    override val type = "choice"
 }
 
 /**
@@ -97,11 +141,36 @@ class NumberConfigurationOption(
  * modal dialog and options can be removed via an delete function
  */
 class ListConfigurationOption(
-    id: String,
     name: String,
     val options: List<SimpleConfigurationOption>,
-) : ConfigurationOption(id, name) {
+    required: Boolean = false,
+) : ConfigurationOption(name, required) {
     override val type = "list"
+}
+
+/**
+ * control for an open set of key/value pairs, edited as inline rows. its value is a json object
+ * mapping each entered key to its value, e.g. environment variables. [keyLabel] and [valueLabel]
+ * are the column captions shown in the frontend
+ */
+class KeyValueConfigurationOption(
+    name: String,
+    val keyLabel: String = "Key",
+    val valueLabel: String = "Value",
+    required: Boolean = false,
+) : ConfigurationOption(name, required) {
+    override val type = "keyvalue"
+}
+
+/**
+ * multi-select control whose choices are the services the current tenant can link to; the frontend
+ * fetches them from the backend. its value is the list of selected service ids
+ */
+class ServiceLinkConfigurationOption(
+    name: String,
+    required: Boolean = false,
+) : ConfigurationOption(name, required) {
+    override val type = "service-link"
 }
 
 @Suppress("ktlint:standard:enum-entry-name-case")
@@ -127,14 +196,14 @@ class ConfigurationOptionTabContainer(
     val children: List<ConfigurationOptionContainer> = emptyList(),
 )
 
-data class ServiceConfigurationWizardStep(
+data class ConfigurationWizardStep(
     val id: String,
     val name: String? = null,
-    val options: List<ConfigurationOptionContainer>,
+    val children: List<ConfigurationOptionContainer>,
 )
 
 /**
- * configuration for a service configuration wizard, each `ServiceConfigurationWizardStep` should
+ * configuration for a service configuration wizard, each `ConfigurationWizardStep` should
  * be a single step in the wizard. the resulting json structure is decoupled from the ui structure:
  * a step/container nests its children under its `name` only when a `name` is set; steps/containers
  * without a `name` are layout-only and add no nesting level (their options are spread into the
@@ -144,26 +213,24 @@ data class ServiceConfigurationWizardStep(
  * {
  *   "<step_name>": {
  *          "<container_name>": {
- *              "<option_name>": {
- *                  "value": "<option_value>"
- *              }
+ *              "<option_name>": "<option_value>"
  *          }
  *    }
  * }
  * ```
  */
-data class ServiceConfigurationCreateWizard(
+data class ServiceFrontendConfigurationCreateWizard(
     val title: String,
-    val steps: List<ServiceConfigurationWizardStep>,
+    val steps: List<ConfigurationWizardStep>,
 )
 
-data class ServiceConfigurationEditor(
+data class ServiceFrontendConfigurationEditor(
     val title: String,
     val tabs: List<ConfigurationOptionTabContainer>,
 )
 
-data class ServiceConfiguration(
+data class ServiceFrontendConfiguration(
     val type: String,
-    val create: ServiceConfigurationCreateWizard,
-    val editor: ServiceConfigurationEditor,
+    val create: ServiceFrontendConfigurationCreateWizard,
+    val editor: ServiceFrontendConfigurationEditor,
 )

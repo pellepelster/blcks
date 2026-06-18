@@ -1,0 +1,14 @@
+@if (loading()) {
+  <p class="text-muted small mb-0">Loading services…</p>
+} @else if (choices().length === 0) {
+  <p class="text-muted small mb-0">No other services to link to.</p>
+} @else {
+  <app-tag-select
+    [label]="label()"
+    [field]="field()"
+    [choices]="choices()"
+    [required]="required()"
+    [formControl]="control()"
+    [errors]="errors()"
+  />
+}

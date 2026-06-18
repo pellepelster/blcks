@@ -5,6 +5,7 @@ import de.solidblocks.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.model.db.tables.references.SERVICES
+import de.solidblocks.model.db.tables.references.SERVICE_LINKS
 import de.solidblocks.model.db.tables.references.TENANTS
 import de.solidblocks.model.entities.ServiceName
 import de.solidblocks.model.resourcegroups.ResourceGroupsRepository
@@ -39,6 +40,7 @@ class ServicesRepositoryTest
         @BeforeEach
         fun clean() {
             dsl.deleteFrom(DEPLOYMENTS).execute()
+            dsl.deleteFrom(SERVICE_LINKS).execute()
             dsl.deleteFrom(SERVICES).execute()
             dsl.deleteFrom(ENVIRONMENTS).execute()
             dsl.deleteFrom(RESOURCE_GROUPS).execute()
@@ -121,6 +123,28 @@ class ServicesRepositoryTest
             shouldThrow<IllegalStateException> {
                 repository.get(shared, adminPermissions())
             }
+        }
+
+        @Test
+        fun `setLinks persists and replaces a service's links, exposed as references`() {
+            val tenant = tenantsRepository.create(randomName(), adminPermissions())
+            val group = resourceGroupsRepository.create(tenant.id, randomName(), adminPermissions())
+            val a = repository.create(group.id, randomName(), "docker", adminPermissions())
+            val b = repository.create(group.id, randomName(), "postgresql", adminPermissions())
+            val c = repository.create(group.id, randomName(), "docker", adminPermissions())
+
+            repository.setLinks(a.id, listOf(b.id, c.id))
+
+            val links = repository.get(a.id, adminPermissions())!!.links
+            links.map { it.id }.toSet() shouldBe setOf(b.id, c.id)
+            links.first { it.id == b.id }.type shouldBe "postgresql"
+            repository.linkedServiceIds(a.id).toSet() shouldBe setOf(b.id, c.id)
+
+            repository.setLinks(a.id, listOf(b.id))
+            repository.get(a.id, adminPermissions())!!.links.map { it.id } shouldBe listOf(b.id)
+
+            repository.setLinks(a.id, emptyList())
+            repository.get(a.id, adminPermissions())!!.links shouldHaveSize 0
         }
 
         @Test

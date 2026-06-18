@@ -1,9 +1,14 @@
-<label [for]="id" class="form-label">{{ label() }}</label>
+<label [for]="id" class="form-label">
+  {{ label() }}
+  @if (required()) {
+    <span class="text-danger" aria-hidden="true">&nbsp;*</span>
+  }
+</label>
 <input
   [id]="id"
   [type]="type()"
   class="form-control"
-  [class.is-invalid]="fieldErrors().length > 0"
+  [class.is-invalid]="fieldErrors().length > 0 || controlError()"
   [value]="value()"
   [disabled]="disabled()"
   (input)="onInput($event)"
@@ -11,4 +16,7 @@
 />
 @for (error of fieldErrors(); track error.code) {
   <div class="invalid-feedback">{{ error.message }}</div>
+}
+@if (controlError() && fieldErrors().length === 0) {
+  <div class="invalid-feedback">This field is required.</div>
 }

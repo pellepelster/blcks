@@ -1,37 +1,42 @@
 import { FormArray, FormBuilder, FormGroup } from '@angular/forms';
 
-import { ServiceConfigurationCreateWizard, ServiceConfigurationEditor } from '../../api';
+import {
+  ServiceFrontendConfigurationCreateWizard,
+  ServiceFrontendConfigurationEditor,
+} from '../../api';
 import {
   buildForm,
+  buildKeyValuePairGroup,
   buildListItemGroup,
   editorSections,
   flattenContainers,
   formToJson,
   populateForm,
+  takeServiceLinks,
   wizardSections,
 } from './wizard-form';
 
-const wizard: ServiceConfigurationCreateWizard = {
+const wizard: ServiceFrontendConfigurationCreateWizard = {
   title: 'PostgreSQL',
   steps: [
     {
       id: 'page1',
       name: 'page1',
-      options: [
+      children: [
         {
           id: 'basic',
           name: 'basic',
           type: 'vertical',
           options: [
-            { id: 'name', name: 'name', type: 'text' },
-            { id: 'password', name: 'password', type: 'secret' },
+            { name: 'name', type: 'text', required: false },
+            { name: 'password', type: 'secret', required: false },
           ],
           children: [
             {
               id: 'tuning',
               name: 'tuning',
               type: 'horizontal',
-              options: [{ id: 'connections', name: 'connections', type: 'number' }],
+              options: [{ name: 'connections', type: 'number', required: false }],
               children: [],
             },
           ],
@@ -41,10 +46,9 @@ const wizard: ServiceConfigurationCreateWizard = {
           type: 'vertical',
           options: [
             {
-              id: 'extensions',
               name: 'extensions',
               type: 'list',
-              options: [{ id: 'extension', name: 'extension', type: 'text' }],
+              options: [{ name: 'extension', type: 'text' }],
             } as never,
           ],
           children: [],
@@ -62,7 +66,7 @@ describe('wizard-form', () => {
   });
 
   it('flattens nested child containers depth-first', () => {
-    const ids = flattenContainers(wizard.steps[0].options).map((container) => container.id);
+    const ids = flattenContainers(wizard.steps[0].children).map((container) => container.id);
     expect(ids).toEqual(['basic', 'tuning', 'extensions']);
   });
 
@@ -83,7 +87,7 @@ describe('wizard-form', () => {
     const list = form.get(['page1', 'extensions', 'extensions']) as FormArray;
     const item = buildListItemGroup(
       fb,
-      wizard.steps[0].options[1].options[0] as never,
+      wizard.steps[0].children[1].options[0] as never,
     ) as FormGroup;
     item.get('extension')!.setValue('pgcrypto');
     list.push(item);
@@ -91,28 +95,28 @@ describe('wizard-form', () => {
     expect(formToJson(wizardSections(wizard), form)).toEqual({
       page1: {
         basic: {
-          name: { value: 'db' },
-          password: { value: 'secret' },
+          name: 'db',
+          password: 'secret',
         },
         tuning: {
-          connections: { value: '100' },
+          connections: '100',
         },
-        extensions: { value: [{ extension: { value: 'pgcrypto' } }] },
+        extensions: [{ extension: 'pgcrypto' }],
       },
     });
   });
 
   it('adds no nesting level for unnamed steps and containers', () => {
-    const flat: ServiceConfigurationCreateWizard = {
+    const flat: ServiceFrontendConfigurationCreateWizard = {
       title: 'flat',
       steps: [
         {
           id: 'page1',
-          options: [
+          children: [
             {
               id: 'layout',
               type: 'vertical',
-              options: [{ id: 'name', name: 'name', type: 'text' }],
+              options: [{ name: 'name', type: 'text', required: false }],
               children: [],
             },
           ],
@@ -123,11 +127,65 @@ describe('wizard-form', () => {
     const form = buildForm(fb, wizardSections(flat));
     form.get(['page1', 'layout', 'name'])!.setValue('db');
 
-    expect(formToJson(wizardSections(flat), form)).toEqual({ name: { value: 'db' } });
+    expect(formToJson(wizardSections(flat), form)).toEqual({ name: 'db' });
   });
 });
 
-const editor: ServiceConfigurationEditor = {
+describe('service-link options', () => {
+  let fb: FormBuilder;
+
+  beforeEach(() => {
+    fb = new FormBuilder();
+  });
+
+  const wizardWithLinks: ServiceFrontendConfigurationCreateWizard = {
+    title: 'basics',
+    steps: [
+      {
+        id: 'basics',
+        children: [
+          {
+            id: 'basics',
+            type: 'vertical',
+            options: [
+              { name: 'name', type: 'text', required: true },
+              { name: 'links', type: 'service-link', required: false },
+            ],
+            children: [],
+          },
+        ],
+      },
+    ],
+  };
+
+  it('builds an array-valued control and round-trips the selected ids to the root', () => {
+    const form = buildForm(fb, wizardSections(wizardWithLinks));
+    const control = form.get(['basics', 'basics', 'links'])!;
+
+    expect(control.value).toEqual([]);
+
+    form.get(['basics', 'basics', 'name'])!.setValue('db');
+    control.setValue(['id-1', 'id-2']);
+
+    expect(formToJson(wizardSections(wizardWithLinks), form)).toEqual({
+      name: 'db',
+      links: ['id-1', 'id-2'],
+    });
+  });
+
+  it('takeServiceLinks extracts and removes the root links', () => {
+    const configuration: Record<string, unknown> = { name: 'db', links: ['id-1'], image: 'nginx' };
+
+    expect(takeServiceLinks(configuration)).toEqual(['id-1']);
+    expect(configuration).toEqual({ name: 'db', image: 'nginx' });
+  });
+
+  it('takeServiceLinks defaults to an empty list when no links are present', () => {
+    expect(takeServiceLinks({ name: 'db' })).toEqual([]);
+  });
+});
+
+const editor: ServiceFrontendConfigurationEditor = {
   title: 'PostgreSQL',
   tabs: [
     {
@@ -139,8 +197,8 @@ const editor: ServiceConfigurationEditor = {
           name: 'basic',
           type: 'vertical',
           options: [
-            { id: 'name', name: 'name', type: 'text' },
-            { id: 'connections', name: 'connections', type: 'number' },
+            { name: 'name', type: 'text', required: false },
+            { name: 'connections', type: 'number', required: false },
           ],
           children: [],
         },
@@ -149,10 +207,9 @@ const editor: ServiceConfigurationEditor = {
           type: 'vertical',
           options: [
             {
-              id: 'extensions',
               name: 'extensions',
               type: 'list',
-              options: [{ id: 'extension', name: 'extension', type: 'text' }],
+              options: [{ name: 'extension', type: 'text' }],
             } as never,
           ],
           children: [],
@@ -180,10 +237,10 @@ describe('editor-form', () => {
     const configuration = {
       general: {
         basic: {
-          name: { value: 'db' },
-          connections: { value: '100' },
+          name: 'db',
+          connections: '100',
         },
-        extensions: { value: [{ extension: { value: 'pgcrypto' } }] },
+        extensions: [{ extension: 'pgcrypto' }],
       },
     };
 
@@ -193,5 +250,211 @@ describe('editor-form', () => {
     expect(form.get(['general', 'basic', 'name'])!.value).toBe('db');
     expect((form.get(['general', 'extensions', 'extensions']) as FormArray).length).toBe(1);
     expect(formToJson(editorSections(editor), form)).toEqual(configuration);
+  });
+});
+
+const choiceWizard: ServiceFrontendConfigurationCreateWizard = {
+  title: 'choices',
+  steps: [
+    {
+      id: 'step1',
+      name: 'general',
+      children: [
+        {
+          id: 'general',
+          name: 'general',
+          type: 'vertical',
+          options: [
+            {
+              name: 'version',
+              type: 'choice',
+              display: 'dropdown',
+              choices: [{ label: 'PostgreSQL 16', name: '16' }],
+            },
+            {
+              name: 'libraries',
+              type: 'choice',
+              display: 'multi',
+              choices: [
+                { label: 'pg_stat_statements', name: 'pg_stat_statements' },
+                { label: 'pgaudit', name: 'pgaudit' },
+                { label: 'auto_explain', name: 'auto_explain' },
+              ],
+            },
+            {
+              name: 'labels',
+              type: 'choice',
+              display: 'tag',
+              choices: [
+                { label: 'production', name: 'production' },
+                { label: 'staging', name: 'staging' },
+              ],
+            },
+          ] as never,
+          children: [],
+        },
+      ],
+    },
+  ],
+};
+
+describe('choice options', () => {
+  let fb: FormBuilder;
+
+  beforeEach(() => {
+    fb = new FormBuilder();
+  });
+
+  it('builds a string control for dropdown and array controls for multi and tag', () => {
+    const form = buildForm(fb, wizardSections(choiceWizard));
+
+    expect(form.get(['step1', 'general', 'version'])!.value).toBe('');
+    expect(form.get(['step1', 'general', 'libraries'])!.value).toEqual([]);
+    expect(form.get(['step1', 'general', 'labels'])!.value).toEqual([]);
+  });
+
+  it('round-trips single- and multi-select choice values', () => {
+    const configuration = {
+      general: {
+        general: {
+          version: '16',
+          libraries: ['pg_stat_statements', 'auto_explain'],
+          labels: ['production'],
+        },
+      },
+    };
+
+    const form = buildForm(fb, wizardSections(choiceWizard));
+    populateForm(fb, wizardSections(choiceWizard), form, configuration);
+
+    expect(form.get(['step1', 'general', 'libraries'])!.value).toEqual([
+      'pg_stat_statements',
+      'auto_explain',
+    ]);
+    expect(formToJson(wizardSections(choiceWizard), form)).toEqual(configuration);
+  });
+});
+
+const keyValueWizard: ServiceFrontendConfigurationCreateWizard = {
+  title: 'key/value',
+  steps: [
+    {
+      id: 'step1',
+      name: 'general',
+      children: [
+        {
+          id: 'general',
+          name: 'general',
+          type: 'vertical',
+          options: [
+            {
+              name: 'environment',
+              type: 'keyvalue',
+              keyLabel: 'Name',
+              valueLabel: 'Value',
+            } as never,
+          ],
+          children: [],
+        },
+      ],
+    },
+  ],
+};
+
+describe('key/value options', () => {
+  let fb: FormBuilder;
+
+  beforeEach(() => {
+    fb = new FormBuilder();
+  });
+
+  it('builds a form array for a key/value option', () => {
+    const form = buildForm(fb, wizardSections(keyValueWizard));
+    expect(form.get(['step1', 'general', 'environment'])).toBeInstanceOf(FormArray);
+  });
+
+  it('assembles the rows into a map and drops blank-key rows', () => {
+    const form = buildForm(fb, wizardSections(keyValueWizard));
+    const array = form.get(['step1', 'general', 'environment']) as FormArray;
+
+    const foo = buildKeyValuePairGroup(fb);
+    foo.get('key')!.setValue('FOO');
+    foo.get('value')!.setValue('bar');
+    array.push(foo);
+
+    const blank = buildKeyValuePairGroup(fb);
+    blank.get('key')!.setValue('  ');
+    blank.get('value')!.setValue('ignored');
+    array.push(blank);
+
+    expect(formToJson(wizardSections(keyValueWizard), form)).toEqual({
+      general: { general: { environment: { FOO: 'bar' } } },
+    });
+  });
+
+  it('round-trips a stored map through populate and toJson', () => {
+    const configuration = {
+      general: { general: { environment: { FOO: 'bar', BAZ: 'qux' } } },
+    };
+
+    const form = buildForm(fb, wizardSections(keyValueWizard));
+    populateForm(fb, wizardSections(keyValueWizard), form, configuration);
+
+    expect((form.get(['step1', 'general', 'environment']) as FormArray).length).toBe(2);
+    expect(formToJson(wizardSections(keyValueWizard), form)).toEqual(configuration);
+  });
+});
+
+const requiredWizard: ServiceFrontendConfigurationCreateWizard = {
+  title: 'required',
+  steps: [
+    {
+      id: 'step1',
+      name: 'general',
+      children: [
+        {
+          id: 'general',
+          name: 'general',
+          type: 'vertical',
+          options: [
+            { name: 'name', type: 'text', required: true },
+            {
+              name: 'libraries',
+              type: 'choice',
+              display: 'multi',
+              required: true,
+              choices: [{ label: 'pgaudit', name: 'pgaudit' }],
+            },
+          ] as never,
+          children: [],
+        },
+      ],
+    },
+  ],
+};
+
+describe('required options', () => {
+  let fb: FormBuilder;
+
+  beforeEach(() => {
+    fb = new FormBuilder();
+  });
+
+  it('marks the step invalid until every required control holds a value', () => {
+    const form = buildForm(fb, wizardSections(requiredWizard));
+    const step = form.get('step1') as FormGroup;
+
+    expect(step.invalid).toBe(true);
+
+    form.get(['step1', 'general', 'name'])!.setValue('db');
+    expect(step.invalid).toBe(true);
+
+    form.get(['step1', 'general', 'libraries'])!.setValue(['pgaudit']);
+    expect(step.valid).toBe(true);
+  });
+
+  it('does not validate options that are not required', () => {
+    const form = buildForm(fb, wizardSections(choiceWizard));
+    expect((form.get('step1') as FormGroup).valid).toBe(true);
   });
 });

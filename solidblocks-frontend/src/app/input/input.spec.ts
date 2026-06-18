@@ -1,4 +1,6 @@
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { Input } from './input';
 import { ErrorMessageResponse } from '../api';
@@ -68,5 +70,34 @@ describe('Input', () => {
     input.dispatchEvent(new Event('input'));
 
     expect(changed).toBe('foo-bar');
+  });
+
+  it('surfaces a required error only once the bound control is invalid and touched', () => {
+    @Component({
+      imports: [Input, ReactiveFormsModule],
+      template: `<app-input field="name" [formControl]="control" />`,
+    })
+    class Host {
+      readonly control = new FormControl('', Validators.required);
+    }
+
+    const fixture = TestBed.createComponent(Host);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    // invalid but untouched: no error shown yet
+    expect(el.querySelector('input')?.classList.contains('is-invalid')).toBe(false);
+    expect(el.querySelector('.invalid-feedback')).toBeNull();
+
+    fixture.componentInstance.control.markAsTouched();
+    fixture.detectChanges();
+
+    expect(el.querySelector('input')?.classList.contains('is-invalid')).toBe(true);
+    expect(el.querySelector('.invalid-feedback')?.textContent).toContain('required');
+
+    fixture.componentInstance.control.setValue('db');
+    fixture.detectChanges();
+
+    expect(el.querySelector('input')?.classList.contains('is-invalid')).toBe(false);
   });
 });

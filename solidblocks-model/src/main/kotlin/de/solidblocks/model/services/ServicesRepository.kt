@@ -8,6 +8,7 @@ import de.solidblocks.model.ModelConstants.newResourceId
 import de.solidblocks.model.configuration.ConfigurationRepository
 import de.solidblocks.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.model.db.tables.references.SERVICES
+import de.solidblocks.model.db.tables.references.SERVICE_LINKS
 import de.solidblocks.model.db.tables.references.TENANTS
 import de.solidblocks.model.entities.EntityName
 import de.solidblocks.model.entities.ResourceGroupId
@@ -94,6 +95,67 @@ class ServicesRepository(
         .map {
             it.toServiceEntity(resourceGroupsRepository, entityHealthRepository, permissions)
         }.toList()
+        .let(::attachLinks)
+
+    /** Attaches each service's linked-service references in a single batched query (no N+1). */
+    private fun attachLinks(services: List<ServiceEntity>): List<ServiceEntity> {
+        if (services.isEmpty()) {
+            return services
+        }
+
+        val referencesBySource =
+            dsl
+                .select(SERVICE_LINKS.SERVICE, SERVICES.ID, SERVICES.NAME, SERVICES.RESOURCE_ID, SERVICES.TYPE)
+                .from(SERVICE_LINKS)
+                .join(SERVICES)
+                .on(SERVICE_LINKS.LINKED_SERVICE.eq(SERVICES.ID))
+                .where(SERVICE_LINKS.SERVICE.`in`(services.map { it.id.uuid }))
+                .orderBy(SERVICES.NAME.asc())
+                .fetch()
+                .groupBy({ ServiceId(it.get(SERVICE_LINKS.SERVICE)!!) }, { it.toServiceEntityReference() })
+
+        return services.map { it.copy(links = referencesBySource[it.id] ?: emptyList()) }
+    }
+
+    /** Non-deleted, permission-visible services that link to [id] (the reverse of [linkedServiceIds]). */
+    fun servicesLinkingTo(
+        id: ServiceId,
+        permissions: ResourcePermissions,
+    ): List<ServiceEntity> =
+        list(
+            permissions,
+            SERVICES.ID.`in`(
+                DSL
+                    .select(SERVICE_LINKS.SERVICE)
+                    .from(SERVICE_LINKS)
+                    .where(SERVICE_LINKS.LINKED_SERVICE.eq(id.uuid)),
+            ),
+        )
+
+    /** Ids of the services [id] links to; cheap id-only lookup used for cycle detection. */
+    fun linkedServiceIds(id: ServiceId): List<ServiceId> =
+        dsl
+            .select(SERVICE_LINKS.LINKED_SERVICE)
+            .from(SERVICE_LINKS)
+            .where(SERVICE_LINKS.SERVICE.eq(id.uuid))
+            .fetch()
+            .map { ServiceId(it.get(SERVICE_LINKS.LINKED_SERVICE)!!) }
+
+    /** Replaces the set of services [id] links to. Callers validate targets and cycles first. */
+    @Transactional
+    fun setLinks(
+        id: ServiceId,
+        linked: List<ServiceId>,
+    ) {
+        dsl.deleteFrom(SERVICE_LINKS).where(SERVICE_LINKS.SERVICE.eq(id.uuid)).execute()
+        linked.distinct().forEach { target ->
+            dsl
+                .insertInto(SERVICE_LINKS)
+                .columns(SERVICE_LINKS.SERVICE, SERVICE_LINKS.LINKED_SERVICE)
+                .values(id.uuid, target.uuid)
+                .execute()
+        }
+    }
 
     override fun get(
         name: ServiceName,

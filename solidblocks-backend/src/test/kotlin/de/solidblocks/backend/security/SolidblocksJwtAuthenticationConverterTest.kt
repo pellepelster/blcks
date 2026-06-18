@@ -4,7 +4,10 @@ import de.solidblocks.backend.BackendModelTestConfiguration
 import de.solidblocks.backend.environment.EnvironmentService
 import de.solidblocks.backend.register.TenantProvisioner
 import de.solidblocks.backend.resourcegroup.ResourceGroupService
-import de.solidblocks.backend.service.ServiceService
+import de.solidblocks.backend.service.DockerService
+import de.solidblocks.backend.service.PostgresService
+import de.solidblocks.backend.service.ServiceManagerRegistry
+import de.solidblocks.backend.service.ServicesService
 import de.solidblocks.backend.tenant.TenantService
 import de.solidblocks.backend.user.UserService
 import de.solidblocks.model.db.tables.references.DEPLOYMENTS
@@ -34,7 +37,10 @@ import java.util.UUID
         TenantService::class,
         ResourceGroupService::class,
         EnvironmentService::class,
-        ServiceService::class,
+        ServicesService::class,
+        ServiceManagerRegistry::class,
+        DockerService::class,
+        PostgresService::class,
         TenantProvisioner::class,
         SolidblocksJwtAuthenticationConverter::class,
     ],

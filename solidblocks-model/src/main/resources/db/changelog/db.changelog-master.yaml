@@ -436,3 +436,32 @@ databaseChangeLog:
                   type: TIMESTAMP
                   constraints:
                     nullable: false
+  - changeSet:
+      id: 4-create-service-links
+      author: blcks
+      changes:
+        - createTable:
+            tableName: service_links
+            columns:
+              - column:
+                  name: service
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    primaryKey: true
+                    foreignKeyName: fk_service_links_service
+                    references: services(id)
+              - column:
+                  name: linked_service
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    primaryKey: true
+                    foreignKeyName: fk_service_links_linked_service
+                    references: services(id)
+        - createIndex:
+            columns:
+              - column:
+                  name: linked_service
+            indexName: idx_service_links_linked_service
+            tableName: service_links

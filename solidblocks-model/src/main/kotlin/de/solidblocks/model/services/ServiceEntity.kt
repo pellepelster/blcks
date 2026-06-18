@@ -19,6 +19,7 @@ data class ServiceEntity(
     val health: HealthEntity,
     val type: String,
     val resourceGroup: ResourceGroupEntity,
+    val links: List<ServiceEntityReference> = emptyList(),
 ) : NamedResourceEntity<ServiceId, ServiceResourceId, ServiceName>
 
 fun org.jooq.Record.toServiceEntity(
@@ -37,3 +38,23 @@ fun org.jooq.Record.toServiceEntity(
             permissions,
         ) ?: throw RuntimeException("no resource group found for service ${this.get(SERVICES.ID)}"),
 )
+
+/**
+ * Lightweight handle to a service, built straight from a `services` row. Used for the list of
+ * services a service links to, so linked services are not deep-loaded (no health, resource group or
+ * transitive links).
+ */
+data class ServiceEntityReference(
+    val id: ServiceId,
+    val name: ServiceName,
+    val resourceId: ServiceResourceId,
+    val type: String,
+)
+
+fun org.jooq.Record.toServiceEntityReference() =
+    ServiceEntityReference(
+        id = ServiceId(this.get(SERVICES.ID)!!),
+        name = ServiceName(this.get(SERVICES.NAME)!!),
+        resourceId = ServiceResourceId(this.get(SERVICES.RESOURCE_ID)!!),
+        type = this.get(SERVICES.TYPE)!!,
+    )

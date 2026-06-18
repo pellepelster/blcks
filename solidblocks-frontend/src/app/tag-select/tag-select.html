@@ -1,0 +1,50 @@
+<label class="form-label">
+  {{ label() }}
+  @if (required()) {
+    <span class="text-danger" aria-hidden="true">&nbsp;*</span>
+  }
+</label>
+<div class="tag-select" [class.is-invalid]="fieldErrors().length > 0 || controlError()">
+  <div
+    class="tag-control form-control d-flex flex-wrap align-items-center gap-1"
+    [class.is-invalid]="fieldErrors().length > 0 || controlError()"
+    (click)="toggleOpen()"
+  >
+    @for (choice of selectedChoices(); track choice.name) {
+      <span class="badge text-bg-secondary d-inline-flex align-items-center gap-1">
+        {{ choice.label }}
+        <button
+          type="button"
+          class="btn-close btn-close-white"
+          aria-label="Remove"
+          (click)="remove(choice.name); $event.stopPropagation()"
+        ></button>
+      </span>
+    } @empty {
+      <span class="text-muted">Select…</span>
+    }
+  </div>
+
+  @if (open()) {
+    <div class="tag-menu">
+      @for (choice of choices(); track choice.name) {
+        <div class="form-check">
+          <input
+            class="form-check-input"
+            type="checkbox"
+            [id]="id + '-' + choice.name"
+            [checked]="isChecked(choice.name)"
+            (change)="toggle(choice.name)"
+          />
+          <label class="form-check-label" [for]="id + '-' + choice.name">{{ choice.label }}</label>
+        </div>
+      }
+    </div>
+  }
+</div>
+@for (error of fieldErrors(); track error.code) {
+  <div class="invalid-feedback d-block">{{ error.message }}</div>
+}
+@if (controlError() && fieldErrors().length === 0) {
+  <div class="invalid-feedback d-block">A selection is required.</div>
+}

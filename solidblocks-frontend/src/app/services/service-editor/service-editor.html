@@ -48,7 +48,7 @@
           <button
             type="button"
             class="btn btn-primary"
-            [disabled]="submitting()"
+            [disabled]="submitting() || formInvalid()"
             (click)="submit()"
           >
             {{ submitting() ? 'Saving…' : 'Save' }}

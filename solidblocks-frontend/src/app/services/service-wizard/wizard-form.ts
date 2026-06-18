@@ -1,19 +1,80 @@
-import { FormArray, FormBuilder, FormGroup } from '@angular/forms';
+import { FormArray, FormBuilder, FormGroup, Validators } from '@angular/forms';
 
 import {
+  ChoiceConfigurationOption,
+  ConfigurationOption,
   ConfigurationOptionContainer,
   ListConfigurationOption,
-  ServiceConfigurationCreateWizard,
-  ServiceConfigurationEditor,
+  ServiceFrontendConfigurationCreateWizard,
+  ServiceFrontendConfigurationEditor,
 } from '../../api';
+
+/**
+ * Derives a stable form-control id for an option from its `name`. Options carry
+ * no explicit id from the backend; their `name` is unique within its scope (it
+ * also becomes the JSON key), so a slug of the name is a safe internal id.
+ */
+export function optionId(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
 
 /** Option `type` discriminator values emitted by the backend. */
 export const OPTION_TYPE = {
   text: 'text',
   secret: 'secret',
   number: 'number',
+  choice: 'choice',
   list: 'list',
+  keyValue: 'keyvalue',
+  serviceLink: 'service-link',
 } as const;
+
+/** `display` values of a choice option: how it renders and whether it multi-selects. */
+export const CHOICE_DISPLAY = {
+  dropdown: 'dropdown',
+  multi: 'multi',
+  tag: 'tag',
+} as const;
+
+/**
+ * Whether an option's control holds a list of values: list options and the
+ * multi-select choice displays (`multi`, `tag`). These bind to an array-valued
+ * control; everything else binds to a single string.
+ */
+export function isMultiValueChoice(option: ConfigurationOption): boolean {
+  return (
+    option.type === OPTION_TYPE.choice &&
+    (option as ChoiceConfigurationOption).display !== CHOICE_DISPLAY.dropdown
+  );
+}
+
+/**
+ * Whether a top-level option binds to an array-valued control: the multi-select
+ * choice displays (see {@link isMultiValueChoice}) and the service-link option,
+ * whose value is the list of selected service ids.
+ */
+export function isMultiValueOption(option: ConfigurationOption): boolean {
+  return isMultiValueChoice(option) || option.type === OPTION_TYPE.serviceLink;
+}
+
+/** Empty value a control falls back to when no stored value is present. */
+export function defaultOptionValue(option: ConfigurationOption): string | string[] {
+  return isMultiValueOption(option) ? [] : '';
+}
+
+/**
+ * Validators for an option's control. A `required` option must hold a value:
+ * `Validators.required` rejects empty strings and empty arrays alike, so it
+ * covers text/number entry, a dropdown selection, multi/tag selections and a
+ * non-empty list.
+ */
+export function optionValidators(option: ConfigurationOption) {
+  return option.required ? [Validators.required] : [];
+}
 
 /**
  * The JSON result is decoupled from the ui structure: a component nests its
@@ -34,10 +95,10 @@ export interface ConfigSection {
   containers: ConfigurationOptionContainer[];
 }
 
-export const wizardSections = (wizard: ServiceConfigurationCreateWizard): ConfigSection[] =>
-  wizard.steps.map((step) => ({ id: step.id, name: step.name, containers: step.options }));
+export const wizardSections = (wizard: ServiceFrontendConfigurationCreateWizard): ConfigSection[] =>
+  wizard.steps.map((step) => ({ id: step.id, name: step.name, containers: step.children }));
 
-export const editorSections = (editor: ServiceConfigurationEditor): ConfigSection[] =>
+export const editorSections = (editor: ServiceFrontendConfigurationEditor): ConfigSection[] =>
   editor.tabs.map((tab) => ({ id: tab.id, name: tab.name, containers: tab.children }));
 
 /**
@@ -85,10 +146,13 @@ export function buildSectionGroup(
     const containerGroup = fb.group({});
 
     for (const option of container.options) {
-      if (option.type === OPTION_TYPE.list) {
-        containerGroup.addControl(option.id, fb.array([]));
+      const validators = optionValidators(option);
+      if (option.type === OPTION_TYPE.list || option.type === OPTION_TYPE.keyValue) {
+        containerGroup.addControl(optionId(option.name), fb.array([], validators));
+      } else if (isMultiValueOption(option)) {
+        containerGroup.addControl(optionId(option.name), fb.control<string[]>([], { validators }));
       } else {
-        containerGroup.addControl(option.id, fb.control(''));
+        containerGroup.addControl(optionId(option.name), fb.control('', { validators }));
       }
     }
 
@@ -99,10 +163,10 @@ export function buildSectionGroup(
 }
 
 /**
- * Assembles one section's result keyed by `name`: `{ <option>: { value } }` for
+ * Assembles one section's result keyed by `name`: `{ <option>: <value> }` for
  * the options of unnamed (layout-only) containers, nested as
- * `{ <container>: { <option>: { value } } }` for named containers. List options
- * carry an array of item objects, each following the same `{ <sub>: { value } }`
+ * `{ <container>: { <option>: <value> } }` for named containers. List options
+ * carry an array of item objects, each following the same `{ <sub>: <value> }`
  * shape.
  */
 export function sectionToJson(
@@ -121,17 +185,27 @@ export function sectionToJson(
 
     for (const option of container.options) {
       if (option.type === OPTION_TYPE.list) {
-        const array = containerGroup.get(option.id) as FormArray;
+        const array = containerGroup.get(optionId(option.name)) as FormArray;
         const items = array.controls.map((item) => {
           const itemResult: Record<string, unknown> = {};
           for (const sub of (option as ListConfigurationOption).options) {
-            itemResult[sub.name] = { value: item.get(sub.id)?.value };
+            itemResult[sub.name] = item.get(optionId(sub.name))?.value;
           }
           return itemResult;
         });
-        containerResult[option.name] = { value: items };
+        containerResult[option.name] = items;
+      } else if (option.type === OPTION_TYPE.keyValue) {
+        const array = containerGroup.get(optionId(option.name)) as FormArray;
+        const map: Record<string, string> = {};
+        for (const item of array.controls) {
+          const key = (item.get('key')?.value ?? '').trim();
+          if (key) {
+            map[key] = item.get('value')?.value ?? '';
+          }
+        }
+        containerResult[option.name] = map;
       } else {
-        containerResult[option.name] = { value: containerGroup.get(option.id)?.value };
+        containerResult[option.name] = containerGroup.get(optionId(option.name))?.value;
       }
     }
 
@@ -158,24 +232,37 @@ export function populateSectionGroup(
       {}) as Record<string, unknown>;
 
     for (const option of container.options) {
-      const optionValue = containerValue[option.name] as { value?: unknown } | undefined;
+      const optionValue = containerValue[option.name];
 
       if (option.type === OPTION_TYPE.list) {
-        const array = containerGroup.get(option.id) as FormArray;
+        const array = containerGroup.get(optionId(option.name)) as FormArray;
         array.clear();
-        const items = Array.isArray(optionValue?.value) ? optionValue.value : [];
+        const items = Array.isArray(optionValue) ? optionValue : [];
         for (const item of items) {
           const group = buildListItemGroup(fb, option as ListConfigurationOption);
           for (const sub of (option as ListConfigurationOption).options) {
-            const subValue = (item as Record<string, unknown>)?.[sub.name] as
-              | { value?: unknown }
-              | undefined;
-            group.get(sub.id)?.setValue(subValue?.value ?? '');
+            const subValue = (item as Record<string, unknown>)?.[sub.name];
+            group.get(optionId(sub.name))?.setValue(subValue ?? defaultOptionValue(sub));
           }
           array.push(group);
         }
+      } else if (option.type === OPTION_TYPE.keyValue) {
+        const array = containerGroup.get(optionId(option.name)) as FormArray;
+        array.clear();
+        const entries =
+          optionValue && typeof optionValue === 'object'
+            ? Object.entries(optionValue as Record<string, unknown>)
+            : [];
+        for (const [key, value] of entries) {
+          const group = buildKeyValuePairGroup(fb);
+          group.get('key')?.setValue(key);
+          group.get('value')?.setValue(value == null ? '' : String(value));
+          array.push(group);
+        }
       } else {
-        containerGroup.get(option.id)?.setValue(optionValue?.value ?? '');
+        containerGroup
+          .get(optionId(option.name))
+          ?.setValue(optionValue ?? defaultOptionValue(option));
       }
     }
   }
@@ -190,11 +277,21 @@ export function buildForm(fb: FormBuilder, sections: ConfigSection[]): FormGroup
   return root;
 }
 
+/** Creates one row group for a key/value option, with a `key` and a `value` control. */
+export function buildKeyValuePairGroup(fb: FormBuilder): FormGroup {
+  return fb.group({ key: fb.control(''), value: fb.control('') });
+}
+
 /** Creates one item group for a list option, with a control per sub-option. */
 export function buildListItemGroup(fb: FormBuilder, option: ListConfigurationOption): FormGroup {
   const group = fb.group({});
   for (const sub of option.options) {
-    group.addControl(sub.id, fb.control(''));
+    const validators = optionValidators(sub);
+    if (isMultiValueChoice(sub)) {
+      group.addControl(optionId(sub.name), fb.control<string[]>([], { validators }));
+    } else {
+      group.addControl(optionId(sub.name), fb.control('', { validators }));
+    }
   }
   return group;
 }
@@ -212,6 +309,28 @@ export function formToJson(sections: ConfigSection[], form: FormGroup): Record<s
   return result;
 }
 
+/**
+ * Removes the promoted `name` attribute from an assembled configuration and returns it.
+ * `name` is a required field of the standard leading step/tab, so it always sits at the root
+ * (see the backend `ServiceManagerRegistry`); the remaining `configuration` is the wire payload.
+ */
+export function takeServiceName(configuration: Record<string, unknown>): string {
+  const name = String(configuration['name'] ?? '');
+  delete configuration['name'];
+  return name;
+}
+
+/**
+ * Removes the promoted `links` attribute from an assembled configuration and returns the selected
+ * service ids. Like {@link takeServiceName}, the service-link option sits at the root of the
+ * standard leading step, so its value is read from `configuration['links']`.
+ */
+export function takeServiceLinks(configuration: Record<string, unknown>): string[] {
+  const links = configuration['links'];
+  delete configuration['links'];
+  return Array.isArray(links) ? (links as string[]) : [];
+}
+
 /** Populates a form from a stored configuration (see {@link formToJson}). */
 export function populateForm(
   fb: FormBuilder,
@@ -225,29 +344,4 @@ export function populateForm(
       | undefined;
     populateSectionGroup(fb, section.containers, form.get(section.id) as FormGroup, sectionValue);
   }
-}
-
-/**
- * Derives the service name from the assembled result by convention: the first
- * option named `name` carrying a non-empty string value, found at any depth
- * (nesting depth now depends on which components were named).
- */
-export function extractServiceName(result: unknown): string | undefined {
-  if (!result || typeof result !== 'object') {
-    return undefined;
-  }
-  const record = result as Record<string, unknown>;
-
-  const option = record['name'] as { value?: unknown } | undefined;
-  if (option && typeof option.value === 'string' && option.value.length > 0) {
-    return option.value;
-  }
-
-  for (const value of Object.values(record)) {
-    const found = extractServiceName(value);
-    if (found) {
-      return found;
-    }
-  }
-  return undefined;
 }

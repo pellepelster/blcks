@@ -39,14 +39,53 @@
           ></button>
         </div>
         <div class="modal-body">
-          @for (sub of option().options; track sub.id) {
+          @for (sub of option().options; track sub.name) {
             <div class="mb-3">
-              <app-input
-                [label]="sub.name"
-                [field]="sub.id"
-                [formControlName]="sub.id"
-                [errors]="errors()"
-              />
+              @switch (sub.type) {
+                @case (optionType.choice) {
+                  @switch (display(sub)) {
+                    @case (choiceDisplay.multi) {
+                      <app-multi-select
+                        [label]="sub.name"
+                        [field]="fieldId(sub.name)"
+                        [choices]="choices(sub)"
+                        [required]="sub.required"
+                        [formControlName]="fieldId(sub.name)"
+                        [errors]="errors()"
+                      />
+                    }
+                    @case (choiceDisplay.tag) {
+                      <app-tag-select
+                        [label]="sub.name"
+                        [field]="fieldId(sub.name)"
+                        [choices]="choices(sub)"
+                        [required]="sub.required"
+                        [formControlName]="fieldId(sub.name)"
+                        [errors]="errors()"
+                      />
+                    }
+                    @default {
+                      <app-select
+                        [label]="sub.name"
+                        [field]="fieldId(sub.name)"
+                        [choices]="choices(sub)"
+                        [required]="sub.required"
+                        [formControlName]="fieldId(sub.name)"
+                        [errors]="errors()"
+                      />
+                    }
+                  }
+                }
+                @default {
+                  <app-input
+                    [label]="sub.name"
+                    [field]="fieldId(sub.name)"
+                    [required]="sub.required"
+                    [formControlName]="fieldId(sub.name)"
+                    [errors]="errors()"
+                  />
+                }
+              }
             </div>
           }
         </div>

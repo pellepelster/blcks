@@ -2,11 +2,58 @@
   @case (optionType.list) {
     <app-list-option [option]="listOption()" [array]="array()" [errors]="errors()" />
   }
+  @case (optionType.keyValue) {
+    <app-key-value-editor [option]="keyValueOption()" [array]="array()" [errors]="errors()" />
+  }
+  @case (optionType.serviceLink) {
+    <app-service-link-select
+      [label]="option().name"
+      [field]="field()"
+      [required]="option().required"
+      [control]="arrayControl()"
+      [errors]="errors()"
+    />
+  }
+  @case (optionType.choice) {
+    @switch (choiceOption().display) {
+      @case (choiceDisplay.multi) {
+        <app-multi-select
+          [label]="option().name"
+          [field]="field()"
+          [choices]="choiceOption().choices"
+          [required]="option().required"
+          [formControl]="control()"
+          [errors]="errors()"
+        />
+      }
+      @case (choiceDisplay.tag) {
+        <app-tag-select
+          [label]="option().name"
+          [field]="field()"
+          [choices]="choiceOption().choices"
+          [required]="option().required"
+          [formControl]="control()"
+          [errors]="errors()"
+        />
+      }
+      @default {
+        <app-select
+          [label]="option().name"
+          [field]="field()"
+          [choices]="choiceOption().choices"
+          [required]="option().required"
+          [formControl]="control()"
+          [errors]="errors()"
+        />
+      }
+    }
+  }
   @default {
     <app-input
       [label]="option().name"
-      [field]="option().id"
+      [field]="field()"
       [type]="inputType()"
+      [required]="option().required"
       [formControl]="control()"
       [errors]="errors()"
     />

@@ -1,10 +1,21 @@
 import { Component, computed, input } from '@angular/core';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 
-import { ConfigurationOption, ErrorMessageResponse, ListConfigurationOption } from '../../../api';
+import {
+  ChoiceConfigurationOption,
+  ConfigurationOption,
+  ErrorMessageResponse,
+  KeyValueConfigurationOption,
+  ListConfigurationOption,
+} from '../../../api';
 import { Input } from '../../../input/input';
+import { MultiSelect } from '../../../multi-select/multi-select';
+import { Select } from '../../../select/select';
+import { TagSelect } from '../../../tag-select/tag-select';
+import { KeyValueEditor } from '../key-value-editor/key-value-editor';
 import { ListOption } from '../list-option/list-option';
-import { OPTION_TYPE } from '../wizard-form';
+import { ServiceLinkSelect } from '../service-link-select/service-link-select';
+import { CHOICE_DISPLAY, OPTION_TYPE, optionId } from '../wizard-form';
 
 /**
  * Renders a single configuration option as the matching control, switching on
@@ -13,7 +24,16 @@ import { OPTION_TYPE } from '../wizard-form';
  */
 @Component({
   selector: 'app-config-option',
-  imports: [ReactiveFormsModule, Input, ListOption],
+  imports: [
+    ReactiveFormsModule,
+    Input,
+    Select,
+    MultiSelect,
+    TagSelect,
+    ListOption,
+    KeyValueEditor,
+    ServiceLinkSelect,
+  ],
   templateUrl: './config-option.html',
 })
 export class ConfigOption {
@@ -22,10 +42,18 @@ export class ConfigOption {
   readonly errors = input<ErrorMessageResponse[]>([]);
 
   protected readonly optionType = OPTION_TYPE;
+  protected readonly choiceDisplay = CHOICE_DISPLAY;
 
-  protected readonly control = computed(() => this.group().get(this.option().id) as FormControl);
-  protected readonly array = computed(() => this.group().get(this.option().id) as FormArray);
+  protected readonly field = computed(() => optionId(this.option().name));
+
+  protected readonly control = computed(() => this.group().get(this.field()) as FormControl);
+  protected readonly arrayControl = computed(
+    () => this.group().get(this.field()) as FormControl<string[]>,
+  );
+  protected readonly array = computed(() => this.group().get(this.field()) as FormArray);
   protected readonly listOption = computed(() => this.option() as ListConfigurationOption);
+  protected readonly keyValueOption = computed(() => this.option() as KeyValueConfigurationOption);
+  protected readonly choiceOption = computed(() => this.option() as ChoiceConfigurationOption);
 
   /** HTML input type for the reused {@link Input} control. */
   protected readonly inputType = computed(() => {
