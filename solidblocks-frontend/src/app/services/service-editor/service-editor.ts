@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormGroup } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -14,6 +15,7 @@ import { PageHeader } from '../../page-header/page-header';
 import {
   buildForm,
   ConfigContainer,
+  DynamicFormModel,
   editorSections,
   formToJson,
   populateForm,
@@ -32,12 +34,19 @@ import {
   imports: [ConfigContainer, RouterLink, FormErrors, PageHeader],
   templateUrl: './service-editor.html',
   styleUrl: './service-editor.css',
+  providers: [{ provide: DynamicFormModel, useExisting: ServiceEditor }],
 })
-export class ServiceEditor {
+export class ServiceEditor implements DynamicFormModel {
   private readonly fb = inject(FormBuilder);
   private readonly serviceService = inject(ServicesControllerService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
+
+  /** Full configuration json assembled so far, exposed to custom controls via {@link DynamicFormModel}. */
+  readonly model = signal<Record<string, unknown>>({});
+  /** The configured service's type, exposed to custom controls via {@link DynamicFormModel}. */
+  readonly serviceType = computed(() => this.selected()?.type ?? '');
 
   protected readonly loading = signal(true);
   protected readonly notFound = signal(false);
@@ -75,6 +84,10 @@ export class ServiceEditor {
         populateForm(this.fb, sections, form, service);
         this.form.set(form);
         this.loading.set(false);
+
+        const update = () => this.model.set(formToJson(sections, form));
+        update();
+        form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(update);
       },
       error: () => {
         this.notFound.set(true);

@@ -34,6 +34,7 @@ import de.solidblocks.model.resources.ResourcePermissions.Companion.adminPermiss
 import de.solidblocks.model.services.ServiceEntity
 import de.solidblocks.model.tenants.TenantEntity
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -102,6 +103,17 @@ class ServicesServiceTest
             service.name shouldBe ServiceName("my-service")
             service.type shouldBe ServicesService.DEFAULT_SERVICE_TYPE
             service.resourceGroup.name shouldBe ResourceGroupName(DEFAULT_RESOURCE_GROUP_NAME)
+        }
+
+        @Test
+        fun `linkableServices returns all of the tenant's services by default`() {
+            val tenant = provisionTenant()
+            dockerService(tenant, "service-a")
+            dockerService(tenant, "service-b")
+
+            val linkable = servicesService.linkableServices(tenant.id, "docker", permissions(tenant))
+
+            linkable.map { it.name.name } shouldContainExactlyInAnyOrder listOf("service-a", "service-b")
         }
 
         @Test

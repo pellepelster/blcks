@@ -39,4 +39,10 @@ interface ServiceManager {
         stepId: String,
         attributes: Map<String, Any>,
     ): List<ErrorMessage> = emptyList()
+
+    /**
+     * The services a service of this type may link to, chosen from [candidates] (all of the
+     * tenant's services). Defaults to all candidates; a type can narrow the set.
+     */
+    fun linkableServices(candidates: List<ServiceEntity>): List<ServiceEntity> = candidates
 }

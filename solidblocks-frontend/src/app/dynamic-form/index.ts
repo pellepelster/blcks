@@ -13,6 +13,12 @@ export { ConfigOption } from './config-option/config-option';
 export { ConfigContainer } from './config-container/config-container';
 export { ListOption } from './list-option/list-option';
 export { KeyValueEditor } from './key-value-editor/key-value-editor';
-export { ServiceLinkSelect } from './service-link-select/service-link-select';
 export { bindControlValidity } from './control-validity';
+export { DynamicFormModel } from './dynamic-form-model';
+export {
+  CUSTOM_CONFIG_CONTROL,
+  provideCustomControl,
+  type CustomControlInputs,
+  type CustomControlRegistration,
+} from './custom-control/custom-control';
 export * from './wizard-form';

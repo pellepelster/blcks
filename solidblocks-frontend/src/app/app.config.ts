@@ -12,6 +12,8 @@ import { routes } from './app.routes';
 import { BASE_PATH } from './api';
 import { Auth } from './auth/auth';
 import { authInterceptor } from './auth/auth-interceptor';
+import { provideCustomControl } from './dynamic-form';
+import { ServiceLinkControl } from './services/service-link-control/service-link-control';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -24,5 +26,7 @@ export const appConfig: ApplicationConfig = {
     // Empty base path => requests are relative (/api/...), served via the dev
     // proxy in development and same-origin in production.
     { provide: BASE_PATH, useValue: '' },
+    // Custom dynamic-form controls keyed by their backend option `type`.
+    provideCustomControl('service-link', ServiceLinkControl),
   ],
 };

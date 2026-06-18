@@ -52,6 +52,13 @@ class ServicesService(
         permissions: ResourcePermissions,
     ): List<ServiceEntity> = servicesRepository.list(tenant, permissions)
 
+    /** The services a service of [type] may link to (see [ServiceManager.linkableServices]). */
+    fun linkableServices(
+        tenant: TenantId,
+        type: String,
+        permissions: ResourcePermissions,
+    ): List<ServiceEntity> = requireManager(type).linkableServices(list(tenant, permissions))
+
     fun get(
         id: ServiceId,
         permissions: ResourcePermissions,

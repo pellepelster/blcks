@@ -6,6 +6,7 @@ import de.solidblocks.backend.model.ValidationErrorResponse
 import de.solidblocks.backend.security.SolidblocksPrincipal
 import de.solidblocks.backend.service.model.CreateServiceFromWizardRequest
 import de.solidblocks.backend.service.model.CreateServiceRequest
+import de.solidblocks.backend.service.model.DropdownChoice
 import de.solidblocks.backend.service.model.ServiceFrontendConfiguration
 import de.solidblocks.backend.service.model.ServiceReferenceResponse
 import de.solidblocks.backend.service.model.ServiceResponse
@@ -86,6 +87,15 @@ class ServicesController(
     fun uiConfigurations(
         @AuthenticationPrincipal principal: SolidblocksPrincipal,
     ): List<ServiceFrontendConfiguration> = serviceManagerRegistry.frontendConfigurations()
+
+    @GetMapping(value = ["/services/types/{type}/links"])
+    fun linkableServices(
+        @AuthenticationPrincipal principal: SolidblocksPrincipal,
+        @PathVariable type: String,
+    ): List<DropdownChoice> =
+        servicesService
+            .linkableServices(principal.tenant, type, permissions(principal))
+            .map { DropdownChoice(it.name.name, it.id.uuid.toString()) }
 
     @GetMapping(value = ["/services/{id}"])
     fun get(

@@ -1,7 +1,9 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormGroup } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
 
 import {
   ErrorMessageResponse,
@@ -13,6 +15,7 @@ import { PageHeader } from '../../page-header/page-header';
 import { WizardStep } from './wizard-step/wizard-step';
 import {
   buildForm,
+  DynamicFormModel,
   formToJson,
   sectionToJson,
   takeServiceLinks,
@@ -30,11 +33,19 @@ import {
   imports: [WizardStep, RouterLink, FormErrors, PageHeader],
   templateUrl: './service-wizard.html',
   styleUrl: './service-wizard.css',
+  providers: [{ provide: DynamicFormModel, useExisting: ServiceWizard }],
 })
-export class ServiceWizard {
+export class ServiceWizard implements DynamicFormModel {
   private readonly fb = inject(FormBuilder);
   private readonly serviceService = inject(ServicesControllerService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** Full configuration json assembled so far, exposed to custom controls via {@link DynamicFormModel}. */
+  readonly model = signal<Record<string, unknown>>({});
+  /** The configured service's type, exposed to custom controls via {@link DynamicFormModel}. */
+  readonly serviceType = computed(() => this.selected()?.type ?? '');
+  private modelSub?: Subscription;
 
   protected readonly loading = signal(true);
   protected readonly error = signal(false);
@@ -91,9 +102,16 @@ export class ServiceWizard {
   }
 
   protected select(config: ServiceFrontendConfiguration): void {
+    const form = buildForm(this.fb, wizardSections(config.create));
     this.selected.set(config);
-    this.form.set(buildForm(this.fb, wizardSections(config.create)));
+    this.form.set(form);
     this.stepIndex.set(0);
+
+    const sections = wizardSections(config.create);
+    const update = () => this.model.set(formToJson(sections, form));
+    update();
+    this.modelSub?.unsubscribe();
+    this.modelSub = form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(update);
   }
 
   /** The current step's controls have validation errors (e.g. a required field is empty). */

@@ -15,6 +15,7 @@ import io.swagger.v3.oas.annotations.media.Schema
     include = JsonTypeInfo.As.EXISTING_PROPERTY,
     property = "type",
     visible = true,
+    defaultImpl = CustomConfigurationOption::class,
 )
 @JsonSubTypes(
     JsonSubTypes.Type(value = TextConfigurationOption::class, name = "text"),
@@ -23,7 +24,6 @@ import io.swagger.v3.oas.annotations.media.Schema
     JsonSubTypes.Type(value = ChoiceConfigurationOption::class, name = "choice"),
     JsonSubTypes.Type(value = ListConfigurationOption::class, name = "list"),
     JsonSubTypes.Type(value = KeyValueConfigurationOption::class, name = "keyvalue"),
-    JsonSubTypes.Type(value = ServiceLinkConfigurationOption::class, name = "service-link"),
 )
 @Schema(
     discriminatorProperty = "type",
@@ -34,7 +34,6 @@ import io.swagger.v3.oas.annotations.media.Schema
         DiscriminatorMapping(value = "choice", schema = ChoiceConfigurationOption::class),
         DiscriminatorMapping(value = "list", schema = ListConfigurationOption::class),
         DiscriminatorMapping(value = "keyvalue", schema = KeyValueConfigurationOption::class),
-        DiscriminatorMapping(value = "service-link", schema = ServiceLinkConfigurationOption::class),
     ],
 )
 sealed class ConfigurationOption(
@@ -163,14 +162,17 @@ class KeyValueConfigurationOption(
 }
 
 /**
- * multi-select control whose choices are the services the current tenant can link to; the frontend
- * fetches them from the backend. its value is the list of selected service ids
+ * marker option with no built-in implementation: the frontend renders it with a custom control
+ * registered under [type]. [type] is a free-form discriminator (not one of the built-in option
+ * types) for special cases where a generic option type would not make sense. the produced value is
+ * whatever the custom control writes.
  */
-class ServiceLinkConfigurationOption(
+class CustomConfigurationOption(
     name: String,
+    type: String,
     required: Boolean = false,
 ) : ConfigurationOption(name, required) {
-    override val type = "service-link"
+    override val type: String = type
 }
 
 @Suppress("ktlint:standard:enum-entry-name-case")

@@ -22,7 +22,7 @@ export function optionId(name: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-/** Option `type` discriminator values emitted by the backend. */
+/** Option `type` discriminator values handled by a built-in control. */
 export const OPTION_TYPE = {
   text: 'text',
   secret: 'secret',
@@ -30,8 +30,18 @@ export const OPTION_TYPE = {
   choice: 'choice',
   list: 'list',
   keyValue: 'keyvalue',
-  serviceLink: 'service-link',
 } as const;
+
+/** The set of `type`s the dynamic form renders with a built-in control. */
+export const BUILTIN_OPTION_TYPES: ReadonlySet<string> = new Set(Object.values(OPTION_TYPE));
+
+/**
+ * Whether an option's `type` is handled by a built-in control. Anything else is
+ * a `CustomConfigurationOption` rendered by a registered custom control.
+ */
+export function isBuiltInType(type: string): boolean {
+  return BUILTIN_OPTION_TYPES.has(type);
+}
 
 /** `display` values of a choice option: how it renders and whether it multi-selects. */
 export const CHOICE_DISPLAY = {
@@ -54,16 +64,25 @@ export function isMultiValueChoice(option: ConfigurationOption): boolean {
 
 /**
  * Whether a top-level option binds to an array-valued control: the multi-select
- * choice displays (see {@link isMultiValueChoice}) and the service-link option,
- * whose value is the list of selected service ids.
+ * choice displays (see {@link isMultiValueChoice}).
  */
 export function isMultiValueOption(option: ConfigurationOption): boolean {
-  return isMultiValueChoice(option) || option.type === OPTION_TYPE.serviceLink;
+  return isMultiValueChoice(option);
 }
 
-/** Empty value a control falls back to when no stored value is present. */
-export function defaultOptionValue(option: ConfigurationOption): string | string[] {
-  return isMultiValueOption(option) ? [] : '';
+/**
+ * Empty value a control falls back to when no stored value is present. Custom
+ * options default to `null` so object- or array-valued custom controls start
+ * clean rather than with an empty string.
+ */
+export function defaultOptionValue(option: ConfigurationOption): string | string[] | null {
+  if (isMultiValueOption(option)) {
+    return [];
+  }
+  if (!isBuiltInType(option.type)) {
+    return null;
+  }
+  return '';
 }
 
 /**
@@ -151,6 +170,8 @@ export function buildSectionGroup(
         containerGroup.addControl(optionId(option.name), fb.array([], validators));
       } else if (isMultiValueOption(option)) {
         containerGroup.addControl(optionId(option.name), fb.control<string[]>([], { validators }));
+      } else if (!isBuiltInType(option.type)) {
+        containerGroup.addControl(optionId(option.name), fb.control(null, { validators }));
       } else {
         containerGroup.addControl(optionId(option.name), fb.control('', { validators }));
       }
@@ -205,7 +226,13 @@ export function sectionToJson(
         }
         containerResult[option.name] = map;
       } else {
-        containerResult[option.name] = containerGroup.get(optionId(option.name))?.value;
+        // Built-in controls always hold a value ('' or []); a custom control may be unset
+        // (null) — omit it so the wire payload mirrors absent config rather than sending a
+        // null the backend's non-null config setter rejects.
+        const value = containerGroup.get(optionId(option.name))?.value;
+        if (value !== null && value !== undefined) {
+          containerResult[option.name] = value;
+        }
       }
     }
 

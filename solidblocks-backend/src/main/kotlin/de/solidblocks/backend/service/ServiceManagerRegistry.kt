@@ -5,8 +5,8 @@ import de.solidblocks.backend.service.model.ConfigurationOptionContainer
 import de.solidblocks.backend.service.model.ConfigurationOptionContainerType
 import de.solidblocks.backend.service.model.ConfigurationOptionTabContainer
 import de.solidblocks.backend.service.model.ConfigurationWizardStep
+import de.solidblocks.backend.service.model.CustomConfigurationOption
 import de.solidblocks.backend.service.model.ServiceFrontendConfiguration
-import de.solidblocks.backend.service.model.ServiceLinkConfigurationOption
 import de.solidblocks.backend.service.model.TextConfigurationOption
 import jakarta.annotation.PostConstruct
 import org.springframework.stereotype.Component
@@ -61,7 +61,7 @@ class ServiceManagerRegistry(
                     standardContainer(
                         listOf(
                             TextConfigurationOption("name", required = true),
-                            ServiceLinkConfigurationOption("links"),
+                            CustomConfigurationOption("links", type = "service-link"),
                         ),
                     ),
                 ),

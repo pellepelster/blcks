@@ -158,11 +158,12 @@ describe('service-link options', () => {
     ],
   };
 
-  it('builds an array-valued control and round-trips the selected ids to the root', () => {
+  it('treats service-link as a custom option and round-trips its value to the root', () => {
     const form = buildForm(fb, wizardSections(wizardWithLinks));
     const control = form.get(['basics', 'basics', 'links'])!;
 
-    expect(control.value).toEqual([]);
+    // a custom option's control defaults to null; its registered control owns the value
+    expect(control.value).toBeNull();
 
     form.get(['basics', 'basics', 'name'])!.setValue('db');
     control.setValue(['id-1', 'id-2']);
@@ -171,6 +172,14 @@ describe('service-link options', () => {
       name: 'db',
       links: ['id-1', 'id-2'],
     });
+  });
+
+  it('omits an unset custom option from the assembled json instead of sending null', () => {
+    const form = buildForm(fb, wizardSections(wizardWithLinks));
+    form.get(['basics', 'basics', 'name'])!.setValue('db');
+
+    // links is left at its custom-control default (null); it must not appear in the payload
+    expect(formToJson(wizardSections(wizardWithLinks), form)).toEqual({ name: 'db' });
   });
 
   it('takeServiceLinks extracts and removes the root links', () => {
