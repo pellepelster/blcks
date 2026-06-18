@@ -51,9 +51,9 @@ export const CHOICE_DISPLAY = {
 } as const;
 
 /**
- * Whether an option's control holds a list of values: list options and the
- * multi-select choice displays (`multi`, `tag`). These bind to an array-valued
- * control; everything else binds to a single string.
+ * Whether an option binds to an array-valued control: the multi-select choice
+ * displays (`multi`, `tag`). These bind to an array-valued control; everything
+ * else binds to a single string.
  */
 export function isMultiValueChoice(option: ConfigurationOption): boolean {
   return (
@@ -63,20 +63,12 @@ export function isMultiValueChoice(option: ConfigurationOption): boolean {
 }
 
 /**
- * Whether a top-level option binds to an array-valued control: the multi-select
- * choice displays (see {@link isMultiValueChoice}).
- */
-export function isMultiValueOption(option: ConfigurationOption): boolean {
-  return isMultiValueChoice(option);
-}
-
-/**
  * Empty value a control falls back to when no stored value is present. Custom
  * options default to `null` so object- or array-valued custom controls start
  * clean rather than with an empty string.
  */
 export function defaultOptionValue(option: ConfigurationOption): string | string[] | null {
-  if (isMultiValueOption(option)) {
+  if (isMultiValueChoice(option)) {
     return [];
   }
   if (!isBuiltInType(option.type)) {
@@ -168,7 +160,7 @@ export function buildSectionGroup(
       const validators = optionValidators(option);
       if (option.type === OPTION_TYPE.list || option.type === OPTION_TYPE.keyValue) {
         containerGroup.addControl(optionId(option.name), fb.array([], validators));
-      } else if (isMultiValueOption(option)) {
+      } else if (isMultiValueChoice(option)) {
         containerGroup.addControl(optionId(option.name), fb.control<string[]>([], { validators }));
       } else if (!isBuiltInType(option.type)) {
         containerGroup.addControl(optionId(option.name), fb.control(null, { validators }));

@@ -1,59 +1,56 @@
-# BlcksFrontend
+# solidblocks-frontend
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.11.
+Angular app for blcks. The API client under `src/app/api` is generated from the
+backend's OpenAPI spec; authentication runs against Keycloak via `keycloak-js`,
+and styling is Bootstrap 5.3 color modes (a "paper" light and a "terminal" dark
+theme).
+
+Tooling (JDK, Node, …) is managed by [mise](https://mise.jdx.dev/); the Gradle
+`solidblocks-frontend` project wraps these npm scripts for CI.
 
 ## Development server
 
-To start a local development server, run:
-
 ```bash
-ng serve
+npm start
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+Serves on `http://localhost:4200`. Requests to `/api` are proxied to the backend
+at `http://localhost:8080` (see `proxy.conf.json`); start the local stack with
+`mise env:local:start` so the backend and Keycloak are reachable.
 
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
-
-```bash
-ng generate component component-name
-```
-
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+## Build
 
 ```bash
-ng generate --help
+npm run build
 ```
 
-## Building
+Outputs to `dist/`. The production configuration swaps `environment.ts` for the
+target environment via `fileReplacements`.
 
-To build the project run:
+## Tests
 
 ```bash
-ng build
+npm test          # unit tests (Vitest)
+npm run e2e       # component-story / e2e tests (Playwright, needs a dev server)
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+`npm run e2e` reuses a running `npm start` or starts one itself. The Playwright
+specs drive the dev-only story routes under `/stories/*`, which are excluded from
+production builds.
 
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+## Formatting
 
 ```bash
-ng test
+npm run format        # write
+npm run format:check  # verify
 ```
 
-## Running end-to-end tests
+Prettier is also wired into the repo-wide `mise format` / `./gradlew check`.
 
-For end-to-end (e2e) testing, run:
+## Layout
 
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+- `src/app/api` — generated OpenAPI client (do not edit by hand).
+- `src/app/dynamic-form` — the backend-driven form kit (field controls, the
+  config renderers and the `wizard-form` form-model helpers).
+- `src/app/services` — the service list, creation wizard and editor.
+- `src/app/auth` — Keycloak wrapper, route guards and the bearer interceptor.

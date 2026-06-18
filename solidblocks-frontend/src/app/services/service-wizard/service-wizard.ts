@@ -102,12 +102,12 @@ export class ServiceWizard implements DynamicFormModel {
   }
 
   protected select(config: ServiceFrontendConfiguration): void {
-    const form = buildForm(this.fb, wizardSections(config.create));
+    const sections = wizardSections(config.create);
+    const form = buildForm(this.fb, sections);
     this.selected.set(config);
     this.form.set(form);
     this.stepIndex.set(0);
 
-    const sections = wizardSections(config.create);
     const update = () => this.model.set(formToJson(sections, form));
     update();
     this.modelSub?.unsubscribe();

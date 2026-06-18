@@ -1,9 +1,6 @@
-import { Component, computed, input, signal } from '@angular/core';
-import { ControlValueAccessor } from '@angular/forms';
-import { ErrorMessageResponse } from '../../api';
-import { bindControlValidity } from '../control-validity';
+import { Component, input, signal } from '@angular/core';
 
-let nextId = 0;
+import { FieldControl } from '../field-control';
 
 /**
  * Generic form input that renders a label, an input control and any backend
@@ -16,28 +13,10 @@ let nextId = 0;
   templateUrl: './input.html',
   styleUrl: './input.css',
 })
-export class Input implements ControlValueAccessor {
-  /** True when the bound control is invalid and has been touched. */
-  protected readonly controlError = bindControlValidity(this);
-
-  readonly label = input('');
-  /** The error `field` name this input binds to (e.g. "name" or "email"). */
-  readonly field = input.required<string>();
+export class Input extends FieldControl<string> {
   readonly type = input('text');
-  readonly required = input(false);
-  readonly errors = input<ErrorMessageResponse[]>([]);
 
-  protected readonly id = `app-input-${nextId++}`;
   protected readonly value = signal('');
-  protected readonly disabled = signal(false);
-
-  /** Errors from the response whose `field` matches this input. */
-  protected readonly fieldErrors = computed(() =>
-    this.errors().filter((error) => error.field === this.field()),
-  );
-
-  private onChange: (value: string) => void = () => {};
-  protected onTouched: () => void = () => {};
 
   protected onInput(event: Event): void {
     const value = (event.target as HTMLInputElement).value;
@@ -45,19 +24,7 @@ export class Input implements ControlValueAccessor {
     this.onChange(value);
   }
 
-  writeValue(value: string | null): void {
+  override writeValue(value: string | null): void {
     this.value.set(value ?? '');
-  }
-
-  registerOnChange(fn: (value: string) => void): void {
-    this.onChange = fn;
-  }
-
-  registerOnTouched(fn: () => void): void {
-    this.onTouched = fn;
-  }
-
-  setDisabledState(isDisabled: boolean): void {
-    this.disabled.set(isDisabled);
   }
 }

@@ -28,7 +28,12 @@ export class Theme {
   }
 
   private initial(): ThemeMode {
-    return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
+    const stored = localStorage.getItem(THEME_KEY);
+    if (stored === 'dark' || stored === 'light') {
+      return stored;
+    }
+    // No saved choice yet: follow the OS preference on first visit, when available.
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }
 
   private apply(mode: ThemeMode): void {

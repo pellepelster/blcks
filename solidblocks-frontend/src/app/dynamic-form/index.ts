@@ -13,7 +13,6 @@ export { ConfigOption } from './config-option/config-option';
 export { ConfigContainer } from './config-container/config-container';
 export { ListOption } from './list-option/list-option';
 export { KeyValueEditor } from './key-value-editor/key-value-editor';
-export { bindControlValidity } from './control-validity';
 export { DynamicFormModel } from './dynamic-form-model';
 export {
   CUSTOM_CONFIG_CONTROL,
@@ -21,4 +20,16 @@ export {
   type CustomControlInputs,
   type CustomControlRegistration,
 } from './custom-control/custom-control';
-export * from './wizard-form';
+// Only the helpers the form hosts (wizard/editor) drive; the rest of wizard-form
+// is internal to this folder and imported by its components via relative path.
+export {
+  buildForm,
+  formToJson,
+  sectionToJson,
+  populateForm,
+  wizardSections,
+  editorSections,
+  takeServiceName,
+  takeServiceLinks,
+  type ConfigSection,
+} from './wizard-form';

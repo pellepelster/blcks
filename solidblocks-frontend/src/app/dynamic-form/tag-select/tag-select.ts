@@ -1,17 +1,6 @@
-import {
-  Component,
-  ElementRef,
-  HostListener,
-  computed,
-  inject,
-  input,
-  signal,
-} from '@angular/core';
-import { ControlValueAccessor } from '@angular/forms';
-import { DropdownChoice, ErrorMessageResponse } from '../../api';
-import { bindControlValidity } from '../control-validity';
+import { Component, ElementRef, HostListener, computed, inject, signal } from '@angular/core';
 
-let nextId = 0;
+import { MultiChoiceControl } from '../multi-choice-control';
 
 /**
  * Multi-select control rendered as removable tags plus a dropdown of checkable
@@ -25,28 +14,10 @@ let nextId = 0;
   templateUrl: './tag-select.html',
   styleUrl: './tag-select.css',
 })
-export class TagSelect implements ControlValueAccessor {
+export class TagSelect extends MultiChoiceControl {
   private readonly host = inject(ElementRef<HTMLElement>);
 
-  /** True when the bound control is invalid and has been touched. */
-  protected readonly controlError = bindControlValidity(this);
-
-  readonly label = input('');
-  /** The error `field` name this control binds to. */
-  readonly field = input.required<string>();
-  readonly choices = input<DropdownChoice[]>([]);
-  readonly required = input(false);
-  readonly errors = input<ErrorMessageResponse[]>([]);
-
-  protected readonly id = `app-tag-select-${nextId++}`;
-  protected readonly selected = signal<string[]>([]);
   protected readonly open = signal(false);
-  protected readonly disabled = signal(false);
-
-  /** Errors from the response whose `field` matches this control. */
-  protected readonly fieldErrors = computed(() =>
-    this.errors().filter((error) => error.field === this.field()),
-  );
 
   /** Selected choices in declared order, for rendering the tags. */
   protected readonly selectedChoices = computed(() =>
@@ -59,10 +30,6 @@ export class TagSelect implements ControlValueAccessor {
     }
   }
 
-  protected isChecked(name: string): boolean {
-    return this.selected().includes(name);
-  }
-
   protected toggle(name: string): void {
     const picked = new Set(this.selected());
     if (picked.has(name)) {
@@ -70,11 +37,7 @@ export class TagSelect implements ControlValueAccessor {
     } else {
       picked.add(name);
     }
-    const next = this.choices()
-      .map((choice) => choice.name)
-      .filter((value) => picked.has(value));
-    this.selected.set(next);
-    this.onChange(next);
+    this.setSelected(picked);
     this.onTouched();
   }
 
@@ -89,24 +52,5 @@ export class TagSelect implements ControlValueAccessor {
       // closing by clicking away counts as leaving the control
       this.onTouched();
     }
-  }
-
-  private onChange: (value: string[]) => void = () => {};
-  protected onTouched: () => void = () => {};
-
-  writeValue(value: string[] | null): void {
-    this.selected.set(Array.isArray(value) ? value : []);
-  }
-
-  registerOnChange(fn: (value: string[]) => void): void {
-    this.onChange = fn;
-  }
-
-  registerOnTouched(fn: () => void): void {
-    this.onTouched = fn;
-  }
-
-  setDisabledState(isDisabled: boolean): void {
-    this.disabled.set(isDisabled);
   }
 }
