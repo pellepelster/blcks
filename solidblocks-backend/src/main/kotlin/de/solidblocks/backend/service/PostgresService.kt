@@ -7,6 +7,7 @@ import de.solidblocks.backend.service.model.ConfigurationOptionContainerType
 import de.solidblocks.backend.service.model.ConfigurationOptionTabContainer
 import de.solidblocks.backend.service.model.ConfigurationWizardStep
 import de.solidblocks.backend.service.model.DropdownChoice
+import de.solidblocks.backend.service.model.LinkVariable
 import de.solidblocks.backend.service.model.ServiceFrontendConfiguration
 import de.solidblocks.backend.service.model.ServiceFrontendConfigurationCreateWizard
 import de.solidblocks.backend.service.model.ServiceFrontendConfigurationEditor
@@ -81,5 +82,14 @@ class PostgresService : ServiceManager {
                     ),
                 ),
             ),
+        )
+
+    override fun linkVariables(consumerType: String): List<LinkVariable> =
+        listOf(
+            LinkVariable("host", "Database host"),
+            LinkVariable("port", "Database port"),
+            LinkVariable("database", "Database name"),
+            LinkVariable("username", "Database user"),
+            LinkVariable("password", "Database password"),
         )
 }

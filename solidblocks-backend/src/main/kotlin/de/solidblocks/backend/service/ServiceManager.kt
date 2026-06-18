@@ -1,6 +1,7 @@
 package de.solidblocks.backend.service
 
 import de.solidblocks.backend.error.ErrorMessage
+import de.solidblocks.backend.service.model.LinkVariable
 import de.solidblocks.backend.service.model.ServiceFrontendConfiguration
 import de.solidblocks.model.services.ServiceEntity
 
@@ -45,4 +46,10 @@ interface ServiceManager {
      * tenant's services). Defaults to all candidates; a type can narrow the set.
      */
     fun linkableServices(candidates: List<ServiceEntity>): List<ServiceEntity> = candidates
+
+    /**
+     * The variables a service of this type offers to a [consumerType] service that links to it.
+     * Defaults to none; a type overrides it to expose e.g. connection variables.
+     */
+    fun linkVariables(consumerType: String): List<LinkVariable> = emptyList()
 }

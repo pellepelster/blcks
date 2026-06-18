@@ -14,6 +14,7 @@ import { Auth } from './auth/auth';
 import { authInterceptor } from './auth/auth-interceptor';
 import { provideCustomControl } from './dynamic-form';
 import { ServiceLinkControl } from './services/service-link-control/service-link-control';
+import { ServiceLinkVariablesControl } from './services/service-link-variables-control/service-link-variables-control';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -28,5 +29,6 @@ export const appConfig: ApplicationConfig = {
     { provide: BASE_PATH, useValue: '' },
     // Custom dynamic-form controls keyed by their backend option `type`.
     provideCustomControl('service-link', ServiceLinkControl),
+    provideCustomControl('service-link-variables', ServiceLinkVariablesControl),
   ],
 };

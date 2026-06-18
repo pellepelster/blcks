@@ -26,7 +26,7 @@ export class ServiceList {
       return 'managed service instances';
     }
     const count = this.services().length;
-    return `${count} managed ${count === 1 ? 'instance' : 'instances'}`;
+    return `${count} managed ${count === 1 ? 'service' : 'services'}`;
   });
 
   constructor() {

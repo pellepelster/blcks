@@ -7,6 +7,8 @@ import de.solidblocks.backend.security.SolidblocksPrincipal
 import de.solidblocks.backend.service.model.CreateServiceFromWizardRequest
 import de.solidblocks.backend.service.model.CreateServiceRequest
 import de.solidblocks.backend.service.model.DropdownChoice
+import de.solidblocks.backend.service.model.LinkVariableResponse
+import de.solidblocks.backend.service.model.LinkableServiceVariablesResponse
 import de.solidblocks.backend.service.model.ServiceFrontendConfiguration
 import de.solidblocks.backend.service.model.ServiceReferenceResponse
 import de.solidblocks.backend.service.model.ServiceResponse
@@ -96,6 +98,26 @@ class ServicesController(
         servicesService
             .linkableServices(principal.tenant, type, permissions(principal))
             .map { DropdownChoice(it.name.name, it.id.uuid.toString()) }
+
+    @GetMapping(value = ["/services/types/{type}/link-variables"])
+    fun linkVariables(
+        @AuthenticationPrincipal principal: SolidblocksPrincipal,
+        @PathVariable type: String,
+    ): List<LinkableServiceVariablesResponse> =
+        servicesService
+            .linkableServices(principal.tenant, type, permissions(principal))
+            .mapNotNull { service ->
+                val variables = serviceManagerRegistry.byType(service.type)?.linkVariables(type).orEmpty()
+                variables
+                    .takeIf { it.isNotEmpty() }
+                    ?.let { vars ->
+                        LinkableServiceVariablesResponse(
+                            service.id.uuid.toString(),
+                            service.name.name,
+                            vars.map { LinkVariableResponse(it.name, it.description) },
+                        )
+                    }
+            }
 
     @GetMapping(value = ["/services/{id}"])
     fun get(
