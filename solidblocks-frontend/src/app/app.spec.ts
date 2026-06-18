@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
@@ -16,7 +17,10 @@ describe('App', () => {
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: Auth, useValue: { login: () => {}, logout: () => {} } },
+        {
+          provide: Auth,
+          useValue: { authenticated: signal(false), login: () => {}, logout: () => {} },
+        },
       ],
     }).compileComponents();
     httpTesting = TestBed.inject(HttpTestingController);

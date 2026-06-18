@@ -6,16 +6,16 @@
 
   <nav class="nav-section">
     <div class="label-mono nav-section-label">Manage</div>
-    <a
-      class="nav-item"
-      routerLink="/"
-      routerLinkActive="active"
-      [routerLinkActiveOptions]="{ exact: true }"
-    >
-      <span class="nav-square"></span>
-      <span class="nav-text">Overview</span>
-    </a>
     @if (auth.authenticated()) {
+      <a
+        class="nav-item"
+        routerLink="/home"
+        routerLinkActive="active"
+        [routerLinkActiveOptions]="{ exact: true }"
+      >
+        <span class="nav-square"></span>
+        <span class="nav-text">Home</span>
+      </a>
       <a class="nav-item" routerLink="/services" routerLinkActive="active">
         <span class="nav-square"></span>
         <span class="nav-text">Services</span>
@@ -61,8 +61,6 @@
           Log out
         </button>
       </div>
-    } @else {
-      <button type="button" class="btn btn-sm btn-primary w-100" (click)="login()">Log in</button>
     }
   </div>
 </aside>

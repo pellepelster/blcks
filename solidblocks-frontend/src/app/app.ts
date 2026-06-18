@@ -1,6 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 
+import { Auth } from './auth/auth';
 import { SideBar } from './side-bar/side-bar';
 
 @Component({
@@ -9,4 +10,6 @@ import { SideBar } from './side-bar/side-bar';
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
-export class App {}
+export class App {
+  protected readonly auth = inject(Auth);
+}

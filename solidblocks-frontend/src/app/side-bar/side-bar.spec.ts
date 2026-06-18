@@ -49,10 +49,10 @@ describe('SideBar', () => {
     expect(el.querySelector('.logout')).not.toBeNull();
   });
 
-  it('shows log in when signed out', () => {
+  it('shows no log in button or user chip when signed out', () => {
     configure(false, { authenticated: false });
     const el = create();
-    expect(el.textContent).toContain('Log in');
+    expect(el.textContent).not.toContain('Log in');
     expect(el.querySelector('.user-chip')).toBeNull();
   });
 

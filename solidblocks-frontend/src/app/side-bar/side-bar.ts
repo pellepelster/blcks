@@ -30,10 +30,6 @@ export class SideBar {
   protected readonly tenant = computed(() => this.whoami()?.tenant);
   protected readonly initials = computed(() => (this.username() ?? '?').slice(0, 2).toUpperCase());
 
-  protected login(): void {
-    this.auth.login();
-  }
-
   protected logout(): void {
     this.auth.logout();
   }
