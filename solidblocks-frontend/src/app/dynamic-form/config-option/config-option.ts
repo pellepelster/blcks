@@ -7,11 +7,11 @@ import {
   ErrorMessageResponse,
   KeyValueConfigurationOption,
   ListConfigurationOption,
-} from '../../../api';
-import { Input } from '../../../input/input';
-import { MultiSelect } from '../../../multi-select/multi-select';
-import { Select } from '../../../select/select';
-import { TagSelect } from '../../../tag-select/tag-select';
+} from '../../api';
+import { Input } from '../input/input';
+import { MultiSelect } from '../multi-select/multi-select';
+import { Select } from '../select/select';
+import { TagSelect } from '../tag-select/tag-select';
 import { KeyValueEditor } from '../key-value-editor/key-value-editor';
 import { ListOption } from '../list-option/list-option';
 import { ServiceLinkSelect } from '../service-link-select/service-link-select';

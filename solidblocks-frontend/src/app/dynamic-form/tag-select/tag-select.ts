@@ -8,8 +8,8 @@ import {
   signal,
 } from '@angular/core';
 import { ControlValueAccessor } from '@angular/forms';
-import { DropdownChoice, ErrorMessageResponse } from '../api';
-import { bindControlValidity } from '../forms/control-validity';
+import { DropdownChoice, ErrorMessageResponse } from '../../api';
+import { bindControlValidity } from '../control-validity';
 
 let nextId = 0;
 

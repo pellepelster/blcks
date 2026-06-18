@@ -2,7 +2,7 @@ import { Component, input } from '@angular/core';
 import { FormGroup } from '@angular/forms';
 
 import { ErrorMessageResponse, ConfigurationWizardStep } from '../../../api';
-import { ConfigContainer } from '../config-container/config-container';
+import { ConfigContainer } from '../../../dynamic-form';
 
 /** Renders a single wizard step: its title and top-level containers. */
 @Component({

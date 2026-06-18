@@ -5,7 +5,7 @@ import { RouterLink } from '@angular/router';
 
 import { ErrorMessageResponse, RegisterControllerService, RegisterResponse } from '../api';
 import { FormErrors, toErrorMessages } from '../form-errors/form-errors';
-import { Input } from '../input/input';
+import { Input } from '../dynamic-form';
 
 @Component({
   selector: 'app-register',

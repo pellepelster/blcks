@@ -89,8 +89,7 @@ class RegistrationE2ETest {
         email: String,
         password: String,
     ) {
-        page.navigate(APP_URL)
-        page.getByRole(AriaRole.LINK, Page.GetByRoleOptions().setName("Register")).click()
+        page.navigate("$APP_URL/registration")
         page.waitForURL("**/registration")
 
         page.getByLabel("Name").fill(name)

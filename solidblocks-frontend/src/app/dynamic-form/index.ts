@@ -1,0 +1,18 @@
+/**
+ * Public surface of the dynamic-form control kit: the generic field controls and the
+ * backend-driven configuration renderers, plus the form-model helpers in {@link wizard-form}.
+ *
+ * Consumers outside this folder import from here; files inside the folder import their siblings
+ * directly (by relative path) to avoid import cycles through the barrel.
+ */
+export { Input } from './input/input';
+export { Select } from './select/select';
+export { MultiSelect } from './multi-select/multi-select';
+export { TagSelect } from './tag-select/tag-select';
+export { ConfigOption } from './config-option/config-option';
+export { ConfigContainer } from './config-container/config-container';
+export { ListOption } from './list-option/list-option';
+export { KeyValueEditor } from './key-value-editor/key-value-editor';
+export { ServiceLinkSelect } from './service-link-select/service-link-select';
+export { bindControlValidity } from './control-validity';
+export * from './wizard-form';

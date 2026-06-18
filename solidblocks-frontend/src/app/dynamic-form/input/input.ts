@@ -1,7 +1,7 @@
 import { Component, computed, input, signal } from '@angular/core';
 import { ControlValueAccessor } from '@angular/forms';
-import { ErrorMessageResponse } from '../api';
-import { bindControlValidity } from '../forms/control-validity';
+import { ErrorMessageResponse } from '../../api';
+import { bindControlValidity } from '../control-validity';
 
 let nextId = 0;
 

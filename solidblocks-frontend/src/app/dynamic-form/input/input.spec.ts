@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { Input } from './input';
-import { ErrorMessageResponse } from '../api';
+import { ErrorMessageResponse } from '../../api';
 
 describe('Input', () => {
   beforeEach(async () => {

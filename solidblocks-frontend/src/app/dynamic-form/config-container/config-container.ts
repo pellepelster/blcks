@@ -1,7 +1,7 @@
 import { Component, computed, input } from '@angular/core';
 import { FormGroup } from '@angular/forms';
 
-import { ConfigurationOptionContainer, ErrorMessageResponse } from '../../../api';
+import { ConfigurationOptionContainer, ErrorMessageResponse } from '../../api';
 import { ConfigOption } from '../config-option/config-option';
 
 /**

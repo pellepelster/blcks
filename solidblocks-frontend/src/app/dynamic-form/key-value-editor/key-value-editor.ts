@@ -1,8 +1,8 @@
 import { Component, inject, input } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 
-import { ErrorMessageResponse, KeyValueConfigurationOption } from '../../../api';
-import { Input } from '../../../input/input';
+import { ErrorMessageResponse, KeyValueConfigurationOption } from '../../api';
+import { Input } from '../input/input';
 import { buildKeyValuePairGroup, optionId } from '../wizard-form';
 
 /**

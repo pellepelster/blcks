@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 
 import { ErrorMessageResponse } from '../api';
-import { Input } from '../input/input';
+import { Input } from '../dynamic-form';
 
 /**
  * Visual story page for the {@link Input} component, exercised by the Playwright

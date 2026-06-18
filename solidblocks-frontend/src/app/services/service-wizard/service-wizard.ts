@@ -18,7 +18,7 @@ import {
   takeServiceLinks,
   takeServiceName,
   wizardSections,
-} from './wizard-form';
+} from '../../dynamic-form';
 
 /**
  * Generic, config-driven service-creation wizard. It loads the available

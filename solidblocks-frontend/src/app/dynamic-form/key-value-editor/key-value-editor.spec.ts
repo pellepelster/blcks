@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { FormArray, FormBuilder } from '@angular/forms';
 
 import { KeyValueEditor } from './key-value-editor';
-import { KeyValueConfigurationOption } from '../../../api';
+import { KeyValueConfigurationOption } from '../../api';
 
 const option: KeyValueConfigurationOption = {
   name: 'environment',

@@ -1,8 +1,8 @@
 import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 
-import { DropdownChoice, ErrorMessageResponse, ServicesControllerService } from '../../../api';
-import { TagSelect } from '../../../tag-select/tag-select';
+import { DropdownChoice, ErrorMessageResponse, ServicesControllerService } from '../../api';
+import { TagSelect } from '../tag-select/tag-select';
 
 /**
  * Renders a service-link option: a tag multi-select whose choices are the tenant's services,

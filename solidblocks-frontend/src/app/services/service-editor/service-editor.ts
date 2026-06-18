@@ -11,14 +11,14 @@ import {
 } from '../../api';
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { PageHeader } from '../../page-header/page-header';
-import { ConfigContainer } from '../service-wizard/config-container/config-container';
 import {
   buildForm,
+  ConfigContainer,
   editorSections,
   formToJson,
   populateForm,
   takeServiceName,
-} from '../service-wizard/wizard-form';
+} from '../../dynamic-form';
 
 /**
  * Generic, config-driven service editor. It loads the service together with the

@@ -7,7 +7,7 @@ import {
   ListConfigurationOption,
   ServiceFrontendConfigurationCreateWizard,
   ServiceFrontendConfigurationEditor,
-} from '../../api';
+} from '../api';
 
 /**
  * Derives a stable form-control id for an option from its `name`. Options carry

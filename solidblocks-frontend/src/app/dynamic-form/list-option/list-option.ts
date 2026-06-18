@@ -7,11 +7,11 @@ import {
   ErrorMessageResponse,
   ListConfigurationOption,
   SimpleConfigurationOption,
-} from '../../../api';
-import { Input } from '../../../input/input';
-import { MultiSelect } from '../../../multi-select/multi-select';
-import { Select } from '../../../select/select';
-import { TagSelect } from '../../../tag-select/tag-select';
+} from '../../api';
+import { Input } from '../input/input';
+import { MultiSelect } from '../multi-select/multi-select';
+import { Select } from '../select/select';
+import { TagSelect } from '../tag-select/tag-select';
 import { buildListItemGroup, CHOICE_DISPLAY, OPTION_TYPE, optionId } from '../wizard-form';
 
 /**

@@ -3,7 +3,7 @@ import { FormArray, FormBuilder, FormGroup } from '@angular/forms';
 import {
   ServiceFrontendConfigurationCreateWizard,
   ServiceFrontendConfigurationEditor,
-} from '../../api';
+} from '../api';
 import {
   buildForm,
   buildKeyValuePairGroup,
