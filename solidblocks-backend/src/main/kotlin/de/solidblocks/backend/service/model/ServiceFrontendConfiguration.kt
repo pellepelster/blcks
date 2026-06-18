@@ -49,6 +49,84 @@ sealed class ConfigurationOption(
     abstract val type: String
 }
 
+/**
+ * Type layer over the (non-generic, serialized) options: every option type implements `Typed<T>`
+ * where [T] is the value its control produces, so a service can read the posted json type-safely.
+ * `PostgresService.version.valueIn(configuration)` is a `String?`. Kept off [ConfigurationOption]
+ * itself so the OpenAPI schema stays free of the erased type parameter.
+ */
+interface Typed<out T> {
+    /** the option's key in the produced configuration json (see [ConfigurationOption.attribute]) */
+    val attribute: String
+
+    /**
+     * Reads this option's value out of an assembled [configuration] (the json a service receives,
+     * e.g. in [ServiceManager.validateOnCreate]), typed as [T]; `null` when the attribute is absent.
+     */
+    @Suppress("UNCHECKED_CAST")
+    fun valueIn(configuration: Map<String, Any?>): T? = configuration[attribute] as T?
+}
+
+/**
+ * Free-function form of [Typed.valueIn]: `getValue(configuration, PostgresService.version)`.
+ *
+ * This reads [option] relative to the top level of [configuration]; it is correct only when the
+ * option lands at the json root (its step and container are layout-only, i.e. carry no `attribute`).
+ * When a step or the option's container declares an `attribute`, the value is nested — resolve it
+ * against the definition with [ServiceFrontendConfigurationCreateWizard.valueOf] /
+ * [ServiceFrontendConfigurationEditor.valueOf] instead.
+ */
+fun <T> getValue(
+    configuration: Map<String, Any?>,
+    option: Typed<T>,
+): T? = option.valueIn(configuration)
+
+/**
+ * Reads [option]'s value from a [configuration] posted for this create wizard, descending the json
+ * nesting an attributed step or the option's direct container introduces (see the nesting rule on
+ * [ServiceFrontendConfigurationCreateWizard]). Unlike [Typed.valueIn] this handles attributed
+ * containers, and still works for flat options. Returns `null` when [option] is not part of this
+ * wizard or its value is absent.
+ */
+fun <T, O> ServiceFrontendConfigurationCreateWizard.valueOf(
+    configuration: Map<String, Any?>,
+    option: O,
+): T? where O : ConfigurationOption, O : Typed<T> =
+    steps
+        .firstNotNullOfOrNull { optionLevel(configuration, it.attribute, it.children, option) }
+        ?.let(option::valueIn)
+
+/** Editor counterpart of [ServiceFrontendConfigurationCreateWizard.valueOf], resolving against the tabs. */
+fun <T, O> ServiceFrontendConfigurationEditor.valueOf(
+    configuration: Map<String, Any?>,
+    option: O,
+): T? where O : ConfigurationOption, O : Typed<T> =
+    tabs
+        .firstNotNullOfOrNull { optionLevel(configuration, it.attribute, it.children, option) }
+        ?.let(option::valueIn)
+
+/**
+ * The json sub-map holding [option]'s value within a section whose attribute is [sectionAttribute]
+ * and whose (possibly nested) containers are [containers]; `null` when [option] is not among them or
+ * the expected nesting is absent from [configuration].
+ */
+private fun optionLevel(
+    configuration: Map<String, Any?>,
+    sectionAttribute: String?,
+    containers: List<ConfigurationOptionContainer>,
+    option: ConfigurationOption,
+): Map<String, Any?>? {
+    val container =
+        flattenContainers(containers).firstOrNull { c -> c.options.any { it === option } } ?: return null
+    @Suppress("UNCHECKED_CAST")
+    return listOfNotNull(sectionAttribute, container.attribute)
+        .fold(configuration) { level, key -> level[key] as? Map<String, Any?> ?: return null }
+}
+
+/** Depth-first flattening of a container forest; child containers nest under the same section level. */
+private fun flattenContainers(containers: List<ConfigurationOptionContainer>): List<ConfigurationOptionContainer> =
+    containers.flatMap { listOf(it) + flattenContainers(it.children) }
+
 @JsonTypeInfo(
     use = JsonTypeInfo.Id.NAME,
     include = JsonTypeInfo.As.EXISTING_PROPERTY,
@@ -85,7 +163,8 @@ class TextConfigurationOption(
     required: Boolean = false,
     title: String? = null,
     description: String? = null,
-) : SimpleConfigurationOption(attribute, required, title, description) {
+) : SimpleConfigurationOption(attribute, required, title, description),
+    Typed<String> {
     override val type = "text"
 }
 
@@ -97,19 +176,21 @@ class SecretConfigurationOption(
     required: Boolean = false,
     title: String? = null,
     description: String? = null,
-) : SimpleConfigurationOption(attribute, required, title, description) {
+) : SimpleConfigurationOption(attribute, required, title, description),
+    Typed<String> {
     override val type = "secret"
 }
 
 /**
- * control for full non-decimal numbers
+ * control for full non-decimal numbers; its value is posted as the entered string
  */
 class NumberConfigurationOption(
     attribute: String,
     required: Boolean = false,
     title: String? = null,
     description: String? = null,
-) : SimpleConfigurationOption(attribute, required, title, description) {
+) : SimpleConfigurationOption(attribute, required, title, description),
+    Typed<String> {
     override val type = "number"
 }
 
@@ -136,18 +217,54 @@ enum class ChoiceDisplay {
 
 /**
  * choice control. [display] selects the rendering and selection mode: `dropdown` is single-select
- * and stores the selected choice's `name`; `multi` (checkbox list) and `tag` (tag/chip selector)
- * are multi-select and store the list of selected `name`s
+ * and stores the selected choice's `name` (a `String`); `multi` (checkbox list) and `tag` (tag/chip
+ * selector) are multi-select and store the list of selected `name`s (a `List<String>`).
+ *
+ * Use the [dropdown], [multi] and [tag] factories so the produced value type [T] is fixed to match
+ * the selection mode.
  */
-class ChoiceConfigurationOption(
+class ChoiceConfigurationOption<out T> private constructor(
     attribute: String,
     val choices: List<DropdownChoice>,
-    val display: ChoiceDisplay = ChoiceDisplay.dropdown,
-    required: Boolean = false,
-    title: String? = null,
-    description: String? = null,
-) : SimpleConfigurationOption(attribute, required, title, description) {
+    val display: ChoiceDisplay,
+    required: Boolean,
+    title: String?,
+    description: String?,
+) : SimpleConfigurationOption(attribute, required, title, description),
+    Typed<T> {
     override val type = "choice"
+
+    companion object {
+        /** single-select dropdown; its value is the selected choice's `name`. */
+        fun dropdown(
+            attribute: String,
+            choices: List<DropdownChoice>,
+            required: Boolean = false,
+            title: String? = null,
+            description: String? = null,
+        ): ChoiceConfigurationOption<String> =
+            ChoiceConfigurationOption(attribute, choices, ChoiceDisplay.dropdown, required, title, description)
+
+        /** multi-select checkbox list; its value is the list of selected `name`s. */
+        fun multi(
+            attribute: String,
+            choices: List<DropdownChoice>,
+            required: Boolean = false,
+            title: String? = null,
+            description: String? = null,
+        ): ChoiceConfigurationOption<List<String>> =
+            ChoiceConfigurationOption(attribute, choices, ChoiceDisplay.multi, required, title, description)
+
+        /** multi-select tag/chip selector; its value is the list of selected `name`s. */
+        fun tag(
+            attribute: String,
+            choices: List<DropdownChoice>,
+            required: Boolean = false,
+            title: String? = null,
+            description: String? = null,
+        ): ChoiceConfigurationOption<List<String>> =
+            ChoiceConfigurationOption(attribute, choices, ChoiceDisplay.tag, required, title, description)
+    }
 }
 
 /**
@@ -160,7 +277,8 @@ class ListConfigurationOption(
     required: Boolean = false,
     title: String? = null,
     description: String? = null,
-) : ConfigurationOption(attribute, required, title, description) {
+) : ConfigurationOption(attribute, required, title, description),
+    Typed<List<Map<String, Any?>>> {
     override val type = "list"
 }
 
@@ -176,7 +294,8 @@ class KeyValueConfigurationOption(
     required: Boolean = false,
     title: String? = null,
     description: String? = null,
-) : ConfigurationOption(attribute, required, title, description) {
+) : ConfigurationOption(attribute, required, title, description),
+    Typed<Map<String, String>> {
     override val type = "keyvalue"
 }
 
@@ -184,7 +303,7 @@ class KeyValueConfigurationOption(
  * marker option with no built-in implementation: the frontend renders it with a custom control
  * registered under [type]. [type] is a free-form discriminator (not one of the built-in option
  * types) for special cases where a generic option type would not make sense. the produced value is
- * whatever the custom control writes.
+ * whatever the custom control writes, so it is typed as `Any?` (dynamic).
  */
 class CustomConfigurationOption(
     attribute: String,
@@ -192,7 +311,8 @@ class CustomConfigurationOption(
     required: Boolean = false,
     title: String? = null,
     description: String? = null,
-) : ConfigurationOption(attribute, required, title, description) {
+) : ConfigurationOption(attribute, required, title, description),
+    Typed<Any?> {
     override val type: String = type
 }
 

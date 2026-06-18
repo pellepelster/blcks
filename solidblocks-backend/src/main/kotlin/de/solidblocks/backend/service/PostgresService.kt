@@ -1,7 +1,7 @@
 package de.solidblocks.backend.service
 
+import de.solidblocks.backend.error.ErrorMessage
 import de.solidblocks.backend.service.model.ChoiceConfigurationOption
-import de.solidblocks.backend.service.model.ChoiceDisplay
 import de.solidblocks.backend.service.model.ConfigurationOptionContainer
 import de.solidblocks.backend.service.model.ConfigurationOptionContainerType
 import de.solidblocks.backend.service.model.ConfigurationOptionTabContainer
@@ -17,25 +17,11 @@ import org.springframework.stereotype.Component
 class PostgresService : ServiceManager {
     override val type = "postgresql"
 
-    val postgresVersion =
-        ChoiceConfigurationOption(
-            "version",
-            listOf(
-                DropdownChoice("PostgreSQL 16", "16"),
-                DropdownChoice("PostgreSQL 15", "15"),
-                DropdownChoice("PostgreSQL 14", "14"),
-            ),
-            required = true,
-            title = "Major version",
-            description = "The engine version; it cannot be changed after the instance is created.",
-        )
-
-    val general =
+    private val general =
         ConfigurationOptionContainer(
             id = "general",
             type = ConfigurationOptionContainerType.vertical,
-            options =
-                listOf(postgresVersion),
+            options = listOf(version),
         )
 
     override fun frontendConfiguration(): ServiceFrontendConfiguration =
@@ -63,23 +49,7 @@ class PostgresService : ServiceManager {
                                     description =
                                         "Loaded via shared_preload_libraries; changing the " +
                                             "selection restarts the database.",
-                                    options =
-                                        listOf(
-                                            ChoiceConfigurationOption(
-                                                "preloadLibraries",
-                                                listOf(
-                                                    DropdownChoice(
-                                                        "pg_stat_statements",
-                                                        "pg_stat_statements",
-                                                    ),
-                                                    DropdownChoice("pgaudit", "pgaudit"),
-                                                    DropdownChoice("auto_explain", "auto_explain"),
-                                                ),
-                                                ChoiceDisplay.tag,
-                                                title = "Preloaded libraries",
-                                                description = "Added to shared_preload_libraries at startup.",
-                                            ),
-                                        ),
+                                    options = listOf(preloadLibraries),
                                 ),
                             ),
                     ),
@@ -97,6 +67,18 @@ class PostgresService : ServiceManager {
             ),
         )
 
+    override fun validateOnCreate(
+        name: String,
+        configuration: Map<String, Any>,
+    ): List<ErrorMessage> =
+        buildList {
+            // `version` is a dropdown choice, so `valueIn` is typed as `String?` — no casting at the call site.
+            val selected = version.valueIn(configuration)
+            if (selected != null && selected !in version.choices.map { it.name }) {
+                add(ErrorMessage("INVALID_VERSION", version.attribute, "unknown PostgreSQL version '$selected'"))
+            }
+        }
+
     override fun linkVariables(consumerType: String): List<LinkVariable> =
         listOf(
             LinkVariable("host", "Database host"),
@@ -105,4 +87,31 @@ class PostgresService : ServiceManager {
             LinkVariable("username", "Database user"),
             LinkVariable("password", "Database password"),
         )
+
+    companion object {
+        val version =
+            ChoiceConfigurationOption.dropdown(
+                "version",
+                listOf(
+                    DropdownChoice("PostgreSQL 16", "16"),
+                    DropdownChoice("PostgreSQL 15", "15"),
+                    DropdownChoice("PostgreSQL 14", "14"),
+                ),
+                required = true,
+                title = "Major version",
+                description = "The engine version; it cannot be changed after the instance is created.",
+            )
+
+        val preloadLibraries =
+            ChoiceConfigurationOption.tag(
+                "preloadLibraries",
+                listOf(
+                    DropdownChoice("pg_stat_statements", "pg_stat_statements"),
+                    DropdownChoice("pgaudit", "pgaudit"),
+                    DropdownChoice("auto_explain", "auto_explain"),
+                ),
+                title = "Preloaded libraries",
+                description = "Added to shared_preload_libraries at startup.",
+            )
+    }
 }
