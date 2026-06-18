@@ -15,8 +15,11 @@ let nextId = 0;
  */
 @Directive()
 export abstract class FieldControl<T> implements ControlValueAccessor {
+  private readonly validity = bindControlValidity(this);
   /** True when the bound control is invalid and has been touched. */
-  protected readonly controlError = bindControlValidity(this);
+  protected readonly controlError = this.validity.invalid;
+  /** Client-side validation messages to show when the control is invalid and touched. */
+  protected readonly controlMessages = this.validity.messages;
 
   readonly label = input('');
   /** Optional helper text rendered under the label. */

@@ -34,6 +34,10 @@ open class EntityName(
     }
 }
 
+class UserName(
+    name: String,
+) : EntityName(name)
+
 class TenantName(
     name: String,
 ) : EntityName(name)

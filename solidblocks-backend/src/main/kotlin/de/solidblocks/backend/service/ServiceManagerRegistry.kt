@@ -8,6 +8,7 @@ import de.solidblocks.backend.service.model.ConfigurationWizardStep
 import de.solidblocks.backend.service.model.CustomConfigurationOption
 import de.solidblocks.backend.service.model.ServiceFrontendConfiguration
 import de.solidblocks.backend.service.model.TextConfigurationOption
+import de.solidblocks.backend.validation.nameValidators
 import jakarta.annotation.PostConstruct
 import org.springframework.stereotype.Component
 
@@ -53,6 +54,8 @@ class ServiceManagerRegistry(
             options = options,
         )
 
+    private fun nameOption() = TextConfigurationOption("name", required = true, validators = nameValidators)
+
     private fun standardCreateStep() =
         ConfigurationWizardStep(
             id = STANDARD_SECTION_ID,
@@ -61,7 +64,7 @@ class ServiceManagerRegistry(
                 listOf(
                     standardContainer(
                         listOf(
-                            TextConfigurationOption("name", required = true),
+                            nameOption(),
                             CustomConfigurationOption("links", title = "Network Links", type = "service-link"),
                         ),
                     ),
@@ -72,7 +75,7 @@ class ServiceManagerRegistry(
         ConfigurationOptionTabContainer(
             id = STANDARD_SECTION_ID,
             title = "General",
-            children = listOf(standardContainer(listOf(TextConfigurationOption("name", required = true)))),
+            children = listOf(standardContainer(listOf(nameOption()))),
         )
 
     companion object {

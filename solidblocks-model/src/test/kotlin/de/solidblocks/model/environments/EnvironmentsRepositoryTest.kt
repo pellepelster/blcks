@@ -45,6 +45,17 @@ class EnvironmentsRepositoryTest
         }
 
         @Test
+        fun `create rejects a name that could forge an srn permission`() {
+            val tenant = tenantsRepository.create(randomName(), adminPermissions())
+            shouldThrow<IllegalArgumentException> {
+                repository.create(tenant.id, "*", "k", "k", false, adminPermissions())
+            }
+            shouldThrow<IllegalArgumentException> {
+                repository.create(tenant.id, "a:b", "k", "k", false, adminPermissions())
+            }
+        }
+
+        @Test
         fun `create stores an environment and round-trips the encrypted ssh private key`() {
             val tenant = tenantsRepository.create(randomName(), adminPermissions())
             val name = randomName()

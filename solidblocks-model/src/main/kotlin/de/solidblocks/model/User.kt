@@ -1,9 +1,13 @@
 package de.solidblocks.model
 
-import java.util.UUID
+import de.solidblocks.model.entities.NamedEntity
+import de.solidblocks.model.entities.TenantId
+import de.solidblocks.model.entities.UserId
+import de.solidblocks.model.entities.UserName
 
 data class User(
-    val id: UUID,
-    val name: String,
+    override val id: UserId,
+    override val name: UserName,
     val keycloakSub: String,
-)
+    val tenant: TenantId,
+) : NamedEntity<UserId, UserName>

@@ -465,3 +465,27 @@ databaseChangeLog:
                   name: linked_service
             indexName: idx_service_links_linked_service
             tableName: service_links
+
+  - changeSet:
+      id: 5-link-users-tenant
+      author: blcks
+      changes:
+        - addColumn:
+            tableName: users
+            columns:
+              - column:
+                  name: tenant
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_users_tenant
+                    references: tenants(id)
+        - createIndex:
+            columns:
+              - column:
+                  name: tenant
+              - column:
+                  name: name
+            indexName: idx_users_tenant_name
+            tableName: users
+            unique: true

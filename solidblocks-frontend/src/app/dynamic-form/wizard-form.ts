@@ -1,4 +1,4 @@
-import { FormArray, FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { FormArray, FormBuilder, FormGroup, ValidatorFn, Validators } from '@angular/forms';
 
 import {
   ChoiceConfigurationOption,
@@ -8,6 +8,7 @@ import {
   ServiceFrontendConfigurationCreateWizard,
   ServiceFrontendConfigurationEditor,
 } from '../api';
+import { clientValidator } from './client-validators';
 
 /**
  * Derives a stable form-control id for an option from its `attribute`. Options
@@ -102,10 +103,18 @@ export function defaultOptionValue(option: ConfigurationOption): string | string
  * Validators for an option's control. A `required` option must hold a value:
  * `Validators.required` rejects empty strings and empty arrays alike, so it
  * covers text/number entry, a dropdown selection, multi/tag selections and a
- * non-empty list.
+ * non-empty list. The option's declared backend {@link Validator}s are mapped to
+ * client-side validators (see {@link clientValidator}) for early feedback.
  */
-export function optionValidators(option: ConfigurationOption) {
-  return option.required ? [Validators.required] : [];
+export function optionValidators(option: ConfigurationOption): ValidatorFn[] {
+  const validators: ValidatorFn[] = option.required ? [Validators.required] : [];
+  for (const validator of option.validators ?? []) {
+    const fn = clientValidator(validator);
+    if (fn) {
+      validators.push(fn);
+    }
+  }
+  return validators;
 }
 
 /**

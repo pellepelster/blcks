@@ -1,9 +1,11 @@
 package de.solidblocks.backend.user
 
 import de.solidblocks.backend.error.ErrorMessage
+import de.solidblocks.backend.validation.nameErrors
+import de.solidblocks.backend.validation.requireValidName
 import de.solidblocks.model.User
 import de.solidblocks.model.UserRepository
-import de.solidblocks.model.entities.EntityName
+import de.solidblocks.model.entities.TenantId
 import org.springframework.stereotype.Service
 
 /** Owns the `User` entity; the only code that talks to [UserRepository]. */
@@ -11,20 +13,18 @@ import org.springframework.stereotype.Service
 class UserService(
     private val userRepository: UserRepository,
 ) {
-    /** Validates the user/tenant name; returns the collected field errors, if any. */
-    fun validateName(name: String): List<ErrorMessage> =
-        buildList {
-            if (name.isBlank()) {
-                add(ErrorMessage("MISSING_NAME", "name", "name must not be blank"))
-            } else if (!EntityName.VALID_NAME.matches(name)) {
-                add(ErrorMessage("INVALID_NAME", "name", "name must match ${EntityName.VALID_NAME.pattern}"))
-            }
-        }
+    /** Validates the user name with the shared name rules; returns the field errors, if any. */
+    fun validateName(name: String): List<ErrorMessage> = nameErrors(name)
 
     fun addUser(
         name: String,
         keycloakSub: String,
-    ): User = userRepository.addUser(name, keycloakSub)
+        tenant: TenantId,
+    ): User {
+        // safety net: callers must validate the name first (see validateName)
+        requireValidName(name)
+        return userRepository.create(name, keycloakSub, tenant)
+    }
 
     fun hasUser(name: String): Boolean = userRepository.hasUser(name)
 

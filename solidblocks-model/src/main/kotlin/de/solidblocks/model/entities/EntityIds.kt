@@ -2,6 +2,10 @@ package de.solidblocks.model.entities
 
 import java.util.UUID
 
+class UserId(
+    uuid: UUID,
+) : EntityId(uuid)
+
 class TenantId(
     uuid: UUID,
 ) : EntityId(uuid)

@@ -29,10 +29,18 @@ class PostgresServiceTest {
     }
 
     @Test
-    fun `validateOnCreate rejects an unknown version`() {
+    fun `validateOnCreate rejects an unknown version via the choice control`() {
         val errors = service.validateOnCreate("db", mapOf("version" to "9"))
         errors shouldHaveSize 1
         errors.first().field shouldBe "version"
+        errors.first().code shouldBe "INVALID_CHOICE"
+    }
+
+    @Test
+    fun `validateOnCreate flags a missing required version`() {
+        val errors = service.validateOnCreate("db", emptyMap())
+        errors shouldHaveSize 1
+        errors.first().code shouldBe "REQUIRED"
     }
 
     @Test

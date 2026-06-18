@@ -66,8 +66,9 @@ class TenantProvisioner(
         name: String,
         sub: String,
     ) {
-        userService.addUser(name, sub)
+        // the user links to its tenant, so the tenant must exist first
         val tenant = tenantService.create(name, adminPermissions())
+        userService.addUser(name, sub, tenant.id)
         resourceGroupService.create(tenant.id, DEFAULT_RESOURCE_GROUP_NAME, adminPermissions())
         environmentService.create(
             tenant = tenant.id,

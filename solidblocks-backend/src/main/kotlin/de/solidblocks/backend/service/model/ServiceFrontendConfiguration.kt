@@ -2,6 +2,7 @@ package de.solidblocks.backend.service.model
 
 import com.fasterxml.jackson.annotation.JsonSubTypes
 import com.fasterxml.jackson.annotation.JsonTypeInfo
+import de.solidblocks.backend.error.ErrorMessage
 import io.swagger.v3.oas.annotations.media.ArraySchema
 import io.swagger.v3.oas.annotations.media.DiscriminatorMapping
 import io.swagger.v3.oas.annotations.media.Schema
@@ -45,9 +46,40 @@ sealed class ConfigurationOption(
     val title: String? = null,
     /** optional descriptive text the frontend renders under the label */
     val description: String? = null,
+    /** declarative rules run server-side and (serialized) re-used by the frontend for early feedback */
+    val validators: List<Validator>? = null,
 ) {
     abstract val type: String
+
+    /**
+     * Validates a posted [value] for this option, returning the collected field errors (empty list =
+     * valid). Enforces [required], runs the declared [validators], then the control's own
+     * [validateValue]. Called via [ServiceFrontendConfigurationCreateWizard.validate] /
+     * [ServiceFrontendConfigurationEditor.validate], which resolve the value first.
+     */
+    fun validate(value: Any?): List<ErrorMessage> =
+        buildList {
+            if (value.isEmptyConfigValue()) {
+                if (required) add(ErrorMessage("REQUIRED", attribute, "'$attribute' is required"))
+                return@buildList
+            }
+            validators.orEmpty().forEach { it.validate(attribute, value)?.let(::add) }
+            addAll(validateValue(value))
+        }
+
+    /** Control-specific validation of a non-empty [value]; defaults to none. Overridden by e.g. choices. */
+    protected open fun validateValue(value: Any?): List<ErrorMessage> = emptyList()
 }
+
+/** Whether a posted configuration [value] counts as "no value": null, a blank string, or an empty collection/map. */
+private fun Any?.isEmptyConfigValue(): Boolean =
+    when (this) {
+        null -> true
+        is String -> isBlank()
+        is Collection<*> -> isEmpty()
+        is Map<*, *> -> isEmpty()
+        else -> false
+    }
 
 /**
  * Marker implemented by every option type, declaring the value type [T] its control produces. A
@@ -68,35 +100,72 @@ interface Typed<out T>
 fun <T, O> ServiceFrontendConfigurationCreateWizard.valueOf(
     configuration: Map<String, Any?>,
     option: O,
-): T? where O : ConfigurationOption, O : Typed<T> =
-    steps.firstNotNullOfOrNull { optionValue(configuration, it.attribute, it.children, option) }
+): T? where O : ConfigurationOption, O : Typed<T> {
+    val path = pathOf(option) ?: return null
+    @Suppress("UNCHECKED_CAST")
+    return descend(configuration, path)?.get(option.attribute) as T?
+}
 
 /** Editor counterpart of [ServiceFrontendConfigurationCreateWizard.valueOf], resolving against the tabs. */
 fun <T, O> ServiceFrontendConfigurationEditor.valueOf(
     configuration: Map<String, Any?>,
     option: O,
-): T? where O : ConfigurationOption, O : Typed<T> =
-    tabs.firstNotNullOfOrNull { optionValue(configuration, it.attribute, it.children, option) }
+): T? where O : ConfigurationOption, O : Typed<T> {
+    val path = pathOf(option) ?: return null
+    @Suppress("UNCHECKED_CAST")
+    return descend(configuration, path)?.get(option.attribute) as T?
+}
 
 /**
- * Finds [option] among [containers] (a section's forest) and reads its value from [configuration],
- * descending [sectionAttribute] and the option's direct container attribute; `null` when [option]
- * is not among them or its value is absent.
+ * Validates [option]'s value from a [configuration] posted for this create wizard, resolving the value
+ * with the same nesting rules as [valueOf] and delegating to the control's own [ConfigurationOption.validate].
+ * Returns an empty list when [option] is not part of this wizard.
  */
-private fun <T, O> optionValue(
+fun ServiceFrontendConfigurationCreateWizard.validate(
     configuration: Map<String, Any?>,
+    option: ConfigurationOption,
+): List<ErrorMessage> {
+    val path = pathOf(option) ?: return emptyList()
+    return option.validate(descend(configuration, path)?.get(option.attribute))
+}
+
+/** Editor counterpart of [ServiceFrontendConfigurationCreateWizard.validate], resolving against the tabs. */
+fun ServiceFrontendConfigurationEditor.validate(
+    configuration: Map<String, Any?>,
+    option: ConfigurationOption,
+): List<ErrorMessage> {
+    val path = pathOf(option) ?: return emptyList()
+    return option.validate(descend(configuration, path)?.get(option.attribute))
+}
+
+/** The json nesting keys leading to [option] within this wizard, or `null` when it is not part of it. */
+private fun ServiceFrontendConfigurationCreateWizard.pathOf(option: ConfigurationOption): List<String>? =
+    steps.firstNotNullOfOrNull { sectionPath(it.attribute, it.children, option) }
+
+/** The json nesting keys leading to [option] within this editor, or `null` when it is not part of it. */
+private fun ServiceFrontendConfigurationEditor.pathOf(option: ConfigurationOption): List<String>? =
+    tabs.firstNotNullOfOrNull { sectionPath(it.attribute, it.children, option) }
+
+/**
+ * The nesting key path `[sectionAttribute?, directContainerAttribute?]` for [option] within a section's
+ * (possibly nested) [containers], or `null` when [option] is not among them. An empty list means the
+ * option lands at the top level (layout-only step and container).
+ */
+private fun sectionPath(
     sectionAttribute: String?,
     containers: List<ConfigurationOptionContainer>,
-    option: O,
-): T? where O : ConfigurationOption, O : Typed<T> {
+    option: ConfigurationOption,
+): List<String>? {
     val container =
         flattenContainers(containers).firstOrNull { c -> c.options.any { it === option } } ?: return null
-    val level =
-        listOfNotNull(sectionAttribute, container.attribute)
-            .fold(configuration) { l, key -> l[key] as? Map<String, Any?> ?: return null }
-    @Suppress("UNCHECKED_CAST")
-    return level[option.attribute] as T?
+    return listOfNotNull(sectionAttribute, container.attribute)
 }
+
+/** Descends [configuration] along the nesting [path]; `null` when a level is missing or not a json object. */
+private fun descend(
+    configuration: Map<String, Any?>,
+    path: List<String>,
+): Map<String, Any?>? = path.fold(configuration as Map<String, Any?>?) { level, key -> level?.get(key) as? Map<String, Any?> }
 
 /** Depth-first flattening of a container forest; child containers nest under the same section level. */
 private fun flattenContainers(containers: List<ConfigurationOptionContainer>): List<ConfigurationOptionContainer> =
@@ -128,7 +197,8 @@ sealed class SimpleConfigurationOption(
     required: Boolean = false,
     title: String? = null,
     description: String? = null,
-) : ConfigurationOption(attribute, required, title, description)
+    validators: List<Validator>? = null,
+) : ConfigurationOption(attribute, required, title, description, validators)
 
 /**
  * text control, not masked
@@ -138,7 +208,8 @@ class TextConfigurationOption(
     required: Boolean = false,
     title: String? = null,
     description: String? = null,
-) : SimpleConfigurationOption(attribute, required, title, description),
+    validators: List<Validator>? = null,
+) : SimpleConfigurationOption(attribute, required, title, description, validators),
     Typed<String> {
     override val type = "text"
 }
@@ -151,7 +222,8 @@ class SecretConfigurationOption(
     required: Boolean = false,
     title: String? = null,
     description: String? = null,
-) : SimpleConfigurationOption(attribute, required, title, description),
+    validators: List<Validator>? = null,
+) : SimpleConfigurationOption(attribute, required, title, description, validators),
     Typed<String> {
     override val type = "secret"
 }
@@ -164,7 +236,8 @@ class NumberConfigurationOption(
     required: Boolean = false,
     title: String? = null,
     description: String? = null,
-) : SimpleConfigurationOption(attribute, required, title, description),
+    validators: List<Validator>? = null,
+) : SimpleConfigurationOption(attribute, required, title, description, validators),
     Typed<String> {
     override val type = "number"
 }
@@ -208,6 +281,15 @@ class ChoiceConfigurationOption<out T> private constructor(
 ) : SimpleConfigurationOption(attribute, required, title, description),
     Typed<T> {
     override val type = "choice"
+
+    /** Every selected `name` (the single dropdown value, or each multi/tag value) must be one of [choices]. */
+    override fun validateValue(value: Any?): List<ErrorMessage> {
+        val allowed = choices.map { it.name }.toSet()
+        val selected = if (value is List<*>) value.map { it.toString() } else listOf(value.toString())
+        return selected.filter { it !in allowed }.map {
+            ErrorMessage("INVALID_CHOICE", attribute, "'$it' is not a valid choice for '$attribute'")
+        }
+    }
 
     companion object {
         /** single-select dropdown; its value is the selected choice's `name`. */

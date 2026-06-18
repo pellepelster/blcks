@@ -48,6 +48,8 @@
 @for (error of fieldErrors(); track error.code) {
   <div class="invalid-feedback d-block">{{ error.message }}</div>
 }
-@if (controlError() && fieldErrors().length === 0) {
-  <div class="invalid-feedback d-block">A selection is required.</div>
+@if (fieldErrors().length === 0) {
+  @for (message of controlMessages(); track message) {
+    <div class="invalid-feedback d-block">{{ message }}</div>
+  }
 }

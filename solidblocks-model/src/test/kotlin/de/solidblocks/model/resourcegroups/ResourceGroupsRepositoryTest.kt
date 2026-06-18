@@ -43,6 +43,17 @@ class ResourceGroupsRepositoryTest
         }
 
         @Test
+        fun `create rejects a name that could forge an srn permission`() {
+            val tenant = tenantsRepository.create(randomName(), adminPermissions())
+            shouldThrow<IllegalArgumentException> {
+                repository.create(tenant.id, "*", adminPermissions())
+            }
+            shouldThrow<IllegalArgumentException> {
+                repository.create(tenant.id, "a:b", adminPermissions())
+            }
+        }
+
+        @Test
         fun `create persists a resource group attached to its tenant`() {
             val tenant = tenantsRepository.create(randomName(), adminPermissions())
             val name = randomName()
