@@ -50,77 +50,52 @@ sealed class ConfigurationOption(
 }
 
 /**
- * Type layer over the (non-generic, serialized) options: every option type implements `Typed<T>`
- * where [T] is the value its control produces, so a service can read the posted json type-safely.
- * `PostgresService.version.valueIn(configuration)` is a `String?`. Kept off [ConfigurationOption]
- * itself so the OpenAPI schema stays free of the erased type parameter.
+ * Marker implemented by every option type, declaring the value type [T] its control produces. A
+ * service reads the posted json type-safely through [ServiceFrontendConfigurationCreateWizard.valueOf]
+ * / [ServiceFrontendConfigurationEditor.valueOf], which resolve an option's value while descending
+ * the nesting an attributed step or container introduces. Kept off [ConfigurationOption] itself so
+ * the OpenAPI schema stays free of the erased type parameter.
  */
-interface Typed<out T> {
-    /** the option's key in the produced configuration json (see [ConfigurationOption.attribute]) */
-    val attribute: String
-
-    /**
-     * Reads this option's value out of an assembled [configuration] (the json a service receives,
-     * e.g. in [ServiceManager.validateOnCreate]), typed as [T]; `null` when the attribute is absent.
-     */
-    @Suppress("UNCHECKED_CAST")
-    fun valueIn(configuration: Map<String, Any?>): T? = configuration[attribute] as T?
-}
-
-/**
- * Free-function form of [Typed.valueIn]: `getValue(configuration, PostgresService.version)`.
- *
- * This reads [option] relative to the top level of [configuration]; it is correct only when the
- * option lands at the json root (its step and container are layout-only, i.e. carry no `attribute`).
- * When a step or the option's container declares an `attribute`, the value is nested — resolve it
- * against the definition with [ServiceFrontendConfigurationCreateWizard.valueOf] /
- * [ServiceFrontendConfigurationEditor.valueOf] instead.
- */
-fun <T> getValue(
-    configuration: Map<String, Any?>,
-    option: Typed<T>,
-): T? = option.valueIn(configuration)
+interface Typed<out T>
 
 /**
  * Reads [option]'s value from a [configuration] posted for this create wizard, descending the json
  * nesting an attributed step or the option's direct container introduces (see the nesting rule on
- * [ServiceFrontendConfigurationCreateWizard]). Unlike [Typed.valueIn] this handles attributed
- * containers, and still works for flat options. Returns `null` when [option] is not part of this
- * wizard or its value is absent.
+ * [ServiceFrontendConfigurationCreateWizard]). Returns `null` when [option] is not part of this
+ * wizard or its value is absent; e.g. `wizard.valueOf(configuration, PostgresService.version)` is a
+ * `String?`.
  */
 fun <T, O> ServiceFrontendConfigurationCreateWizard.valueOf(
     configuration: Map<String, Any?>,
     option: O,
 ): T? where O : ConfigurationOption, O : Typed<T> =
-    steps
-        .firstNotNullOfOrNull { optionLevel(configuration, it.attribute, it.children, option) }
-        ?.let(option::valueIn)
+    steps.firstNotNullOfOrNull { optionValue(configuration, it.attribute, it.children, option) }
 
 /** Editor counterpart of [ServiceFrontendConfigurationCreateWizard.valueOf], resolving against the tabs. */
 fun <T, O> ServiceFrontendConfigurationEditor.valueOf(
     configuration: Map<String, Any?>,
     option: O,
 ): T? where O : ConfigurationOption, O : Typed<T> =
-    tabs
-        .firstNotNullOfOrNull { optionLevel(configuration, it.attribute, it.children, option) }
-        ?.let(option::valueIn)
+    tabs.firstNotNullOfOrNull { optionValue(configuration, it.attribute, it.children, option) }
 
 /**
- * The json sub-map holding [option]'s value within a section whose attribute is [sectionAttribute]
- * and whose (possibly nested) containers are [containers]; `null` when [option] is not among them or
- * the expected nesting is absent from [configuration].
+ * Finds [option] among [containers] (a section's forest) and reads its value from [configuration],
+ * descending [sectionAttribute] and the option's direct container attribute; `null` when [option]
+ * is not among them or its value is absent.
  */
-private fun optionLevel(
+private fun <T, O> optionValue(
     configuration: Map<String, Any?>,
     sectionAttribute: String?,
     containers: List<ConfigurationOptionContainer>,
-    option: ConfigurationOption,
-): Map<String, Any?>? {
+    option: O,
+): T? where O : ConfigurationOption, O : Typed<T> {
     val container =
         flattenContainers(containers).firstOrNull { c -> c.options.any { it === option } } ?: return null
+    val level =
+        listOfNotNull(sectionAttribute, container.attribute)
+            .fold(configuration) { l, key -> l[key] as? Map<String, Any?> ?: return null }
     @Suppress("UNCHECKED_CAST")
-    return listOfNotNull(sectionAttribute, container.attribute)
-        .fold(configuration) { level, key -> level[key] as? Map<String, Any?> ?: return null }
+    return level[option.attribute] as T?
 }
 
 /** Depth-first flattening of a container forest; child containers nest under the same section level. */

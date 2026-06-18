@@ -33,12 +33,6 @@ class ConfigurationOptionValueTest {
         )
 
     @Test
-    fun `valueIn against the root map misses a value nested under a container attribute`() {
-        val configuration = mapOf("tuning" to mapOf("maxConnections" to "100"))
-        maxConnections.valueIn(configuration) shouldBe null
-    }
-
-    @Test
     fun `valueOf descends the container attribute nesting`() {
         val configuration = mapOf("tuning" to mapOf("maxConnections" to "100"))
         nested.valueOf(configuration, maxConnections) shouldBe "100"

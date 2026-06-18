@@ -11,6 +11,7 @@ import de.solidblocks.backend.service.model.LinkVariable
 import de.solidblocks.backend.service.model.ServiceFrontendConfiguration
 import de.solidblocks.backend.service.model.ServiceFrontendConfigurationCreateWizard
 import de.solidblocks.backend.service.model.ServiceFrontendConfigurationEditor
+import de.solidblocks.backend.service.model.valueOf
 import org.springframework.stereotype.Component
 
 @Component
@@ -72,8 +73,8 @@ class PostgresService : ServiceManager {
         configuration: Map<String, Any>,
     ): List<ErrorMessage> =
         buildList {
-            // `version` is a dropdown choice, so `valueIn` is typed as `String?` — no casting at the call site.
-            val selected = version.valueIn(configuration)
+            // `version` is a dropdown choice, so `valueOf` is typed as `String?` — no casting at the call site.
+            val selected = frontendConfiguration().create.valueOf(configuration, version)
             if (selected != null && selected !in version.choices.map { it.name }) {
                 add(ErrorMessage("INVALID_VERSION", version.attribute, "unknown PostgreSQL version '$selected'"))
             }
