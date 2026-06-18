@@ -14,11 +14,11 @@ import org.springframework.stereotype.Component
 /**
  * Aggregates all [ServiceManager] beans and validates their types on startup.
  *
- * Every create wizard and editor must expose the required `name` attribute at the root of the
+ * Every create wizard and editor must expose the required `name` option at the root of the
  * produced json. Rather than relying on each service to declare it, the registry injects a standard
- * leading step (create wizard) and tab (editor) holding the required attributes — for now only
- * `name`. Both the step/tab and its container are layout-only (no `name`), so the injected `name`
- * option lands at the json root, where the promoted `name` attribute is read from.
+ * leading step (create wizard) and tab (editor) holding the required options — for now only
+ * `name`. Both the step/tab and its container are layout-only (no `attribute`), so the injected
+ * `name` option lands at the json root, where the promoted `name` value is read from.
  */
 @Component
 class ServiceManagerRegistry(
@@ -56,12 +56,13 @@ class ServiceManagerRegistry(
     private fun standardCreateStep() =
         ConfigurationWizardStep(
             id = STANDARD_SECTION_ID,
+            title = "General",
             children =
                 listOf(
                     standardContainer(
                         listOf(
                             TextConfigurationOption("name", required = true),
-                            CustomConfigurationOption("links", type = "service-link"),
+                            CustomConfigurationOption("links", title = "Network Links", type = "service-link"),
                         ),
                     ),
                 ),
@@ -70,6 +71,7 @@ class ServiceManagerRegistry(
     private fun standardEditorTab() =
         ConfigurationOptionTabContainer(
             id = STANDARD_SECTION_ID,
+            title = "General",
             children = listOf(standardContainer(listOf(TextConfigurationOption("name", required = true)))),
         )
 

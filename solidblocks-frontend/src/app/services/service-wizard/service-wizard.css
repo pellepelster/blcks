@@ -72,18 +72,25 @@
   grid-template-columns: 30px 1fr;
   align-items: center;
   gap: 0.6rem;
-  padding-bottom: 1.1rem;
+  padding-bottom: 1.5rem;
   position: relative;
 }
 
+/* connector linking each step marker to the next, signalling the wizard flow */
 .stepper-item:not(.last)::after {
   content: '';
   position: absolute;
   left: 14px;
-  top: 30px;
-  bottom: 0;
+  top: 33px;
+  bottom: 3px;
   width: 2px;
-  background: var(--bs-secondary-bg);
+  border-radius: 1px;
+  background: var(--bs-border-color);
+}
+
+/* the segment leading out of a completed step reads as done */
+.stepper-item.done::after {
+  background: #30c070;
 }
 
 .stepper-marker {

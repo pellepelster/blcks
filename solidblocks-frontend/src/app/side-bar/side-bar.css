@@ -5,7 +5,7 @@
   flex: none;
   height: 100%;
   padding: 14px 12px;
-  background: var(--bs-tertiary-bg);
+  background: var(--app-sidebar-bg);
   border-right: 1px solid var(--bs-border-color);
 }
 

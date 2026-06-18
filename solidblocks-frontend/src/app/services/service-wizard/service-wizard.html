@@ -4,7 +4,7 @@
   } @else if (error()) {
     <div class="alert alert-danger" role="alert">Could not load service configuration.</div>
   } @else if (!selected()) {
-    <app-page-header title="Create service" subtitle="choose a service type" />
+    <app-page-header title="Create service" subtitle="Choose a service type" />
     <div class="type-grid">
       @for (config of configs(); track config.type) {
         <button type="button" class="type-card card" (click)="select(config)">
@@ -52,7 +52,7 @@
               }
             </button>
             <button type="button" class="stepper-label" (click)="goTo(i)" [disabled]="validating()">
-              {{ step.name ?? step.id }}
+              {{ stepTitle(step) }}
             </button>
           </li>
         }

@@ -15,6 +15,7 @@ import { PageHeader } from '../../page-header/page-header';
 import {
   buildForm,
   ConfigContainer,
+  displayTitle,
   DynamicFormModel,
   editorSections,
   formToJson,
@@ -95,6 +96,9 @@ export class ServiceEditor implements DynamicFormModel {
       },
     });
   }
+
+  /** Display title for a tab: its `title` or the capitalized `id` (see {@link displayTitle}). */
+  protected readonly tabTitle = displayTitle;
 
   protected goTo(index: number): void {
     this.tabIndex.set(index);

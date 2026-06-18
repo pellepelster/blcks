@@ -37,9 +37,14 @@ import io.swagger.v3.oas.annotations.media.Schema
     ],
 )
 sealed class ConfigurationOption(
-    val name: String,
+    /** the option's key in the produced configuration json */
+    val attribute: String,
     /** when `true` the control must hold a value (text/number entered, or at least one selection) */
     val required: Boolean = false,
+    /** display label; the frontend defaults it to [attribute] with its first letter uppercased when null */
+    val title: String? = null,
+    /** optional descriptive text the frontend renders under the label */
+    val description: String? = null,
 ) {
     abstract val type: String
 }
@@ -66,17 +71,21 @@ sealed class ConfigurationOption(
     ],
 )
 sealed class SimpleConfigurationOption(
-    name: String,
+    attribute: String,
     required: Boolean = false,
-) : ConfigurationOption(name, required)
+    title: String? = null,
+    description: String? = null,
+) : ConfigurationOption(attribute, required, title, description)
 
 /**
  * text control, not masked
  */
 class TextConfigurationOption(
-    name: String,
+    attribute: String,
     required: Boolean = false,
-) : SimpleConfigurationOption(name, required) {
+    title: String? = null,
+    description: String? = null,
+) : SimpleConfigurationOption(attribute, required, title, description) {
     override val type = "text"
 }
 
@@ -84,9 +93,11 @@ class TextConfigurationOption(
  * masked text control
  */
 class SecretConfigurationOption(
-    name: String,
+    attribute: String,
     required: Boolean = false,
-) : SimpleConfigurationOption(name, required) {
+    title: String? = null,
+    description: String? = null,
+) : SimpleConfigurationOption(attribute, required, title, description) {
     override val type = "secret"
 }
 
@@ -94,9 +105,11 @@ class SecretConfigurationOption(
  * control for full non-decimal numbers
  */
 class NumberConfigurationOption(
-    name: String,
+    attribute: String,
     required: Boolean = false,
-) : SimpleConfigurationOption(name, required) {
+    title: String? = null,
+    description: String? = null,
+) : SimpleConfigurationOption(attribute, required, title, description) {
     override val type = "number"
 }
 
@@ -127,11 +140,13 @@ enum class ChoiceDisplay {
  * are multi-select and store the list of selected `name`s
  */
 class ChoiceConfigurationOption(
-    name: String,
+    attribute: String,
     val choices: List<DropdownChoice>,
     val display: ChoiceDisplay = ChoiceDisplay.dropdown,
     required: Boolean = false,
-) : SimpleConfigurationOption(name, required) {
+    title: String? = null,
+    description: String? = null,
+) : SimpleConfigurationOption(attribute, required, title, description) {
     override val type = "choice"
 }
 
@@ -140,10 +155,12 @@ class ChoiceConfigurationOption(
  * modal dialog and options can be removed via an delete function
  */
 class ListConfigurationOption(
-    name: String,
+    attribute: String,
     val options: List<SimpleConfigurationOption>,
     required: Boolean = false,
-) : ConfigurationOption(name, required) {
+    title: String? = null,
+    description: String? = null,
+) : ConfigurationOption(attribute, required, title, description) {
     override val type = "list"
 }
 
@@ -153,11 +170,13 @@ class ListConfigurationOption(
  * are the column captions shown in the frontend
  */
 class KeyValueConfigurationOption(
-    name: String,
+    attribute: String,
     val keyLabel: String = "Key",
     val valueLabel: String = "Value",
     required: Boolean = false,
-) : ConfigurationOption(name, required) {
+    title: String? = null,
+    description: String? = null,
+) : ConfigurationOption(attribute, required, title, description) {
     override val type = "keyvalue"
 }
 
@@ -168,10 +187,12 @@ class KeyValueConfigurationOption(
  * whatever the custom control writes.
  */
 class CustomConfigurationOption(
-    name: String,
+    attribute: String,
     type: String,
     required: Boolean = false,
-) : ConfigurationOption(name, required) {
+    title: String? = null,
+    description: String? = null,
+) : ConfigurationOption(attribute, required, title, description) {
     override val type: String = type
 }
 
@@ -185,7 +206,11 @@ enum class ConfigurationOptionContainerType {
 class ConfigurationOptionContainer(
     val id: String,
     val type: ConfigurationOptionContainerType,
-    val name: String? = null,
+    /** display title; the frontend defaults it to [id] with its first letter uppercased when null */
+    val title: String? = null,
+    /** optional descriptive text the frontend renders under the title */
+    val description: String? = null,
+    val attribute: String? = null,
     val options: List<ConfigurationOption> = emptyList(),
     @get:ArraySchema(schema = Schema(ref = "#/components/schemas/ConfigurationOptionContainer"))
     val children: List<ConfigurationOptionContainer> = emptyList(),
@@ -193,28 +218,36 @@ class ConfigurationOptionContainer(
 
 class ConfigurationOptionTabContainer(
     val id: String,
-    val name: String? = null,
+    /** display title; the frontend defaults it to [id] with its first letter uppercased when null */
+    val title: String? = null,
+    /** optional descriptive text the frontend renders under the title */
+    val description: String? = null,
+    val attribute: String? = null,
     @get:ArraySchema(schema = Schema(ref = "#/components/schemas/ConfigurationOptionContainer"))
     val children: List<ConfigurationOptionContainer> = emptyList(),
 )
 
 data class ConfigurationWizardStep(
     val id: String,
-    val name: String? = null,
+    /** display title; the frontend defaults it to [id] with its first letter uppercased when null */
+    val title: String? = null,
+    /** optional descriptive text the frontend renders under the title */
+    val description: String? = null,
+    val attribute: String? = null,
     val children: List<ConfigurationOptionContainer>,
 )
 
 /**
  * configuration for a service configuration wizard, each `ConfigurationWizardStep` should
  * be a single step in the wizard. the resulting json structure is decoupled from the ui structure:
- * a step/container nests its children under its `name` only when a `name` is set; steps/containers
- * without a `name` are layout-only and add no nesting level (their options are spread into the
- * enclosing level). options always carry a `name`. there is no fallback to `id`, which only names
- * the ui elements.
+ * a step/container nests its children under its `attribute` only when an `attribute` is set;
+ * steps/containers without an `attribute` are layout-only and add no nesting level (their options
+ * are spread into the enclosing level). options always carry an `attribute`. there is no fallback to `id`,
+ * which only names the ui elements.
  * ```
  * {
- *   "<step_name>": {
- *          "<container_name>": {
+ *   "<step_attribute>": {
+ *          "<container_attribute>": {
  *              "<option_name>": "<option_value>"
  *          }
  *    }

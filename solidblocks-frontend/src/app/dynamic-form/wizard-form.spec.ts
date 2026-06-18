@@ -8,6 +8,8 @@ import {
   buildForm,
   buildKeyValuePairGroup,
   buildListItemGroup,
+  displayTitle,
+  optionTitle,
   editorSections,
   flattenContainers,
   formToJson,
@@ -21,22 +23,22 @@ const wizard: ServiceFrontendConfigurationCreateWizard = {
   steps: [
     {
       id: 'page1',
-      name: 'page1',
+      attribute: 'page1',
       children: [
         {
           id: 'basic',
-          name: 'basic',
+          attribute: 'basic',
           type: 'vertical',
           options: [
-            { name: 'name', type: 'text', required: false },
-            { name: 'password', type: 'secret', required: false },
+            { attribute: 'name', type: 'text', required: false },
+            { attribute: 'password', type: 'secret', required: false },
           ],
           children: [
             {
               id: 'tuning',
-              name: 'tuning',
+              attribute: 'tuning',
               type: 'horizontal',
-              options: [{ name: 'connections', type: 'number', required: false }],
+              options: [{ attribute: 'connections', type: 'number', required: false }],
               children: [],
             },
           ],
@@ -46,9 +48,9 @@ const wizard: ServiceFrontendConfigurationCreateWizard = {
           type: 'vertical',
           options: [
             {
-              name: 'extensions',
+              attribute: 'extensions',
               type: 'list',
-              options: [{ name: 'extension', type: 'text' }],
+              options: [{ attribute: 'extension', type: 'text' }],
             } as never,
           ],
           children: [],
@@ -57,6 +59,32 @@ const wizard: ServiceFrontendConfigurationCreateWizard = {
     },
   ],
 };
+
+describe('displayTitle', () => {
+  it('uses the explicit title when set', () => {
+    expect(displayTitle({ id: 'step1', title: 'General' })).toBe('General');
+  });
+
+  it('defaults to the id with the first letter uppercased', () => {
+    expect(displayTitle({ id: 'extensions' })).toBe('Extensions');
+  });
+
+  it('falls back to the id when the title is empty', () => {
+    expect(displayTitle({ id: 'general', title: '' })).toBe('General');
+  });
+});
+
+describe('optionTitle', () => {
+  it('uses the explicit title when set', () => {
+    expect(optionTitle({ attribute: 'preloadLibraries', title: 'Preloaded libraries' })).toBe(
+      'Preloaded libraries',
+    );
+  });
+
+  it('defaults to the attribute with the first letter uppercased', () => {
+    expect(optionTitle({ attribute: 'version' })).toBe('Version');
+  });
+});
 
 describe('wizard-form', () => {
   let fb: FormBuilder;
@@ -116,7 +144,7 @@ describe('wizard-form', () => {
             {
               id: 'layout',
               type: 'vertical',
-              options: [{ name: 'name', type: 'text', required: false }],
+              options: [{ attribute: 'name', type: 'text', required: false }],
               children: [],
             },
           ],
@@ -148,8 +176,8 @@ describe('service-link options', () => {
             id: 'basics',
             type: 'vertical',
             options: [
-              { name: 'name', type: 'text', required: true },
-              { name: 'links', type: 'service-link', required: false },
+              { attribute: 'name', type: 'text', required: true },
+              { attribute: 'links', type: 'service-link', required: false },
             ],
             children: [],
           },
@@ -199,15 +227,15 @@ const editor: ServiceFrontendConfigurationEditor = {
   tabs: [
     {
       id: 'general',
-      name: 'general',
+      attribute: 'general',
       children: [
         {
           id: 'basic',
-          name: 'basic',
+          attribute: 'basic',
           type: 'vertical',
           options: [
-            { name: 'name', type: 'text', required: false },
-            { name: 'connections', type: 'number', required: false },
+            { attribute: 'name', type: 'text', required: false },
+            { attribute: 'connections', type: 'number', required: false },
           ],
           children: [],
         },
@@ -216,9 +244,9 @@ const editor: ServiceFrontendConfigurationEditor = {
           type: 'vertical',
           options: [
             {
-              name: 'extensions',
+              attribute: 'extensions',
               type: 'list',
-              options: [{ name: 'extension', type: 'text' }],
+              options: [{ attribute: 'extension', type: 'text' }],
             } as never,
           ],
           children: [],
@@ -235,7 +263,7 @@ describe('editor-form', () => {
     fb = new FormBuilder();
   });
 
-  it('builds a group per tab keyed by tab name', () => {
+  it('builds a group per tab keyed by tab attribute', () => {
     const form = buildForm(fb, editorSections(editor));
 
     expect(form.get(['general', 'basic', 'name'])).toBeTruthy();
@@ -267,21 +295,21 @@ const choiceWizard: ServiceFrontendConfigurationCreateWizard = {
   steps: [
     {
       id: 'step1',
-      name: 'general',
+      attribute: 'general',
       children: [
         {
           id: 'general',
-          name: 'general',
+          attribute: 'general',
           type: 'vertical',
           options: [
             {
-              name: 'version',
+              attribute: 'version',
               type: 'choice',
               display: 'dropdown',
               choices: [{ label: 'PostgreSQL 16', name: '16' }],
             },
             {
-              name: 'libraries',
+              attribute: 'libraries',
               type: 'choice',
               display: 'multi',
               choices: [
@@ -291,7 +319,7 @@ const choiceWizard: ServiceFrontendConfigurationCreateWizard = {
               ],
             },
             {
-              name: 'labels',
+              attribute: 'labels',
               type: 'choice',
               display: 'tag',
               choices: [
@@ -349,15 +377,15 @@ const keyValueWizard: ServiceFrontendConfigurationCreateWizard = {
   steps: [
     {
       id: 'step1',
-      name: 'general',
+      attribute: 'general',
       children: [
         {
           id: 'general',
-          name: 'general',
+          attribute: 'general',
           type: 'vertical',
           options: [
             {
-              name: 'environment',
+              attribute: 'environment',
               type: 'keyvalue',
               keyLabel: 'Name',
               valueLabel: 'Value',
@@ -419,16 +447,16 @@ const requiredWizard: ServiceFrontendConfigurationCreateWizard = {
   steps: [
     {
       id: 'step1',
-      name: 'general',
+      attribute: 'general',
       children: [
         {
           id: 'general',
-          name: 'general',
+          attribute: 'general',
           type: 'vertical',
           options: [
-            { name: 'name', type: 'text', required: true },
+            { attribute: 'name', type: 'text', required: true },
             {
-              name: 'libraries',
+              attribute: 'libraries',
               type: 'choice',
               display: 'multi',
               required: true,

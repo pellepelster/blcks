@@ -3,7 +3,7 @@ import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule } from '@angular
 
 import { ErrorMessageResponse, KeyValueConfigurationOption } from '../../api';
 import { Input } from '../input/input';
-import { buildKeyValuePairGroup, optionId } from '../wizard-form';
+import { buildKeyValuePairGroup, optionId, optionTitle } from '../wizard-form';
 
 /**
  * Renders a key/value option as a stack of inline rows. Each row is a `key` /
@@ -28,6 +28,7 @@ export class KeyValueEditor {
   }
 
   protected readonly fieldId = optionId;
+  protected readonly optionTitle = optionTitle;
 
   protected add(): void {
     this.array().push(buildKeyValuePairGroup(this.fb));

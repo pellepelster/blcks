@@ -21,7 +21,7 @@
                 [attr.aria-current]="i === tabIndex()"
                 (click)="goTo(i)"
               >
-                {{ tab.name ?? tab.id }}
+                {{ tabTitle(tab) }}
               </button>
             </li>
           }
@@ -32,6 +32,9 @@
         <app-form-errors [errors]="errors()" />
 
         @if (currentTab(); as tab) {
+          @if (tab.description; as description) {
+            <p class="text-muted mb-3">{{ description }}</p>
+          }
           @for (container of tab.children; track container.id) {
             <app-config-container
               [container]="container"

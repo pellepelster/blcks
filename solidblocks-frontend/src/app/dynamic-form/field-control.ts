@@ -19,6 +19,8 @@ export abstract class FieldControl<T> implements ControlValueAccessor {
   protected readonly controlError = bindControlValidity(this);
 
   readonly label = input('');
+  /** Optional helper text rendered under the label. */
+  readonly description = input('');
   /** The error `field` name this control binds to (e.g. "name" or "email"). */
   readonly field = input.required<string>();
   readonly required = input(false);

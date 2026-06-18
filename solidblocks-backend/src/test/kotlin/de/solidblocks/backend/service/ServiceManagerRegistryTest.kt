@@ -65,18 +65,18 @@ class ServiceManagerRegistryTest {
 
         val firstStep = configuration.create.steps.first()
         firstStep.id shouldBe ServiceManagerRegistry.STANDARD_SECTION_ID
-        firstStep.name.shouldBeNull()
+        firstStep.attribute.shouldBeNull()
         val stepContainer = firstStep.children.single()
-        stepContainer.name.shouldBeNull()
-        stepContainer.options.map { it.name } shouldBe listOf("name", "links")
-        stepContainer.options.first { it.name == "links" }.type shouldBe "service-link"
+        stepContainer.attribute.shouldBeNull()
+        stepContainer.options.map { it.attribute } shouldBe listOf("name", "links")
+        stepContainer.options.first { it.attribute == "links" }.type shouldBe "service-link"
 
         val firstTab = configuration.editor.tabs.first()
         firstTab.id shouldBe ServiceManagerRegistry.STANDARD_SECTION_ID
-        firstTab.name.shouldBeNull()
+        firstTab.attribute.shouldBeNull()
         val tabContainer = firstTab.children.single()
-        tabContainer.name.shouldBeNull()
-        tabContainer.options.single().name shouldBe "name"
+        tabContainer.attribute.shouldBeNull()
+        tabContainer.options.single().attribute shouldBe "name"
 
         configuration.create.steps
             .drop(1)

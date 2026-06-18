@@ -7,7 +7,7 @@ import {
   ErrorMessageResponse,
   ServicesControllerService,
 } from '../../api';
-import { TagSelect } from '../../dynamic-form';
+import { optionTitle, TagSelect } from '../../dynamic-form';
 
 /**
  * Custom control for the `service-link` option: a tag multi-select whose choices are the services
@@ -35,6 +35,7 @@ export class ServiceLinkControl implements OnInit {
 
   protected readonly choices = signal<DropdownChoice[]>([]);
   protected readonly loading = signal(true);
+  protected readonly optionTitle = optionTitle;
 
   ngOnInit(): void {
     this.serviceService.linkableServices(this.serviceType()).subscribe({

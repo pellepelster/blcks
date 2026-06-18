@@ -5,7 +5,7 @@ import { KeyValueEditor } from './key-value-editor';
 import { KeyValueConfigurationOption } from '../../api';
 
 const option: KeyValueConfigurationOption = {
-  name: 'environment',
+  attribute: 'environment',
   type: 'keyvalue',
   required: false,
   keyLabel: 'Name',

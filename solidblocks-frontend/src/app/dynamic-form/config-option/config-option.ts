@@ -15,7 +15,7 @@ import { TagSelect } from '../tag-select/tag-select';
 import { CustomControlHost } from '../custom-control/custom-control-host';
 import { KeyValueEditor } from '../key-value-editor/key-value-editor';
 import { ListOption } from '../list-option/list-option';
-import { CHOICE_DISPLAY, isBuiltInType, OPTION_TYPE, optionId } from '../wizard-form';
+import { CHOICE_DISPLAY, isBuiltInType, OPTION_TYPE, optionId, optionTitle } from '../wizard-form';
 
 /**
  * Renders a single configuration option as the matching control, switching on
@@ -44,7 +44,9 @@ export class ConfigOption {
   protected readonly optionType = OPTION_TYPE;
   protected readonly choiceDisplay = CHOICE_DISPLAY;
 
-  protected readonly field = computed(() => optionId(this.option().name));
+  protected readonly field = computed(() => optionId(this.option().attribute));
+  /** Display label for the option: its `title` or the capitalized `attribute`. */
+  protected readonly title = computed(() => optionTitle(this.option()));
 
   /** True for a `CustomConfigurationOption` — rendered by a registered custom control. */
   protected readonly isCustom = computed(() => !isBuiltInType(this.option().type));

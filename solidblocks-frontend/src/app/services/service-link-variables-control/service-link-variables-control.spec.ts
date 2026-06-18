@@ -38,7 +38,7 @@ describe('ServiceLinkVariablesControl', () => {
     const fixture = TestBed.createComponent(ServiceLinkVariablesControl);
     const control = new FormControl(stored);
     fixture.componentRef.setInput('option', {
-      name: 'linkVars',
+      attribute: 'linkVars',
       type: 'service-link-variables',
       required: false,
     });

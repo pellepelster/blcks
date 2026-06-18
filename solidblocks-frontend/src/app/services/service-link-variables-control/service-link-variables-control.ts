@@ -8,7 +8,7 @@ import {
   LinkableServiceVariablesResponse,
   ServicesControllerService,
 } from '../../api';
-import { Input } from '../../dynamic-form';
+import { Input, optionTitle } from '../../dynamic-form';
 
 /** One produced entry: a linked service's variable, with an optional name override. */
 interface LinkVar {
@@ -43,6 +43,7 @@ export class ServiceLinkVariablesControl implements OnInit {
 
   protected readonly groups = signal<LinkableServiceVariablesResponse[]>([]);
   protected readonly rows = this.fb.array<FormGroup>([]);
+  protected readonly optionTitle = optionTitle;
 
   ngOnInit(): void {
     // Pre-fill rows from a stored value (editor).

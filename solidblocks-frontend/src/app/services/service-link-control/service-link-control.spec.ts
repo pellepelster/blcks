@@ -26,7 +26,7 @@ describe('ServiceLinkControl', () => {
     });
     const fixture = TestBed.createComponent(ServiceLinkControl);
     fixture.componentRef.setInput('option', {
-      name: 'links',
+      attribute: 'links',
       type: 'service-link',
       required: false,
     });

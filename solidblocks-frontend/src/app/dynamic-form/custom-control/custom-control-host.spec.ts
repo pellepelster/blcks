@@ -8,7 +8,7 @@ import { CustomControlHost } from './custom-control-host';
 
 @Component({
   selector: 'app-demo-control',
-  template: `<span class="demo">{{ option().name }}|{{ field() }}|{{ serviceType() }}</span>`,
+  template: `<span class="demo">{{ option().attribute }}|{{ field() }}|{{ serviceType() }}</span>`,
 })
 class DemoControl {
   readonly option = input.required<ConfigurationOption>();
@@ -26,7 +26,7 @@ describe('CustomControlHost', () => {
       providers: [provideCustomControl('demo', DemoControl)],
     });
     const fixture = TestBed.createComponent(CustomControlHost);
-    fixture.componentRef.setInput('option', { name: 'links', type, required: false });
+    fixture.componentRef.setInput('option', { attribute: 'links', type, required: false });
     fixture.componentRef.setInput('control', new FormControl(null));
     fixture.componentRef.setInput('field', 'links');
     fixture.detectChanges();

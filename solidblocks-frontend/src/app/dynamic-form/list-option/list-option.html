@@ -1,7 +1,10 @@
-<div class="d-flex align-items-center justify-content-between mb-2">
-  <label class="form-label mb-0">{{ option().name }}</label>
+<div class="d-flex align-items-center justify-content-between mb-1">
+  <label class="form-label mb-0">{{ optionTitle(option()) }}</label>
   <button type="button" class="btn btn-sm btn-outline-primary" (click)="openModal()">Add</button>
 </div>
+@if (option().description; as description) {
+  <p class="text-muted small mb-2">{{ description }}</p>
+}
 
 @if (itemGroups().length === 0) {
   <p class="text-muted small mb-2">No items yet.</p>
@@ -30,7 +33,7 @@
     <div class="modal-dialog" role="document">
       <div class="modal-content" [formGroup]="draftGroup">
         <div class="modal-header">
-          <h5 class="modal-title">Add {{ option().name }}</h5>
+          <h5 class="modal-title">Add {{ optionTitle(option()) }}</h5>
           <button
             type="button"
             class="btn-close"
@@ -39,38 +42,41 @@
           ></button>
         </div>
         <div class="modal-body">
-          @for (sub of option().options; track sub.name) {
+          @for (sub of option().options; track sub.attribute) {
             <div class="mb-3">
               @switch (sub.type) {
                 @case (optionType.choice) {
                   @switch (display(sub)) {
                     @case (choiceDisplay.multi) {
                       <app-multi-select
-                        [label]="sub.name"
-                        [field]="fieldId(sub.name)"
+                        [label]="optionTitle(sub)"
+                        [description]="sub.description ?? ''"
+                        [field]="fieldId(sub.attribute)"
                         [choices]="choices(sub)"
                         [required]="sub.required"
-                        [formControlName]="fieldId(sub.name)"
+                        [formControlName]="fieldId(sub.attribute)"
                         [errors]="errors()"
                       />
                     }
                     @case (choiceDisplay.tag) {
                       <app-tag-select
-                        [label]="sub.name"
-                        [field]="fieldId(sub.name)"
+                        [label]="optionTitle(sub)"
+                        [description]="sub.description ?? ''"
+                        [field]="fieldId(sub.attribute)"
                         [choices]="choices(sub)"
                         [required]="sub.required"
-                        [formControlName]="fieldId(sub.name)"
+                        [formControlName]="fieldId(sub.attribute)"
                         [errors]="errors()"
                       />
                     }
                     @default {
                       <app-select
-                        [label]="sub.name"
-                        [field]="fieldId(sub.name)"
+                        [label]="optionTitle(sub)"
+                        [description]="sub.description ?? ''"
+                        [field]="fieldId(sub.attribute)"
                         [choices]="choices(sub)"
                         [required]="sub.required"
-                        [formControlName]="fieldId(sub.name)"
+                        [formControlName]="fieldId(sub.attribute)"
                         [errors]="errors()"
                       />
                     }
@@ -78,10 +84,11 @@
                 }
                 @default {
                   <app-input
-                    [label]="sub.name"
-                    [field]="fieldId(sub.name)"
+                    [label]="optionTitle(sub)"
+                    [description]="sub.description ?? ''"
+                    [field]="fieldId(sub.attribute)"
                     [required]="sub.required"
-                    [formControlName]="fieldId(sub.name)"
+                    [formControlName]="fieldId(sub.attribute)"
                     [errors]="errors()"
                   />
                 }

@@ -15,6 +15,7 @@ import { PageHeader } from '../../page-header/page-header';
 import { WizardStep } from './wizard-step/wizard-step';
 import {
   buildForm,
+  displayTitle,
   DynamicFormModel,
   formToJson,
   sectionToJson,
@@ -83,6 +84,9 @@ export class ServiceWizard implements DynamicFormModel {
       },
     });
   }
+
+  /** Display title for a step: its `title` or the capitalized `id` (see {@link displayTitle}). */
+  protected readonly stepTitle = displayTitle;
 
   /** Public-folder path for a service type's logo (see `public/services/<type>/logo.png`). */
   protected logoUrl(type: string): string {

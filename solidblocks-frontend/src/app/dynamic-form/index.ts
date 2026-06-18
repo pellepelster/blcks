@@ -31,5 +31,7 @@ export {
   editorSections,
   takeServiceName,
   takeServiceLinks,
+  displayTitle,
+  optionTitle,
   type ConfigSection,
 } from './wizard-form';

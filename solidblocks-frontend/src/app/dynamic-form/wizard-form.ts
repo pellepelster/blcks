@@ -10,16 +10,37 @@ import {
 } from '../api';
 
 /**
- * Derives a stable form-control id for an option from its `name`. Options carry
- * no explicit id from the backend; their `name` is unique within its scope (it
- * also becomes the JSON key), so a slug of the name is a safe internal id.
+ * Derives a stable form-control id for an option from its `attribute`. Options
+ * carry no explicit id from the backend; their `attribute` is unique within its
+ * scope (it also becomes the JSON key), so a slug of it is a safe internal id.
  */
-export function optionId(name: string): string {
-  return name
+export function optionId(attribute: string): string {
+  return attribute
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
+}
+
+/** [value] with its first letter uppercased, the rest unchanged. */
+function capitalizeFirst(value: string): string {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+/**
+ * Display title for a step, tab or container: its explicit `title` when set,
+ * otherwise its `id` with the first letter uppercased.
+ */
+export function displayTitle(node: { id: string; title?: string }): string {
+  return node.title || capitalizeFirst(node.id);
+}
+
+/**
+ * Display label for an option: its explicit `title` when set, otherwise its
+ * `attribute` with the first letter uppercased.
+ */
+export function optionTitle(option: { attribute: string; title?: string }): string {
+  return option.title || capitalizeFirst(option.attribute);
 }
 
 /** Option `type` discriminator values handled by a built-in control. */
@@ -89,40 +110,47 @@ export function optionValidators(option: ConfigurationOption) {
 
 /**
  * The JSON result is decoupled from the ui structure: a component nests its
- * children under its `name` only when a `name` is set. Containers/steps/tabs
- * without a `name` are layout-only and add no level — their options are spread
- * into the enclosing level. Options always carry a `name`, so they always
- * contribute a key. There is no fallback to `id` (which only names ui elements).
+ * children under its `attribute` only when an `attribute` is set. Containers/
+ * steps/tabs without an `attribute` are layout-only and add no level — their
+ * options are spread into the enclosing level. Options always carry an
+ * `attribute`, so they always contribute a key. There is no fallback to `id`
+ * (which only names ui elements).
  */
 
 /**
- * A wizard step and an editor tab are the same thing — a named (or layout-only)
- * group of containers. Normalizing both to {@link ConfigSection} lets the form
- * build / assemble / populate logic be shared instead of duplicated per surface.
+ * A wizard step and an editor tab are the same thing — an attributed (or
+ * layout-only) group of containers. Normalizing both to {@link ConfigSection}
+ * lets the form build / assemble / populate logic be shared instead of
+ * duplicated per surface.
  */
 export interface ConfigSection {
   id: string;
-  name?: string;
+  attribute?: string;
   containers: ConfigurationOptionContainer[];
 }
 
 export const wizardSections = (wizard: ServiceFrontendConfigurationCreateWizard): ConfigSection[] =>
-  wizard.steps.map((step) => ({ id: step.id, name: step.name, containers: step.children }));
+  wizard.steps.map((step) => ({
+    id: step.id,
+    attribute: step.attribute,
+    containers: step.children,
+  }));
 
 export const editorSections = (editor: ServiceFrontendConfigurationEditor): ConfigSection[] =>
-  editor.tabs.map((tab) => ({ id: tab.id, name: tab.name, containers: tab.children }));
+  editor.tabs.map((tab) => ({ id: tab.id, attribute: tab.attribute, containers: tab.children }));
 
 /**
- * Applies the nest-or-spread rule for a named component: nest `content` under
- * `name` when set, otherwise spread it into `target` (layout-only, no level).
+ * Applies the nest-or-spread rule for an attributed component: nest `content`
+ * under `attribute` when set, otherwise spread it into `target` (layout-only, no
+ * level).
  */
-function placeNamed(
+function placeUnderAttribute(
   target: Record<string, unknown>,
-  name: string | undefined,
+  attribute: string | undefined,
   content: Record<string, unknown>,
 ): void {
-  if (name) {
-    target[name] = content;
+  if (attribute) {
+    target[attribute] = content;
   } else {
     Object.assign(target, content);
   }
@@ -159,13 +187,16 @@ export function buildSectionGroup(
     for (const option of container.options) {
       const validators = optionValidators(option);
       if (option.type === OPTION_TYPE.list || option.type === OPTION_TYPE.keyValue) {
-        containerGroup.addControl(optionId(option.name), fb.array([], validators));
+        containerGroup.addControl(optionId(option.attribute), fb.array([], validators));
       } else if (isMultiValueChoice(option)) {
-        containerGroup.addControl(optionId(option.name), fb.control<string[]>([], { validators }));
+        containerGroup.addControl(
+          optionId(option.attribute),
+          fb.control<string[]>([], { validators }),
+        );
       } else if (!isBuiltInType(option.type)) {
-        containerGroup.addControl(optionId(option.name), fb.control(null, { validators }));
+        containerGroup.addControl(optionId(option.attribute), fb.control(null, { validators }));
       } else {
-        containerGroup.addControl(optionId(option.name), fb.control('', { validators }));
+        containerGroup.addControl(optionId(option.attribute), fb.control('', { validators }));
       }
     }
 
@@ -176,11 +207,10 @@ export function buildSectionGroup(
 }
 
 /**
- * Assembles one section's result keyed by `name`: `{ <option>: <value> }` for
- * the options of unnamed (layout-only) containers, nested as
- * `{ <container>: { <option>: <value> } }` for named containers. List options
- * carry an array of item objects, each following the same `{ <sub>: <value> }`
- * shape.
+ * Assembles one section's result: `{ <option>: <value> }` for the options of
+ * layout-only containers, nested as `{ <attribute>: { <option>: <value> } }` for
+ * containers that carry an `attribute`. List options carry an array of item
+ * objects, each following the same `{ <sub>: <value> }` shape.
  */
 export function sectionToJson(
   containers: ConfigurationOptionContainer[],
@@ -198,17 +228,17 @@ export function sectionToJson(
 
     for (const option of container.options) {
       if (option.type === OPTION_TYPE.list) {
-        const array = containerGroup.get(optionId(option.name)) as FormArray;
+        const array = containerGroup.get(optionId(option.attribute)) as FormArray;
         const items = array.controls.map((item) => {
           const itemResult: Record<string, unknown> = {};
           for (const sub of (option as ListConfigurationOption).options) {
-            itemResult[sub.name] = item.get(optionId(sub.name))?.value;
+            itemResult[sub.attribute] = item.get(optionId(sub.attribute))?.value;
           }
           return itemResult;
         });
-        containerResult[option.name] = items;
+        containerResult[option.attribute] = items;
       } else if (option.type === OPTION_TYPE.keyValue) {
-        const array = containerGroup.get(optionId(option.name)) as FormArray;
+        const array = containerGroup.get(optionId(option.attribute)) as FormArray;
         const map: Record<string, string> = {};
         for (const item of array.controls) {
           const key = (item.get('key')?.value ?? '').trim();
@@ -216,19 +246,19 @@ export function sectionToJson(
             map[key] = item.get('value')?.value ?? '';
           }
         }
-        containerResult[option.name] = map;
+        containerResult[option.attribute] = map;
       } else {
         // Built-in controls always hold a value ('' or []); a custom control may be unset
         // (null) — omit it so the wire payload mirrors absent config rather than sending a
         // null the backend's non-null config setter rejects.
-        const value = containerGroup.get(optionId(option.name))?.value;
+        const value = containerGroup.get(optionId(option.attribute))?.value;
         if (value !== null && value !== undefined) {
-          containerResult[option.name] = value;
+          containerResult[option.attribute] = value;
         }
       }
     }
 
-    placeNamed(sectionResult, container.name, containerResult);
+    placeUnderAttribute(sectionResult, container.attribute, containerResult);
   }
 
   return sectionResult;
@@ -247,26 +277,27 @@ export function populateSectionGroup(
 ): void {
   for (const container of flattenContainers(containers)) {
     const containerGroup = sectionGroup.get(container.id) as FormGroup;
-    const containerValue = ((container.name ? sectionValue?.[container.name] : sectionValue) ??
-      {}) as Record<string, unknown>;
+    const containerValue = ((container.attribute
+      ? sectionValue?.[container.attribute]
+      : sectionValue) ?? {}) as Record<string, unknown>;
 
     for (const option of container.options) {
-      const optionValue = containerValue[option.name];
+      const optionValue = containerValue[option.attribute];
 
       if (option.type === OPTION_TYPE.list) {
-        const array = containerGroup.get(optionId(option.name)) as FormArray;
+        const array = containerGroup.get(optionId(option.attribute)) as FormArray;
         array.clear();
         const items = Array.isArray(optionValue) ? optionValue : [];
         for (const item of items) {
           const group = buildListItemGroup(fb, option as ListConfigurationOption);
           for (const sub of (option as ListConfigurationOption).options) {
-            const subValue = (item as Record<string, unknown>)?.[sub.name];
-            group.get(optionId(sub.name))?.setValue(subValue ?? defaultOptionValue(sub));
+            const subValue = (item as Record<string, unknown>)?.[sub.attribute];
+            group.get(optionId(sub.attribute))?.setValue(subValue ?? defaultOptionValue(sub));
           }
           array.push(group);
         }
       } else if (option.type === OPTION_TYPE.keyValue) {
-        const array = containerGroup.get(optionId(option.name)) as FormArray;
+        const array = containerGroup.get(optionId(option.attribute)) as FormArray;
         array.clear();
         const entries =
           optionValue && typeof optionValue === 'object'
@@ -280,7 +311,7 @@ export function populateSectionGroup(
         }
       } else {
         containerGroup
-          .get(optionId(option.name))
+          .get(optionId(option.attribute))
           ?.setValue(optionValue ?? defaultOptionValue(option));
       }
     }
@@ -307,23 +338,23 @@ export function buildListItemGroup(fb: FormBuilder, option: ListConfigurationOpt
   for (const sub of option.options) {
     const validators = optionValidators(sub);
     if (isMultiValueChoice(sub)) {
-      group.addControl(optionId(sub.name), fb.control<string[]>([], { validators }));
+      group.addControl(optionId(sub.attribute), fb.control<string[]>([], { validators }));
     } else {
-      group.addControl(optionId(sub.name), fb.control('', { validators }));
+      group.addControl(optionId(sub.attribute), fb.control('', { validators }));
     }
   }
   return group;
 }
 
 /**
- * Assembles the form result: a named section nests under its `name`, an unnamed
- * (layout-only) section spreads into the root.
+ * Assembles the form result: a section that carries an `attribute` nests under
+ * it, a layout-only section spreads into the root.
  */
 export function formToJson(sections: ConfigSection[], form: FormGroup): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   for (const section of sections) {
     const sectionResult = sectionToJson(section.containers, form.get(section.id) as FormGroup);
-    placeNamed(result, section.name, sectionResult);
+    placeUnderAttribute(result, section.attribute, sectionResult);
   }
   return result;
 }
@@ -358,9 +389,9 @@ export function populateForm(
   configuration: Record<string, unknown> | undefined | null,
 ): void {
   for (const section of sections) {
-    const sectionValue = (section.name ? configuration?.[section.name] : configuration) as
-      | Record<string, unknown>
-      | undefined;
+    const sectionValue = (
+      section.attribute ? configuration?.[section.attribute] : configuration
+    ) as Record<string, unknown> | undefined;
     populateSectionGroup(fb, section.containers, form.get(section.id) as FormGroup, sectionValue);
   }
 }

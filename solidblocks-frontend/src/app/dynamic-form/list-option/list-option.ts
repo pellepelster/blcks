@@ -12,7 +12,13 @@ import { Input } from '../input/input';
 import { MultiSelect } from '../multi-select/multi-select';
 import { Select } from '../select/select';
 import { TagSelect } from '../tag-select/tag-select';
-import { buildListItemGroup, CHOICE_DISPLAY, OPTION_TYPE, optionId } from '../wizard-form';
+import {
+  buildListItemGroup,
+  CHOICE_DISPLAY,
+  OPTION_TYPE,
+  optionId,
+  optionTitle,
+} from '../wizard-form';
 
 /**
  * Renders a list option as a stack of cards. Each card is one item (a group of
@@ -40,6 +46,7 @@ export class ListOption {
   }
 
   protected readonly fieldId = optionId;
+  protected readonly optionTitle = optionTitle;
   protected readonly optionType = OPTION_TYPE;
   protected readonly choiceDisplay = CHOICE_DISPLAY;
 
@@ -53,7 +60,7 @@ export class ListOption {
 
   protected summary(item: FormGroup): string {
     return this.option()
-      .options.map((sub) => `${sub.name}: ${item.get(optionId(sub.name))?.value || '—'}`)
+      .options.map((sub) => `${sub.attribute}: ${item.get(optionId(sub.attribute))?.value || '—'}`)
       .join(', ');
   }
 

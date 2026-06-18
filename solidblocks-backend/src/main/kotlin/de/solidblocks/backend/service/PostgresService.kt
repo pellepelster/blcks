@@ -26,6 +26,8 @@ class PostgresService : ServiceManager {
                 DropdownChoice("PostgreSQL 14", "14"),
             ),
             required = true,
+            title = "Major version",
+            description = "The engine version; it cannot be changed after the instance is created.",
         )
 
     val general =
@@ -43,16 +45,24 @@ class PostgresService : ServiceManager {
                 "PostgreSQL",
                 listOf(
                     ConfigurationWizardStep(
-                        id = "step1",
+                        id = "version",
+                        description = "Pick the PostgreSQL major version this instance will run.",
                         children = listOf(general),
                     ),
                     ConfigurationWizardStep(
-                        id = "step2",
+                        id = "extensions",
+                        description =
+                            "Optionally preload extension libraries when the server starts. " +
+                                "You can change these later from the service editor.",
                         children =
                             listOf(
                                 ConfigurationOptionContainer(
                                     id = "extensions",
                                     type = ConfigurationOptionContainerType.vertical,
+                                    title = "Shared libraries",
+                                    description =
+                                        "Loaded via shared_preload_libraries; changing the " +
+                                            "selection restarts the database.",
                                     options =
                                         listOf(
                                             ChoiceConfigurationOption(
@@ -66,6 +76,8 @@ class PostgresService : ServiceManager {
                                                     DropdownChoice("auto_explain", "auto_explain"),
                                                 ),
                                                 ChoiceDisplay.tag,
+                                                title = "Preloaded libraries",
+                                                description = "Added to shared_preload_libraries at startup.",
                                             ),
                                         ),
                                 ),
@@ -77,7 +89,8 @@ class PostgresService : ServiceManager {
                 "PostgreSQL",
                 listOf(
                     ConfigurationOptionTabContainer(
-                        id = "general",
+                        id = "version",
+                        description = "The PostgreSQL major version this instance runs.",
                         children = listOf(general),
                     ),
                 ),

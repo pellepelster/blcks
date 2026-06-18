@@ -15,9 +15,10 @@ $term-red: #e0604f; // failed / danger (derived to match the warm palette)
 $term-gray: #7c857f; // stopped / neutral state
 
 // Neutrals — light "paper" surface (default mode)
-$paper-bg: #eee9dd;
+$paper-bg: #f4f2ec; // main canvas
 $paper-surface: #faf8f2; // cards / panels
 $paper-raised: #f1ece0; // inputs / table head / secondary fills
+$paper-sidebar: #e9e6db; // navigation rail — a shade darker than the canvas
 $paper-line: #ddd5c3;
 $paper-ink: #1a1710;
 $paper-muted: #736b58;
@@ -120,11 +121,19 @@ $badge-border-radius: 0.25rem;
 // ─── 6. Bootstrap ───────────────────────────────────────────────────────────
 @import 'bootstrap/scss/bootstrap';
 
+// ─── 6b. App surface variables ──────────────────────────────────────────────
+// The navigation rail sits a shade darker than the main canvas, so the content
+// area reads as the lighter working surface (see the side-bar component).
+:root {
+  --app-sidebar-bg: #{$paper-sidebar};
+}
+
 // ─── 7. Dark "terminal" mode (Bootstrap 5.3 color modes) ────────────────────
 // Activate with <html data-bs-theme="dark">
 @include color-mode(dark) {
   --bs-body-bg: #{$term-bg};
   --bs-body-bg-rgb: 11, 13, 12;
+  --app-sidebar-bg: #{$term-raised};
   --bs-body-color: #{$term-ink};
   --bs-body-color-rgb: 227, 232, 228;
   --bs-emphasis-color: #{$term-ink};

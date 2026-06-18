@@ -4,6 +4,9 @@
     <span class="text-danger" aria-hidden="true">&nbsp;*</span>
   }
 </label>
+@if (description()) {
+  <div class="form-text mt-0 mb-1">{{ description() }}</div>
+}
 <select
   [id]="id"
   class="form-select"

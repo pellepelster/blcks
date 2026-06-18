@@ -4,7 +4,8 @@
   <p class="text-muted small mb-0">No other services to link to.</p>
 } @else {
   <app-tag-select
-    [label]="option().name"
+    [label]="optionTitle(option())"
+    [description]="option().description ?? ''"
     [field]="field()"
     [choices]="choices()"
     [required]="option().required"
