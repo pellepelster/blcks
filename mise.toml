@@ -8,7 +8,7 @@ description = "Run all code generation in order: model (Liquibase/jOOQ), backend
 dir = "{{config_root}}"
 run = """
 ./gradlew \
-  :solidblocks-model:jooqCodegen \
+  :solidblocks-model:generateJooq \
   :solidblocks-backend:generateOpenApiDocs \
   :solidblocks-frontend:openApiGenerate
 """

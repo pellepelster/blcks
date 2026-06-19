@@ -478,13 +478,8 @@ databaseChangeLog:
             indexName: idx_service_links_linked_service
             tableName: service_links
 
-  # Postgres-only: a partial unique index cannot run under the H2 database used for
-  # jOOQ code generation, so it must stay in its own dbms-scoped changeSet.
-  - changeSet:
-      id: 2-services-current-name-unique
-      author: blcks
-      dbms: postgresql
-      changes:
+        # Partial unique index: a service name is unique per resource group only
+        # among current (non-superseded), non-deleted versions.
         - sql:
             sql: >-
               CREATE UNIQUE INDEX idx_services_resource_group_name

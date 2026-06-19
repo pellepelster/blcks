@@ -18,8 +18,6 @@ import liquibase.database.jvm.JdbcConnection
 import liquibase.resource.ClassLoaderResourceAccessor
 import org.jooq.DSLContext
 import org.jooq.SQLDialect
-import org.jooq.conf.RenderNameCase
-import org.jooq.conf.Settings
 import org.jooq.impl.DSL
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
@@ -111,15 +109,7 @@ class UserRepositoryTest {
 
             // jOOQ keeps this connection for the lifetime of the test class.
             connection = newConnection()
-            // The jOOQ sources are generated against H2, which upper-cases
-            // unquoted identifiers; Postgres lower-cases them. Render names in
-            // lower case so the generated USERS/NAME match the actual objects.
-            dsl =
-                DSL.using(
-                    connection,
-                    SQLDialect.POSTGRES,
-                    Settings().withRenderNameCase(RenderNameCase.LOWER),
-                )
+            dsl = DSL.using(connection, SQLDialect.POSTGRES)
         }
 
         @AfterAll

@@ -59,8 +59,8 @@ class SolidblocksJwtAuthenticationConverterTest
             dsl.deleteFrom(SERVICES).execute()
             dsl.deleteFrom(ENVIRONMENTS).execute()
             dsl.deleteFrom(RESOURCE_GROUPS).execute()
-            dsl.deleteFrom(TENANTS).execute()
             dsl.deleteFrom(USERS).execute()
+            dsl.deleteFrom(TENANTS).execute()
         }
 
         private fun jwt(groups: List<String>) =
