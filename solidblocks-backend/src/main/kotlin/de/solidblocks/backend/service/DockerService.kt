@@ -4,7 +4,6 @@ import de.solidblocks.backend.service.model.ConfigurationOptionContainer
 import de.solidblocks.backend.service.model.ConfigurationOptionContainerType
 import de.solidblocks.backend.service.model.ConfigurationOptionTabContainer
 import de.solidblocks.backend.service.model.ConfigurationWizardStep
-import de.solidblocks.backend.service.model.CustomConfigurationOption
 import de.solidblocks.backend.service.model.KeyValueConfigurationOption
 import de.solidblocks.backend.service.model.ServiceFrontendConfiguration
 import de.solidblocks.backend.service.model.ServiceFrontendConfigurationCreateWizard
@@ -24,7 +23,6 @@ class DockerService : ServiceManager {
                 listOf(
                     TextConfigurationOption("image"),
                     KeyValueConfigurationOption("environment", keyLabel = "Name", valueLabel = "Value"),
-                    CustomConfigurationOption("linkVars", type = "service-link-variables"),
                 ),
         )
 

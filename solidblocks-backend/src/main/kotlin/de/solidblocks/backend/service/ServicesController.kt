@@ -5,10 +5,9 @@ import de.solidblocks.backend.error.ValidationErrorsException
 import de.solidblocks.backend.model.ValidationErrorResponse
 import de.solidblocks.backend.security.SolidblocksPrincipal
 import de.solidblocks.backend.service.model.CreateServiceRequest
-import de.solidblocks.backend.service.model.DropdownChoice
 import de.solidblocks.backend.service.model.LinkVariableResponse
 import de.solidblocks.backend.service.model.LinkVariableSelectionResponse
-import de.solidblocks.backend.service.model.LinkableServiceVariablesResponse
+import de.solidblocks.backend.service.model.LinkableServiceResponse
 import de.solidblocks.backend.service.model.ServiceFrontendConfiguration
 import de.solidblocks.backend.service.model.ServiceLinkRequest
 import de.solidblocks.backend.service.model.ServiceReferenceResponse
@@ -35,6 +34,7 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
@@ -91,30 +91,27 @@ class ServicesController(
     fun linkableServices(
         @AuthenticationPrincipal principal: SolidblocksPrincipal,
         @PathVariable type: String,
-    ): List<DropdownChoice> =
+    ): List<LinkableServiceResponse> =
         servicesService
             .linkableServices(principal.tenant, type, permissions(principal))
-            .map { DropdownChoice(it.name.name, it.id.uuid.toString()) }
+            .map { LinkableServiceResponse(it.id.uuid.toString(), it.name.name, it.type) }
 
+    /**
+     * The variables a producer of [type] exposes to a consumer of type [from] — the available
+     * name choices when editing the variables imported by a link from a [from] service to a [type]
+     * service.
+     */
     @GetMapping(value = ["/services/types/{type}/link-variables"])
     fun linkVariables(
         @AuthenticationPrincipal principal: SolidblocksPrincipal,
         @PathVariable type: String,
-    ): List<LinkableServiceVariablesResponse> =
-        servicesService
-            .linkableServices(principal.tenant, type, permissions(principal))
-            .mapNotNull { service ->
-                val variables = serviceManagerRegistry.byType(service.type)?.linkVariables(type).orEmpty()
-                variables
-                    .takeIf { it.isNotEmpty() }
-                    ?.let { vars ->
-                        LinkableServiceVariablesResponse(
-                            service.id.uuid.toString(),
-                            service.name.name,
-                            vars.map { LinkVariableResponse(it.name, it.description) },
-                        )
-                    }
-            }
+        @RequestParam from: String,
+    ): List<LinkVariableResponse> =
+        serviceManagerRegistry
+            .byType(type)
+            ?.linkVariables(from)
+            ?.map { LinkVariableResponse(it.name, it.description) }
+            .orEmpty()
 
     @GetMapping(value = ["/services/{id}"])
     fun get(

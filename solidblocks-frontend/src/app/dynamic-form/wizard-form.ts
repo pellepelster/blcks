@@ -381,15 +381,15 @@ export function takeServiceName(configuration: Record<string, unknown>): string 
 }
 
 /**
- * Removes the promoted `links` attribute from an assembled configuration and returns one link per
- * selected service id. Like {@link takeServiceName}, the service-link option sits at the root of the
- * standard leading step, so its value is read from `configuration['links']`. No variables are
- * imported yet; per-link variable selection is not exposed in the wizard.
+ * Removes the promoted `links` attribute from an assembled configuration and returns it. Like
+ * {@link takeServiceName}, the `service-links` option sits at the root of the standard leading
+ * step/tab, so its value is read from `configuration['links']`; the control already emits the
+ * {@link ServiceLinkRequest} shape (target service + imported variables with optional aliases).
  */
 export function takeServiceLinks(configuration: Record<string, unknown>): ServiceLinkRequest[] {
   const links = configuration['links'];
   delete configuration['links'];
-  return Array.isArray(links) ? (links as string[]).map((service) => ({ service, variables: [] })) : [];
+  return Array.isArray(links) ? (links as ServiceLinkRequest[]) : [];
 }
 
 /** Populates a form from a stored configuration (see {@link formToJson}). */

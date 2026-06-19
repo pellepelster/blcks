@@ -56,26 +56,24 @@ class ServiceManagerRegistry(
 
     private fun nameOption() = TextConfigurationOption("name", required = true, validators = nameValidators)
 
+    private fun standardOptions(): List<ConfigurationOption> =
+        listOf(
+            nameOption(),
+            CustomConfigurationOption("links", title = "Network Links", type = "service-links"),
+        )
+
     private fun standardCreateStep() =
         ConfigurationWizardStep(
             id = STANDARD_SECTION_ID,
             title = "General",
-            children =
-                listOf(
-                    standardContainer(
-                        listOf(
-                            nameOption(),
-                            CustomConfigurationOption("links", title = "Network Links", type = "service-link"),
-                        ),
-                    ),
-                ),
+            children = listOf(standardContainer(standardOptions())),
         )
 
     private fun standardEditorTab() =
         ConfigurationOptionTabContainer(
             id = STANDARD_SECTION_ID,
             title = "General",
-            children = listOf(standardContainer(listOf(nameOption()))),
+            children = listOf(standardContainer(standardOptions())),
         )
 
     companion object {

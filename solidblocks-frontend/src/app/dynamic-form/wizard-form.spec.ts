@@ -159,7 +159,7 @@ describe('wizard-form', () => {
   });
 });
 
-describe('service-link options', () => {
+describe('service-links options', () => {
   let fb: FormBuilder;
 
   beforeEach(() => {
@@ -177,7 +177,7 @@ describe('service-link options', () => {
             type: 'vertical',
             options: [
               { attribute: 'name', type: 'text', required: true },
-              { attribute: 'links', type: 'service-link', required: false },
+              { attribute: 'links', type: 'service-links', required: false },
             ],
             children: [],
           },
@@ -186,7 +186,7 @@ describe('service-link options', () => {
     ],
   };
 
-  it('treats service-link as a custom option and round-trips its value to the root', () => {
+  it('treats service-links as a custom option and round-trips its value to the root', () => {
     const form = buildForm(fb, wizardSections(wizardWithLinks));
     const control = form.get(['basics', 'basics', 'links'])!;
 
@@ -194,11 +194,18 @@ describe('service-link options', () => {
     expect(control.value).toBeNull();
 
     form.get(['basics', 'basics', 'name'])!.setValue('db');
-    control.setValue(['id-1', 'id-2']);
+    // the control emits the ServiceLinkRequest shape directly
+    control.setValue([
+      { service: 'id-1', variables: [{ name: 'host', alias: 'DB_HOST' }] },
+      { service: 'id-2', variables: [] },
+    ]);
 
     expect(formToJson(wizardSections(wizardWithLinks), form)).toEqual({
       name: 'db',
-      links: ['id-1', 'id-2'],
+      links: [
+        { service: 'id-1', variables: [{ name: 'host', alias: 'DB_HOST' }] },
+        { service: 'id-2', variables: [] },
+      ],
     });
   });
 
@@ -211,9 +218,10 @@ describe('service-link options', () => {
   });
 
   it('takeServiceLinks extracts and removes the root links', () => {
-    const configuration: Record<string, unknown> = { name: 'db', links: ['id-1'], image: 'nginx' };
+    const links = [{ service: 'id-1', variables: [{ name: 'host', alias: 'DB_HOST' }] }];
+    const configuration: Record<string, unknown> = { name: 'db', links, image: 'nginx' };
 
-    expect(takeServiceLinks(configuration)).toEqual([{ service: 'id-1', variables: [] }]);
+    expect(takeServiceLinks(configuration)).toEqual(links);
     expect(configuration).toEqual({ name: 'db', image: 'nginx' });
   });
 

@@ -1,0 +1,97 @@
+<label class="form-label mb-1">{{ optionTitle(option()) }}</label>
+@if (option().description; as description) {
+  <p class="text-muted small mb-2">{{ description }}</p>
+}
+
+@if (linkGroups().length === 0) {
+  <p class="text-muted small mb-2">No links yet.</p>
+} @else {
+  <div class="d-flex flex-column gap-3 mb-3">
+    @for (linkGroup of linkGroups(); track linkGroup; let i = $index) {
+      <div class="card" [formGroup]="linkGroup">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 class="mb-0">{{ linkTitle(linkGroup) }}</h6>
+            <button
+              type="button"
+              class="btn btn-sm btn-outline-danger"
+              (click)="removeLink(i)"
+              aria-label="Remove link"
+            >
+              Remove link
+            </button>
+          </div>
+
+          @if (variableRows(linkGroup).length === 0) {
+            <p class="text-muted small mb-2">No variables imported.</p>
+          } @else {
+            <div class="d-flex flex-column gap-2 mb-2" formArrayName="variables">
+              @for (row of variableRows(linkGroup); track row; let j = $index) {
+                <div class="d-flex align-items-end gap-2" [formGroupName]="j">
+                  <div class="flex-fill">
+                    <label class="form-label">{{ j === 0 ? 'Variable' : '' }}</label>
+                    <select class="form-select" formControlName="name">
+                      <option value="" disabled hidden>Select…</option>
+                      @for (variable of linkVariableChoices(linkGroup); track variable.name) {
+                        <option [value]="variable.name">
+                          {{ variable.name
+                          }}{{ variable.description ? ' — ' + variable.description : '' }}
+                        </option>
+                      }
+                    </select>
+                  </div>
+                  <app-input
+                    class="flex-fill"
+                    [label]="j === 0 ? 'Alias' : ''"
+                    [field]="field() + '-' + i + '-alias-' + j"
+                    formControlName="alias"
+                    [errors]="errors()"
+                  />
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-danger mb-1"
+                    (click)="removeVariable(linkGroup, j)"
+                    aria-label="Remove variable"
+                  >
+                    Delete
+                  </button>
+                </div>
+              }
+            </div>
+          }
+
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-primary"
+            (click)="addVariable(linkGroup)"
+          >
+            Add variable
+          </button>
+        </div>
+      </div>
+    }
+  </div>
+}
+
+@if (availableToAdd().length > 0) {
+  <div class="d-flex align-items-end gap-2">
+    <div>
+      <select class="form-select" [formControl]="addSelection">
+        <option value="" disabled hidden>Select a service…</option>
+        @for (candidate of availableToAdd(); track candidate.id) {
+          <option [value]="candidate.id">{{ candidate.name }}</option>
+        }
+      </select>
+    </div>
+    <button
+      type="button"
+      class="btn btn-sm btn-outline-primary"
+      (click)="addLink()"
+      [disabled]="!addSelection.value"
+    >
+      Add link
+    </button>
+  </div>
+} @else if (linkGroups().length === 0) {
+  <p class="text-muted small mb-0">No other services to link to.</p>
+}

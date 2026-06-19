@@ -20,6 +20,7 @@ import {
   editorSections,
   formToJson,
   populateForm,
+  takeServiceLinks,
   takeServiceName,
 } from '../../dynamic-form';
 
@@ -122,8 +123,9 @@ export class ServiceEditor implements DynamicFormModel {
 
     const configuration = formToJson(editorSections(editor), form);
     const name = takeServiceName(configuration);
+    const links = takeServiceLinks(configuration);
 
-    this.serviceService.update(this.id, { name, ...configuration }).subscribe({
+    this.serviceService.update(this.id, { name, links, ...configuration }).subscribe({
       next: () => this.router.navigate(['/services']),
       error: (error: HttpErrorResponse) => {
         this.errors.set(toErrorMessages(error, 'Could not update service.'));

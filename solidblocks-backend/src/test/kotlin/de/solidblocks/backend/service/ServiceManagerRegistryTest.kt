@@ -58,7 +58,7 @@ class ServiceManagerRegistryTest {
         )
 
     @Test
-    fun `frontendConfigurations prepends a standard step with name and links and a name-only tab`() {
+    fun `frontendConfigurations prepends a standard step and tab with name and links`() {
         val registry = ServiceManagerRegistry(listOf(manager("example")))
 
         val configuration = registry.frontendConfigurations().single()
@@ -69,14 +69,15 @@ class ServiceManagerRegistryTest {
         val stepContainer = firstStep.children.single()
         stepContainer.attribute.shouldBeNull()
         stepContainer.options.map { it.attribute } shouldBe listOf("name", "links")
-        stepContainer.options.first { it.attribute == "links" }.type shouldBe "service-link"
+        stepContainer.options.first { it.attribute == "links" }.type shouldBe "service-links"
 
         val firstTab = configuration.editor.tabs.first()
         firstTab.id shouldBe ServiceManagerRegistry.STANDARD_SECTION_ID
         firstTab.attribute.shouldBeNull()
         val tabContainer = firstTab.children.single()
         tabContainer.attribute.shouldBeNull()
-        tabContainer.options.single().attribute shouldBe "name"
+        tabContainer.options.map { it.attribute } shouldBe listOf("name", "links")
+        tabContainer.options.first { it.attribute == "links" }.type shouldBe "service-links"
 
         configuration.create.steps
             .drop(1)
