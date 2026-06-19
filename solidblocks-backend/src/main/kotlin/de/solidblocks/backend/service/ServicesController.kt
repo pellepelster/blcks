@@ -3,7 +3,7 @@ package de.solidblocks.backend.service
 import de.solidblocks.backend.error.ErrorMessage
 import de.solidblocks.backend.error.ValidationErrorsException
 import de.solidblocks.backend.model.ValidationErrorResponse
-import de.solidblocks.backend.security.SolidblocksPrincipal
+import de.solidblocks.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.backend.service.model.CreateServiceRequest
 import de.solidblocks.backend.service.model.LinkVariableResponse
 import de.solidblocks.backend.service.model.LinkVariableSelectionResponse
@@ -48,7 +48,7 @@ class ServicesController(
 ) {
     @PostMapping(value = ["/services"], consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun createFromWizard(
-        @AuthenticationPrincipal principal: SolidblocksPrincipal,
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @RequestBody request: CreateServiceRequest,
     ): ServiceResponse =
         servicesService
@@ -71,7 +71,7 @@ class ServicesController(
         ),
     )
     fun validateWizardStep(
-        @AuthenticationPrincipal principal: SolidblocksPrincipal,
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @RequestBody request: ValidateWizardStepRequest,
     ) {
         servicesService.validateWizardStep(request.type, request.stepId, request.attributes)
@@ -79,17 +79,17 @@ class ServicesController(
 
     @GetMapping(value = ["/services"])
     fun list(
-        @AuthenticationPrincipal principal: SolidblocksPrincipal,
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
     ): List<ServiceResponse> = servicesService.list(principal.tenant, permissions(principal)).map { it.toResponse() }
 
     @GetMapping(value = ["/services/ui/configuration"])
     fun uiConfigurations(
-        @AuthenticationPrincipal principal: SolidblocksPrincipal,
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
     ): List<ServiceFrontendConfiguration> = serviceManagerRegistry.frontendConfigurations()
 
     @GetMapping(value = ["/services/types/{type}/links"])
     fun linkableServices(
-        @AuthenticationPrincipal principal: SolidblocksPrincipal,
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @PathVariable type: String,
     ): List<LinkableServiceResponse> =
         servicesService
@@ -103,7 +103,7 @@ class ServicesController(
      */
     @GetMapping(value = ["/services/types/{type}/link-variables"])
     fun linkVariables(
-        @AuthenticationPrincipal principal: SolidblocksPrincipal,
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @PathVariable type: String,
         @RequestParam from: String,
     ): List<LinkVariableResponse> =
@@ -115,7 +115,7 @@ class ServicesController(
 
     @GetMapping(value = ["/services/{id}"])
     fun get(
-        @AuthenticationPrincipal principal: SolidblocksPrincipal,
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @PathVariable id: UUID,
     ): ServiceResponse {
         val permissions = permissions(principal)
@@ -126,7 +126,7 @@ class ServicesController(
 
     @PutMapping(value = ["/services/{id}"], consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun update(
-        @AuthenticationPrincipal principal: SolidblocksPrincipal,
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @PathVariable id: UUID,
         @RequestBody request: UpdateServiceRequest,
     ): ServiceResponse {
@@ -148,7 +148,7 @@ class ServicesController(
         ),
     )
     fun delete(
-        @AuthenticationPrincipal principal: SolidblocksPrincipal,
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @PathVariable id: UUID,
     ) {
         if (!servicesService.delete(ServiceId(id), permissions(principal))) {
@@ -156,7 +156,7 @@ class ServicesController(
         }
     }
 
-    private fun permissions(principal: SolidblocksPrincipal) = ResourcePermissions.tenantPermissions(principal.tenantName)
+    private fun permissions(principal: SolidblocksJwtPrincipal) = ResourcePermissions.tenantPermissions(principal.tenantName)
 
     private fun List<ServiceLinkRequest>.toServiceLinks(): List<ServiceLink> =
         map { link ->

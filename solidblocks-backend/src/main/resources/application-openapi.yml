@@ -2,5 +2,8 @@
 # to dump the OpenAPI spec. No database is available then, so skip Liquibase and
 # initialize beans lazily — the datasource/jOOQ beans are never touched by the
 # spec endpoint, so they are never instantiated and no connection is attempted.
-spring.main.lazy-initialization=true
-spring.liquibase.enabled=false
+spring:
+  main:
+    lazy-initialization: true
+  liquibase:
+    enabled: false

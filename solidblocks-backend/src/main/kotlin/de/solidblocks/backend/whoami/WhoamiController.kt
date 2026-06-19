@@ -1,6 +1,6 @@
 package de.solidblocks.backend.whoami
 
-import de.solidblocks.backend.security.SolidblocksPrincipal
+import de.solidblocks.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.backend.whoami.model.WhoamiResponse
 import org.springframework.http.MediaType
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RestController
 class WhoamiController {
     @GetMapping(value = ["/whoami"], produces = [MediaType.APPLICATION_JSON_VALUE])
     fun whoami(
-        @AuthenticationPrincipal principal: SolidblocksPrincipal?,
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal?,
     ): WhoamiResponse =
         WhoamiResponse(
             authenticated = principal != null,

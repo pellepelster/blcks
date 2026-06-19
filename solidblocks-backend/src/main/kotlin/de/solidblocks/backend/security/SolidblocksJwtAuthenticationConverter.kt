@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component
 
 /**
  * Turns a validated [Jwt] into an authentication whose principal is a
- * [SolidblocksPrincipal], so controllers can read the caller (and their tenant)
+ * [SolidblocksJwtPrincipal], so controllers can read the caller (and their tenant)
  * via `@AuthenticationPrincipal` without re-parsing claims. Scope/role authorities
  * are carried over via the standard [JwtGrantedAuthoritiesConverter].
  */
@@ -43,23 +43,23 @@ class SolidblocksJwtAuthenticationConverter(
         )
     }
 
-    private fun buildPrincipal(jwt: Jwt): SolidblocksPrincipal {
+    private fun buildPrincipal(jwt: Jwt): SolidblocksJwtPrincipal {
         val subject = requireNotNull(jwt.subject) { "token is missing a subject" }
         val email = requireNotNull(jwt.getClaimAsString("email")) { "token is missing the email claim" }
         val groups = jwt.getClaimAsStringList("groups") ?: emptyList()
 
-        val tenantName = SolidblocksPrincipal.tenantNameFromGroups(groups)
+        val tenantName = SolidblocksJwtPrincipal.tenantNameFromGroups(groups)
         val tenant =
             tenantService.getByName(tenantName, adminPermissions())
                 ?: throw IllegalStateException("no tenant found for '${tenantName.name}'")
 
-        return SolidblocksPrincipal(subject, email, groups, tenant.id, tenant.name)
+        return SolidblocksJwtPrincipal(subject, email, groups, tenant.id, tenant.name)
     }
 }
 
 class SolidblocksAuthenticationToken(
     private val jwt: Jwt,
-    private val principal: SolidblocksPrincipal,
+    private val principal: SolidblocksJwtPrincipal,
     authorities: Collection<GrantedAuthority>,
 ) : AbstractAuthenticationToken(authorities) {
     init {

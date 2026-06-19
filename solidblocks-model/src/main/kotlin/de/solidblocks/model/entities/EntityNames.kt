@@ -53,3 +53,7 @@ class EnvironmentName(
 class ServiceName(
     name: String,
 ) : EntityName(name)
+
+class ServerTypeName(
+    name: String,
+) : EntityName(name)

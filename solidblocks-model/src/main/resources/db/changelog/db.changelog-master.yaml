@@ -534,3 +534,64 @@ databaseChangeLog:
               CREATE UNIQUE INDEX idx_services_resource_group_name
               ON services (resource_group, name)
               WHERE superseded_by IS NULL AND deleted IS NULL
+
+  - changeSet:
+      id: 2-create-server-types
+      author: blcks
+      changes:
+        - createTable:
+            tableName: server_types
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: name
+                  type: varchar(256)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: cpus
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: memory
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: disk_size
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: disk_type
+                  type: varchar(256)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: true
+              - column:
+                  name: deleted
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: true
+        - createIndex:
+            columns:
+              - column:
+                  name: name
+            indexName: idx_server_types_name
+            tableName: server_types
+            unique: true

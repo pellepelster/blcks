@@ -80,7 +80,7 @@ class SolidblocksJwtAuthenticationConverterTest
             tenantProvisioner.provision(name, UUID.randomUUID().toString())
             val tenant = tenantService.getByName(TenantName(name), adminPermissions())!!
 
-            val principal = converter.convert(jwt(listOf("/$name"))).principal as SolidblocksPrincipal
+            val principal = converter.convert(jwt(listOf("/$name"))).principal as SolidblocksJwtPrincipal
 
             principal.tenant shouldBe tenant.id
             principal.tenantName shouldBe TenantName(name)

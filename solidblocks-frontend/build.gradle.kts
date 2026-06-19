@@ -12,7 +12,9 @@ node {
   version.set("22.22.3")
 }
 
-val openApiSpec = project(":solidblocks-backend").layout.buildDirectory.file("openapi/openapi.json")
+// The frontend needs the full API surface, including the wizard UI configuration
+// endpoint and its polymorphic ConfigurationOption schemas (see OpenApiGroupsConfig).
+val openApiSpec = project(":solidblocks-backend").layout.buildDirectory.file("openapi/frontend-openapi.json")
 
 openApiGenerate {
   generatorName.set("typescript-angular")

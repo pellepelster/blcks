@@ -1,0 +1,40 @@
+spring:
+  application:
+    name: solidblocks-backend
+
+  # Postgres datasource (local docker compose stack, see environments/local).
+  datasource:
+    url: jdbc:postgresql://localhost:5432/blcks
+    username: postgres
+    password: postgres
+
+  # Apply the shared solidblocks-model changelog on startup to create/upgrade the schema.
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+
+  # Validate incoming bearer tokens against the Keycloak realm's JWKs. Using
+  # jwk-set-uri (not issuer-uri) keeps the decoder lazy, so the app still boots for
+  # the OpenAPI dump (openapi profile) when Keycloak is not running.
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: http://localhost:8081/realms/blcks/protocol/openid-connect/certs
+
+# Admin API token for privileged, non-user access. Passed as
+# `Authorization: Admin <token>`. Defaults to the BLCKS_ADMIN_TOKEN environment
+# variable; when unset a random token is generated and logged at startup.
+admin-api:
+  token: ${BLCKS_ADMIN_TOKEN:}
+
+# Keycloak connection used to provision users from the register endpoint.
+keycloak:
+  server-url: http://localhost:8081
+  realm: blcks
+  client-id: blcks-frontend
+  app-redirect-uri: http://localhost:4200
+  admin:
+    realm: master
+    client-id: admin-cli
+    username: admin
+    password: admin

@@ -110,6 +110,18 @@ erDiagram
         varchar status
         timestamp timestamp
     }
+
+    server_types {
+        uuid id PK
+        varchar name UK
+        int cpus
+        bigint memory
+        bigint disk_size
+        varchar disk_type
+        timestamp created
+        timestamp updated
+        timestamp deleted
+    }
 ```
 
 ## Notes

@@ -1,6 +1,7 @@
 package de.solidblocks.backend.register
 
 import de.solidblocks.backend.environment.EnvironmentService
+import de.solidblocks.backend.error.ErrorMessage
 import de.solidblocks.backend.error.ValidationErrorsException
 import de.solidblocks.backend.keycloak.KeycloakManager
 import de.solidblocks.backend.resourcegroup.ResourceGroupService
@@ -51,6 +52,46 @@ class RegistrationService(
 
         return RegisteredUser(name, email)
     }
+
+    /**
+     * Admin-driven onboarding that skips the password-activation flow: creates a
+     * ready-to-use Keycloak user with the given [password] (email verified, no
+     * required actions) and provisions the tenant, without sending a registration
+     * email. The user can log in immediately.
+     */
+    fun registerActive(
+        name: String,
+        email: String,
+        password: String,
+    ): RegisteredUser {
+        val formatErrors =
+            userService.validateName(name) +
+                keycloakManager.validateEmail(email) +
+                validatePassword(password)
+        if (formatErrors.isNotEmpty()) {
+            throw ValidationErrorsException(formatErrors)
+        }
+
+        val availabilityErrors = keycloakManager.validateAvailability(name, email)
+        if (availabilityErrors.isNotEmpty()) {
+            throw ValidationErrorsException(availabilityErrors)
+        }
+
+        val sub = keycloakManager.createActiveUser(name, email, password)
+        val groupId = keycloakManager.createGroup(name)
+        keycloakManager.addUserToGroup(sub, groupId)
+
+        tenantProvisioner.provision(name, sub)
+
+        return RegisteredUser(name, email)
+    }
+
+    private fun validatePassword(password: String): List<ErrorMessage> =
+        if (password.isBlank()) {
+            listOf(ErrorMessage("MISSING_PASSWORD", "password", "password must not be blank"))
+        } else {
+            emptyList()
+        }
 }
 
 /** Atomically persists the user, tenant and the tenant's default resource group and environment. */

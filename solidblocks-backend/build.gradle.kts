@@ -43,6 +43,16 @@ openApi {
             .asFile,
     )
     outputFileName.set("openapi.json")
+    // Dump both API groups (see OpenApiGroupsConfig): the `core` group (everything
+    // except the frontend-only wizard UI config endpoint) to openapi.json for JVM
+    // clients, and the full `frontend` group to frontend-openapi.json for the
+    // Angular client. When groupedApiMappings is set, outputFileName is ignored.
+    groupedApiMappings.set(
+        mapOf(
+            "http://localhost:8080/v3/api-docs/core" to "openapi.json",
+            "http://localhost:8080/v3/api-docs/frontend" to "frontend-openapi.json",
+        ),
+    )
     // The app now requires a Postgres datasource; boot it under the `openapi`
     // profile (Liquibase off, lazy init) so the spec can be dumped without a DB.
     customBootRun {
@@ -50,11 +60,13 @@ openApi {
     }
 }
 
-// Forward BLCKS_TEST from the invoking environment to the forked app. The Gradle
-// daemon does not pass the shell's env vars through to bootRun, so read it via a
-// provider (captured per invocation) and set it on the run task explicitly.
+// Forward BLCKS_ADMIN_TOKEN from the invoking environment to the forked app. The
+// Gradle daemon does not pass the shell's env vars through to bootRun, so read it
+// via a provider (captured per invocation) and set it on the run task explicitly.
+// It defaults to a fixed local-dev token so the admin API is reachable without
+// extra configuration.
 tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
-    environment("BLCKS_TEST", providers.environmentVariable("BLCKS_TEST").getOrElse("false"))
+    environment("BLCKS_ADMIN_TOKEN", providers.environmentVariable("BLCKS_ADMIN_TOKEN").getOrElse("aaaa-bbbb-cccc"))
 }
 
 // The forked boot run (registered by the springdoc plugin) runs the app off the

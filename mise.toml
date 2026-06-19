@@ -15,15 +15,21 @@ run = """
 
 [tasks."dev:backend:run"]
 dir = "{{config_root}}"
-# Seed the local test user (tenant1 / password1) so login can be used without
-# going through the full registration flow.
-env = { BLCKS_TEST = "true" }
 run = """
 # detects the updated classes and restarts the running app.
 ./gradlew -t :solidblocks-backend:classes &
 watcher=$!
 trap 'kill $watcher 2>/dev/null' EXIT INT TERM
 ./gradlew :solidblocks-backend:bootRun
+"""
+
+[tasks."dev:seed"]
+description = "Seed a local tenant/user (tenant1 / password1) via the CLI admin register endpoint; requires the backend to be running"
+dir = "{{config_root}}"
+# The admin token matches the bootRun default (BLCKS_ADMIN_TOKEN in solidblocks-backend/build.gradle.kts).
+env = { BLCKS_TOKEN = "aaaa-bbbb-cccc" }
+run = """
+./gradlew -q :solidblocks-cli:run --args="tenant register --name tenant1 --email tenant1@blcks.local --password password1"
 """
 
 [tasks."dev:frontend:install"]
