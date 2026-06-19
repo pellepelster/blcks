@@ -13,6 +13,7 @@ data class ServiceResponse(
     val id: String,
     val name: String,
     val type: String,
+    val version: Int,
     val links: List<ServiceReferenceResponse> = emptyList(),
 ) {
     @get:JsonAnyGetter

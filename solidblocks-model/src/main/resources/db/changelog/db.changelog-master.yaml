@@ -1,71 +1,6 @@
 databaseChangeLog:
   - changeSet:
-      id: 1-create-users
-      author: blcks
-      changes:
-        - createTable:
-            tableName: users
-            columns:
-              - column:
-                  name: id
-                  type: uuid
-                  constraints:
-                    primaryKey: true
-                    nullable: false
-              - column:
-                  name: name
-                  type: VARCHAR(255)
-                  constraints:
-                    nullable: false
-              - column:
-                  name: keycloak_sub
-                  type: VARCHAR(255)
-                  constraints:
-                    nullable: false
-                    unique: true
-        - createTable:
-            tableName: configuration_values
-            columns:
-              - column:
-                  name: id
-                  type: uuid
-                  constraints:
-                    primaryKey: true
-                    nullable: false
-              - column:
-                  name: entity
-                  type: uuid
-                  constraints:
-                    nullable: true
-              - column:
-                  name: version
-                  type: int
-                  constraints:
-                    nullable: false
-              - column:
-                  name: name
-                  type: varchar(256)
-                  constraints:
-                    nullable: true
-              - column:
-                  name: timestamp
-                  type: TIMESTAMP
-                  constraints:
-                    nullable: false
-              - column:
-                  name: config_value
-                  type: clob
-                  constraints:
-                    nullable: true
-              - column:
-                  name: parent
-                  type: uuid
-                  constraints:
-                    nullable: true
-                    foreignKeyName: fk_configuration_values_parent
-                    references: configuration_values(id)
-  - changeSet:
-      id: 2-create-tenants-resource-groups-environments
+      id: 1-create-schema
       author: blcks
       changes:
         - createTable:
@@ -115,6 +50,85 @@ databaseChangeLog:
                   name: resource_id
             indexName: idx_tenants_resource_id
             tableName: tenants
+            unique: true
+
+        - createTable:
+            tableName: configuration_values
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: entity
+                  type: uuid
+                  constraints:
+                    nullable: true
+              - column:
+                  name: version
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: varchar(256)
+                  constraints:
+                    nullable: true
+              - column:
+                  name: timestamp
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: config_value
+                  type: clob
+                  constraints:
+                    nullable: true
+              - column:
+                  name: parent
+                  type: uuid
+                  constraints:
+                    nullable: true
+                    foreignKeyName: fk_configuration_values_parent
+                    references: configuration_values(id)
+
+        - createTable:
+            tableName: users
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: name
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: keycloak_sub
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+                    unique: true
+              - column:
+                  name: tenant
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_users_tenant
+                    references: tenants(id)
+        - createIndex:
+            columns:
+              - column:
+                  name: tenant
+              - column:
+                  name: name
+            indexName: idx_users_tenant_name
+            tableName: users
             unique: true
 
         - createTable:
@@ -282,10 +296,7 @@ databaseChangeLog:
                   type: TIMESTAMP
                   constraints:
                     nullable: false
-  - changeSet:
-      id: 3-create-services-deployments
-      author: blcks
-      changes:
+
         - createTable:
             tableName: services
             columns:
@@ -311,6 +322,19 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
+                  name: version
+                  type: int
+                  defaultValueNumeric: 1
+                  constraints:
+                    nullable: false
+              - column:
+                  name: superseded_by
+                  type: uuid
+                  constraints:
+                    nullable: true
+                    foreignKeyName: fk_services_superseded_by
+                    references: services(id)
+              - column:
                   name: resource_group
                   type: uuid
                   constraints:
@@ -332,15 +356,6 @@ databaseChangeLog:
                   type: TIMESTAMP
                   constraints:
                     nullable: true
-        - createIndex:
-            columns:
-              - column:
-                  name: resource_group
-              - column:
-                  name: name
-            indexName: idx_services_resource_group_name
-            tableName: services
-            unique: true
         - createIndex:
             columns:
               - column:
@@ -436,10 +451,7 @@ databaseChangeLog:
                   type: TIMESTAMP
                   constraints:
                     nullable: false
-  - changeSet:
-      id: 4-create-service-links
-      author: blcks
-      changes:
+
         - createTable:
             tableName: service_links
             columns:
@@ -466,26 +478,15 @@ databaseChangeLog:
             indexName: idx_service_links_linked_service
             tableName: service_links
 
+  # Postgres-only: a partial unique index cannot run under the H2 database used for
+  # jOOQ code generation, so it must stay in its own dbms-scoped changeSet.
   - changeSet:
-      id: 5-link-users-tenant
+      id: 2-services-current-name-unique
       author: blcks
+      dbms: postgresql
       changes:
-        - addColumn:
-            tableName: users
-            columns:
-              - column:
-                  name: tenant
-                  type: uuid
-                  constraints:
-                    nullable: false
-                    foreignKeyName: fk_users_tenant
-                    references: tenants(id)
-        - createIndex:
-            columns:
-              - column:
-                  name: tenant
-              - column:
-                  name: name
-            indexName: idx_users_tenant_name
-            tableName: users
-            unique: true
+        - sql:
+            sql: >-
+              CREATE UNIQUE INDEX idx_services_resource_group_name
+              ON services (resource_group, name)
+              WHERE superseded_by IS NULL AND deleted IS NULL

@@ -17,17 +17,6 @@ class ServicesService(
     private val resourceGroupService: ResourceGroupService,
     private val serviceManagerRegistry: ServiceManagerRegistry,
 ) {
-    fun create(
-        tenant: TenantId,
-        name: String,
-        permissions: ResourcePermissions,
-    ): ServiceEntity {
-        val resourceGroup =
-            resourceGroupService.getDefault(tenant, permissions)
-                ?: throw IllegalStateException("tenant ${tenant.uuid} has no default resource group")
-        return servicesRepository.create(resourceGroup.id, name, DEFAULT_SERVICE_TYPE, permissions)
-    }
-
     fun createFromWizard(
         tenant: TenantId,
         type: String,
@@ -86,12 +75,20 @@ class ServicesService(
         val manager = requireManager(existing.type)
         throwOnValidationErrors(manager.validateOnUpdate(existing, name, configuration))
 
+        // Validate links against the current id before creating a new version, so an invalid link
+        // does not leave behind an orphaned version row.
+        val distinctLinks = links?.distinct()
+        if (distinctLinks != null) {
+            validateLinks(id, distinctLinks, permissions)
+        }
+
         val updated = servicesRepository.update(id, name, configuration, permissions) ?: return null
-        if (links == null) {
+        if (distinctLinks == null) {
             return updated
         }
-        applyLinks(id, links, permissions)
-        return servicesRepository.get(id, permissions)
+        // update created a new version row, so links are applied to the new id.
+        servicesRepository.setLinks(updated.id, distinctLinks)
+        return servicesRepository.get(updated.id, permissions)
     }
 
     /**
@@ -142,6 +139,16 @@ class ServicesService(
         permissions: ResourcePermissions,
     ) {
         val distinct = targets.distinct()
+        validateLinks(source, distinct, permissions)
+        servicesRepository.setLinks(source, distinct)
+    }
+
+    private fun validateLinks(
+        source: ServiceId,
+        targets: List<ServiceId>,
+        permissions: ResourcePermissions,
+    ) {
+        val distinct = targets.distinct()
         val errors = mutableListOf<ErrorMessage>()
 
         if (source in distinct) {
@@ -162,7 +169,6 @@ class ServicesService(
         }
 
         throwOnValidationErrors(errors)
-        servicesRepository.setLinks(source, distinct)
     }
 
     /** Whether [target] is reachable from [from] by following existing links (depth-first). */
@@ -195,9 +201,5 @@ class ServicesService(
         if (errors.isNotEmpty()) {
             throw ValidationErrorsException(errors)
         }
-    }
-
-    companion object {
-        const val DEFAULT_SERVICE_TYPE = "docker"
     }
 }

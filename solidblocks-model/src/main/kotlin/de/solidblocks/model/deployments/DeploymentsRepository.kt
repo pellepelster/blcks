@@ -132,7 +132,7 @@ class DeploymentsRepository(
                     health = healthRepository.latestWithDefault(it.get(DEPLOYMENTS.ID)!!),
                     status = statusRepository.latest(it.get(DEPLOYMENTS.ID)!!)?.status,
                     resourceId = DeploymentResourceId(it.get(DEPLOYMENTS.RESOURCE_ID)!!),
-                    service = servicesRepository.get(ServiceId(it.get(DEPLOYMENTS.SERVICE)!!), permissions)!!,
+                    service = servicesRepository.getIncludingSuperseded(ServiceId(it.get(DEPLOYMENTS.SERVICE)!!), permissions)!!,
                     created = it.get(DEPLOYMENTS.CREATED)!!.toInstant(ZoneOffset.UTC),
                     serviceConfigurationVersion = it.get(DEPLOYMENTS.SERVICE_VERSION)!!,
                     supersededBy =

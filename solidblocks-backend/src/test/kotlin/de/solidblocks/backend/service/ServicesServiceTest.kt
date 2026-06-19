@@ -39,6 +39,7 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import org.jooq.DSLContext
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -77,8 +78,8 @@ class ServicesServiceTest
             dsl.deleteFrom(SERVICES).execute()
             dsl.deleteFrom(ENVIRONMENTS).execute()
             dsl.deleteFrom(RESOURCE_GROUPS).execute()
-            dsl.deleteFrom(TENANTS).execute()
             dsl.deleteFrom(USERS).execute()
+            dsl.deleteFrom(TENANTS).execute()
         }
 
         private fun provisionTenant(): TenantEntity {
@@ -98,10 +99,10 @@ class ServicesServiceTest
         fun `create attaches the service to the tenant's default resource group`() {
             val tenant = provisionTenant()
 
-            val service = servicesService.create(tenant.id, "my-service", permissions(tenant))
+            val service = dockerService(tenant, "my-service")
 
             service.name shouldBe ServiceName("my-service")
-            service.type shouldBe ServicesService.DEFAULT_SERVICE_TYPE
+            service.type shouldBe "docker"
             service.resourceGroup.name shouldBe ResourceGroupName(DEFAULT_RESOURCE_GROUP_NAME)
         }
 
@@ -173,9 +174,9 @@ class ServicesServiceTest
             val a = dockerService(tenant, "svc-a")
             val b = dockerService(tenant, "svc-b")
 
-            servicesService.update(a.id, "svc-a", emptyMap(), listOf(b.id), permissions(tenant))
+            val updated = servicesService.update(a.id, "svc-a", emptyMap(), listOf(b.id), permissions(tenant))!!
 
-            servicesService.get(a.id, permissions(tenant))!!.links.map { it.id } shouldBe listOf(b.id)
+            servicesService.get(updated.id, permissions(tenant))!!.links.map { it.id } shouldBe listOf(b.id)
         }
 
         @Test
@@ -183,11 +184,11 @@ class ServicesServiceTest
             val tenant = provisionTenant()
             val a = dockerService(tenant, "svc-a")
             val b = dockerService(tenant, "svc-b")
-            servicesService.update(a.id, "svc-a", emptyMap(), listOf(b.id), permissions(tenant))
+            val linked = servicesService.update(a.id, "svc-a", emptyMap(), listOf(b.id), permissions(tenant))!!
 
-            servicesService.update(a.id, "renamed", emptyMap(), null, permissions(tenant))
+            val renamed = servicesService.update(linked.id, "renamed", emptyMap(), null, permissions(tenant))!!
 
-            servicesService.get(a.id, permissions(tenant))!!.links.map { it.id } shouldBe listOf(b.id)
+            servicesService.get(renamed.id, permissions(tenant))!!.links.map { it.id } shouldBe listOf(b.id)
         }
 
         @Test
@@ -215,10 +216,10 @@ class ServicesServiceTest
             val tenant = provisionTenant()
             val a = dockerService(tenant, "svc-a")
             val b = dockerService(tenant, "svc-b")
-            servicesService.update(a.id, "svc-a", emptyMap(), listOf(b.id), permissions(tenant))
+            val a2 = servicesService.update(a.id, "svc-a", emptyMap(), listOf(b.id), permissions(tenant))!!
 
             shouldThrow<ValidationErrorsException> {
-                servicesService.update(b.id, "svc-b", emptyMap(), listOf(a.id), permissions(tenant))
+                servicesService.update(b.id, "svc-b", emptyMap(), listOf(a2.id), permissions(tenant))
             }
         }
 
@@ -228,11 +229,12 @@ class ServicesServiceTest
             val a = dockerService(tenant, "svc-a")
             val b = dockerService(tenant, "svc-b")
             val c = dockerService(tenant, "svc-c")
-            servicesService.update(a.id, "svc-a", emptyMap(), listOf(b.id), permissions(tenant))
-            servicesService.update(b.id, "svc-b", emptyMap(), listOf(c.id), permissions(tenant))
+            // build the chain a2 -> b2 -> c on current versions, then closing c -> a2 would cycle
+            val b2 = servicesService.update(b.id, "svc-b", emptyMap(), listOf(c.id), permissions(tenant))!!
+            val a2 = servicesService.update(a.id, "svc-a", emptyMap(), listOf(b2.id), permissions(tenant))!!
 
             shouldThrow<ValidationErrorsException> {
-                servicesService.update(c.id, "svc-c", emptyMap(), listOf(a.id), permissions(tenant))
+                servicesService.update(c.id, "svc-c", emptyMap(), listOf(a2.id), permissions(tenant))
             }
         }
 
@@ -302,8 +304,8 @@ class ServicesServiceTest
         @Test
         fun `list returns the tenant's services`() {
             val tenant = provisionTenant()
-            servicesService.create(tenant.id, "service-a", permissions(tenant))
-            servicesService.create(tenant.id, "service-b", permissions(tenant))
+            dockerService(tenant, "service-a")
+            dockerService(tenant, "service-b")
 
             servicesService.list(tenant.id, permissions(tenant)) shouldHaveSize 2
         }
@@ -311,7 +313,7 @@ class ServicesServiceTest
         @Test
         fun `get returns the service by id`() {
             val tenant = provisionTenant()
-            val created = servicesService.create(tenant.id, "my-service", permissions(tenant))
+            val created = dockerService(tenant, "my-service")
 
             servicesService.get(created.id, permissions(tenant))?.id shouldBe created.id
             servicesService.get(ServiceId(UUID.randomUUID()), permissions(tenant)).shouldBeNull()
@@ -331,24 +333,26 @@ class ServicesServiceTest
         @Test
         fun `update persists the given configuration`() {
             val tenant = provisionTenant()
-            val service = servicesService.create(tenant.id, "my-service", permissions(tenant))
+            val service = dockerService(tenant, "my-service")
             val configuration = mapOf<String, Any>("port" to "5432")
 
-            servicesService.update(service.id, "edited", configuration, null, permissions(tenant))
+            val updated = servicesService.update(service.id, "edited", configuration, null, permissions(tenant))!!
 
-            servicesService.getConfiguration(service.id, permissions(tenant)) shouldBe configuration
+            servicesService.getConfiguration(updated.id, permissions(tenant)) shouldBe configuration
         }
 
         @Test
-        fun `update renames the service`() {
+        fun `update creates a new version and hides the previous one`() {
             val tenant = provisionTenant()
-            val created = servicesService.create(tenant.id, "my-service", permissions(tenant))
+            val created = dockerService(tenant, "my-service")
 
             val updated = servicesService.update(created.id, "renamed-service", permissions(tenant))
 
-            updated?.id shouldBe created.id
+            updated?.id shouldNotBe created.id
+            updated?.version shouldBe 2
             updated?.name shouldBe ServiceName("renamed-service")
-            servicesService.get(created.id, permissions(tenant))?.name shouldBe ServiceName("renamed-service")
+            servicesService.get(updated!!.id, permissions(tenant))?.name shouldBe ServiceName("renamed-service")
+            servicesService.get(created.id, permissions(tenant)).shouldBeNull()
         }
 
         @Test
@@ -362,7 +366,7 @@ class ServicesServiceTest
         fun `update does not affect another tenant's service`() {
             val tenantA = provisionTenant()
             val tenantB = provisionTenant()
-            val service = servicesService.create(tenantA.id, "service-a", permissions(tenantA))
+            val service = dockerService(tenantA, "service-a")
 
             servicesService.update(service.id, "hijacked", permissions(tenantB)).shouldBeNull()
             servicesService.get(service.id, permissions(tenantA))?.name shouldBe ServiceName("service-a")
@@ -372,8 +376,8 @@ class ServicesServiceTest
         fun `list is scoped to the caller's tenant`() {
             val tenantA = provisionTenant()
             val tenantB = provisionTenant()
-            servicesService.create(tenantA.id, "service-a", permissions(tenantA))
-            servicesService.create(tenantB.id, "service-b", permissions(tenantB))
+            dockerService(tenantA, "service-a")
+            dockerService(tenantB, "service-b")
 
             servicesService.list(tenantA.id, permissions(tenantA)) shouldHaveSize 1
         }

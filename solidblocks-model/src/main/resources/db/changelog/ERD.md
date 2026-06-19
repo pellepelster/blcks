@@ -4,9 +4,13 @@ Generated from `db.changelog-master.yaml`.
 
 ```mermaid
 erDiagram
+    tenants ||--o{ users : "tenant"
     tenants ||--o{ resource_groups : "tenant"
     tenants ||--o{ environments : "tenant"
     resource_groups ||--o{ services : "resource_group"
+    services ||--o{ services : "superseded_by"
+    services ||--o{ service_links : "service"
+    services ||--o{ service_links : "linked_service"
     environments ||--o{ deployments : "environment"
     services ||--o{ deployments : "service"
     deployments ||--o{ deployments : "superseded_by"
@@ -16,6 +20,7 @@ erDiagram
         uuid id PK
         varchar name
         varchar keycloak_sub UK
+        uuid tenant FK
     }
 
     configuration_values {
@@ -67,10 +72,17 @@ erDiagram
         varchar resource_id UK
         varchar name
         varchar type
+        int version
+        uuid superseded_by FK
         uuid resource_group FK
         timestamp created
         timestamp updated
         timestamp deleted
+    }
+
+    service_links {
+        uuid service PK,FK
+        uuid linked_service PK,FK
     }
 
     deployments {
@@ -106,4 +118,7 @@ erDiagram
   key — they reference business entities polymorphically.
 - `configuration_values.entity` is likewise an undeclared polymorphic reference;
   only its self-referential `parent` FK is enforced.
-- `users` has no FK relationships in the schema.
+- `services` is versioned: each update inserts a new row and chains the previous one
+  through the self-referential `superseded_by` FK; the current version is the row
+  where `superseded_by IS NULL`. A Postgres-only partial unique index enforces
+  `(resource_group, name)` uniqueness among current, non-deleted rows.

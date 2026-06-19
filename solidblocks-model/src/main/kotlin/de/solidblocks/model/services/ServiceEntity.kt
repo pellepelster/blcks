@@ -18,6 +18,7 @@ data class ServiceEntity(
     override val resourceId: ServiceResourceId,
     val health: HealthEntity,
     val type: String,
+    val version: Int,
     val resourceGroup: ResourceGroupEntity,
     val links: List<ServiceEntityReference> = emptyList(),
 ) : NamedResourceEntity<ServiceId, ServiceResourceId, ServiceName>
@@ -32,6 +33,7 @@ fun org.jooq.Record.toServiceEntity(
     name = ServiceName(this.get(SERVICES.NAME)!!),
     health = entityHealthRepository.latestWithDefault(this.get(SERVICES.ID)!!),
     type = this.get(SERVICES.TYPE)!!,
+    version = this.get(SERVICES.VERSION)!!,
     resourceGroup =
         resourceGroupsRepository.get(
             ResourceGroupId(this.get(SERVICES.RESOURCE_GROUP)!!),

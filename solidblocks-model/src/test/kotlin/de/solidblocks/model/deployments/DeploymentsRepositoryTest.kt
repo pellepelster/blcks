@@ -19,6 +19,7 @@ import de.solidblocks.model.status.EntityStatusRepository
 import de.solidblocks.model.tenants.TenantsRepository
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.jooq.DSLContext
 import org.junit.jupiter.api.BeforeEach
@@ -185,6 +186,18 @@ class DeploymentsRepositoryTest
             repository
                 .list("srn:${tenant.name.name}:rga:*".parsePermissions())
                 .map { it.id } shouldBe listOf(deploymentA.id)
+        }
+
+        @Test
+        fun `a deployment still resolves its pinned service after the service is updated`() {
+            val fixture = fixture()
+            val deployment = repository.create(fixture.serviceId, 0, fixture.environmentId, adminPermissions())
+
+            // updating the service supersedes the pinned version with a new one
+            servicesRepository.update(fixture.serviceId, randomName(), adminPermissions()).shouldNotBeNull()
+            servicesRepository.get(fixture.serviceId, adminPermissions()).shouldBeNull()
+
+            repository.get(deployment.id, adminPermissions())!!.service.id shouldBe fixture.serviceId
         }
 
         @Test

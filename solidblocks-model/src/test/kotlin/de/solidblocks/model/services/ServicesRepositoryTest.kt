@@ -18,6 +18,7 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import org.jooq.DSLContext
 import org.junit.jupiter.api.BeforeEach
@@ -158,10 +159,83 @@ class ServicesRepositoryTest
 
             val stored =
                 repository.configurationRepository.latestValue(
-                    ServicesRepository.WIZARD_CONFIGURATION,
+                    ServicesRepository.CONFIGURATION,
                     created.id,
                 )
             stored.shouldNotBeNull()
             stored shouldContain "\"value\":\"db\""
+        }
+
+        @Test
+        fun `update creates a new version row and supersedes the previous one`() {
+            val tenant = tenantsRepository.create(randomName(), adminPermissions())
+            val group = resourceGroupsRepository.create(tenant.id, randomName(), adminPermissions())
+            val v1 = repository.create(group.id, randomName(), "docker", adminPermissions())
+            v1.version shouldBe 1
+
+            val v2 = repository.update(v1.id, v1.name.name, adminPermissions())!!
+            v2.id shouldNotBe v1.id
+            v2.version shouldBe 2
+
+            dsl
+                .select(SERVICES.SUPERSEDED_BY)
+                .from(SERVICES)
+                .where(SERVICES.ID.eq(v1.id.uuid))
+                .fetchOne(SERVICES.SUPERSEDED_BY) shouldBe v2.id.uuid
+
+            repository.update(v2.id, v2.name.name, adminPermissions())!!.version shouldBe 3
+        }
+
+        @Test
+        fun `list and get return only the current version after update`() {
+            val tenant = tenantsRepository.create(randomName(), adminPermissions())
+            val group = resourceGroupsRepository.create(tenant.id, randomName(), adminPermissions())
+            val v1 = repository.create(group.id, randomName(), "docker", adminPermissions())
+
+            val v2 = repository.update(v1.id, v1.name.name, adminPermissions())!!
+
+            repository.get(v1.id, adminPermissions()).shouldBeNull()
+            repository.get(v2.id, adminPermissions()).shouldNotBeNull()
+            repository.list(group.id, adminPermissions()).map { it.id } shouldBe listOf(v2.id)
+        }
+
+        @Test
+        fun `update snapshots links and configuration onto the new version`() {
+            val tenant = tenantsRepository.create(randomName(), adminPermissions())
+            val group = resourceGroupsRepository.create(tenant.id, randomName(), adminPermissions())
+            val target = repository.create(group.id, randomName(), "postgresql", adminPermissions())
+            val configuration = mapOf("page1" to mapOf("name" to "db"))
+            val v1 = repository.create(group.id, randomName(), "docker", adminPermissions(), configuration)
+            repository.setLinks(v1.id, listOf(target.id))
+
+            val v2 = repository.update(v1.id, v1.name.name, adminPermissions())!!
+
+            v2.links.map { it.id } shouldBe listOf(target.id)
+            repository.getConfiguration(v2.id, adminPermissions()) shouldBe configuration
+            repository.getIncludingSuperseded(v1.id, adminPermissions())!!.links.map { it.id } shouldBe listOf(target.id)
+        }
+
+        @Test
+        fun `getIncludingSuperseded resolves a version that get hides`() {
+            val tenant = tenantsRepository.create(randomName(), adminPermissions())
+            val group = resourceGroupsRepository.create(tenant.id, randomName(), adminPermissions())
+            val v1 = repository.create(group.id, randomName(), "docker", adminPermissions())
+            val v2 = repository.update(v1.id, v1.name.name, adminPermissions())!!
+
+            repository.get(v1.id, adminPermissions()).shouldBeNull()
+            repository.getIncludingSuperseded(v1.id, adminPermissions())!!.version shouldBe 1
+            repository.getIncludingSuperseded(v2.id, adminPermissions())!!.version shouldBe 2
+        }
+
+        @Test
+        fun `name uniqueness rejects a second current service with the same name in a resource group`() {
+            val tenant = tenantsRepository.create(randomName(), adminPermissions())
+            val group = resourceGroupsRepository.create(tenant.id, randomName(), adminPermissions())
+            val name = randomName()
+            repository.create(group.id, name, "docker", adminPermissions())
+
+            shouldThrow<Exception> {
+                repository.create(group.id, name, "docker", adminPermissions())
+            }
         }
     }

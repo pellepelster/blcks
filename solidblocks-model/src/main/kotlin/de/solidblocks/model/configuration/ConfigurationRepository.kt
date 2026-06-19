@@ -41,12 +41,16 @@ class ConfigurationRepository(
 
     fun configurationValue(name: String) = configurationValueInternal(condition2(null, name)).firstOrNull()
 
-    fun latestMap(name: String) = configurationValue(name)?.children?.associate { it.name!! to it.value!! }
+    fun latestMap(name: String) = configurationValue(name)?.children?.associate { it.name!! to it.toMapValue() }
 
     fun latestMap(
         name: String,
         id: EntityId? = null,
-    ) = configurationValue(name, id)?.children?.associate { it.name!! to it.value!! }
+    ) = configurationValue(name, id)?.children?.associate { it.name!! to it.toMapValue() }
+
+    /** Reconstructs a configuration node into a scalar leaf or, when it has children, a nested map. */
+    private fun ConfigurationValue.toMapValue(): Any? =
+        if (children.isEmpty()) value else children.associate { it.name!! to it.toMapValue() }
 
     fun mapList(
         name: String,
@@ -186,20 +190,35 @@ class ConfigurationRepository(
     @Transactional
     fun setValue(
         name: String,
-        values: Map<String, String>,
+        values: Map<String, Any>,
     ) = setValue(name, null, values)
 
     @Transactional
     fun setValue(
         name: String,
         id: EntityId?,
-        values: Map<String, String>,
+        values: Map<String, Any>,
     ) {
         val now = modelNow()
         val parent = setConfigurationValueInternal(id, null, name, null, now)
 
-        values.forEach {
-            setConfigurationValueInternal(id, parent, it.key, it.value, now)
+        writeMap(id, parent, values, now)
+    }
+
+    /** Stores a (possibly nested) map: scalar entries become leaf rows, sub-maps recurse under a parent row. */
+    private fun writeMap(
+        id: EntityId?,
+        parent: UUID,
+        values: Map<String, Any>,
+        now: LocalDateTime,
+    ) {
+        values.forEach { (key, value) ->
+            if (value is Map<*, *>) {
+                @Suppress("UNCHECKED_CAST")
+                writeMap(id, setConfigurationValueInternal(id, parent, key, null, now), value as Map<String, Any>, now)
+            } else {
+                setConfigurationValueInternal(id, parent, key, value.toString(), now)
+            }
         }
     }
 

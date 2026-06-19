@@ -381,6 +381,73 @@ class ConfigurationRepositoryTest
             }
         }
 
+        @Suppress("UNCHECKED_CAST")
+        private fun Map<String, *>.child(key: String) = this[key] as Map<String, *>
+
+        @Test
+        fun `a three level nested map is stored and loaded by name`() {
+            val name = randomName()
+            // level 1: a, nested -> level 2: b, deep -> level 3: c
+            val nested = mapOf("a" to "1", "nested" to mapOf("b" to "2", "deep" to mapOf("c" to "3")))
+
+            repository.hasValue(name) shouldBe false
+
+            repository.setValue(name, nested)
+
+            repository.hasValue(name) shouldBe true
+            repository.latestVersion(name)?.version shouldBe 0
+
+            val loaded = repository.latestMap(name)!!
+            loaded shouldBe nested
+            // explicitly read each level
+            loaded["a"] shouldBe "1"
+            loaded.child("nested")["b"] shouldBe "2"
+            loaded.child("nested").child("deep")["c"] shouldBe "3"
+        }
+
+        @Test
+        fun `a nested map is stored and loaded by entity`() {
+            val id = EntityId(UUID.randomUUID())
+            val name = randomName()
+            val nested = mapOf("a" to "1", "nested" to mapOf("b" to "2", "deep" to mapOf("c" to "3")))
+
+            repository.setValue(name, id, nested)
+
+            repository.latestMap(name, id) shouldBe nested
+            repository.latestVersion(name, id)?.version shouldBe 0
+            // not visible without the entity scope
+            repository.hasValue(name) shouldBe false
+        }
+
+        @Test
+        fun `a three level nested map re-versions and the latest reflects a deep update`() {
+            val name = randomName()
+
+            repository.setValue(name, mapOf("a" to "1", "nested" to mapOf("b" to "2", "deep" to mapOf("c" to "3"))))
+            repository.latestVersion(name)?.version shouldBe 0
+
+            // change the level-3 value and add a level-3 sibling
+            val updated = mapOf("a" to "1", "nested" to mapOf("b" to "2", "deep" to mapOf("c" to "changed", "d" to "4")))
+            repository.setValue(name, updated)
+
+            repository.latestMap(name) shouldBe updated
+            repository.latestVersion(name)?.version shouldBe 1
+
+            val loaded = repository.latestMap(name)!!
+            loaded.child("nested").child("deep")["c"] shouldBe "changed"
+            loaded.child("nested").child("deep")["d"] shouldBe "4"
+        }
+
+        @Test
+        fun `mixed scalar and nested entries coexist at the same level`() {
+            val name = randomName()
+            val mixed = mapOf("scalar" to "x", "sub" to mapOf("inner" to "y"))
+
+            repository.setValue(name, mixed)
+
+            repository.latestMap(name) shouldBe mixed
+        }
+
         @Test
         fun `configurationValue without a name or entity throws`() {
             shouldThrow<RuntimeException> {

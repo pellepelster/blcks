@@ -4,7 +4,6 @@ import de.solidblocks.backend.error.ErrorMessage
 import de.solidblocks.backend.error.ValidationErrorsException
 import de.solidblocks.backend.model.ValidationErrorResponse
 import de.solidblocks.backend.security.SolidblocksPrincipal
-import de.solidblocks.backend.service.model.CreateServiceFromWizardRequest
 import de.solidblocks.backend.service.model.CreateServiceRequest
 import de.solidblocks.backend.service.model.DropdownChoice
 import de.solidblocks.backend.service.model.LinkVariableResponse
@@ -44,15 +43,9 @@ class ServicesController(
     private val serviceManagerRegistry: ServiceManagerRegistry,
 ) {
     @PostMapping(value = ["/services"], consumes = [MediaType.APPLICATION_JSON_VALUE])
-    fun create(
-        @AuthenticationPrincipal principal: SolidblocksPrincipal,
-        @RequestBody request: CreateServiceRequest,
-    ): ServiceResponse = servicesService.create(principal.tenant, request.name, permissions(principal)).toResponse()
-
-    @PostMapping(value = ["/services/wizard"], consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun createFromWizard(
         @AuthenticationPrincipal principal: SolidblocksPrincipal,
-        @RequestBody request: CreateServiceFromWizardRequest,
+        @RequestBody request: CreateServiceRequest,
     ): ServiceResponse =
         servicesService
             .createFromWizard(
@@ -176,7 +169,7 @@ class ServicesController(
         }
 
     private fun ServiceEntity.toResponse(configuration: Map<String, Any> = emptyMap()) =
-        ServiceResponse(id.uuid.toString(), name.name, type, links.map { it.toReferenceResponse() })
+        ServiceResponse(id.uuid.toString(), name.name, type, version, links.map { it.toReferenceResponse() })
             .apply { this.configuration.putAll(configuration) }
 
     private fun ServiceEntityReference.toReferenceResponse() = ServiceReferenceResponse(id.uuid.toString(), name.name, type, resourceId.id)
