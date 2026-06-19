@@ -9,6 +9,7 @@ import de.solidblocks.model.configuration.ConfigurationRepository
 import de.solidblocks.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.model.db.tables.references.SERVICES
 import de.solidblocks.model.db.tables.references.SERVICE_LINKS
+import de.solidblocks.model.db.tables.references.SERVICE_LINK_VARIABLES
 import de.solidblocks.model.db.tables.references.TENANTS
 import de.solidblocks.model.entities.EntityName
 import de.solidblocks.model.entities.ResourceGroupId
@@ -106,24 +107,45 @@ class ServicesRepository(
         }.toList()
         .let(::attachLinks)
 
-    /** Attaches each service's linked-service references in a single batched query (no N+1). */
+    /** Attaches each service's linked-service references and their imported variables in batched queries (no N+1). */
     private fun attachLinks(services: List<ServiceEntity>): List<ServiceEntity> {
         if (services.isEmpty()) {
             return services
         }
 
-        val referencesBySource =
+        val linkRows =
             dsl
-                .select(SERVICE_LINKS.SERVICE, SERVICES.ID, SERVICES.NAME, SERVICES.RESOURCE_ID, SERVICES.TYPE)
+                .select(SERVICE_LINKS.ID, SERVICE_LINKS.SERVICE, SERVICES.ID, SERVICES.NAME, SERVICES.RESOURCE_ID, SERVICES.TYPE)
                 .from(SERVICE_LINKS)
                 .join(SERVICES)
                 .on(SERVICE_LINKS.LINKED_SERVICE.eq(SERVICES.ID))
                 .where(SERVICE_LINKS.SERVICE.`in`(services.map { it.id.uuid }))
                 .orderBy(SERVICES.NAME.asc())
                 .fetch()
-                .groupBy({ ServiceId(it.get(SERVICE_LINKS.SERVICE)!!) }, { it.toServiceEntityReference() })
+
+        val variablesByLink = linkVariables(linkRows.map { it.get(SERVICE_LINKS.ID)!! })
+
+        val referencesBySource =
+            linkRows.groupBy({ ServiceId(it.get(SERVICE_LINKS.SERVICE)!!) }) {
+                it.toServiceEntityReference().copy(variables = variablesByLink[it.get(SERVICE_LINKS.ID)!!] ?: emptyList())
+            }
 
         return services.map { it.copy(links = referencesBySource[it.id] ?: emptyList()) }
+    }
+
+    private fun linkVariables(linkIds: List<java.util.UUID>): Map<java.util.UUID, List<ServiceLinkVariable>> {
+        if (linkIds.isEmpty()) {
+            return emptyMap()
+        }
+        return dsl
+            .select(SERVICE_LINK_VARIABLES.LINK, SERVICE_LINK_VARIABLES.NAME, SERVICE_LINK_VARIABLES.ALIAS)
+            .from(SERVICE_LINK_VARIABLES)
+            .where(SERVICE_LINK_VARIABLES.LINK.`in`(linkIds))
+            .orderBy(SERVICE_LINK_VARIABLES.NAME.asc())
+            .fetch()
+            .groupBy({ it.get(SERVICE_LINK_VARIABLES.LINK)!! }) {
+                ServiceLinkVariable(it.get(SERVICE_LINK_VARIABLES.NAME)!!, it.get(SERVICE_LINK_VARIABLES.ALIAS))
+            }
     }
 
     /** Non-deleted, permission-visible services that link to [id] (the reverse of [linkedServiceIds]). */
@@ -150,19 +172,55 @@ class ServicesRepository(
             .fetch()
             .map { ServiceId(it.get(SERVICE_LINKS.LINKED_SERVICE)!!) }
 
-    /** Replaces the set of services [id] links to. Callers validate targets and cycles first. */
+    /** The links [id] declares, each with its imported variables. */
+    fun links(id: ServiceId): List<ServiceLink> {
+        val linkRows =
+            dsl
+                .select(SERVICE_LINKS.ID, SERVICE_LINKS.LINKED_SERVICE)
+                .from(SERVICE_LINKS)
+                .where(SERVICE_LINKS.SERVICE.eq(id.uuid))
+                .fetch()
+        val variablesByLink = linkVariables(linkRows.map { it.get(SERVICE_LINKS.ID)!! })
+        return linkRows.map {
+            ServiceLink(
+                ServiceId(it.get(SERVICE_LINKS.LINKED_SERVICE)!!),
+                variablesByLink[it.get(SERVICE_LINKS.ID)!!] ?: emptyList(),
+            )
+        }
+    }
+
+    /** Replaces the set of links [id] declares, including each link's imported variables. Callers validate first. */
     @Transactional
     fun setLinks(
         id: ServiceId,
-        linked: List<ServiceId>,
+        links: List<ServiceLink>,
     ) {
+        dsl
+            .deleteFrom(SERVICE_LINK_VARIABLES)
+            .where(
+                SERVICE_LINK_VARIABLES.LINK.`in`(
+                    DSL.select(SERVICE_LINKS.ID).from(SERVICE_LINKS).where(SERVICE_LINKS.SERVICE.eq(id.uuid)),
+                ),
+            ).execute()
         dsl.deleteFrom(SERVICE_LINKS).where(SERVICE_LINKS.SERVICE.eq(id.uuid)).execute()
-        linked.distinct().forEach { target ->
+        links.distinctBy { it.target }.forEach { link ->
+            val linkId = newId()
             dsl
                 .insertInto(SERVICE_LINKS)
-                .columns(SERVICE_LINKS.SERVICE, SERVICE_LINKS.LINKED_SERVICE)
-                .values(id.uuid, target.uuid)
+                .columns(SERVICE_LINKS.ID, SERVICE_LINKS.SERVICE, SERVICE_LINKS.LINKED_SERVICE)
+                .values(linkId, id.uuid, link.target.uuid)
                 .execute()
+            link.variables.distinctBy { it.name }.forEach { variable ->
+                dsl
+                    .insertInto(SERVICE_LINK_VARIABLES)
+                    .columns(
+                        SERVICE_LINK_VARIABLES.ID,
+                        SERVICE_LINK_VARIABLES.LINK,
+                        SERVICE_LINK_VARIABLES.NAME,
+                        SERVICE_LINK_VARIABLES.ALIAS,
+                    ).values(newId(), linkId, variable.name, variable.alias)
+                    .execute()
+            }
         }
     }
 
@@ -271,7 +329,7 @@ class ServicesRepository(
                 id.uuid,
             ).execute()
 
-        setLinks(newId, linkedServiceIds(id))
+        setLinks(newId, links(id))
 
         val configurationJson =
             configuration?.let { blcksObjectMapper().writeValueAsString(it) }

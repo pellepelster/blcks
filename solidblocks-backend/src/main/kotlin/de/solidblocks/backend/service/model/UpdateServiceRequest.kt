@@ -11,7 +11,7 @@ import io.swagger.v3.oas.annotations.media.Schema
 @Schema(additionalProperties = Schema.AdditionalPropertiesValue.TRUE)
 data class UpdateServiceRequest(
     val name: String,
-    val links: List<String>? = null,
+    val links: List<ServiceLinkRequest>? = null,
 ) {
     @get:JsonAnyGetter
     @get:Schema(hidden = true)

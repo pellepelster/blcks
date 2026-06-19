@@ -6,4 +6,11 @@ data class ServiceReferenceResponse(
     val name: String,
     val type: String,
     val resourceId: String,
+    val variables: List<LinkVariableSelectionResponse> = emptyList(),
+)
+
+/** A producer variable a link imports: the original [name] and its [alias] when renamed. */
+data class LinkVariableSelectionResponse(
+    val name: String,
+    val alias: String? = null,
 )

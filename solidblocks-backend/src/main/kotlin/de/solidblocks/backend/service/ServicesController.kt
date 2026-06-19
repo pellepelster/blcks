@@ -7,8 +7,10 @@ import de.solidblocks.backend.security.SolidblocksPrincipal
 import de.solidblocks.backend.service.model.CreateServiceRequest
 import de.solidblocks.backend.service.model.DropdownChoice
 import de.solidblocks.backend.service.model.LinkVariableResponse
+import de.solidblocks.backend.service.model.LinkVariableSelectionResponse
 import de.solidblocks.backend.service.model.LinkableServiceVariablesResponse
 import de.solidblocks.backend.service.model.ServiceFrontendConfiguration
+import de.solidblocks.backend.service.model.ServiceLinkRequest
 import de.solidblocks.backend.service.model.ServiceReferenceResponse
 import de.solidblocks.backend.service.model.ServiceResponse
 import de.solidblocks.backend.service.model.UpdateServiceRequest
@@ -17,6 +19,8 @@ import de.solidblocks.model.entities.ServiceId
 import de.solidblocks.model.resources.ResourcePermissions
 import de.solidblocks.model.services.ServiceEntity
 import de.solidblocks.model.services.ServiceEntityReference
+import de.solidblocks.model.services.ServiceLink
+import de.solidblocks.model.services.ServiceLinkVariable
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
@@ -53,7 +57,7 @@ class ServicesController(
                 request.type,
                 request.name,
                 request.configuration,
-                request.links.toServiceIds(),
+                request.links.toServiceLinks(),
                 permissions(principal),
             ).toResponse()
 
@@ -131,7 +135,7 @@ class ServicesController(
     ): ServiceResponse {
         val permissions = permissions(principal)
         val service =
-            servicesService.update(ServiceId(id), request.name, request.configuration, request.links?.toServiceIds(), permissions)
+            servicesService.update(ServiceId(id), request.name, request.configuration, request.links?.toServiceLinks(), permissions)
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         return service.toResponse(servicesService.getConfiguration(ServiceId(id), permissions) ?: emptyMap())
     }
@@ -157,20 +161,33 @@ class ServicesController(
 
     private fun permissions(principal: SolidblocksPrincipal) = ResourcePermissions.tenantPermissions(principal.tenantName)
 
-    private fun List<String>.toServiceIds(): List<ServiceId> =
-        map { id ->
-            try {
-                ServiceId(UUID.fromString(id))
-            } catch (_: IllegalArgumentException) {
-                throw ValidationErrorsException(
-                    listOf(ErrorMessage("UNKNOWN_LINK", "links", "linked service '$id' is not a valid id")),
-                )
-            }
+    private fun List<ServiceLinkRequest>.toServiceLinks(): List<ServiceLink> =
+        map { link ->
+            ServiceLink(
+                link.service.toServiceId(),
+                link.variables.map { ServiceLinkVariable(it.name, it.alias) },
+            )
+        }
+
+    private fun String.toServiceId(): ServiceId =
+        try {
+            ServiceId(UUID.fromString(this))
+        } catch (_: IllegalArgumentException) {
+            throw ValidationErrorsException(
+                listOf(ErrorMessage("UNKNOWN_LINK", "links", "linked service '$this' is not a valid id")),
+            )
         }
 
     private fun ServiceEntity.toResponse(configuration: Map<String, Any> = emptyMap()) =
         ServiceResponse(id.uuid.toString(), name.name, type, version, links.map { it.toReferenceResponse() })
             .apply { this.configuration.putAll(configuration) }
 
-    private fun ServiceEntityReference.toReferenceResponse() = ServiceReferenceResponse(id.uuid.toString(), name.name, type, resourceId.id)
+    private fun ServiceEntityReference.toReferenceResponse() =
+        ServiceReferenceResponse(
+            id.uuid.toString(),
+            name.name,
+            type,
+            resourceId.id,
+            variables.map { LinkVariableSelectionResponse(it.name, it.alias) },
+        )
 }

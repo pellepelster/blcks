@@ -41,16 +41,31 @@ fun org.jooq.Record.toServiceEntity(
         ) ?: throw RuntimeException("no resource group found for service ${this.get(SERVICES.ID)}"),
 )
 
+/** A producer variable a consumer imports through a link; [alias] renames it, null keeps [name]. */
+data class ServiceLinkVariable(
+    val name: String,
+    val alias: String? = null,
+) {
+    val effectiveName: String get() = alias ?: name
+}
+
+/** Write-side descriptor of a single link: its [target] and the producer variables the consumer imports. */
+data class ServiceLink(
+    val target: ServiceId,
+    val variables: List<ServiceLinkVariable> = emptyList(),
+)
+
 /**
  * Lightweight handle to a service, built straight from a `services` row. Used for the list of
  * services a service links to, so linked services are not deep-loaded (no health, resource group or
- * transitive links).
+ * transitive links). [variables] are the producer variables this link imports.
  */
 data class ServiceEntityReference(
     val id: ServiceId,
     val name: ServiceName,
     val resourceId: ServiceResourceId,
     val type: String,
+    val variables: List<ServiceLinkVariable> = emptyList(),
 )
 
 fun org.jooq.Record.toServiceEntityReference() =

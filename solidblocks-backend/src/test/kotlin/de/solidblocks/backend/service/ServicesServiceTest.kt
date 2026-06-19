@@ -23,6 +23,7 @@ import de.solidblocks.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.model.db.tables.references.SERVICES
 import de.solidblocks.model.db.tables.references.SERVICE_LINKS
+import de.solidblocks.model.db.tables.references.SERVICE_LINK_VARIABLES
 import de.solidblocks.model.db.tables.references.TENANTS
 import de.solidblocks.model.db.tables.references.USERS
 import de.solidblocks.model.entities.ResourceGroupName
@@ -32,6 +33,8 @@ import de.solidblocks.model.entities.TenantName
 import de.solidblocks.model.resources.ResourcePermissions
 import de.solidblocks.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.model.services.ServiceEntity
+import de.solidblocks.model.services.ServiceLink
+import de.solidblocks.model.services.ServiceLinkVariable
 import de.solidblocks.model.tenants.TenantEntity
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
@@ -74,6 +77,7 @@ class ServicesServiceTest
         @BeforeEach
         fun clean() {
             dsl.deleteFrom(DEPLOYMENTS).execute()
+            dsl.deleteFrom(SERVICE_LINK_VARIABLES).execute()
             dsl.deleteFrom(SERVICE_LINKS).execute()
             dsl.deleteFrom(SERVICES).execute()
             dsl.deleteFrom(ENVIRONMENTS).execute()
@@ -174,7 +178,7 @@ class ServicesServiceTest
             val a = dockerService(tenant, "svc-a")
             val b = dockerService(tenant, "svc-b")
 
-            val updated = servicesService.update(a.id, "svc-a", emptyMap(), listOf(b.id), permissions(tenant))!!
+            val updated = servicesService.update(a.id, "svc-a", emptyMap(), listOf(ServiceLink(b.id)), permissions(tenant))!!
 
             servicesService.get(updated.id, permissions(tenant))!!.links.map { it.id } shouldBe listOf(b.id)
         }
@@ -184,7 +188,7 @@ class ServicesServiceTest
             val tenant = provisionTenant()
             val a = dockerService(tenant, "svc-a")
             val b = dockerService(tenant, "svc-b")
-            val linked = servicesService.update(a.id, "svc-a", emptyMap(), listOf(b.id), permissions(tenant))!!
+            val linked = servicesService.update(a.id, "svc-a", emptyMap(), listOf(ServiceLink(b.id)), permissions(tenant))!!
 
             val renamed = servicesService.update(linked.id, "renamed", emptyMap(), null, permissions(tenant))!!
 
@@ -197,7 +201,7 @@ class ServicesServiceTest
             val a = dockerService(tenant, "svc-a")
 
             shouldThrow<ValidationErrorsException> {
-                servicesService.update(a.id, "svc-a", emptyMap(), listOf(a.id), permissions(tenant))
+                servicesService.update(a.id, "svc-a", emptyMap(), listOf(ServiceLink(a.id)), permissions(tenant))
             }
         }
 
@@ -207,7 +211,7 @@ class ServicesServiceTest
             val a = dockerService(tenant, "svc-a")
 
             shouldThrow<ValidationErrorsException> {
-                servicesService.update(a.id, "svc-a", emptyMap(), listOf(ServiceId(UUID.randomUUID())), permissions(tenant))
+                servicesService.update(a.id, "svc-a", emptyMap(), listOf(ServiceLink(ServiceId(UUID.randomUUID()))), permissions(tenant))
             }
         }
 
@@ -216,10 +220,10 @@ class ServicesServiceTest
             val tenant = provisionTenant()
             val a = dockerService(tenant, "svc-a")
             val b = dockerService(tenant, "svc-b")
-            val a2 = servicesService.update(a.id, "svc-a", emptyMap(), listOf(b.id), permissions(tenant))!!
+            val a2 = servicesService.update(a.id, "svc-a", emptyMap(), listOf(ServiceLink(b.id)), permissions(tenant))!!
 
             shouldThrow<ValidationErrorsException> {
-                servicesService.update(b.id, "svc-b", emptyMap(), listOf(a2.id), permissions(tenant))
+                servicesService.update(b.id, "svc-b", emptyMap(), listOf(ServiceLink(a2.id)), permissions(tenant))
             }
         }
 
@@ -230,11 +234,11 @@ class ServicesServiceTest
             val b = dockerService(tenant, "svc-b")
             val c = dockerService(tenant, "svc-c")
             // build the chain a2 -> b2 -> c on current versions, then closing c -> a2 would cycle
-            val b2 = servicesService.update(b.id, "svc-b", emptyMap(), listOf(c.id), permissions(tenant))!!
-            val a2 = servicesService.update(a.id, "svc-a", emptyMap(), listOf(b2.id), permissions(tenant))!!
+            val b2 = servicesService.update(b.id, "svc-b", emptyMap(), listOf(ServiceLink(c.id)), permissions(tenant))!!
+            val a2 = servicesService.update(a.id, "svc-a", emptyMap(), listOf(ServiceLink(b2.id)), permissions(tenant))!!
 
             shouldThrow<ValidationErrorsException> {
-                servicesService.update(c.id, "svc-c", emptyMap(), listOf(a2.id), permissions(tenant))
+                servicesService.update(c.id, "svc-c", emptyMap(), listOf(ServiceLink(a2.id)), permissions(tenant))
             }
         }
 
@@ -244,9 +248,98 @@ class ServicesServiceTest
             val a = dockerService(tenant, "svc-a")
 
             val b =
-                servicesService.createFromWizard(tenant.id, "docker", "svc-b", emptyMap(), listOf(a.id), permissions(tenant))
+                servicesService.createFromWizard(tenant.id, "docker", "svc-b", emptyMap(), listOf(ServiceLink(a.id)), permissions(tenant))
 
             servicesService.get(b.id, permissions(tenant))!!.links.map { it.id } shouldBe listOf(a.id)
+        }
+
+        private fun postgresService(
+            tenant: TenantEntity,
+            name: String,
+        ) = servicesService.createFromWizard(tenant.id, "postgresql", name, mapOf("version" to "16"), emptyList(), permissions(tenant))
+
+        @Test
+        fun `update persists the selected link variables and their aliases`() {
+            val tenant = provisionTenant()
+            val consumer = dockerService(tenant, "app")
+            val producer = postgresService(tenant, "db")
+
+            val updated =
+                servicesService.update(
+                    consumer.id,
+                    "app",
+                    emptyMap(),
+                    listOf(ServiceLink(producer.id, listOf(ServiceLinkVariable("host", "DB_HOST"), ServiceLinkVariable("port")))),
+                    permissions(tenant),
+                )!!
+
+            servicesService
+                .get(updated.id, permissions(tenant))!!
+                .links
+                .single()
+                .variables shouldBe
+                listOf(ServiceLinkVariable("host", "DB_HOST"), ServiceLinkVariable("port"))
+        }
+
+        @Test
+        fun `update rejects a variable the producer does not expose`() {
+            val tenant = provisionTenant()
+            val consumer = dockerService(tenant, "app")
+            val producer = postgresService(tenant, "db")
+
+            val exception =
+                shouldThrow<ValidationErrorsException> {
+                    servicesService.update(
+                        consumer.id,
+                        "app",
+                        emptyMap(),
+                        listOf(ServiceLink(producer.id, listOf(ServiceLinkVariable("nonexistent")))),
+                        permissions(tenant),
+                    )
+                }
+            exception.errors.single().code shouldBe "UNKNOWN_LINK_VARIABLE"
+        }
+
+        @Test
+        fun `update rejects an alias that is not a valid variable name`() {
+            val tenant = provisionTenant()
+            val consumer = dockerService(tenant, "app")
+            val producer = postgresService(tenant, "db")
+
+            val exception =
+                shouldThrow<ValidationErrorsException> {
+                    servicesService.update(
+                        consumer.id,
+                        "app",
+                        emptyMap(),
+                        listOf(ServiceLink(producer.id, listOf(ServiceLinkVariable("host", "1-bad")))),
+                        permissions(tenant),
+                    )
+                }
+            exception.errors.single().code shouldBe "INVALID_LINK_VARIABLE_ALIAS"
+        }
+
+        @Test
+        fun `update rejects the same effective variable name imported from two links`() {
+            val tenant = provisionTenant()
+            val consumer = dockerService(tenant, "app")
+            val db1 = postgresService(tenant, "db1")
+            val db2 = postgresService(tenant, "db2")
+
+            val exception =
+                shouldThrow<ValidationErrorsException> {
+                    servicesService.update(
+                        consumer.id,
+                        "app",
+                        emptyMap(),
+                        listOf(
+                            ServiceLink(db1.id, listOf(ServiceLinkVariable("host", "DB_HOST"))),
+                            ServiceLink(db2.id, listOf(ServiceLinkVariable("port", "DB_HOST"))),
+                        ),
+                        permissions(tenant),
+                    )
+                }
+            exception.errors.single().code shouldBe "DUPLICATE_LINK_VARIABLE"
         }
 
         @Test
@@ -265,7 +358,7 @@ class ServicesServiceTest
             val tenant = provisionTenant()
             val a = dockerService(tenant, "svc-a")
             val b = dockerService(tenant, "svc-b")
-            servicesService.update(b.id, "svc-b", emptyMap(), listOf(a.id), permissions(tenant))
+            servicesService.update(b.id, "svc-b", emptyMap(), listOf(ServiceLink(a.id)), permissions(tenant))
 
             val exception =
                 shouldThrow<ValidationErrorsException> { servicesService.delete(a.id, permissions(tenant)) }

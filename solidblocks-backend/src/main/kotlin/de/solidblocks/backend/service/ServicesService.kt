@@ -7,6 +7,7 @@ import de.solidblocks.model.entities.ServiceId
 import de.solidblocks.model.entities.TenantId
 import de.solidblocks.model.resources.ResourcePermissions
 import de.solidblocks.model.services.ServiceEntity
+import de.solidblocks.model.services.ServiceLink
 import de.solidblocks.model.services.ServicesRepository
 import org.springframework.stereotype.Service
 
@@ -22,7 +23,7 @@ class ServicesService(
         type: String,
         name: String,
         configuration: Map<String, Any>,
-        links: List<ServiceId>,
+        links: List<ServiceLink>,
         permissions: ResourcePermissions,
     ): ServiceEntity {
         val manager = requireManager(type)
@@ -32,7 +33,7 @@ class ServicesService(
             resourceGroupService.getDefault(tenant, permissions)
                 ?: throw IllegalStateException("tenant ${tenant.uuid} has no default resource group")
         val service = servicesRepository.create(resourceGroup.id, name, type, permissions, configuration)
-        applyLinks(service.id, links, permissions)
+        applyLinks(service.id, type, links, permissions)
         return servicesRepository.get(service.id, permissions)!!
     }
 
@@ -68,7 +69,7 @@ class ServicesService(
         id: ServiceId,
         name: String,
         configuration: Map<String, Any>,
-        links: List<ServiceId>?,
+        links: List<ServiceLink>?,
         permissions: ResourcePermissions,
     ): ServiceEntity? {
         val existing = servicesRepository.get(id, permissions) ?: return null
@@ -77,9 +78,9 @@ class ServicesService(
 
         // Validate links against the current id before creating a new version, so an invalid link
         // does not leave behind an orphaned version row.
-        val distinctLinks = links?.distinct()
+        val distinctLinks = links?.distinctBy { it.target }
         if (distinctLinks != null) {
-            validateLinks(id, distinctLinks, permissions)
+            validateLinks(id, existing.type, distinctLinks, permissions)
         }
 
         val updated = servicesRepository.update(id, name, configuration, permissions) ?: return null
@@ -135,41 +136,81 @@ class ServicesService(
      */
     private fun applyLinks(
         source: ServiceId,
-        targets: List<ServiceId>,
+        consumerType: String,
+        links: List<ServiceLink>,
         permissions: ResourcePermissions,
     ) {
-        val distinct = targets.distinct()
-        validateLinks(source, distinct, permissions)
+        val distinct = links.distinctBy { it.target }
+        validateLinks(source, consumerType, distinct, permissions)
         servicesRepository.setLinks(source, distinct)
     }
 
+    // Expects [links] already de-duplicated by target (callers pass the same list to setLinks).
     private fun validateLinks(
         source: ServiceId,
-        targets: List<ServiceId>,
+        consumerType: String,
+        links: List<ServiceLink>,
         permissions: ResourcePermissions,
     ) {
-        val distinct = targets.distinct()
         val errors = mutableListOf<ErrorMessage>()
 
-        if (source in distinct) {
+        if (links.any { it.target == source }) {
             errors.add(ErrorMessage("SELF_LINK", "links", "a service cannot link to itself"))
         }
-        distinct.filter { it != source }.forEach { target ->
-            if (servicesRepository.get(target, permissions) == null) {
-                errors.add(ErrorMessage("UNKNOWN_LINK", "links", "linked service '${target.uuid}' does not exist"))
-            } else if (canReach(target, source)) {
+        links.filter { it.target != source }.forEach { link ->
+            val producer = servicesRepository.get(link.target, permissions)
+            if (producer == null) {
+                errors.add(ErrorMessage("UNKNOWN_LINK", "links", "linked service '${link.target.uuid}' does not exist"))
+            } else if (canReach(link.target, source)) {
                 errors.add(
                     ErrorMessage(
                         "CIRCULAR_LINK",
                         "links",
-                        "linking to service '${target.uuid}' would create a circular dependency",
+                        "linking to service '${link.target.uuid}' would create a circular dependency",
                     ),
                 )
+            } else {
+                errors += validateLinkVariables(consumerType, link, producer)
             }
         }
+        errors += validateNoDuplicateEffectiveNames(links)
 
         throwOnValidationErrors(errors)
     }
+
+    private fun validateLinkVariables(
+        consumerType: String,
+        link: ServiceLink,
+        producer: ServiceEntity,
+    ): List<ErrorMessage> {
+        val exposed = requireManager(producer.type).linkVariables(consumerType).map { it.name }.toSet()
+        return link.variables.flatMap { variable ->
+            buildList {
+                if (variable.name !in exposed) {
+                    add(
+                        ErrorMessage(
+                            "UNKNOWN_LINK_VARIABLE",
+                            "links",
+                            "service '${producer.name.name}' does not expose a link variable '${variable.name}'",
+                        ),
+                    )
+                }
+                val alias = variable.alias
+                if (alias != null && !VARIABLE_NAME.matches(alias)) {
+                    add(ErrorMessage("INVALID_LINK_VARIABLE_ALIAS", "links", "'$alias' is not a valid variable name"))
+                }
+            }
+        }
+    }
+
+    private fun validateNoDuplicateEffectiveNames(links: List<ServiceLink>): List<ErrorMessage> =
+        links
+            .flatMap { it.variables }
+            .groupingBy { it.effectiveName }
+            .eachCount()
+            .filterValues { it > 1 }
+            .keys
+            .map { ErrorMessage("DUPLICATE_LINK_VARIABLE", "links", "link variable '$it' is imported more than once") }
 
     /** Whether [target] is reachable from [from] by following existing links (depth-first). */
     private fun canReach(
@@ -201,5 +242,9 @@ class ServicesService(
         if (errors.isNotEmpty()) {
             throw ValidationErrorsException(errors)
         }
+    }
+
+    companion object {
+        private val VARIABLE_NAME = Regex("^[A-Za-z_][A-Za-z0-9_]*$")
     }
 }

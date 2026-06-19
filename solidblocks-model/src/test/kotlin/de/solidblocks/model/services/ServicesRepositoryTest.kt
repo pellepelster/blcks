@@ -6,6 +6,7 @@ import de.solidblocks.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.model.db.tables.references.SERVICES
 import de.solidblocks.model.db.tables.references.SERVICE_LINKS
+import de.solidblocks.model.db.tables.references.SERVICE_LINK_VARIABLES
 import de.solidblocks.model.db.tables.references.TENANTS
 import de.solidblocks.model.entities.ServiceName
 import de.solidblocks.model.resourcegroups.ResourceGroupsRepository
@@ -41,6 +42,7 @@ class ServicesRepositoryTest
         @BeforeEach
         fun clean() {
             dsl.deleteFrom(DEPLOYMENTS).execute()
+            dsl.deleteFrom(SERVICE_LINK_VARIABLES).execute()
             dsl.deleteFrom(SERVICE_LINKS).execute()
             dsl.deleteFrom(SERVICES).execute()
             dsl.deleteFrom(ENVIRONMENTS).execute()
@@ -134,18 +136,52 @@ class ServicesRepositoryTest
             val b = repository.create(group.id, randomName(), "postgresql", adminPermissions())
             val c = repository.create(group.id, randomName(), "docker", adminPermissions())
 
-            repository.setLinks(a.id, listOf(b.id, c.id))
+            repository.setLinks(a.id, listOf(ServiceLink(b.id), ServiceLink(c.id)))
 
             val links = repository.get(a.id, adminPermissions())!!.links
             links.map { it.id }.toSet() shouldBe setOf(b.id, c.id)
             links.first { it.id == b.id }.type shouldBe "postgresql"
             repository.linkedServiceIds(a.id).toSet() shouldBe setOf(b.id, c.id)
 
-            repository.setLinks(a.id, listOf(b.id))
+            repository.setLinks(a.id, listOf(ServiceLink(b.id)))
             repository.get(a.id, adminPermissions())!!.links.map { it.id } shouldBe listOf(b.id)
 
             repository.setLinks(a.id, emptyList())
             repository.get(a.id, adminPermissions())!!.links shouldHaveSize 0
+        }
+
+        @Test
+        fun `setLinks persists per-link imported variables with their aliases`() {
+            val tenant = tenantsRepository.create(randomName(), adminPermissions())
+            val group = resourceGroupsRepository.create(tenant.id, randomName(), adminPermissions())
+            val a = repository.create(group.id, randomName(), "docker", adminPermissions())
+            val b = repository.create(group.id, randomName(), "postgresql", adminPermissions())
+
+            repository.setLinks(
+                a.id,
+                listOf(
+                    ServiceLink(
+                        b.id,
+                        listOf(ServiceLinkVariable("host", "DB_HOST"), ServiceLinkVariable("port")),
+                    ),
+                ),
+            )
+
+            val variables =
+                repository
+                    .get(a.id, adminPermissions())!!
+                    .links
+                    .single()
+                    .variables
+            variables shouldBe listOf(ServiceLinkVariable("host", "DB_HOST"), ServiceLinkVariable("port"))
+            repository.links(a.id).single().variables shouldBe variables
+
+            repository.setLinks(a.id, listOf(ServiceLink(b.id)))
+            repository
+                .get(a.id, adminPermissions())!!
+                .links
+                .single()
+                .variables shouldHaveSize 0
         }
 
         @Test
@@ -206,11 +242,12 @@ class ServicesRepositoryTest
             val target = repository.create(group.id, randomName(), "postgresql", adminPermissions())
             val configuration = mapOf("page1" to mapOf("name" to "db"))
             val v1 = repository.create(group.id, randomName(), "docker", adminPermissions(), configuration)
-            repository.setLinks(v1.id, listOf(target.id))
+            repository.setLinks(v1.id, listOf(ServiceLink(target.id, listOf(ServiceLinkVariable("host", "DB_HOST")))))
 
             val v2 = repository.update(v1.id, v1.name.name, adminPermissions())!!
 
             v2.links.map { it.id } shouldBe listOf(target.id)
+            v2.links.single().variables shouldBe listOf(ServiceLinkVariable("host", "DB_HOST"))
             repository.getConfiguration(v2.id, adminPermissions()) shouldBe configuration
             repository.getIncludingSuperseded(v1.id, adminPermissions())!!.links.map { it.id } shouldBe listOf(target.id)
         }

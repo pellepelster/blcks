@@ -213,7 +213,7 @@ describe('service-link options', () => {
   it('takeServiceLinks extracts and removes the root links', () => {
     const configuration: Record<string, unknown> = { name: 'db', links: ['id-1'], image: 'nginx' };
 
-    expect(takeServiceLinks(configuration)).toEqual(['id-1']);
+    expect(takeServiceLinks(configuration)).toEqual([{ service: 'id-1', variables: [] }]);
     expect(configuration).toEqual({ name: 'db', image: 'nginx' });
   });
 

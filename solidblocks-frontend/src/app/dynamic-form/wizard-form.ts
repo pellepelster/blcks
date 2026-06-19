@@ -7,6 +7,7 @@ import {
   ListConfigurationOption,
   ServiceFrontendConfigurationCreateWizard,
   ServiceFrontendConfigurationEditor,
+  ServiceLinkRequest,
 } from '../api';
 import { clientValidator } from './client-validators';
 
@@ -380,14 +381,15 @@ export function takeServiceName(configuration: Record<string, unknown>): string 
 }
 
 /**
- * Removes the promoted `links` attribute from an assembled configuration and returns the selected
- * service ids. Like {@link takeServiceName}, the service-link option sits at the root of the
- * standard leading step, so its value is read from `configuration['links']`.
+ * Removes the promoted `links` attribute from an assembled configuration and returns one link per
+ * selected service id. Like {@link takeServiceName}, the service-link option sits at the root of the
+ * standard leading step, so its value is read from `configuration['links']`. No variables are
+ * imported yet; per-link variable selection is not exposed in the wizard.
  */
-export function takeServiceLinks(configuration: Record<string, unknown>): string[] {
+export function takeServiceLinks(configuration: Record<string, unknown>): ServiceLinkRequest[] {
   const links = configuration['links'];
   delete configuration['links'];
-  return Array.isArray(links) ? (links as string[]) : [];
+  return Array.isArray(links) ? (links as string[]).map((service) => ({ service, variables: [] })) : [];
 }
 
 /** Populates a form from a stored configuration (see {@link formToJson}). */
