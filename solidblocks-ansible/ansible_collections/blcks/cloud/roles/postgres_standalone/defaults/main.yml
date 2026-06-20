@@ -8,6 +8,6 @@ postgres_standalone_listen_address: "*"
 # Name of the superuser role created with the configured password.
 postgres_standalone_superuser_name: rds
 # Required, no default (see meta/argument_specs.yml):
-#   postgres_standalone_instance             name of the cluster/instance to create
-#   postgres_standalone_data_dir             data directory for the instance
+#   postgres_standalone_instance_id          name of the cluster/instance to create
+#   postgres_standalone_base_data_dir        base dir; data lives in <base>/<instance_id>/<version>
 #   postgres_standalone_superuser_password   password for the superuser role

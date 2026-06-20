@@ -29,8 +29,8 @@ installs `python3-psycopg2` on the target.
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `postgres_standalone_instance` | _(required)_ | Name of the cluster/instance to create. |
-| `postgres_standalone_data_dir` | _(required)_ | Data directory for the instance. |
+| `postgres_standalone_instance_id` | _(required)_ | Name of the cluster/instance to create. |
+| `postgres_standalone_base_data_dir` | _(required)_ | Base dir; data lives in `<base>/<instance_id>/<version>`. |
 | `postgres_standalone_superuser_password` | _(required)_ | Password for the superuser role. |
 | `postgres_standalone_superuser_name` | `rds` | Name of the superuser role to create. |
 | `postgres_standalone_version` | `18` | PostgreSQL major version to install. |
@@ -47,15 +47,15 @@ Two instances of different major versions on one host:
     - role: blcks.cloud.postgres_standalone
       vars:
         postgres_standalone_version: 18
-        postgres_standalone_instance: alpha
-        postgres_standalone_data_dir: /data/postgres/alpha
+        postgres_standalone_instance_id: alpha
+        postgres_standalone_base_data_dir: /data/postgres
         postgres_standalone_port: 5432
         postgres_standalone_superuser_password: "{{ vault_alpha_password }}"
     - role: blcks.cloud.postgres_standalone
       vars:
         postgres_standalone_version: 17
-        postgres_standalone_instance: beta
-        postgres_standalone_data_dir: /data/postgres/beta
+        postgres_standalone_instance_id: beta
+        postgres_standalone_base_data_dir: /data/postgres
         postgres_standalone_port: 5433
         postgres_standalone_superuser_password: "{{ vault_beta_password }}"
 ```

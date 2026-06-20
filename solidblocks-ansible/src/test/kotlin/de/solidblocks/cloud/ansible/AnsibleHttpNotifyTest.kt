@@ -6,9 +6,6 @@ import com.github.tomakehurst.wiremock.client.WireMock.post
 import com.github.tomakehurst.wiremock.client.WireMock.urlMatching
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration.options
 import de.solidblocks.cloud.ansible.extension.LibVirtVmExtension
-import de.solidblocks.cloud.ansible.extension.LibVirtWrapper
-import io.kotest.matchers.string.shouldNotBeBlank
-import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 
 @ExtendWith(LibVirtVmExtension::class)

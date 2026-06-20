@@ -86,6 +86,31 @@ def destroy(
     typer.secho(f"VM '{name}' destroyed", fg=typer.colors.GREEN)
 
 
+@vm_app.command("reboot")
+def reboot(
+    name: str = typer.Argument(..., help="Name of the VM to reboot."),
+    wait: bool = typer.Option(True, "--wait/--no-wait", help="Wait until ssh is reachable again."),
+    connect: str = typer.Option("qemu:///system", "--connect", help="libvirt connection URI."),
+    json_output: bool = typer.Option(False, "--json", help="Emit the result as JSON."),
+) -> None:
+    """Reboot a VM and (by default) wait until ssh is reachable again."""
+    conn = core.connect(connect)
+    try:
+        ip = core.reboot_vm(conn, name, wait=wait)
+    except core.VmError as exc:
+        _fail(str(exc))
+        raise typer.Exit(code=1) from exc
+    finally:
+        conn.close()
+
+    if json_output:
+        typer.echo(json.dumps({"name": name, "ip": ip}))
+    elif ip:
+        typer.secho(f"VM '{name}' rebooted, reachable at {ip}", fg=typer.colors.GREEN)
+    else:
+        typer.secho(f"VM '{name}' reboot triggered", fg=typer.colors.GREEN)
+
+
 @vm_app.command("destroy-all")
 def destroy_all(
     keep_storage: bool = typer.Option(False, "--keep-storage", help="Keep the overlay disks and seed images."),

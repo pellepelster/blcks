@@ -7,7 +7,7 @@
       the postgres_standalone role only supports Debian-family systems
       (found {{ ansible_facts['os_family'] | default('unknown') }})
 
-- name: Install and configure the {{ postgres_standalone_instance }} PostgreSQL instance
+- name: Install and configure the {{ postgres_standalone_instance_id }} PostgreSQL instance
   become: true
   block:
     - name: Install apt repository prerequisites
@@ -83,27 +83,27 @@
 
     - name: Ensure the parent of the instance data directory exists
       ansible.builtin.file:
-        path: "{{ postgres_standalone_data_dir | dirname }}"
+        path: "{{ postgres_standalone_base_data_dir }}/{{ postgres_standalone_instance_id }}"
         state: directory
         mode: "0755"
 
-    - name: Check whether the {{ postgres_standalone_instance }} cluster already exists
+    - name: Check whether the {{ postgres_standalone_instance_id }} cluster already exists
       ansible.builtin.stat:
-        path: "/etc/postgresql/{{ postgres_standalone_version }}/{{ postgres_standalone_instance }}/postgresql.conf"
+        path: "/etc/postgresql/{{ postgres_standalone_version }}/{{ postgres_standalone_instance_id }}/postgresql.conf"
       register: postgres_standalone_cluster
 
-    - name: Create the {{ postgres_standalone_instance }} cluster
+    - name: Create the {{ postgres_standalone_instance_id }} cluster
       ansible.builtin.command:
         cmd: >-
-          pg_createcluster {{ postgres_standalone_version }} {{ postgres_standalone_instance }}
-          --datadir {{ postgres_standalone_data_dir }}
+          pg_createcluster {{ postgres_standalone_version }} {{ postgres_standalone_instance_id }}
+          --datadir {{ postgres_standalone_base_data_dir }}/{{ postgres_standalone_instance_id }}/{{ postgres_standalone_version }}
           --port {{ postgres_standalone_port }}
           --start-conf auto
       when: not postgres_standalone_cluster.stat.exists
 
-    - name: Ensure the {{ postgres_standalone_instance }} instance is running and starts on boot
+    - name: Ensure the {{ postgres_standalone_instance_id }} instance is running and starts on boot
       ansible.builtin.systemd:
-        name: "postgresql@{{ postgres_standalone_version }}-{{ postgres_standalone_instance }}.service"
+        name: "postgresql@{{ postgres_standalone_version }}-{{ postgres_standalone_instance_id }}.service"
         state: started
 
     - name: Configure the instance to listen on {{ postgres_standalone_listen_address }}
@@ -117,7 +117,7 @@
 
     - name: Allow remote password authentication in pg_hba.conf
       community.postgresql.postgresql_pg_hba:
-        dest: "/etc/postgresql/{{ postgres_standalone_version }}/{{ postgres_standalone_instance }}/pg_hba.conf"
+        dest: "/etc/postgresql/{{ postgres_standalone_version }}/{{ postgres_standalone_instance_id }}/pg_hba.conf"
         contype: host
         databases: all
         users: all
@@ -141,8 +141,8 @@
     # listen_addresses needs a restart; a restart also picks up the pg_hba
     # changes. No handlers: with allow_duplicates the role runs once per
     # instance, and handler name-coalescing would restart the wrong one.
-    - name: Restart the {{ postgres_standalone_instance }} instance to apply listen/pg_hba changes
+    - name: Restart the {{ postgres_standalone_instance_id }} instance to apply listen/pg_hba changes
       ansible.builtin.systemd:
-        name: "postgresql@{{ postgres_standalone_version }}-{{ postgres_standalone_instance }}.service"
+        name: "postgresql@{{ postgres_standalone_version }}-{{ postgres_standalone_instance_id }}.service"
         state: restarted
       when: postgres_standalone_listen is changed or postgres_standalone_pg_hba is changed

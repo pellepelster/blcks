@@ -14,7 +14,7 @@ class Play(
     val hosts: String,
     val become: Boolean,
     val vars: Map<String, String>,
-    val roles: List<PlaybookRole>,
+    val roles: List<Role>,
 ) {
     fun render(): String =
         buildString {
@@ -31,7 +31,7 @@ class Play(
         }
 }
 
-class PlaybookRole(
+class Role(
     val name: String,
     val vars: Map<String, String>,
 ) {
@@ -49,7 +49,7 @@ class PlayBuilder(
     var become: Boolean = false
 
     private val playVars = linkedMapOf<String, String>()
-    private val roles = mutableListOf<PlaybookRole>()
+    private val roles = mutableListOf<Role>()
 
     fun vars(block: VarsScope.() -> Unit) {
         playVars.putAll(VarsScope().apply(block).vars)
@@ -59,7 +59,7 @@ class PlayBuilder(
         name: String,
         block: VarsScope.() -> Unit = {},
     ) {
-        roles += PlaybookRole(name, VarsScope().apply(block).vars)
+        roles += Role(name, VarsScope().apply(block).vars)
     }
 
     fun build(): Play = Play(hosts, become, playVars, roles)

@@ -21,7 +21,7 @@ class LibVirtVmExtension :
     ): Boolean =
         when (parameterContext.parameter.type) {
             LibVirtVmTestbed::class.java -> true
-            LibVirtWrapper.Vm::class.java -> true
+            LibVirtWrapper.LibVirtVm::class.java -> true
             else -> false
         }
 
@@ -30,7 +30,7 @@ class LibVirtVmExtension :
         extensionContext: ExtensionContext,
     ) = when (parameterContext.parameter.type) {
         LibVirtVmTestbed::class.java -> libVirtTestbed
-        LibVirtWrapper.Vm::class.java -> libVirtTestbed.createVM()
+        LibVirtWrapper.LibVirtVm::class.java -> libVirtTestbed.createVM()
         else -> null
     }
 }

@@ -1,6 +1,6 @@
 package de.solidblocks.cloud.ansible.roles
 
-interface BlcksRole {
-    val role: String
+interface TypedRole {
+    val name: String
     val vars: Map<String, String>
 }

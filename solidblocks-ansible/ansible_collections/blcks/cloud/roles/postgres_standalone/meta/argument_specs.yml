@@ -14,16 +14,18 @@ argument_specs:
         type: int
         default: 18
         description: PostgreSQL major version to install from the PGDG apt repository.
-      postgres_standalone_instance:
+      postgres_standalone_instance_id:
         type: str
         required: true
         description: >-
           Name of the cluster/instance to create; the instance is managed as the
-          systemd unit postgresql@<version>-<instance>.service.
-      postgres_standalone_data_dir:
+          systemd unit postgresql@<version>-<instance_id>.service.
+      postgres_standalone_base_data_dir:
         type: path
         required: true
-        description: Data directory for the instance's cluster.
+        description: >-
+          Base data directory; the cluster's data directory is
+          <base_data_dir>/<instance_id>/<version>.
       postgres_standalone_port:
         type: int
         default: 5432

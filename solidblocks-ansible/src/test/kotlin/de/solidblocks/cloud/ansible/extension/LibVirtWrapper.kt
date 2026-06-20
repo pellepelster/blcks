@@ -13,7 +13,7 @@ class LibVirtWrapper(
 ) {
     private val mapper = jacksonObjectMapper().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
 
-    data class Vm(
+    data class LibVirtVm(
         val name: String,
         val ip: String,
         val user: String,
@@ -25,7 +25,7 @@ class LibVirtWrapper(
         memory: Int = 1,
         disk: Int = 4,
         sshKey: String = defaultSshKey(),
-    ): Vm {
+    ): LibVirtVm {
         val result =
             run(
                 "vm",
@@ -51,8 +51,22 @@ class LibVirtWrapper(
             .map { it.trim() }
             .filter { it.startsWith("{") }
             .lastOrNull()
-            ?.let { mapper.readValue<Vm>(it) }
+            ?.let { mapper.readValue<LibVirtVm>(it) }
             ?: error("could not parse VM details from create output:\n${result.stdout}")
+    }
+
+    /** Reboots [vm] and blocks until it is SSH-reachable again, returning it with its refreshed ip. */
+    fun reboot(vm: LibVirtVm): LibVirtVm {
+        val result = run("vm", "reboot", vm.name, "--json", timeout = 300)
+        val ip =
+            result.stdout
+                .lineSequence()
+                .map { it.trim() }
+                .filter { it.startsWith("{") }
+                .lastOrNull()
+                ?.let { mapper.readTree(it).get("ip")?.asText() }
+                ?: error("could not parse VM details from reboot output:\n${result.stdout}")
+        return vm.copy(ip = ip)
     }
 
     /** Destroys a VM by name. A missing domain is tolerated so teardown is idempotent. */

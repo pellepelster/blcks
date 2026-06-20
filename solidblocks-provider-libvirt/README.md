@@ -23,6 +23,7 @@ Run via `uv run` (or `mise run libvirt -- …` from the repo root):
 
 ```sh
 uv run blcks-libvirt vm create --name test1 --cpu 2 --memory 4 --disk 10 --ssh-key ~/.ssh/id_ed25519.pub
+uv run blcks-libvirt vm reboot test1   # reboot and wait until ssh is back
 uv run blcks-libvirt vm destroy test1
 uv run blcks-libvirt vm destroy-all   # stop and undefine every VM
 ```
@@ -32,6 +33,9 @@ uv run blcks-libvirt vm destroy-all   # stop and undefine every VM
 inline `ssh-...` key. Other options: `--image` (a known name such as
 `debian-12`/`debian-13`, a URL, or a local qcow2), `--user`, `--network`,
 `--images-dir`, `--connect`, `--json`.
+
+`vm reboot` waits until ssh is reachable again by default; pass `--no-wait` to
+just trigger the reboot and return.
 
 `vm destroy-all` prompts for confirmation; pass `--yes` to skip it and
 `--keep-storage` to leave the overlay disks and seeds in place.

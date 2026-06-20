@@ -16,6 +16,10 @@ from . import cloudinit, images
 _TEMPLATES = Path(__file__).parent / "templates"
 _env = Environment(loader=FileSystemLoader(_TEMPLATES), autoescape=select_autoescape())
 
+# Grace period after triggering a reboot before we start polling ssh again, so a
+# still-open pre-reboot ssh port is not mistaken for the VM having come back.
+_REBOOT_SETTLE_SECONDS = 5
+
 
 class VmError(RuntimeError):
     """Raised for any expected, user-facing provisioning failure."""
@@ -110,6 +114,31 @@ def destroy_vm(conn: libvirt.virConnect, name: str, *, keep_storage: bool = Fals
             # directly in the images dir and carry the VM name.
             if source.name in (f"{name}.qcow2", f"{name}-seed.iso"):
                 source.unlink(missing_ok=True)
+
+
+def reboot_vm(conn: libvirt.virConnect, name: str, *, wait: bool = True, ssh_timeout: int = 180) -> str | None:
+    try:
+        domain = conn.lookupByName(name)
+    except libvirt.libvirtError as exc:
+        raise VmError(f"no domain named '{name}'") from exc
+
+    if not domain.isActive():
+        raise VmError(f"domain '{name}' is not running")
+
+    try:
+        domain.reboot(0)
+    except libvirt.libvirtError as exc:
+        raise VmError(f"could not reboot domain '{name}': {exc}") from exc
+
+    if not wait:
+        return None
+
+    # An in-guest ACPI reboot keeps the domain in the 'running' state, so give it
+    # a moment to actually go down before a reachable ssh counts as "back up".
+    time.sleep(_REBOOT_SETTLE_SECONDS)
+    ip = _wait_for_ip(domain, timeout=ssh_timeout)
+    _wait_for_ssh(ip, timeout=ssh_timeout)
+    return ip
 
 
 def list_vm_names(conn: libvirt.virConnect) -> list[str]:

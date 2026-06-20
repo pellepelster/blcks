@@ -2,7 +2,7 @@ package de.solidblocks.cloud.ansible
 
 import de.solidblocks.cloud.ansible.extension.LibVirtWrapper
 import de.solidblocks.cloud.ansible.kotest.runProcess
-import de.solidblocks.cloud.ansible.roles.BlcksRole
+import de.solidblocks.cloud.ansible.roles.TypedRole
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
@@ -12,8 +12,8 @@ class Ansible(
     private val collectionsRoot: Path = Path.of("."),
 ) {
     fun applyRoles(
-        vm: LibVirtWrapper.Vm,
-        roles: List<BlcksRole>,
+        vm: LibVirtWrapper.LibVirtVm,
+        roles: List<TypedRole>,
         privateKey: String = defaultPrivateKey(),
         httpNotifyUrl: String,
     ) {
@@ -40,7 +40,7 @@ class Ansible(
                 playbook {
                     play("all") {
                         roles.forEach {
-                            role(it.role) {
+                            role(it.name) {
                                 it.vars.forEach { (key, value) -> key to value }
                             }
                         }
