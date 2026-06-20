@@ -23,3 +23,11 @@ data class PostgresConnection(
         return DriverManager.getConnection("jdbc:postgresql://$host:$port/$database", properties)
     }
 }
+
+/** Builds a [PostgresConnection] to [port] on the receiver host, e.g. `vm.ip.postgresConnection(5432, "rds", "secret")`. */
+fun String.postgresConnection(
+    port: Int,
+    user: String,
+    password: String,
+    database: String = "postgres",
+): PostgresConnection = PostgresConnection(this, port, user, password, database)

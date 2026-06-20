@@ -2,6 +2,7 @@ package de.solidblocks.cloud.ansible.kotest
 
 import io.kotest.matchers.Matcher
 import io.kotest.matchers.MatcherResult
+import io.kotest.matchers.should
 import java.sql.DriverManager
 import java.sql.SQLException
 import java.util.Properties
@@ -53,3 +54,35 @@ fun acceptSuperuserLogin(
             { "expected $user not to log in as superuser at $url" },
         )
     }
+
+/**
+ * Kotest matcher asserting the connected PostgreSQL server reports major version
+ * [major] (via `server_version_num`), e.g. `connection should haveServerMajorVersion(18)`.
+ */
+fun haveServerMajorVersion(major: Int): Matcher<PostgresConnection> =
+    Matcher { connection ->
+        val (actual, error) =
+            try {
+                connection.open().use { c ->
+                    c.createStatement().use { statement ->
+                        statement.executeQuery("SELECT current_setting('server_version_num')::int").use { rs ->
+                            rs.next()
+                            (rs.getInt(1) / 10000) to null
+                        }
+                    }
+                }
+            } catch (e: SQLException) {
+                -1 to (e.message ?: e.toString())
+            }
+        MatcherResult(
+            error == null && actual == major,
+            { "expected PostgreSQL major version $major but ${error?.let { "failed: $it" } ?: "found $actual"}" },
+            { "expected PostgreSQL major version not to be $major" },
+        )
+    }
+
+/** Asserts the connected PostgreSQL server reports major version [major]; returns the receiver for chaining. */
+infix fun PostgresConnection.shouldHaveServerMajorVersion(major: Int): PostgresConnection {
+    this should haveServerMajorVersion(major)
+    return this
+}

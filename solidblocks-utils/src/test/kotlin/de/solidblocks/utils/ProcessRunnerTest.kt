@@ -1,0 +1,69 @@
+package de.solidblocks.utils
+
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldContainAll
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import org.junit.jupiter.api.Test
+import java.nio.file.Files
+
+class ProcessRunnerTest {
+    @Test
+    fun `captures stdout and a zero exit code`() {
+        val result = runProcess(listOf("sh", "-c", "echo hello"), log = {})
+
+        result.exitCode shouldBe 0
+        result.stdout.trim() shouldBe "hello"
+        result.stderr shouldBe ""
+    }
+
+    @Test
+    fun `captures stdout and stderr separately`() {
+        val result = runProcess(listOf("sh", "-c", "echo out; echo err 1>&2"), log = {})
+
+        result.stdout.trim() shouldBe "out"
+        result.stderr.trim() shouldBe "err"
+    }
+
+    @Test
+    fun `reports a non-zero exit code`() {
+        val result = runProcess(listOf("sh", "-c", "exit 3"), log = {})
+
+        result.exitCode shouldBe 3
+    }
+
+    @Test
+    fun `passes the supplied environment to the process`() {
+        val result = runProcess(listOf("sh", "-c", "echo \$FOO"), environment = mapOf("FOO" to "bar"), log = {})
+
+        result.stdout.trim() shouldBe "bar"
+    }
+
+    @Test
+    fun `runs in the supplied working directory`() {
+        val dir = Files.createTempDirectory("blcks-runprocess-").toRealPath().toFile()
+        try {
+            val result = runProcess(listOf("pwd"), directory = dir, log = {})
+            result.stdout.trim() shouldBe dir.path
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `streams each output line to the log callback`() {
+        val lines = mutableListOf<String>()
+        runProcess(listOf("sh", "-c", "echo one; echo two")) { synchronized(lines) { lines += it } }
+
+        lines shouldContainAll listOf("one", "two")
+    }
+
+    @Test
+    fun `throws when the process exceeds the timeout`() {
+        val exception =
+            shouldThrow<IllegalStateException> {
+                runProcess(listOf("sh", "-c", "sleep 10"), timeoutSeconds = 1, log = {})
+            }
+        exception.message shouldContain "timed out"
+    }
+}

@@ -1,8 +1,7 @@
 package de.solidblocks.cloud.ansible
 
-import de.solidblocks.cloud.ansible.extension.LibVirtWrapper
-import de.solidblocks.cloud.ansible.kotest.runProcess
 import de.solidblocks.cloud.ansible.roles.TypedRole
+import de.solidblocks.utils.runProcess
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
@@ -11,21 +10,27 @@ import kotlin.io.path.absolutePathString
 class Ansible(
     private val collectionsRoot: Path = Path.of("."),
 ) {
+    data class Host(
+        val host: String,
+        val user: String,
+        val sshPrivateKey: String,
+    )
+
     fun applyRoles(
-        vm: LibVirtWrapper.LibVirtVm,
+        vm: Host,
         roles: List<TypedRole>,
-        privateKey: String = defaultPrivateKey(),
         httpNotifyUrl: String,
     ) {
         val workdir = Files.createTempDirectory("blcks-ansible-").toFile()
+
         try {
             val inventoryFile = File(workdir, "inventory.ini")
             inventoryFile.writeText(
                 inventory {
                     group("vms") {
-                        host(vm.ip) {
+                        host(vm.host) {
                             "ansible_user" to vm.user
-                            "ansible_ssh_private_key_file" to privateKey
+                            "ansible_ssh_private_key_file" to vm.sshPrivateKey
                         }
                         vars {
                             "ansible_python_interpreter" to "/usr/bin/python3"
@@ -83,14 +88,6 @@ class Ansible(
             )
         if (result.exitCode != 0) {
             error("ansible-playbook failed (exit ${result.exitCode})")
-        }
-    }
-
-    companion object {
-        private fun defaultPrivateKey(): String {
-            System.getenv("BLCKS_TEST_SSH_PRIVATE_KEY")?.takeIf { it.isNotBlank() }?.let { return expandHome(it) }
-            val publicKey = System.getenv("BLCKS_TEST_SSH_KEY")?.takeIf { it.isNotBlank() } ?: "~/.ssh/id_ed25519.pub"
-            return expandHome(publicKey.removeSuffix(".pub"))
         }
     }
 }

@@ -8,12 +8,13 @@ import com.github.tomakehurst.wiremock.core.WireMockConfiguration.options
 import de.solidblocks.cloud.ansible.extension.LibVirtVmExtension
 import de.solidblocks.cloud.ansible.extension.LibVirtVmTestbed
 import de.solidblocks.cloud.ansible.extension.LibVirtWrapper
-import de.solidblocks.cloud.ansible.kotest.PostgresConnection
 import de.solidblocks.cloud.ansible.kotest.acceptSuperuserLogin
 import de.solidblocks.cloud.ansible.kotest.containDog
 import de.solidblocks.cloud.ansible.kotest.createDogsTable
-import de.solidblocks.cloud.ansible.kotest.isListeningOn
 import de.solidblocks.cloud.ansible.kotest.insertDog
+import de.solidblocks.cloud.ansible.kotest.isListeningOn
+import de.solidblocks.cloud.ansible.kotest.postgresConnection
+import de.solidblocks.cloud.ansible.kotest.shouldHaveServerMajorVersion
 import de.solidblocks.cloud.ansible.roles.PostgresStandaloneRole
 import io.kotest.matchers.should
 import io.kotest.matchers.shouldNot
@@ -43,11 +44,12 @@ class AnsiblePostgresStandaloneTest {
                     "/data/b",
                     "beta-secret",
                     port = 5433,
+                    version = 17,
                 ),
             )
 
         Ansible().applyRoles(
-            vm,
+            Ansible.Host(vm.ip, vm.user, vm.privateKey),
             roles,
             httpNotifyUrl = "http://localhost:${wiremock.port()}/ansible/events",
         )
@@ -57,24 +59,27 @@ class AnsiblePostgresStandaloneTest {
 
         vm.ip should acceptSuperuserLogin(5432, "alpha-secret")
         vm.ip should acceptSuperuserLogin(5433, "beta-secret")
+
+        vm.ip.postgresConnection(5432, "rds", "alpha-secret").shouldHaveServerMajorVersion(18)
+        vm.ip.postgresConnection(5433, "rds", "beta-secret").shouldHaveServerMajorVersion(17)
     }
 
     @Test
     fun `rotates superuser password`(vm: LibVirtWrapper.LibVirtVm) {
         val notifyUrl = "http://localhost:${wiremock.port()}/ansible/events"
 
-        val postgresStandaloneRole = PostgresStandaloneRole(generateTestId(), "/data", "first-secret")
+        val role = PostgresStandaloneRole(generateTestId(), "/data", "first-secret")
 
         Ansible().applyRoles(
-            vm,
-            listOf(postgresStandaloneRole),
+            Ansible.Host(vm.ip, vm.user, vm.privateKey),
+            listOf(role),
             httpNotifyUrl = notifyUrl,
         )
         vm.ip should acceptSuperuserLogin(5432, "first-secret")
 
         Ansible().applyRoles(
-            vm,
-            listOf(postgresStandaloneRole.copy(password = "second-secret")),
+            Ansible.Host(vm.ip, vm.user, vm.privateKey),
+            listOf(role.copy(password = "second-secret")),
             httpNotifyUrl = notifyUrl,
         )
 
@@ -89,20 +94,18 @@ class AnsiblePostgresStandaloneTest {
     ) {
         val notifyUrl = "http://localhost:${wiremock.port()}/ansible/events"
 
-        val postgresStandaloneRole = PostgresStandaloneRole(generateTestId(), "/data", "first-secret")
-
         Ansible().applyRoles(
-            vm,
-            listOf(postgresStandaloneRole),
+            Ansible.Host(vm.ip, vm.user, vm.privateKey),
+            listOf(PostgresStandaloneRole(generateTestId(), "/data", "first-secret")),
             httpNotifyUrl = notifyUrl,
         )
 
-        val db = PostgresConnection(vm.ip, 5432, "rds", "first-secret")
-        db.createDogsTable()
-        db.insertDog("rex")
+        vm.ip.postgresConnection(5432, "rds", "first-secret").apply {
+            createDogsTable()
+            insertDog("rex")
+        }
 
         val rebootedVm = testBed.reboot(vm)
-        val rebootedDb = PostgresConnection(rebootedVm.ip, 5432, "rds", "first-secret")
-        rebootedDb should containDog("rex")
+        rebootedVm.ip.postgresConnection(5432, "rds", "first-secret") should containDog("rex")
     }
 }

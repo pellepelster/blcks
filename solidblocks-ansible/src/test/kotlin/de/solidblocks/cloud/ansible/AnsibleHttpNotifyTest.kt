@@ -3,20 +3,54 @@ package de.solidblocks.cloud.ansible
 import com.github.tomakehurst.wiremock.WireMockServer
 import com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import com.github.tomakehurst.wiremock.client.WireMock.post
+import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlMatching
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration.options
+import de.solidblocks.cloud.ansible.events.AnsibleEvent
+import de.solidblocks.cloud.ansible.events.AnsibleEventParser
 import de.solidblocks.cloud.ansible.extension.LibVirtVmExtension
+import de.solidblocks.cloud.ansible.extension.LibVirtWrapper
+import de.solidblocks.cloud.ansible.roles.CommonRole
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldNotBeEmpty
+import io.kotest.matchers.ints.shouldBeGreaterThan
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 
 @ExtendWith(LibVirtVmExtension::class)
 class AnsibleHttpNotifyTest {
     val wiremock = WireMockServer(options().dynamicPort())
+    val notifyUrl = "http://localhost:${wiremock.port()}/ansible/events"
 
     init {
         wiremock.stubFor(post(urlMatching(".*")).willReturn(aResponse().withStatus(200)))
-        wiremock.addMockServiceRequestListener { request, _ ->
-            println("[wiremock] ${request.method} ${request.url} ${request.bodyAsString}")
-        }
         wiremock.start()
+    }
+
+    @Test
+    fun `receives ansible events`(vm: LibVirtWrapper.LibVirtVm) {
+        Ansible().applyRoles(
+            Ansible.Host(vm.ip, vm.user, vm.privateKey),
+            listOf(CommonRole()),
+            httpNotifyUrl = notifyUrl,
+        )
+
+        val events =
+            wiremock
+                .findAll(postRequestedFor(urlMatching(".*")))
+                .map { AnsibleEventParser.parse(it.bodyAsString) }
+
+        events.filterIsInstance<AnsibleEvent.PlayStart>().shouldNotBeEmpty()
+        events.filterIsInstance<AnsibleEvent.TaskStart>().shouldNotBeEmpty()
+        events.filterIsInstance<AnsibleEvent.Ok>().map { it.host } shouldContain vm.ip
+
+        val stats = events.filterIsInstance<AnsibleEvent.Stats>()
+        stats.size shouldBe 1
+        val hostStats = stats.single().hosts[vm.ip].shouldNotBeNull()
+        hostStats.failures shouldBe 0
+        hostStats.unreachable shouldBe 0
+        hostStats.ok shouldBeGreaterThan 0
     }
 }

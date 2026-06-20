@@ -1,15 +1,9 @@
-package de.solidblocks.cloud.ansible.kotest
+package de.solidblocks.utils
 
 import java.io.File
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
-
-data class ProcessResult(
-    val exitCode: Int,
-    val stdout: String,
-    val stderr: String,
-)
 
 fun runProcess(
     command: List<String>,

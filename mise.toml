@@ -3,7 +3,6 @@ java = "temurin-21"
 node = "22.22.3"
 terraform = "1.9"
 python = "3.12"
-uv = "latest"
 
 [tasks."dev:generate"]
 description = "Run all code generation in order: model (Liquibase/jOOQ), backend OpenAPI spec, then frontend OpenAPI client"
@@ -51,12 +50,6 @@ description = "Run the Playwright e2e suite (requires `env:local:start` + `dev r
 dir = "{{config_root}}"
 env = { E2E = "1" }
 run = "./gradlew :solidblocks-e2e:test"
-
-[tasks."libvirt:test"]
-description = "Run the libvirt VM integration test (requires a libvirt/KVM host; see libvirt:bootstrap)"
-dir = "{{config_root}}"
-env = { LIBVIRT = "1" }
-run = "./gradlew :solidblocks-ansible:test"
 
 [tasks."keycloak:docker:build"]
 run = "./gradlew :solidblocks-keycloak:buildKeycloakImage"
@@ -116,47 +109,6 @@ run = [
   "mise run env:local:base:clean",
   "mise run env:local:core:clean",
 ]
-
-[tasks."libvirt:bootstrap"]
-description = "Install Ubuntu packages and configure the host (libvirt/KVM, groups, images dir, uv sync) so solidblocks-provider-libvirt can run"
-dir = "{{config_root}}/solidblocks-provider-libvirt"
-run = """
-
-echo "==> Installing system packages (requires sudo)"
-sudo apt-get update
-sudo apt-get install -y \\
-  qemu-system-x86 \\
-  qemu-utils \\
-  libvirt-daemon-system \\
-  libvirt-clients \\
-  libvirt-dev \\
-  pkg-config
-
-echo "==> Enabling the libvirt daemon"
-sudo systemctl enable --now libvirtd
-
-echo "==> Ensuring the default NAT network is active and autostarts"
-sudo virsh net-autostart default || true
-sudo virsh net-start default 2>/dev/null || true
-
-echo "==> Adding $USER to the libvirt and kvm groups"
-sudo usermod -aG libvirt,kvm "$USER"
-
-echo "==> Making the system images dir (/var/lib/libvirt/images) writable for $USER"
-sudo install -d -o "$USER" -g libvirt /var/lib/libvirt/images
-
-echo "==> Installing the Python project with uv"
-uv sync
-
-echo
-echo "Bootstrap complete. Log out and back in (or run 'newgrp libvirt') for the new"
-echo "group membership to take effect, then: mise run libvirt -- vm create ..."
-"""
-
-[tasks."libvirt:run"]
-description = "Run the libvirt VM provider CLI via uv (e.g. mise run libvirt -- vm create --cpu 2 ...)"
-dir = "{{config_root}}/solidblocks-provider-libvirt"
-run = "uv run blcks-libvirt"
 
 [tasks."format"]
 description = "Run all formatters: Spotless (Kotlin/Gradle) and Prettier (Angular/TS)"

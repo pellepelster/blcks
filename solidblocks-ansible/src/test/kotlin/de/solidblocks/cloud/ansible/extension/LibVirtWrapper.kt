@@ -1,22 +1,29 @@
 package de.solidblocks.cloud.ansible.extension
 
-import com.fasterxml.jackson.databind.DeserializationFeature
-import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
-import com.fasterxml.jackson.module.kotlin.readValue
 import de.solidblocks.cloud.ansible.expandHome
 import java.io.File
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.net.URI
+import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import java.util.concurrent.TimeUnit
 
+/**
+ * Creates, reboots and destroys SSH-reachable libvirt VMs using only `virsh`
+ * (plus `qemu-img` for the overlay disk and `genisoimage` for the cloud-init
+ * seed). No Python provider / `mise` round-trip is involved.
+ */
 class LibVirtWrapper(
-    private val repoRoot: File = Path.of(".").toFile(),
+    private val imagesDir: File = File("/var/lib/libvirt/images"),
+    private val connectUri: String = "qemu:///system",
 ) {
-    private val mapper = jacksonObjectMapper().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
-
     data class LibVirtVm(
         val name: String,
         val ip: String,
         val user: String,
+        val privateKey: String,
     )
 
     fun create(
@@ -24,58 +31,267 @@ class LibVirtWrapper(
         cpu: Int = 1,
         memory: Int = 1,
         disk: Int = 4,
-        sshKey: String = defaultSshKey(),
+        sshKey: SSHKey = defaultSshKey(),
+        image: String = DEFAULT_IMAGE,
+        user: String = DEFAULT_USER,
+        network: String = "default",
+        sshTimeoutSeconds: Long = DEFAULT_SSH_TIMEOUT_SECONDS,
     ): LibVirtVm {
-        val result =
-            run(
-                "vm",
-                "create",
-                "--name",
-                name,
-                "--cpu",
-                cpu.toString(),
-                "--memory",
-                memory.toString(),
-                "--disk",
-                disk.toString(),
-                "--ssh-key",
-                sshKey,
-                "--json",
-                timeout = 300,
-            )
-        // `mise` prefixes a `[libvirt] $ uv run …` banner, so pick the last line
-        // that parses as the create command's JSON object rather than trusting
-        // that stdout is clean.
-        return result.stdout
-            .lineSequence()
-            .map { it.trim() }
-            .filter { it.startsWith("{") }
-            .lastOrNull()
-            ?.let { mapper.readValue<LibVirtVm>(it) }
-            ?: error("could not parse VM details from create output:\n${result.stdout}")
+        if (domainExists(name)) error("a domain named '$name' already exists")
+
+        imagesDir.mkdirs()
+        val base = ensureBaseImage(image)
+        val overlay = File(imagesDir, "$name.qcow2")
+        val seed = File(imagesDir, "$name-seed.iso")
+        val domainXml = Files.createTempFile("blcks-domain-", ".xml").toFile()
+        try {
+            createOverlay(base, overlay, disk)
+            buildSeedIso(name, user, resolveSshKey(sshKey), seed)
+            domainXml.writeText(renderDomainXml(name, memory * 1024, cpu, overlay, seed, network))
+            virsh("define", domainXml.absolutePath)
+            virsh("start", name)
+
+            val ip = waitForIp(name, sshTimeoutSeconds)
+            waitForSsh(ip, sshTimeoutSeconds)
+            return LibVirtVm(name, ip, user, sshKey.privateKey.toString())
+        } catch (throwable: Throwable) {
+            // Roll back so a failed run leaves nothing half-created behind.
+            safeCleanup(name, overlay, seed)
+            throw throwable
+        } finally {
+            domainXml.delete()
+        }
     }
 
     /** Reboots [vm] and blocks until it is SSH-reachable again, returning it with its refreshed ip. */
     fun reboot(vm: LibVirtVm): LibVirtVm {
-        val result = run("vm", "reboot", vm.name, "--json", timeout = 300)
-        val ip =
-            result.stdout
-                .lineSequence()
-                .map { it.trim() }
-                .filter { it.startsWith("{") }
-                .lastOrNull()
-                ?.let { mapper.readTree(it).get("ip")?.asText() }
-                ?: error("could not parse VM details from reboot output:\n${result.stdout}")
+        virsh("reboot", vm.name)
+        // An in-guest ACPI reboot keeps the domain 'running', so give it a moment
+        // to actually go down before a reachable ssh counts as "back up".
+        Thread.sleep(REBOOT_SETTLE_SECONDS * 1000)
+        val ip = waitForIp(vm.name, DEFAULT_SSH_TIMEOUT_SECONDS)
+        waitForSsh(ip, DEFAULT_SSH_TIMEOUT_SECONDS)
         return vm.copy(ip = ip)
     }
 
     /** Destroys a VM by name. A missing domain is tolerated so teardown is idempotent. */
     fun destroy(name: String) {
-        val result = run("vm", "destroy", name, timeout = 120, check = false)
-        if (result.exitCode != 0 && "no domain named '$name'" !in result.stderr) {
-            error("destroying VM '$name' failed (exit ${result.exitCode}):\n${result.stderr}")
+        if (!domainExists(name)) return
+        if (domainRunning(name)) virsh("destroy", name, check = false)
+        virsh("undefine", name, check = false)
+        File(imagesDir, "$name.qcow2").delete()
+        File(imagesDir, "$name-seed.iso").delete()
+    }
+
+    private fun ensureBaseImage(image: String): File {
+        val local = File(expandHome(image))
+        if (local.isFile) return local
+
+        val url =
+            when {
+                image in IMAGES -> IMAGES.getValue(image)
+                image.startsWith("http://") || image.startsWith("https://") -> image
+                else -> error("unknown image '$image': use a known name (${IMAGES.keys.joinToString()}), a URL, or a local qcow2 path")
+            }
+
+        val baseDir = File(imagesDir, "base").apply { mkdirs() }
+        val dest = File(baseDir, url.substringAfterLast('/'))
+        if (dest.isFile) return dest
+
+        val tmp = File(baseDir, "${dest.name}.tmp")
+        URI(url).toURL().openStream().use { input ->
+            Files.copy(input, tmp.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
+        Files.move(tmp.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        return dest
+    }
+
+    private fun createOverlay(
+        base: File,
+        overlay: File,
+        diskGib: Int,
+    ) {
+        exec(
+            listOf("qemu-img", "create", "-f", "qcow2", "-F", "qcow2", "-b", base.absolutePath, overlay.absolutePath, "${diskGib}G"),
+            timeout = 120,
+        )
+    }
+
+    private fun buildSeedIso(
+        name: String,
+        user: String,
+        sshKey: String,
+        seed: File,
+    ) {
+        val dir = Files.createTempDirectory("blcks-seed-").toFile()
+        try {
+            File(dir, "user-data").writeText(renderUserData(name, user, sshKey))
+            File(dir, "meta-data").writeText("instance-id: $name\nlocal-hostname: $name\n")
+            // NoCloud seed: volume label 'cidata' with files user-data and meta-data
+            // (joliet + rock ridge so the hyphenated names survive on the iso).
+            exec(
+                listOf(
+                    "genisoimage",
+                    "-quiet",
+                    "-output",
+                    seed.absolutePath,
+                    "-volid",
+                    "cidata",
+                    "-joliet",
+                    "-rock",
+                    "user-data",
+                    "meta-data",
+                ),
+                directory = dir,
+                timeout = 60,
+            )
+        } finally {
+            dir.deleteRecursively()
         }
     }
+
+    private fun resolveSshKey(sshKey: SSHKey): String {
+        val publicKey = sshKey.publicKey.toFile()
+        if (!publicKey.isFile) error("ssh public key '${publicKey.path}' does not exist")
+        return publicKey.readText().trim()
+    }
+
+    private fun waitForIp(
+        name: String,
+        timeoutSeconds: Long,
+    ): String {
+        val deadline = System.nanoTime() + timeoutSeconds * 1_000_000_000
+        while (System.nanoTime() < deadline) {
+            lookupIp(name)?.let { return it }
+            Thread.sleep(2000)
+        }
+        error("timed out waiting for VM '$name' to obtain an IP address")
+    }
+
+    private fun lookupIp(name: String): String? {
+        val result = virsh("domifaddr", name, "--source", "lease", check = false)
+        if (result.exitCode != 0) return null
+        return IPV4_WITH_PREFIX.find(result.stdout)?.groupValues?.get(1)
+    }
+
+    private fun waitForSsh(
+        ip: String,
+        timeoutSeconds: Long,
+        port: Int = 22,
+    ) {
+        val deadline = System.nanoTime() + timeoutSeconds * 1_000_000_000
+        while (System.nanoTime() < deadline) {
+            try {
+                Socket().use { it.connect(InetSocketAddress(ip, port), 5000) }
+                return
+            } catch (_: java.io.IOException) {
+                Thread.sleep(2000)
+            }
+        }
+        error("timed out waiting for ssh on $ip:$port")
+    }
+
+    private fun safeCleanup(
+        name: String,
+        overlay: File,
+        seed: File,
+    ) {
+        runCatching {
+            if (domainExists(name)) {
+                if (domainRunning(name)) virsh("destroy", name, check = false)
+                virsh("undefine", name, check = false)
+            }
+        }
+        overlay.delete()
+        seed.delete()
+    }
+
+    private fun domainExists(name: String): Boolean = virsh("dominfo", name, check = false).exitCode == 0
+
+    private fun domainRunning(name: String): Boolean = virsh("domstate", name, check = false).stdout.trim() == "running"
+
+    private fun renderUserData(
+        name: String,
+        user: String,
+        sshKey: String,
+    ): String =
+        """
+        #cloud-config
+        hostname: $name
+        users:
+          - name: $user
+            sudo: ALL=(ALL) NOPASSWD:ALL
+            shell: /bin/bash
+            ssh_authorized_keys:
+              - $sshKey
+        ssh_pwauth: false
+        """.trimIndent() + "\n"
+
+    private fun renderDomainXml(
+        name: String,
+        memoryMib: Int,
+        vcpus: Int,
+        disk: File,
+        seed: File,
+        network: String,
+    ): String =
+        """
+        <domain type='kvm'>
+          <name>$name</name>
+          <memory unit='MiB'>$memoryMib</memory>
+          <currentMemory unit='MiB'>$memoryMib</currentMemory>
+          <vcpu placement='static'>$vcpus</vcpu>
+          <os>
+            <type arch='x86_64' machine='q35'>hvm</type>
+            <boot dev='hd'/>
+          </os>
+          <features>
+            <acpi/>
+            <apic/>
+          </features>
+          <cpu mode='host-passthrough' check='none'/>
+          <clock offset='utc'/>
+          <on_poweroff>destroy</on_poweroff>
+          <on_reboot>restart</on_reboot>
+          <on_crash>destroy</on_crash>
+          <devices>
+            <disk type='file' device='disk'>
+              <driver name='qemu' type='qcow2'/>
+              <source file='${disk.absolutePath}'/>
+              <target dev='vda' bus='virtio'/>
+            </disk>
+            <disk type='file' device='disk'>
+              <driver name='qemu' type='raw'/>
+              <source file='${seed.absolutePath}'/>
+              <target dev='vdb' bus='virtio'/>
+              <readonly/>
+            </disk>
+            <interface type='network'>
+              <source network='$network'/>
+              <model type='virtio'/>
+            </interface>
+            <serial type='pty'>
+              <target type='isa-serial' port='0'/>
+            </serial>
+            <console type='pty'>
+              <target type='serial' port='0'/>
+            </console>
+            <channel type='unix'>
+              <source mode='bind'/>
+              <target type='virtio' name='org.qemu.guest_agent.0'/>
+            </channel>
+            <rng model='virtio'>
+              <backend model='random'>/dev/urandom</backend>
+            </rng>
+          </devices>
+        </domain>
+        """.trimIndent() + "\n"
+
+    private fun virsh(
+        vararg args: String,
+        check: Boolean = true,
+        timeout: Long = 60,
+    ): CommandResult = exec(listOf("virsh", "-c", connectUri) + args, timeout = timeout, check = check)
 
     private data class CommandResult(
         val exitCode: Int,
@@ -83,14 +299,15 @@ class LibVirtWrapper(
         val stderr: String,
     )
 
-    private fun run(
-        vararg args: String,
+    private fun exec(
+        command: List<String>,
+        directory: File? = null,
         timeout: Long,
         check: Boolean = true,
     ): CommandResult {
         val process =
-            ProcessBuilder(listOf("mise", "libvirt:run", "--") + args)
-                .directory(repoRoot)
+            ProcessBuilder(command)
+                .also { builder -> directory?.let { builder.directory(it) } }
                 .start()
 
         val stdout = process.inputStream.bufferedReader().readText()
@@ -98,24 +315,41 @@ class LibVirtWrapper(
 
         if (!process.waitFor(timeout, TimeUnit.SECONDS)) {
             process.destroyForcibly()
-            error("`mise libvirt -- ${args.joinToString(" ")}` timed out after ${timeout}s")
+            error("`${command.joinToString(" ")}` timed out after ${timeout}s")
         }
 
         val result = CommandResult(process.exitValue(), stdout, stderr)
         if (check && result.exitCode != 0) {
-            error(
-                "`mise libvirt -- ${args.joinToString(" ")}` failed (exit ${result.exitCode})\n" +
-                    "stdout:\n$stdout\nstderr:\n$stderr",
-            )
+            error("`${command.joinToString(" ")}` failed (exit ${result.exitCode})\nstdout:\n$stdout\nstderr:\n$stderr")
         }
         return result
     }
 
     companion object {
-        private fun defaultSshKey(): String {
-            val configured = System.getenv("BLCKS_TEST_SSH_KEY")
-            if (!configured.isNullOrBlank()) return expandHome(configured)
-            return expandHome("~/.ssh/id_ed25519.pub")
+        const val DEFAULT_IMAGE = "debian-12"
+        const val DEFAULT_USER = "debian"
+
+        private const val DEFAULT_SSH_TIMEOUT_SECONDS = 180L
+        private const val REBOOT_SETTLE_SECONDS = 5L
+        private val IPV4_WITH_PREFIX = Regex("""(\d{1,3}(?:\.\d{1,3}){3})/\d+""")
+        private val IMAGES =
+            mapOf(
+                "debian-12" to "https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-genericcloud-amd64.qcow2",
+                "debian-13" to "https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2",
+            )
+
+        data class SSHKey(
+            val privateKey: Path,
+            val publicKey: Path,
+        )
+
+        /** The default ed25519 key pair (`~/.ssh/id_ed25519[.pub]`, or `BLCKS_TEST_SSH_KEY` pointing at the public key). */
+        private fun defaultSshKey(): SSHKey {
+            val publicKey = expandHome(System.getenv("BLCKS_TEST_SSH_KEY")?.takeIf { it.isNotBlank() } ?: "~/.ssh/id_ed25519.pub")
+            return SSHKey(
+                privateKey = Path.of(publicKey.removeSuffix(".pub")),
+                publicKey = Path.of(publicKey),
+            )
         }
     }
 }
