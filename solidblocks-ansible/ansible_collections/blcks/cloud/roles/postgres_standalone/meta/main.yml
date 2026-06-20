@@ -1,0 +1,19 @@
+---
+galaxy_info:
+  role_name: postgres_standalone
+  author: Solidblocks
+  description: Install a standalone PostgreSQL instance from the official PGDG apt repository.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - bookworm
+        - trixie
+  galaxy_tags:
+    - debian
+    - postgres
+    - database
+dependencies: []
+# Allow the role to run several times in one play to set up multiple instances.
+allow_duplicates: true

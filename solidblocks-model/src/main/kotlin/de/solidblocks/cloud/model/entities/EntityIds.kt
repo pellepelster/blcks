@@ -1,0 +1,43 @@
+package de.solidblocks.cloud.model.entities
+
+import java.util.UUID
+
+class UserId(
+    uuid: UUID,
+) : EntityId(uuid)
+
+class TenantId(
+    uuid: UUID,
+) : EntityId(uuid)
+
+class ResourceGroupId(
+    uuid: UUID,
+) : EntityId(uuid)
+
+class EnvironmentId(
+    uuid: UUID,
+) : EntityId(uuid)
+
+class ServiceId(
+    uuid: UUID,
+) : EntityId(uuid)
+
+class ServerTypeId(
+    uuid: UUID,
+) : EntityId(uuid)
+
+class ProviderId(
+    uuid: UUID,
+) : EntityId(uuid)
+
+class DeploymentId(
+    uuid: UUID,
+) : EntityId(uuid)
+
+class HealthId(
+    uuid: UUID,
+) : EntityId(uuid)
+
+class StatusId(
+    uuid: UUID,
+) : EntityId(uuid)

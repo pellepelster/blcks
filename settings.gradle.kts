@@ -6,7 +6,8 @@ plugins {
 rootProject.name = "solidblocks"
 
 include("solidblocks-backend")
-include("solidblocks-cli")
+include("solidblocks-admin-cli")
+include("solidblocks-ansible")
 include("solidblocks-e2e")
 include("solidblocks-frontend")
 include("solidblocks-keycloak")

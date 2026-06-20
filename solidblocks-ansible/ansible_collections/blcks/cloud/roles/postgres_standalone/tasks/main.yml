@@ -1,0 +1,148 @@
+---
+- name: Ensure the target is a Debian-family system
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == 'Debian'
+    fail_msg: >-
+      the postgres_standalone role only supports Debian-family systems
+      (found {{ ansible_facts['os_family'] | default('unknown') }})
+
+- name: Install and configure the {{ postgres_standalone_instance }} PostgreSQL instance
+  become: true
+  block:
+    - name: Install apt repository prerequisites
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - curl
+          - gnupg
+          # acl lets Ansible hand off temp files when become_user drops to the
+          # unprivileged postgres user for the community.postgresql tasks.
+          - acl
+          # psycopg2 is required by the community.postgresql modules used below.
+          - python3-psycopg2
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Ensure the PGDG keyring directory exists
+      ansible.builtin.file:
+        path: /usr/share/postgresql-common/pgdg
+        state: directory
+        mode: "0755"
+
+    - name: Install the PGDG repository signing key
+      ansible.builtin.get_url:
+        url: https://www.postgresql.org/media/keys/ACCC4CF8.asc
+        dest: /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+        mode: "0644"
+
+    - name: Add the PGDG apt repository
+      ansible.builtin.apt_repository:
+        repo: >-
+          deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc]
+          https://apt.postgresql.org/pub/repos/apt
+          {{ ansible_facts['distribution_release'] }}-pgdg main
+        filename: pgdg
+        state: present
+
+    - name: Install postgresql-common
+      ansible.builtin.apt:
+        name: postgresql-common
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Ensure the createcluster.d drop-in directory exists
+      ansible.builtin.file:
+        path: /etc/postgresql-common/createcluster.d
+        state: directory
+        mode: "0755"
+
+    # Keep the package from auto-creating (and starting) the default `main`
+    # cluster when postgresql-<version> is installed; we manage named clusters
+    # explicitly instead.
+    - name: Disable automatic creation of the default main cluster
+      ansible.builtin.copy:
+        dest: /etc/postgresql-common/createcluster.d/10-blcks-no-main-cluster.conf
+        content: "create_main_cluster = false\n"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Install PostgreSQL {{ postgres_standalone_version }}
+      ansible.builtin.apt:
+        name: "postgresql-{{ postgres_standalone_version }}"
+        update_cache: true
+        cache_valid_time: 3600
+
+    # Belt and suspenders: even if a `main` cluster already exists from an
+    # earlier install, mask its unit so it can never be started.
+    - name: Mask the default main cluster service so it can never start
+      ansible.builtin.systemd:
+        name: "postgresql@{{ postgres_standalone_version }}-main.service"
+        masked: true
+
+    - name: Ensure the parent of the instance data directory exists
+      ansible.builtin.file:
+        path: "{{ postgres_standalone_data_dir | dirname }}"
+        state: directory
+        mode: "0755"
+
+    - name: Check whether the {{ postgres_standalone_instance }} cluster already exists
+      ansible.builtin.stat:
+        path: "/etc/postgresql/{{ postgres_standalone_version }}/{{ postgres_standalone_instance }}/postgresql.conf"
+      register: postgres_standalone_cluster
+
+    - name: Create the {{ postgres_standalone_instance }} cluster
+      ansible.builtin.command:
+        cmd: >-
+          pg_createcluster {{ postgres_standalone_version }} {{ postgres_standalone_instance }}
+          --datadir {{ postgres_standalone_data_dir }}
+          --port {{ postgres_standalone_port }}
+          --start-conf auto
+      when: not postgres_standalone_cluster.stat.exists
+
+    - name: Ensure the {{ postgres_standalone_instance }} instance is running and starts on boot
+      ansible.builtin.systemd:
+        name: "postgresql@{{ postgres_standalone_version }}-{{ postgres_standalone_instance }}.service"
+        state: started
+
+    - name: Configure the instance to listen on {{ postgres_standalone_listen_address }}
+      community.postgresql.postgresql_set:
+        name: listen_addresses
+        value: "{{ postgres_standalone_listen_address }}"
+        login_unix_socket: /var/run/postgresql
+        port: "{{ postgres_standalone_port }}"
+      become_user: postgres
+      register: postgres_standalone_listen
+
+    - name: Allow remote password authentication in pg_hba.conf
+      community.postgresql.postgresql_pg_hba:
+        dest: "/etc/postgresql/{{ postgres_standalone_version }}/{{ postgres_standalone_instance }}/pg_hba.conf"
+        contype: host
+        databases: all
+        users: all
+        source: "{{ item }}"
+        method: scram-sha-256
+      loop:
+        - 0.0.0.0/0
+        - ::/0
+      register: postgres_standalone_pg_hba
+
+    - name: Create the {{ postgres_standalone_superuser_name }} superuser
+      community.postgresql.postgresql_user:
+        name: "{{ postgres_standalone_superuser_name }}"
+        password: "{{ postgres_standalone_superuser_password }}"
+        role_attr_flags: SUPERUSER,LOGIN
+        login_unix_socket: /var/run/postgresql
+        port: "{{ postgres_standalone_port }}"
+      become_user: postgres
+      no_log: true
+
+    # listen_addresses needs a restart; a restart also picks up the pg_hba
+    # changes. No handlers: with allow_duplicates the role runs once per
+    # instance, and handler name-coalescing would restart the wrong one.
+    - name: Restart the {{ postgres_standalone_instance }} instance to apply listen/pg_hba changes
+      ansible.builtin.systemd:
+        name: "postgresql@{{ postgres_standalone_version }}-{{ postgres_standalone_instance }}.service"
+        state: restarted
+      when: postgres_standalone_listen is changed or postgres_standalone_pg_hba is changed

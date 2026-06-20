@@ -1,0 +1,13 @@
+---
+# PostgreSQL major version to install from the PGDG apt repository.
+postgres_standalone_version: 18
+# TCP port the instance listens on.
+postgres_standalone_port: 5432
+# Addresses the instance listens on (postgresql.conf listen_addresses); "*" = all.
+postgres_standalone_listen_address: "*"
+# Name of the superuser role created with the configured password.
+postgres_standalone_superuser_name: rds
+# Required, no default (see meta/argument_specs.yml):
+#   postgres_standalone_instance             name of the cluster/instance to create
+#   postgres_standalone_data_dir             data directory for the instance
+#   postgres_standalone_superuser_password   password for the superuser role

@@ -1,0 +1,17 @@
+---
+namespace: blcks
+name: cloud
+version: 0.0.1
+readme: README.md
+authors:
+  - Solidblocks
+description: Ansible collection for configuring blcks-managed hosts.
+license:
+  - MIT
+tags:
+  - debian
+  - system
+dependencies:
+  community.postgresql: "*"
+build_ignore:
+  - "*.tar.gz"

@@ -1,0 +1,21 @@
+---
+argument_specs:
+  main:
+    short_description: Update a Debian system.
+    description:
+      - Updates the apt package cache, upgrades installed packages and optionally
+        removes packages that are no longer required.
+    options:
+      common_apt_upgrade:
+        type: str
+        default: dist
+        choices:
+          - safe
+          - full
+          - dist
+          - "yes"
+        description: The apt upgrade strategy passed to ansible.builtin.apt.
+      common_apt_autoremove:
+        type: bool
+        default: true
+        description: Whether to autoremove and autoclean unused packages after upgrading.

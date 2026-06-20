@@ -1,0 +1,76 @@
+package de.solidblocks.cloud.ansible
+
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.Test
+
+class PlaybookTest {
+    @Test
+    fun `renders a play with a single role`() {
+        val rendered =
+            playbook {
+                play("all") {
+                    role("common")
+                }
+            }.render()
+
+        rendered shouldBe
+            """
+            ---
+            - hosts: all
+              roles:
+                - role: common
+            """.trimIndent() + "\n"
+    }
+
+    @Test
+    fun `renders become, play vars and role vars`() {
+        val rendered =
+            playbook {
+                play("vms") {
+                    become = true
+                    vars {
+                        "ansible_python_interpreter" to "/usr/bin/python3"
+                    }
+                    role("common") {
+                        "common_user" to "blcks"
+                    }
+                }
+            }.render()
+
+        rendered shouldBe
+            """
+            ---
+            - hosts: vms
+              become: true
+              vars:
+                ansible_python_interpreter: /usr/bin/python3
+              roles:
+                - role: common
+                  common_user: blcks
+            """.trimIndent() + "\n"
+    }
+
+    @Test
+    fun `renders multiple plays in declaration order`() {
+        val rendered =
+            playbook {
+                play("web") {
+                    role("nginx")
+                }
+                play("db") {
+                    role("postgres")
+                }
+            }.render()
+
+        rendered shouldBe
+            """
+            ---
+            - hosts: web
+              roles:
+                - role: nginx
+            - hosts: db
+              roles:
+                - role: postgres
+            """.trimIndent() + "\n"
+    }
+}

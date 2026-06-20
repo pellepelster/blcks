@@ -79,7 +79,7 @@ jooq {
                     // Testcontainers self-starting URL; the schema is applied by the
                     // TC_INITFUNCTION before jOOQ reads the database.
                     driver = "org.testcontainers.jdbc.ContainerDatabaseDriver"
-                    url = "jdbc:tc:postgresql:18:///blcks?TC_INITFUNCTION=de.solidblocks.codegen.JooqInit::initialize"
+                    url = "jdbc:tc:postgresql:18:///blcks?TC_INITFUNCTION=de.solidblocks.cloud.codegen.JooqInit::initialize"
                 }
                 generator.apply {
                     name = "org.jooq.codegen.KotlinGenerator"
@@ -90,7 +90,7 @@ jooq {
                         excludes = "databasechangelog|databasechangeloglock"
                     }
                     target.apply {
-                        packageName = "de.solidblocks.model.db"
+                        packageName = "de.solidblocks.cloud.model.db"
                     }
                 }
             }

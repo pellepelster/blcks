@@ -1,0 +1,21 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "blcks-provider-libvirt"
+version = "0.0.1"
+description = "Create SSH-reachable libvirt VMs for blcks."
+requires-python = ">=3.10"
+dependencies = [
+    "typer>=0.12",
+    "libvirt-python>=10.0.0",
+    "jinja2>=3.1",
+    "pycdlib>=1.14",
+]
+
+[project.scripts]
+blcks-libvirt = "blcks_provider_libvirt.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/blcks_provider_libvirt"]

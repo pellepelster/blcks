@@ -1,0 +1,26 @@
+---
+- name: Ensure the target is a Debian-family system
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == 'Debian'
+    fail_msg: >-
+      the common role only supports Debian-family systems
+      (found {{ ansible_facts['os_family'] | default('unknown') }})
+
+- name: Update and upgrade the system
+  become: true
+  block:
+    - name: Update the apt package cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Upgrade all installed packages
+      ansible.builtin.apt:
+        upgrade: "{{ common_apt_upgrade }}"
+
+    - name: Remove packages that are no longer required
+      ansible.builtin.apt:
+        autoremove: true
+        autoclean: true
+      when: common_apt_autoremove

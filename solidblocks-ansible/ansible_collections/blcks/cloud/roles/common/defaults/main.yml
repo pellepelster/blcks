@@ -1,0 +1,5 @@
+---
+# apt upgrade strategy: one of safe, full, dist or yes (see ansible.builtin.apt).
+common_apt_upgrade: dist
+# remove and clean up packages that are no longer required after upgrading.
+common_apt_autoremove: true

@@ -18,6 +18,9 @@ solidblocks-frontend/src/app/api/
 .idea/
 *.iml
 
+# Python / uv
+.venv/
+
 # OS
 .DS_Store
 

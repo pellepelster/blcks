@@ -595,3 +595,48 @@ databaseChangeLog:
             indexName: idx_server_types_name
             tableName: server_types
             unique: true
+  - changeSet:
+      id: 3-create-providers
+      author: blcks
+      changes:
+        - createTable:
+            tableName: providers
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: name
+                  type: varchar(256)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: type
+                  type: varchar(256)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: true
+              - column:
+                  name: deleted
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: true
+        - createIndex:
+            columns:
+              - column:
+                  name: name
+            indexName: idx_providers_name
+            tableName: providers
+            unique: true

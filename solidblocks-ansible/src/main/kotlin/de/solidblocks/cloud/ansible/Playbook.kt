@@ -1,0 +1,82 @@
+package de.solidblocks.cloud.ansible
+
+class Playbook(
+    val plays: List<Play>,
+) {
+    fun render(): String =
+        buildString {
+            appendLine("---")
+            plays.forEach { append(it.render()) }
+        }
+}
+
+class Play(
+    val hosts: String,
+    val become: Boolean,
+    val vars: Map<String, String>,
+    val roles: List<PlaybookRole>,
+) {
+    fun render(): String =
+        buildString {
+            appendLine("- hosts: $hosts")
+            if (become) appendLine("  become: true")
+            if (vars.isNotEmpty()) {
+                appendLine("  vars:")
+                vars.forEach { (key, value) -> appendLine("    $key: $value") }
+            }
+            if (roles.isNotEmpty()) {
+                appendLine("  roles:")
+                roles.forEach { append(it.render()) }
+            }
+        }
+}
+
+class PlaybookRole(
+    val name: String,
+    val vars: Map<String, String>,
+) {
+    fun render(): String =
+        buildString {
+            appendLine("    - role: $name")
+            vars.forEach { (key, value) -> appendLine("      $key: $value") }
+        }
+}
+
+@AnsibleDsl
+class PlayBuilder(
+    private val hosts: String,
+) {
+    var become: Boolean = false
+
+    private val playVars = linkedMapOf<String, String>()
+    private val roles = mutableListOf<PlaybookRole>()
+
+    fun vars(block: VarsScope.() -> Unit) {
+        playVars.putAll(VarsScope().apply(block).vars)
+    }
+
+    fun role(
+        name: String,
+        block: VarsScope.() -> Unit = {},
+    ) {
+        roles += PlaybookRole(name, VarsScope().apply(block).vars)
+    }
+
+    fun build(): Play = Play(hosts, become, playVars, roles)
+}
+
+@AnsibleDsl
+class PlaybookBuilder {
+    private val plays = mutableListOf<Play>()
+
+    fun play(
+        hosts: String,
+        block: PlayBuilder.() -> Unit,
+    ) {
+        plays += PlayBuilder(hosts).apply(block).build()
+    }
+
+    fun build(): Playbook = Playbook(plays)
+}
+
+fun playbook(block: PlaybookBuilder.() -> Unit): Playbook = PlaybookBuilder().apply(block).build()

@@ -1,0 +1,53 @@
+package de.solidblocks.cloud.backend.error
+
+import com.fasterxml.jackson.databind.exc.MismatchedInputException
+import de.solidblocks.cloud.backend.keycloak.TenantAlreadyExistsException
+import de.solidblocks.cloud.backend.keycloak.UserAlreadyExistsException
+import de.solidblocks.cloud.backend.model.ValidationErrorResponse
+import de.solidblocks.cloud.backend.model.toResponse
+import org.springframework.http.HttpStatus
+import org.springframework.http.converter.HttpMessageNotReadableException
+import org.springframework.web.bind.annotation.ExceptionHandler
+import org.springframework.web.bind.annotation.ResponseStatus
+import org.springframework.web.bind.annotation.RestControllerAdvice
+
+@RestControllerAdvice
+class ApiExceptionHandler {
+    @ExceptionHandler(ValidationErrorsException::class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    fun handleValidation(exception: ValidationErrorsException): ValidationErrorResponse =
+        ValidationErrorResponse(exception.errors.map { it.toResponse() })
+
+    // Fallback for the check-then-create race: availability is validated up front,
+    // but a concurrent registration can still win between the check and the create.
+    @ExceptionHandler(UserAlreadyExistsException::class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    fun handleUserExists(exception: UserAlreadyExistsException): ValidationErrorResponse =
+        ValidationErrorResponse(
+            listOf(ErrorMessage("USER_EXISTS", "email", "a user with this email already exists").toResponse()),
+        )
+
+    @ExceptionHandler(TenantAlreadyExistsException::class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    fun handleTenantExists(exception: TenantAlreadyExistsException): ValidationErrorResponse =
+        ValidationErrorResponse(
+            listOf(ErrorMessage("NAME_TAKEN", "name", "an organization with this name already exists").toResponse()),
+        )
+
+    // A required request field that is missing or null fails Jackson deserialization
+    // before any service runs; surface it as the same kind of field validation error.
+    @ExceptionHandler(HttpMessageNotReadableException::class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    fun handleUnreadableBody(exception: HttpMessageNotReadableException): ValidationErrorResponse {
+        val field = (exception.cause as? MismatchedInputException)?.path?.lastOrNull()?.fieldName
+        return ValidationErrorResponse(
+            listOf(
+                ErrorMessage(
+                    "MISSING_FIELD",
+                    field ?: "body",
+                    "${field ?: "request body"} is required",
+                ).toResponse(),
+            ),
+        )
+    }
+}

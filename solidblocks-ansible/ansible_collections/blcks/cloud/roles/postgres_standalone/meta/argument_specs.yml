@@ -1,0 +1,45 @@
+---
+argument_specs:
+  main:
+    short_description: Install a standalone PostgreSQL instance.
+    description:
+      - Adds the official PostgreSQL (PGDG) apt repository, installs the requested
+        PostgreSQL major version and creates a named cluster at a custom data
+        directory managed by its own systemd unit.
+      - The package's default C(main) cluster is never created or started, and
+        the role may be applied multiple times per host (with different versions
+        and instance names) to run several instances side by side.
+    options:
+      postgres_standalone_version:
+        type: int
+        default: 18
+        description: PostgreSQL major version to install from the PGDG apt repository.
+      postgres_standalone_instance:
+        type: str
+        required: true
+        description: >-
+          Name of the cluster/instance to create; the instance is managed as the
+          systemd unit postgresql@<version>-<instance>.service.
+      postgres_standalone_data_dir:
+        type: path
+        required: true
+        description: Data directory for the instance's cluster.
+      postgres_standalone_port:
+        type: int
+        default: 5432
+        description: TCP port the instance listens on.
+      postgres_standalone_listen_address:
+        type: str
+        default: "*"
+        description: >-
+          Value for postgresql.conf listen_addresses. Defaults to "*" so the
+          instance accepts connections on all interfaces.
+      postgres_standalone_superuser_name:
+        type: str
+        default: rds
+        description: Name of the superuser role created with the configured password.
+      postgres_standalone_superuser_password:
+        type: str
+        required: true
+        no_log: true
+        description: Password set for the superuser role.
