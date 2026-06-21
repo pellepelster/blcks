@@ -79,7 +79,7 @@ class DeploymentsRepositoryTest
         fun `create persists a deployment retrievable by id with its breadcrumbs`() {
             val fixture = fixture()
 
-            val created = repository.create(fixture.serviceId, 0, fixture.environmentId, adminPermissions())
+            val created = repository.create(fixture.serviceId, fixture.environmentId, adminPermissions())
 
             created.service.id shouldBe fixture.serviceId
             created.environment.id shouldBe fixture.environmentId
@@ -92,8 +92,8 @@ class DeploymentsRepositoryTest
         fun `creating a new deployment supersedes the previous active one`() {
             val fixture = fixture()
 
-            val first = repository.create(fixture.serviceId, 0, fixture.environmentId, adminPermissions())
-            val second = repository.create(fixture.serviceId, 1, fixture.environmentId, adminPermissions())
+            val first = repository.create(fixture.serviceId, fixture.environmentId, adminPermissions())
+            val second = repository.create(fixture.serviceId, fixture.environmentId, adminPermissions())
 
             repository.activeDeployments(fixture.environmentId, adminPermissions()).let {
                 it shouldHaveSize 1
@@ -107,7 +107,7 @@ class DeploymentsRepositoryTest
         @Test
         fun `the active deployment surfaces on the environment entity`() {
             val fixture = fixture()
-            val deployment = repository.create(fixture.serviceId, 0, fixture.environmentId, adminPermissions())
+            val deployment = repository.create(fixture.serviceId, fixture.environmentId, adminPermissions())
 
             val environment = environmentsRepository.get(fixture.environmentId, adminPermissions())!!
 
@@ -130,13 +130,13 @@ class DeploymentsRepositoryTest
                     permissions = adminPermissions(),
                 )
 
-            val deployment = repository.create(service.id, 0, environment.id, adminPermissions())
+            val deployment = repository.create(service.id, environment.id, adminPermissions())
 
             repository.get(deployment.resourceId, adminPermissions())?.id shouldBe deployment.id
             repository.list(service.id, adminPermissions()).map { it.id } shouldBe listOf(deployment.id)
             repository.list(environment.id, adminPermissions()).map { it.id } shouldBe listOf(deployment.id)
             repository.list(tenant.id, adminPermissions()).map { it.id } shouldBe listOf(deployment.id)
-            repository.hasActiveDeployment(environment.id, service.id, 0, adminPermissions()) shouldBe true
+            repository.hasActiveDeployment(environment.id, service.id, adminPermissions()) shouldBe true
         }
 
         @Test
@@ -154,8 +154,8 @@ class DeploymentsRepositoryTest
                     permissions = adminPermissions(),
                 )
 
-            val first = repository.create(service.id, 0, environment.id, adminPermissions())
-            val second = repository.create(service.id, 1, environment.id, adminPermissions())
+            val first = repository.create(service.id, environment.id, adminPermissions())
+            val second = repository.create(service.id, environment.id, adminPermissions())
 
             repository.activeDeployment(environment.id, service.id, adminPermissions())?.id shouldBe second.id
             repository.activeDeployments(service.id, adminPermissions()).map { it.id } shouldBe listOf(second.id)
@@ -181,8 +181,8 @@ class DeploymentsRepositoryTest
                     permissions = adminPermissions(),
                 )
 
-            val deploymentA = repository.create(serviceA.id, 0, environment.id, adminPermissions())
-            repository.create(serviceB.id, 0, environment.id, adminPermissions())
+            val deploymentA = repository.create(serviceA.id, environment.id, adminPermissions())
+            repository.create(serviceB.id, environment.id, adminPermissions())
 
             repository.list(adminPermissions()) shouldHaveSize 2
             repository
@@ -193,7 +193,7 @@ class DeploymentsRepositoryTest
         @Test
         fun `a deployment still resolves its service after the service is updated`() {
             val fixture = fixture()
-            val deployment = repository.create(fixture.serviceId, 0, fixture.environmentId, adminPermissions())
+            val deployment = repository.create(fixture.serviceId, fixture.environmentId, adminPermissions())
 
             // the service is updated in place, so it keeps its id
             servicesRepository.update(fixture.serviceId, randomName(), adminPermissions()).shouldNotBeNull()
@@ -204,7 +204,7 @@ class DeploymentsRepositoryTest
         @Test
         fun `entity status surfaces on the deployment and drives runningDeployments`() {
             val fixture = fixture()
-            val deployment = repository.create(fixture.serviceId, 0, fixture.environmentId, adminPermissions())
+            val deployment = repository.create(fixture.serviceId, fixture.environmentId, adminPermissions())
 
             repository.get(deployment.id, adminPermissions())?.status.shouldBeNull()
             repository.runningDeployments(fixture.serviceId, fixture.environmentId) shouldBe 0

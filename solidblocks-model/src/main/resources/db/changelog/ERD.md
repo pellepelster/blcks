@@ -91,7 +91,6 @@ erDiagram
         varchar resource_id UK
         uuid environment FK
         uuid service FK
-        int service_version
         uuid superseded_by FK
         timestamp created
         timestamp updated

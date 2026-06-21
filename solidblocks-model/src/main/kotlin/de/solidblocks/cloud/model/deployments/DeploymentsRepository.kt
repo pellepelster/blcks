@@ -48,7 +48,6 @@ class DeploymentsRepository(
     @Transactional
     fun create(
         service: ServiceId,
-        serviceVersion: Int,
         environment: EnvironmentId,
         permissions: ResourcePermissions,
     ): DeploymentEntity {
@@ -59,7 +58,6 @@ class DeploymentsRepository(
             .columns(
                 DEPLOYMENTS.ID,
                 DEPLOYMENTS.RESOURCE_ID,
-                DEPLOYMENTS.SERVICE_VERSION,
                 DEPLOYMENTS.SERVICE,
                 DEPLOYMENTS.ENVIRONMENT,
                 DEPLOYMENTS.CREATED,
@@ -67,7 +65,6 @@ class DeploymentsRepository(
             ).values(
                 id.uuid,
                 newResourceId(),
-                serviceVersion,
                 service.uuid,
                 environment.uuid,
                 modelNow(),
@@ -132,7 +129,6 @@ class DeploymentsRepository(
                     resourceId = DeploymentResourceId(it.get(DEPLOYMENTS.RESOURCE_ID)!!),
                     service = servicesRepository.get(ServiceId(it.get(DEPLOYMENTS.SERVICE)!!), permissions)!!,
                     created = it.get(DEPLOYMENTS.CREATED)!!.toInstant(ZoneOffset.UTC),
-                    serviceConfigurationVersion = it.get(DEPLOYMENTS.SERVICE_VERSION)!!,
                     supersededBy =
                         it.get(superseded.ID)?.let { _ ->
                             ResourceEntityReference(
@@ -140,7 +136,6 @@ class DeploymentsRepository(
                                 DeploymentResourceId(it.get(superseded.RESOURCE_ID)!!),
                             )
                         },
-                    version = it.get(DEPLOYMENTS.SERVICE_VERSION)!!,
                     environment =
                         EnvironmentEntityReference(
                             EnvironmentId(it.get(ENVIRONMENTS.ID)!!),
@@ -222,7 +217,6 @@ class DeploymentsRepository(
     fun listActive(
         environment: EnvironmentId?,
         service: ServiceId?,
-        serviceVersion: Int?,
         permissions: ResourcePermissions,
     ) = list(
         permissions,
@@ -232,33 +226,24 @@ class DeploymentsRepository(
                 if (service == null) DSL.noCondition() else DEPLOYMENTS.SERVICE.eq(service.uuid),
             ).and(
                 if (environment == null) DSL.noCondition() else DEPLOYMENTS.ENVIRONMENT.eq(environment.uuid),
-            ).and(
-                if (serviceVersion == null) DSL.noCondition() else DEPLOYMENTS.SERVICE_VERSION.eq(serviceVersion),
             ),
     )
 
     fun activeDeployment(
         environment: EnvironmentId,
         service: ServiceId,
-        serviceVersion: Int,
         permissions: ResourcePermissions,
-    ) = listActive(environment, service, serviceVersion, permissions).singleOrNull()
-
-    fun activeDeployment(
-        environment: EnvironmentId,
-        service: ServiceId,
-        permissions: ResourcePermissions,
-    ) = listActive(environment, service, null, permissions).singleOrNull()
+    ) = listActive(environment, service, permissions).singleOrNull()
 
     fun activeDeployments(
         environment: EnvironmentId,
         permissions: ResourcePermissions,
-    ) = listActive(environment, null, null, permissions)
+    ) = listActive(environment, null, permissions)
 
     fun activeDeployments(
         service: ServiceId,
         permissions: ResourcePermissions,
-    ) = listActive(null, service, null, permissions)
+    ) = listActive(null, service, permissions)
 
     fun activeDeployments(
         tenant: TenantId,
@@ -280,9 +265,8 @@ class DeploymentsRepository(
     fun hasActiveDeployment(
         environment: EnvironmentId,
         service: ServiceId,
-        serviceVersion: Int,
         permissions: ResourcePermissions,
-    ) = activeDeployment(environment, service, serviceVersion, permissions) != null
+    ) = activeDeployment(environment, service, permissions) != null
 
     fun isActive(
         deployment: DeploymentId,

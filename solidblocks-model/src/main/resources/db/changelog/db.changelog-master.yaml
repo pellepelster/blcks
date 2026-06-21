@@ -380,11 +380,6 @@ databaseChangeLog:
                     foreignKeyName: fk_deployments_service
                     references: services(id)
               - column:
-                  name: service_version
-                  type: int
-                  constraints:
-                    nullable: false
-              - column:
                   name: superseded_by
                   type: uuid
                   constraints:

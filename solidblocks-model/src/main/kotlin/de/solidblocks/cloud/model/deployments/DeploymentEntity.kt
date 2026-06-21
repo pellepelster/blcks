@@ -17,8 +17,6 @@ data class DeploymentEntity(
     val supersededBy: ResourceEntityReference<DeploymentId, DeploymentResourceId>?,
     val environment: EnvironmentEntityReference,
     val created: Instant,
-    val serviceConfigurationVersion: Int,
     val health: HealthEntity,
     val status: EntityStatus?,
-    val version: Int,
 ) : ResourceEntity<DeploymentId, DeploymentResourceId>
