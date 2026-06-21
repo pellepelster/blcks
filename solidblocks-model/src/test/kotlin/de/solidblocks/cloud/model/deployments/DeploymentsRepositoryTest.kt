@@ -5,6 +5,7 @@ import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_STATUS
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
+import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.entities.EnvironmentId
@@ -44,6 +45,7 @@ class DeploymentsRepositoryTest
     ) {
         @BeforeEach
         fun clean() {
+            dsl.deleteFrom(SERVERS).execute()
             dsl.deleteFrom(DEPLOYMENTS).execute()
             dsl.deleteFrom(ENTITY_STATUS).execute()
             dsl.deleteFrom(SERVICES).execute()

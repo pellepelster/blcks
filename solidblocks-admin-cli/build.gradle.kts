@@ -1,7 +1,7 @@
 plugins {
     application
     id("de.solidblocks.kotlin-conventions")
-    id("org.openapi.generator") version "7.11.0"
+    id("org.openapi.generator") version "7.14.0"
 }
 
 val openApiSpec = project(":solidblocks-backend").layout.buildDirectory.file("openapi/openapi.json")

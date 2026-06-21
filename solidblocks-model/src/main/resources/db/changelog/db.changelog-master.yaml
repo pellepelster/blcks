@@ -105,12 +105,12 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: name
-                  type: VARCHAR(255)
+                  type: varchar(256)
                   constraints:
                     nullable: false
               - column:
                   name: keycloak_sub
-                  type: VARCHAR(255)
+                  type: varchar(256)
                   constraints:
                     nullable: false
                     unique: true
@@ -236,22 +236,22 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
-                  name: deleted
-                  type: TIMESTAMP
-                  constraints:
-                    nullable: true
-              - column:
-                  name: cleaned
-                  type: TIMESTAMP
-                  constraints:
-                    nullable: true
-              - column:
                   name: created
                   type: TIMESTAMP
                   constraints:
                     nullable: false
               - column:
                   name: updated
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: true
+              - column:
+                  name: deleted
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: true
+              - column:
+                  name: cleaned
                   type: TIMESTAMP
                   constraints:
                     nullable: true
@@ -405,6 +405,16 @@ databaseChangeLog:
                     foreignKeyName: fk_deployments_superseded_by
                     references: deployments(id)
               - column:
+                  name: created
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: true
+              - column:
                   name: deleted
                   type: TIMESTAMP
                   constraints:
@@ -414,11 +424,6 @@ databaseChangeLog:
                   type: TIMESTAMP
                   constraints:
                     nullable: true
-              - column:
-                  name: created
-                  type: TIMESTAMP
-                  constraints:
-                    nullable: false
         - createIndex:
             columns:
               - column:
@@ -535,70 +540,6 @@ databaseChangeLog:
               ON services (resource_group, name)
               WHERE superseded_by IS NULL AND deleted IS NULL
 
-  - changeSet:
-      id: 2-create-server-types
-      author: blcks
-      changes:
-        - createTable:
-            tableName: server_types
-            columns:
-              - column:
-                  name: id
-                  type: uuid
-                  constraints:
-                    primaryKey: true
-                    nullable: false
-              - column:
-                  name: name
-                  type: varchar(256)
-                  constraints:
-                    nullable: false
-              - column:
-                  name: cpus
-                  type: int
-                  constraints:
-                    nullable: false
-              - column:
-                  name: memory
-                  type: bigint
-                  constraints:
-                    nullable: false
-              - column:
-                  name: disk_size
-                  type: bigint
-                  constraints:
-                    nullable: false
-              - column:
-                  name: disk_type
-                  type: varchar(256)
-                  constraints:
-                    nullable: false
-              - column:
-                  name: created
-                  type: TIMESTAMP
-                  constraints:
-                    nullable: false
-              - column:
-                  name: updated
-                  type: TIMESTAMP
-                  constraints:
-                    nullable: true
-              - column:
-                  name: deleted
-                  type: TIMESTAMP
-                  constraints:
-                    nullable: true
-        - createIndex:
-            columns:
-              - column:
-                  name: name
-            indexName: idx_server_types_name
-            tableName: server_types
-            unique: true
-  - changeSet:
-      id: 3-create-providers
-      author: blcks
-      changes:
         - createTable:
             tableName: providers
             columns:
@@ -639,4 +580,134 @@ databaseChangeLog:
                   name: name
             indexName: idx_providers_name
             tableName: providers
+            unique: true
+
+        - createTable:
+            tableName: server_types
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: name
+                  type: varchar(256)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: provider
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_server_types_provider
+                    references: providers(id)
+              - column:
+                  name: cpus
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: memory
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: disk_size
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: disk_type
+                  type: varchar(256)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: true
+              - column:
+                  name: deleted
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: true
+        - createIndex:
+            columns:
+              - column:
+                  name: provider
+              - column:
+                  name: name
+            indexName: idx_server_types_provider_name
+            tableName: server_types
+            unique: true
+
+        - createTable:
+            tableName: servers
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: varchar(12)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: server_type
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_servers_server_type
+                    references: server_types(id)
+              - column:
+                  name: tenant
+                  type: uuid
+                  constraints:
+                    nullable: true
+                    foreignKeyName: fk_servers_tenant
+                    references: tenants(id)
+              - column:
+                  name: environment
+                  type: uuid
+                  constraints:
+                    nullable: true
+                    foreignKeyName: fk_servers_environment
+                    references: environments(id)
+              - column:
+                  name: created
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: true
+              - column:
+                  name: deleted
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: true
+        - createIndex:
+            columns:
+              - column:
+                  name: server_type
+            indexName: idx_servers_server_type
+            tableName: servers
+        - createIndex:
+            columns:
+              - column:
+                  name: resource_id
+            indexName: idx_servers_resource_id
+            tableName: servers
             unique: true

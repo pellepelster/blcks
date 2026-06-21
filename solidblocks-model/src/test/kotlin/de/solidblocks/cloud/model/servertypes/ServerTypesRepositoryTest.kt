@@ -1,8 +1,11 @@
 package de.solidblocks.cloud.model.servertypes
 
 import de.solidblocks.cloud.model.ModelTestConfiguration
+import de.solidblocks.cloud.model.db.tables.references.PROVIDERS
+import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVER_TYPES
 import de.solidblocks.cloud.model.entities.ServerTypeName
+import de.solidblocks.cloud.model.providers.ProvidersRepository
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
@@ -22,21 +25,37 @@ class ServerTypesRepositoryTest
     @Autowired
     constructor(
         private val repository: ServerTypesRepository,
+        private val providersRepository: ProvidersRepository,
         private val dsl: DSLContext,
     ) {
         @BeforeEach
         fun clean() {
+            dsl.deleteFrom(SERVERS).execute()
             dsl.deleteFrom(SERVER_TYPES).execute()
+            dsl.deleteFrom(PROVIDERS).execute()
         }
+
+        private fun createProvider() = providersRepository.create(randomName(), "libvirt", adminPermissions())
 
         @Test
         fun `create persists a server type retrievable by id and by name`() {
             val name = randomName()
+            val provider = createProvider()
 
-            val created = repository.create(name, cpus = 4, memory = 8192, diskSize = 80, diskType = DiskType.SSD, adminPermissions())
+            val created =
+                repository.create(
+                    name,
+                    provider.id,
+                    cpus = 4,
+                    memory = 8192,
+                    diskSize = 80,
+                    diskType = DiskType.SSD,
+                    adminPermissions(),
+                )
 
             created.id.uuid.version() shouldBe 7
             created.name shouldBe ServerTypeName(name)
+            created.provider.id shouldBe provider.id
             created.cpus shouldBe 4
             created.memory shouldBe 8192
             created.diskSize shouldBe 80
@@ -48,15 +67,41 @@ class ServerTypesRepositoryTest
 
         @Test
         fun `create rejects an invalid name`() {
+            val provider = createProvider()
             shouldThrow<IllegalArgumentException> {
-                repository.create("in valid", cpus = 1, memory = 1024, diskSize = 10, diskType = DiskType.SSD, adminPermissions())
+                repository.create(
+                    "in valid",
+                    provider.id,
+                    cpus = 1,
+                    memory = 1024,
+                    diskSize = 10,
+                    diskType = DiskType.SSD,
+                    adminPermissions(),
+                )
             }
         }
 
         @Test
         fun `list returns all server types`() {
-            repository.create(randomName(), cpus = 2, memory = 4096, diskSize = 40, diskType = DiskType.SSD, adminPermissions())
-            repository.create(randomName(), cpus = 8, memory = 16384, diskSize = 160, diskType = DiskType.NVME, adminPermissions())
+            val provider = createProvider()
+            repository.create(
+                randomName(),
+                provider.id,
+                cpus = 2,
+                memory = 4096,
+                diskSize = 40,
+                diskType = DiskType.SSD,
+                adminPermissions(),
+            )
+            repository.create(
+                randomName(),
+                provider.id,
+                cpus = 8,
+                memory = 16384,
+                diskSize = 160,
+                diskType = DiskType.NVME,
+                adminPermissions(),
+            )
 
             repository.list(adminPermissions()) shouldHaveSize 2
         }
@@ -64,9 +109,10 @@ class ServerTypesRepositoryTest
         @Test
         fun `exists reflects whether a server type of that name is present`() {
             val name = randomName()
+            val provider = createProvider()
 
             repository.exists(ServerTypeName(name), adminPermissions()) shouldBe false
-            repository.create(name, cpus = 2, memory = 4096, diskSize = 40, diskType = DiskType.SSD, adminPermissions())
+            repository.create(name, provider.id, cpus = 2, memory = 4096, diskSize = 40, diskType = DiskType.SSD, adminPermissions())
             repository.exists(ServerTypeName(name), adminPermissions()) shouldBe true
         }
     }

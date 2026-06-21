@@ -25,12 +25,15 @@ trap 'kill $watcher 2>/dev/null' EXIT INT TERM
 """
 
 [tasks."dev:seed"]
-description = "Seed a local tenant/user (tenant1 / password1) via the CLI admin register endpoint; requires the backend to be running"
+description = "Seed a local tenant/user (tenant1 / password1), a libvirt provider and two server types via the CLI admin endpoints; requires the backend to be running"
 dir = "{{config_root}}"
 # The admin token matches the bootRun default (BLCKS_ADMIN_TOKEN in solidblocks-backend/build.gradle.kts).
 env = { BLCKS_TOKEN = "aaaa-bbbb-cccc" }
 run = """
 ./gradlew -q :solidblocks-admin-cli:run --args="tenant register --name tenant1 --email tenant1@blcks.local --password password1"
+./gradlew -q :solidblocks-admin-cli:run --args="provider create --name libvirt --type libvirt"
+./gradlew -q :solidblocks-admin-cli:run --args="server-type create --name cx11 --provider libvirt --cpus 1 --memory 2048 --disk-size 25 --disk-type ssd"
+./gradlew -q :solidblocks-admin-cli:run --args="server-type create --name cx21 --provider libvirt --cpus 2 --memory 4096 --disk-size 40 --disk-type ssd"
 """
 
 [tasks."dev:frontend:install"]

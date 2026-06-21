@@ -18,9 +18,9 @@ repositories {
 dependencies {
     implementation("io.github.oshai:kotlin-logging-jvm:7.0.3")
 
-    testImplementation("org.slf4j:slf4j-simple:2.0.13")
+    testImplementation("ch.qos.logback:logback-classic:1.5.18")
     testImplementation("io.kotest:kotest-assertions-core:5.9.1")
-	testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.0")
+	testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.12.2")
 }
 
 tasks.test {

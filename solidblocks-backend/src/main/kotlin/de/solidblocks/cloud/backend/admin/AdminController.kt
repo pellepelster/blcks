@@ -1,16 +1,21 @@
 package de.solidblocks.cloud.backend.admin
 
 import de.solidblocks.cloud.backend.admin.model.AdminCreateProviderRequest
+import de.solidblocks.cloud.backend.admin.model.AdminCreateServerTypeRequest
 import de.solidblocks.cloud.backend.admin.model.AdminProviderResponse
 import de.solidblocks.cloud.backend.admin.model.AdminRegisterRequest
 import de.solidblocks.cloud.backend.admin.model.AdminRegisterResponse
+import de.solidblocks.cloud.backend.admin.model.AdminServerTypeResponse
 import de.solidblocks.cloud.backend.admin.model.AdminWhoamiResponse
 import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.backend.register.RegistrationService
 import de.solidblocks.cloud.backend.security.SolidblocksAdminPrincipal
+import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.model.entities.ProviderName
+import de.solidblocks.cloud.model.entities.ServerTypeName
 import de.solidblocks.cloud.model.providers.ProviderEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
 import io.swagger.v3.oas.annotations.Operation
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
@@ -35,6 +40,7 @@ import org.springframework.web.server.ResponseStatusException
 class AdminController(
     private val registrationService: RegistrationService,
     private val providerService: ProviderService,
+    private val serverTypeService: ServerTypeService,
 ) {
     @Operation(operationId = "adminWhoami")
     @GetMapping(value = ["/whoami"], produces = [MediaType.APPLICATION_JSON_VALUE])
@@ -85,6 +91,56 @@ class AdminController(
     ): AdminProviderResponse =
         providerService.getByName(ProviderName(name), adminPermissions())?.toResponse()
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+    @Operation(operationId = "adminCreateServerType")
+    @PostMapping(
+        value = ["/server-types"],
+        consumes = [MediaType.APPLICATION_JSON_VALUE],
+        produces = [MediaType.APPLICATION_JSON_VALUE],
+    )
+    fun createServerType(
+        @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
+        @RequestBody request: AdminCreateServerTypeRequest,
+    ): AdminServerTypeResponse =
+        try {
+            serverTypeService
+                .create(
+                    name = request.name,
+                    provider = request.provider,
+                    cpus = request.cpus,
+                    memory = request.memory,
+                    diskSize = request.diskSize,
+                    diskType = request.diskType,
+                    permissions = adminPermissions(),
+                ).toResponse()
+        } catch (exception: IllegalArgumentException) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, exception.message)
+        }
+
+    @Operation(operationId = "adminListServerTypes")
+    @GetMapping(value = ["/server-types"], produces = [MediaType.APPLICATION_JSON_VALUE])
+    fun listServerTypes(
+        @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
+    ): List<AdminServerTypeResponse> = serverTypeService.list(adminPermissions()).map { it.toResponse() }
+
+    @Operation(operationId = "adminGetServerType")
+    @GetMapping(value = ["/server-types/{name}"], produces = [MediaType.APPLICATION_JSON_VALUE])
+    fun getServerType(
+        @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
+        @PathVariable name: String,
+    ): AdminServerTypeResponse =
+        serverTypeService.getByName(ServerTypeName(name), adminPermissions())?.toResponse()
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 }
 
 private fun ProviderEntity.toResponse() = AdminProviderResponse(name = name.name, type = type)
+
+private fun ServerTypeEntity.toResponse() =
+    AdminServerTypeResponse(
+        name = name.name,
+        provider = provider.name.name,
+        cpus = cpus,
+        memory = memory,
+        diskSize = diskSize,
+        diskType = diskType.literal,
+    )

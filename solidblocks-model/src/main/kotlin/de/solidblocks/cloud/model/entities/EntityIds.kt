@@ -26,6 +26,10 @@ class ServerTypeId(
     uuid: UUID,
 ) : EntityId(uuid)
 
+class ServerId(
+    uuid: UUID,
+) : EntityId(uuid)
+
 class ProviderId(
     uuid: UUID,
 ) : EntityId(uuid)

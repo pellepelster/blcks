@@ -52,7 +52,7 @@ dependencies {
     jooqGenerator(files("src/main/resources")) // changelog on the classpath for the bootstrap
     jooqGenerator("org.postgresql:postgresql:42.7.5")
     jooqGenerator("org.testcontainers:postgresql:1.20.6")
-    jooqGenerator("org.slf4j:slf4j-simple:1.7.36") // surface codegen/Testcontainers logs
+    jooqGenerator("ch.qos.logback:logback-classic:1.5.18") // surface codegen/Testcontainers logs
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")

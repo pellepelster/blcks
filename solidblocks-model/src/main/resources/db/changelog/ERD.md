@@ -14,6 +14,10 @@ erDiagram
     environments ||--o{ deployments : "environment"
     services ||--o{ deployments : "service"
     deployments ||--o{ deployments : "superseded_by"
+    providers ||--o{ server_types : "provider"
+    server_types ||--o{ servers : "server_type"
+    tenants ||--o{ servers : "tenant"
+    environments ||--o{ servers : "environment"
     configuration_values ||--o{ configuration_values : "parent"
 
     users {
@@ -61,10 +65,10 @@ erDiagram
         clob ssh_private_key
         clob ssh_private_key_salt
         clob ssh_public_key
-        timestamp deleted
-        timestamp cleaned
         timestamp created
         timestamp updated
+        timestamp deleted
+        timestamp cleaned
     }
 
     services {
@@ -92,9 +96,10 @@ erDiagram
         uuid service FK
         int service_version
         uuid superseded_by FK
+        timestamp created
+        timestamp updated
         timestamp deleted
         timestamp cleaned
-        timestamp created
     }
 
     entity_health {
@@ -111,13 +116,34 @@ erDiagram
         timestamp timestamp
     }
 
-    server_types {
+    providers {
         uuid id PK
         varchar name UK
+        varchar type
+        timestamp created
+        timestamp updated
+        timestamp deleted
+    }
+
+    server_types {
+        uuid id PK
+        varchar name
+        uuid provider FK
         int cpus
         bigint memory
         bigint disk_size
         varchar disk_type
+        timestamp created
+        timestamp updated
+        timestamp deleted
+    }
+
+    servers {
+        uuid id PK
+        varchar resource_id UK
+        uuid server_type FK
+        uuid tenant FK
+        uuid environment FK
         timestamp created
         timestamp updated
         timestamp deleted
@@ -134,3 +160,5 @@ erDiagram
   through the self-referential `superseded_by` FK; the current version is the row
   where `superseded_by IS NULL`. A Postgres-only partial unique index enforces
   `(resource_group, name)` uniqueness among current, non-deleted rows.
+- `server_types.name` is unique per `provider` (`idx_server_types_provider_name`), so the
+  same server type name may exist under different providers.

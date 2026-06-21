@@ -7,9 +7,12 @@ import com.github.ajalt.clikt.core.subcommands
 import com.github.ajalt.clikt.parameters.options.default
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.options.required
+import com.github.ajalt.clikt.parameters.types.int
+import com.github.ajalt.clikt.parameters.types.long
 import de.solidblocks.cloud.admin.cli.api.infrastructure.ClientException
 import de.solidblocks.cloud.admin.cli.api.infrastructure.ServerException
 import de.solidblocks.cloud.admin.cli.api.model.AdminCreateProviderRequest
+import de.solidblocks.cloud.admin.cli.api.model.AdminCreateServerTypeRequest
 import de.solidblocks.cloud.admin.cli.api.model.AdminRegisterRequest
 import kotlinx.coroutines.runBlocking
 import java.io.IOException
@@ -103,6 +106,63 @@ class ProviderGetCommand : CliktCommand(name = "get", help = "Show a provider by
     }
 }
 
+class ServerTypeCommand : CliktCommand(name = "server-type", help = "Server type administration commands") {
+    override fun run() = Unit
+}
+
+class ServerTypeCreateCommand : CliktCommand(name = "create", help = "Create a server type") {
+    private val api by requireObject<BlcksApiClient>()
+
+    private val name by option("--name", help = "Server type name").required()
+    private val provider by option("--provider", help = "Name of the provider this server type belongs to").required()
+    private val cpus by option("--cpus", help = "Number of virtual CPUs").int().required()
+    private val memory by option("--memory", help = "Memory in MB").long().required()
+    private val diskSize by option("--disk-size", help = "Disk size in GB").long().required()
+    private val diskType by option("--disk-type", help = "Disk type (ssd or nvme)").default("ssd")
+
+    override fun run() {
+        val response =
+            callApi {
+                api.admin.adminCreateServerType(
+                    AdminCreateServerTypeRequest(
+                        name = name,
+                        provider = provider,
+                        cpus = cpus,
+                        memory = memory,
+                        diskSize = diskSize,
+                        diskType = diskType,
+                    ),
+                )
+            }
+        echo(
+            "created server type '${response.name}' (provider ${response.provider}, " +
+                "${response.cpus} cpus, ${response.memory} MB, ${response.diskSize} GB ${response.diskType})",
+        )
+    }
+}
+
+class ServerTypeListCommand : CliktCommand(name = "list", help = "List all server types") {
+    private val api by requireObject<BlcksApiClient>()
+
+    override fun run() {
+        val response = callApi { api.admin.adminListServerTypes() }
+        response.forEach { echo("${it.name}  ${it.provider}  ${it.cpus}cpu  ${it.memory}MB  ${it.diskSize}GB ${it.diskType}") }
+    }
+}
+
+class ServerTypeGetCommand : CliktCommand(name = "get", help = "Show a server type by name") {
+    private val api by requireObject<BlcksApiClient>()
+
+    private val name by option("--name", help = "Server type name").required()
+
+    override fun run() {
+        val response = callApi { api.admin.adminGetServerType(name) }
+        echo(
+            "${response.name}  ${response.provider}  ${response.cpus}cpu  ${response.memory}MB  ${response.diskSize}GB ${response.diskType}",
+        )
+    }
+}
+
 /**
  * Runs a generated API call, translating transport and HTTP error responses into a
  * [CliktError] so the CLI exits with a clean message instead of a raw stack trace.
@@ -124,4 +184,5 @@ fun main(args: Array<String>) =
             AdminCommand().subcommands(AdminWhoamiCommand()),
             TenantCommand().subcommands(TenantRegisterCommand()),
             ProviderCommand().subcommands(ProviderCreateCommand(), ProviderListCommand(), ProviderGetCommand()),
+            ServerTypeCommand().subcommands(ServerTypeCreateCommand(), ServerTypeListCommand(), ServerTypeGetCommand()),
         ).main(args)
