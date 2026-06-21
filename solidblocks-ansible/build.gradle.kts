@@ -13,5 +13,5 @@ dependencies {
     testImplementation("org.wiremock:wiremock-standalone:3.9.2")
     testImplementation("org.postgresql:postgresql:42.7.4")
     testImplementation("de.solidblocks:infra-test:0.0.0")
+    testImplementation("de.solidblocks:ssh:0.0.0")
 }
-

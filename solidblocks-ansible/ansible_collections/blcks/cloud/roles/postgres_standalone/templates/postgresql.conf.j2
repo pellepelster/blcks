@@ -1,0 +1,20 @@
+# {{ ansible_managed }}
+# Minimal, fully role-managed configuration for the {{ postgres_standalone_instance_id }}
+# instance. Replaces Debian's generated postgresql.conf in place. Everything not
+# set below intentionally falls back to the server's built-in defaults (e.g.
+# shared_buffers, locale, logging via the Debian socket activation).
+
+data_directory = '{{ postgres_standalone_base_data_dir }}/{{ postgres_standalone_instance_id }}/{{ postgres_standalone_version }}'
+hba_file = '/etc/postgresql/{{ postgres_standalone_version }}/{{ postgres_standalone_instance_id }}/pg_hba.conf'
+ident_file = '/etc/postgresql/{{ postgres_standalone_version }}/{{ postgres_standalone_instance_id }}/pg_ident.conf'
+external_pid_file = '/var/run/postgresql/{{ postgres_standalone_version }}-{{ postgres_standalone_instance_id }}.pid'
+cluster_name = '{{ postgres_standalone_version }}/{{ postgres_standalone_instance_id }}'
+
+unix_socket_directories = '/var/run/postgresql'
+port = {{ postgres_standalone_port }}
+listen_addresses = '{{ postgres_standalone_listen_address }}'
+
+{% if postgres_standalone_pgbackrest_enabled | bool %}
+archive_mode = on
+archive_command = 'pgbackrest --stanza={{ postgres_standalone_instance_id }} archive-push %p'
+{% endif %}

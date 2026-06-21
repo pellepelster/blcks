@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[Unit]
+Description=pgBackRest {{ item.type }} backup of the {{ postgres_standalone_instance_id }} PostgreSQL instance
+After=postgresql@{{ postgres_standalone_version }}-{{ postgres_standalone_instance_id }}.service
+Requires=postgresql@{{ postgres_standalone_version }}-{{ postgres_standalone_instance_id }}.service
+
+[Service]
+Type=oneshot
+User=postgres
+Group=postgres
+ExecStart=/usr/bin/pgbackrest --stanza={{ postgres_standalone_instance_id }} --type={{ item.type }} backup

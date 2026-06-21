@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.ansible.extension
 
 import de.solidblocks.cloud.ansible.expandHome
+import de.solidblocks.ssh.SSHKeyUtils
 import java.io.File
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -9,6 +10,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.util.concurrent.TimeUnit
+import kotlin.io.path.writeText
 
 /**
  * Creates, reboots and destroys SSH-reachable libvirt VMs using only `virsh`
@@ -23,7 +25,8 @@ class LibVirtWrapper(
         val name: String,
         val ip: String,
         val user: String,
-        val privateKey: String,
+        val privateKey1: String,
+        val privateKey2: Path,
     )
 
     fun create(
@@ -31,29 +34,40 @@ class LibVirtWrapper(
         cpu: Int = 1,
         memory: Int = 1,
         disk: Int = 4,
-        sshKey: SSHKey = defaultSshKey(),
         image: String = DEFAULT_IMAGE,
         user: String = DEFAULT_USER,
         network: String = "default",
         sshTimeoutSeconds: Long = DEFAULT_SSH_TIMEOUT_SECONDS,
     ): LibVirtVm {
-        if (domainExists(name)) error("a domain named '$name' already exists")
+        if (domainExists(name)) {
+            error("a domain named '$name' already exists")
+        }
+        val sshKey = SSHKeyUtils.RSA.generate()
 
         imagesDir.mkdirs()
         val base = ensureBaseImage(image)
         val overlay = File(imagesDir, "$name.qcow2")
         val seed = File(imagesDir, "$name-seed.iso")
-        val domainXml = Files.createTempFile("blcks-domain-", ".xml").toFile()
+        val domainXml = Files.createTempFile("blcks-test-", ".xml").toFile()
         try {
             createOverlay(base, overlay, disk)
-            buildSeedIso(name, user, resolveSshKey(sshKey), seed)
+            buildSeedIso(name, user, SSHKeyUtils.publicKeyToOpenSSH(sshKey.public), seed)
             domainXml.writeText(renderDomainXml(name, memory * 1024, cpu, overlay, seed, network))
             virsh("define", domainXml.absolutePath)
             virsh("start", name)
 
+            val opensshKey = SSHKeyUtils.privateKeyToOpenSsh(sshKey.private)
+            // `SSHKeyUtils.privateKeyToOpenSsh` round-trips through BouncyCastle but
+            // produces a file OpenSSH itself can't parse ("error in libcrypto"), so
+            // ansible/ssh need a standard PKCS#8 PEM written to disk instead.
+            val opensshKeyFile =
+                Files.createTempFile("ssh", "key").apply {
+                    writeText(privateKeyToPkcs8Pem(sshKey.private))
+                }
+
             val ip = waitForIp(name, sshTimeoutSeconds)
-            waitForSsh(ip, sshTimeoutSeconds)
-            return LibVirtVm(name, ip, user, sshKey.privateKey.toString())
+            waitForSsh(ip, user, opensshKeyFile, sshTimeoutSeconds)
+            return LibVirtVm(name, ip, user, opensshKey, opensshKeyFile)
         } catch (throwable: Throwable) {
             // Roll back so a failed run leaves nothing half-created behind.
             safeCleanup(name, overlay, seed)
@@ -70,7 +84,7 @@ class LibVirtWrapper(
         // to actually go down before a reachable ssh counts as "back up".
         Thread.sleep(REBOOT_SETTLE_SECONDS * 1000)
         val ip = waitForIp(vm.name, DEFAULT_SSH_TIMEOUT_SECONDS)
-        waitForSsh(ip, DEFAULT_SSH_TIMEOUT_SECONDS)
+        waitForSsh(ip, vm.user, vm.privateKey2, DEFAULT_SSH_TIMEOUT_SECONDS)
         return vm.copy(ip = ip)
     }
 
@@ -112,7 +126,18 @@ class LibVirtWrapper(
         diskGib: Int,
     ) {
         exec(
-            listOf("qemu-img", "create", "-f", "qcow2", "-F", "qcow2", "-b", base.absolutePath, overlay.absolutePath, "${diskGib}G"),
+            listOf(
+                "qemu-img",
+                "create",
+                "-f",
+                "qcow2",
+                "-F",
+                "qcow2",
+                "-b",
+                base.absolutePath,
+                overlay.absolutePath,
+                "${diskGib}G",
+            ),
             timeout = 120,
         )
     }
@@ -150,10 +175,12 @@ class LibVirtWrapper(
         }
     }
 
-    private fun resolveSshKey(sshKey: SSHKey): String {
-        val publicKey = sshKey.publicKey.toFile()
-        if (!publicKey.isFile) error("ssh public key '${publicKey.path}' does not exist")
-        return publicKey.readText().trim()
+    private fun privateKeyToPkcs8Pem(key: java.security.PrivateKey): String {
+        val base64 =
+            java.util.Base64
+                .getMimeEncoder(64, byteArrayOf('\n'.code.toByte()))
+                .encodeToString(key.encoded)
+        return "-----BEGIN PRIVATE KEY-----\n$base64\n-----END PRIVATE KEY-----\n"
     }
 
     private fun waitForIp(
@@ -174,8 +201,14 @@ class LibVirtWrapper(
         return IPV4_WITH_PREFIX.find(result.stdout)?.groupValues?.get(1)
     }
 
+    // Waits until the VM not only has port 22 open but also accepts key-based
+    // logins as [user]. cloud-init creates the user and installs the authorized
+    // key after boot, so a reachable port alone doesn't mean ssh will
+    // authenticate yet; clients connecting too early get "Permission denied".
     private fun waitForSsh(
         ip: String,
+        user: String,
+        keyFile: Path,
         timeoutSeconds: Long,
         port: Int = 22,
     ) {
@@ -183,13 +216,42 @@ class LibVirtWrapper(
         while (System.nanoTime() < deadline) {
             try {
                 Socket().use { it.connect(InetSocketAddress(ip, port), 5000) }
-                return
+                if (canAuthenticate(ip, user, keyFile, port)) return
             } catch (_: java.io.IOException) {
-                Thread.sleep(2000)
+                // not reachable yet
             }
+            Thread.sleep(2000)
         }
         error("timed out waiting for ssh on $ip:$port")
     }
+
+    private fun canAuthenticate(
+        ip: String,
+        user: String,
+        keyFile: Path,
+        port: Int,
+    ): Boolean =
+        exec(
+            listOf(
+                "ssh",
+                "-i",
+                keyFile.toAbsolutePath().toString(),
+                "-p",
+                "$port",
+                "-o",
+                "BatchMode=yes",
+                "-o",
+                "StrictHostKeyChecking=no",
+                "-o",
+                "UserKnownHostsFile=/dev/null",
+                "-o",
+                "ConnectTimeout=5",
+                "$user@$ip",
+                "true",
+            ),
+            timeout = 15,
+            check = false,
+        ).exitCode == 0
 
     private fun safeCleanup(
         name: String,
@@ -342,14 +404,5 @@ class LibVirtWrapper(
             val privateKey: Path,
             val publicKey: Path,
         )
-
-        /** The default ed25519 key pair (`~/.ssh/id_ed25519[.pub]`, or `BLCKS_TEST_SSH_KEY` pointing at the public key). */
-        private fun defaultSshKey(): SSHKey {
-            val publicKey = expandHome(System.getenv("BLCKS_TEST_SSH_KEY")?.takeIf { it.isNotBlank() } ?: "~/.ssh/id_ed25519.pub")
-            return SSHKey(
-                privateKey = Path.of(publicKey.removeSuffix(".pub")),
-                publicKey = Path.of(publicKey),
-            )
-        }
     }
 }

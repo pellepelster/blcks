@@ -1,0 +1,8 @@
+# {{ ansible_managed }}
+# Host-wide pgBackRest defaults. Per-stanza repository and pg options live in
+# /etc/pgbackrest/conf.d/<instance_id>.conf so each instance is self-contained.
+[global]
+log-level-console=info
+log-level-file=detail
+log-path=/var/log/pgbackrest
+start-fast=y

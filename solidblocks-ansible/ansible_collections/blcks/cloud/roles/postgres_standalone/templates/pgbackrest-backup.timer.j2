@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Scheduled pgBackRest {{ item.type }} backup of the {{ postgres_standalone_instance_id }} PostgreSQL instance
+
+[Timer]
+OnCalendar={{ item.on_calendar }}
+Persistent=true
+Unit=pgbackrest-{{ postgres_standalone_instance_id }}-{{ item.type }}.service
+
+[Install]
+WantedBy=timers.target

@@ -26,6 +26,21 @@ class LibVirtVmTestbed {
         }
     }
 
+    /**
+     * Destroys [vm] and provisions a fresh VM under the same name, simulating a
+     * replacement host: the new VM has its own disk and SSH key, so anything to
+     * be recovered has to come from an external source (e.g. an S3 backup).
+     */
+    fun recreate(vm: LibVirtWrapper.LibVirtVm): LibVirtWrapper.LibVirtVm {
+        logger.info { "recreating vm '${vm.name}' (${vm.ip})" }
+        libVirtWrapper.destroy(vm.name)
+        vms.remove(vm)
+        return libVirtWrapper.create(vm.name).also {
+            logger.info { "recreated vm '${it.name}' (${it.ip})" }
+            vms.add(it)
+        }
+    }
+
     fun destroyAll() {
         vms.forEach {
             logger.info { "destroying vm '${it.name}' (${it.ip})" }

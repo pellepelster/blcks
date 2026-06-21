@@ -22,7 +22,7 @@ class Play(
             if (become) appendLine("  become: true")
             if (vars.isNotEmpty()) {
                 appendLine("  vars:")
-                vars.forEach { (key, value) -> appendLine("    $key: $value") }
+                vars.forEach { (key, value) -> appendLine("    $key: ${yamlScalar(value)}") }
             }
             if (roles.isNotEmpty()) {
                 appendLine("  roles:")
@@ -38,9 +38,14 @@ class Role(
     fun render(): String =
         buildString {
             appendLine("    - role: $name")
-            vars.forEach { (key, value) -> appendLine("      $key: $value") }
+            vars.forEach { (key, value) -> appendLine("      $key: ${yamlScalar(value)}") }
         }
 }
+
+// Render a string as a double-quoted YAML scalar so values containing YAML-
+// significant characters (e.g. the leading '*' in pgBackRest OnCalendar
+// expressions, or ':') don't break the document.
+private fun yamlScalar(value: String): String = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
 @AnsibleDsl
 class PlayBuilder(

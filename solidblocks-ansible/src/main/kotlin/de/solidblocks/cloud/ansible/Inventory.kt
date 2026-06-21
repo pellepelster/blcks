@@ -1,5 +1,8 @@
 package de.solidblocks.cloud.ansible
 
+import java.nio.file.Path
+import kotlin.io.path.absolutePathString
+
 @DslMarker
 annotation class AnsibleDsl
 
@@ -49,6 +52,12 @@ class VarsScope {
 
     infix fun String.to(value: String) {
         vars[this] = value
+    }
+
+    // Without this overload a `Path` value silently resolves to the stdlib
+    // `kotlin.to`, producing a discarded Pair instead of an inventory var.
+    infix fun String.to(value: Path) {
+        vars[this] = value.absolutePathString()
     }
 }
 

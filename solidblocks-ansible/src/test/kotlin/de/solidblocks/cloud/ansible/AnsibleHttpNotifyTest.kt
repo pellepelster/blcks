@@ -27,12 +27,13 @@ class AnsibleHttpNotifyTest {
         wiremock.stubFor(post(urlMatching(".*")).willReturn(aResponse().withStatus(200)))
         wiremock.start()
     }
+
     val notifyUrl = "http://localhost:${wiremock.port()}/ansible/events"
 
     @Test
     fun `receives ansible events`(vm: LibVirtWrapper.LibVirtVm) {
         Ansible().applyRoles(
-            Ansible.Host(vm.ip, vm.user, vm.privateKey),
+            Ansible.Host(vm.ip, vm.user, vm.privateKey2),
             listOf(CommonRole()),
             httpNotifyUrl = notifyUrl,
         )

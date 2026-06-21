@@ -1,19 +1,48 @@
 package de.solidblocks.cloud.ansible.roles
 
+data class PgbackrestS3Config(
+    val bucket: String,
+    val key: String,
+    val keySecret: String,
+    val region: String = "us-east-1",
+    // AWS rejects the global s3.amazonaws.com endpoint for buckets outside
+    // us-east-1 with a 307 redirect, so default to the region's endpoint.
+    val endpoint: String = "s3.$region.amazonaws.com",
+    val uriStyle: String = "host",
+    val repoPath: String = "/pgbackrest",
+    val retentionFull: Int = 2,
+    val fullOnCalendar: String = "*-*-* 02:00:00",
+    val incrOnCalendar: String = "*-*-* *:30:00",
+)
+
 data class PostgresStandaloneRole(
     val id: String,
     val baseDataDir: String,
     val password: String,
     val port: Int = 5432,
     val version: Int = 18,
+    val pgbackrest: PgbackrestS3Config? = null,
 ) : TypedRole {
     override val name = "blcks.cloud.postgres_standalone"
     override val vars: Map<String, String> =
-        mapOf(
-            "postgres_standalone_version" to "$version",
-            "postgres_standalone_instance_id" to id,
-            "postgres_standalone_base_data_dir" to baseDataDir,
-            "postgres_standalone_port" to "$port",
-            "postgres_standalone_superuser_password" to password,
-        )
+        buildMap {
+            put("postgres_standalone_version", "$version")
+            put("postgres_standalone_instance_id", id)
+            put("postgres_standalone_base_data_dir", baseDataDir)
+            put("postgres_standalone_port", "$port")
+            put("postgres_standalone_superuser_password", password)
+            pgbackrest?.let {
+                put("postgres_standalone_pgbackrest_enabled", "true")
+                put("postgres_standalone_pgbackrest_s3_bucket", it.bucket)
+                put("postgres_standalone_pgbackrest_s3_key", it.key)
+                put("postgres_standalone_pgbackrest_s3_key_secret", it.keySecret)
+                put("postgres_standalone_pgbackrest_s3_region", it.region)
+                put("postgres_standalone_pgbackrest_s3_endpoint", it.endpoint)
+                put("postgres_standalone_pgbackrest_s3_uri_style", it.uriStyle)
+                put("postgres_standalone_pgbackrest_repo_path", it.repoPath)
+                put("postgres_standalone_pgbackrest_retention_full", "${it.retentionFull}")
+                put("postgres_standalone_pgbackrest_full_on_calendar", it.fullOnCalendar)
+                put("postgres_standalone_pgbackrest_incr_on_calendar", it.incrOnCalendar)
+            }
+        }
 }

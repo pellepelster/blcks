@@ -106,26 +106,25 @@
         name: "postgresql@{{ postgres_standalone_version }}-{{ postgres_standalone_instance_id }}.service"
         state: started
 
-    - name: Configure the instance to listen on {{ postgres_standalone_listen_address }}
-      community.postgresql.postgresql_set:
-        name: listen_addresses
-        value: "{{ postgres_standalone_listen_address }}"
-        login_unix_socket: /var/run/postgresql
-        port: "{{ postgres_standalone_port }}"
-      become_user: postgres
-      register: postgres_standalone_listen
+    # The whole configuration is owned by the role: a single minimal
+    # postgresql.conf and pg_hba.conf are rendered in place over Debian's
+    # generated files, instead of patching them or using live ALTER SYSTEM calls.
+    - name: Render the {{ postgres_standalone_instance_id }} postgresql.conf
+      ansible.builtin.template:
+        src: postgresql.conf.j2
+        dest: "/etc/postgresql/{{ postgres_standalone_version }}/{{ postgres_standalone_instance_id }}/postgresql.conf"
+        owner: postgres
+        group: postgres
+        mode: "0644"
+      register: postgres_standalone_config
 
-    - name: Allow remote password authentication in pg_hba.conf
-      community.postgresql.postgresql_pg_hba:
+    - name: Render the {{ postgres_standalone_instance_id }} pg_hba.conf
+      ansible.builtin.template:
+        src: pg_hba.conf.j2
         dest: "/etc/postgresql/{{ postgres_standalone_version }}/{{ postgres_standalone_instance_id }}/pg_hba.conf"
-        contype: host
-        databases: all
-        users: all
-        source: "{{ item }}"
-        method: scram-sha-256
-      loop:
-        - 0.0.0.0/0
-        - ::/0
+        owner: postgres
+        group: postgres
+        mode: "0640"
       register: postgres_standalone_pg_hba
 
     - name: Create the {{ postgres_standalone_superuser_name }} superuser
@@ -138,11 +137,22 @@
       become_user: postgres
       no_log: true
 
-    # listen_addresses needs a restart; a restart also picks up the pg_hba
-    # changes. No handlers: with allow_duplicates the role runs once per
-    # instance, and handler name-coalescing would restart the wrong one.
-    - name: Restart the {{ postgres_standalone_instance_id }} instance to apply listen/pg_hba changes
+    # A restart is needed to pick up postgresql.conf changes (listen_addresses
+    # and archiving are restart-only) and also applies any pg_hba changes. No
+    # handlers: with allow_duplicates the role runs once per instance, and
+    # handler name-coalescing would restart the wrong one.
+    #
+    # When pgBackRest is enabled the rendered config turns archiving on, so the
+    # restart is deferred into pgbackrest.yml until the pgbackrest binary and
+    # stanza config exist — otherwise archive_command would fail until then.
+    - name: Restart the {{ postgres_standalone_instance_id }} instance to apply config/pg_hba changes
       ansible.builtin.systemd:
         name: "postgresql@{{ postgres_standalone_version }}-{{ postgres_standalone_instance_id }}.service"
         state: restarted
-      when: postgres_standalone_listen is changed or postgres_standalone_pg_hba is changed
+      when: >-
+        (postgres_standalone_config is changed or postgres_standalone_pg_hba is changed)
+        and not (postgres_standalone_pgbackrest_enabled | bool)
+
+    - name: Set up pgBackRest backups for {{ postgres_standalone_instance_id }}
+      ansible.builtin.include_tasks: pgbackrest.yml
+      when: postgres_standalone_pgbackrest_enabled | bool

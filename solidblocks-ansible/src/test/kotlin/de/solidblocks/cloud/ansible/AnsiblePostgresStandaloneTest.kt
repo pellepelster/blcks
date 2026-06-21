@@ -30,6 +30,8 @@ class AnsiblePostgresStandaloneTest {
         wiremock.start()
     }
 
+    val notifyUrl = "http://localhost:${wiremock.port()}/ansible/events"
+
     @Test
     fun `installs two postgres instances of different versions side by side`(vm: LibVirtWrapper.LibVirtVm) {
         val roles =
@@ -49,9 +51,9 @@ class AnsiblePostgresStandaloneTest {
             )
 
         Ansible().applyRoles(
-            Ansible.Host(vm.ip, vm.user, vm.privateKey),
+            Ansible.Host(vm.ip, vm.user, vm.privateKey2),
             roles,
-            httpNotifyUrl = "http://localhost:${wiremock.port()}/ansible/events",
+            notifyUrl,
         )
 
         vm.ip isListeningOn 5432
@@ -66,19 +68,17 @@ class AnsiblePostgresStandaloneTest {
 
     @Test
     fun `rotates superuser password`(vm: LibVirtWrapper.LibVirtVm) {
-        val notifyUrl = "http://localhost:${wiremock.port()}/ansible/events"
-
         val role = PostgresStandaloneRole(generateTestId(), "/data", "first-secret")
 
         Ansible().applyRoles(
-            Ansible.Host(vm.ip, vm.user, vm.privateKey),
+            Ansible.Host(vm.ip, vm.user, vm.privateKey2),
             listOf(role),
-            httpNotifyUrl = notifyUrl,
+            notifyUrl,
         )
         vm.ip should acceptSuperuserLogin(5432, "first-secret")
 
         Ansible().applyRoles(
-            Ansible.Host(vm.ip, vm.user, vm.privateKey),
+            Ansible.Host(vm.ip, vm.user, vm.privateKey2),
             listOf(role.copy(password = "second-secret")),
             httpNotifyUrl = notifyUrl,
         )
@@ -92,12 +92,10 @@ class AnsiblePostgresStandaloneTest {
         vm: LibVirtWrapper.LibVirtVm,
         testBed: LibVirtVmTestbed,
     ) {
-        val notifyUrl = "http://localhost:${wiremock.port()}/ansible/events"
-
         Ansible().applyRoles(
-            Ansible.Host(vm.ip, vm.user, vm.privateKey),
+            Ansible.Host(vm.ip, vm.user, vm.privateKey2),
             listOf(PostgresStandaloneRole(generateTestId(), "/data", "first-secret")),
-            httpNotifyUrl = notifyUrl,
+            notifyUrl,
         )
 
         vm.ip.postgresConnection(5432, "rds", "first-secret").apply {

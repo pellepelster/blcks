@@ -25,6 +25,36 @@ The role only supports Debian-family systems and fails fast on anything else. It
 uses the `community.postgresql` collection (a dependency of this collection) and
 installs `python3-psycopg2` on the target.
 
+## Backups (pgBackRest → S3)
+
+Set `postgres_standalone_pgbackrest_enabled: true` to back the instance up to an
+S3 bucket with [pgBackRest](https://pgbackrest.org/):
+
+- Installs `pgbackrest`, enables PostgreSQL WAL archiving (`archive_mode = on`,
+  `archive_command = pgbackrest … archive-push`) and restarts the instance once
+  to activate it.
+- Writes a host-wide `/etc/pgbackrest/pgbackrest.conf` plus a per-instance
+  `/etc/pgbackrest/conf.d/<instance_id>.conf`. The S3 repository options are
+  scoped to the instance's stanza section, so several instances on one host each
+  get their own repository (and credentials) without clashing — they may share a
+  single bucket because the stanza name (`<instance_id>`) is nested under
+  `repo_path`. The stanza file is `root:postgres 0640` as it holds the S3 secret.
+- Runs `stanza-create` to initialise the repository.
+- Restores automatically on a replacement host: if the instance's local cluster
+  does not yet exist but the repository already holds a backup for its stanza,
+  the role stops the freshly created cluster, runs a `--delta restore` and starts
+  it so it recovers the prior data. An already-existing local cluster is never
+  touched, so re-runs against a live instance stay idempotent.
+- Installs two systemd timers per instance — `pgbackrest-<instance_id>-full.timer`
+  (daily full) and `pgbackrest-<instance_id>-incr.timer` (hourly incremental).
+  The incremental schedule defaults to `:30` past each hour so it never collides
+  with the daily full's repository lock.
+
+When enabled, `postgres_standalone_pgbackrest_s3_bucket`,
+`postgres_standalone_pgbackrest_s3_key` and
+`postgres_standalone_pgbackrest_s3_key_secret` are required. For S3-compatible
+stores (MinIO, localstack) override `…_s3_endpoint` and set `…_s3_uri_style: path`.
+
 ## Role variables
 
 | Variable | Default | Description |
@@ -36,6 +66,17 @@ installs `python3-psycopg2` on the target.
 | `postgres_standalone_version` | `18` | PostgreSQL major version to install. |
 | `postgres_standalone_port` | `5432` | TCP port the instance listens on. |
 | `postgres_standalone_listen_address` | `*` | `listen_addresses` value; `*` binds all interfaces. |
+| `postgres_standalone_pgbackrest_enabled` | `false` | Set up pgBackRest backups to S3 (see above). |
+| `postgres_standalone_pgbackrest_s3_bucket` | _(required if enabled)_ | Target S3 bucket. |
+| `postgres_standalone_pgbackrest_s3_key` | _(required if enabled)_ | S3 access key id. |
+| `postgres_standalone_pgbackrest_s3_key_secret` | _(required if enabled)_ | S3 secret access key. |
+| `postgres_standalone_pgbackrest_s3_region` | `us-east-1` | S3 region. |
+| `postgres_standalone_pgbackrest_s3_endpoint` | `s3.<region>.amazonaws.com` | S3 endpoint host. |
+| `postgres_standalone_pgbackrest_s3_uri_style` | `host` | S3 addressing; `path` for most S3-compatible stores. |
+| `postgres_standalone_pgbackrest_repo_path` | `/pgbackrest` | Path prefix inside the bucket. |
+| `postgres_standalone_pgbackrest_retention_full` | `2` | Number of full backups to retain. |
+| `postgres_standalone_pgbackrest_full_on_calendar` | `*-*-* 02:00:00` | OnCalendar for the daily full backup. |
+| `postgres_standalone_pgbackrest_incr_on_calendar` | `*-*-* *:30:00` | OnCalendar for the hourly incremental backup. |
 
 ## Example playbook
 
@@ -58,4 +99,21 @@ Two instances of different major versions on one host:
         postgres_standalone_base_data_dir: /data/postgres
         postgres_standalone_port: 5433
         postgres_standalone_superuser_password: "{{ vault_beta_password }}"
+```
+
+A single instance with daily/hourly pgBackRest backups to S3:
+
+```yaml
+- hosts: all
+  roles:
+    - role: blcks.cloud.postgres_standalone
+      vars:
+        postgres_standalone_instance_id: alpha
+        postgres_standalone_base_data_dir: /data/postgres
+        postgres_standalone_superuser_password: "{{ vault_alpha_password }}"
+        postgres_standalone_pgbackrest_enabled: true
+        postgres_standalone_pgbackrest_s3_bucket: blcks-alpha-backups
+        postgres_standalone_pgbackrest_s3_region: eu-central-1
+        postgres_standalone_pgbackrest_s3_key: "{{ vault_s3_key }}"
+        postgres_standalone_pgbackrest_s3_key_secret: "{{ vault_s3_key_secret }}"
 ```

@@ -13,7 +13,7 @@ class Ansible(
     data class Host(
         val host: String,
         val user: String,
-        val sshPrivateKey: String,
+        val openSshPrivateKey: Path,
     )
 
     fun applyRoles(
@@ -30,7 +30,7 @@ class Ansible(
                     group("vms") {
                         host(vm.host) {
                             "ansible_user" to vm.user
-                            "ansible_ssh_private_key_file" to vm.sshPrivateKey
+                            "ansible_ssh_private_key_file" to vm.openSshPrivateKey.absolutePathString()
                         }
                         vars {
                             "ansible_python_interpreter" to "/usr/bin/python3"
