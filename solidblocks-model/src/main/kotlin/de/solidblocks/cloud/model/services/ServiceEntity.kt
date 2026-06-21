@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.model.services
 
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
+import de.solidblocks.cloud.model.entities.Entity
 import de.solidblocks.cloud.model.entities.NamedResourceEntity
 import de.solidblocks.cloud.model.entities.ResourceGroupId
 import de.solidblocks.cloud.model.entities.ServiceId
@@ -18,9 +19,8 @@ data class ServiceEntity(
     override val resourceId: ServiceResourceId,
     val health: HealthEntity,
     val type: String,
-    val version: Int,
     val resourceGroup: ResourceGroupEntity,
-    val links: List<ServiceEntityReference> = emptyList(),
+    val links: List<ServiceLinkEntity> = emptyList(),
 ) : NamedResourceEntity<ServiceId, ServiceResourceId, ServiceName>
 
 fun org.jooq.Record.toServiceEntity(
@@ -33,7 +33,6 @@ fun org.jooq.Record.toServiceEntity(
     name = ServiceName(this.get(SERVICES.NAME)!!),
     health = entityHealthRepository.latestWithDefault(this.get(SERVICES.ID)!!),
     type = this.get(SERVICES.TYPE)!!,
-    version = this.get(SERVICES.VERSION)!!,
     resourceGroup =
         resourceGroupsRepository.get(
             ResourceGroupId(this.get(SERVICES.RESOURCE_GROUP)!!),
@@ -55,21 +54,16 @@ data class ServiceLink(
     val variables: List<ServiceLinkVariable> = emptyList(),
 )
 
-/**
- * Lightweight handle to a service, built straight from a `services` row. Used for the list of
- * services a service links to, so linked services are not deep-loaded (no health, resource group or
- * transitive links). [variables] are the producer variables this link imports.
- */
-data class ServiceEntityReference(
-    val id: ServiceId,
+data class ServiceLinkEntity(
+    override val id: ServiceId,
     val name: ServiceName,
     val resourceId: ServiceResourceId,
     val type: String,
     val variables: List<ServiceLinkVariable> = emptyList(),
-)
+) : Entity<ServiceId>
 
-fun org.jooq.Record.toServiceEntityReference() =
-    ServiceEntityReference(
+fun org.jooq.Record.toServiceLink() =
+    ServiceLinkEntity(
         id = ServiceId(this.get(SERVICES.ID)!!),
         name = ServiceName(this.get(SERVICES.NAME)!!),
         resourceId = ServiceResourceId(this.get(SERVICES.RESOURCE_ID)!!),

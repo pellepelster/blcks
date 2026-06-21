@@ -76,8 +76,7 @@ class ServicesService(
         val manager = requireManager(existing.type)
         throwOnValidationErrors(manager.validateOnUpdate(existing, name, configuration))
 
-        // Validate links against the current id before creating a new version, so an invalid link
-        // does not leave behind an orphaned version row.
+        // Validate links before applying any change, so an invalid link leaves the service untouched.
         val distinctLinks = links?.distinctBy { it.target }
         if (distinctLinks != null) {
             validateLinks(id, existing.type, distinctLinks, permissions)
@@ -87,7 +86,6 @@ class ServicesService(
         if (distinctLinks == null) {
             return updated
         }
-        // update created a new version row, so links are applied to the new id.
         servicesRepository.setLinks(updated.id, distinctLinks)
         return servicesRepository.get(updated.id, permissions)
     }

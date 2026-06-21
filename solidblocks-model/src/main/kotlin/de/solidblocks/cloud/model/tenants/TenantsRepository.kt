@@ -11,7 +11,7 @@ import de.solidblocks.cloud.model.entities.EntityName
 import de.solidblocks.cloud.model.entities.EnvironmentId
 import de.solidblocks.cloud.model.entities.EnvironmentName
 import de.solidblocks.cloud.model.entities.EnvironmentResourceId
-import de.solidblocks.cloud.model.entities.NamedResourceEntityBreadcrumb
+import de.solidblocks.cloud.model.entities.NamedResourceEntityReference
 import de.solidblocks.cloud.model.entities.ResourceGroupId
 import de.solidblocks.cloud.model.entities.ResourceGroupName
 import de.solidblocks.cloud.model.entities.ResourceGroupResourceId
@@ -22,9 +22,9 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.status.EntityHealthRepository
 import org.jooq.Condition
 import org.jooq.DSLContext
-import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
+import java.util.UUID
 
 @Repository
 class TenantsRepository(
@@ -61,46 +61,49 @@ class TenantsRepository(
     ) = dsl
         .selectFrom(TENANTS)
         .where(
-            if (showDeleted) {
-                DSL.noCondition()
-            } else {
-                TENANTS.DELETED.isNull
-            }.and(filter).and(createPermissionConditions(permissions.permissions, tenants = TENANTS)),
+            notDeleted(TENANTS.DELETED, showDeleted)
+                .and(filter)
+                .and(createPermissionConditions(permissions.permissions, tenants = TENANTS)),
         ).orderBy(TENANTS.NAME.asc())
         .apply { limit?.let { this.limit(it) } }
         .fetch()
         .map {
+            val tenant = it.get(TENANTS.ID)!!
             TenantEntity(
-                id = TenantId(it.get(TENANTS.ID)!!),
+                id = TenantId(tenant),
                 name = TenantName(it.get(TENANTS.NAME)!!),
                 resourceId = TenantResourceId(it.get(TENANTS.RESOURCE_ID)!!),
-                resourceGroups =
-                    dsl
-                        .selectFrom(RESOURCE_GROUPS)
-                        .where(RESOURCE_GROUPS.TENANT.eq(it.get(TENANTS.ID)))
-                        .fetch()
-                        .map { resourceGroup ->
-                            NamedResourceEntityBreadcrumb(
-                                ResourceGroupId(resourceGroup.id!!),
-                                ResourceGroupResourceId(resourceGroup.resourceId!!),
-                                ResourceGroupName(resourceGroup.name!!),
-                            )
-                        },
-                health = entityHealthRepository.latestWithDefault(it.get(TENANTS.ID)!!),
-                environments =
-                    dsl
-                        .selectFrom(ENVIRONMENTS)
-                        .where(ENVIRONMENTS.TENANT.eq(it.get(TENANTS.ID)))
-                        .fetch()
-                        .map { environment ->
-                            NamedResourceEntityBreadcrumb(
-                                EnvironmentId(environment.id!!),
-                                EnvironmentResourceId(environment.resourceId!!),
-                                EnvironmentName(environment.name!!),
-                            )
-                        },
+                resourceGroups = resourceGroupBreadcrumbs(tenant),
+                health = entityHealthRepository.latestWithDefault(tenant),
+                environments = environmentBreadcrumbs(tenant),
             )
         }
+
+    private fun resourceGroupBreadcrumbs(tenant: UUID) =
+        dsl
+            .selectFrom(RESOURCE_GROUPS)
+            .where(RESOURCE_GROUPS.TENANT.eq(tenant))
+            .fetch()
+            .map {
+                NamedResourceEntityReference(
+                    ResourceGroupId(it.id!!),
+                    ResourceGroupResourceId(it.resourceId!!),
+                    ResourceGroupName(it.name!!),
+                )
+            }
+
+    private fun environmentBreadcrumbs(tenant: UUID) =
+        dsl
+            .selectFrom(ENVIRONMENTS)
+            .where(ENVIRONMENTS.TENANT.eq(tenant))
+            .fetch()
+            .map {
+                NamedResourceEntityReference(
+                    EnvironmentId(it.id!!),
+                    EnvironmentResourceId(it.resourceId!!),
+                    EnvironmentName(it.name!!),
+                )
+            }
 
     override fun get(
         name: TenantName,

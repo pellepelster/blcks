@@ -8,7 +8,6 @@ erDiagram
     tenants ||--o{ resource_groups : "tenant"
     tenants ||--o{ environments : "tenant"
     resource_groups ||--o{ services : "resource_group"
-    services ||--o{ services : "superseded_by"
     services ||--o{ service_links : "service"
     services ||--o{ service_links : "linked_service"
     environments ||--o{ deployments : "environment"
@@ -76,8 +75,6 @@ erDiagram
         varchar resource_id UK
         varchar name
         varchar type
-        int version
-        uuid superseded_by FK
         uuid resource_group FK
         timestamp created
         timestamp updated
@@ -156,9 +153,7 @@ erDiagram
   key — they reference business entities polymorphically.
 - `configuration_values.entity` is likewise an undeclared polymorphic reference;
   only its self-referential `parent` FK is enforced.
-- `services` is versioned: each update inserts a new row and chains the previous one
-  through the self-referential `superseded_by` FK; the current version is the row
-  where `superseded_by IS NULL`. A Postgres-only partial unique index enforces
-  `(resource_group, name)` uniqueness among current, non-deleted rows.
+- `services` are updated in place. A Postgres-only partial unique index enforces
+  `(resource_group, name)` uniqueness among non-deleted rows.
 - `server_types.name` is unique per `provider` (`idx_server_types_provider_name`), so the
   same server type name may exist under different providers.

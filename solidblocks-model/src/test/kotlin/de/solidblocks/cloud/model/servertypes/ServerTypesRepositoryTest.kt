@@ -11,6 +11,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import org.jooq.DSLContext
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -114,5 +115,53 @@ class ServerTypesRepositoryTest
             repository.exists(ServerTypeName(name), adminPermissions()) shouldBe false
             repository.create(name, provider.id, cpus = 2, memory = 4096, diskSize = 40, diskType = DiskType.SSD, adminPermissions())
             repository.exists(ServerTypeName(name), adminPermissions()) shouldBe true
+        }
+
+        @Test
+        fun `the same name is allowed under different providers but a name-only lookup is then ambiguous`() {
+            val providerA = createProvider()
+            val providerB = createProvider()
+            val name = randomName()
+
+            val a =
+                repository.create(
+                    name,
+                    providerA.id,
+                    cpus = 1,
+                    memory = 1024,
+                    diskSize = 10,
+                    diskType = DiskType.SSD,
+                    adminPermissions(),
+                )
+            val b =
+                repository.create(
+                    name,
+                    providerB.id,
+                    cpus = 1,
+                    memory = 1024,
+                    diskSize = 10,
+                    diskType = DiskType.SSD,
+                    adminPermissions(),
+                )
+
+            // the name is unique per provider, not globally, so both rows persist
+            a.id shouldNotBe b.id
+            repository.list(adminPermissions()) shouldHaveSize 2
+
+            // a name-only lookup can no longer disambiguate the two providers' types
+            shouldThrow<IllegalStateException> {
+                repository.get(ServerTypeName(name), adminPermissions())
+            }
+        }
+
+        @Test
+        fun `a duplicate name under the same provider is rejected`() {
+            val provider = createProvider()
+            val name = randomName()
+            repository.create(name, provider.id, cpus = 1, memory = 1024, diskSize = 10, diskType = DiskType.SSD, adminPermissions())
+
+            shouldThrow<Exception> {
+                repository.create(name, provider.id, cpus = 2, memory = 2048, diskSize = 20, diskType = DiskType.SSD, adminPermissions())
+            }
         }
     }

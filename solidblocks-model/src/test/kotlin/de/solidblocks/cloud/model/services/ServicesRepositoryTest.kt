@@ -20,7 +20,6 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import org.jooq.DSLContext
 import org.junit.jupiter.api.BeforeEach
@@ -153,6 +152,23 @@ class ServicesRepositoryTest
         }
 
         @Test
+        fun `servicesLinkingTo returns the services that declare a link to the target`() {
+            val tenant = tenantsRepository.create(randomName(), adminPermissions())
+            val group = resourceGroupsRepository.create(tenant.id, randomName(), adminPermissions())
+            val target = repository.create(group.id, randomName(), "postgresql", adminPermissions())
+            val consumerA = repository.create(group.id, randomName(), "docker", adminPermissions())
+            val consumerB = repository.create(group.id, randomName(), "docker", adminPermissions())
+            val unrelated = repository.create(group.id, randomName(), "docker", adminPermissions())
+
+            repository.setLinks(consumerA.id, listOf(ServiceLink(target.id)))
+            repository.setLinks(consumerB.id, listOf(ServiceLink(target.id)))
+
+            repository.servicesLinkingTo(target.id, adminPermissions()).map { it.id }.toSet() shouldBe
+                setOf(consumerA.id, consumerB.id)
+            repository.servicesLinkingTo(unrelated.id, adminPermissions()) shouldHaveSize 0
+        }
+
+        @Test
         fun `setLinks persists per-link imported variables with their aliases`() {
             val tenant = tenantsRepository.create(randomName(), adminPermissions())
             val group = resourceGroupsRepository.create(tenant.id, randomName(), adminPermissions())
@@ -205,65 +221,33 @@ class ServicesRepositoryTest
         }
 
         @Test
-        fun `update creates a new version row and supersedes the previous one`() {
+        fun `update renames a service in place`() {
             val tenant = tenantsRepository.create(randomName(), adminPermissions())
             val group = resourceGroupsRepository.create(tenant.id, randomName(), adminPermissions())
-            val v1 = repository.create(group.id, randomName(), "docker", adminPermissions())
-            v1.version shouldBe 1
+            val service = repository.create(group.id, randomName(), "docker", adminPermissions())
 
-            val v2 = repository.update(v1.id, v1.name.name, adminPermissions())!!
-            v2.id shouldNotBe v1.id
-            v2.version shouldBe 2
+            val updated = repository.update(service.id, "renamed", adminPermissions())!!
 
-            dsl
-                .select(SERVICES.SUPERSEDED_BY)
-                .from(SERVICES)
-                .where(SERVICES.ID.eq(v1.id.uuid))
-                .fetchOne(SERVICES.SUPERSEDED_BY) shouldBe v2.id.uuid
-
-            repository.update(v2.id, v2.name.name, adminPermissions())!!.version shouldBe 3
+            updated.id shouldBe service.id
+            updated.name.name shouldBe "renamed"
+            repository.get(service.id, adminPermissions())?.name?.name shouldBe "renamed"
+            repository.list(group.id, adminPermissions()).map { it.id } shouldBe listOf(service.id)
         }
 
         @Test
-        fun `list and get return only the current version after update`() {
-            val tenant = tenantsRepository.create(randomName(), adminPermissions())
-            val group = resourceGroupsRepository.create(tenant.id, randomName(), adminPermissions())
-            val v1 = repository.create(group.id, randomName(), "docker", adminPermissions())
-
-            val v2 = repository.update(v1.id, v1.name.name, adminPermissions())!!
-
-            repository.get(v1.id, adminPermissions()).shouldBeNull()
-            repository.get(v2.id, adminPermissions()).shouldNotBeNull()
-            repository.list(group.id, adminPermissions()).map { it.id } shouldBe listOf(v2.id)
-        }
-
-        @Test
-        fun `update snapshots links and configuration onto the new version`() {
+        fun `update preserves links and configuration`() {
             val tenant = tenantsRepository.create(randomName(), adminPermissions())
             val group = resourceGroupsRepository.create(tenant.id, randomName(), adminPermissions())
             val target = repository.create(group.id, randomName(), "postgresql", adminPermissions())
             val configuration = mapOf("page1" to mapOf("name" to "db"))
-            val v1 = repository.create(group.id, randomName(), "docker", adminPermissions(), configuration)
-            repository.setLinks(v1.id, listOf(ServiceLink(target.id, listOf(ServiceLinkVariable("host", "DB_HOST")))))
+            val service = repository.create(group.id, randomName(), "docker", adminPermissions(), configuration)
+            repository.setLinks(service.id, listOf(ServiceLink(target.id, listOf(ServiceLinkVariable("host", "DB_HOST")))))
 
-            val v2 = repository.update(v1.id, v1.name.name, adminPermissions())!!
+            val updated = repository.update(service.id, service.name.name, adminPermissions())!!
 
-            v2.links.map { it.id } shouldBe listOf(target.id)
-            v2.links.single().variables shouldBe listOf(ServiceLinkVariable("host", "DB_HOST"))
-            repository.getConfiguration(v2.id, adminPermissions()) shouldBe configuration
-            repository.getIncludingSuperseded(v1.id, adminPermissions())!!.links.map { it.id } shouldBe listOf(target.id)
-        }
-
-        @Test
-        fun `getIncludingSuperseded resolves a version that get hides`() {
-            val tenant = tenantsRepository.create(randomName(), adminPermissions())
-            val group = resourceGroupsRepository.create(tenant.id, randomName(), adminPermissions())
-            val v1 = repository.create(group.id, randomName(), "docker", adminPermissions())
-            val v2 = repository.update(v1.id, v1.name.name, adminPermissions())!!
-
-            repository.get(v1.id, adminPermissions()).shouldBeNull()
-            repository.getIncludingSuperseded(v1.id, adminPermissions())!!.version shouldBe 1
-            repository.getIncludingSuperseded(v2.id, adminPermissions())!!.version shouldBe 2
+            updated.links.map { it.id } shouldBe listOf(target.id)
+            updated.links.single().variables shouldBe listOf(ServiceLinkVariable("host", "DB_HOST"))
+            repository.getConfiguration(updated.id, adminPermissions()) shouldBe configuration
         }
 
         @Test

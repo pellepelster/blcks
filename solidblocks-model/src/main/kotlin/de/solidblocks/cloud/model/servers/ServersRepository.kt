@@ -13,7 +13,6 @@ import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import org.jooq.Condition
 import org.jooq.DSLContext
-import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 
@@ -59,11 +58,7 @@ class ServersRepository(
     ) = dsl
         .selectFrom(SERVERS)
         .where(
-            if (showDeleted) {
-                DSL.noCondition()
-            } else {
-                SERVERS.DELETED.isNull
-            }.and(filter),
+            notDeleted(SERVERS.DELETED, showDeleted).and(filter),
         ).orderBy(SERVERS.CREATED.asc())
         .apply { limit?.let { this.limit(it) } }
         .fetch()

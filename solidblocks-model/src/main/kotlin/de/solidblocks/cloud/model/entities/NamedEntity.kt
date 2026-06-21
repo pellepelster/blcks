@@ -7,10 +7,10 @@ interface NamedEntity<ID : EntityId, NAME : EntityName> : Entity<ID> {
 interface NamedResourceEntity<ID : EntityId, RESOURCE : EntityResourceId, NAME : EntityName> : NamedEntity<ID, NAME> {
     val resourceId: RESOURCE
 
-    fun toBreadcrumb() = NamedResourceEntityBreadcrumb(this.id, this.resourceId, this.name)
+    fun toReference() = NamedResourceEntityReference(this.id, this.resourceId, this.name)
 }
 
-open class NamedResourceEntityBreadcrumb<ID : EntityId, RESOURCE : EntityResourceId, NAME : EntityName>(
+open class NamedResourceEntityReference<ID : EntityId, RESOURCE : EntityResourceId, NAME : EntityName>(
     val id: ID,
     val resourceId: RESOURCE,
     val name: NAME,
@@ -21,10 +21,10 @@ open class NamedResourceEntityBreadcrumb<ID : EntityId, RESOURCE : EntityResourc
 interface ResourceEntity<ID : EntityId, RESOURCE : EntityResourceId> : Entity<ID> {
     val resourceId: RESOURCE
 
-    fun toBreadcrumb() = ResourceEntityBreadcrumb(this.id, this.resourceId)
+    fun toReference() = ResourceEntityReference(this.id, this.resourceId)
 }
 
-open class ResourceEntityBreadcrumb<ID : EntityId, RESOURCE : EntityResourceId>(
+open class ResourceEntityReference<ID : EntityId, RESOURCE : EntityResourceId>(
     val id: ID,
     val resourceId: RESOURCE,
 ) {

@@ -191,13 +191,12 @@ class DeploymentsRepositoryTest
         }
 
         @Test
-        fun `a deployment still resolves its pinned service after the service is updated`() {
+        fun `a deployment still resolves its service after the service is updated`() {
             val fixture = fixture()
             val deployment = repository.create(fixture.serviceId, 0, fixture.environmentId, adminPermissions())
 
-            // updating the service supersedes the pinned version with a new one
+            // the service is updated in place, so it keeps its id
             servicesRepository.update(fixture.serviceId, randomName(), adminPermissions()).shouldNotBeNull()
-            servicesRepository.get(fixture.serviceId, adminPermissions()).shouldBeNull()
 
             repository.get(deployment.id, adminPermissions())!!.service.id shouldBe fixture.serviceId
         }

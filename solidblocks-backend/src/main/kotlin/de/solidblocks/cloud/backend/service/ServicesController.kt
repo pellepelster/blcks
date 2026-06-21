@@ -17,7 +17,7 @@ import de.solidblocks.cloud.backend.service.model.ValidateWizardStepRequest
 import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
-import de.solidblocks.cloud.model.services.ServiceEntityReference
+import de.solidblocks.cloud.model.services.ServiceLinkEntity
 import de.solidblocks.cloud.model.services.ServiceLink
 import de.solidblocks.cloud.model.services.ServiceLinkVariable
 import io.swagger.v3.oas.annotations.media.Content
@@ -47,7 +47,7 @@ class ServicesController(
     private val serviceManagerRegistry: ServiceManagerRegistry,
 ) {
     @PostMapping(value = ["/services"], consumes = [MediaType.APPLICATION_JSON_VALUE])
-    fun createFromWizard(
+    fun create(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @RequestBody request: CreateServiceRequest,
     ): ServiceResponse =
@@ -176,10 +176,10 @@ class ServicesController(
         }
 
     private fun ServiceEntity.toResponse(configuration: Map<String, Any> = emptyMap()) =
-        ServiceResponse(id.uuid.toString(), name.name, type, version, links.map { it.toReferenceResponse() })
+        ServiceResponse(id.uuid.toString(), name.name, type, links.map { it.toReferenceResponse() })
             .apply { this.configuration.putAll(configuration) }
 
-    private fun ServiceEntityReference.toReferenceResponse() =
+    private fun ServiceLinkEntity.toReferenceResponse() =
         ServiceReferenceResponse(
             id.uuid.toString(),
             name.name,

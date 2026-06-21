@@ -15,19 +15,19 @@ import de.solidblocks.cloud.model.entities.DeploymentResourceId
 import de.solidblocks.cloud.model.entities.EnvironmentId
 import de.solidblocks.cloud.model.entities.EnvironmentName
 import de.solidblocks.cloud.model.entities.EnvironmentResourceId
-import de.solidblocks.cloud.model.entities.ResourceEntityBreadcrumb
+import de.solidblocks.cloud.model.entities.ResourceEntityReference
 import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.entities.TenantResourceId
-import de.solidblocks.cloud.model.environments.EnvironmentEntityBreadcrumb
+import de.solidblocks.cloud.model.environments.EnvironmentEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.services.ServicesRepository
 import de.solidblocks.cloud.model.status.EntityHealthRepository
 import de.solidblocks.cloud.model.status.EntityStatus
 import de.solidblocks.cloud.model.status.EntityStatusRepository
-import de.solidblocks.cloud.model.tenants.TenantEntityBreadcrumb
+import de.solidblocks.cloud.model.tenants.TenantEntityReference
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
@@ -110,18 +110,16 @@ class DeploymentsRepository(
                     .leftJoin(superseded)
                     .on(DEPLOYMENTS.SUPERSEDED_BY.eq(superseded.ID)),
             ).where(
-                if (showDeleted) {
-                    DSL.noCondition()
-                } else {
-                    DEPLOYMENTS.DELETED.isNull
-                }.and(filter).and(
-                    createPermissionConditions(
-                        permissions.permissions,
-                        tenants = TENANTS,
-                        resourceGroups = RESOURCE_GROUPS,
-                        environments = ENVIRONMENTS,
+                notDeleted(DEPLOYMENTS.DELETED, showDeleted)
+                    .and(filter)
+                    .and(
+                        createPermissionConditions(
+                            permissions.permissions,
+                            tenants = TENANTS,
+                            resourceGroups = RESOURCE_GROUPS,
+                            environments = ENVIRONMENTS,
+                        ),
                     ),
-                ),
             ).orderBy(DEPLOYMENTS.CREATED.asc())
             .apply {
                 limit?.let { this.limit(it) }
@@ -132,24 +130,23 @@ class DeploymentsRepository(
                     health = healthRepository.latestWithDefault(it.get(DEPLOYMENTS.ID)!!),
                     status = statusRepository.latest(it.get(DEPLOYMENTS.ID)!!)?.status,
                     resourceId = DeploymentResourceId(it.get(DEPLOYMENTS.RESOURCE_ID)!!),
-                    service = servicesRepository.getIncludingSuperseded(ServiceId(it.get(DEPLOYMENTS.SERVICE)!!), permissions)!!,
+                    service = servicesRepository.get(ServiceId(it.get(DEPLOYMENTS.SERVICE)!!), permissions)!!,
                     created = it.get(DEPLOYMENTS.CREATED)!!.toInstant(ZoneOffset.UTC),
                     serviceConfigurationVersion = it.get(DEPLOYMENTS.SERVICE_VERSION)!!,
                     supersededBy =
                         it.get(superseded.ID)?.let { _ ->
-                            ResourceEntityBreadcrumb(
+                            ResourceEntityReference(
                                 DeploymentId(it.get(superseded.ID)!!),
                                 DeploymentResourceId(it.get(superseded.RESOURCE_ID)!!),
                             )
                         },
                     version = it.get(DEPLOYMENTS.SERVICE_VERSION)!!,
                     environment =
-                        EnvironmentEntityBreadcrumb(
+                        EnvironmentEntityReference(
                             EnvironmentId(it.get(ENVIRONMENTS.ID)!!),
                             EnvironmentResourceId(it.get(ENVIRONMENTS.RESOURCE_ID)!!),
                             EnvironmentName(it.get(ENVIRONMENTS.NAME)!!),
-                            it.get(ENVIRONMENTS.PUBLIC_DEFAULT)!!,
-                            TenantEntityBreadcrumb(
+                            TenantEntityReference(
                                 TenantId(it.get(TENANTS.ID)!!),
                                 TenantResourceId(it.get(TENANTS.RESOURCE_ID)!!),
                                 TenantName(it.get(TENANTS.NAME)!!),

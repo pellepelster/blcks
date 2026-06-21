@@ -38,8 +38,8 @@ describe('ServiceList', () => {
   it('lists the services returned by the API', () => {
     const el = render(() =>
       flushList([
-        { id: '1', name: 'alpha', type: 'docker', version: 1, links: [], configuration: {} },
-        { id: '2', name: 'beta', type: 'docker', version: 1, links: [], configuration: {} },
+        { id: '1', name: 'alpha', type: 'docker', links: [], configuration: {} },
+        { id: '2', name: 'beta', type: 'docker', links: [], configuration: {} },
       ]),
     );
     expect(el.textContent).toContain('alpha');
@@ -64,8 +64,8 @@ describe('ServiceList', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     const fixture = create(() =>
       flushList([
-        { id: '1', name: 'alpha', type: 'docker', version: 1, links: [], configuration: {} },
-        { id: '2', name: 'beta', type: 'docker', version: 1, links: [], configuration: {} },
+        { id: '1', name: 'alpha', type: 'docker', links: [], configuration: {} },
+        { id: '2', name: 'beta', type: 'docker', links: [], configuration: {} },
       ]),
     );
     const el = fixture.nativeElement as HTMLElement;
@@ -76,9 +76,7 @@ describe('ServiceList', () => {
       .expectOne((req) => req.method === 'DELETE' && req.url.includes('/services/1'))
       .flush(null, { status: 204, statusText: 'No Content' });
 
-    flushList([
-      { id: '2', name: 'beta', type: 'docker', version: 1, links: [], configuration: {} },
-    ]);
+    flushList([{ id: '2', name: 'beta', type: 'docker', links: [], configuration: {} }]);
     fixture.detectChanges();
 
     expect(el.textContent).not.toContain('alpha');
@@ -88,9 +86,7 @@ describe('ServiceList', () => {
   it('shows the unbound error at the top when a delete is rejected', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     const fixture = create(() =>
-      flushList([
-        { id: '1', name: 'alpha', type: 'docker', version: 1, links: [], configuration: {} },
-      ]),
+      flushList([{ id: '1', name: 'alpha', type: 'docker', links: [], configuration: {} }]),
     );
     const el = fixture.nativeElement as HTMLElement;
 

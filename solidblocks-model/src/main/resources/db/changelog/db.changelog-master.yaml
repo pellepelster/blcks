@@ -322,19 +322,6 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
-                  name: version
-                  type: int
-                  defaultValueNumeric: 1
-                  constraints:
-                    nullable: false
-              - column:
-                  name: superseded_by
-                  type: uuid
-                  constraints:
-                    nullable: true
-                    foreignKeyName: fk_services_superseded_by
-                    references: services(id)
-              - column:
                   name: resource_group
                   type: uuid
                   constraints:
@@ -532,13 +519,13 @@ databaseChangeLog:
             tableName: service_link_variables
             unique: true
 
-        # Partial unique index: a service name is unique per resource group only
-        # among current (non-superseded), non-deleted versions.
+        # Partial unique index: a service name is unique per resource group among
+        # non-deleted services.
         - sql:
             sql: >-
               CREATE UNIQUE INDEX idx_services_resource_group_name
               ON services (resource_group, name)
-              WHERE superseded_by IS NULL AND deleted IS NULL
+              WHERE deleted IS NULL
 
         - createTable:
             tableName: providers

@@ -10,7 +10,6 @@ import de.solidblocks.cloud.model.entities.ProviderName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import org.jooq.Condition
 import org.jooq.DSLContext
-import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 
@@ -55,11 +54,7 @@ class ProvidersRepository(
     ) = dsl
         .selectFrom(PROVIDERS)
         .where(
-            if (showDeleted) {
-                DSL.noCondition()
-            } else {
-                PROVIDERS.DELETED.isNull
-            }.and(filter),
+            notDeleted(PROVIDERS.DELETED, showDeleted).and(filter),
         ).orderBy(PROVIDERS.NAME.asc())
         .apply { limit?.let { this.limit(it) } }
         .fetch()

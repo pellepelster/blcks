@@ -45,3 +45,7 @@ class HealthId(
 class StatusId(
     uuid: UUID,
 ) : EntityId(uuid)
+
+class ServiceLinkId(
+    uuid: UUID,
+) : EntityId(uuid)

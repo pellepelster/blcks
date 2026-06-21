@@ -40,7 +40,6 @@ class EntityStatusRepository(
         // Id is a time-ordered UUIDv7, so it breaks timestamp ties by insertion order.
         .orderBy(ENTITY_STATUS.TIMESTAMP.desc(), ENTITY_STATUS.ID.desc())
         .limit(1)
-        .offset(0)
         .fetch()
         .map {
             StatusEntity(

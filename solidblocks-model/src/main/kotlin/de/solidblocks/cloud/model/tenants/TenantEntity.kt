@@ -4,7 +4,7 @@ import de.solidblocks.cloud.model.entities.EnvironmentId
 import de.solidblocks.cloud.model.entities.EnvironmentName
 import de.solidblocks.cloud.model.entities.EnvironmentResourceId
 import de.solidblocks.cloud.model.entities.NamedResourceEntity
-import de.solidblocks.cloud.model.entities.NamedResourceEntityBreadcrumb
+import de.solidblocks.cloud.model.entities.NamedResourceEntityReference
 import de.solidblocks.cloud.model.entities.ResourceGroupId
 import de.solidblocks.cloud.model.entities.ResourceGroupName
 import de.solidblocks.cloud.model.entities.ResourceGroupResourceId
@@ -18,14 +18,14 @@ data class TenantEntity(
     override val name: TenantName,
     override val resourceId: TenantResourceId,
     val health: HealthEntity,
-    val resourceGroups: List<NamedResourceEntityBreadcrumb<ResourceGroupId, ResourceGroupResourceId, ResourceGroupName>>,
-    val environments: List<NamedResourceEntityBreadcrumb<EnvironmentId, EnvironmentResourceId, EnvironmentName>>,
+    val resourceGroups: List<NamedResourceEntityReference<ResourceGroupId, ResourceGroupResourceId, ResourceGroupName>>,
+    val environments: List<NamedResourceEntityReference<EnvironmentId, EnvironmentResourceId, EnvironmentName>>,
 ) : NamedResourceEntity<TenantId, TenantResourceId, TenantName>
 
-class TenantEntityBreadcrumb(
+class TenantEntityReference(
     id: TenantId,
     resourceId: TenantResourceId,
     name: TenantName,
-) : NamedResourceEntityBreadcrumb<TenantId, TenantResourceId, TenantName>(id, resourceId, name)
+) : NamedResourceEntityReference<TenantId, TenantResourceId, TenantName>(id, resourceId, name)
 
-fun TenantEntity.toTenantBreadcrumb() = TenantEntityBreadcrumb(id, resourceId, name)
+fun TenantEntity.toTenantBreadcrumb() = TenantEntityReference(id, resourceId, name)

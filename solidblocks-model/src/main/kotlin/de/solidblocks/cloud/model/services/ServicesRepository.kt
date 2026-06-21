@@ -54,13 +54,11 @@ class ServicesRepository(
                 SERVICES.TYPE,
                 SERVICES.CREATED,
                 SERVICES.RESOURCE_GROUP,
-                SERVICES.VERSION,
-                SERVICES.SUPERSEDED_BY,
-            ).values(id.uuid, newResourceId(), name, type, modelNow(), resourceGroup.uuid, 1, null)
+            ).values(id.uuid, newResourceId(), name, type, modelNow(), resourceGroup.uuid)
             .execute()
 
         if (configuration != null) {
-            configurationRepository.setValue(id, CONFIGURATION, blcksObjectMapper().writeValueAsString(configuration))
+            writeConfiguration(id, configuration)
         } else {
             configurationRepository.setValue(id)
         }
@@ -68,19 +66,16 @@ class ServicesRepository(
         return get(id, permissions)!!
     }
 
+    private fun writeConfiguration(
+        id: ServiceId,
+        configuration: Map<String, Any>,
+    ) = configurationRepository.setValue(id, CONFIGURATION, blcksObjectMapper().writeValueAsString(configuration))
+
     override fun list(
         permissions: ResourcePermissions,
         filter: Condition?,
         limit: Int?,
         showDeleted: Boolean,
-    ) = listInternal(permissions, filter, limit, showDeleted, showSuperseded = false)
-
-    private fun listInternal(
-        permissions: ResourcePermissions,
-        filter: Condition?,
-        limit: Int?,
-        showDeleted: Boolean,
-        showSuperseded: Boolean,
     ) = dsl
         .selectFrom(
             SERVICES
@@ -89,8 +84,7 @@ class ServicesRepository(
                 .leftJoin(TENANTS)
                 .on(RESOURCE_GROUPS.TENANT.eq(TENANTS.ID)),
         ).where(
-            (if (showDeleted) DSL.noCondition() else SERVICES.DELETED.isNull)
-                .and(if (showSuperseded) DSL.noCondition() else SERVICES.SUPERSEDED_BY.isNull)
+            notDeleted(SERVICES.DELETED, showDeleted)
                 .and(filter)
                 .and(
                     createPermissionConditions(
@@ -104,8 +98,7 @@ class ServicesRepository(
         .fetch()
         .map {
             it.toServiceEntity(resourceGroupsRepository, entityHealthRepository, permissions)
-        }.toList()
-        .let(::attachLinks)
+        }.let(::attachLinks)
 
     /** Attaches each service's linked-service references and their imported variables in batched queries (no N+1). */
     private fun attachLinks(services: List<ServiceEntity>): List<ServiceEntity> {
@@ -127,7 +120,7 @@ class ServicesRepository(
 
         val referencesBySource =
             linkRows.groupBy({ ServiceId(it.get(SERVICE_LINKS.SERVICE)!!) }) {
-                it.toServiceEntityReference().copy(variables = variablesByLink[it.get(SERVICE_LINKS.ID)!!] ?: emptyList())
+                it.toServiceLink().copy(variables = variablesByLink[it.get(SERVICE_LINKS.ID)!!] ?: emptyList())
             }
 
         return services.map { it.copy(links = referencesBySource[it.id] ?: emptyList()) }
@@ -195,32 +188,41 @@ class ServicesRepository(
         id: ServiceId,
         links: List<ServiceLink>,
     ) {
+        deleteLinks(id)
+        links.distinctBy { it.target }.forEach { insertLink(id, it) }
+    }
+
+    private fun deleteLinks(service: ServiceId) {
         dsl
             .deleteFrom(SERVICE_LINK_VARIABLES)
             .where(
                 SERVICE_LINK_VARIABLES.LINK.`in`(
-                    DSL.select(SERVICE_LINKS.ID).from(SERVICE_LINKS).where(SERVICE_LINKS.SERVICE.eq(id.uuid)),
+                    DSL.select(SERVICE_LINKS.ID).from(SERVICE_LINKS).where(SERVICE_LINKS.SERVICE.eq(service.uuid)),
                 ),
             ).execute()
-        dsl.deleteFrom(SERVICE_LINKS).where(SERVICE_LINKS.SERVICE.eq(id.uuid)).execute()
-        links.distinctBy { it.target }.forEach { link ->
-            val linkId = newId()
+        dsl.deleteFrom(SERVICE_LINKS).where(SERVICE_LINKS.SERVICE.eq(service.uuid)).execute()
+    }
+
+    private fun insertLink(
+        service: ServiceId,
+        link: ServiceLink,
+    ) {
+        val linkId = newId()
+        dsl
+            .insertInto(SERVICE_LINKS)
+            .columns(SERVICE_LINKS.ID, SERVICE_LINKS.SERVICE, SERVICE_LINKS.LINKED_SERVICE)
+            .values(linkId, service.uuid, link.target.uuid)
+            .execute()
+        link.variables.distinctBy { it.name }.forEach { variable ->
             dsl
-                .insertInto(SERVICE_LINKS)
-                .columns(SERVICE_LINKS.ID, SERVICE_LINKS.SERVICE, SERVICE_LINKS.LINKED_SERVICE)
-                .values(linkId, id.uuid, link.target.uuid)
+                .insertInto(SERVICE_LINK_VARIABLES)
+                .columns(
+                    SERVICE_LINK_VARIABLES.ID,
+                    SERVICE_LINK_VARIABLES.LINK,
+                    SERVICE_LINK_VARIABLES.NAME,
+                    SERVICE_LINK_VARIABLES.ALIAS,
+                ).values(newId(), linkId, variable.name, variable.alias)
                 .execute()
-            link.variables.distinctBy { it.name }.forEach { variable ->
-                dsl
-                    .insertInto(SERVICE_LINK_VARIABLES)
-                    .columns(
-                        SERVICE_LINK_VARIABLES.ID,
-                        SERVICE_LINK_VARIABLES.LINK,
-                        SERVICE_LINK_VARIABLES.NAME,
-                        SERVICE_LINK_VARIABLES.ALIAS,
-                    ).values(newId(), linkId, variable.name, variable.alias)
-                    .execute()
-            }
         }
     }
 
@@ -234,22 +236,6 @@ class ServicesRepository(
         id: ServiceId,
         permissions: ResourcePermissions,
     ) = list(permissions, SERVICES.ID.eq(id.uuid)).singleOrNull()
-
-    /**
-     * Loads a service by id regardless of whether it has been superseded by a newer version. Used to
-     * resolve the exact service version a deployment was pinned to, which [get] hides once a newer
-     * version exists.
-     */
-    fun getIncludingSuperseded(
-        id: ServiceId,
-        permissions: ResourcePermissions,
-    ) = listInternal(
-        permissions,
-        SERVICES.ID.eq(id.uuid),
-        null,
-        showDeleted = false,
-        showSuperseded = true,
-    ).singleOrNull()
 
     fun list(
         id: ResourceGroupId,
@@ -286,11 +272,9 @@ class ServicesRepository(
     ): ServiceEntity? = update(id, name, null, permissions)
 
     /**
-     * Updating a service is append-only: a new version row is inserted (version + 1), the new row's
-     * links and wizard configuration are snapshotted from the current row, and the current row is
-     * superseded by the new one. [get]/[list] then only see the new version. The previous row keeps
-     * its own links/config snapshot intact so deployments pinned to it still resolve. Returns the new
-     * version, or null when [id] is not a current service.
+     * Updates a service in place: renames it and, when [configuration] is provided, stores a new
+     * (config-versioned) configuration for it. Links are managed separately via [setLinks]. Returns
+     * the updated service, or null when [id] is not a current service.
      */
     @Transactional
     fun update(
@@ -301,71 +285,31 @@ class ServicesRepository(
     ): ServiceEntity? {
         EntityName.requireValid(name)
 
-        val existing = get(id, permissions) ?: return null
-        val newId = ServiceId(newId())
-
-        // The new row is parked as "superseded by the old row" so it is not counted as current while
-        // the old row still is, otherwise the partial unique index on (resource_group, name) would
-        // see two current rows with the same name. The current pointer is moved over at the end.
-        dsl
-            .insertInto(SERVICES)
-            .columns(
-                SERVICES.ID,
-                SERVICES.RESOURCE_ID,
-                SERVICES.NAME,
-                SERVICES.TYPE,
-                SERVICES.CREATED,
-                SERVICES.RESOURCE_GROUP,
-                SERVICES.VERSION,
-                SERVICES.SUPERSEDED_BY,
-            ).values(
-                newId.uuid,
-                newResourceId(),
-                name,
-                existing.type,
-                modelNow(),
-                existing.resourceGroup.id.uuid,
-                existing.version + 1,
-                id.uuid,
-            ).execute()
-
-        setLinks(newId, links(id))
-
-        val configurationJson =
-            configuration?.let { blcksObjectMapper().writeValueAsString(it) }
-                ?: configurationRepository.latestValue(CONFIGURATION, id)
-        if (configurationJson != null) {
-            configurationRepository.setValue(newId, CONFIGURATION, configurationJson)
-        } else {
-            configurationRepository.setValue(newId)
-        }
+        get(id, permissions) ?: return null
 
         dsl
             .update(SERVICES)
-            .set(SERVICES.SUPERSEDED_BY, newId.uuid)
+            .set(SERVICES.NAME, name)
+            .set(SERVICES.UPDATED, modelNow())
             .where(SERVICES.ID.eq(id.uuid))
             .execute()
-        dsl
-            .update(SERVICES)
-            .set(SERVICES.SUPERSEDED_BY, null as java.util.UUID?)
-            .where(SERVICES.ID.eq(newId.uuid))
-            .execute()
 
-        return get(newId, permissions)
+        if (configuration != null) {
+            writeConfiguration(id, configuration)
+        }
+
+        return get(id, permissions)
     }
 
     fun markDeleted(
         id: ServiceId,
         permissions: ResourcePermissions,
-    ) = if (get(id, permissions) == null) {
-        false
-    } else {
+    ) = get(id, permissions) != null &&
         dsl
             .update(SERVICES)
             .set(SERVICES.DELETED, modelNow())
             .where(SERVICES.ID.eq(id.uuid))
             .execute() == 1
-    }
 
     companion object {
         const val CONFIGURATION = "configuration"

@@ -20,7 +20,6 @@ import de.solidblocks.cloud.model.utils.decrypt
 import de.solidblocks.cloud.model.utils.encrypt
 import org.jooq.Condition
 import org.jooq.DSLContext
-import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 import java.time.ZoneOffset
@@ -41,17 +40,15 @@ class EnvironmentsRepository(
     ) = dsl
         .selectFrom(ENVIRONMENTS.leftJoin(TENANTS).on(ENVIRONMENTS.TENANT.eq(TENANTS.ID)))
         .where(
-            if (showDeleted) {
-                DSL.noCondition()
-            } else {
-                ENVIRONMENTS.DELETED.isNull
-            }.and(filter).and(
-                createPermissionConditions(
-                    permissions.permissions,
-                    tenants = TENANTS,
-                    environments = ENVIRONMENTS,
+            notDeleted(ENVIRONMENTS.DELETED, showDeleted)
+                .and(filter)
+                .and(
+                    createPermissionConditions(
+                        permissions.permissions,
+                        tenants = TENANTS,
+                        environments = ENVIRONMENTS,
+                    ),
                 ),
-            ),
         ).orderBy(ENVIRONMENTS.NAME.asc())
         .apply { limit?.let { this.limit(it) } }
         .fetch()

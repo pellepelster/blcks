@@ -42,7 +42,6 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.shouldNotBe
 import org.jooq.DSLContext
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -435,17 +434,15 @@ class ServicesServiceTest
         }
 
         @Test
-        fun `update creates a new version and hides the previous one`() {
+        fun `update renames a service in place`() {
             val tenant = provisionTenant()
             val created = dockerService(tenant, "my-service")
 
             val updated = servicesService.update(created.id, "renamed-service", permissions(tenant))
 
-            updated?.id shouldNotBe created.id
-            updated?.version shouldBe 2
+            updated?.id shouldBe created.id
             updated?.name shouldBe ServiceName("renamed-service")
-            servicesService.get(updated!!.id, permissions(tenant))?.name shouldBe ServiceName("renamed-service")
-            servicesService.get(created.id, permissions(tenant)).shouldBeNull()
+            servicesService.get(created.id, permissions(tenant))?.name shouldBe ServiceName("renamed-service")
         }
 
         @Test

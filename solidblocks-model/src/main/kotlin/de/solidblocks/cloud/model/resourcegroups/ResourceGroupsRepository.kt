@@ -15,7 +15,6 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.tenants.TenantsRepository
 import org.jooq.Condition
 import org.jooq.DSLContext
-import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 
@@ -32,17 +31,15 @@ class ResourceGroupsRepository(
     ) = dsl
         .selectFrom(RESOURCE_GROUPS.leftJoin(TENANTS).on(RESOURCE_GROUPS.TENANT.eq(TENANTS.ID)))
         .where(
-            if (showDeleted) {
-                DSL.noCondition()
-            } else {
-                RESOURCE_GROUPS.DELETED.isNull
-            }.and(filter).and(
-                createPermissionConditions(
-                    permissions.permissions,
-                    tenants = TENANTS,
-                    resourceGroups = RESOURCE_GROUPS,
+            notDeleted(RESOURCE_GROUPS.DELETED, showDeleted)
+                .and(filter)
+                .and(
+                    createPermissionConditions(
+                        permissions.permissions,
+                        tenants = TENANTS,
+                        resourceGroups = RESOURCE_GROUPS,
+                    ),
                 ),
-            ),
         ).orderBy(RESOURCE_GROUPS.NAME.asc())
         .apply { limit?.let { this.limit(it) } }
         .fetch()

@@ -5,11 +5,10 @@ import de.solidblocks.cloud.model.entities.EnvironmentId
 import de.solidblocks.cloud.model.entities.EnvironmentName
 import de.solidblocks.cloud.model.entities.EnvironmentResourceId
 import de.solidblocks.cloud.model.entities.NamedResourceEntity
-import de.solidblocks.cloud.model.entities.NamedResourceEntityBreadcrumb
+import de.solidblocks.cloud.model.entities.NamedResourceEntityReference
 import de.solidblocks.cloud.model.status.HealthEntity
 import de.solidblocks.cloud.model.tenants.TenantEntity
-import de.solidblocks.cloud.model.tenants.TenantEntityBreadcrumb
-import de.solidblocks.cloud.model.tenants.toTenantBreadcrumb
+import de.solidblocks.cloud.model.tenants.TenantEntityReference
 import java.time.Instant
 
 data class EnvironmentEntity(
@@ -26,13 +25,9 @@ data class EnvironmentEntity(
     val deleted: Instant?,
 ) : NamedResourceEntity<EnvironmentId, EnvironmentResourceId, EnvironmentName>
 
-class EnvironmentEntityBreadcrumb(
+class EnvironmentEntityReference(
     id: EnvironmentId,
     resourceId: EnvironmentResourceId,
     name: EnvironmentName,
-    val publicDefault: Boolean,
-    val tenant: TenantEntityBreadcrumb,
-) : NamedResourceEntityBreadcrumb<EnvironmentId, EnvironmentResourceId, EnvironmentName>(id, resourceId, name)
-
-fun EnvironmentEntity.toEnvironmentBreadcrumb() =
-    EnvironmentEntityBreadcrumb(id, resourceId, name, publicDefault, tenant.toTenantBreadcrumb())
+    val tenant: TenantEntityReference,
+) : NamedResourceEntityReference<EnvironmentId, EnvironmentResourceId, EnvironmentName>(id, resourceId, name)

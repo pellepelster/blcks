@@ -44,7 +44,6 @@ class EntityHealthRepository(
         // Id is a time-ordered UUIDv7, so it breaks timestamp ties by insertion order.
         .orderBy(ENTITY_HEALTH.TIMESTAMP.desc(), ENTITY_HEALTH.ID.desc())
         .limit(limit)
-        .offset(0)
         .fetch()
         .map {
             HealthEntity(
