@@ -1,6 +1,3 @@
-// Common configuration shared by the JVM/Kotlin modules: coordinates, the Java 21
-// toolchain, the Maven Central repository, the JUnit 5 test platform, and the
-// assertion library every module's tests use (Kotest).
 plugins {
 	kotlin("jvm")
 	id("de.solidblocks.spotless-conventions")
@@ -14,6 +11,7 @@ kotlin {
 }
 
 repositories {
+    mavenLocal()
 	mavenCentral()
 }
 
@@ -22,9 +20,25 @@ dependencies {
 
     testImplementation("org.slf4j:slf4j-simple:2.0.13")
     testImplementation("io.kotest:kotest-assertions-core:5.9.1")
-	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+	testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.0")
 }
 
 tasks.test {
 	useJUnitPlatform()
+
+    environment(
+        mapOf(
+            "AWS_ACCESS_KEY_ID" to providers.of(PassSecretValueSource::class) {
+                this.parameters.path.set("solidblocks/aws/test/access_key_id")
+                //this.parameters.environment.set("AWS_ACCESS_KEY_ID")
+            }.get(),
+            "AWS_SECRET_ACCESS_KEY" to providers.of(PassSecretValueSource::class) {
+                this.parameters.path.set("solidblocks/aws/test/secret_access_key")
+                //this.parameters.environment.set("AWS_SECRET_ACCESS_KEY")
+            }.get(),
+            "AWS_REGION" to "eu-central-1"
+        )
+    )
+
+
 }

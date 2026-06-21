@@ -22,12 +22,12 @@ import org.junit.jupiter.api.extension.ExtendWith
 @ExtendWith(LibVirtVmExtension::class)
 class AnsibleHttpNotifyTest {
     val wiremock = WireMockServer(options().dynamicPort())
-    val notifyUrl = "http://localhost:${wiremock.port()}/ansible/events"
 
     init {
         wiremock.stubFor(post(urlMatching(".*")).willReturn(aResponse().withStatus(200)))
         wiremock.start()
     }
+    val notifyUrl = "http://localhost:${wiremock.port()}/ansible/events"
 
     @Test
     fun `receives ansible events`(vm: LibVirtWrapper.LibVirtVm) {

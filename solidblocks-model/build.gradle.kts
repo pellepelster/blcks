@@ -11,9 +11,6 @@ plugins {
     id("nu.studer.jooq") version "10.2.1"
 }
 
-// Small, isolated source set holding only the Testcontainers/Liquibase bootstrap
-// invoked by jOOQ codegen (see JooqInit). It must not depend on the generated jOOQ
-// sources, so it lives apart from `main`.
 sourceSets {
     create("jooqInit")
 }
@@ -26,9 +23,6 @@ kotlin {
 
 tasks.named("compileKotlin") { dependsOn("generateJooq") }
 
-// The codegen DB runs in nu.studer's forked JVM. Pin the docker-java API version
-// and Docker host so Testcontainers can reach the daemon (mirrors
-// de.solidblocks.testcontainers-conventions, which only covers Test tasks).
 tasks.withType<JooqGenerate>().configureEach {
     javaExecSpec =
         Action<JavaExecSpec> {
