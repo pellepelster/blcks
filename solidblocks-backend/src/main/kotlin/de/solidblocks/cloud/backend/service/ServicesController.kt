@@ -17,8 +17,8 @@ import de.solidblocks.cloud.backend.service.model.ValidateWizardStepRequest
 import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
-import de.solidblocks.cloud.model.services.ServiceLinkEntity
 import de.solidblocks.cloud.model.services.ServiceLink
+import de.solidblocks.cloud.model.services.ServiceLinkEntity
 import de.solidblocks.cloud.model.services.ServiceLinkVariable
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema

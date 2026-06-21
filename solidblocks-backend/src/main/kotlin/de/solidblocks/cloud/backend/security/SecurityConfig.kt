@@ -1,11 +1,22 @@
 package de.solidblocks.cloud.backend.security
 
+import de.solidblocks.cloud.backend.keycloak.KeycloakProperties
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpMethod
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity
 import org.springframework.security.config.http.SessionCreationPolicy
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator
+import org.springframework.security.oauth2.core.OAuth2Error
+import org.springframework.security.oauth2.core.OAuth2TokenValidator
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult
+import org.springframework.security.oauth2.jwt.Jwt
+import org.springframework.security.oauth2.jwt.JwtDecoder
+import org.springframework.security.oauth2.jwt.JwtIssuerValidator
+import org.springframework.security.oauth2.jwt.JwtValidators
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter
 import org.springframework.security.web.SecurityFilterChain
 
@@ -44,4 +55,43 @@ class SecurityConfig(
             }.addFilterBefore(adminApiTokenAuthenticationFilter, BearerTokenAuthenticationFilter::class.java)
         return http.build()
     }
+
+    /**
+     * Validates bearer tokens against the realm JWKs and, beyond the default signature/expiry
+     * checks, enforces the issuer and the intended client. Built from the jwk-set-uri (not
+     * issuer-uri) so the JWKs are fetched lazily on first use — the app still boots for the
+     * OpenAPI dump without Keycloak running.
+     */
+    @Bean
+    fun jwtDecoder(
+        @Value("\${spring.security.oauth2.resourceserver.jwt.jwk-set-uri}") jwkSetUri: String,
+        keycloakProperties: KeycloakProperties,
+    ): JwtDecoder {
+        val decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build()
+        val issuer = "${keycloakProperties.serverUrl}/realms/${keycloakProperties.realm}"
+        decoder.setJwtValidator(
+            DelegatingOAuth2TokenValidator(
+                JwtValidators.createDefault(),
+                JwtIssuerValidator(issuer),
+                audienceValidator(keycloakProperties.clientId),
+            ),
+        )
+        return decoder
+    }
+
+    /**
+     * Rejects tokens not issued for our client. Keycloak names the requesting client in `azp` and
+     * only includes it in `aud` when an audience mapper is configured, so accept either — a token
+     * minted for a different client in the same realm then fails.
+     */
+    private fun audienceValidator(clientId: String): OAuth2TokenValidator<Jwt> =
+        OAuth2TokenValidator { jwt ->
+            if (clientId == jwt.getClaimAsString("azp") || clientId in jwt.audience.orEmpty()) {
+                OAuth2TokenValidatorResult.success()
+            } else {
+                OAuth2TokenValidatorResult.failure(
+                    OAuth2Error("invalid_token", "the token is not intended for client '$clientId'", null),
+                )
+            }
+        }
 }

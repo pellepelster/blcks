@@ -7,6 +7,7 @@ import org.keycloak.admin.client.Keycloak
 import org.keycloak.representations.idm.CredentialRepresentation
 import org.keycloak.representations.idm.GroupRepresentation
 import org.keycloak.representations.idm.UserRepresentation
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 
 /** Manages users and groups in Keycloak via the admin API. */
@@ -15,6 +16,8 @@ class KeycloakManager(
     private val keycloak: Keycloak,
     private val properties: KeycloakProperties,
 ) {
+    private val log = LoggerFactory.getLogger(javaClass)
+
     /** Validates the email (the Keycloak login identity); returns the field errors, if any. */
     fun validateEmail(email: String): List<ErrorMessage> =
         buildList {
@@ -158,6 +161,34 @@ class KeycloakManager(
             .groups(name, 0, 1, false)
             .firstOrNull { it.name == name }
             ?.id
+
+    /**
+     * Best-effort removal of a freshly created [userId] and [groupId] to compensate a registration
+     * that failed after the Keycloak objects were created. The DB side rolls back on failure, so
+     * without this the user/group would be orphaned and the email/name stuck as "taken". Cleanup
+     * errors are logged, not thrown, so the original failure still surfaces to the caller.
+     */
+    fun deleteUserAndGroup(
+        userId: String,
+        groupId: String?,
+    ) {
+        runCatching {
+            keycloak
+                .realm(properties.realm)
+                .users()
+                .delete(userId)
+                .close()
+        }.onFailure { log.warn("failed to clean up Keycloak user '{}' after a failed registration", userId, it) }
+        if (groupId != null) {
+            runCatching {
+                keycloak
+                    .realm(properties.realm)
+                    .groups()
+                    .group(groupId)
+                    .remove()
+            }.onFailure { log.warn("failed to clean up Keycloak group '{}' after a failed registration", groupId, it) }
+        }
+    }
 
     /** Adds the user [userId] to the group [groupId]. */
     fun addUserToGroup(

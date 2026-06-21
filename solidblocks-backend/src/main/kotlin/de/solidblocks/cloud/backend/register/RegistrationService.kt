@@ -42,11 +42,20 @@ class RegistrationService(
             throw ValidationErrorsException(availabilityErrors)
         }
 
+        // Keycloak is not part of the DB transaction, so if provisioning fails the already-created
+        // Keycloak user/group must be removed by hand — otherwise they are orphaned and the
+        // email/name stay permanently "taken". Compensate on any failure up to (and including) the
+        // DB commit; the email is sent afterwards, where a send failure no longer orphans anything.
         val sub = keycloakManager.createUser(name, email)
-        val groupId = keycloakManager.createGroup(name)
-        keycloakManager.addUserToGroup(sub, groupId)
-
-        tenantProvisioner.provision(name, sub)
+        var groupId: String? = null
+        try {
+            groupId = keycloakManager.createGroup(name)
+            keycloakManager.addUserToGroup(sub, groupId)
+            tenantProvisioner.provision(name, sub)
+        } catch (exception: Exception) {
+            keycloakManager.deleteUserAndGroup(sub, groupId)
+            throw exception
+        }
 
         keycloakManager.sendRegistrationEmail(sub)
 
@@ -78,10 +87,15 @@ class RegistrationService(
         }
 
         val sub = keycloakManager.createActiveUser(name, email, password)
-        val groupId = keycloakManager.createGroup(name)
-        keycloakManager.addUserToGroup(sub, groupId)
-
-        tenantProvisioner.provision(name, sub)
+        var groupId: String? = null
+        try {
+            groupId = keycloakManager.createGroup(name)
+            keycloakManager.addUserToGroup(sub, groupId)
+            tenantProvisioner.provision(name, sub)
+        } catch (exception: Exception) {
+            keycloakManager.deleteUserAndGroup(sub, groupId)
+            throw exception
+        }
 
         return RegisteredUser(name, email)
     }
