@@ -106,16 +106,14 @@ class RegistrationE2ETest {
     }
 
     /**
-     * From the app, opens the nav personal menu and clicks "Log in", landing on
-     * the Keycloak login page.
+     * From the landing page, clicks "Log in", landing on the Keycloak login page.
      */
     private fun openKeycloakLogin(page: Page) {
         page.navigate(APP_URL)
-        page.locator(".dropdown-toggle").click()
         page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName("Log in")).click()
     }
 
-    /** Logs in through Keycloak and asserts the nav personal menu shows the user. */
+    /** Logs in through Keycloak and asserts the sidebar user chip shows the user. */
     private fun login(
         page: Page,
         username: String,
@@ -127,11 +125,11 @@ class RegistrationE2ETest {
         page.locator("#password").fill(password)
         page.locator("#kc-login, button[type='submit'], input[type='submit']").first().click()
 
-        // Back on the app: the personal menu reflects the signed-in user.
-        val personalMenu = page.locator(".dropdown-toggle")
-        personalMenu.getByText(username).waitFor()
-        personalMenu.textContent() shouldContain username
-        personalMenu.click()
+        // Back on the app: the sidebar user chip reflects the signed-in user and
+        // exposes the log-out action directly (no dropdown to open).
+        val userChip = page.locator(".user-chip")
+        userChip.getByText(username).waitFor()
+        userChip.textContent() shouldContain username
         page.getByText("Log out").waitFor()
     }
 
