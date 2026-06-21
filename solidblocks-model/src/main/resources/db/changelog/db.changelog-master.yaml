@@ -666,6 +666,11 @@ databaseChangeLog:
                     foreignKeyName: fk_servers_environment
                     references: environments(id)
               - column:
+                  name: status
+                  type: varchar(256)
+                  constraints:
+                    nullable: false
+              - column:
                   name: created
                   type: TIMESTAMP
                   constraints:

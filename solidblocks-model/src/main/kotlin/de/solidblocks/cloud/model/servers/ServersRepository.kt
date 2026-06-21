@@ -43,9 +43,17 @@ class ServersRepository(
                 SERVERS.SERVER_TYPE,
                 SERVERS.TENANT,
                 SERVERS.ENVIRONMENT,
+                SERVERS.STATUS,
                 SERVERS.CREATED,
-            ).values(id.uuid, newResourceId(), serverType.uuid, tenant?.uuid, environment?.uuid, modelNow())
-            .execute()
+            ).values(
+                id.uuid,
+                newResourceId(),
+                serverType.uuid,
+                tenant?.uuid,
+                environment?.uuid,
+                ServerStatus.UNKNOWN.literal,
+                modelNow(),
+            ).execute()
 
         return get(id, permissions)!!
     }
@@ -69,6 +77,7 @@ class ServersRepository(
                 serverType = ServerTypeId(it.get(SERVERS.SERVER_TYPE)!!),
                 tenant = it.get(SERVERS.TENANT)?.let { uuid -> TenantId(uuid) },
                 environment = it.get(SERVERS.ENVIRONMENT)?.let { uuid -> EnvironmentId(uuid) },
+                status = ServerStatus.fromLiteral(it.get(SERVERS.STATUS)!!),
             )
         }
 

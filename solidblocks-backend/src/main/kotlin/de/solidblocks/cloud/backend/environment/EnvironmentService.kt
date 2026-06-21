@@ -27,4 +27,9 @@ class EnvironmentService(
             publicDefault = publicDefault,
             permissions = permissions,
         )
+
+    fun getDefault(
+        tenant: TenantId,
+        permissions: ResourcePermissions,
+    ): EnvironmentEntity? = environmentsRepository.list(tenant, permissions).find { it.publicDefault }
 }

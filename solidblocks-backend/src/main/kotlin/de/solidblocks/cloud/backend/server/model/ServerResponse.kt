@@ -1,0 +1,14 @@
+package de.solidblocks.cloud.backend.server.model
+
+data class ServerResponse(
+    val id: String,
+    val resourceId: String,
+    val serverType: String,
+    val providerName: String,
+    val providerType: String,
+    val cpus: Int,
+    val memory: Long,
+    val diskSize: Long,
+    val diskType: String,
+    val status: String,
+)

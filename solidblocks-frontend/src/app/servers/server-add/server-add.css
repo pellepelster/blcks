@@ -1,0 +1,9 @@
+.provider-logo {
+  width: 1.5rem;
+  height: 1.5rem;
+  object-fit: contain;
+}
+
+.server-type-option {
+  min-width: 16rem;
+}

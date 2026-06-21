@@ -2,6 +2,7 @@ package de.solidblocks.cloud.backend.servertype
 
 import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.model.entities.ProviderName
+import de.solidblocks.cloud.model.entities.ServerTypeId
 import de.solidblocks.cloud.model.entities.ServerTypeName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.servertypes.DiskType
@@ -47,6 +48,11 @@ class ServerTypeService(
         name: ServerTypeName,
         permissions: ResourcePermissions,
     ): ServerTypeEntity? = serverTypesRepository.get(name, permissions)
+
+    fun get(
+        id: ServerTypeId,
+        permissions: ResourcePermissions,
+    ): ServerTypeEntity? = serverTypesRepository.get(id, permissions)
 
     fun list(permissions: ResourcePermissions): List<ServerTypeEntity> = serverTypesRepository.list(permissions)
 }

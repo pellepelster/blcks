@@ -20,6 +20,7 @@ import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.services.ServiceLink
 import de.solidblocks.cloud.model.services.ServiceLinkEntity
 import de.solidblocks.cloud.model.services.ServiceLinkVariable
+import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
@@ -46,6 +47,7 @@ class ServicesController(
     private val servicesService: ServicesService,
     private val serviceManagerRegistry: ServiceManagerRegistry,
 ) {
+    @Operation(operationId = "createFromWizard")
     @PostMapping(value = ["/services"], consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun create(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,

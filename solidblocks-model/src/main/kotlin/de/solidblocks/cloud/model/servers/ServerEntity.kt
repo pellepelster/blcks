@@ -13,4 +13,5 @@ data class ServerEntity(
     val serverType: ServerTypeId,
     val tenant: TenantId?,
     val environment: EnvironmentId?,
+    val status: ServerStatus,
 ) : ResourceEntity<ServerId, ServerResourceId>

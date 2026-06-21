@@ -16,6 +16,11 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadChildren: () => import('./services/services.routes').then((m) => m.servicesRoutes),
   },
+  {
+    path: 'servers',
+    canActivate: [authGuard],
+    loadChildren: () => import('./servers/servers.routes').then((m) => m.serversRoutes),
+  },
   // Visual story page backing the Playwright spec; dev-only and lazily loaded so
   // it never lands in the production bundle.
   ...(isDevMode()
