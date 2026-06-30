@@ -1,14 +1,6 @@
 package de.solidblocks.cloud.model.deployments
 
-import de.solidblocks.cloud.model.ModelTestConfiguration
-import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
-import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
-import de.solidblocks.cloud.model.db.tables.references.ENTITY_STATUS
-import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
-import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
-import de.solidblocks.cloud.model.db.tables.references.SERVERS
-import de.solidblocks.cloud.model.db.tables.references.SERVICES
-import de.solidblocks.cloud.model.db.tables.references.TENANTS
+import de.solidblocks.cloud.model.ModelRepositoryTest
 import de.solidblocks.cloud.model.entities.EnvironmentId
 import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.environments.EnvironmentsRepository
@@ -16,6 +8,8 @@ import de.solidblocks.cloud.model.resourcegroups.ResourceGroupsRepository
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.resources.parsePermissions
 import de.solidblocks.cloud.model.services.ServicesRepository
+import de.solidblocks.cloud.model.status.EntityHealthRepository
+import de.solidblocks.cloud.model.status.EntityHealthStatus
 import de.solidblocks.cloud.model.status.EntityStatus
 import de.solidblocks.cloud.model.status.EntityStatusRepository
 import de.solidblocks.cloud.model.tenants.TenantsRepository
@@ -24,15 +18,12 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.jooq.DSLContext
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
 import java.util.UUID
 
 private fun randomName() = "d-" + UUID.randomUUID().toString().replace("-", "")
 
-@SpringBootTest(classes = [ModelTestConfiguration::class])
 class DeploymentsRepositoryTest
     @Autowired
     constructor(
@@ -41,21 +32,10 @@ class DeploymentsRepositoryTest
         private val environmentsRepository: EnvironmentsRepository,
         private val resourceGroupsRepository: ResourceGroupsRepository,
         private val tenantsRepository: TenantsRepository,
+        private val healthRepository: EntityHealthRepository,
         private val statusRepository: EntityStatusRepository,
-        private val dsl: DSLContext,
-    ) {
-        @BeforeEach
-        fun clean() {
-            dsl.deleteFrom(ACTIVITY_LOG).execute()
-            dsl.deleteFrom(SERVERS).execute()
-            dsl.deleteFrom(DEPLOYMENTS).execute()
-            dsl.deleteFrom(ENTITY_STATUS).execute()
-            dsl.deleteFrom(SERVICES).execute()
-            dsl.deleteFrom(ENVIRONMENTS).execute()
-            dsl.deleteFrom(RESOURCE_GROUPS).execute()
-            dsl.deleteFrom(TENANTS).execute()
-        }
-
+        dsl: DSLContext,
+    ) : ModelRepositoryTest(dsl) {
         private data class Fixture(
             val serviceId: ServiceId,
             val environmentId: EnvironmentId,
@@ -208,12 +188,25 @@ class DeploymentsRepositoryTest
             val fixture = fixture()
             val deployment = repository.create(fixture.serviceId, fixture.environmentId, adminPermissions())
 
-            repository.get(deployment.id, adminPermissions())?.status.shouldBeNull()
+            repository.get(deployment.id, adminPermissions())!!.status.status shouldBe EntityStatus.unknown
             repository.runningDeployments(fixture.serviceId, fixture.environmentId) shouldBe 0
 
             statusRepository.updateStatus(deployment.id, EntityStatus.applyRunning)
 
-            repository.get(deployment.id, adminPermissions())?.status shouldBe EntityStatus.applyRunning
+            repository.get(deployment.id, adminPermissions())!!.status.status shouldBe EntityStatus.applyRunning
             repository.runningDeployments(fixture.serviceId, fixture.environmentId) shouldBe 1
+        }
+
+        @Test
+        fun `a deployment surfaces its latest health via the join, defaulting to unknown`() {
+            val fixture = fixture()
+            val deployment = repository.create(fixture.serviceId, fixture.environmentId, adminPermissions())
+
+            repository.get(deployment.id, adminPermissions())!!.health.status shouldBe EntityHealthStatus.unknown
+
+            healthRepository.updateStatus(deployment.id, EntityHealthStatus.unhealthy)
+            healthRepository.updateStatus(deployment.id, EntityHealthStatus.healthy)
+
+            repository.get(deployment.id, adminPermissions())!!.health.status shouldBe EntityHealthStatus.healthy
         }
     }

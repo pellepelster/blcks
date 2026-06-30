@@ -15,6 +15,7 @@ import de.solidblocks.cloud.model.entities.EnvironmentResourceId
 import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.status.EntityHealthRepository
+import de.solidblocks.cloud.model.status.EntityStatusRepository
 import de.solidblocks.cloud.model.tenants.TenantsRepository
 import de.solidblocks.cloud.model.utils.decrypt
 import de.solidblocks.cloud.model.utils.encrypt
@@ -29,6 +30,7 @@ class EnvironmentsRepository(
     dsl: DSLContext,
     val tenantsRepository: TenantsRepository,
     val entityHealthRepository: EntityHealthRepository,
+    val entityStatusRepository: EntityStatusRepository,
     val deploymentsRepository: DeploymentsRepository,
     val baseConfiguration: SolidblocksBaseConfiguration,
 ) : BaseNamedRepository<EnvironmentEntity, EnvironmentId, EnvironmentName>(dsl) {
@@ -38,8 +40,15 @@ class EnvironmentsRepository(
         limit: Int?,
         showDeleted: Boolean,
     ) = dsl
-        .selectFrom(ENVIRONMENTS.leftJoin(TENANTS).on(ENVIRONMENTS.TENANT.eq(TENANTS.ID)))
-        .where(
+        .selectFrom(
+            ENVIRONMENTS
+                .leftJoin(TENANTS)
+                .on(ENVIRONMENTS.TENANT.eq(TENANTS.ID))
+                .leftJoin(entityHealthRepository.latestHealth)
+                .on(ENVIRONMENTS.ID.eq(entityHealthRepository.latestHealthEntity()))
+                .leftJoin(entityStatusRepository.latestStatus)
+                .on(ENVIRONMENTS.ID.eq(entityStatusRepository.latestStatusEntity())),
+        ).where(
             notDeleted(ENVIRONMENTS.DELETED, showDeleted)
                 .and(filter)
                 .and(
@@ -68,7 +77,8 @@ class EnvironmentsRepository(
                     ),
                 sshPublicKey = it.get(ENVIRONMENTS.SSH_PUBLIC_KEY)!!,
                 publicDefault = it.get(ENVIRONMENTS.PUBLIC_DEFAULT)!!,
-                health = entityHealthRepository.latestWithDefault(it.get(ENVIRONMENTS.ID)!!),
+                health = entityHealthRepository.toHealthOrDefault(it, it.get(ENVIRONMENTS.ID)!!),
+                status = entityStatusRepository.toStatusOrDefault(it, it.get(ENVIRONMENTS.ID)!!),
                 activeDeployments =
                     deploymentsRepository.activeDeployments(
                         EnvironmentId(it.get(ENVIRONMENTS.ID)!!),

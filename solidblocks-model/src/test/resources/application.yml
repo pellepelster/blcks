@@ -1,0 +1,8 @@
+spring:
+  # Persistence-layer tests run against the local Postgres `test` database
+  # (assumed to exist; see environments/local). Liquibase applies the shared
+  # changelog on startup; each test wipes its own rows in @BeforeEach.
+  datasource:
+    url: jdbc:postgresql://localhost:5432/test
+    username: postgres
+    password: postgres

@@ -19,7 +19,6 @@ object SolidblocksAdminPrincipal
 class SolidblocksAdminAuthenticationToken :
     AbstractAuthenticationToken(listOf(SimpleGrantedAuthority(ADMIN_ROLE))),
     SolidblocksPrincipal {
-
     init {
         isAuthenticated = true
     }

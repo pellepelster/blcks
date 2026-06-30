@@ -19,6 +19,7 @@ import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.resourcegroups.ResourceGroupsRepository
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.status.EntityHealthRepository
+import de.solidblocks.cloud.model.status.EntityStatusRepository
 import de.solidblocks.cloud.model.utils.blcksObjectMapper
 import org.jooq.Condition
 import org.jooq.DSLContext
@@ -30,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional
 class ServicesRepository(
     dsl: DSLContext,
     val entityHealthRepository: EntityHealthRepository,
+    val entityStatusRepository: EntityStatusRepository,
     val configurationRepository: ConfigurationRepository,
     val resourceGroupsRepository: ResourceGroupsRepository,
 ) : BaseNamedRepository<ServiceEntity, ServiceId, ServiceName>(dsl) {
@@ -82,7 +84,11 @@ class ServicesRepository(
                 .leftJoin(RESOURCE_GROUPS)
                 .on(SERVICES.RESOURCE_GROUP.eq(RESOURCE_GROUPS.ID))
                 .leftJoin(TENANTS)
-                .on(RESOURCE_GROUPS.TENANT.eq(TENANTS.ID)),
+                .on(RESOURCE_GROUPS.TENANT.eq(TENANTS.ID))
+                .leftJoin(entityHealthRepository.latestHealth)
+                .on(SERVICES.ID.eq(entityHealthRepository.latestHealthEntity()))
+                .leftJoin(entityStatusRepository.latestStatus)
+                .on(SERVICES.ID.eq(entityStatusRepository.latestStatusEntity())),
         ).where(
             notDeleted(SERVICES.DELETED, showDeleted)
                 .and(filter)
@@ -97,7 +103,7 @@ class ServicesRepository(
         .apply { limit?.let { this.limit(it) } }
         .fetch()
         .map {
-            it.toServiceEntity(resourceGroupsRepository, entityHealthRepository, permissions)
+            it.toServiceEntity(resourceGroupsRepository, entityHealthRepository, entityStatusRepository, permissions)
         }.let(::attachLinks)
 
     /** Attaches each service's linked-service references and their imported variables in batched queries (no N+1). */

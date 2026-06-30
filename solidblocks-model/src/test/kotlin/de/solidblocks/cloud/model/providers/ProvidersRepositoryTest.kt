@@ -1,7 +1,6 @@
 package de.solidblocks.cloud.model.providers
 
-import de.solidblocks.cloud.model.ModelTestConfiguration
-import de.solidblocks.cloud.model.db.tables.references.PROVIDERS
+import de.solidblocks.cloud.model.ModelRepositoryTest
 import de.solidblocks.cloud.model.entities.ProviderName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import io.kotest.assertions.throwables.shouldThrow
@@ -9,26 +8,18 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.jooq.DSLContext
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
 import java.util.UUID
 
 private fun randomName() = "provider-" + UUID.randomUUID().toString().replace("-", "")
 
-@SpringBootTest(classes = [ModelTestConfiguration::class])
 class ProvidersRepositoryTest
     @Autowired
     constructor(
         private val repository: ProvidersRepository,
-        private val dsl: DSLContext,
-    ) {
-        @BeforeEach
-        fun clean() {
-            dsl.deleteFrom(PROVIDERS).execute()
-        }
-
+        dsl: DSLContext,
+    ) : ModelRepositoryTest(dsl) {
         @Test
         fun `create persists a provider retrievable by id and by name`() {
             val name = randomName()

@@ -61,7 +61,7 @@ class ServersController(
             memory = serverType.memory,
             diskSize = serverType.diskSize,
             diskType = serverType.diskType.literal,
-            status = server.status.literal,
+            status = server.serverStatus.literal,
         )
 
     private fun ServerTypeEntity.toResponse() =

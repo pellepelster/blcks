@@ -9,6 +9,5 @@ data class SolidblocksCoreConfiguration(
     val diffCheckInterval: Int = 30,
     val healthCheckInterval: Int = 30,
 ) {
-    fun sshAdminKeyWithDefault(baseConfiguration: SolidblocksBaseConfiguration) =
-        sshAdminKey ?: "blcks-${baseConfiguration.instance}-admin"
+    fun sshAdminKeyWithDefault(baseConfiguration: SolidblocksBaseConfiguration) = sshAdminKey ?: "blcks-${baseConfiguration.instance}-admin"
 }

@@ -20,6 +20,7 @@ import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.entities.TenantResourceId
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.status.EntityHealthRepository
+import de.solidblocks.cloud.model.status.EntityStatusRepository
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.springframework.stereotype.Repository
@@ -30,6 +31,7 @@ import java.util.UUID
 class TenantsRepository(
     dsl: DSLContext,
     val entityHealthRepository: EntityHealthRepository,
+    val entityStatusRepository: EntityStatusRepository,
 ) : BaseNamedRepository<TenantEntity, TenantId, TenantName>(dsl) {
     @Transactional
     fun create(
@@ -59,8 +61,13 @@ class TenantsRepository(
         limit: Int?,
         showDeleted: Boolean,
     ) = dsl
-        .selectFrom(TENANTS)
-        .where(
+        .selectFrom(
+            TENANTS
+                .leftJoin(entityHealthRepository.latestHealth)
+                .on(TENANTS.ID.eq(entityHealthRepository.latestHealthEntity()))
+                .leftJoin(entityStatusRepository.latestStatus)
+                .on(TENANTS.ID.eq(entityStatusRepository.latestStatusEntity())),
+        ).where(
             notDeleted(TENANTS.DELETED, showDeleted)
                 .and(filter)
                 .and(createPermissionConditions(permissions.permissions, tenants = TENANTS)),
@@ -74,7 +81,8 @@ class TenantsRepository(
                 name = TenantName(it.get(TENANTS.NAME)!!),
                 resourceId = TenantResourceId(it.get(TENANTS.RESOURCE_ID)!!),
                 resourceGroups = resourceGroupBreadcrumbs(tenant),
-                health = entityHealthRepository.latestWithDefault(tenant),
+                health = entityHealthRepository.toHealthOrDefault(it, tenant),
+                status = entityStatusRepository.toStatusOrDefault(it, tenant),
                 environments = environmentBreadcrumbs(tenant),
             )
         }

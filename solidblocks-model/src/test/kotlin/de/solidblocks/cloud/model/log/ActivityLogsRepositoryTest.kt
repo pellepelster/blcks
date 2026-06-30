@@ -1,17 +1,7 @@
 package de.solidblocks.cloud.model.log
 
-import de.solidblocks.cloud.model.ModelTestConfiguration
+import de.solidblocks.cloud.model.ModelRepositoryTest
 import de.solidblocks.cloud.model.UserRepository
-import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
-import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
-import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
-import de.solidblocks.cloud.model.db.tables.references.PROVIDERS
-import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
-import de.solidblocks.cloud.model.db.tables.references.SERVERS
-import de.solidblocks.cloud.model.db.tables.references.SERVER_TYPES
-import de.solidblocks.cloud.model.db.tables.references.SERVICES
-import de.solidblocks.cloud.model.db.tables.references.TENANTS
-import de.solidblocks.cloud.model.db.tables.references.USERS
 import de.solidblocks.cloud.model.deployments.DeploymentsRepository
 import de.solidblocks.cloud.model.environments.EnvironmentsRepository
 import de.solidblocks.cloud.model.providers.ProvidersRepository
@@ -28,15 +18,12 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.jooq.DSLContext
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
 import java.util.UUID
 
 private fun randomName() = "a-" + UUID.randomUUID().toString().replace("-", "")
 
-@SpringBootTest(classes = [ModelTestConfiguration::class])
 class ActivityLogsRepositoryTest
     @Autowired
     constructor(
@@ -50,22 +37,8 @@ class ActivityLogsRepositoryTest
         private val servicesRepository: ServicesRepository,
         private val deploymentsRepository: DeploymentsRepository,
         private val userRepository: UserRepository,
-        private val dsl: DSLContext,
-    ) {
-        @BeforeEach
-        fun clean() {
-            dsl.deleteFrom(ACTIVITY_LOG).execute()
-            dsl.deleteFrom(SERVERS).execute()
-            dsl.deleteFrom(DEPLOYMENTS).execute()
-            dsl.deleteFrom(SERVICES).execute()
-            dsl.deleteFrom(ENVIRONMENTS).execute()
-            dsl.deleteFrom(RESOURCE_GROUPS).execute()
-            dsl.deleteFrom(SERVER_TYPES).execute()
-            dsl.deleteFrom(PROVIDERS).execute()
-            dsl.deleteFrom(USERS).execute()
-            dsl.deleteFrom(TENANTS).execute()
-        }
-
+        dsl: DSLContext,
+    ) : ModelRepositoryTest(dsl) {
         private fun createEnvironment(tenant: de.solidblocks.cloud.model.entities.TenantId) =
             environmentsRepository.create(
                 tenant = tenant,
@@ -155,5 +128,30 @@ class ActivityLogsRepositoryTest
 
             repository.list("srn:${tenant.name.name}:*:*".parsePermissions(), tenant.id, 0, 10).entries shouldHaveSize 1
             repository.list("srn:${otherTenant.name.name}:*:*".parsePermissions(), tenant.id, 0, 10).entries shouldHaveSize 0
+        }
+
+        @Test
+        fun `list filters entries by the since timestamp`() {
+            val tenant = tenantsRepository.create(randomName(), adminPermissions())
+            val entry = repository.log(tenant, ActivityLogSeverity.info, "logged", actor = null)
+
+            repository.list(adminPermissions(), tenant.id, 0, 10, since = entry.timestamp).entries shouldHaveSize 1
+            repository.list(adminPermissions(), tenant.id, 0, 10, since = entry.timestamp.plusSeconds(60)).entries shouldHaveSize 0
+        }
+
+        @Test
+        fun `list paginates entries newest first across pages`() {
+            val tenant = tenantsRepository.create(randomName(), adminPermissions())
+            repository.log(tenant, ActivityLogSeverity.info, "first", actor = null)
+            repository.log(tenant, ActivityLogSeverity.info, "second", actor = null)
+            repository.log(tenant, ActivityLogSeverity.info, "third", actor = null)
+
+            val firstPage = repository.list(adminPermissions(), tenant.id, 0, 2)
+            firstPage.total shouldBe 3
+            firstPage.entries.map { it.line } shouldBe listOf("third", "second")
+
+            val secondPage = repository.list(adminPermissions(), tenant.id, 1, 2)
+            secondPage.total shouldBe 3
+            secondPage.entries.map { it.line } shouldBe listOf("first")
         }
     }

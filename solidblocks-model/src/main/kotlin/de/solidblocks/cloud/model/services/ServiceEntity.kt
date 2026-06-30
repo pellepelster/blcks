@@ -11,13 +11,16 @@ import de.solidblocks.cloud.model.resourcegroups.ResourceGroupEntity
 import de.solidblocks.cloud.model.resourcegroups.ResourceGroupsRepository
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.status.EntityHealthRepository
+import de.solidblocks.cloud.model.status.EntityStatusRepository
 import de.solidblocks.cloud.model.status.HealthEntity
+import de.solidblocks.cloud.model.status.StatusEntity
 
 data class ServiceEntity(
     override val id: ServiceId,
     override val name: ServiceName,
     override val resourceId: ServiceResourceId,
     val health: HealthEntity,
+    val status: StatusEntity,
     val type: String,
     val resourceGroup: ResourceGroupEntity,
     val links: List<ServiceLinkEntity> = emptyList(),
@@ -26,12 +29,14 @@ data class ServiceEntity(
 fun org.jooq.Record.toServiceEntity(
     resourceGroupsRepository: ResourceGroupsRepository,
     entityHealthRepository: EntityHealthRepository,
+    entityStatusRepository: EntityStatusRepository,
     permissions: ResourcePermissions,
 ) = ServiceEntity(
     id = ServiceId(this.get(SERVICES.ID)!!),
     resourceId = ServiceResourceId(this.get(SERVICES.RESOURCE_ID)!!),
     name = ServiceName(this.get(SERVICES.NAME)!!),
-    health = entityHealthRepository.latestWithDefault(this.get(SERVICES.ID)!!),
+    health = entityHealthRepository.toHealthOrDefault(this, this.get(SERVICES.ID)!!),
+    status = entityStatusRepository.toStatusOrDefault(this, this.get(SERVICES.ID)!!),
     type = this.get(SERVICES.TYPE)!!,
     resourceGroup =
         resourceGroupsRepository.get(

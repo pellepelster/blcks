@@ -1,18 +1,16 @@
 package de.solidblocks.cloud.model.environments
 
-import de.solidblocks.cloud.model.ModelTestConfiguration
-import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
-import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
+import de.solidblocks.cloud.model.ModelRepositoryTest
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
-import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
-import de.solidblocks.cloud.model.db.tables.references.SERVERS
-import de.solidblocks.cloud.model.db.tables.references.SERVICES
-import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.entities.EnvironmentName
 import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.resources.parsePermissions
+import de.solidblocks.cloud.model.status.EntityHealthRepository
+import de.solidblocks.cloud.model.status.EntityHealthStatus
+import de.solidblocks.cloud.model.status.EntityStatus
+import de.solidblocks.cloud.model.status.EntityStatusRepository
 import de.solidblocks.cloud.model.tenants.TenantsRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
@@ -21,31 +19,46 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import org.jooq.DSLContext
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
 import java.util.UUID
 
 private fun randomName() = "e-" + UUID.randomUUID().toString().replace("-", "")
 
-@SpringBootTest(classes = [ModelTestConfiguration::class])
 class EnvironmentsRepositoryTest
     @Autowired
     constructor(
         private val repository: EnvironmentsRepository,
         private val tenantsRepository: TenantsRepository,
+        private val entityHealthRepository: EntityHealthRepository,
+        private val entityStatusRepository: EntityStatusRepository,
         private val dsl: DSLContext,
-    ) {
-        @BeforeEach
-        fun clean() {
-            dsl.deleteFrom(ACTIVITY_LOG).execute()
-            dsl.deleteFrom(SERVERS).execute()
-            dsl.deleteFrom(DEPLOYMENTS).execute()
-            dsl.deleteFrom(SERVICES).execute()
-            dsl.deleteFrom(ENVIRONMENTS).execute()
-            dsl.deleteFrom(RESOURCE_GROUPS).execute()
-            dsl.deleteFrom(TENANTS).execute()
+    ) : ModelRepositoryTest(dsl) {
+        @Test
+        fun `get surfaces the latest health and status, defaulting to unknown`() {
+            val tenant = tenantsRepository.create(randomName(), adminPermissions())
+            val environment =
+                repository.create(
+                    tenant = tenant.id,
+                    name = randomName(),
+                    sshPrivateKey = "private",
+                    sshPublicKey = "public",
+                    publicDefault = false,
+                    permissions = adminPermissions(),
+                )
+
+            repository.get(environment.id, adminPermissions())!!.let {
+                it.health.status shouldBe EntityHealthStatus.unknown
+                it.status.status shouldBe EntityStatus.unknown
+            }
+
+            entityHealthRepository.updateStatus(environment.id, EntityHealthStatus.healthy)
+            entityStatusRepository.updateStatus(environment.id, EntityStatus.applyRunning)
+
+            repository.get(environment.id, adminPermissions())!!.let {
+                it.health.status shouldBe EntityHealthStatus.healthy
+                it.status.status shouldBe EntityStatus.applyRunning
+            }
         }
 
         @Test

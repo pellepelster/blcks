@@ -1,35 +1,57 @@
+import liquibase.Contexts
+import liquibase.LabelExpression
+import liquibase.Liquibase
+import liquibase.database.DatabaseFactory
+import liquibase.database.jvm.JdbcConnection
+import liquibase.resource.DirectoryResourceAccessor
 import nu.studer.gradle.jooq.JooqEdition
 import nu.studer.gradle.jooq.JooqGenerate
-import org.gradle.process.JavaExecSpec
 import org.jooq.meta.jaxb.Logging
+import java.sql.DriverManager
+
+buildscript {
+    dependencies {
+        classpath("org.postgresql:postgresql:42.7.5")
+        classpath("org.liquibase:liquibase-core:4.31.1")
+        classpath("org.yaml:snakeyaml:2.2")
+    }
+}
 
 plugins {
     `java-library`
     id("de.solidblocks.kotlin-conventions")
-    id("de.solidblocks.testcontainers-conventions")
     kotlin("plugin.spring") version "2.1.21"
     id("nu.studer.jooq") version "10.2.1"
 }
 
-sourceSets {
-    create("jooqInit")
-}
-
-// The KotlinGenerator output (build/generated-src/jooq/main) is added as a plain
-// Kotlin source dir; codegen runs before compilation.
 kotlin {
     sourceSets["main"].kotlin.srcDir(layout.buildDirectory.dir("generated-src/jooq/main"))
 }
 
 tasks.named("compileKotlin") { dependsOn("generateJooq") }
 
-tasks.withType<JooqGenerate>().configureEach {
-    javaExecSpec =
-        Action<JavaExecSpec> {
-            systemProperty("api.version", "1.44")
-            environment("DOCKER_HOST", System.getenv("DOCKER_HOST") ?: "unix:///var/run/docker.sock")
+val jooqDbUrl = "jdbc:postgresql://localhost:5432/jooq"
+val jooqDbUser = "postgres"
+val jooqDbPassword = "postgres"
+
+val migrateJooqDatabase by
+    tasks.registering {
+        description = "Applies the Liquibase changelog to the `jooq` codegen database (assumed to already exist)."
+        doLast {
+            DriverManager.getConnection(jooqDbUrl, jooqDbUser, jooqDbPassword).use { connection ->
+                val database =
+                    DatabaseFactory
+                        .getInstance()
+                        .findCorrectDatabaseImplementation(JdbcConnection(connection))
+                DirectoryResourceAccessor(file("src/main/resources")).use { accessor ->
+                    Liquibase("db/changelog/db.changelog-master.yaml", accessor, database)
+                        .update(Contexts(), LabelExpression())
+                }
+            }
         }
-}
+    }
+
+tasks.withType<JooqGenerate>().configureEach { dependsOn(migrateJooqDatabase) }
 
 dependencies {
     api(platform("org.springframework.boot:spring-boot-dependencies:3.5.6"))
@@ -45,21 +67,11 @@ dependencies {
     implementation("org.liquibase:liquibase-core")
     implementation("org.springframework.security:spring-security-crypto")
 
-    // Bootstrap source set: only needs Liquibase + JDBC to migrate the codegen DB.
-    "jooqInitImplementation"("org.liquibase:liquibase-core:4.31.1")
-
-    // jOOQ codegen runs against an ephemeral Testcontainers Postgres. These stay on
-    // the plugin's isolated `jooqGenerator` classpath, never the module's own.
-    jooqGenerator(sourceSets["jooqInit"].runtimeClasspath) // bootstrap class + kotlin-stdlib + Liquibase
-    jooqGenerator(files("src/main/resources")) // changelog on the classpath for the bootstrap
+    // jOOQ codegen reads the schema from a running Postgres `jooq` database. The
+    // driver stays on the plugin's isolated `jooqGenerator` classpath.
     jooqGenerator("org.postgresql:postgresql:42.7.5")
-    jooqGenerator("org.testcontainers:postgresql:1.20.6")
-    jooqGenerator("ch.qos.logback:logback-classic:1.5.18") // surface codegen/Testcontainers logs
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
-    testImplementation("org.springframework.boot:spring-boot-testcontainers")
-    testImplementation("org.testcontainers:postgresql")
-    testImplementation("org.testcontainers:junit-jupiter")
     testRuntimeOnly("org.postgresql:postgresql")
 }
 
@@ -72,10 +84,12 @@ jooq {
             jooqConfiguration.apply {
                 logging = Logging.WARN
                 jdbc.apply {
-                    // Testcontainers self-starting URL; the schema is applied by the
-                    // TC_INITFUNCTION before jOOQ reads the database.
-                    driver = "org.testcontainers.jdbc.ContainerDatabaseDriver"
-                    url = "jdbc:tc:postgresql:18:///blcks?TC_INITFUNCTION=de.solidblocks.cloud.codegen.JooqInit::initialize"
+                    // Reads the schema from a Postgres `jooq` database expected to be
+                    // running at the default local port (see environments/local).
+                    driver = "org.postgresql.Driver"
+                    url = "jdbc:postgresql://localhost:5432/jooq"
+                    user = "postgres"
+                    password = "postgres"
                 }
                 generator.apply {
                     name = "org.jooq.codegen.KotlinGenerator"

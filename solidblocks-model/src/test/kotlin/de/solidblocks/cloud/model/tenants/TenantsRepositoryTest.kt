@@ -1,53 +1,38 @@
 package de.solidblocks.cloud.model.tenants
 
-import de.solidblocks.cloud.model.ModelTestConfiguration
-import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
-import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
-import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
-import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
-import de.solidblocks.cloud.model.db.tables.references.SERVERS
-import de.solidblocks.cloud.model.db.tables.references.SERVICES
-import de.solidblocks.cloud.model.db.tables.references.TENANTS
+import de.solidblocks.cloud.model.ModelRepositoryTest
 import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.environments.EnvironmentsRepository
 import de.solidblocks.cloud.model.resourcegroups.ResourceGroupsRepository
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.resources.parsePermissions
+import de.solidblocks.cloud.model.status.EntityHealthRepository
+import de.solidblocks.cloud.model.status.EntityHealthStatus
+import de.solidblocks.cloud.model.status.EntityStatus
+import de.solidblocks.cloud.model.status.EntityStatusRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.jooq.DSLContext
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
 import java.util.UUID
 
 private fun randomName() = "t-" + UUID.randomUUID().toString().replace("-", "")
 
-@SpringBootTest(classes = [ModelTestConfiguration::class])
 class TenantsRepositoryTest
     @Autowired
     constructor(
         private val repository: TenantsRepository,
         private val resourceGroupsRepository: ResourceGroupsRepository,
         private val environmentsRepository: EnvironmentsRepository,
-        private val dsl: DSLContext,
-    ) {
-        @BeforeEach
-        fun clean() {
-            dsl.deleteFrom(ACTIVITY_LOG).execute()
-            dsl.deleteFrom(SERVERS).execute()
-            dsl.deleteFrom(DEPLOYMENTS).execute()
-            dsl.deleteFrom(SERVICES).execute()
-            dsl.deleteFrom(ENVIRONMENTS).execute()
-            dsl.deleteFrom(RESOURCE_GROUPS).execute()
-            dsl.deleteFrom(TENANTS).execute()
-        }
-
+        private val entityHealthRepository: EntityHealthRepository,
+        private val entityStatusRepository: EntityStatusRepository,
+        dsl: DSLContext,
+    ) : ModelRepositoryTest(dsl) {
         @Test
         fun `create persists a tenant retrievable by id and by name`() {
             val name = randomName()
@@ -111,6 +96,26 @@ class TenantsRepositoryTest
         }
 
         @Test
+        fun `list returns the latest health for each tenant via the join`() {
+            val tenant = repository.create(randomName(), adminPermissions())
+            entityHealthRepository.updateStatus(tenant.id, EntityHealthStatus.unhealthy)
+            entityHealthRepository.updateStatus(tenant.id, EntityHealthStatus.healthy)
+
+            val loaded = repository.list(adminPermissions()).single { it.id == tenant.id }
+
+            loaded.health.status shouldBe EntityHealthStatus.healthy
+        }
+
+        @Test
+        fun `list defaults to unknown health when a tenant has no health row`() {
+            val tenant = repository.create(randomName(), adminPermissions())
+
+            val loaded = repository.list(adminPermissions()).single { it.id == tenant.id }
+
+            loaded.health.status shouldBe EntityHealthStatus.unknown
+        }
+
+        @Test
         fun `the tenant carries breadcrumbs for its resource groups and environments`() {
             val tenant = repository.create(randomName(), adminPermissions())
             val resourceGroup = resourceGroupsRepository.create(tenant.id, randomName(), adminPermissions())
@@ -130,5 +135,56 @@ class TenantsRepositoryTest
             loaded.resourceGroups.single().id shouldBe resourceGroup.id
             loaded.environments shouldHaveSize 1
             loaded.environments.single().id shouldBe environment.id
+        }
+
+        @Test
+        fun `list surfaces each tenant's latest status via the join`() {
+            val acme = repository.create(randomName(), adminPermissions())
+            val globex = repository.create(randomName(), adminPermissions())
+            entityStatusRepository.updateStatus(acme.id, EntityStatus.applyPending)
+            entityStatusRepository.updateStatus(acme.id, EntityStatus.ok)
+            entityStatusRepository.updateStatus(globex.id, EntityStatus.error)
+
+            val loaded = repository.list(adminPermissions())
+            loaded.single { it.id == acme.id }.status.status shouldBe EntityStatus.ok
+            loaded.single { it.id == globex.id }.status.status shouldBe EntityStatus.error
+        }
+
+        @Test
+        fun `list defaults to unknown status when a tenant has no status row`() {
+            val tenant = repository.create(randomName(), adminPermissions())
+
+            repository
+                .list(adminPermissions())
+                .single { it.id == tenant.id }
+                .status.status shouldBe EntityStatus.unknown
+        }
+
+        @Test
+        fun `the status join surfaces the latest row even when timestamps tie`() {
+            val tenant = repository.create(randomName(), adminPermissions())
+
+            // Written in the same tick; the UUIDv7 id tie-breaks by insertion order.
+            entityStatusRepository.updateStatus(tenant.id, EntityStatus.applyPending)
+            entityStatusRepository.updateStatus(tenant.id, EntityStatus.ok)
+
+            repository.get(tenant.id, adminPermissions())!!.status.status shouldBe EntityStatus.ok
+        }
+
+        @Test
+        fun `the join surfaces health and status independently`() {
+            val healthOnly = repository.create(randomName(), adminPermissions())
+            val statusOnly = repository.create(randomName(), adminPermissions())
+            entityHealthRepository.updateStatus(healthOnly.id, EntityHealthStatus.healthy)
+            entityStatusRepository.updateStatus(statusOnly.id, EntityStatus.ok)
+
+            repository.get(healthOnly.id, adminPermissions())!!.let {
+                it.health.status shouldBe EntityHealthStatus.healthy
+                it.status.status shouldBe EntityStatus.unknown
+            }
+            repository.get(statusOnly.id, adminPermissions())!!.let {
+                it.health.status shouldBe EntityHealthStatus.unknown
+                it.status.status shouldBe EntityStatus.ok
+            }
         }
     }

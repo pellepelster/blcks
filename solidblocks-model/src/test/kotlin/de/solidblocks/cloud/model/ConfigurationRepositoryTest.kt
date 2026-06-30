@@ -1,7 +1,6 @@
 package de.solidblocks.cloud.model
 
 import de.solidblocks.cloud.model.configuration.ConfigurationRepository
-import de.solidblocks.cloud.model.db.tables.references.CONFIGURATION_VALUES
 import de.solidblocks.cloud.model.entities.EntityId
 import io.kotest.assertions.assertSoftly
 import io.kotest.assertions.throwables.shouldThrow
@@ -9,26 +8,18 @@ import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import org.jooq.DSLContext
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
 import java.util.UUID
 
 private fun randomName() = "n-" + UUID.randomUUID().toString().replace("-", "")
 
-@SpringBootTest(classes = [ModelTestConfiguration::class])
 class ConfigurationRepositoryTest
     @Autowired
     constructor(
         private val repository: ConfigurationRepository,
-        private val dsl: DSLContext,
-    ) {
-        @BeforeEach
-        fun clean() {
-            dsl.deleteFrom(CONFIGURATION_VALUES).execute()
-        }
-
+        dsl: DSLContext,
+    ) : ModelRepositoryTest(dsl) {
         @Test
         fun `a value set by name with no value is stored as null`() {
             val name = randomName()

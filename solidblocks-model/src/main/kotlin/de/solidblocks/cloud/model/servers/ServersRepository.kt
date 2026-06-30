@@ -77,7 +77,7 @@ class ServersRepository(
                 serverType = ServerTypeId(it.get(SERVERS.SERVER_TYPE)!!),
                 tenant = it.get(SERVERS.TENANT)?.let { uuid -> TenantId(uuid) },
                 environment = it.get(SERVERS.ENVIRONMENT)?.let { uuid -> EnvironmentId(uuid) },
-                status = ServerStatus.fromLiteral(it.get(SERVERS.STATUS)!!),
+                serverStatus = ServerStatus.fromLiteral(it.get(SERVERS.STATUS)!!),
             )
         }
 

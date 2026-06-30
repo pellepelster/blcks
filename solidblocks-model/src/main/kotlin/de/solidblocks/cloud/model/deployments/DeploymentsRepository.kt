@@ -32,8 +32,6 @@ import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
 import org.jooq.impl.DSL.count
-import org.jooq.impl.DSL.max
-import org.jooq.impl.DSL.select
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 import java.time.ZoneOffset
@@ -105,7 +103,11 @@ class DeploymentsRepository(
                     .join(TENANTS)
                     .on(ENVIRONMENTS.TENANT.eq(TENANTS.ID))
                     .leftJoin(superseded)
-                    .on(DEPLOYMENTS.SUPERSEDED_BY.eq(superseded.ID)),
+                    .on(DEPLOYMENTS.SUPERSEDED_BY.eq(superseded.ID))
+                    .leftJoin(healthRepository.latestHealth)
+                    .on(DEPLOYMENTS.ID.eq(healthRepository.latestHealthEntity()))
+                    .leftJoin(statusRepository.latestStatus)
+                    .on(DEPLOYMENTS.ID.eq(statusRepository.latestStatusEntity())),
             ).where(
                 notDeleted(DEPLOYMENTS.DELETED, showDeleted)
                     .and(filter)
@@ -124,8 +126,8 @@ class DeploymentsRepository(
             .map {
                 DeploymentEntity(
                     id = DeploymentId(it.get(DEPLOYMENTS.ID)!!),
-                    health = healthRepository.latestWithDefault(it.get(DEPLOYMENTS.ID)!!),
-                    status = statusRepository.latest(it.get(DEPLOYMENTS.ID)!!)?.status,
+                    health = healthRepository.toHealthOrDefault(it, it.get(DEPLOYMENTS.ID)!!),
+                    status = statusRepository.toStatusOrDefault(it, it.get(DEPLOYMENTS.ID)!!),
                     resourceId = DeploymentResourceId(it.get(DEPLOYMENTS.RESOURCE_ID)!!),
                     service = servicesRepository.get(ServiceId(it.get(DEPLOYMENTS.SERVICE)!!), permissions)!!,
                     created = it.get(DEPLOYMENTS.CREATED)!!.toInstant(ZoneOffset.UTC),
@@ -169,40 +171,23 @@ class DeploymentsRepository(
     fun runningDeployments(
         service: ServiceId,
         environment: EnvironmentId,
-    ): Int {
-        val latestEntityStatusIds =
-            select(ENTITY_STATUS.ENTITY, max(ENTITY_STATUS.TIMESTAMP).`as`(ENTITY_STATUS.TIMESTAMP))
-                .from(ENTITY_STATUS)
-                .groupBy(ENTITY_STATUS.ENTITY)
-
-        val latestEntityStatus =
-            dsl
-                .select(ENTITY_STATUS.ENTITY, ENTITY_STATUS.STATUS)
-                .from(ENTITY_STATUS)
-                .innerJoin(latestEntityStatusIds)
-                .on(
-                    ENTITY_STATUS.ENTITY
-                        .eq(latestEntityStatusIds.field(ENTITY_STATUS.ENTITY))
-                        .and(ENTITY_STATUS.TIMESTAMP.eq(latestEntityStatusIds.field(ENTITY_STATUS.TIMESTAMP))),
-                ).asTable("latestEntityStatus")
-
-        return dsl
+    ): Int =
+        dsl
             .select(count())
             .from(
                 DEPLOYMENTS
-                    .leftJoin(latestEntityStatus)
-                    .on(DEPLOYMENTS.ID.eq(latestEntityStatus.field(ENTITY_STATUS.ENTITY))),
+                    .leftJoin(statusRepository.latestStatus)
+                    .on(DEPLOYMENTS.ID.eq(statusRepository.latestStatusEntity())),
             ).where(
                 DEPLOYMENTS.SERVICE.eq(service.uuid).and(
                     DEPLOYMENTS.ENVIRONMENT.eq(environment.uuid).and(
-                        latestEntityStatus
+                        statusRepository.latestStatus
                             .field(ENTITY_STATUS.STATUS)!!
                             .`in`(EntityStatus.applyPending.name, EntityStatus.applyRunning.name),
                     ),
                 ),
             ).fetchSingle()
             .component1()
-    }
 
     fun list(
         environment: EnvironmentId,

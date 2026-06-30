@@ -100,7 +100,7 @@ class ServerServiceTest
             view.serverType.name shouldBe ServerTypeName("cx21")
             view.server.tenant shouldBe tenant.id
             view.server.environment shouldBe environmentService.getDefault(tenant.id, permissions(tenant))!!.id
-            view.server.status shouldBe ServerStatus.UNKNOWN
+            view.server.serverStatus shouldBe ServerStatus.UNKNOWN
         }
 
         @Test

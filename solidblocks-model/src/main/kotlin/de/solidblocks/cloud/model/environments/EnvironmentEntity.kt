@@ -7,6 +7,7 @@ import de.solidblocks.cloud.model.entities.EnvironmentResourceId
 import de.solidblocks.cloud.model.entities.NamedResourceEntity
 import de.solidblocks.cloud.model.entities.NamedResourceEntityReference
 import de.solidblocks.cloud.model.status.HealthEntity
+import de.solidblocks.cloud.model.status.StatusEntity
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.cloud.model.tenants.TenantEntityReference
 import java.time.Instant
@@ -16,6 +17,7 @@ data class EnvironmentEntity(
     override val name: EnvironmentName,
     override val resourceId: EnvironmentResourceId,
     val health: HealthEntity,
+    val status: StatusEntity,
     val sshPrivateKey: String,
     val sshPublicKey: String,
     val tenant: TenantEntity,

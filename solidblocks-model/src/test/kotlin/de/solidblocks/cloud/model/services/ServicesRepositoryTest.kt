@@ -1,20 +1,15 @@
 package de.solidblocks.cloud.model.services
 
-import de.solidblocks.cloud.model.ModelTestConfiguration
-import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
-import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
-import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
-import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
-import de.solidblocks.cloud.model.db.tables.references.SERVERS
-import de.solidblocks.cloud.model.db.tables.references.SERVICES
-import de.solidblocks.cloud.model.db.tables.references.SERVICE_LINKS
-import de.solidblocks.cloud.model.db.tables.references.SERVICE_LINK_VARIABLES
-import de.solidblocks.cloud.model.db.tables.references.TENANTS
+import de.solidblocks.cloud.model.ModelRepositoryTest
 import de.solidblocks.cloud.model.entities.ServiceName
 import de.solidblocks.cloud.model.resourcegroups.ResourceGroupsRepository
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.resources.parsePermissions
+import de.solidblocks.cloud.model.status.EntityHealthRepository
+import de.solidblocks.cloud.model.status.EntityHealthStatus
+import de.solidblocks.cloud.model.status.EntityStatus
+import de.solidblocks.cloud.model.status.EntityStatusRepository
 import de.solidblocks.cloud.model.tenants.TenantsRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
@@ -23,34 +18,40 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import org.jooq.DSLContext
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
 import java.util.UUID
 
 private fun randomName() = "s-" + UUID.randomUUID().toString().replace("-", "")
 
-@SpringBootTest(classes = [ModelTestConfiguration::class])
 class ServicesRepositoryTest
     @Autowired
     constructor(
         private val repository: ServicesRepository,
         private val resourceGroupsRepository: ResourceGroupsRepository,
         private val tenantsRepository: TenantsRepository,
-        private val dsl: DSLContext,
-    ) {
-        @BeforeEach
-        fun clean() {
-            dsl.deleteFrom(ACTIVITY_LOG).execute()
-            dsl.deleteFrom(SERVERS).execute()
-            dsl.deleteFrom(DEPLOYMENTS).execute()
-            dsl.deleteFrom(SERVICE_LINK_VARIABLES).execute()
-            dsl.deleteFrom(SERVICE_LINKS).execute()
-            dsl.deleteFrom(SERVICES).execute()
-            dsl.deleteFrom(ENVIRONMENTS).execute()
-            dsl.deleteFrom(RESOURCE_GROUPS).execute()
-            dsl.deleteFrom(TENANTS).execute()
+        private val entityHealthRepository: EntityHealthRepository,
+        private val entityStatusRepository: EntityStatusRepository,
+        dsl: DSLContext,
+    ) : ModelRepositoryTest(dsl) {
+        @Test
+        fun `get surfaces the latest health and status, defaulting to unknown`() {
+            val tenant = tenantsRepository.create(randomName(), adminPermissions())
+            val group = resourceGroupsRepository.create(tenant.id, randomName(), adminPermissions())
+            val service = repository.create(group.id, randomName(), "docker", adminPermissions())
+
+            repository.get(service.id, adminPermissions())!!.let {
+                it.health.status shouldBe EntityHealthStatus.unknown
+                it.status.status shouldBe EntityStatus.unknown
+            }
+
+            entityHealthRepository.updateStatus(service.id, EntityHealthStatus.unhealthy)
+            entityStatusRepository.updateStatus(service.id, EntityStatus.error)
+
+            repository.get(service.id, adminPermissions())!!.let {
+                it.health.status shouldBe EntityHealthStatus.unhealthy
+                it.status.status shouldBe EntityStatus.error
+            }
         }
 
         @Test

@@ -20,3 +20,13 @@ provider "postgresql" {
 module "blcks-db" {
   source = "../../modules/blcks-db"
 }
+
+resource "postgresql_database" "generate" {
+  name  = "jooq"
+  owner = "postgres"
+}
+
+resource "postgresql_database" "test" {
+  name  = "test"
+  owner = "postgres"
+}

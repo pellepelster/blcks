@@ -12,12 +12,14 @@ import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.entities.TenantResourceId
 import de.solidblocks.cloud.model.status.HealthEntity
+import de.solidblocks.cloud.model.status.StatusEntity
 
 data class TenantEntity(
     override val id: TenantId,
     override val name: TenantName,
     override val resourceId: TenantResourceId,
     val health: HealthEntity,
+    val status: StatusEntity,
     val resourceGroups: List<NamedResourceEntityReference<ResourceGroupId, ResourceGroupResourceId, ResourceGroupName>>,
     val environments: List<NamedResourceEntityReference<EnvironmentId, EnvironmentResourceId, EnvironmentName>>,
 ) : NamedResourceEntity<TenantId, TenantResourceId, TenantName>

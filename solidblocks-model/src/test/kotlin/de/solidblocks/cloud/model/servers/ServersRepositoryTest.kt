@@ -1,8 +1,6 @@
 package de.solidblocks.cloud.model.servers
 
-import de.solidblocks.cloud.model.ModelTestConfiguration
-import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
-import de.solidblocks.cloud.model.db.tables.references.SERVERS
+import de.solidblocks.cloud.model.ModelRepositoryTest
 import de.solidblocks.cloud.model.environments.EnvironmentsRepository
 import de.solidblocks.cloud.model.providers.ProvidersRepository
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -14,15 +12,12 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.jooq.DSLContext
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
 import java.util.UUID
 
 private fun randomName() = "s-" + UUID.randomUUID().toString().replace("-", "")
 
-@SpringBootTest(classes = [ModelTestConfiguration::class])
 class ServersRepositoryTest
     @Autowired
     constructor(
@@ -31,17 +26,8 @@ class ServersRepositoryTest
         private val providersRepository: ProvidersRepository,
         private val tenantsRepository: TenantsRepository,
         private val environmentsRepository: EnvironmentsRepository,
-        private val dsl: DSLContext,
-    ) {
-        // Only servers (a leaf table) need clearing here; the parent tables this
-        // test creates are cleaned by the other repository tests, which now also
-        // clear servers first so its foreign keys never block their teardown.
-        @BeforeEach
-        fun clean() {
-            dsl.deleteFrom(ACTIVITY_LOG).execute()
-            dsl.deleteFrom(SERVERS).execute()
-        }
-
+        dsl: DSLContext,
+    ) : ModelRepositoryTest(dsl) {
         private fun createServerType() =
             serverTypesRepository.create(
                 randomName(),
@@ -63,11 +49,11 @@ class ServersRepositoryTest
             created.serverType shouldBe serverType.id
             created.tenant.shouldBeNull()
             created.environment.shouldBeNull()
-            created.status shouldBe ServerStatus.UNKNOWN
+            created.serverStatus shouldBe ServerStatus.UNKNOWN
 
             val fetched = repository.get(created.id, adminPermissions()).shouldNotBeNull()
             fetched.serverType shouldBe serverType.id
-            fetched.status shouldBe ServerStatus.UNKNOWN
+            fetched.serverStatus shouldBe ServerStatus.UNKNOWN
 
             // round-trips by its public resource id too
             repository.get(created.resourceId, adminPermissions())?.id shouldBe created.id

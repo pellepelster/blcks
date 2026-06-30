@@ -12,14 +12,17 @@ import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfiguration
 import de.solidblocks.cloud.backend.service.model.ServiceLinkRequest
 import de.solidblocks.cloud.backend.service.model.ServiceReferenceResponse
 import de.solidblocks.cloud.backend.service.model.ServiceResponse
+import de.solidblocks.cloud.backend.service.model.ServiceStatusResponse
 import de.solidblocks.cloud.backend.service.model.UpdateServiceRequest
 import de.solidblocks.cloud.backend.service.model.ValidateWizardStepRequest
+import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.services.ServiceLink
 import de.solidblocks.cloud.model.services.ServiceLinkEntity
 import de.solidblocks.cloud.model.services.ServiceLinkVariable
+import de.solidblocks.cloud.model.status.EntityStatus
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
@@ -46,6 +49,7 @@ import java.util.UUID
 class ServicesController(
     private val servicesService: ServicesService,
     private val serviceManagerRegistry: ServiceManagerRegistry,
+    private val entityStatusService: EntityStatusService,
 ) {
     @Operation(operationId = "createFromWizard")
     @PostMapping(value = ["/services"], consumes = [MediaType.APPLICATION_JSON_VALUE])
@@ -124,6 +128,24 @@ class ServicesController(
         val service =
             servicesService.get(ServiceId(id), permissions) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         return service.toResponse(servicesService.getConfiguration(ServiceId(id), permissions) ?: emptyMap())
+    }
+
+    @Operation(operationId = "getServiceStatus")
+    @GetMapping(value = ["/services/{id}/status"])
+    fun status(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+    ): ServiceStatusResponse {
+        val permissions = permissions(principal)
+        val service =
+            servicesService.get(ServiceId(id), permissions) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        val status = entityStatusService.latest(ServiceId(id))
+        return ServiceStatusResponse(
+            status = status?.status?.name ?: EntityStatus.unknown.name,
+            health = service.health.status.name,
+            statusTimestamp = status?.timestamp,
+            healthTimestamp = service.health.timestamp,
+        )
     }
 
     @PutMapping(value = ["/services/{id}"], consumes = [MediaType.APPLICATION_JSON_VALUE])
