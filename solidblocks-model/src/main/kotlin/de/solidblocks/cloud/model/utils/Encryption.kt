@@ -1,6 +1,6 @@
 package de.solidblocks.cloud.model.utils
 
-import de.solidblocks.cloud.model.SolidblocksBaseConfiguration
+import de.solidblocks.base.SolidblocksBaseConfiguration
 import org.springframework.security.crypto.codec.Hex
 import org.springframework.security.crypto.encrypt.Encryptors
 import java.security.SecureRandom

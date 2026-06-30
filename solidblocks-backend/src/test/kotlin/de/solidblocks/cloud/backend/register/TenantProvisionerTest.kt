@@ -2,6 +2,7 @@ package de.solidblocks.cloud.backend.register
 
 import de.solidblocks.cloud.backend.BackendModelTestConfiguration
 import de.solidblocks.cloud.backend.environment.EnvironmentService
+import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService.Companion.DEFAULT_RESOURCE_GROUP_NAME
 import de.solidblocks.cloud.backend.security.SolidblocksJwtAuthenticationConverter
@@ -9,8 +10,9 @@ import de.solidblocks.cloud.backend.service.DockerService
 import de.solidblocks.cloud.backend.service.PostgresService
 import de.solidblocks.cloud.backend.service.ServiceManagerRegistry
 import de.solidblocks.cloud.backend.service.ServicesService
-import de.solidblocks.cloud.backend.tenant.TenantService
+import de.solidblocks.cloud.backend.tenant.TenantsService
 import de.solidblocks.cloud.backend.user.UserService
+import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
@@ -33,7 +35,8 @@ import java.util.UUID
     classes = [
         BackendModelTestConfiguration::class,
         UserService::class,
-        TenantService::class,
+        ActivityLogService::class,
+        TenantsService::class,
         ResourceGroupService::class,
         EnvironmentService::class,
         ServicesService::class,
@@ -48,12 +51,13 @@ class TenantProvisionerTest
     @Autowired
     constructor(
         private val tenantProvisioner: TenantProvisioner,
-        private val tenantService: TenantService,
+        private val tenantsService: TenantsService,
         private val resourceGroupService: ResourceGroupService,
         private val dsl: DSLContext,
     ) {
         @BeforeEach
         fun clean() {
+            dsl.deleteFrom(ACTIVITY_LOG).execute()
             dsl.deleteFrom(DEPLOYMENTS).execute()
             dsl.deleteFrom(SERVICES).execute()
             dsl.deleteFrom(ENVIRONMENTS).execute()
@@ -68,7 +72,7 @@ class TenantProvisionerTest
 
             tenantProvisioner.provision(name, UUID.randomUUID().toString())
 
-            val tenant = tenantService.getByName(TenantName(name), adminPermissions())
+            val tenant = tenantsService.getByName(TenantName(name), adminPermissions())
             tenant.shouldNotBeNull()
 
             val resourceGroup = resourceGroupService.getDefault(tenant.id, adminPermissions())

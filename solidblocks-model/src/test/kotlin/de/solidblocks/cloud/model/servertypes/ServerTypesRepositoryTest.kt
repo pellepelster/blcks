@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.model.servertypes
 
 import de.solidblocks.cloud.model.ModelTestConfiguration
+import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
 import de.solidblocks.cloud.model.db.tables.references.PROVIDERS
 import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVER_TYPES
@@ -31,6 +32,7 @@ class ServerTypesRepositoryTest
     ) {
         @BeforeEach
         fun clean() {
+            dsl.deleteFrom(ACTIVITY_LOG).execute()
             dsl.deleteFrom(SERVERS).execute()
             dsl.deleteFrom(SERVER_TYPES).execute()
             dsl.deleteFrom(PROVIDERS).execute()

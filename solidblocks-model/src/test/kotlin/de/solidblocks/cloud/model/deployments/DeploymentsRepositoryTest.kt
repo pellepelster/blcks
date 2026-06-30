@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.model.deployments
 
 import de.solidblocks.cloud.model.ModelTestConfiguration
+import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_STATUS
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
@@ -45,6 +46,7 @@ class DeploymentsRepositoryTest
     ) {
         @BeforeEach
         fun clean() {
+            dsl.deleteFrom(ACTIVITY_LOG).execute()
             dsl.deleteFrom(SERVERS).execute()
             dsl.deleteFrom(DEPLOYMENTS).execute()
             dsl.deleteFrom(ENTITY_STATUS).execute()

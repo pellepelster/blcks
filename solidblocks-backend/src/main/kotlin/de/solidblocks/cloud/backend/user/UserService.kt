@@ -29,4 +29,6 @@ class UserService(
     fun hasUser(name: String): Boolean = userRepository.hasUser(name)
 
     fun hasUserBySub(keycloakSub: String): Boolean = userRepository.hasUserBySub(keycloakSub)
+
+    fun getBySub(keycloakSub: String): User? = userRepository.getBySub(keycloakSub)
 }

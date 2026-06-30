@@ -1,10 +1,10 @@
 package de.solidblocks.cloud.model.environments
 
+import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.cloud.model.BaseNamedRepository
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
-import de.solidblocks.cloud.model.SolidblocksBaseConfiguration
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.deployments.DeploymentsRepository

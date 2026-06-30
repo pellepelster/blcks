@@ -21,11 +21,10 @@ spring:
         jwt:
           jwk-set-uri: http://localhost:8081/realms/blcks/protocol/openid-connect/certs
 
-# Admin API token for privileged, non-user access. Passed as
-# `Authorization: Admin <token>`. Defaults to the BLCKS_ADMIN_TOKEN environment
-# variable; when unset a random token is generated and logged at startup.
-admin-api:
-  token: ${BLCKS_ADMIN_TOKEN:}
+solidblocks:
+  core:
+  admin:
+    token: ${BLCKS_ADMIN_TOKEN:}
 
 # Keycloak connection used to provision users from the register endpoint.
 keycloak:

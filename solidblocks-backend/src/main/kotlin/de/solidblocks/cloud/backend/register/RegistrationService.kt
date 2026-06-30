@@ -6,7 +6,7 @@ import de.solidblocks.cloud.backend.error.ValidationErrorsException
 import de.solidblocks.cloud.backend.keycloak.KeycloakManager
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService.Companion.DEFAULT_RESOURCE_GROUP_NAME
-import de.solidblocks.cloud.backend.tenant.TenantService
+import de.solidblocks.cloud.backend.tenant.TenantsService
 import de.solidblocks.cloud.backend.user.UserService
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import org.springframework.stereotype.Component
@@ -112,7 +112,7 @@ class RegistrationService(
 @Component
 class TenantProvisioner(
     private val userService: UserService,
-    private val tenantService: TenantService,
+    private val tenantsService: TenantsService,
     private val resourceGroupService: ResourceGroupService,
     private val environmentService: EnvironmentService,
 ) {
@@ -122,7 +122,7 @@ class TenantProvisioner(
         sub: String,
     ) {
         // the user links to its tenant, so the tenant must exist first
-        val tenant = tenantService.create(name, adminPermissions())
+        val tenant = tenantsService.create(name, adminPermissions())
         userService.addUser(name, sub, tenant.id)
         resourceGroupService.create(tenant.id, DEFAULT_RESOURCE_GROUP_NAME, adminPermissions())
         environmentService.create(

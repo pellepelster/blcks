@@ -1,6 +1,9 @@
 package de.solidblocks.cloud.backend.tenant
 
 import de.solidblocks.cloud.backend.BackendModelTestConfiguration
+import de.solidblocks.cloud.backend.log.ActivityLogService
+import de.solidblocks.cloud.backend.user.UserService
+import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -14,42 +17,50 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 
-@SpringBootTest(classes = [BackendModelTestConfiguration::class, TenantService::class])
-class TenantServiceTest
+@SpringBootTest(
+    classes = [
+        BackendModelTestConfiguration::class,
+        TenantsService::class,
+        ActivityLogService::class,
+        UserService::class,
+    ],
+)
+class TenantsServiceTest
     @Autowired
     constructor(
-        private val tenantService: TenantService,
+        private val tenantsService: TenantsService,
         private val dsl: DSLContext,
     ) {
         @BeforeEach
         fun clean() {
+            dsl.deleteFrom(ACTIVITY_LOG).execute()
             dsl.deleteFrom(TENANTS).execute()
         }
 
         @Test
         fun `validateName accepts a well-formed name`() {
-            tenantService.validateName("valid-tenant").shouldBeEmpty()
+            tenantsService.validateName("valid-tenant").shouldBeEmpty()
         }
 
         @Test
         fun `validateName reports the field error for each rule`() {
-            tenantService.validateName("").first().code shouldBe "MISSING_NAME"
-            tenantService.validateName("ab").first().code shouldBe "MIN_LENGTH"
-            tenantService.validateName("a".repeat(65)).first().code shouldBe "MAX_LENGTH"
-            tenantService.validateName("Invalid_Name").first().code shouldBe "PATTERN"
+            tenantsService.validateName("").first().code shouldBe "MISSING_NAME"
+            tenantsService.validateName("ab").first().code shouldBe "MIN_LENGTH"
+            tenantsService.validateName("a".repeat(65)).first().code shouldBe "MAX_LENGTH"
+            tenantsService.validateName("Invalid_Name").first().code shouldBe "PATTERN"
         }
 
         @Test
         fun `create persists a tenant with a valid name`() {
-            tenantService.create("valid-tenant", adminPermissions())
-            tenantService.getByName(TenantName("valid-tenant"), adminPermissions()).shouldNotBeNull()
+            tenantsService.create("valid-tenant", adminPermissions())
+            tenantsService.getByName(TenantName("valid-tenant"), adminPermissions()).shouldNotBeNull()
         }
 
         @Test
         fun `create rejects an invalid name as a safety net and persists nothing`() {
             shouldThrow<IllegalArgumentException> {
-                tenantService.create("AB", adminPermissions())
+                tenantsService.create("AB", adminPermissions())
             }
-            tenantService.getByName(TenantName("AB"), adminPermissions()) shouldBe null
+            tenantsService.getByName(TenantName("AB"), adminPermissions()) shouldBe null
         }
     }

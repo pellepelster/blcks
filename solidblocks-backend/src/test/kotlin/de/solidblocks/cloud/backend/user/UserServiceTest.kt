@@ -4,6 +4,7 @@ import de.solidblocks.cloud.backend.BackendModelTestConfiguration
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
+import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.db.tables.references.USERS
 import de.solidblocks.cloud.model.entities.TenantId
@@ -26,6 +27,7 @@ class UserServiceTest
     ) {
         @BeforeEach
         fun clean() {
+            dsl.deleteFrom(ACTIVITY_LOG).execute()
             dsl.deleteFrom(USERS).execute()
             dsl.deleteFrom(TENANTS).execute()
         }

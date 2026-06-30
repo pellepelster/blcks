@@ -34,6 +34,8 @@ tasks.withType<JooqGenerate>().configureEach {
 dependencies {
     api(platform("org.springframework.boot:spring-boot-dependencies:3.5.6"))
 
+    api(project(":solidblocks-base"))
+
     api("org.jooq:jooq:3.20.3")
     api("org.springframework.boot:spring-boot-starter-jooq")
 

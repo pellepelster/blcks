@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.model.environments
 
 import de.solidblocks.cloud.model.ModelTestConfiguration
+import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
@@ -38,6 +39,7 @@ class EnvironmentsRepositoryTest
     ) {
         @BeforeEach
         fun clean() {
+            dsl.deleteFrom(ACTIVITY_LOG).execute()
             dsl.deleteFrom(SERVERS).execute()
             dsl.deleteFrom(DEPLOYMENTS).execute()
             dsl.deleteFrom(SERVICES).execute()

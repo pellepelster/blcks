@@ -29,6 +29,7 @@ class AdminApiTokenAuthenticationFilter(
         filterChain: FilterChain,
     ) {
         val token = extractToken(request)
+
         if (token != null && adminApiToken.matches(token)) {
             SecurityContextHolder.getContext().authentication = SolidblocksAdminAuthenticationToken()
         }

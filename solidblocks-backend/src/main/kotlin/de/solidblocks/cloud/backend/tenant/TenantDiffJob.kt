@@ -1,0 +1,43 @@
+package de.solidblocks.cloud.backend.tenant
+
+import de.solidblocks.cloud.api.resources.ResourceGroup
+import de.solidblocks.cloud.backend.jobs.BaseResourceGroupDiffJob
+import de.solidblocks.cloud.model.entities.TenantId
+import de.solidblocks.cloud.model.status.EntityStatus
+import de.solidblocks.cloud.model.tenants.TenantEntity
+import de.solidblocks.cloud.model.tenants.TenantsRepository
+import org.quartz.JobDataMap
+import org.springframework.context.ApplicationContext
+import org.springframework.stereotype.Component
+import java.util.*
+
+@Component
+class TenantDiffJob(
+    applicationContext: ApplicationContext,
+    repository: TenantsRepository,
+    val service: TenantsService,
+) : BaseResourceGroupDiffJob<TenantEntity, TenantId>(
+    applicationContext,
+    repository,
+    TenantDiffJob::class,
+) {
+    override fun createResourceGroup(entity: TenantEntity) = ResourceGroup()
+
+    override fun parentEntity(entity: TenantEntity) = null
+    override fun afterFirstDiff(entity: TenantEntity) {
+    }
+
+    override fun entityId(uuid: UUID) = TenantId(uuid)
+
+    override fun onStatusChange(
+        entity: TenantEntity, oldStatus: EntityStatus, newStatus: EntityStatus,
+        jobData: JobDataMap
+    ) {
+        //jobManager.scheduleOneShot(entity, TenantApplyJob::class.java)
+    }
+
+    override fun onDiff(entity: TenantEntity, currentStatus: EntityStatus) {
+        //jobManager.scheduleOneShot(entity, TenantApplyJob::class.java)
+    }
+
+}

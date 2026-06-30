@@ -3,6 +3,36 @@ databaseChangeLog:
       id: 1-create-schema
       author: blcks
       changes:
+  - changeSet:
+      id: 1
+      author: pelle
+      changes:
+        - createTable:
+            tableName: shedlock
+            columns:
+              - column:
+                  name: name
+                  type: varchar(65)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: locked_by
+                  type: varchar(255)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: lock_until
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: locked_at
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: false
+
         - createTable:
             tableName: tenants
             columns:
@@ -698,3 +728,87 @@ databaseChangeLog:
             indexName: idx_servers_resource_id
             tableName: servers
             unique: true
+
+  - changeSet:
+      id: 2-create-activity-log
+      author: blcks
+      changes:
+        - createTable:
+            tableName: activity_log
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: tenant
+                  type: uuid
+                  constraints:
+                    nullable: true
+                    foreignKeyName: fk_activity_log_tenant
+                    references: tenants(id)
+              - column:
+                  name: resource_group
+                  type: uuid
+                  constraints:
+                    nullable: true
+                    foreignKeyName: fk_activity_log_resource_group
+                    references: resource_groups(id)
+              - column:
+                  name: environment
+                  type: uuid
+                  constraints:
+                    nullable: true
+                    foreignKeyName: fk_activity_log_environment
+                    references: environments(id)
+              - column:
+                  name: service
+                  type: uuid
+                  constraints:
+                    nullable: true
+                    foreignKeyName: fk_activity_log_service
+                    references: services(id)
+              - column:
+                  name: deployment
+                  type: uuid
+                  constraints:
+                    nullable: true
+                    foreignKeyName: fk_activity_log_deployment
+                    references: deployments(id)
+              - column:
+                  name: server
+                  type: uuid
+                  constraints:
+                    nullable: true
+                    foreignKeyName: fk_activity_log_server
+                    references: servers(id)
+              - column:
+                  name: actor
+                  type: uuid
+                  constraints:
+                    nullable: true
+                    foreignKeyName: fk_activity_log_actor
+                    references: users(id)
+              - column:
+                  name: line
+                  type: clob
+                  constraints:
+                    nullable: false
+              - column:
+                  name: timestamp
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: severity
+                  type: varchar(16)
+                  constraints:
+                    nullable: false
+        - createIndex:
+            columns:
+              - column:
+                  name: timestamp
+            indexName: idx_activity_log_timestamp
+            tableName: activity_log

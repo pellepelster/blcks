@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.model.servers
 
 import de.solidblocks.cloud.model.ModelTestConfiguration
+import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
 import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.environments.EnvironmentsRepository
 import de.solidblocks.cloud.model.providers.ProvidersRepository
@@ -37,6 +38,7 @@ class ServersRepositoryTest
         // clear servers first so its foreign keys never block their teardown.
         @BeforeEach
         fun clean() {
+            dsl.deleteFrom(ACTIVITY_LOG).execute()
             dsl.deleteFrom(SERVERS).execute()
         }
 

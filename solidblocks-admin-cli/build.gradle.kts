@@ -30,17 +30,8 @@ sourceSets.named("main") {
     kotlin.srcDir(generatedDir.map { it.dir("src/main/kotlin") })
 }
 
-tasks.named("openApiGenerate") {
-    dependsOn(":solidblocks-backend:generateOpenApiDocs")
-}
-
-tasks.named("compileKotlin") {
-    dependsOn("openApiGenerate")
-}
-
 dependencies {
     implementation("com.github.ajalt.clikt:clikt:4.4.0")
-
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.18.2")

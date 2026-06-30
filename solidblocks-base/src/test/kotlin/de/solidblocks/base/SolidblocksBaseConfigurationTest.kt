@@ -1,4 +1,4 @@
-package de.solidblocks.cloud.model
+package de.solidblocks.base
 
 import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow

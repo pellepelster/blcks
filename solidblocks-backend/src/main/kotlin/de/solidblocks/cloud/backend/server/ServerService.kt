@@ -1,9 +1,11 @@
 package de.solidblocks.cloud.backend.server
 
 import de.solidblocks.cloud.backend.environment.EnvironmentService
+import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.model.entities.ServerTypeName
 import de.solidblocks.cloud.model.entities.TenantId
+import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.servers.ServerEntity
 import de.solidblocks.cloud.model.servers.ServersRepository
@@ -29,6 +31,7 @@ class ServerService(
     private val serversRepository: ServersRepository,
     private val serverTypeService: ServerTypeService,
     private val environmentService: EnvironmentService,
+    private val activityLogService: ActivityLogService,
 ) {
     fun list(
         tenant: TenantId,
@@ -55,6 +58,11 @@ class ServerService(
                 ?: throw IllegalStateException("tenant ${tenant.uuid} has no default environment")
 
         val server = serversRepository.create(resolvedServerType.id, tenant, environment.id, permissions)
+        activityLogService.log(
+            server,
+            ActivityLogSeverity.info,
+            "server '${server.resourceId.id}' created from type '${resolvedServerType.name.name}'",
+        )
         return ServerView(server, resolvedServerType)
     }
 }

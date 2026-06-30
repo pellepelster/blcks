@@ -50,6 +50,14 @@ class UserRepository(
             .fetchOne()
             ?.toUser()
 
+    /** Resolves a user by its keycloak subject; used to attribute actions to the acting user. */
+    fun getBySub(keycloakSub: String): User? =
+        dsl
+            .selectFrom(USERS)
+            .where(USERS.KEYCLOAK_SUB.eq(keycloakSub))
+            .fetchOne()
+            ?.toUser()
+
     override fun list(
         permissions: ResourcePermissions,
         filter: Condition?,

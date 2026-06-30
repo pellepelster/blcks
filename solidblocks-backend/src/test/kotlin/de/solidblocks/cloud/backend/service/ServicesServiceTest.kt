@@ -4,6 +4,7 @@ import de.solidblocks.cloud.backend.BackendModelTestConfiguration
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.error.ErrorMessage
 import de.solidblocks.cloud.backend.error.ValidationErrorsException
+import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.register.TenantProvisioner
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService.Companion.DEFAULT_RESOURCE_GROUP_NAME
@@ -16,8 +17,9 @@ import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfiguration
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationCreateWizard
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationEditor
 import de.solidblocks.cloud.backend.service.model.TextConfigurationOption
-import de.solidblocks.cloud.backend.tenant.TenantService
+import de.solidblocks.cloud.backend.tenant.TenantsService
 import de.solidblocks.cloud.backend.user.UserService
+import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
@@ -53,7 +55,8 @@ import java.util.UUID
     classes = [
         BackendModelTestConfiguration::class,
         UserService::class,
-        TenantService::class,
+        ActivityLogService::class,
+        TenantsService::class,
         ResourceGroupService::class,
         EnvironmentService::class,
         ServicesService::class,
@@ -70,11 +73,12 @@ class ServicesServiceTest
     constructor(
         private val servicesService: ServicesService,
         private val tenantProvisioner: TenantProvisioner,
-        private val tenantService: TenantService,
+        private val tenantsService: TenantsService,
         private val dsl: DSLContext,
     ) {
         @BeforeEach
         fun clean() {
+            dsl.deleteFrom(ACTIVITY_LOG).execute()
             dsl.deleteFrom(DEPLOYMENTS).execute()
             dsl.deleteFrom(SERVICE_LINK_VARIABLES).execute()
             dsl.deleteFrom(SERVICE_LINKS).execute()
@@ -88,7 +92,7 @@ class ServicesServiceTest
         private fun provisionTenant(): TenantEntity {
             val name = "t-" + UUID.randomUUID().toString().replace("-", "")
             tenantProvisioner.provision(name, UUID.randomUUID().toString())
-            return tenantService.getByName(TenantName(name), adminPermissions())!!
+            return tenantsService.getByName(TenantName(name), adminPermissions())!!
         }
 
         private fun permissions(tenant: TenantEntity) = ResourcePermissions.tenantPermissions(tenant.name)
