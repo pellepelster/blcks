@@ -61,7 +61,7 @@ class ServerService(
         activityLogService.log(
             server,
             ActivityLogSeverity.info,
-            "server '${server.resourceId.id}' created from type '${resolvedServerType.name.name}'",
+            "server '${server.resourceId.id}' created (${resolvedServerType.name.name})",
         )
         return ServerView(server, resolvedServerType)
     }

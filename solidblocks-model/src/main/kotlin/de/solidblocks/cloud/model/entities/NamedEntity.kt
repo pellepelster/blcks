@@ -30,3 +30,15 @@ open class ResourceEntityReference<ID : EntityId, RESOURCE : EntityResourceId>(
 ) {
     override fun toString(): String = "${id.uuid}/${resourceId.id}"
 }
+
+fun NamedResourceEntity<*, *, *>.logText() = "${
+    this::class.java.simpleName.replace("Entity", "").lowercase()
+} '${name.name}' (${resourceId.id})"
+
+fun NamedResourceEntityReference<*, *, *>.logText() = "${
+    this::class.java.simpleName.replace("Entity", "").lowercase()
+} '${name.name}' (${resourceId.id})"
+
+fun NamedEntity<*, *>.logText() = "${
+    this::class.java.simpleName.replace("Entity", "").lowercase()
+} '${name.name}' (${id.uuid})"

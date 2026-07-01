@@ -1,17 +1,13 @@
 package de.solidblocks.cloud.backend.provisioner
 
-import de.solidblocks.cloud.api.diff.ResourceDiff
-import de.solidblocks.cloud.api.diff.logText
-import de.solidblocks.cloud.api.resources.ResourceGroup
-import de.solidblocks.cloud.api.resources.logText
 import de.solidblocks.cloud.backend.health.EntityHealthService
-import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Component
 
 @Component
 class ProvisionerService(
     private val healthService: EntityHealthService,
 ) {
+    /*
     private val logger = KotlinLogging.logger {}
 
     fun apply(
@@ -46,6 +42,8 @@ class ProvisionerService(
         resourceType: Class<ResourceType>,
     ): List<RuntimeType> =
         provisionersFactory.list(resourceType)
+
+     */
 
      */
 }

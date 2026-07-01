@@ -1,0 +1,9 @@
+package de.solidblocks.cloud.backend.api
+
+interface ProvisionerLookupContext
+
+interface ProvisionerDiffContext
+
+interface ProvisionerApplyContext
+
+interface ProvisionerDestroyContext

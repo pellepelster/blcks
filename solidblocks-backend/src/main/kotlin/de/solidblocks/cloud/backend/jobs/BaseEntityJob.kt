@@ -1,6 +1,5 @@
 package de.solidblocks.cloud.backend.jobs
 
-import de.solidblocks.cloud.api.diff.logText
 import de.solidblocks.cloud.backend.Constants.defaultLockConfig
 import de.solidblocks.cloud.backend.Constants.jobDataEntityIdKey
 import de.solidblocks.cloud.backend.health.EntityHealthService
@@ -12,6 +11,7 @@ import de.solidblocks.cloud.model.Repository
 import de.solidblocks.cloud.model.entities.Entity
 import de.solidblocks.cloud.model.entities.EntityId
 import de.solidblocks.cloud.model.entities.NamedResourceEntityReference
+import de.solidblocks.cloud.model.entities.logText
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.status.EntityHealthStatus
 import de.solidblocks.cloud.model.status.EntityStatus

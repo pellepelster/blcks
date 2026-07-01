@@ -12,13 +12,8 @@ import java.nio.file.StandardCopyOption
 import java.util.concurrent.TimeUnit
 import kotlin.io.path.writeText
 
-/**
- * Creates, reboots and destroys SSH-reachable libvirt VMs using only `virsh`
- * (plus `qemu-img` for the overlay disk and `genisoimage` for the cloud-init
- * seed). No Python provider / `mise` round-trip is involved.
- */
 class LibVirtWrapper(
-    private val imagesDir: File = File("/var/lib/libvirt/images"),
+    private val imagesDir: File = File("/tmp/libvirt/images"),
     private val connectUri: String = "qemu:///system",
 ) {
     data class LibVirtVm(
@@ -57,9 +52,6 @@ class LibVirtWrapper(
             virsh("start", name)
 
             val opensshKey = SSHKeyUtils.privateKeyToOpenSsh(sshKey.private)
-            // `SSHKeyUtils.privateKeyToOpenSsh` round-trips through BouncyCastle but
-            // produces a file OpenSSH itself can't parse ("error in libcrypto"), so
-            // ansible/ssh need a standard PKCS#8 PEM written to disk instead.
             val opensshKeyFile =
                 Files.createTempFile("ssh", "key").apply {
                     writeText(privateKeyToPkcs8Pem(sshKey.private))

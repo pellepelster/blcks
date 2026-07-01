@@ -36,12 +36,13 @@ abstract class BaseResourceGroupDiffJob<T : Entity<ID>, ID : EntityId>(
             return EntityStatus.error
         }
 
+        /*
         val diff = provisionerService.diff(resourceGroup, ProvisionerContext(entity))
 
         if (diff == null) {
             logger.error { "failed to create diff for ${entity.logText()}" }
             return EntityStatus.error
-        }
+        }*/
 
         // if (diff.any { it.needsApply() }) {
         //  logger.info { "diff for ${entity.logText()} has ${diff.count { it.needsApply() }} changes, scheduling apply" }
