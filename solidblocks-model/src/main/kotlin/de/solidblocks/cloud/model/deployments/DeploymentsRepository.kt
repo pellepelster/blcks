@@ -16,6 +16,7 @@ import de.solidblocks.cloud.model.entities.EnvironmentId
 import de.solidblocks.cloud.model.entities.EnvironmentName
 import de.solidblocks.cloud.model.entities.EnvironmentResourceId
 import de.solidblocks.cloud.model.entities.ResourceEntityReference
+import de.solidblocks.cloud.model.entities.ServerId
 import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.entities.TenantName
@@ -46,6 +47,7 @@ class DeploymentsRepository(
     @Transactional
     fun create(
         service: ServiceId,
+        server: ServerId,
         environment: EnvironmentId,
         permissions: ResourcePermissions,
     ): DeploymentEntity {
@@ -57,6 +59,7 @@ class DeploymentsRepository(
                 DEPLOYMENTS.ID,
                 DEPLOYMENTS.RESOURCE_ID,
                 DEPLOYMENTS.SERVICE,
+                DEPLOYMENTS.SERVER,
                 DEPLOYMENTS.ENVIRONMENT,
                 DEPLOYMENTS.CREATED,
                 DEPLOYMENTS.SUPERSEDED_BY,
@@ -64,6 +67,7 @@ class DeploymentsRepository(
                 id.uuid,
                 newResourceId(),
                 service.uuid,
+                server.uuid,
                 environment.uuid,
                 modelNow(),
                 null,

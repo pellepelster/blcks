@@ -10,16 +10,15 @@ import io.kotest.matchers.shouldBe
 import org.jooq.DSLContext
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.context.ApplicationContext
 import java.util.UUID
-
-private fun randomName() = "n-" + UUID.randomUUID().toString().replace("-", "")
 
 class ConfigurationRepositoryTest
     @Autowired
     constructor(
+        applicationContext: ApplicationContext,
         private val repository: ConfigurationRepository,
-        dsl: DSLContext,
-    ) : ModelRepositoryTest(dsl) {
+    ) : ModelRepositoryTest(applicationContext) {
         @Test
         fun `a value set by name with no value is stored as null`() {
             val name = randomName()

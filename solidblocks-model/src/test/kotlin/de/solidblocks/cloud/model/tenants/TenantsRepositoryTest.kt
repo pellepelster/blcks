@@ -19,172 +19,171 @@ import io.kotest.matchers.shouldBe
 import org.jooq.DSLContext
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.context.ApplicationContext
 import java.util.UUID
 
 private fun randomName() = "t-" + UUID.randomUUID().toString().replace("-", "")
 
 class TenantsRepositoryTest
-    @Autowired
-    constructor(
-        private val repository: TenantsRepository,
-        private val resourceGroupsRepository: ResourceGroupsRepository,
-        private val environmentsRepository: EnvironmentsRepository,
-        private val entityHealthRepository: EntityHealthRepository,
-        private val entityStatusRepository: EntityStatusRepository,
-        dsl: DSLContext,
-    ) : ModelRepositoryTest(dsl) {
-        @Test
-        fun `create persists a tenant retrievable by id and by name`() {
-            val name = randomName()
+@Autowired
+constructor(
+    applicationContext: ApplicationContext,
+    private val repository: TenantsRepository,
+    private val entityHealthRepository: EntityHealthRepository,
+    private val entityStatusRepository: EntityStatusRepository,
+) : ModelRepositoryTest(applicationContext) {
+    @Test
+    fun `create persists a tenant retrievable by id and by name`() {
+        val name = randomName()
 
-            val created = repository.create(name, adminPermissions())
+        val created = repository.create(name, adminPermissions())
 
-            created.id.uuid.version() shouldBe 7
-            created.name shouldBe TenantName(name)
-            created.resourceId.id.length shouldBe 12
+        created.id.uuid.version() shouldBe 7
+        created.name shouldBe TenantName(name)
+        created.resourceId.id.length shouldBe 12
 
-            repository.get(created.id, adminPermissions()).shouldNotBeNull()
-            repository.get(TenantName(name), adminPermissions())?.id shouldBe created.id
+        repository.get(created.id, adminPermissions()).shouldNotBeNull()
+        repository.get(TenantName(name), adminPermissions())?.id shouldBe created.id
+    }
+
+    @Test
+    fun `create rejects a name that could forge an srn permission`() {
+        shouldThrow<IllegalArgumentException> {
+            repository.create("*", adminPermissions())
         }
-
-        @Test
-        fun `create rejects a name that could forge an srn permission`() {
-            shouldThrow<IllegalArgumentException> {
-                repository.create("*", adminPermissions())
-            }
-            shouldThrow<IllegalArgumentException> {
-                repository.create("acme:globex", adminPermissions())
-            }
-        }
-
-        @Test
-        fun `list returns all tenants`() {
-            repository.create(randomName(), adminPermissions())
-            repository.create(randomName(), adminPermissions())
-
-            repository.list(adminPermissions()) shouldHaveSize 2
-        }
-
-        @Test
-        fun `exists reflects whether a tenant of that name is present`() {
-            val name = randomName()
-
-            repository.exists(TenantName(name), adminPermissions()) shouldBe false
-            repository.create(name, adminPermissions())
-            repository.exists(TenantName(name), adminPermissions()) shouldBe true
-        }
-
-        @Test
-        fun `tenant scoped permissions only match the named tenant`() {
-            val acme = repository.create("acme", adminPermissions())
-            repository.create("globex", adminPermissions())
-
-            val permissions = "srn:acme:*:*".parsePermissions()
-
-            repository.list(permissions) shouldHaveSize 1
-            repository.get(acme.id, permissions).shouldNotBeNull()
-            repository.get(TenantName("globex"), permissions).shouldBeNull()
-        }
-
-        @Test
-        fun `empty permissions grant no visibility`() {
-            val tenant = repository.create(randomName(), adminPermissions())
-
-            repository.list(ResourcePermissions()) shouldHaveSize 0
-            repository.get(tenant.id, ResourcePermissions()).shouldBeNull()
-            repository.get(tenant.name, ResourcePermissions()).shouldBeNull()
-        }
-
-        @Test
-        fun `list returns the latest health for each tenant via the join`() {
-            val tenant = repository.create(randomName(), adminPermissions())
-            entityHealthRepository.updateStatus(tenant.id, EntityHealthStatus.unhealthy)
-            entityHealthRepository.updateStatus(tenant.id, EntityHealthStatus.healthy)
-
-            val loaded = repository.list(adminPermissions()).single { it.id == tenant.id }
-
-            loaded.health.status shouldBe EntityHealthStatus.healthy
-        }
-
-        @Test
-        fun `list defaults to unknown health when a tenant has no health row`() {
-            val tenant = repository.create(randomName(), adminPermissions())
-
-            val loaded = repository.list(adminPermissions()).single { it.id == tenant.id }
-
-            loaded.health.status shouldBe EntityHealthStatus.unknown
-        }
-
-        @Test
-        fun `the tenant carries breadcrumbs for its resource groups and environments`() {
-            val tenant = repository.create(randomName(), adminPermissions())
-            val resourceGroup = resourceGroupsRepository.create(tenant.id, randomName(), adminPermissions())
-            val environment =
-                environmentsRepository.create(
-                    tenant = tenant.id,
-                    name = randomName(),
-                    sshPrivateKey = "private",
-                    sshPublicKey = "public",
-                    publicDefault = false,
-                    permissions = adminPermissions(),
-                )
-
-            val loaded = repository.get(tenant.id, adminPermissions())!!
-
-            loaded.resourceGroups shouldHaveSize 1
-            loaded.resourceGroups.single().id shouldBe resourceGroup.id
-            loaded.environments shouldHaveSize 1
-            loaded.environments.single().id shouldBe environment.id
-        }
-
-        @Test
-        fun `list surfaces each tenant's latest status via the join`() {
-            val acme = repository.create(randomName(), adminPermissions())
-            val globex = repository.create(randomName(), adminPermissions())
-            entityStatusRepository.updateStatus(acme.id, EntityStatus.applyPending)
-            entityStatusRepository.updateStatus(acme.id, EntityStatus.ok)
-            entityStatusRepository.updateStatus(globex.id, EntityStatus.error)
-
-            val loaded = repository.list(adminPermissions())
-            loaded.single { it.id == acme.id }.status.status shouldBe EntityStatus.ok
-            loaded.single { it.id == globex.id }.status.status shouldBe EntityStatus.error
-        }
-
-        @Test
-        fun `list defaults to unknown status when a tenant has no status row`() {
-            val tenant = repository.create(randomName(), adminPermissions())
-
-            repository
-                .list(adminPermissions())
-                .single { it.id == tenant.id }
-                .status.status shouldBe EntityStatus.unknown
-        }
-
-        @Test
-        fun `the status join surfaces the latest row even when timestamps tie`() {
-            val tenant = repository.create(randomName(), adminPermissions())
-
-            // Written in the same tick; the UUIDv7 id tie-breaks by insertion order.
-            entityStatusRepository.updateStatus(tenant.id, EntityStatus.applyPending)
-            entityStatusRepository.updateStatus(tenant.id, EntityStatus.ok)
-
-            repository.get(tenant.id, adminPermissions())!!.status.status shouldBe EntityStatus.ok
-        }
-
-        @Test
-        fun `the join surfaces health and status independently`() {
-            val healthOnly = repository.create(randomName(), adminPermissions())
-            val statusOnly = repository.create(randomName(), adminPermissions())
-            entityHealthRepository.updateStatus(healthOnly.id, EntityHealthStatus.healthy)
-            entityStatusRepository.updateStatus(statusOnly.id, EntityStatus.ok)
-
-            repository.get(healthOnly.id, adminPermissions())!!.let {
-                it.health.status shouldBe EntityHealthStatus.healthy
-                it.status.status shouldBe EntityStatus.unknown
-            }
-            repository.get(statusOnly.id, adminPermissions())!!.let {
-                it.health.status shouldBe EntityHealthStatus.unknown
-                it.status.status shouldBe EntityStatus.ok
-            }
+        shouldThrow<IllegalArgumentException> {
+            repository.create("acme:globex", adminPermissions())
         }
     }
+
+    @Test
+    fun `list returns all tenants`() {
+        repository.create(randomName(), adminPermissions())
+        repository.create(randomName(), adminPermissions())
+
+        repository.list(adminPermissions()) shouldHaveSize 2
+    }
+
+    @Test
+    fun `exists reflects whether a tenant of that name is present`() {
+        val name = randomName()
+
+        repository.exists(TenantName(name), adminPermissions()) shouldBe false
+        repository.create(name, adminPermissions())
+        repository.exists(TenantName(name), adminPermissions()) shouldBe true
+    }
+
+    @Test
+    fun `tenant scoped permissions only match the named tenant`() {
+        val acme = repository.create("acme", adminPermissions())
+        repository.create("globex", adminPermissions())
+
+        val permissions = "srn:acme:*:*".parsePermissions()
+
+        repository.list(permissions) shouldHaveSize 1
+        repository.get(acme.id, permissions).shouldNotBeNull()
+        repository.get(TenantName("globex"), permissions).shouldBeNull()
+    }
+
+    @Test
+    fun `empty permissions grant no visibility`() {
+        val tenant = repository.create(randomName(), adminPermissions())
+
+        repository.list(ResourcePermissions()) shouldHaveSize 0
+        repository.get(tenant.id, ResourcePermissions()).shouldBeNull()
+        repository.get(tenant.name, ResourcePermissions()).shouldBeNull()
+    }
+
+    @Test
+    fun `list returns the latest health for each tenant via the join`() {
+        val tenant = repository.create(randomName(), adminPermissions())
+        entityHealthRepository.updateStatus(tenant.id, EntityHealthStatus.unhealthy)
+        entityHealthRepository.updateStatus(tenant.id, EntityHealthStatus.healthy)
+
+        val loaded = repository.list(adminPermissions()).single { it.id == tenant.id }
+
+        loaded.health.status shouldBe EntityHealthStatus.healthy
+    }
+
+    @Test
+    fun `list defaults to unknown health when a tenant has no health row`() {
+        val tenant = repository.create(randomName(), adminPermissions())
+
+        val loaded = repository.list(adminPermissions()).single { it.id == tenant.id }
+
+        loaded.health.status shouldBe EntityHealthStatus.unknown
+    }
+
+    @Test
+    fun `the tenant carries breadcrumbs for its resource groups and environments`() {
+        val tenant = repository.create(randomName(), adminPermissions())
+        val resourceGroup = resourceGroupsRepository.create(tenant.id, randomName(), adminPermissions())
+        val environment =
+            environmentsRepository.create(
+                tenant = tenant.id,
+                name = randomName(),
+                sshPrivateKey = "private",
+                sshPublicKey = "public",
+                publicDefault = false,
+                permissions = adminPermissions(),
+            )
+
+        val loaded = repository.get(tenant.id, adminPermissions())!!
+
+        loaded.resourceGroups shouldHaveSize 1
+        loaded.resourceGroups.single().id shouldBe resourceGroup.id
+        loaded.environments shouldHaveSize 1
+        loaded.environments.single().id shouldBe environment.id
+    }
+
+    @Test
+    fun `list surfaces each tenant's latest status via the join`() {
+        val acme = repository.create(randomName(), adminPermissions())
+        val globex = repository.create(randomName(), adminPermissions())
+        entityStatusRepository.updateStatus(acme.id, EntityStatus.applyPending)
+        entityStatusRepository.updateStatus(acme.id, EntityStatus.ok)
+        entityStatusRepository.updateStatus(globex.id, EntityStatus.error)
+
+        val loaded = repository.list(adminPermissions())
+        loaded.single { it.id == acme.id }.status.status shouldBe EntityStatus.ok
+        loaded.single { it.id == globex.id }.status.status shouldBe EntityStatus.error
+    }
+
+    @Test
+    fun `list defaults to unknown status when a tenant has no status row`() {
+        val tenant = repository.create(randomName(), adminPermissions())
+
+        repository
+            .list(adminPermissions())
+            .single { it.id == tenant.id }
+            .status.status shouldBe EntityStatus.unknown
+    }
+
+    @Test
+    fun `the status join surfaces the latest row even when timestamps tie`() {
+        val tenant = repository.create(randomName(), adminPermissions())
+
+        // Written in the same tick; the UUIDv7 id tie-breaks by insertion order.
+        entityStatusRepository.updateStatus(tenant.id, EntityStatus.applyPending)
+        entityStatusRepository.updateStatus(tenant.id, EntityStatus.ok)
+
+        repository.get(tenant.id, adminPermissions())!!.status.status shouldBe EntityStatus.ok
+    }
+
+    @Test
+    fun `the join surfaces health and status independently`() {
+        val healthOnly = repository.create(randomName(), adminPermissions())
+        val statusOnly = repository.create(randomName(), adminPermissions())
+        entityHealthRepository.updateStatus(healthOnly.id, EntityHealthStatus.healthy)
+        entityStatusRepository.updateStatus(statusOnly.id, EntityStatus.ok)
+
+        repository.get(healthOnly.id, adminPermissions())!!.let {
+            it.health.status shouldBe EntityHealthStatus.healthy
+            it.status.status shouldBe EntityStatus.unknown
+        }
+        repository.get(statusOnly.id, adminPermissions())!!.let {
+            it.health.status shouldBe EntityHealthStatus.unknown
+            it.status.status shouldBe EntityStatus.ok
+        }
+    }
+}

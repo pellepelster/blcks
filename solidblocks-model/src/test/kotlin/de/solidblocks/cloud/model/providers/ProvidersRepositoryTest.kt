@@ -10,6 +10,7 @@ import io.kotest.matchers.shouldBe
 import org.jooq.DSLContext
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.context.ApplicationContext
 import java.util.UUID
 
 private fun randomName() = "provider-" + UUID.randomUUID().toString().replace("-", "")
@@ -17,9 +18,9 @@ private fun randomName() = "provider-" + UUID.randomUUID().toString().replace("-
 class ProvidersRepositoryTest
     @Autowired
     constructor(
+        applicationContext: ApplicationContext,
         private val repository: ProvidersRepository,
-        dsl: DSLContext,
-    ) : ModelRepositoryTest(dsl) {
+    ) : ModelRepositoryTest(applicationContext) {
         @Test
         fun `create persists a provider retrievable by id and by name`() {
             val name = randomName()

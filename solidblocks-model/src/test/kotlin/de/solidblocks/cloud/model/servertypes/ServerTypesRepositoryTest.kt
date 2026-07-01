@@ -12,6 +12,7 @@ import io.kotest.matchers.shouldNotBe
 import org.jooq.DSLContext
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.context.ApplicationContext
 import java.util.UUID
 
 private fun randomName() = "st-" + UUID.randomUUID().toString().replace("-", "")
@@ -19,10 +20,9 @@ private fun randomName() = "st-" + UUID.randomUUID().toString().replace("-", "")
 class ServerTypesRepositoryTest
     @Autowired
     constructor(
+        applicationContext: ApplicationContext,
         private val repository: ServerTypesRepository,
-        private val providersRepository: ProvidersRepository,
-        dsl: DSLContext,
-    ) : ModelRepositoryTest(dsl) {
+    ) : ModelRepositoryTest(applicationContext) {
         private fun createProvider() = providersRepository.create(randomName(), "libvirt", adminPermissions())
 
         @Test

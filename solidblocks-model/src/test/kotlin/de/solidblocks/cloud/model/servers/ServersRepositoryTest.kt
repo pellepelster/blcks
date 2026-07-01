@@ -14,94 +14,92 @@ import io.kotest.matchers.shouldBe
 import org.jooq.DSLContext
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.context.ApplicationContext
 import java.util.UUID
 
 private fun randomName() = "s-" + UUID.randomUUID().toString().replace("-", "")
 
 class ServersRepositoryTest
-    @Autowired
-    constructor(
-        private val repository: ServersRepository,
-        private val serverTypesRepository: ServerTypesRepository,
-        private val providersRepository: ProvidersRepository,
-        private val tenantsRepository: TenantsRepository,
-        private val environmentsRepository: EnvironmentsRepository,
-        dsl: DSLContext,
-    ) : ModelRepositoryTest(dsl) {
-        private fun createServerType() =
-            serverTypesRepository.create(
-                randomName(),
-                providersRepository.create(randomName(), "libvirt", adminPermissions()).id,
-                cpus = 2,
-                memory = 4096,
-                diskSize = 40,
-                diskType = DiskType.SSD,
-                adminPermissions(),
+@Autowired
+constructor(
+    applicationContext: ApplicationContext,
+    private val repository: ServersRepository,
+) : ModelRepositoryTest(applicationContext) {
+    private fun createServerType() =
+        serverTypesRepository.create(
+            randomName(),
+            providersRepository.create(randomName(), "libvirt", adminPermissions()).id,
+            cpus = 2,
+            memory = 4096,
+            diskSize = 40,
+            diskType = DiskType.SSD,
+            adminPermissions(),
+        )
+
+    @Test
+    fun `create persists a server referencing a server type, retrievable by id`() {
+        val serverType = createServerType()
+
+        val created = repository.create(serverType.id, tenant = null, environment = null, adminPermissions())
+
+        created.id.uuid.version() shouldBe 7
+        created.serverType shouldBe serverType.id
+        created.tenant.shouldBeNull()
+        created.environment.shouldBeNull()
+        created.serverStatus shouldBe ServerStatus.UNKNOWN
+
+        val fetched = repository.get(created.id, adminPermissions()).shouldNotBeNull()
+        fetched.serverType shouldBe serverType.id
+        fetched.serverStatus shouldBe ServerStatus.UNKNOWN
+
+        // round-trips by its public resource id too
+        repository.get(created.resourceId, adminPermissions())?.id shouldBe created.id
+    }
+
+    @Test
+    fun `create stores the optional tenant and environment references`() {
+        val serverType = createServerType()
+        val tenant = tenantsRepository.create(randomName(), adminPermissions())
+        val environment =
+            environmentsRepository.create(
+                tenant = tenant.id,
+                name = randomName(),
+                sshPrivateKey = "private",
+                sshPublicKey = "public",
+                publicDefault = false,
+                permissions = adminPermissions(),
             )
 
-        @Test
-        fun `create persists a server referencing a server type, retrievable by id`() {
-            val serverType = createServerType()
+        val created =
+            repository.create(serverType.id, tenant = tenant.id, environment = environment.id, adminPermissions())
 
-            val created = repository.create(serverType.id, tenant = null, environment = null, adminPermissions())
-
-            created.id.uuid.version() shouldBe 7
-            created.serverType shouldBe serverType.id
-            created.tenant.shouldBeNull()
-            created.environment.shouldBeNull()
-            created.serverStatus shouldBe ServerStatus.UNKNOWN
-
-            val fetched = repository.get(created.id, adminPermissions()).shouldNotBeNull()
-            fetched.serverType shouldBe serverType.id
-            fetched.serverStatus shouldBe ServerStatus.UNKNOWN
-
-            // round-trips by its public resource id too
-            repository.get(created.resourceId, adminPermissions())?.id shouldBe created.id
-        }
-
-        @Test
-        fun `create stores the optional tenant and environment references`() {
-            val serverType = createServerType()
-            val tenant = tenantsRepository.create(randomName(), adminPermissions())
-            val environment =
-                environmentsRepository.create(
-                    tenant = tenant.id,
-                    name = randomName(),
-                    sshPrivateKey = "private",
-                    sshPublicKey = "public",
-                    publicDefault = false,
-                    permissions = adminPermissions(),
-                )
-
-            val created = repository.create(serverType.id, tenant = tenant.id, environment = environment.id, adminPermissions())
-
-            val fetched = repository.get(created.id, adminPermissions()).shouldNotBeNull()
-            fetched.serverType shouldBe serverType.id
-            fetched.tenant shouldBe tenant.id
-            fetched.environment shouldBe environment.id
-        }
-
-        @Test
-        fun `list filters by server type, tenant and environment`() {
-            val typeA = createServerType()
-            val typeB = createServerType()
-            val tenant = tenantsRepository.create(randomName(), adminPermissions())
-            val environment =
-                environmentsRepository.create(
-                    tenant = tenant.id,
-                    name = randomName(),
-                    sshPrivateKey = "private",
-                    sshPublicKey = "public",
-                    publicDefault = false,
-                    permissions = adminPermissions(),
-                )
-
-            val scoped = repository.create(typeA.id, tenant = tenant.id, environment = environment.id, adminPermissions())
-            repository.create(typeB.id, tenant = null, environment = null, adminPermissions())
-
-            repository.list(adminPermissions()) shouldHaveSize 2
-            repository.list(typeA.id, adminPermissions()).map { it.id } shouldBe listOf(scoped.id)
-            repository.list(tenant.id, adminPermissions()).map { it.id } shouldBe listOf(scoped.id)
-            repository.list(environment.id, adminPermissions()).map { it.id } shouldBe listOf(scoped.id)
-        }
+        val fetched = repository.get(created.id, adminPermissions()).shouldNotBeNull()
+        fetched.serverType shouldBe serverType.id
+        fetched.tenant shouldBe tenant.id
+        fetched.environment shouldBe environment.id
     }
+
+    @Test
+    fun `list filters by server type, tenant and environment`() {
+        val typeA = createServerType()
+        val typeB = createServerType()
+        val tenant = tenantsRepository.create(randomName(), adminPermissions())
+        val environment =
+            environmentsRepository.create(
+                tenant = tenant.id,
+                name = randomName(),
+                sshPrivateKey = "private",
+                sshPublicKey = "public",
+                publicDefault = false,
+                permissions = adminPermissions(),
+            )
+
+        val scoped = repository.create(typeA.id, tenant = tenant.id, environment = environment.id, adminPermissions())
+        repository.create(typeB.id, tenant = null, environment = null, adminPermissions())
+
+        repository.list(adminPermissions()) shouldHaveSize 2
+        repository.list(typeA.id, adminPermissions()).map { it.id } shouldBe listOf(scoped.id)
+        repository.list(tenant.id, adminPermissions()).map { it.id } shouldBe listOf(scoped.id)
+        repository.list(environment.id, adminPermissions()).map { it.id } shouldBe listOf(scoped.id)
+    }
+}

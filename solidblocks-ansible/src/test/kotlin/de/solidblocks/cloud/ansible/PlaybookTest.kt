@@ -43,10 +43,10 @@ class PlaybookTest {
             - hosts: vms
               become: true
               vars:
-                ansible_python_interpreter: /usr/bin/python3
+                ansible_python_interpreter: "/usr/bin/python3"
               roles:
                 - role: common
-                  common_user: blcks
+                  common_user: "blcks"
             """.trimIndent() + "\n"
     }
 
