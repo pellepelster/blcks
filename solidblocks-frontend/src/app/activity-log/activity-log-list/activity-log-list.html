@@ -1,38 +1,32 @@
-<div class="page">
-  <app-page-header title="Activity log" [subtitle]="subtitle()" />
-
-  @if (loading()) {
-    <p class="text-muted">Loading…</p>
-  } @else if (loadError()) {
-    <div class="alert alert-danger" role="alert">Could not load the activity log.</div>
-  } @else if (entries().length === 0) {
-    <p class="text-muted">No activity yet.</p>
-  } @else {
-    <div class="card overflow-hidden">
-      <table class="table table-hover align-middle mb-0">
-        <thead>
-          <tr>
-            <th scope="col" class="label-mono">Time</th>
-            <th scope="col" class="label-mono">Severity</th>
-            <th scope="col" class="label-mono">Scope</th>
-            <th scope="col" class="label-mono">Message</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (entry of entries(); track entry.id) {
-            <tr>
-              <td class="font-mono text-secondary text-nowrap">
-                {{ formatTimestamp(entry.timestamp) }}
-              </td>
-              <td>
-                <span class="badge {{ severityClass(entry.severity) }}">{{ entry.severity }}</span>
-              </td>
-              <td class="font-mono text-secondary">{{ scope(entry) }}</td>
-              <td>{{ entry.line }}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  }
-</div>
+<app-resource-list-page
+  title="Activity log"
+  [subtitle]="subtitle()"
+  [loading]="loading()"
+  [error]="loadError()"
+  [empty]="entries().length === 0"
+  errorText="Could not load the activity log."
+  emptyText="No activity yet."
+>
+  <thead>
+    <tr>
+      <th scope="col" class="label-mono">Time</th>
+      <th scope="col" class="label-mono">Severity</th>
+      <th scope="col" class="label-mono">Scope</th>
+      <th scope="col" class="label-mono">Message</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (entry of entries(); track entry.id) {
+      <tr>
+        <td class="font-mono text-secondary text-nowrap">
+          {{ entry.timestamp | localDateTime }}
+        </td>
+        <td>
+          <span class="badge {{ severityClass(entry.severity) }}">{{ entry.severity }}</span>
+        </td>
+        <td class="font-mono text-secondary">{{ scope(entry) }}</td>
+        <td>{{ entry.line }}</td>
+      </tr>
+    }
+  </tbody>
+</app-resource-list-page>

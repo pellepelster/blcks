@@ -29,6 +29,7 @@ class ServersRepository(
     @Transactional
     fun create(
         serverType: ServerTypeId,
+        name: String,
         tenant: TenantId?,
         environment: EnvironmentId?,
         permissions: ResourcePermissions,
@@ -40,6 +41,7 @@ class ServersRepository(
             .columns(
                 SERVERS.ID,
                 SERVERS.RESOURCE_ID,
+                SERVERS.NAME,
                 SERVERS.SERVER_TYPE,
                 SERVERS.TENANT,
                 SERVERS.ENVIRONMENT,
@@ -48,6 +50,7 @@ class ServersRepository(
             ).values(
                 id.uuid,
                 newResourceId(),
+                name,
                 serverType.uuid,
                 tenant?.uuid,
                 environment?.uuid,
@@ -74,6 +77,7 @@ class ServersRepository(
             ServerEntity(
                 id = ServerId(it.get(SERVERS.ID)!!),
                 resourceId = ServerResourceId(it.get(SERVERS.RESOURCE_ID)!!),
+                name = it.get(SERVERS.NAME)!!,
                 serverType = ServerTypeId(it.get(SERVERS.SERVER_TYPE)!!),
                 tenant = it.get(SERVERS.TENANT)?.let { uuid -> TenantId(uuid) },
                 environment = it.get(SERVERS.ENVIRONMENT)?.let { uuid -> EnvironmentId(uuid) },

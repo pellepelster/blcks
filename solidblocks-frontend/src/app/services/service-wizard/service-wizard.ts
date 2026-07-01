@@ -12,6 +12,7 @@ import {
 } from '../../api';
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { PageHeader } from '../../page-header/page-header';
+import { FailedImages, load, stepNav } from '../../shared';
 import { WizardStep } from './wizard-step/wizard-step';
 import {
   buildForm,
@@ -56,32 +57,28 @@ export class ServiceWizard implements DynamicFormModel {
 
   protected readonly configs = signal<ServiceFrontendConfiguration[]>([]);
   protected readonly selected = signal<ServiceFrontendConfiguration | null>(null);
-  protected readonly stepIndex = signal(0);
 
   /** Types whose `logo.png` failed to load — rendered as a monogram instead. */
-  private readonly failedLogos = signal<ReadonlySet<string>>(new Set());
+  protected readonly logos = new FailedImages();
 
   private readonly form = signal<FormGroup | null>(null);
 
   protected readonly wizard = computed(() => this.selected()?.create ?? null);
   protected readonly steps = computed(() => this.wizard()?.steps ?? []);
+  private readonly nav = stepNav(computed(() => this.steps().length));
+  protected readonly stepIndex = this.nav.index;
+  protected readonly isFirst = this.nav.isFirst;
+  protected readonly isLast = this.nav.isLast;
   protected readonly currentStep = computed(() => this.steps()[this.stepIndex()] ?? null);
-  protected readonly isFirst = computed(() => this.stepIndex() === 0);
-  protected readonly isLast = computed(() => this.stepIndex() === this.steps().length - 1);
   protected readonly stepGroup = computed(
     () => this.form()?.get(this.currentStep()?.id ?? '') as FormGroup,
   );
 
   constructor() {
-    this.serviceService.uiConfigurations().subscribe({
-      next: (configs) => {
-        this.configs.set(configs);
-        this.loading.set(false);
-      },
-      error: () => {
-        this.error.set(true);
-        this.loading.set(false);
-      },
+    load(this.serviceService.uiConfigurations(), {
+      loading: this.loading,
+      error: this.error,
+      value: this.configs,
     });
   }
 
@@ -91,14 +88,6 @@ export class ServiceWizard implements DynamicFormModel {
   /** Public-folder path for a service type's logo (see `public/services/<type>/logo.png`). */
   protected logoUrl(type: string): string {
     return `services/${type}/logo.png`;
-  }
-
-  protected logoFailed(type: string): boolean {
-    return this.failedLogos().has(type);
-  }
-
-  protected onLogoError(type: string): void {
-    this.failedLogos.update((failed) => new Set(failed).add(type));
   }
 
   protected monogram(type: string): string {
@@ -131,9 +120,7 @@ export class ServiceWizard implements DynamicFormModel {
   }
 
   protected previous(): void {
-    if (!this.isFirst()) {
-      this.stepIndex.update((index) => index - 1);
-    }
+    this.nav.previous();
   }
 
   protected next(): void {

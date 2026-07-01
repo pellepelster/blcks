@@ -16,12 +16,12 @@
       @for (group of groups(); track group.providerType) {
         <div class="card">
           <div class="card-header d-flex align-items-center gap-2">
-            @if (hasLogo(group.providerType)) {
+            @if (!logos.has(group.providerType)) {
               <img
                 class="provider-logo"
                 [src]="logoUrl(group.providerType)"
                 [alt]="group.providerType + ' logo'"
-                (error)="hideLogo(group.providerType)"
+                (error)="logos.add(group.providerType)"
               />
             }
             <span class="font-mono fw-semibold">{{ group.providerType }}</span>
@@ -56,6 +56,11 @@
           <button type="button" class="btn-close" (click)="cancel()" aria-label="Close"></button>
         </div>
         <div class="modal-body">
+          <form [formGroup]="form" novalidate>
+            <div class="mb-3">
+              <app-input label="Name" field="name" formControlName="name" [errors]="errors()" />
+            </div>
+          </form>
           <p>A new server will be created from this server type:</p>
           <ul class="list-unstyled mb-0">
             <li>
@@ -92,7 +97,7 @@
           <button
             type="button"
             class="btn btn-primary"
-            [disabled]="submitting()"
+            [disabled]="submitting() || form.invalid"
             (click)="confirm()"
           >
             {{ submitting() ? 'Creating…' : 'Create server' }}

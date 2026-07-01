@@ -270,6 +270,9 @@ class ServicesRepository(
         return blcksObjectMapper().readValue(value, object : TypeReference<Map<String, Any>>() {})
     }
 
+    fun listConfigurationVersions(id: ServiceId): List<ConfigurationRepository.Version> =
+        configurationRepository.listVersions(CONFIGURATION, id)
+
     @Transactional
     fun update(
         id: ServiceId,

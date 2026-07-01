@@ -8,6 +8,7 @@ import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_STATUS
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
+import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.entities.DeploymentId
@@ -17,6 +18,7 @@ import de.solidblocks.cloud.model.entities.EnvironmentName
 import de.solidblocks.cloud.model.entities.EnvironmentResourceId
 import de.solidblocks.cloud.model.entities.ResourceEntityReference
 import de.solidblocks.cloud.model.entities.ServerId
+import de.solidblocks.cloud.model.entities.ServerResourceId
 import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.entities.TenantName
@@ -50,6 +52,7 @@ class DeploymentsRepository(
         server: ServerId,
         environment: EnvironmentId,
         permissions: ResourcePermissions,
+        version: Int? = null,
     ): DeploymentEntity {
         val id = DeploymentId(newId())
 
@@ -61,6 +64,7 @@ class DeploymentsRepository(
                 DEPLOYMENTS.SERVICE,
                 DEPLOYMENTS.SERVER,
                 DEPLOYMENTS.ENVIRONMENT,
+                DEPLOYMENTS.VERSION,
                 DEPLOYMENTS.CREATED,
                 DEPLOYMENTS.SUPERSEDED_BY,
             ).values(
@@ -69,6 +73,7 @@ class DeploymentsRepository(
                 service.uuid,
                 server.uuid,
                 environment.uuid,
+                version,
                 modelNow(),
                 null,
             ).execute()
@@ -106,6 +111,8 @@ class DeploymentsRepository(
                     .on(DEPLOYMENTS.ENVIRONMENT.eq(ENVIRONMENTS.ID))
                     .join(TENANTS)
                     .on(ENVIRONMENTS.TENANT.eq(TENANTS.ID))
+                    .join(SERVERS)
+                    .on(DEPLOYMENTS.SERVER.eq(SERVERS.ID))
                     .leftJoin(superseded)
                     .on(DEPLOYMENTS.SUPERSEDED_BY.eq(superseded.ID))
                     .leftJoin(healthRepository.latestHealth)
@@ -134,6 +141,12 @@ class DeploymentsRepository(
                     status = statusRepository.toStatusOrDefault(it, it.get(DEPLOYMENTS.ID)!!),
                     resourceId = DeploymentResourceId(it.get(DEPLOYMENTS.RESOURCE_ID)!!),
                     service = servicesRepository.get(ServiceId(it.get(DEPLOYMENTS.SERVICE)!!), permissions)!!,
+                    server =
+                        ResourceEntityReference(
+                            ServerId(it.get(SERVERS.ID)!!),
+                            ServerResourceId(it.get(SERVERS.RESOURCE_ID)!!),
+                        ),
+                    version = it.get(DEPLOYMENTS.VERSION),
                     created = it.get(DEPLOYMENTS.CREATED)!!.toInstant(ZoneOffset.UTC),
                     supersededBy =
                         it.get(superseded.ID)?.let { _ ->

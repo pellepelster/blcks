@@ -1,0 +1,12 @@
+/**
+ * Cross-cutting UI shells and helpers shared across features. Consumers import from
+ * here; files inside the folder import their siblings by relative path.
+ */
+export { SectionOutlet } from './section-outlet/section-outlet';
+export { ResourceListPage } from './resource-list-page/resource-list-page';
+export { LocalDateTimePipe } from './local-date-time.pipe';
+export { load, type LoadTarget } from './load';
+export { countSubtitle } from './subtitle';
+export { formatMemory, formatDisk } from './format';
+export { FailedImages } from './failed-images';
+export { stepNav, type StepNav } from './step-nav';

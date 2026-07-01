@@ -49,7 +49,7 @@ class ActivityLogsRepositoryTest
             diskType = DiskType.SSD,
             adminPermissions(),
         )
-        val server = serversRepository.create(serverType.id, tenant.id, environment.id, adminPermissions())
+        val server = serversRepository.create(serverType.id, "test-server", tenant.id, environment.id, adminPermissions())
 
         val entry = repository.log(server, ActivityLogSeverity.info, "server created", actor = null)
 

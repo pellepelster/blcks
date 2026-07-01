@@ -268,6 +268,26 @@ class ConfigurationRepository(
         val timestamp: Instant,
     )
 
+    fun listVersions(
+        name: String,
+        id: EntityId,
+    ): List<Version> =
+        dsl
+            .select(
+                CONFIGURATION_VALUES.VERSION,
+                max(CONFIGURATION_VALUES.TIMESTAMP).`as`(CONFIGURATION_VALUES.TIMESTAMP),
+            ).from(CONFIGURATION_VALUES)
+            .where(CONFIGURATION_VALUES.NAME.eq(name).and(CONFIGURATION_VALUES.ENTITY.eq(id.uuid)))
+            .groupBy(CONFIGURATION_VALUES.VERSION)
+            .orderBy(CONFIGURATION_VALUES.VERSION.asc())
+            .fetch()
+            .map {
+                Version(
+                    it.get(CONFIGURATION_VALUES.VERSION)!!,
+                    it.get(CONFIGURATION_VALUES.TIMESTAMP)!!.atOffset(ZoneOffset.UTC).toInstant(),
+                )
+            }
+
     private fun versionInternal(
         condition: Condition,
         version: Int? = null,

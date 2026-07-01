@@ -1,10 +1,13 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
 import { ErrorMessageResponse, ServersControllerService, ServerTypeResponse } from '../../api';
+import { Input } from '../../dynamic-form/input/input';
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { PageHeader } from '../../page-header/page-header';
+import { FailedImages, formatDisk, formatMemory, load } from '../../shared';
 
 interface ProviderGroup {
   providerType: string;
@@ -13,13 +16,18 @@ interface ProviderGroup {
 
 @Component({
   selector: 'app-server-add',
-  imports: [RouterLink, PageHeader, FormErrors],
+  imports: [RouterLink, ReactiveFormsModule, PageHeader, FormErrors, Input],
   templateUrl: './server-add.html',
   styleUrl: './server-add.css',
 })
 export class ServerAdd {
   private readonly serverService = inject(ServersControllerService);
   private readonly router = inject(Router);
+  private readonly fb = inject(FormBuilder);
+
+  protected readonly form = this.fb.nonNullable.group({
+    name: ['', Validators.required],
+  });
 
   protected readonly loading = signal(true);
   protected readonly loadError = signal(false);
@@ -28,7 +36,10 @@ export class ServerAdd {
   protected readonly errors = signal<ErrorMessageResponse[]>([]);
 
   private readonly serverTypes = signal<ServerTypeResponse[]>([]);
-  private readonly missingLogos = signal<ReadonlySet<string>>(new Set());
+  protected readonly logos = new FailedImages();
+
+  protected readonly formatMemory = formatMemory;
+  protected readonly formatDisk = formatDisk;
 
   protected readonly groups = computed<ProviderGroup[]>(() => {
     const byProvider = new Map<string, ServerTypeResponse[]>();
@@ -43,28 +54,15 @@ export class ServerAdd {
   });
 
   constructor() {
-    this.serverService.listServerTypes().subscribe({
-      next: (serverTypes) => {
-        this.serverTypes.set(serverTypes);
-        this.loading.set(false);
-      },
-      error: () => {
-        this.loadError.set(true);
-        this.loading.set(false);
-      },
+    load(this.serverService.listServerTypes(), {
+      loading: this.loading,
+      error: this.loadError,
+      value: this.serverTypes,
     });
   }
 
   protected logoUrl(providerType: string): string {
     return `providers/${providerType}.png`;
-  }
-
-  protected hasLogo(providerType: string): boolean {
-    return !this.missingLogos().has(providerType);
-  }
-
-  protected hideLogo(providerType: string): void {
-    this.missingLogos.update((logos) => new Set(logos).add(providerType));
   }
 
   protected select(serverType: ServerTypeResponse): void {
@@ -76,6 +74,7 @@ export class ServerAdd {
       return;
     }
     this.selected.set(null);
+    this.form.reset();
   }
 
   protected confirm(): void {
@@ -83,25 +82,23 @@ export class ServerAdd {
     if (!serverType || this.submitting()) {
       return;
     }
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
 
     this.submitting.set(true);
     this.errors.set([]);
 
-    this.serverService.createServer({ serverType: serverType.name }).subscribe({
-      next: () => this.router.navigate(['/servers']),
-      error: (error: HttpErrorResponse) => {
-        this.errors.set(toErrorMessages(error, 'Could not create server.'));
-        this.submitting.set(false);
-        this.selected.set(null);
-      },
-    });
-  }
-
-  protected formatMemory(megabytes: number): string {
-    return `${megabytes / 1024} GB`;
-  }
-
-  protected formatDisk(serverType: ServerTypeResponse): string {
-    return `${serverType.diskSize} GB ${serverType.diskType.toUpperCase()}`;
+    this.serverService
+      .createServer({ name: this.form.getRawValue().name, serverType: serverType.name })
+      .subscribe({
+        next: () => this.router.navigate(['/servers']),
+        error: (error: HttpErrorResponse) => {
+          this.errors.set(toErrorMessages(error, 'Could not create server.'));
+          this.submitting.set(false);
+          this.selected.set(null);
+        },
+      });
   }
 }

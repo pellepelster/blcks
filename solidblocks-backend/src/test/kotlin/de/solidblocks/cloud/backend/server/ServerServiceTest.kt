@@ -2,6 +2,7 @@ package de.solidblocks.cloud.backend.server
 
 import de.solidblocks.cloud.backend.BackendModelTestConfiguration
 import de.solidblocks.cloud.backend.environment.EnvironmentService
+import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.backend.register.TenantProvisioner
@@ -42,6 +43,7 @@ import java.util.UUID
         BackendModelTestConfiguration::class,
         UserService::class,
         TenantsService::class,
+        JobManager::class,
         ResourceGroupService::class,
         EnvironmentService::class,
         ProviderService::class,
@@ -95,8 +97,9 @@ class ServerServiceTest
             val tenant = provisionTenant()
             seedServerType("cx21")
 
-            val view = serverService.create(tenant.id, "cx21", permissions(tenant))
+            val view = serverService.create(tenant.id, "web-1", "cx21", permissions(tenant))
 
+            view.server.name shouldBe "web-1"
             view.serverType.name shouldBe ServerTypeName("cx21")
             view.server.tenant shouldBe tenant.id
             view.server.environment shouldBe environmentService.getDefault(tenant.id, permissions(tenant))!!.id
@@ -108,7 +111,7 @@ class ServerServiceTest
             val tenant = provisionTenant()
 
             shouldThrow<IllegalArgumentException> {
-                serverService.create(tenant.id, "does-not-exist", permissions(tenant))
+                serverService.create(tenant.id, "web-1", "does-not-exist", permissions(tenant))
             }
 
             serverService.list(tenant.id, permissions(tenant)) shouldHaveSize 0
@@ -119,8 +122,8 @@ class ServerServiceTest
             val tenantA = provisionTenant()
             val tenantB = provisionTenant()
             seedServerType("cx21")
-            serverService.create(tenantA.id, "cx21", permissions(tenantA))
-            serverService.create(tenantB.id, "cx21", permissions(tenantB))
+            serverService.create(tenantA.id, "web-a", "cx21", permissions(tenantA))
+            serverService.create(tenantB.id, "web-b", "cx21", permissions(tenantB))
 
             val servers = serverService.list(tenantA.id, permissions(tenantA))
 

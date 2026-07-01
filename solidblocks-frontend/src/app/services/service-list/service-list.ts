@@ -4,11 +4,11 @@ import { RouterLink } from '@angular/router';
 
 import { ErrorMessageResponse, ServicesControllerService, ServiceResponse } from '../../api';
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
-import { PageHeader } from '../../page-header/page-header';
+import { countSubtitle, load, ResourceListPage } from '../../shared';
 
 @Component({
   selector: 'app-service-list',
-  imports: [RouterLink, PageHeader, FormErrors],
+  imports: [RouterLink, ResourceListPage, FormErrors],
   templateUrl: './service-list.html',
   styleUrl: './service-list.css',
 })
@@ -21,30 +21,21 @@ export class ServiceList {
   protected readonly deleteErrors = signal<ErrorMessageResponse[]>([]);
   protected readonly deletingId = signal<string | null>(null);
 
-  protected readonly subtitle = computed(() => {
-    if (this.loading() || this.loadError()) {
-      return 'managed service instances';
-    }
-    const count = this.services().length;
-    return `${count} managed ${count === 1 ? 'service' : 'services'}`;
-  });
+  protected readonly subtitle = computed(() =>
+    this.loading() || this.loadError()
+      ? 'managed service instances'
+      : countSubtitle(this.services().length, 'managed service', 'managed services'),
+  );
 
   constructor() {
-    this.load();
+    this.reload();
   }
 
-  private load(): void {
-    this.loading.set(true);
-    this.serviceService.list().subscribe({
-      next: (services) => {
-        this.services.set(services);
-        this.loadError.set(false);
-        this.loading.set(false);
-      },
-      error: () => {
-        this.loadError.set(true);
-        this.loading.set(false);
-      },
+  private reload(): void {
+    load(this.serviceService.list(), {
+      loading: this.loading,
+      error: this.loadError,
+      value: this.services,
     });
   }
 
@@ -59,7 +50,7 @@ export class ServiceList {
     this.serviceService._delete(service.id).subscribe({
       next: () => {
         this.deletingId.set(null);
-        this.load();
+        this.reload();
       },
       error: (error: HttpErrorResponse) => {
         this.deleteErrors.set(toErrorMessages(error, 'Could not delete service.'));

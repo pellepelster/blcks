@@ -518,6 +518,11 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
+                  name: name
+                  type: varchar(256)
+                  constraints:
+                    nullable: false
+              - column:
                   name: server_type
                   type: uuid
                   constraints:

@@ -88,7 +88,7 @@ abstract class ModelRepositoryTest(
                 permissions = adminPermissions(),
             )
 
-        val server = serversRepository.create(serverType.id, tenant.id, environment.id, adminPermissions())
+        val server = serversRepository.create(serverType.id, "test-server", tenant.id, environment.id, adminPermissions())
 
         return ServiceFixture(tenant.id, environment.id, resourceGroup.id, server.id, service.id)
     }

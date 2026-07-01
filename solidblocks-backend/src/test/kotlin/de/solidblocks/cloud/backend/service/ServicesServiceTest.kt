@@ -4,6 +4,7 @@ import de.solidblocks.cloud.backend.BackendModelTestConfiguration
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.error.ErrorMessage
 import de.solidblocks.cloud.backend.error.ValidationErrorsException
+import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.register.TenantProvisioner
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
@@ -57,6 +58,7 @@ import java.util.UUID
         UserService::class,
         ActivityLogService::class,
         TenantsService::class,
+        JobManager::class,
         ResourceGroupService::class,
         EnvironmentService::class,
         ServicesService::class,

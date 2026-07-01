@@ -1,12 +1,12 @@
 import { Routes } from '@angular/router';
 
-import { ActivityLog } from './activity-log';
+import { SectionOutlet } from '../shared';
 import { ActivityLogList } from './activity-log-list/activity-log-list';
 
 export const activityLogRoutes: Routes = [
   {
     path: '',
-    component: ActivityLog,
+    component: SectionOutlet,
     children: [{ path: '', component: ActivityLogList }],
   },
 ];

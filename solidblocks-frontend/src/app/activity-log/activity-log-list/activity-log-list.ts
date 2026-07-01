@@ -1,11 +1,12 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { map } from 'rxjs';
 
 import { ActivityLogControllerService, ActivityLogResponse } from '../../api';
-import { PageHeader } from '../../page-header/page-header';
+import { countSubtitle, load, LocalDateTimePipe, ResourceListPage } from '../../shared';
 
 @Component({
   selector: 'app-activity-log-list',
-  imports: [PageHeader],
+  imports: [ResourceListPage, LocalDateTimePipe],
   templateUrl: './activity-log-list.html',
   styleUrl: './activity-log-list.css',
 })
@@ -16,25 +17,17 @@ export class ActivityLogList {
   protected readonly loadError = signal(false);
   protected readonly entries = signal<ActivityLogResponse[]>([]);
 
-  protected readonly subtitle = computed(() => {
-    if (this.loading() || this.loadError()) {
-      return 'activity for the current tenant';
-    }
-    const count = this.entries().length;
-    return `${count} ${count === 1 ? 'entry' : 'entries'}`;
-  });
+  protected readonly subtitle = computed(() =>
+    this.loading() || this.loadError()
+      ? 'activity for the current tenant'
+      : countSubtitle(this.entries().length, 'entry', 'entries'),
+  );
 
   constructor() {
-    this.activityLogService.listTenantActivityLog().subscribe({
-      next: (page) => {
-        this.entries.set(page.entries);
-        this.loadError.set(false);
-        this.loading.set(false);
-      },
-      error: () => {
-        this.loadError.set(true);
-        this.loading.set(false);
-      },
+    load(this.activityLogService.listTenantActivityLog().pipe(map((page) => page.entries)), {
+      loading: this.loading,
+      error: this.loadError,
+      value: this.entries,
     });
   }
 
@@ -47,11 +40,6 @@ export class ActivityLogList {
       default:
         return 'text-bg-secondary';
     }
-  }
-
-  protected formatTimestamp(timestamp: string): string {
-    const date = new Date(timestamp);
-    return Number.isNaN(date.getTime()) ? timestamp : date.toLocaleString();
   }
 
   /** The most specific resource the entry is attached to, for the scope column. */

@@ -2,11 +2,11 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { ServerResponse, ServersControllerService } from '../../api';
-import { PageHeader } from '../../page-header/page-header';
+import { countSubtitle, formatDisk, formatMemory, load, ResourceListPage } from '../../shared';
 
 @Component({
   selector: 'app-server-list',
-  imports: [RouterLink, PageHeader],
+  imports: [RouterLink, ResourceListPage],
   templateUrl: './server-list.html',
   styleUrl: './server-list.css',
 })
@@ -17,33 +17,20 @@ export class ServerList {
   protected readonly loadError = signal(false);
   protected readonly servers = signal<ServerResponse[]>([]);
 
-  protected readonly subtitle = computed(() => {
-    if (this.loading() || this.loadError()) {
-      return 'provisioned servers';
-    }
-    const count = this.servers().length;
-    return `${count} ${count === 1 ? 'server' : 'servers'}`;
-  });
+  protected readonly subtitle = computed(() =>
+    this.loading() || this.loadError()
+      ? 'provisioned servers'
+      : countSubtitle(this.servers().length, 'server', 'servers'),
+  );
+
+  protected readonly formatMemory = formatMemory;
+  protected readonly formatDisk = formatDisk;
 
   constructor() {
-    this.serverService.listServers().subscribe({
-      next: (servers) => {
-        this.servers.set(servers);
-        this.loadError.set(false);
-        this.loading.set(false);
-      },
-      error: () => {
-        this.loadError.set(true);
-        this.loading.set(false);
-      },
+    load(this.serverService.listServers(), {
+      loading: this.loading,
+      error: this.loadError,
+      value: this.servers,
     });
-  }
-
-  protected formatMemory(megabytes: number): string {
-    return `${megabytes / 1024} GB`;
-  }
-
-  protected formatDisk(server: ServerResponse): string {
-    return `${server.diskSize} GB ${server.diskType.toUpperCase()}`;
   }
 }

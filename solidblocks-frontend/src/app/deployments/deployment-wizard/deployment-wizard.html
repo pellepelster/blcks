@@ -1,0 +1,147 @@
+<div class="page" style="max-width: 1180px">
+  @if (loading()) {
+    <p class="text-muted">Loading…</p>
+  } @else if (loadError()) {
+    <div class="alert alert-danger" role="alert">Could not load services or servers.</div>
+  } @else {
+    <app-page-header title="New deployment" subtitle="Deploy a service to a server">
+      <a routerLink="/deployments" class="btn btn-link px-0">× Cancel</a>
+    </app-page-header>
+
+    <div class="wizard-grid">
+      <ol class="stepper">
+        @for (step of steps; track step; let i = $index) {
+          <li
+            class="stepper-item"
+            [class.done]="i < stepIndex()"
+            [class.current]="i === stepIndex()"
+            [class.last]="i === steps.length - 1"
+          >
+            <button
+              type="button"
+              class="stepper-marker"
+              (click)="goTo(i)"
+              [attr.aria-current]="i === stepIndex()"
+            >
+              @if (i < stepIndex()) {
+                ✓
+              } @else {
+                {{ i + 1 }}
+              }
+            </button>
+            <button type="button" class="stepper-label" (click)="goTo(i)">{{ step }}</button>
+          </li>
+        }
+      </ol>
+
+      <div class="card">
+        <div class="card-body">
+          <app-form-errors [errors]="errors()" />
+
+          @switch (stepIndex()) {
+            @case (0) {
+              <h2 class="h6 mb-3">Select a service</h2>
+              @if (services().length === 0) {
+                <p class="text-muted mb-0">No services available. Create a service first.</p>
+              } @else {
+                <div class="option-list">
+                  @for (service of services(); track service.id) {
+                    <button
+                      type="button"
+                      class="option"
+                      [class.selected]="selectedService()?.id === service.id"
+                      (click)="selectService(service)"
+                    >
+                      <span class="fw-semibold">{{ service.name }}</span>
+                      <span class="font-mono text-secondary">{{ service.type }}</span>
+                    </button>
+                  }
+                </div>
+              }
+            }
+            @case (1) {
+              <h2 class="h6 mb-3">Select a version</h2>
+              @if (versionsLoading()) {
+                <p class="text-muted mb-0">Loading versions…</p>
+              } @else if (versions().length === 0) {
+                <p class="text-muted mb-0">
+                  This service has no stored configuration versions — its current configuration will
+                  be deployed.
+                </p>
+              } @else {
+                <div class="option-list">
+                  @for (version of versions(); track version.version) {
+                    <button
+                      type="button"
+                      class="option"
+                      [class.selected]="selectedVersion() === version.version"
+                      (click)="selectVersion(version.version)"
+                    >
+                      <span class="font-mono fw-semibold">v{{ version.version }}</span>
+                      <span class="text-secondary">{{ version.timestamp | localDateTime }}</span>
+                    </button>
+                  }
+                </div>
+              }
+            }
+            @case (2) {
+              <h2 class="h6 mb-3">Select a server</h2>
+              @if (deployableServers().length === 0) {
+                <p class="text-muted mb-0">
+                  No servers attached to an environment are available. Add a server first.
+                </p>
+              } @else {
+                <div class="option-list">
+                  @for (server of deployableServers(); track server.id) {
+                    <button
+                      type="button"
+                      class="option"
+                      [class.selected]="selectedServer()?.id === server.id"
+                      (click)="selectServer(server)"
+                    >
+                      <span class="font-mono fw-semibold">{{ server.resourceId }}</span>
+                      <span class="text-secondary">{{ server.serverType }}</span>
+                      <span class="ms-auto label-mono">env: {{ server.environment }}</span>
+                    </button>
+                  }
+                </div>
+              }
+            }
+          }
+        </div>
+
+        <div class="card-footer d-flex gap-2">
+          <button
+            type="button"
+            class="btn btn-outline-secondary"
+            [disabled]="isFirst()"
+            (click)="previous()"
+          >
+            ← Back
+          </button>
+          <div class="ms-auto">
+            @if (isLast()) {
+              <button
+                type="button"
+                class="btn btn-primary"
+                [disabled]="submitting() || !stepValid()"
+                (click)="submit()"
+              >
+                {{ submitting() ? 'Creating…' : 'Create deployment' }}
+              </button>
+            } @else {
+              <button
+                type="button"
+                class="btn btn-primary"
+                [disabled]="!stepValid()"
+                (click)="next()"
+              >
+                Continue →
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+</div>

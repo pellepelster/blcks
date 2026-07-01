@@ -40,9 +40,10 @@ constructor(
     fun `create persists a server referencing a server type, retrievable by id`() {
         val serverType = createServerType()
 
-        val created = repository.create(serverType.id, tenant = null, environment = null, adminPermissions())
+        val created = repository.create(serverType.id, name = "web-1", tenant = null, environment = null, adminPermissions())
 
         created.id.uuid.version() shouldBe 7
+        created.name shouldBe "web-1"
         created.serverType shouldBe serverType.id
         created.tenant.shouldBeNull()
         created.environment.shouldBeNull()
@@ -71,9 +72,10 @@ constructor(
             )
 
         val created =
-            repository.create(serverType.id, tenant = tenant.id, environment = environment.id, adminPermissions())
+            repository.create(serverType.id, name = "web-1", tenant = tenant.id, environment = environment.id, adminPermissions())
 
         val fetched = repository.get(created.id, adminPermissions()).shouldNotBeNull()
+        fetched.name shouldBe "web-1"
         fetched.serverType shouldBe serverType.id
         fetched.tenant shouldBe tenant.id
         fetched.environment shouldBe environment.id
@@ -94,8 +96,9 @@ constructor(
                 permissions = adminPermissions(),
             )
 
-        val scoped = repository.create(typeA.id, tenant = tenant.id, environment = environment.id, adminPermissions())
-        repository.create(typeB.id, tenant = null, environment = null, adminPermissions())
+        val scoped =
+            repository.create(typeA.id, name = "web-1", tenant = tenant.id, environment = environment.id, adminPermissions())
+        repository.create(typeB.id, name = "web-2", tenant = null, environment = null, adminPermissions())
 
         repository.list(adminPermissions()) shouldHaveSize 2
         repository.list(typeA.id, adminPermissions()).map { it.id } shouldBe listOf(scoped.id)

@@ -1,49 +1,41 @@
-<div class="page">
-  <app-page-header title="Services" [subtitle]="subtitle()">
-    <a routerLink="create" class="btn btn-primary">+ New service</a>
-  </app-page-header>
-
-  <app-form-errors [errors]="deleteErrors()" />
-
-  @if (loading()) {
-    <p class="text-muted">Loading…</p>
-  } @else if (loadError()) {
-    <div class="alert alert-danger" role="alert">Could not load services.</div>
-  } @else if (services().length === 0) {
-    <p class="text-muted">No services yet. Create your first one.</p>
-  } @else {
-    <div class="card overflow-hidden">
-      <table class="table table-hover align-middle mb-0">
-        <thead>
-          <tr>
-            <th scope="col" class="label-mono">Name</th>
-            <th scope="col" class="label-mono">Type</th>
-            <th scope="col" class="label-mono text-end">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (service of services(); track service.id) {
-            <tr>
-              <td>
-                <a class="font-mono fw-semibold text-decoration-none" [routerLink]="[service.id]">
-                  {{ service.name }}
-                </a>
-              </td>
-              <td class="font-mono text-secondary">{{ service.type }}</td>
-              <td class="text-end">
-                <button
-                  type="button"
-                  class="btn btn-sm btn-outline-danger"
-                  [disabled]="deletingId() === service.id"
-                  (click)="delete(service)"
-                >
-                  {{ deletingId() === service.id ? 'Deleting…' : 'Delete' }}
-                </button>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  }
-</div>
+<app-resource-list-page
+  title="Services"
+  [subtitle]="subtitle()"
+  [loading]="loading()"
+  [error]="loadError()"
+  [empty]="services().length === 0"
+  errorText="Could not load services."
+  emptyText="No services yet. Create your first one."
+>
+  <a pageAction routerLink="create" class="btn btn-primary">+ New service</a>
+  <app-form-errors banner [errors]="deleteErrors()" />
+  <thead>
+    <tr>
+      <th scope="col" class="label-mono">Name</th>
+      <th scope="col" class="label-mono">Type</th>
+      <th scope="col" class="label-mono text-end">Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (service of services(); track service.id) {
+      <tr>
+        <td>
+          <a class="font-mono fw-semibold text-decoration-none" [routerLink]="[service.id]">
+            {{ service.name }}
+          </a>
+        </td>
+        <td class="font-mono text-secondary">{{ service.type }}</td>
+        <td class="text-end">
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-danger"
+            [disabled]="deletingId() === service.id"
+            (click)="delete(service)"
+          >
+            {{ deletingId() === service.id ? 'Deleting…' : 'Delete' }}
+          </button>
+        </td>
+      </tr>
+    }
+  </tbody>
+</app-resource-list-page>

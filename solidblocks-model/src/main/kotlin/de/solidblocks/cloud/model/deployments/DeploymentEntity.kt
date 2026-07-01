@@ -4,6 +4,8 @@ import de.solidblocks.cloud.model.entities.DeploymentId
 import de.solidblocks.cloud.model.entities.DeploymentResourceId
 import de.solidblocks.cloud.model.entities.ResourceEntity
 import de.solidblocks.cloud.model.entities.ResourceEntityReference
+import de.solidblocks.cloud.model.entities.ServerId
+import de.solidblocks.cloud.model.entities.ServerResourceId
 import de.solidblocks.cloud.model.environments.EnvironmentEntityReference
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.status.HealthEntity
@@ -14,6 +16,8 @@ data class DeploymentEntity(
     override val id: DeploymentId,
     override val resourceId: DeploymentResourceId,
     val service: ServiceEntity,
+    val server: ResourceEntityReference<ServerId, ServerResourceId>,
+    val version: Int?,
     val supersededBy: ResourceEntityReference<DeploymentId, DeploymentResourceId>?,
     val environment: EnvironmentEntityReference,
     val created: Instant,

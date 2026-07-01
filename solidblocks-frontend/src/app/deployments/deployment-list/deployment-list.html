@@ -1,0 +1,35 @@
+<app-resource-list-page
+  title="Deployments"
+  [subtitle]="subtitle()"
+  [loading]="loading()"
+  [error]="loadError()"
+  [empty]="active().length === 0"
+  errorText="Could not load deployments."
+  emptyText="No deployments yet. Create your first one."
+>
+  <a pageAction routerLink="add" class="btn btn-primary">+ New deployment</a>
+  <thead>
+    <tr>
+      <th scope="col" class="label-mono">Service</th>
+      <th scope="col" class="label-mono">Type</th>
+      <th scope="col" class="label-mono">Version</th>
+      <th scope="col" class="label-mono">Server</th>
+      <th scope="col" class="label-mono">Environment</th>
+      <th scope="col" class="label-mono">Status</th>
+      <th scope="col" class="label-mono">Health</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (deployment of active(); track deployment.id) {
+      <tr>
+        <td class="fw-semibold">{{ deployment.service.name }}</td>
+        <td class="font-mono text-secondary">{{ deployment.service.type }}</td>
+        <td class="font-mono">{{ versionLabel(deployment) }}</td>
+        <td class="font-mono text-secondary">{{ deployment.server.resourceId }}</td>
+        <td class="font-mono text-secondary">{{ deployment.environment.name }}</td>
+        <td class="font-mono text-secondary">{{ deployment.status }}</td>
+        <td class="font-mono text-secondary">{{ deployment.health }}</td>
+      </tr>
+    }
+  </tbody>
+</app-resource-list-page>

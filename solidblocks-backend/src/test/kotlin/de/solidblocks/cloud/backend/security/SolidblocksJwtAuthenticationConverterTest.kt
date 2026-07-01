@@ -2,6 +2,7 @@ package de.solidblocks.cloud.backend.security
 
 import de.solidblocks.cloud.backend.BackendModelTestConfiguration
 import de.solidblocks.cloud.backend.environment.EnvironmentService
+import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.register.TenantProvisioner
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
@@ -38,6 +39,7 @@ import java.util.UUID
         UserService::class,
         ActivityLogService::class,
         TenantsService::class,
+        JobManager::class,
         ResourceGroupService::class,
         EnvironmentService::class,
         ServicesService::class,

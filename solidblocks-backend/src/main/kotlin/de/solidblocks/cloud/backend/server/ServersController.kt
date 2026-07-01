@@ -37,7 +37,7 @@ class ServersController(
         @RequestBody request: CreateServerRequest,
     ): ServerResponse =
         try {
-            serverService.create(principal.tenant, request.serverType, permissions(principal)).toResponse()
+            serverService.create(principal.tenant, request.name, request.serverType, permissions(principal)).toResponse()
         } catch (exception: IllegalArgumentException) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, exception.message)
         }
@@ -54,6 +54,7 @@ class ServersController(
         ServerResponse(
             id = server.id.uuid.toString(),
             resourceId = server.resourceId.id,
+            name = server.name,
             serverType = serverType.name.name,
             providerName = serverType.provider.name.name,
             providerType = serverType.provider.type,
@@ -62,6 +63,7 @@ class ServersController(
             diskSize = serverType.diskSize,
             diskType = serverType.diskType.literal,
             status = server.serverStatus.literal,
+            environment = environment?.name?.name,
         )
 
     private fun ServerTypeEntity.toResponse() =

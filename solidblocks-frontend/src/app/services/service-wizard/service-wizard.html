@@ -9,13 +9,13 @@
       @for (config of configs(); track config.type) {
         <button type="button" class="type-card card" (click)="select(config)">
           <div class="type-logo">
-            @if (logoFailed(config.type)) {
+            @if (logos.has(config.type)) {
               <span class="type-monogram font-mono">{{ monogram(config.type) }}</span>
             } @else {
               <img
                 [src]="logoUrl(config.type)"
                 [alt]="config.type + ' logo'"
-                (error)="onLogoError(config.type)"
+                (error)="logos.add(config.type)"
               />
             }
           </div>

@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.backend.tenant
 
 import de.solidblocks.cloud.backend.BackendModelTestConfiguration
+import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.user.UserService
 import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
@@ -23,6 +24,7 @@ import org.springframework.boot.test.context.SpringBootTest
         TenantsService::class,
         ActivityLogService::class,
         UserService::class,
+        JobManager::class,
     ],
 )
 class TenantsServiceTest

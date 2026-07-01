@@ -3,6 +3,7 @@ package de.solidblocks.cloud.backend.server.model
 data class ServerResponse(
     val id: String,
     val resourceId: String,
+    val name: String,
     val serverType: String,
     val providerName: String,
     val providerType: String,
@@ -11,4 +12,5 @@ data class ServerResponse(
     val diskSize: Long,
     val diskType: String,
     val status: String,
+    val environment: String?,
 )

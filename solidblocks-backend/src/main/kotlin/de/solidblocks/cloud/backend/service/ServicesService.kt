@@ -3,6 +3,7 @@ package de.solidblocks.cloud.backend.service
 import de.solidblocks.cloud.backend.error.ErrorMessage
 import de.solidblocks.cloud.backend.error.ValidationErrorsException
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
+import de.solidblocks.cloud.model.configuration.ConfigurationRepository
 import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -58,6 +59,15 @@ class ServicesService(
         id: ServiceId,
         permissions: ResourcePermissions,
     ): Map<String, Any>? = servicesRepository.getConfiguration(id, permissions)
+
+    /** The stored configuration versions of the service, oldest first, or null when it does not exist. */
+    fun listConfigurationVersions(
+        id: ServiceId,
+        permissions: ResourcePermissions,
+    ): List<ConfigurationRepository.Version>? {
+        servicesRepository.get(id, permissions) ?: return null
+        return servicesRepository.listConfigurationVersions(id)
+    }
 
     fun update(
         id: ServiceId,

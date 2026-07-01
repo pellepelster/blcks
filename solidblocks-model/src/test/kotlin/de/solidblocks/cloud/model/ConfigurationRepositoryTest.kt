@@ -313,6 +313,21 @@ class ConfigurationRepositoryTest
         }
 
         @Test
+        fun `listVersions returns every stored version of an entity scoped named value oldest first`() {
+            val id = EntityId(UUID.randomUUID())
+            val name = randomName()
+
+            repository.listVersions(name, id) shouldHaveSize 0
+
+            repository.setValue(name, id, "v0")
+            repository.setValue(name, id, "v1")
+            repository.setValue(name, id, "v2")
+
+            val versions = repository.listVersions(name, id)
+            versions.map { it.version } shouldBe listOf(0, 1, 2)
+        }
+
+        @Test
         fun `version returns the entity configuration at a specific version number`() {
             val id = EntityId(UUID.randomUUID())
 

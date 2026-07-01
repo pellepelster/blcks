@@ -10,6 +10,7 @@ import de.solidblocks.cloud.model.entities.TenantId
 data class ServerEntity(
     override val id: ServerId,
     override val resourceId: ServerResourceId,
+    val name: String,
     val serverType: ServerTypeId,
     val tenant: TenantId?,
     val environment: EnvironmentId?,

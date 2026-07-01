@@ -1,7 +1,6 @@
 package de.solidblocks.cloud.backend.jobs
 
 import de.solidblocks.cloud.api.resources.ResourceGroup
-import de.solidblocks.cloud.backend.provisioner.ProvisionerContext
 import de.solidblocks.cloud.backend.provisioner.ProvisionerService
 import de.solidblocks.cloud.model.Repository
 import de.solidblocks.cloud.model.entities.Entity

@@ -53,9 +53,26 @@ constructor(
 
         created.service.id shouldBe fixture.service
         created.environment.id shouldBe fixture.environment
+        created.server.id shouldBe fixture.server
+        created.version.shouldBeNull()
         created.supersededBy.shouldBeNull()
 
         repository.get(created.id, adminPermissions())?.id shouldBe created.id
+    }
+
+    @Test
+    fun `create persists the pinned configuration version and target server`() {
+        val fixture = serviceFixture()
+
+        val created = repository.create(fixture.service, fixture.server, fixture.environment, adminPermissions(), version = 3)
+
+        created.version shouldBe 3
+        created.server.id shouldBe fixture.server
+
+        repository.get(created.id, adminPermissions())!!.let {
+            it.version shouldBe 3
+            it.server.id shouldBe fixture.server
+        }
     }
 
     @Test
@@ -132,7 +149,7 @@ constructor(
                 publicDefault = false,
                 permissions = adminPermissions(),
             )
-        val server = serversRepository.create(serverType.id, tenant.id, environment.id, adminPermissions())
+        val server = serversRepository.create(serverType.id, "test-server", tenant.id, environment.id, adminPermissions())
 
 
         val deploymentA = repository.create(serviceA.id, server.id, environment.id, adminPermissions())

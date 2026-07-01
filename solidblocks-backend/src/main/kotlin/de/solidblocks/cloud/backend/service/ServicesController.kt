@@ -13,6 +13,7 @@ import de.solidblocks.cloud.backend.service.model.ServiceLinkRequest
 import de.solidblocks.cloud.backend.service.model.ServiceReferenceResponse
 import de.solidblocks.cloud.backend.service.model.ServiceResponse
 import de.solidblocks.cloud.backend.service.model.ServiceStatusResponse
+import de.solidblocks.cloud.backend.service.model.ServiceVersionResponse
 import de.solidblocks.cloud.backend.service.model.UpdateServiceRequest
 import de.solidblocks.cloud.backend.service.model.ValidateWizardStepRequest
 import de.solidblocks.cloud.backend.status.EntityStatusService
@@ -147,6 +148,17 @@ class ServicesController(
             healthTimestamp = service.health.timestamp,
         )
     }
+
+    @Operation(operationId = "getServiceVersions")
+    @GetMapping(value = ["/services/{id}/versions"])
+    fun versions(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+    ): List<ServiceVersionResponse> =
+        (
+            servicesService.listConfigurationVersions(ServiceId(id), permissions(principal))
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        ).map { ServiceVersionResponse(it.version, it.timestamp) }
 
     @PutMapping(value = ["/services/{id}"], consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun update(
