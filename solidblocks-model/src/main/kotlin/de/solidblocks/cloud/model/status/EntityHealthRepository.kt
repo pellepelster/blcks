@@ -13,7 +13,6 @@ import org.jooq.impl.DSL.rowNumber
 import org.jooq.impl.DSL.select
 import org.springframework.stereotype.Repository
 import java.time.Instant
-import java.time.ZoneOffset
 import java.util.UUID
 
 @Repository
@@ -68,7 +67,7 @@ class EntityHealthRepository(
             HealthId(id),
             entity,
             EntityHealthStatus.valueOf(record.get(latestHealth.field(ENTITY_HEALTH.STATUS))!!),
-            record.get(latestHealth.field(ENTITY_HEALTH.TIMESTAMP))!!.toInstant(ZoneOffset.UTC),
+            record.get(latestHealth.field(ENTITY_HEALTH.TIMESTAMP))!!.toInstant(),
         )
     }
 
@@ -107,7 +106,7 @@ class EntityHealthRepository(
                 HealthId(it.id!!),
                 it.entity!!,
                 EntityHealthStatus.valueOf(it.status!!),
-                it.timestamp!!.toInstant(ZoneOffset.UTC),
+                it.timestamp!!.toInstant(),
             )
         }
 

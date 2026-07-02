@@ -29,4 +29,11 @@
       </tr>
     }
   </tbody>
+  <app-paginator
+    footer
+    [page]="page()"
+    [pageSize]="pageData().pageSize"
+    [total]="total()"
+    (pageChange)="onPageChange($event)"
+  />
 </app-resource-list-page>

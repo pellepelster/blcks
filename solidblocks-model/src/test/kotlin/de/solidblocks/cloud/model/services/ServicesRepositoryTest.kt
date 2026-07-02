@@ -95,6 +95,69 @@ class ServicesRepositoryTest
         }
 
         @Test
+        fun `markDeleted removes the service's declared links`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
+            val group = modelTestbed.resourceGroupsRepository.create(tenant.id, randomName("resource-group"), adminPermissions())
+            val consumer = repository.create(group.id, randomName("service"), "docker", adminPermissions())
+            val target = repository.create(group.id, randomName("service"), "postgresql", adminPermissions())
+            repository.setLinks(consumer.id, listOf(ServiceLink(target.id, listOf(ServiceLinkVariable("host", "DB_HOST")))))
+
+            repository.markDeleted(consumer.id, adminPermissions()) shouldBe true
+
+            repository.linkedServiceIds(consumer.id) shouldHaveSize 0
+            repository.servicesLinkingTo(target.id, adminPermissions()) shouldHaveSize 0
+        }
+
+        @Test
+        fun `setLinks rejects a self link`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
+            val group = modelTestbed.resourceGroupsRepository.create(tenant.id, randomName("resource-group"), adminPermissions())
+            val service = repository.create(group.id, randomName("service"), "docker", adminPermissions())
+
+            shouldThrow<IllegalArgumentException> {
+                repository.setLinks(service.id, listOf(ServiceLink(service.id)))
+            }
+        }
+
+        @Test
+        fun `setLinks rejects a link to a deleted service and keeps the existing links`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
+            val group = modelTestbed.resourceGroupsRepository.create(tenant.id, randomName("resource-group"), adminPermissions())
+            val consumer = repository.create(group.id, randomName("service"), "docker", adminPermissions())
+            val live = repository.create(group.id, randomName("service"), "postgresql", adminPermissions())
+            val deleted = repository.create(group.id, randomName("service"), "postgresql", adminPermissions())
+            repository.markDeleted(deleted.id, adminPermissions()) shouldBe true
+            repository.setLinks(consumer.id, listOf(ServiceLink(live.id)))
+
+            shouldThrow<IllegalStateException> {
+                repository.setLinks(consumer.id, listOf(ServiceLink(deleted.id)))
+            }
+
+            repository.linkedServiceIds(consumer.id) shouldBe listOf(live.id)
+        }
+
+        @Test
+        fun `markDeleted rejects a service that other services still link to`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
+            val group = modelTestbed.resourceGroupsRepository.create(tenant.id, randomName("resource-group"), adminPermissions())
+            val consumer = repository.create(group.id, randomName("service"), "docker", adminPermissions())
+            val target = repository.create(group.id, randomName("service"), "postgresql", adminPermissions())
+            repository.setLinks(consumer.id, listOf(ServiceLink(target.id)))
+
+            shouldThrow<IllegalStateException> {
+                repository.markDeleted(target.id, adminPermissions())
+            }
+
+            // the service and the link are untouched
+            repository.get(target.id, adminPermissions()).shouldNotBeNull()
+            repository.linkedServiceIds(consumer.id) shouldBe listOf(target.id)
+
+            // removing the link unblocks the deletion
+            repository.setLinks(consumer.id, emptyList())
+            repository.markDeleted(target.id, adminPermissions()) shouldBe true
+        }
+
+        @Test
         fun `tenant scoped permissions only expose that tenant's services`(modelTestbed: ModelTestbed) {
             val acme = modelTestbed.tenantsRepository.create("acme", adminPermissions())
             val globex = modelTestbed.tenantsRepository.create("globex", adminPermissions())

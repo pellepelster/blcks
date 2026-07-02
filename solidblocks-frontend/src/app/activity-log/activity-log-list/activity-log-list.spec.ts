@@ -1,30 +1,43 @@
 import { TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
 
 import { ActivityLogList } from './activity-log-list';
 import { ActivityLogControllerService, ActivityLogPageResponse } from '../../api';
 
 describe('ActivityLogList', () => {
-  function configure(response: () => Observable<ActivityLogPageResponse>) {
+  function configure(
+    response: (page?: number, pageSize?: number) => Observable<ActivityLogPageResponse>,
+  ) {
+    const listTenantActivityLog = vi.fn(response);
     TestBed.configureTestingModule({
       imports: [ActivityLogList],
-      providers: [
-        { provide: ActivityLogControllerService, useValue: { listTenantActivityLog: response } },
-      ],
+      providers: [{ provide: ActivityLogControllerService, useValue: { listTenantActivityLog } }],
     });
+    return listTenantActivityLog;
   }
 
   function create() {
     const fixture = TestBed.createComponent(ActivityLogList);
     fixture.detectChanges();
-    return fixture.nativeElement as HTMLElement;
+    return fixture;
   }
 
-  const page = (entries: ActivityLogPageResponse['entries']): ActivityLogPageResponse => ({
+  const page = (
+    entries: ActivityLogPageResponse['entries'],
+    total = entries.length,
+  ): ActivityLogPageResponse => ({
     entries,
-    total: entries.length,
+    total,
     page: 0,
     pageSize: 50,
+  });
+
+  const entry = (id: string, line: string): ActivityLogPageResponse['entries'][number] => ({
+    id,
+    line,
+    severity: 'info',
+    timestamp: '2026-06-21T10:00:00Z',
   });
 
   it('renders an entry row with its severity, scope and message', () => {
@@ -42,7 +55,7 @@ describe('ActivityLogList', () => {
       ),
     );
 
-    const el = create();
+    const el = create().nativeElement as HTMLElement;
     expect(el.textContent).toContain('server created');
     expect(el.textContent).toContain('abc123');
     expect(el.querySelector('.badge')?.textContent).toContain('info');
@@ -50,11 +63,44 @@ describe('ActivityLogList', () => {
 
   it('shows the empty state when there is no activity', () => {
     configure(() => of(page([])));
-    expect(create().textContent).toContain('No activity yet.');
+    expect((create().nativeElement as HTMLElement).textContent).toContain('No activity yet.');
   });
 
   it('shows an error alert when the request fails', () => {
     configure(() => throwError(() => new Error('boom')));
-    expect(create().querySelector('.alert-danger')).not.toBeNull();
+    expect((create().nativeElement as HTMLElement).querySelector('.alert-danger')).not.toBeNull();
+  });
+
+  it('shows the total count in the subtitle, not the page size', () => {
+    configure(() => of(page([entry('log-1', 'server created')], 137)));
+    expect((create().nativeElement as HTMLElement).textContent).toContain('137 entries');
+  });
+
+  it('hides the paginator when everything fits on one page', () => {
+    configure(() => of(page([entry('log-1', 'server created')], 3)));
+    expect((create().nativeElement as HTMLElement).querySelector('.pagination')).toBeNull();
+  });
+
+  it('loads the next page when the paginator emits', () => {
+    const spy = configure((requestedPage) =>
+      of(
+        requestedPage === 0
+          ? page([entry('log-1', 'first page entry')], 137)
+          : page([entry('log-2', 'second page entry')], 137),
+      ),
+    );
+
+    const fixture = create();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('first page entry');
+
+    Array.from(el.querySelectorAll<HTMLButtonElement>('.page-link'))
+      .find((b) => b.textContent?.trim() === 'Next')
+      ?.click();
+    fixture.detectChanges();
+
+    expect(spy).toHaveBeenLastCalledWith(1, 50);
+    expect(el.textContent).toContain('second page entry');
+    expect(el.textContent).not.toContain('first page entry');
   });
 });

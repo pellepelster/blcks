@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.model
 
+import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.db.tables.references.USERS
@@ -28,25 +29,35 @@ class UserRepository(
         EntityName.requireValid(name)
 
         val id = UserId(newId())
+        val now = modelNow()
 
         dsl
             .insertInto(USERS)
-            .columns(USERS.ID, USERS.NAME, USERS.KEYCLOAK_SUB, USERS.TENANT)
-            .values(id.uuid, name, keycloakSub, tenant.uuid)
+            .columns(USERS.ID, USERS.NAME, USERS.KEYCLOAK_SUB, USERS.CREATED, USERS.TENANT)
+            .values(id.uuid, name, keycloakSub, now, tenant.uuid)
             .execute()
 
-        return User(id, UserName(name), keycloakSub, tenant)
+        return User(id, UserName(name), keycloakSub, tenant, now.toInstant())
     }
 
-    /** Existence checks used before permissions are established (registration, seeding, auth). */
-    fun hasUser(name: String): Boolean = dsl.fetchExists(USERS, USERS.NAME.eq(name))
+    /**
+     * Existence checks used before permissions are established (registration, seeding, auth).
+     * Names are only unique per tenant (idx_users_tenant_name), so lookups are tenant-scoped.
+     */
+    fun hasUser(
+        tenant: TenantId,
+        name: String,
+    ): Boolean = dsl.fetchExists(USERS, USERS.TENANT.eq(tenant.uuid).and(USERS.NAME.eq(name)))
 
     fun hasUserBySub(keycloakSub: String): Boolean = dsl.fetchExists(USERS, USERS.KEYCLOAK_SUB.eq(keycloakSub))
 
-    fun getUser(name: String): User? =
+    fun getUser(
+        tenant: TenantId,
+        name: String,
+    ): User? =
         dsl
             .selectFrom(USERS)
-            .where(USERS.NAME.eq(name))
+            .where(USERS.TENANT.eq(tenant.uuid).and(USERS.NAME.eq(name)))
             .fetchOne()
             ?.toUser()
 
@@ -64,7 +75,7 @@ class UserRepository(
         limit: Int?,
     ): List<User> =
         dsl
-            .select(USERS.ID, USERS.NAME, USERS.KEYCLOAK_SUB, USERS.TENANT)
+            .select(USERS.ID, USERS.NAME, USERS.KEYCLOAK_SUB, USERS.CREATED, USERS.TENANT)
             .from(USERS)
             .join(TENANTS)
             .on(USERS.TENANT.eq(TENANTS.ID))
@@ -94,5 +105,6 @@ class UserRepository(
             name = UserName(get(USERS.NAME)!!),
             keycloakSub = get(USERS.KEYCLOAK_SUB)!!,
             tenant = TenantId(get(USERS.TENANT)!!),
+            created = get(USERS.CREATED)!!.toInstant(),
         )
 }

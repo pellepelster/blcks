@@ -76,14 +76,41 @@ class DeploymentsRepositoryTest
         }
 
         @Test
-        fun `the active deployment surfaces on the environment entity`(modelTestbed: ModelTestbed) {
+        fun `the active deployment is listable for the environment`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
             val deployment = repository.create(fixture.service.id, fixture.server.id, fixture.environment.id, adminPermissions())
 
-            val environment = modelTestbed.environmentsRepository.get(fixture.environment.id, adminPermissions())!!
+            val active = repository.activeDeployments(fixture.environment.id, adminPermissions())
 
-            environment.activeDeployments shouldHaveSize 1
-            environment.activeDeployments.single().id shouldBe deployment.id
+            active shouldHaveSize 1
+            active.single().id shouldBe deployment.id
+        }
+
+        @Test
+        fun `a deployment carries service, resource group and tenant references from the list joins`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+
+            val created = repository.create(fixture.service.id, fixture.server.id, fixture.environment.id, adminPermissions())
+
+            created.service.id shouldBe fixture.service.id
+            created.service.name shouldBe fixture.service.name
+            created.service.type shouldBe fixture.service.type
+            created.service.resourceGroup.id shouldBe fixture.resourceGroup.id
+            created.service.resourceGroup.tenant.id shouldBe fixture.tenant.id
+            created.environment.tenant.id shouldBe fixture.tenant.id
+        }
+
+        @Test
+        fun `a deployment stays retrievable after its service is soft deleted`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment = repository.create(fixture.service.id, fixture.server.id, fixture.environment.id, adminPermissions())
+
+            modelTestbed.servicesRepository.markDeleted(fixture.service.id, adminPermissions()) shouldBe true
+
+            repository
+                .get(deployment.id, adminPermissions())
+                .shouldNotBeNull()
+                .service.id shouldBe fixture.service.id
         }
 
         @Test

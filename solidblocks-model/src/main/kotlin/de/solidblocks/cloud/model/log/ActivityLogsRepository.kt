@@ -39,7 +39,7 @@ import org.jooq.Record
 import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import java.time.Instant
-import java.time.LocalDateTime
+import java.time.OffsetDateTime
 import java.time.ZoneOffset
 
 @Repository
@@ -99,7 +99,7 @@ class ActivityLogsRepository(
         since: Instant? = null,
     ): ActivityLogPage {
         val condition =
-            since?.let { ACTIVITY_LOG.TIMESTAMP.greaterOrEqual(LocalDateTime.ofInstant(it, ZoneOffset.UTC)) }
+            since?.let { ACTIVITY_LOG.TIMESTAMP.greaterOrEqual(OffsetDateTime.ofInstant(it, ZoneOffset.UTC)) }
                 ?: DSL.noCondition()
 
         val entitiesFilter =
@@ -160,7 +160,7 @@ class ActivityLogsRepository(
             id = ActivityLogId(get(ACTIVITY_LOG.ID)!!),
             line = get(ACTIVITY_LOG.LINE)!!,
             severity = ActivityLogSeverity.valueOf(get(ACTIVITY_LOG.SEVERITY)!!),
-            timestamp = get(ACTIVITY_LOG.TIMESTAMP)!!.toInstant(ZoneOffset.UTC),
+            timestamp = get(ACTIVITY_LOG.TIMESTAMP)!!.toInstant(),
             tenant =
                 get(TENANTS.ID)?.let {
                     NamedResourceEntityReference(

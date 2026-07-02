@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.model
 
 import de.solidblocks.cloud.model.configuration.ConfigurationRepository
+import de.solidblocks.cloud.model.db.tables.references.CONFIGURATION_VALUES
 import de.solidblocks.cloud.model.entities.EntityId
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import io.kotest.assertions.assertSoftly
@@ -8,11 +9,18 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
+import org.jooq.DSLContext
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.dao.DataAccessException
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 @SpringBootTest(classes = [ModelTestConfiguration::class])
 @ExtendWith(ModelTestbedExtension::class)
@@ -20,6 +28,7 @@ class ConfigurationRepositoryTest
     @Autowired
     constructor(
         private val repository: ConfigurationRepository,
+        private val dsl: DSLContext,
     ) {
         @Test
         fun `a value set by name with no value is stored as null`() {
@@ -460,6 +469,84 @@ class ConfigurationRepositoryTest
             shouldThrow<RuntimeException> {
                 repository.configurationValue(null, null)
             }
+        }
+
+        @Test
+        fun `concurrent writers to the same entity scoped name allocate strictly sequential versions`() {
+            val name = randomName()
+            val id = EntityId(UUID.randomUUID())
+            val threads = 4
+            val writesPerThread = 5
+
+            val executor = Executors.newFixedThreadPool(threads)
+            try {
+                val start = CountDownLatch(1)
+                val futures =
+                    (1..threads).map {
+                        executor.submit {
+                            start.await()
+                            repeat(writesPerThread) { repository.setValue(name, id, randomName()) }
+                        }
+                    }
+                start.countDown()
+                futures.forEach { it.get(60, TimeUnit.SECONDS) }
+            } finally {
+                executor.shutdownNow()
+            }
+
+            repository.listVersions(name, id).map { it.version } shouldBe (0 until threads * writesPerThread).toList()
+        }
+
+        @Test
+        fun `the schema rejects two root rows with the same entity name and version`() {
+            val entity = UUID.randomUUID()
+            val name = randomName()
+
+            insertRow(entity, name, version = 0, parent = null)
+            shouldThrow<DataAccessException> {
+                insertRow(entity, name, version = 0, parent = null)
+            }
+        }
+
+        @Test
+        fun `the schema rejects two unnamed marker root rows with the same entity and version`() {
+            val entity = UUID.randomUUID()
+
+            insertRow(entity, name = null, version = 0, parent = null)
+            shouldThrow<DataAccessException> {
+                insertRow(entity, name = null, version = 0, parent = null)
+            }
+        }
+
+        @Test
+        fun `child rows may share entity name and version`() {
+            val entity = UUID.randomUUID()
+            val name = randomName()
+
+            val root = insertRow(entity, name, version = 0, parent = null)
+            insertRow(entity, name = null, version = 0, parent = root)
+            insertRow(entity, name = null, version = 0, parent = root)
+        }
+
+        private fun insertRow(
+            entity: UUID?,
+            name: String?,
+            version: Int,
+            parent: UUID?,
+        ): UUID {
+            val id = UUID.randomUUID()
+            dsl
+                .insertInto(CONFIGURATION_VALUES)
+                .columns(
+                    CONFIGURATION_VALUES.ID,
+                    CONFIGURATION_VALUES.ENTITY,
+                    CONFIGURATION_VALUES.PARENT,
+                    CONFIGURATION_VALUES.NAME,
+                    CONFIGURATION_VALUES.VERSION,
+                    CONFIGURATION_VALUES.TIMESTAMP,
+                ).values(id, entity, parent, name, version, OffsetDateTime.now(ZoneOffset.UTC))
+                .execute()
+            return id
         }
 
         data class Object1(

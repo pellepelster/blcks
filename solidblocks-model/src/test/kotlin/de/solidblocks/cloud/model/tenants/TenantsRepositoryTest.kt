@@ -136,6 +136,30 @@ class TenantsRepositoryTest
         }
 
         @Test
+        fun `list partitions breadcrumbs per tenant`(modelTestbed: ModelTestbed) {
+            val tenantA = repository.create(randomName("tenant"), adminPermissions())
+            val tenantB = repository.create(randomName("tenant"), adminPermissions())
+            val resourceGroupA = modelTestbed.resourceGroupsRepository.create(tenantA.id, randomName("resource-group"), adminPermissions())
+            val resourceGroupB = modelTestbed.resourceGroupsRepository.create(tenantB.id, randomName("resource-group"), adminPermissions())
+            val environmentB =
+                modelTestbed.environmentsRepository.create(
+                    tenant = tenantB.id,
+                    name = randomName("environment"),
+                    sshPrivateKey = "private",
+                    sshPublicKey = "public",
+                    publicDefault = false,
+                    permissions = adminPermissions(),
+                )
+
+            val loaded = repository.list(adminPermissions()).associateBy { it.id }
+
+            loaded.getValue(tenantA.id).resourceGroups.map { it.id } shouldBe listOf(resourceGroupA.id)
+            loaded.getValue(tenantA.id).environments shouldHaveSize 0
+            loaded.getValue(tenantB.id).resourceGroups.map { it.id } shouldBe listOf(resourceGroupB.id)
+            loaded.getValue(tenantB.id).environments.map { it.id } shouldBe listOf(environmentB.id)
+        }
+
+        @Test
         fun `list surfaces each tenant's latest status via the join`() {
             val acme = repository.create(randomName("tenant"), adminPermissions())
             val globex = repository.create(randomName("tenant"), adminPermissions())

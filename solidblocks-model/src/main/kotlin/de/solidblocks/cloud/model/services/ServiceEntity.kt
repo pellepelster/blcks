@@ -1,19 +1,26 @@
 package de.solidblocks.cloud.model.services
 
+import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
+import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.entities.Entity
 import de.solidblocks.cloud.model.entities.NamedResourceEntity
+import de.solidblocks.cloud.model.entities.NamedResourceEntityReference
 import de.solidblocks.cloud.model.entities.ResourceGroupId
+import de.solidblocks.cloud.model.entities.ResourceGroupName
+import de.solidblocks.cloud.model.entities.ResourceGroupResourceId
 import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.entities.ServiceName
 import de.solidblocks.cloud.model.entities.ServiceResourceId
-import de.solidblocks.cloud.model.resourcegroups.ResourceGroupEntity
-import de.solidblocks.cloud.model.resourcegroups.ResourceGroupsRepository
-import de.solidblocks.cloud.model.resources.ResourcePermissions
+import de.solidblocks.cloud.model.entities.TenantId
+import de.solidblocks.cloud.model.entities.TenantName
+import de.solidblocks.cloud.model.entities.TenantResourceId
+import de.solidblocks.cloud.model.resourcegroups.ResourceGroupEntityReference
 import de.solidblocks.cloud.model.status.EntityHealthRepository
 import de.solidblocks.cloud.model.status.EntityStatusRepository
 import de.solidblocks.cloud.model.status.HealthEntity
 import de.solidblocks.cloud.model.status.StatusEntity
+import de.solidblocks.cloud.model.tenants.TenantEntityReference
 
 data class ServiceEntity(
     override val id: ServiceId,
@@ -22,15 +29,21 @@ data class ServiceEntity(
     val health: HealthEntity,
     val status: StatusEntity,
     val type: String,
-    val resourceGroup: ResourceGroupEntity,
+    val resourceGroup: ResourceGroupEntityReference,
     val links: List<ServiceLinkEntity> = emptyList(),
 ) : NamedResourceEntity<ServiceId, ServiceResourceId, ServiceName>
 
+class ServiceEntityReference(
+    id: ServiceId,
+    resourceId: ServiceResourceId,
+    name: ServiceName,
+    val type: String,
+    val resourceGroup: ResourceGroupEntityReference,
+) : NamedResourceEntityReference<ServiceId, ServiceResourceId, ServiceName>(id, resourceId, name)
+
 fun org.jooq.Record.toServiceEntity(
-    resourceGroupsRepository: ResourceGroupsRepository,
     entityHealthRepository: EntityHealthRepository,
     entityStatusRepository: EntityStatusRepository,
-    permissions: ResourcePermissions,
 ) = ServiceEntity(
     id = ServiceId(this.get(SERVICES.ID)!!),
     resourceId = ServiceResourceId(this.get(SERVICES.RESOURCE_ID)!!),
@@ -39,10 +52,16 @@ fun org.jooq.Record.toServiceEntity(
     status = entityStatusRepository.toStatusOrDefault(this, this.get(SERVICES.ID)!!),
     type = this.get(SERVICES.TYPE)!!,
     resourceGroup =
-        resourceGroupsRepository.get(
-            ResourceGroupId(this.get(SERVICES.RESOURCE_GROUP)!!),
-            permissions,
-        ) ?: throw RuntimeException("no resource group found for service ${this.get(SERVICES.ID)}"),
+        ResourceGroupEntityReference(
+            ResourceGroupId(this.get(RESOURCE_GROUPS.ID)!!),
+            ResourceGroupResourceId(this.get(RESOURCE_GROUPS.RESOURCE_ID)!!),
+            ResourceGroupName(this.get(RESOURCE_GROUPS.NAME)!!),
+            TenantEntityReference(
+                TenantId(this.get(TENANTS.ID)!!),
+                TenantResourceId(this.get(TENANTS.RESOURCE_ID)!!),
+                TenantName(this.get(TENANTS.NAME)!!),
+            ),
+        ),
 )
 
 /** A producer variable a consumer imports through a link; [alias] renames it, null keeps [name]. */

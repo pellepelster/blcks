@@ -7,12 +7,14 @@ import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.comparables.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import java.time.Instant
 
 @SpringBootTest(classes = [ModelTestConfiguration::class])
 @ExtendWith(ModelTestbedExtension::class)
@@ -22,13 +24,16 @@ class UserRepositoryTest
         private val repository: UserRepository,
     ) {
         @Test
-        fun `hasUser is false when the user does not exist`() {
-            repository.hasUser("alice") shouldBe false
+        fun `hasUser is false when the user does not exist`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant.id
+
+            repository.hasUser(tenant, "alice") shouldBe false
         }
 
         @Test
         fun `create persists the user linked to its tenant`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant.id
+            val before = Instant.now().minusSeconds(60)
 
             val created = repository.create("alice", "sub-alice", tenant)
 
@@ -36,7 +41,8 @@ class UserRepositoryTest
             created.name shouldBe UserName("alice")
             created.keycloakSub shouldBe "sub-alice"
             created.tenant shouldBe tenant
-            repository.hasUser("alice") shouldBe true
+            created.created shouldBeGreaterThan before
+            repository.hasUser(tenant, "alice") shouldBe true
             repository.hasUserBySub("sub-alice") shouldBe true
         }
 
@@ -45,12 +51,29 @@ class UserRepositoryTest
             val tenant = modelTestbed.tenantFixture().tenant.id
             val created = repository.create("alice", "sub-alice", tenant)
 
-            repository.getUser("alice") shouldBe created
+            repository.getUser(tenant, "alice") shouldBe created
         }
 
         @Test
-        fun `getUser is null when the user does not exist`() {
-            repository.getUser("nobody").shouldBeNull()
+        fun `getUser is null when the user does not exist`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant.id
+
+            repository.getUser(tenant, "nobody").shouldBeNull()
+        }
+
+        @Test
+        fun `users with the same name in different tenants resolve per tenant`(modelTestbed: ModelTestbed) {
+            val tenantA = modelTestbed.tenantFixture().tenant.id
+            val tenantB = modelTestbed.tenantFixture().tenant.id
+            val tenantC = modelTestbed.tenantFixture().tenant.id
+
+            val userA = repository.create("alice", "sub-a", tenantA)
+            repository.create("alice", "sub-b", tenantB)
+
+            repository.getUser(tenantA, "alice") shouldBe userA
+            repository.getUser(tenantA, "alice")?.tenant shouldBe tenantA
+            repository.hasUser(tenantB, "alice") shouldBe true
+            repository.hasUser(tenantC, "alice") shouldBe false
         }
 
         @Test

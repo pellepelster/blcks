@@ -12,9 +12,9 @@ import org.jooq.impl.DSL
 import org.jooq.impl.DSL.max
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.Instant
-import java.time.LocalDateTime
-import java.time.ZoneOffset
+import java.time.OffsetDateTime
 import java.util.UUID
 
 @Repository
@@ -94,6 +94,7 @@ class ConfigurationRepository(
 
     fun hasValue(id: EntityId) = configurationValue(null, id) != null
 
+    @Transactional
     fun setValue(
         id: EntityId,
         name: String,
@@ -108,6 +109,7 @@ class ConfigurationRepository(
         )
     }
 
+    @Transactional
     fun setValue(
         name: String,
         value: String? = null,
@@ -115,6 +117,7 @@ class ConfigurationRepository(
         setConfigurationValueInternal(null, null, name, value, modelNow())
     }
 
+    @Transactional
     fun setValue(
         name: String,
         id: EntityId,
@@ -123,6 +126,7 @@ class ConfigurationRepository(
         setConfigurationValueInternal(id, null, name, value, modelNow())
     }
 
+    @Transactional
     fun setValue(
         id: EntityId,
         value: String? = null,
@@ -173,6 +177,8 @@ class ConfigurationRepository(
         id: EntityId?,
         values: List<Map<String, String>>,
     ) {
+        acquireScopeLock(id, name)
+
         val version = (latestVersion(name, id)?.version ?: -1) + 1
         val now = modelNow()
 
@@ -210,7 +216,7 @@ class ConfigurationRepository(
         id: EntityId?,
         parent: UUID,
         values: Map<String, Any>,
-        now: LocalDateTime,
+        now: OffsetDateTime,
     ) {
         values.forEach { (key, value) ->
             if (value is Map<*, *>) {
@@ -284,7 +290,7 @@ class ConfigurationRepository(
             .map {
                 Version(
                     it.get(CONFIGURATION_VALUES.VERSION)!!,
-                    it.get(CONFIGURATION_VALUES.TIMESTAMP)!!.atOffset(ZoneOffset.UTC).toInstant(),
+                    it.get(CONFIGURATION_VALUES.TIMESTAMP)!!.toInstant(),
                 )
             }
 
@@ -304,21 +310,45 @@ class ConfigurationRepository(
             } else {
                 Version(
                     it.get(CONFIGURATION_VALUES.VERSION)!!,
-                    it.get(CONFIGURATION_VALUES.TIMESTAMP)!!.atOffset(ZoneOffset.UTC).toInstant(),
+                    it.get(CONFIGURATION_VALUES.TIMESTAMP)!!.toInstant(),
                 )
             }
         }.filterNotNull()
         .singleOrNull()
+
+    /**
+     * Serializes version allocation per scope: all writers of an entity share one lock
+     * ([condition1] mixes named and unnamed rows of an entity), global values lock per name.
+     * pg_advisory_xact_lock releases at commit and stacks reentrantly within a transaction.
+     */
+    private fun acquireScopeLock(
+        entityId: EntityId?,
+        name: String?,
+    ) {
+        check(TransactionSynchronizationManager.isActualTransactionActive()) {
+            "configuration value writes require an active transaction"
+        }
+        val key = entityId?.let { "entity:${it.uuid}" } ?: "global:$name"
+        dsl.fetchOne("select pg_advisory_xact_lock(hashtextextended(?, 0))", key)
+    }
 
     private fun setConfigurationValueInternal(
         entityId: EntityId?,
         parent: UUID?,
         name: String?,
         value: String?,
-        timestamp: LocalDateTime,
+        timestamp: OffsetDateTime,
         version: Int? = null,
     ): UUID {
         val id = newId()
+
+        // Root rows allocate the next version themselves; serialize against concurrent
+        // allocators before reading the current maximum. Child rows (parent != null) are
+        // already covered by the root lock and must not take per-key locks — acquiring
+        // them in map-iteration order could deadlock two concurrent global map writers.
+        if (version == null && parent == null) {
+            acquireScopeLock(entityId, name)
+        }
 
         val latestVersion = version ?: versionInternal(condition1(entityId?.uuid, name))?.version ?: -1
         val nextVersion = version ?: (latestVersion + 1)

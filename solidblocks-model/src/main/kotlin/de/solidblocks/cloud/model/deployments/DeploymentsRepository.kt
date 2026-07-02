@@ -17,16 +17,22 @@ import de.solidblocks.cloud.model.entities.EnvironmentId
 import de.solidblocks.cloud.model.entities.EnvironmentName
 import de.solidblocks.cloud.model.entities.EnvironmentResourceId
 import de.solidblocks.cloud.model.entities.ResourceEntityReference
+import de.solidblocks.cloud.model.entities.ResourceGroupId
+import de.solidblocks.cloud.model.entities.ResourceGroupName
+import de.solidblocks.cloud.model.entities.ResourceGroupResourceId
 import de.solidblocks.cloud.model.entities.ServerId
 import de.solidblocks.cloud.model.entities.ServerResourceId
 import de.solidblocks.cloud.model.entities.ServiceId
+import de.solidblocks.cloud.model.entities.ServiceName
+import de.solidblocks.cloud.model.entities.ServiceResourceId
 import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.entities.TenantResourceId
 import de.solidblocks.cloud.model.environments.EnvironmentEntityReference
+import de.solidblocks.cloud.model.resourcegroups.ResourceGroupEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
-import de.solidblocks.cloud.model.services.ServicesRepository
+import de.solidblocks.cloud.model.services.ServiceEntityReference
 import de.solidblocks.cloud.model.status.EntityHealthRepository
 import de.solidblocks.cloud.model.status.EntityStatus
 import de.solidblocks.cloud.model.status.EntityStatusRepository
@@ -37,12 +43,10 @@ import org.jooq.impl.DSL
 import org.jooq.impl.DSL.count
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
-import java.time.ZoneOffset
 
 @Repository
 class DeploymentsRepository(
     dsl: DSLContext,
-    val servicesRepository: ServicesRepository,
     val healthRepository: EntityHealthRepository,
     val statusRepository: EntityStatusRepository,
 ) : BaseRepository<DeploymentEntity, DeploymentId>(dsl) {
@@ -100,6 +104,9 @@ class DeploymentsRepository(
         limit: Int?,
     ): List<DeploymentEntity> {
         val superseded = DEPLOYMENTS.`as`("superseded")
+        // The primary TENANTS join resolves the environment's tenant; the service's resource
+        // group may (in principle) belong to a different tenant, so it gets its own alias.
+        val resourceGroupTenants = TENANTS.`as`("resource_group_tenants")
 
         return dsl
             .selectFrom(
@@ -108,6 +115,8 @@ class DeploymentsRepository(
                     .on(DEPLOYMENTS.SERVICE.eq(SERVICES.ID))
                     .join(RESOURCE_GROUPS)
                     .on(SERVICES.RESOURCE_GROUP.eq(RESOURCE_GROUPS.ID))
+                    .join(resourceGroupTenants)
+                    .on(RESOURCE_GROUPS.TENANT.eq(resourceGroupTenants.ID))
                     .join(ENVIRONMENTS)
                     .on(DEPLOYMENTS.ENVIRONMENT.eq(ENVIRONMENTS.ID))
                     .join(TENANTS)
@@ -142,14 +151,30 @@ class DeploymentsRepository(
                     health = healthRepository.toHealthOrDefault(it, it.get(DEPLOYMENTS.ID)!!),
                     status = statusRepository.toStatusOrDefault(it, it.get(DEPLOYMENTS.ID)!!),
                     resourceId = DeploymentResourceId(it.get(DEPLOYMENTS.RESOURCE_ID)!!),
-                    service = servicesRepository.get(ServiceId(it.get(DEPLOYMENTS.SERVICE)!!), permissions)!!,
+                    service =
+                        ServiceEntityReference(
+                            ServiceId(it.get(SERVICES.ID)!!),
+                            ServiceResourceId(it.get(SERVICES.RESOURCE_ID)!!),
+                            ServiceName(it.get(SERVICES.NAME)!!),
+                            it.get(SERVICES.TYPE)!!,
+                            ResourceGroupEntityReference(
+                                ResourceGroupId(it.get(RESOURCE_GROUPS.ID)!!),
+                                ResourceGroupResourceId(it.get(RESOURCE_GROUPS.RESOURCE_ID)!!),
+                                ResourceGroupName(it.get(RESOURCE_GROUPS.NAME)!!),
+                                TenantEntityReference(
+                                    TenantId(it.get(resourceGroupTenants.ID)!!),
+                                    TenantResourceId(it.get(resourceGroupTenants.RESOURCE_ID)!!),
+                                    TenantName(it.get(resourceGroupTenants.NAME)!!),
+                                ),
+                            ),
+                        ),
                     server =
                         ResourceEntityReference(
                             ServerId(it.get(SERVERS.ID)!!),
                             ServerResourceId(it.get(SERVERS.RESOURCE_ID)!!),
                         ),
                     version = it.get(DEPLOYMENTS.VERSION),
-                    created = it.get(DEPLOYMENTS.CREATED)!!.toInstant(ZoneOffset.UTC),
+                    created = it.get(DEPLOYMENTS.CREATED)!!.toInstant(),
                     supersededBy =
                         it.get(superseded.ID)?.let { _ ->
                             ResourceEntityReference(

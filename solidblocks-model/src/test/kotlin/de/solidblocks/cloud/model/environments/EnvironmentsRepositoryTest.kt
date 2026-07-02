@@ -19,10 +19,12 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import org.jooq.DSLContext
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.dao.DataAccessException
 
 @SpringBootTest(classes = [ModelTestConfiguration::class])
 @ExtendWith(ModelTestbedExtension::class)
@@ -32,6 +34,7 @@ class EnvironmentsRepositoryTest
         private val repository: EnvironmentsRepository,
         private val entityHealthRepository: EntityHealthRepository,
         private val entityStatusRepository: EntityStatusRepository,
+        private val dsl: DSLContext,
     ) {
         @Test
         fun `get surfaces the latest health and status, defaulting to unknown`(modelTestbed: ModelTestbed) {
@@ -115,6 +118,21 @@ class EnvironmentsRepositoryTest
             repository.get(first.id, adminPermissions())?.publicDefault shouldBe false
             repository.get(second.id, adminPermissions())?.publicDefault shouldBe true
             repository.hasPublic(adminPermissions()) shouldBe true
+        }
+
+        @Test
+        fun `the schema rejects a second public default environment per tenant`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
+            createEnvironment(tenant.id, publicDefault = true)
+            val second = createEnvironment(tenant.id, publicDefault = false)
+
+            shouldThrow<DataAccessException> {
+                dsl
+                    .update(ENVIRONMENTS)
+                    .set(ENVIRONMENTS.PUBLIC_DEFAULT, true)
+                    .where(ENVIRONMENTS.ID.eq(second.id.uuid))
+                    .execute()
+            }
         }
 
         @Test

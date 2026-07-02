@@ -1,12 +1,17 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { map } from 'rxjs';
 
-import { ActivityLogControllerService, ActivityLogResponse } from '../../api';
-import { countSubtitle, load, LocalDateTimePipe, ResourceListPage } from '../../shared';
+import {
+  ActivityLogControllerService,
+  ActivityLogPageResponse,
+  ActivityLogResponse,
+} from '../../api';
+import { countSubtitle, load, LocalDateTimePipe, Paginator, ResourceListPage } from '../../shared';
+
+const PAGE_SIZE = 50;
 
 @Component({
   selector: 'app-activity-log-list',
-  imports: [ResourceListPage, LocalDateTimePipe],
+  imports: [ResourceListPage, LocalDateTimePipe, Paginator],
   templateUrl: './activity-log-list.html',
   styleUrl: './activity-log-list.css',
 })
@@ -15,19 +20,37 @@ export class ActivityLogList {
 
   protected readonly loading = signal(true);
   protected readonly loadError = signal(false);
-  protected readonly entries = signal<ActivityLogResponse[]>([]);
+  protected readonly page = signal(0);
+  protected readonly pageData = signal<ActivityLogPageResponse>({
+    entries: [],
+    total: 0,
+    page: 0,
+    pageSize: PAGE_SIZE,
+  });
+
+  protected readonly entries = computed(() => this.pageData().entries);
+  protected readonly total = computed(() => this.pageData().total);
 
   protected readonly subtitle = computed(() =>
     this.loading() || this.loadError()
       ? 'activity for the current tenant'
-      : countSubtitle(this.entries().length, 'entry', 'entries'),
+      : countSubtitle(this.total(), 'entry', 'entries'),
   );
 
   constructor() {
-    load(this.activityLogService.listTenantActivityLog().pipe(map((page) => page.entries)), {
+    this.fetch();
+  }
+
+  protected onPageChange(page: number): void {
+    this.page.set(page);
+    this.fetch();
+  }
+
+  private fetch(): void {
+    load(this.activityLogService.listTenantActivityLog(this.page(), PAGE_SIZE), {
       loading: this.loading,
       error: this.loadError,
-      value: this.entries,
+      value: this.pageData,
     });
   }
 

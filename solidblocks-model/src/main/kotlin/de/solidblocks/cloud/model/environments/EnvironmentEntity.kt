@@ -1,6 +1,5 @@
 package de.solidblocks.cloud.model.environments
 
-import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.entities.EnvironmentId
 import de.solidblocks.cloud.model.entities.EnvironmentName
 import de.solidblocks.cloud.model.entities.EnvironmentResourceId
@@ -8,7 +7,6 @@ import de.solidblocks.cloud.model.entities.NamedResourceEntity
 import de.solidblocks.cloud.model.entities.NamedResourceEntityReference
 import de.solidblocks.cloud.model.status.HealthEntity
 import de.solidblocks.cloud.model.status.StatusEntity
-import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.cloud.model.tenants.TenantEntityReference
 import java.time.Instant
 
@@ -20,9 +18,8 @@ data class EnvironmentEntity(
     val status: StatusEntity,
     val sshPrivateKey: String,
     val sshPublicKey: String,
-    val tenant: TenantEntity,
+    val tenant: TenantEntityReference,
     val publicDefault: Boolean,
-    val activeDeployments: List<DeploymentEntity>,
     val created: Instant,
 ) : NamedResourceEntity<EnvironmentId, EnvironmentResourceId, EnvironmentName>
 

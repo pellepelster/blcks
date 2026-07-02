@@ -9,6 +9,7 @@ import { PageHeader } from '../../page-header/page-header';
  *
  * - `[pageAction]` — the header's right-aligned action (e.g. a "+ Add" button)
  * - `[banner]` — an alert slot between header and content (e.g. delete errors)
+ * - `[footer]` — below the table, only in the loaded non-empty state (e.g. a paginator)
  * - default — the `<thead>`/`<tbody>` rendered inside the shared `.card > table`
  */
 @Component({

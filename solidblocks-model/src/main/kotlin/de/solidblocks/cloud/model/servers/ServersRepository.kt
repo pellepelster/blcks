@@ -29,9 +29,9 @@ import org.springframework.transaction.annotation.Transactional
 
 /**
  * A server references a [ServerTypeId] and optionally belongs to a tenant and an
- * environment. Because those references are optional a server is not necessarily
- * tenant-scoped, so lookups do not apply the [ResourcePermissions] tenant
- * conditions; the parameter is kept to satisfy the repository contract.
+ * environment. Lookups apply the standard [ResourcePermissions] conditions: a
+ * tenant-scoped permission only sees servers of that tenant, so unscoped servers
+ * (tenant is null) are visible to wildcard/admin permissions only.
  */
 @Repository
 class ServersRepository(
@@ -84,7 +84,16 @@ class ServersRepository(
         .leftJoin(ENVIRONMENTS)
         .on(SERVERS.ENVIRONMENT.eq(ENVIRONMENTS.ID))
         .where(
-            DSL.noCondition().and(filter),
+            DSL
+                .noCondition()
+                .and(filter)
+                .and(
+                    createPermissionConditions(
+                        permissions.permissions,
+                        tenants = TENANTS,
+                        environments = ENVIRONMENTS,
+                    ),
+                ),
         ).orderBy(SERVERS.CREATED.asc())
         .apply { limit?.let { this.limit(it) } }
         .fetch()

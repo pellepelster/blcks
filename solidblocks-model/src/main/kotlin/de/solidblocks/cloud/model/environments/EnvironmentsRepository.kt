@@ -7,16 +7,17 @@ import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
-import de.solidblocks.cloud.model.deployments.DeploymentsRepository
 import de.solidblocks.cloud.model.entities.EntityName
 import de.solidblocks.cloud.model.entities.EnvironmentId
 import de.solidblocks.cloud.model.entities.EnvironmentName
 import de.solidblocks.cloud.model.entities.EnvironmentResourceId
 import de.solidblocks.cloud.model.entities.TenantId
+import de.solidblocks.cloud.model.entities.TenantName
+import de.solidblocks.cloud.model.entities.TenantResourceId
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.status.EntityHealthRepository
 import de.solidblocks.cloud.model.status.EntityStatusRepository
-import de.solidblocks.cloud.model.tenants.TenantsRepository
+import de.solidblocks.cloud.model.tenants.TenantEntityReference
 import de.solidblocks.cloud.model.utils.decrypt
 import de.solidblocks.cloud.model.utils.encrypt
 import org.jooq.Condition
@@ -24,15 +25,12 @@ import org.jooq.DSLContext
 import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
-import java.time.ZoneOffset
 
 @Repository
 class EnvironmentsRepository(
     dsl: DSLContext,
-    val tenantsRepository: TenantsRepository,
     val entityHealthRepository: EntityHealthRepository,
     val entityStatusRepository: EntityStatusRepository,
-    val deploymentsRepository: DeploymentsRepository,
     val baseConfiguration: SolidblocksBaseConfiguration,
 ) : BaseNamedRepository<EnvironmentEntity, EnvironmentId, EnvironmentName>(dsl) {
     override fun list(
@@ -68,8 +66,11 @@ class EnvironmentsRepository(
                 resourceId = EnvironmentResourceId(it.get(ENVIRONMENTS.RESOURCE_ID)!!),
                 name = EnvironmentName(it.get(ENVIRONMENTS.NAME)!!),
                 tenant =
-                    tenantsRepository.get(TenantId(it.get(ENVIRONMENTS.TENANT)!!), permissions)
-                        ?: throw RuntimeException("no tenant found for environment ${it.get(ENVIRONMENTS.TENANT)}"),
+                    TenantEntityReference(
+                        TenantId(it.get(TENANTS.ID)!!),
+                        TenantResourceId(it.get(TENANTS.RESOURCE_ID)!!),
+                        TenantName(it.get(TENANTS.NAME)!!),
+                    ),
                 sshPrivateKey =
                     decrypt(
                         baseConfiguration,
@@ -80,12 +81,7 @@ class EnvironmentsRepository(
                 publicDefault = it.get(ENVIRONMENTS.PUBLIC_DEFAULT)!!,
                 health = entityHealthRepository.toHealthOrDefault(it, it.get(ENVIRONMENTS.ID)!!),
                 status = entityStatusRepository.toStatusOrDefault(it, it.get(ENVIRONMENTS.ID)!!),
-                activeDeployments =
-                    deploymentsRepository.activeDeployments(
-                        EnvironmentId(it.get(ENVIRONMENTS.ID)!!),
-                        permissions,
-                    ),
-                created = it.get(ENVIRONMENTS.CREATED)!!.toInstant(ZoneOffset.UTC),
+                created = it.get(ENVIRONMENTS.CREATED)!!.toInstant(),
             )
         }
 

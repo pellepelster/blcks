@@ -36,15 +36,17 @@ class UserServiceTest
 
         @Test
         fun `addUser persists a user with a valid name`(modelTestbed: ModelTestbed) {
-            userService.addUser("valid-user", UUID.randomUUID().toString(), modelTestbed.tenantFixture().tenant.id)
-            userService.hasUser("valid-user") shouldBe true
+            val tenant = modelTestbed.tenantFixture().tenant.id
+            userService.addUser("valid-user", UUID.randomUUID().toString(), tenant)
+            userService.hasUser(tenant, "valid-user") shouldBe true
         }
 
         @Test
         fun `addUser rejects an invalid name as a safety net and persists nothing`() {
+            val tenant = TenantId(newId())
             shouldThrow<IllegalArgumentException> {
-                userService.addUser("AB", UUID.randomUUID().toString(), TenantId(newId()))
+                userService.addUser("AB", UUID.randomUUID().toString(), tenant)
             }
-            userService.hasUser("AB") shouldBe false
+            userService.hasUser(tenant, "AB") shouldBe false
         }
     }

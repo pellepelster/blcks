@@ -1,17 +1,25 @@
 package de.solidblocks.cloud.backend.server
 
+import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.cloud.backend.environment.EnvironmentService
+import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
+import de.solidblocks.cloud.backend.utils.isOpenApiProfile
 import de.solidblocks.cloud.model.entities.ServerId
 import de.solidblocks.cloud.model.entities.ServerTypeName
 import de.solidblocks.cloud.model.entities.TenantId
+import de.solidblocks.cloud.model.entities.logText
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
+import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.servers.ServerEntity
 import de.solidblocks.cloud.model.servers.ServersRepository
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
+import io.github.oshai.kotlinlogging.KotlinLogging
+import jakarta.annotation.PostConstruct
+import org.springframework.core.env.Environment
 import org.springframework.stereotype.Service
 
 data class ServerView(
@@ -22,20 +30,25 @@ data class ServerView(
 
 @Service
 class ServersService(
-    private val serversRepository: ServersRepository,
+    private val repository: ServersRepository,
     private val serverTypeService: ServerTypeService,
     private val environmentService: EnvironmentService,
     private val activityLogService: ActivityLogService,
+    private val jobManager: JobManager,
+    private val baseConfiguration: SolidblocksBaseConfiguration,
+    private val environment: Environment,
 ) {
+    private val logger = KotlinLogging.logger {}
+
     fun list(
         tenant: TenantId,
         permissions: ResourcePermissions,
-    ): List<ServerView> = serversRepository.list(tenant, permissions).map { it.toView(permissions) }
+    ): List<ServerView> = repository.list(tenant, permissions).map { it.toView(permissions) }
 
     fun get(
         id: ServerId,
         permissions: ResourcePermissions,
-    ): ServerView? = serversRepository.get(id, permissions)?.toView(permissions)
+    ): ServerView? = repository.get(id, permissions)?.toView(permissions)
 
     private fun ServerEntity.toView(permissions: ResourcePermissions): ServerView {
         val serverType =
@@ -59,12 +72,35 @@ class ServersService(
             environmentService.getDefault(tenant, permissions)
                 ?: throw IllegalStateException("tenant ${tenant.uuid} has no default environment")
 
-        val server = serversRepository.create(resolvedServerType.id, name, tenant, environment.id, permissions)
+        val server = repository.create(resolvedServerType.id, name, tenant, environment.id, permissions)
         activityLogService.log(
             server,
             ActivityLogSeverity.info,
             "server '${server.name}' (${server.resourceId.id}) created (${resolvedServerType.name.name})",
         )
         return ServerView(server, resolvedServerType, environment)
+    }
+
+    @PostConstruct
+    fun createJobs() {
+        if (environment.isOpenApiProfile()) {
+            return
+        }
+
+        logger.info { "creating tenant jobs" }
+        repository.list(adminPermissions()).forEach {
+            createJobs(it)
+        }
+    }
+
+    private fun createJobs(tenant: ServerEntity) {
+        logger.info { "creating jobs for ${tenant.logText()}" }
+        // jobManager.scheduleOneShot(tenant, TenantDiffJob::class.java)
+        // jobManager.createAndScheduleDiffJob(tenant, TenantDiffJob::class.java)
+        jobManager.createAndScheduleJob(
+            tenant,
+            ServerHealthCheckJob::class.java,
+            baseConfiguration.healthCheckInterval,
+        )
     }
 }

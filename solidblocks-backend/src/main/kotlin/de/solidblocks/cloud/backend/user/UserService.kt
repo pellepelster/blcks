@@ -26,7 +26,10 @@ class UserService(
         return userRepository.create(name, keycloakSub, tenant)
     }
 
-    fun hasUser(name: String): Boolean = userRepository.hasUser(name)
+    fun hasUser(
+        tenant: TenantId,
+        name: String,
+    ): Boolean = userRepository.hasUser(tenant, name)
 
     fun hasUserBySub(keycloakSub: String): Boolean = userRepository.hasUserBySub(keycloakSub)
 

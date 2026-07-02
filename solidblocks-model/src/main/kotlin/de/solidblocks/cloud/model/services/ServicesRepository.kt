@@ -16,7 +16,6 @@ import de.solidblocks.cloud.model.entities.ResourceGroupId
 import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.entities.ServiceName
 import de.solidblocks.cloud.model.entities.TenantId
-import de.solidblocks.cloud.model.resourcegroups.ResourceGroupsRepository
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.status.EntityHealthRepository
 import de.solidblocks.cloud.model.status.EntityStatusRepository
@@ -33,7 +32,6 @@ class ServicesRepository(
     val entityHealthRepository: EntityHealthRepository,
     val entityStatusRepository: EntityStatusRepository,
     val configurationRepository: ConfigurationRepository,
-    val resourceGroupsRepository: ResourceGroupsRepository,
 ) : BaseNamedRepository<ServiceEntity, ServiceId, ServiceName>(dsl) {
     @Transactional
     fun create(
@@ -109,7 +107,7 @@ class ServicesRepository(
         .apply { limit?.let { this.limit(it) } }
         .fetch()
         .map {
-            it.toServiceEntity(resourceGroupsRepository, entityHealthRepository, entityStatusRepository, permissions)
+            it.toServiceEntity(entityHealthRepository, entityStatusRepository)
         }.let(::attachLinks)
 
     /** Attaches each service's linked-service references and their imported variables in batched queries (no N+1). */
@@ -194,12 +192,31 @@ class ServicesRepository(
         }
     }
 
-    /** Replaces the set of links [id] declares, including each link's imported variables. Callers validate first. */
+    /**
+     * Replaces the set of links [id] declares, including each link's imported variables.
+     * Callers validate first (cycle detection, user-facing errors); self-links and links to
+     * missing or soft-deleted services are rejected here as the safety net, mirroring the
+     * linked-to check in [markDeleted]. The guards run before the existing links are
+     * dropped, so a rejected call leaves them untouched.
+     */
     @Transactional
     fun setLinks(
         id: ServiceId,
         links: List<ServiceLink>,
     ) {
+        val targets = links.map { it.target }.distinct()
+        require(id !in targets) { "service ${id.uuid} cannot link to itself" }
+        if (targets.isNotEmpty()) {
+            val live =
+                dsl.fetchCount(
+                    SERVICES,
+                    SERVICES.ID.`in`(targets.map { it.uuid }).and(SERVICES.DELETED.isNull),
+                )
+            check(live == targets.size) {
+                "links of service ${id.uuid} may only target existing non-deleted services"
+            }
+        }
+
         deleteLinks(id)
         links.distinctBy { it.target }.forEach { insertLink(id, it) }
     }
@@ -321,15 +338,31 @@ class ServicesRepository(
         return get(id, permissions)
     }
 
+    /**
+     * Soft-deletes the service. Throws when another service still links to it — callers
+     * (see `ServicesService.delete`) validate first for a user-facing error; this is the
+     * permission-independent safety net. The service's own declared links are current
+     * wiring, not history, and are removed with it.
+     */
+    @Transactional
     fun markDeleted(
         id: ServiceId,
         permissions: ResourcePermissions,
-    ) = get(id, permissions) != null &&
-        dsl
+    ): Boolean {
+        get(id, permissions) ?: return false
+
+        check(!dsl.fetchExists(SERVICE_LINKS, SERVICE_LINKS.LINKED_SERVICE.eq(id.uuid))) {
+            "service ${id.uuid} cannot be deleted because other services still link to it"
+        }
+
+        deleteLinks(id)
+
+        return dsl
             .update(SERVICES)
             .set(SERVICES.DELETED, modelNow())
             .where(SERVICES.ID.eq(id.uuid))
             .execute() == 1
+    }
 
     companion object {
         const val CONFIGURATION = "configuration"

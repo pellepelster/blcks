@@ -50,12 +50,12 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: created
-                  type: timestamp
+                  type: timestamptz
                   constraints:
                     nullable: false
               - column:
                   name: updated
-                  type: timestamp
+                  type: timestamptz
                   constraints:
                     nullable: true
         - createIndex:
@@ -99,7 +99,7 @@ databaseChangeLog:
                     nullable: true
               - column:
                   name: timestamp
-                  type: timestamp
+                  type: timestamptz
                   constraints:
                     nullable: false
               - column:
@@ -126,6 +126,18 @@ databaseChangeLog:
                   name: parent
             indexName: idx_configuration_values_parent
             tableName: configuration_values
+        # Partial unique index: at most one root row (parent IS NULL) per
+        # (entity, name, version). NULLS NOT DISTINCT covers global values
+        # (entity IS NULL) and unnamed marker rows (name IS NULL). Child rows
+        # (parent NOT NULL) are exempt: list-item wrappers legitimately share
+        # (entity, NULL, version), and map children are read parent-scoped.
+        # Backstop against two concurrent writers allocating the same version.
+        - sql:
+            sql: >-
+              CREATE UNIQUE INDEX idx_configuration_values_scope_version
+              ON configuration_values (entity, name, version)
+              NULLS NOT DISTINCT
+              WHERE parent IS NULL
 
         - createTable:
             tableName: users
@@ -147,6 +159,11 @@ databaseChangeLog:
                   constraints:
                     nullable: false
                     unique: true
+              - column:
+                  name: created
+                  type: timestamptz
+                  constraints:
+                    nullable: false
               - column:
                   name: tenant
                   type: uuid
@@ -192,12 +209,12 @@ databaseChangeLog:
                     references: tenants(id)
               - column:
                   name: created
-                  type: timestamp
+                  type: timestamptz
                   constraints:
                     nullable: false
               - column:
                   name: updated
-                  type: timestamp
+                  type: timestamptz
                   constraints:
                     nullable: true
         - createIndex:
@@ -265,12 +282,12 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: created
-                  type: timestamp
+                  type: timestamptz
                   constraints:
                     nullable: false
               - column:
                   name: updated
-                  type: timestamp
+                  type: timestamptz
                   constraints:
                     nullable: true
         - createIndex:
@@ -289,6 +306,14 @@ databaseChangeLog:
             indexName: idx_environments_resource_id
             tableName: environments
             unique: true
+        # Partial unique index: at most one public-default environment per tenant.
+        # Backstop for the demote-then-insert logic in EnvironmentsRepository.create,
+        # which is racy without it (two concurrent creates could leave two defaults).
+        - sql:
+            sql: >-
+              CREATE UNIQUE INDEX idx_environments_tenant_public_default
+              ON environments (tenant)
+              WHERE public_default
 
         - createTable:
             tableName: entity_health
@@ -311,7 +336,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: timestamp
-                  type: timestamp
+                  type: timestamptz
                   constraints:
                     nullable: false
         # Composite index matching the latest-row-per-entity window sort
@@ -363,17 +388,17 @@ databaseChangeLog:
                     references: resource_groups(id)
               - column:
                   name: created
-                  type: timestamp
+                  type: timestamptz
                   constraints:
                     nullable: false
               - column:
                   name: updated
-                  type: timestamp
+                  type: timestamptz
                   constraints:
                     nullable: true
               - column:
                   name: deleted
-                  type: timestamp
+                  type: timestamptz
                   constraints:
                     nullable: true
         - createIndex:
@@ -405,12 +430,12 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: created
-                  type: timestamp
+                  type: timestamptz
                   constraints:
                     nullable: false
               - column:
                   name: updated
-                  type: timestamp
+                  type: timestamptz
                   constraints:
                     nullable: true
         - createIndex:
@@ -464,12 +489,12 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: created
-                  type: timestamp
+                  type: timestamptz
                   constraints:
                     nullable: false
               - column:
                   name: updated
-                  type: timestamp
+                  type: timestamptz
                   constraints:
                     nullable: true
         - createIndex:
@@ -524,12 +549,12 @@ databaseChangeLog:
                     references: environments(id)
               - column:
                   name: created
-                  type: timestamp
+                  type: timestamptz
                   constraints:
                     nullable: false
               - column:
                   name: updated
-                  type: timestamp
+                  type: timestamptz
                   constraints:
                     nullable: true
         - createIndex:
@@ -605,12 +630,12 @@ databaseChangeLog:
                     nullable: true
               - column:
                   name: created
-                  type: timestamp
+                  type: timestamptz
                   constraints:
                     nullable: false
               - column:
                   name: updated
-                  type: timestamp
+                  type: timestamptz
                   constraints:
                     nullable: true
         - createIndex:
@@ -683,7 +708,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: timestamp
-                  type: timestamp
+                  type: timestamptz
                   constraints:
                     nullable: false
         # Composite index matching the latest-row-per-entity window sort
@@ -859,7 +884,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: timestamp
-                  type: timestamp
+                  type: timestamptz
                   constraints:
                     nullable: false
               - column:

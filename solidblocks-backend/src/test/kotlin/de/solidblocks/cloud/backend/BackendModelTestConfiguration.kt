@@ -8,11 +8,6 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
 import org.testcontainers.containers.PostgreSQLContainer
 
-/**
- * Boots the persistence layer (Liquibase + jOOQ via [ModelConfiguration]) against a
- * Testcontainers Postgres, mirroring the model module's test configuration, so
- * backend service beans can be exercised against a real database.
- */
 @SpringBootConfiguration
 @EnableAutoConfiguration
 @Import(ModelConfiguration::class)

@@ -11,8 +11,10 @@ import de.solidblocks.cloud.model.entities.ResourceGroupId
 import de.solidblocks.cloud.model.entities.ResourceGroupName
 import de.solidblocks.cloud.model.entities.ResourceGroupResourceId
 import de.solidblocks.cloud.model.entities.TenantId
+import de.solidblocks.cloud.model.entities.TenantName
+import de.solidblocks.cloud.model.entities.TenantResourceId
 import de.solidblocks.cloud.model.resources.ResourcePermissions
-import de.solidblocks.cloud.model.tenants.TenantsRepository
+import de.solidblocks.cloud.model.tenants.TenantEntityReference
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
@@ -22,7 +24,6 @@ import org.springframework.transaction.annotation.Transactional
 @Repository
 class ResourceGroupsRepository(
     dsl: DSLContext,
-    val tenantsRepository: TenantsRepository,
 ) : BaseNamedRepository<ResourceGroupEntity, ResourceGroupId, ResourceGroupName>(dsl) {
     override fun list(
         permissions: ResourcePermissions,
@@ -50,8 +51,11 @@ class ResourceGroupsRepository(
                 resourceId = ResourceGroupResourceId(it.get(RESOURCE_GROUPS.RESOURCE_ID)!!),
                 name = ResourceGroupName(it.get(RESOURCE_GROUPS.NAME)!!),
                 tenant =
-                    tenantsRepository.get(TenantId(it.get(RESOURCE_GROUPS.TENANT)!!), permissions)
-                        ?: throw RuntimeException("no tenant found for resource group ${it.get(RESOURCE_GROUPS.ID)}"),
+                    TenantEntityReference(
+                        TenantId(it.get(TENANTS.ID)!!),
+                        TenantResourceId(it.get(TENANTS.RESOURCE_ID)!!),
+                        TenantName(it.get(TENANTS.NAME)!!),
+                    ),
             )
         }
 
