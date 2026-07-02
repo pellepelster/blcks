@@ -1,14 +1,14 @@
 package de.solidblocks.cloud.backend.health
 
+import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.model.entities.Entity
 import de.solidblocks.cloud.model.entities.EntityId
 import de.solidblocks.cloud.model.status.EntityHealthRepository
-import de.solidblocks.cloud.model.status.EntityHealthStatus
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.core.env.Environment
 import org.springframework.stereotype.Component
-import java.util.UUID
+import java.util.*
 
 @Component
 class EntityHealthService(
@@ -39,16 +39,17 @@ class EntityHealthService(
 
     fun latest(entity: Entity<*>) = latest(entity.id)
 
-    fun latest(id: UUID) = repository.latestWithDefault(id)
+    fun latest(id: UUID) =
+        repository.latest(id)
 
     fun updateStatus(
         id: EntityId,
-        status: EntityHealthStatus,
+        status: HealthStatus,
     ) = repository.updateStatus(id, status)
 
     fun updateStatus(
         entity: Entity<*>,
-        health: EntityHealthStatus,
+        health: HealthStatus,
     ) = updateStatus(entity.id, health)
 
     /*

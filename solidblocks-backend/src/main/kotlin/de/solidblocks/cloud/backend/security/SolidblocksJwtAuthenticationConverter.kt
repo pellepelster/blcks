@@ -10,12 +10,6 @@ import org.springframework.security.oauth2.server.resource.InvalidBearerTokenExc
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter
 import org.springframework.stereotype.Component
 
-/**
- * Turns a validated [Jwt] into an authentication whose principal is a
- * [SolidblocksJwtPrincipal], so controllers can read the caller (and their tenant)
- * via `@AuthenticationPrincipal` without re-parsing claims. Scope/role authorities
- * are carried over via the standard [JwtGrantedAuthoritiesConverter].
- */
 @Component
 class SolidblocksJwtAuthenticationConverter(
     private val tenantsService: TenantsService,

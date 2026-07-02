@@ -14,20 +14,55 @@ import de.solidblocks.cloud.api.resources.BaseInfrastructureResource
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.provisioner.BaseProvisioner
 import io.github.oshai.kotlinlogging.KotlinLogging
+import org.springframework.stereotype.Component
 
 class Provisioner(
     registry: ProvisionersRegistry,
 ) : BaseProvisioner<ProvisionerDiffContext, ProvisionerApplyContext, ProvisionerDestroyContext, ProvisionerLookupContext>(
-        registry,
-    ) {
+    registry,
+) {
     private val logger = KotlinLogging.logger {}
+
+    val nullLogger = object : LogContext {
+        override val indent: Int
+            get() = 1
+
+        override fun indent(): LogContext {
+            return this
+        }
+
+        override fun unindent(): LogContext {
+            return this
+        }
+
+        override fun withTiming(): TimingLogContext {
+            TODO("Not yet implemented")
+        }
+
+        override fun info(message: String) {
+        }
+
+        override fun warning(message: String) {
+        }
+
+        override fun debug(message: String) {
+        }
+
+        override fun error(message: String) {
+        }
+
+        override fun success(message: String) {
+        }
+
+        override fun bold(message: String) = message
+
+        override fun dim(message: String) = message
+    }
 
     fun diff(
         resourceGroups: List<ResourceGroup>,
-        taintCallback: (BaseInfrastructureResource<*>) -> Boolean,
-        log: LogContext,
     ): Result<Map<ResourceGroup, List<ResourceDiff>>> =
-        super.diff(resourceGroups, taintCallback, log, {
+        super.diff(resourceGroups, { false }, nullLogger, {
             object : ProvisionerDiffContext {
             }
         })
@@ -54,46 +89,7 @@ class Provisioner(
                 object : ProvisionerDestroyContext {
                 }
             },
-            object : LogContext {
-                override val indent: Int
-                    get() = TODO("Not yet implemented")
-
-                override fun indent(): LogContext {
-                    TODO("Not yet implemented")
-                }
-
-                override fun unindent(): LogContext {
-                    TODO("Not yet implemented")
-                }
-
-                override fun withTiming(): TimingLogContext {
-                    TODO("Not yet implemented")
-                }
-
-                override fun info(message: String) {
-                    TODO("Not yet implemented")
-                }
-
-                override fun warning(message: String) {
-                    TODO("Not yet implemented")
-                }
-
-                override fun debug(message: String) {
-                    TODO("Not yet implemented")
-                }
-
-                override fun error(message: String) {
-                    TODO("Not yet implemented")
-                }
-
-                override fun success(message: String) {
-                    TODO("Not yet implemented")
-                }
-
-                override fun bold(message: String) = message
-
-                override fun dim(message: String) = message
-            },
+            nullLogger,
         )
 
     override suspend fun waitForEndpoint(

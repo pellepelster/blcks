@@ -58,6 +58,7 @@ dependencies {
     api(platform("org.springframework.boot:spring-boot-dependencies:3.5.6"))
 
     api(project(":solidblocks-base"))
+    implementation("de.solidblocks:api:0.0.0")
 
     api("org.jooq:jooq:3.20.3")
     api("org.springframework.boot:spring-boot-starter-jooq")

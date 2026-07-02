@@ -1,9 +1,9 @@
 package de.solidblocks.cloud.backend.tenant
 
+import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.jobs.BaseHealthCheckJob
 import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.entities.logText
-import de.solidblocks.cloud.model.status.EntityHealthStatus
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.cloud.model.tenants.TenantsRepository
 import org.quartz.JobDataMap
@@ -23,7 +23,7 @@ class TenantHealthCheckJob(
     override fun healthCheck(
         entity: TenantEntity,
         jobData: JobDataMap,
-    ): EntityHealthStatus = EntityHealthStatus.healthy
+    ): HealthStatus = HealthStatus.healthy
 
     override fun parentEntity(entity: TenantEntity) = null
 

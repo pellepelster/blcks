@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.model.status
 
+import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_HEALTH
@@ -52,8 +53,7 @@ class EntityHealthRepository(
 
     /**
      * Maps the [latestHealth] fields of a joined [record] to a [HealthEntity], falling back to the
-     * default `unknown` health when the LEFT JOIN produced no matching row (same default as
-     * [latestWithDefault]).
+     * default `unknown` health when the LEFT JOIN produced no matching row.
      */
     fun toHealthOrDefault(
         record: Record,
@@ -61,19 +61,19 @@ class EntityHealthRepository(
     ): HealthEntity {
         val id =
             record.get(latestHealth.field(ENTITY_HEALTH.ID))
-                ?: return HealthEntity(HealthId(newId()), entity, EntityHealthStatus.unknown, Instant.now())
+                ?: return HealthEntity(HealthId(newId()), entity, HealthStatus.unknown, Instant.now())
 
         return HealthEntity(
             HealthId(id),
             entity,
-            EntityHealthStatus.valueOf(record.get(latestHealth.field(ENTITY_HEALTH.STATUS))!!),
+            HealthStatus.valueOf(record.get(latestHealth.field(ENTITY_HEALTH.STATUS))!!),
             record.get(latestHealth.field(ENTITY_HEALTH.TIMESTAMP))!!.toInstant(),
         )
     }
 
     fun updateStatus(
         id: EntityId,
-        status: EntityHealthStatus,
+        status: HealthStatus,
     ) {
         dsl
             .insertInto(ENTITY_HEALTH)
@@ -105,7 +105,7 @@ class EntityHealthRepository(
             HealthEntity(
                 HealthId(it.id!!),
                 it.entity!!,
-                EntityHealthStatus.valueOf(it.status!!),
+                HealthStatus.valueOf(it.status!!),
                 it.timestamp!!.toInstant(),
             )
         }
@@ -113,12 +113,4 @@ class EntityHealthRepository(
     fun latest(id: EntityId) = latest(id.uuid)
 
     fun latest(id: UUID) = list(id, 1).firstOrNull()
-
-    fun latestWithDefault(id: UUID) =
-        list(id, 1).firstOrNull() ?: HealthEntity(
-            HealthId(newId()),
-            id,
-            EntityHealthStatus.unknown,
-            Instant.now(),
-        )
 }

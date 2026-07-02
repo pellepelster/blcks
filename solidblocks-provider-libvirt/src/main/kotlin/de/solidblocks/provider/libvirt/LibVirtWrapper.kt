@@ -118,6 +118,14 @@ class LibVirtWrapper(
         return (QEMU_VIRTUAL_SIZE_BYTES.find(out)!!.groupValues[1].toLong() / (1024L * 1024 * 1024)).toInt()
     }
 
+    /** Lists the names of all domains (running and stopped) known to the connection. */
+    fun list(): List<String> =
+        virsh("list", "--all", "--name", check = false)
+            .stdout
+            .lines()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+
     /** Destroys a VM by name. A missing domain is tolerated so teardown is idempotent. */
     fun destroy(name: String) {
         if (!domainExists(name)) return

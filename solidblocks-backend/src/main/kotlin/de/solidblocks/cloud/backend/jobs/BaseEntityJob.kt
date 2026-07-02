@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.jobs
 
+import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.Constants.JOB_DATA_ENTITY_ID_KEY
 import de.solidblocks.cloud.backend.Constants.defaultLockConfig
 import de.solidblocks.cloud.backend.health.EntityHealthService
@@ -13,7 +14,6 @@ import de.solidblocks.cloud.model.entities.EntityId
 import de.solidblocks.cloud.model.entities.NamedResourceEntityReference
 import de.solidblocks.cloud.model.entities.logText
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
-import de.solidblocks.cloud.model.status.EntityHealthStatus
 import de.solidblocks.cloud.model.status.EntityStatus
 import io.github.oshai.kotlinlogging.KotlinLogging
 import net.javacrumbs.shedlock.core.LockingTaskExecutor
@@ -79,8 +79,8 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
                 }
             }
 
-            when (val health = entityHealthService.latest(parent.id).status) {
-                EntityHealthStatus.healthy -> {
+            when (val health = entityHealthService.latest(parent.id)?.status) {
+                HealthStatus.healthy -> {
                     logger.debug { "parent ${parent.logText()} of ${entity.logText()} is '$health'" }
                 }
 

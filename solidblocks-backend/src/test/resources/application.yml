@@ -1,0 +1,8 @@
+spring:
+  # Tests run against the local Postgres `test` database (assumed to exist; see
+  # environments/local), mirroring solidblocks-model. Liquibase applies the shared
+  # changelog on startup; each test wipes its own rows via the ModelTestbed.
+  datasource:
+    url: jdbc:postgresql://localhost:5432/test
+    username: postgres
+    password: postgres

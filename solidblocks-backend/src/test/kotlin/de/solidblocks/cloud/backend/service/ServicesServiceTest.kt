@@ -1,6 +1,6 @@
 package de.solidblocks.cloud.backend.service
 
-import de.solidblocks.cloud.backend.BackendModelTestConfiguration
+import de.solidblocks.cloud.backend.BackendTestConfiguration
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.error.ErrorMessage
 import de.solidblocks.cloud.backend.error.ValidationErrorsException
@@ -46,7 +46,7 @@ import java.util.UUID
 
 @SpringBootTest(
     classes = [
-        BackendModelTestConfiguration::class,
+        BackendTestConfiguration::class,
         UserService::class,
         ActivityLogService::class,
         TenantsService::class,

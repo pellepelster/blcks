@@ -1,6 +1,6 @@
 package de.solidblocks.cloud.backend.security
 
-import de.solidblocks.cloud.backend.BackendModelTestConfiguration
+import de.solidblocks.cloud.backend.BackendTestConfiguration
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.log.ActivityLogService
@@ -29,7 +29,7 @@ import java.util.UUID
 
 @SpringBootTest(
     classes = [
-        BackendModelTestConfiguration::class,
+        BackendTestConfiguration::class,
         UserService::class,
         ActivityLogService::class,
         TenantsService::class,

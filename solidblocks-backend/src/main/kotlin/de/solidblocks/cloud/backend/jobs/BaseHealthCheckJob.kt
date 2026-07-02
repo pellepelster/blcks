@@ -1,11 +1,11 @@
 package de.solidblocks.cloud.backend.jobs
 
+import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.model.Repository
 import de.solidblocks.cloud.model.entities.Entity
 import de.solidblocks.cloud.model.entities.EntityId
 import de.solidblocks.cloud.model.entities.logText
-import de.solidblocks.cloud.model.status.EntityHealthStatus
 import org.quartz.JobDataMap
 import org.springframework.context.ApplicationContext
 import kotlin.reflect.KClass
@@ -23,10 +23,10 @@ abstract class BaseHealthCheckJob<T : Entity<ID>, ID : EntityId>(
     ): Boolean {
         logger.info { "running health check for ${entity.logText()}" }
 
-        val currentStatus = entityHealthService.latest(entity)
+        val latestHealth = entityHealthService.latest(entity)
         val health = healthCheck(entity, jobData)
 
-        if (health == EntityHealthStatus.healthy && currentStatus.status != health) {
+        if (health == HealthStatus.healthy && latestHealth?.status != health) {
             onHealthy(entity)
         }
 
@@ -37,7 +37,7 @@ abstract class BaseHealthCheckJob<T : Entity<ID>, ID : EntityId>(
     abstract fun healthCheck(
         entity: T,
         jobData: JobDataMap,
-    ): EntityHealthStatus
+    ): HealthStatus
 
     abstract fun onHealthy(entity: T)
 }

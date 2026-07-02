@@ -12,6 +12,7 @@ import de.solidblocks.cloud.api.resources.BaseInfrastructureResource
 import de.solidblocks.cloud.api.resources.BaseInfrastructureResourceRuntime
 import de.solidblocks.cloud.api.resources.InfrastructureResourceLookup
 import de.solidblocks.cloud.provisioner.BaseProvisionersRegistry
+import org.springframework.stereotype.Component
 
 class ProvisionersRegistry(
     resourceLookupProviders: List<ResourceLookupProvider<*, *>> = emptyList(),

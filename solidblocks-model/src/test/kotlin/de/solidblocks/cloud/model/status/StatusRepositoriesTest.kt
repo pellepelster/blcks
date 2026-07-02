@@ -47,16 +47,6 @@ class StatusRepositoriesTest
         }
 
         @Test
-        fun `latestWithDefault falls back to unknown for an entity without health`() {
-            val id = UUID.randomUUID()
-
-            healthRepository.latestWithDefault(id).let {
-                it.status shouldBe EntityHealthStatus.unknown
-                it.entity shouldBe id
-            }
-        }
-
-        @Test
         fun `latest status returns the most recently written status`() {
             val id = EntityId(UUID.randomUUID())
 

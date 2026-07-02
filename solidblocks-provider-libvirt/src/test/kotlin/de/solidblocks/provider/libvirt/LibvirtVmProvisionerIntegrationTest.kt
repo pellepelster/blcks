@@ -17,6 +17,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 
 private fun Result<ResourceDiff>.diffData(): ResourceDiff =
     when (this) {
@@ -24,6 +25,7 @@ private fun Result<ResourceDiff>.diffData(): ResourceDiff =
         is Error<ResourceDiff> -> throw AssertionError("expected diff to succeed but was error: $error")
     }
 
+@ExtendWith(LibvirtCleanupExtension::class)
 class LibvirtVmProvisionerIntegrationTest {
     private val provisioner = LibvirtVmProvisioner(LibVirtWrapper())
 

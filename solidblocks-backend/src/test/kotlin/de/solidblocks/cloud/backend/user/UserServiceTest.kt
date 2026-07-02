@@ -1,6 +1,6 @@
 package de.solidblocks.cloud.backend.user
 
-import de.solidblocks.cloud.backend.BackendModelTestConfiguration
+import de.solidblocks.cloud.backend.BackendTestConfiguration
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.extension.ModelTestbed
@@ -14,7 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import java.util.UUID
 
-@SpringBootTest(classes = [BackendModelTestConfiguration::class, UserService::class])
+@SpringBootTest(classes = [BackendTestConfiguration::class, UserService::class])
 @ExtendWith(ModelTestbedExtension::class)
 class UserServiceTest
     @Autowired

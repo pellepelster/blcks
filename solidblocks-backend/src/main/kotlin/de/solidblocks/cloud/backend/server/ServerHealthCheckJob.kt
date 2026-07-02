@@ -1,11 +1,11 @@
 package de.solidblocks.cloud.backend.server
 
+import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.jobs.BaseHealthCheckJob
 import de.solidblocks.cloud.model.entities.ServerId
 import de.solidblocks.cloud.model.entities.logText
 import de.solidblocks.cloud.model.servers.ServerEntity
 import de.solidblocks.cloud.model.servers.ServersRepository
-import de.solidblocks.cloud.model.status.EntityHealthStatus
 import org.quartz.JobDataMap
 import org.springframework.context.ApplicationContext
 import org.springframework.stereotype.Component
@@ -16,14 +16,14 @@ class ServerHealthCheckJob(
     applicationContext: ApplicationContext,
     repository: ServersRepository,
 ) : BaseHealthCheckJob<ServerEntity, ServerId>(
-        applicationContext,
-        repository,
-        ServerHealthCheckJob::class,
-    ) {
+    applicationContext,
+    repository,
+    ServerHealthCheckJob::class,
+) {
     override fun healthCheck(
         entity: ServerEntity,
         jobData: JobDataMap,
-    ): EntityHealthStatus = EntityHealthStatus.healthy
+    ): HealthStatus = HealthStatus.unknown
 
     override fun parentEntity(entity: ServerEntity) = null
 

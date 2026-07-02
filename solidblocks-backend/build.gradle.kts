@@ -37,11 +37,10 @@ dependencies {
 
     developmentOnly("org.springframework.boot:spring-boot-devtools")
     testImplementation(testFixtures(project(":solidblocks-model")))
+    testImplementation(testFixtures(project(":solidblocks-provider-libvirt")))
     testImplementation("org.springframework.boot:spring-boot-starter-test")
-    testImplementation("org.springframework.boot:spring-boot-testcontainers")
-    testImplementation("org.testcontainers:junit-jupiter")
-    testImplementation("org.testcontainers:postgresql")
     testImplementation("com.github.dasniko:testcontainers-keycloak:3.6.0")
+    testImplementation("org.awaitility:awaitility-kotlin:4.2.2")
 }
 
 openApi {

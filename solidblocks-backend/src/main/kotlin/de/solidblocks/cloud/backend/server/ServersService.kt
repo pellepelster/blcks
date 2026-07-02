@@ -78,6 +78,8 @@ class ServersService(
             ActivityLogSeverity.info,
             "server '${server.name}' (${server.resourceId.id}) created (${resolvedServerType.name.name})",
         )
+        createJobs(server)
+
         return ServerView(server, resolvedServerType, environment)
     }
 
@@ -93,12 +95,12 @@ class ServersService(
         }
     }
 
-    private fun createJobs(tenant: ServerEntity) {
-        logger.info { "creating jobs for ${tenant.logText()}" }
+    private fun createJobs(entity: ServerEntity) {
+        logger.info { "creating jobs for ${entity.logText()}" }
         // jobManager.scheduleOneShot(tenant, TenantDiffJob::class.java)
         // jobManager.createAndScheduleDiffJob(tenant, TenantDiffJob::class.java)
         jobManager.createAndScheduleJob(
-            tenant,
+            entity,
             ServerHealthCheckJob::class.java,
             baseConfiguration.healthCheckInterval,
         )
