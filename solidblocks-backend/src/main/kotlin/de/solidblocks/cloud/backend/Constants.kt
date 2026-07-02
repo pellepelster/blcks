@@ -5,15 +5,16 @@ import net.javacrumbs.shedlock.core.LockConfiguration
 import org.quartz.Job
 import java.time.Duration
 import java.time.Instant
-import java.util.*
+import java.util.UUID
 
 object Constants {
+    const val JOB_DATA_ENTITY_ID_KEY = "entityId"
 
-    const val jobDataEntityIdKey = "entityId"
+    const val JOB_DATA_FIRST_RUN_KEY = "firstRun"
 
-    const val jobDataFirstRunKey = "firstRun"
+    const val JOB_DATA_ACTIVITY_LOG_ID_KEY = "activityLogId"
 
-    const val jobDataActivityLogIdKey = "activityLogId"
+    const val PLACEHOLDER_SSH_KEY = "placeholder"
 
     fun triggerName(jobClazz: Class<out Job>) = "${jobClazz.simpleName}-${UUID.randomUUID()}"
 

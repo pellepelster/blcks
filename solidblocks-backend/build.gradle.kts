@@ -21,6 +21,8 @@ dependencies {
     implementation("org.keycloak:keycloak-admin-client:26.0.4")
     implementation(project(":solidblocks-base"))
     implementation(project(":solidblocks-model"))
+    implementation(project(":solidblocks-cloud-api"))
+    implementation(project(":solidblocks-provider-libvirt"))
     implementation("org.liquibase:liquibase-core")
     runtimeOnly("org.postgresql:postgresql")
     // Kotlin support for Jackson (data-class (de)serialization) and reflection.
@@ -34,6 +36,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-quartz")
 
     developmentOnly("org.springframework.boot:spring-boot-devtools")
+    testImplementation(testFixtures(project(":solidblocks-model")))
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation("org.testcontainers:junit-jupiter")
@@ -69,4 +72,3 @@ tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
 tasks.named("forkedSpringBootRun") {
     dependsOn(":solidblocks-model:jar", ":solidblocks-base:jar")
 }
-

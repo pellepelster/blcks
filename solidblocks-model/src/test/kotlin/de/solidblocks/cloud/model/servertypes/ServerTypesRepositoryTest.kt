@@ -1,34 +1,32 @@
 package de.solidblocks.cloud.model.servertypes
 
-import de.solidblocks.cloud.model.ModelRepositoryTest
+import de.solidblocks.cloud.model.ModelTestConfiguration
 import de.solidblocks.cloud.model.entities.ServerTypeName
-import de.solidblocks.cloud.model.providers.ProvidersRepository
+import de.solidblocks.cloud.model.extension.ModelTestbed
+import de.solidblocks.cloud.model.extension.ModelTestbedExtension
+import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
-import org.jooq.DSLContext
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.context.ApplicationContext
-import java.util.UUID
+import org.springframework.boot.test.context.SpringBootTest
 
-private fun randomName() = "st-" + UUID.randomUUID().toString().replace("-", "")
-
+@SpringBootTest(classes = [ModelTestConfiguration::class])
+@ExtendWith(ModelTestbedExtension::class)
 class ServerTypesRepositoryTest
     @Autowired
     constructor(
-        applicationContext: ApplicationContext,
         private val repository: ServerTypesRepository,
-    ) : ModelRepositoryTest(applicationContext) {
-        private fun createProvider() = providersRepository.create(randomName(), "libvirt", adminPermissions())
-
+    ) {
         @Test
-        fun `create persists a server type retrievable by id and by name`() {
-            val name = randomName()
-            val provider = createProvider()
+        fun `create persists a server type retrievable by id and by name`(modelTestbed: ModelTestbed) {
+            val name = randomName("server-type")
+            val provider = modelTestbed.providerFixture().provider
 
             val created =
                 repository.create(
@@ -54,8 +52,8 @@ class ServerTypesRepositoryTest
         }
 
         @Test
-        fun `create rejects an invalid name`() {
-            val provider = createProvider()
+        fun `create rejects an invalid name`(modelTestbed: ModelTestbed) {
+            val provider = modelTestbed.providerFixture().provider
             shouldThrow<IllegalArgumentException> {
                 repository.create(
                     "in valid",
@@ -70,10 +68,10 @@ class ServerTypesRepositoryTest
         }
 
         @Test
-        fun `list returns all server types`() {
-            val provider = createProvider()
+        fun `list returns all server types`(modelTestbed: ModelTestbed) {
+            val provider = modelTestbed.providerFixture().provider
             repository.create(
-                randomName(),
+                randomName("server-type"),
                 provider.id,
                 cpus = 2,
                 memory = 4096,
@@ -82,7 +80,7 @@ class ServerTypesRepositoryTest
                 adminPermissions(),
             )
             repository.create(
-                randomName(),
+                randomName("server-type"),
                 provider.id,
                 cpus = 8,
                 memory = 16384,
@@ -95,9 +93,9 @@ class ServerTypesRepositoryTest
         }
 
         @Test
-        fun `exists reflects whether a server type of that name is present`() {
-            val name = randomName()
-            val provider = createProvider()
+        fun `exists reflects whether a server type of that name is present`(modelTestbed: ModelTestbed) {
+            val name = randomName("server-type")
+            val provider = modelTestbed.providerFixture().provider
 
             repository.exists(ServerTypeName(name), adminPermissions()) shouldBe false
             repository.create(name, provider.id, cpus = 2, memory = 4096, diskSize = 40, diskType = DiskType.SSD, adminPermissions())
@@ -105,10 +103,10 @@ class ServerTypesRepositoryTest
         }
 
         @Test
-        fun `the same name is allowed under different providers but a name-only lookup is then ambiguous`() {
-            val providerA = createProvider()
-            val providerB = createProvider()
-            val name = randomName()
+        fun `the same name is allowed under different providers but a name-only lookup is then ambiguous`(modelTestbed: ModelTestbed) {
+            val providerA = modelTestbed.providerFixture().provider
+            val providerB = modelTestbed.providerFixture().provider
+            val name = randomName("server-type")
 
             val a =
                 repository.create(
@@ -142,9 +140,9 @@ class ServerTypesRepositoryTest
         }
 
         @Test
-        fun `a duplicate name under the same provider is rejected`() {
-            val provider = createProvider()
-            val name = randomName()
+        fun `a duplicate name under the same provider is rejected`(modelTestbed: ModelTestbed) {
+            val provider = modelTestbed.providerFixture().provider
+            val name = randomName("server-type")
             repository.create(name, provider.id, cpus = 1, memory = 1024, diskSize = 10, diskType = DiskType.SSD, adminPermissions())
 
             shouldThrow<Exception> {

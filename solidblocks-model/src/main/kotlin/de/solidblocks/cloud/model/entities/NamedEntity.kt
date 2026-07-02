@@ -18,6 +18,13 @@ open class NamedResourceEntityReference<ID : EntityId, RESOURCE : EntityResource
     override fun toString(): String = "${id.uuid}/${resourceId.id} (${name.name})"
 }
 
+open class NamedEntityReference<ID : EntityId, NAME : EntityName>(
+    val id: ID,
+    val name: NAME,
+) {
+    override fun toString(): String = "${id.uuid} (${name.name})"
+}
+
 interface ResourceEntity<ID : EntityId, RESOURCE : EntityResourceId> : Entity<ID> {
     val resourceId: RESOURCE
 
@@ -31,14 +38,17 @@ open class ResourceEntityReference<ID : EntityId, RESOURCE : EntityResourceId>(
     override fun toString(): String = "${id.uuid}/${resourceId.id}"
 }
 
-fun NamedResourceEntity<*, *, *>.logText() = "${
-    this::class.java.simpleName.replace("Entity", "").lowercase()
-} '${name.name}' (${resourceId.id})"
+fun NamedResourceEntity<*, *, *>.logText() =
+    "${
+        this::class.java.simpleName.replace("Entity", "").lowercase()
+    } '${name.name}' (${resourceId.id})"
 
-fun NamedResourceEntityReference<*, *, *>.logText() = "${
-    this::class.java.simpleName.replace("Entity", "").lowercase()
-} '${name.name}' (${resourceId.id})"
+fun NamedResourceEntityReference<*, *, *>.logText() =
+    "${
+        this::class.java.simpleName.replace("Entity", "").lowercase()
+    } '${name.name}' (${resourceId.id})"
 
-fun NamedEntity<*, *>.logText() = "${
-    this::class.java.simpleName.replace("Entity", "").lowercase()
-} '${name.name}' (${id.uuid})"
+fun NamedEntity<*, *>.logText() =
+    "${
+        this::class.java.simpleName.replace("Entity", "").lowercase()
+    } '${name.name}' (${id.uuid})"

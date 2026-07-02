@@ -49,6 +49,6 @@ fun Entity<*>.expand(): ExpandedEntity =
                 deployment = id,
             )
 
-        is ServerEntity -> ExpandedEntity(tenant = tenant, environment = environment, server = id)
+        is ServerEntity -> ExpandedEntity(tenant = tenant?.id, environment = environment?.id, server = id)
         else -> throw IllegalArgumentException("unsupported entity '${this.javaClass.name}'")
     }

@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.register
 
+import de.solidblocks.cloud.backend.Constants.PLACEHOLDER_SSH_KEY
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.error.ErrorMessage
 import de.solidblocks.cloud.backend.error.ValidationErrorsException
@@ -8,17 +9,12 @@ import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService.Companion.DEFAULT_RESOURCE_GROUP_NAME
 import de.solidblocks.cloud.backend.tenant.TenantsService
 import de.solidblocks.cloud.backend.user.UserService
+import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
-/**
- * Onboards a new user: creates the Keycloak user (logging in by email) and a
- * Keycloak group named after the registration name (the tenant identity), then
- * provisions the matching tenant and a default environment, and finally sends the
- * registration email.
- */
 @Service
 class RegistrationService(
     private val userService: UserService,
@@ -108,7 +104,6 @@ class RegistrationService(
         }
 }
 
-/** Atomically persists the user, tenant and the tenant's default resource group and environment. */
 @Component
 class TenantProvisioner(
     private val userService: UserService,
@@ -127,16 +122,11 @@ class TenantProvisioner(
         resourceGroupService.create(tenant.id, DEFAULT_RESOURCE_GROUP_NAME, adminPermissions())
         environmentService.create(
             tenant = tenant.id,
-            name = DEFAULT_ENVIRONMENT_NAME,
+            name = ModelConstants.DEFAULT_ENVIRONMENT_NAME,
             sshPrivateKey = PLACEHOLDER_SSH_KEY,
             sshPublicKey = PLACEHOLDER_SSH_KEY,
             publicDefault = true,
             permissions = adminPermissions(),
         )
-    }
-
-    companion object {
-        const val DEFAULT_ENVIRONMENT_NAME = "default"
-        private const val PLACEHOLDER_SSH_KEY = "placeholder"
     }
 }

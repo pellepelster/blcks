@@ -5,12 +5,10 @@ import de.solidblocks.cloud.model.entities.Entity
 import de.solidblocks.cloud.model.entities.EntityId
 import de.solidblocks.cloud.model.status.EntityHealthRepository
 import de.solidblocks.cloud.model.status.EntityHealthStatus
-import de.solidblocks.cloud.backend.utils.isOpenApiProfile
 import io.github.oshai.kotlinlogging.KotlinLogging
-import jakarta.annotation.PostConstruct
 import org.springframework.core.env.Environment
 import org.springframework.stereotype.Component
-import java.util.*
+import java.util.UUID
 
 @Component
 class EntityHealthService(
@@ -18,7 +16,6 @@ class EntityHealthService(
     val activityLog: ActivityLogService,
     private val environment: Environment,
 ) {
-
     private val logger = KotlinLogging.logger {}
 
     /*
@@ -44,9 +41,15 @@ class EntityHealthService(
 
     fun latest(id: UUID) = repository.latestWithDefault(id)
 
-    fun updateStatus(id: EntityId, status: EntityHealthStatus) = repository.updateStatus(id, status)
+    fun updateStatus(
+        id: EntityId,
+        status: EntityHealthStatus,
+    ) = repository.updateStatus(id, status)
 
-    fun updateStatus(entity: Entity<*>, health: EntityHealthStatus) = updateStatus(entity.id, health)
+    fun updateStatus(
+        entity: Entity<*>,
+        health: EntityHealthStatus,
+    ) = updateStatus(entity.id, health)
 
     /*
     fun runHealthChecks(entity: DeploymentEntity) =

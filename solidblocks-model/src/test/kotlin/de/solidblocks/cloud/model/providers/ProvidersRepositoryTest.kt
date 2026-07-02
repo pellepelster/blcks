@@ -1,29 +1,29 @@
 package de.solidblocks.cloud.model.providers
 
-import de.solidblocks.cloud.model.ModelRepositoryTest
+import de.solidblocks.cloud.model.ModelTestConfiguration
 import de.solidblocks.cloud.model.entities.ProviderName
+import de.solidblocks.cloud.model.extension.ModelTestbedExtension
+import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
-import org.jooq.DSLContext
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.context.ApplicationContext
-import java.util.UUID
+import org.springframework.boot.test.context.SpringBootTest
 
-private fun randomName() = "provider-" + UUID.randomUUID().toString().replace("-", "")
-
+@SpringBootTest(classes = [ModelTestConfiguration::class])
+@ExtendWith(ModelTestbedExtension::class)
 class ProvidersRepositoryTest
     @Autowired
     constructor(
-        applicationContext: ApplicationContext,
         private val repository: ProvidersRepository,
-    ) : ModelRepositoryTest(applicationContext) {
+    ) {
         @Test
         fun `create persists a provider retrievable by id and by name`() {
-            val name = randomName()
+            val name = randomName("provider")
 
             val created = repository.create(name, type = "cloud", adminPermissions())
 
@@ -44,15 +44,15 @@ class ProvidersRepositoryTest
 
         @Test
         fun `list returns all providers`() {
-            repository.create(randomName(), type = "cloud", adminPermissions())
-            repository.create(randomName(), type = "baremetal", adminPermissions())
+            repository.create(randomName("provider"), type = "cloud", adminPermissions())
+            repository.create(randomName("provider"), type = "baremetal", adminPermissions())
 
             repository.list(adminPermissions()) shouldHaveSize 2
         }
 
         @Test
         fun `exists reflects whether a provider of that name is present`() {
-            val name = randomName()
+            val name = randomName("provider")
 
             repository.exists(ProviderName(name), adminPermissions()) shouldBe false
             repository.create(name, type = "cloud", adminPermissions())

@@ -1,0 +1,187 @@
+package de.solidblocks.cloud.model.extension
+
+import de.solidblocks.cloud.model.ModelConstants
+import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
+import de.solidblocks.cloud.model.db.tables.references.CONFIGURATION_VALUES
+import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
+import de.solidblocks.cloud.model.db.tables.references.ENTITY_HEALTH
+import de.solidblocks.cloud.model.db.tables.references.ENTITY_STATUS
+import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
+import de.solidblocks.cloud.model.db.tables.references.PROVIDERS
+import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
+import de.solidblocks.cloud.model.db.tables.references.SERVERS
+import de.solidblocks.cloud.model.db.tables.references.SERVER_TYPES
+import de.solidblocks.cloud.model.db.tables.references.SERVICES
+import de.solidblocks.cloud.model.db.tables.references.SERVICE_LINKS
+import de.solidblocks.cloud.model.db.tables.references.SERVICE_LINK_VARIABLES
+import de.solidblocks.cloud.model.db.tables.references.SHEDLOCK
+import de.solidblocks.cloud.model.db.tables.references.TENANTS
+import de.solidblocks.cloud.model.db.tables.references.USERS
+import de.solidblocks.cloud.model.environments.EnvironmentEntity
+import de.solidblocks.cloud.model.environments.EnvironmentsRepository
+import de.solidblocks.cloud.model.providers.ProviderEntity
+import de.solidblocks.cloud.model.providers.ProvidersRepository
+import de.solidblocks.cloud.model.randomName
+import de.solidblocks.cloud.model.resourcegroups.ResourceGroupEntity
+import de.solidblocks.cloud.model.resourcegroups.ResourceGroupsRepository
+import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.servers.ServerEntity
+import de.solidblocks.cloud.model.servers.ServersRepository
+import de.solidblocks.cloud.model.servertypes.DiskType
+import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
+import de.solidblocks.cloud.model.servertypes.ServerTypesRepository
+import de.solidblocks.cloud.model.services.ServiceEntity
+import de.solidblocks.cloud.model.services.ServicesRepository
+import de.solidblocks.cloud.model.tenants.TenantEntity
+import de.solidblocks.cloud.model.tenants.TenantsRepository
+import org.jooq.DSLContext
+import org.jooq.Table
+import org.springframework.context.ApplicationContext
+
+class ModelTestbed(
+    applicationContext: ApplicationContext,
+) {
+    val dsl = applicationContext.getBean(DSLContext::class.java)
+    val servicesRepository = applicationContext.getBean(ServicesRepository::class.java)
+    val environmentsRepository = applicationContext.getBean(EnvironmentsRepository::class.java)
+    val resourceGroupsRepository = applicationContext.getBean(ResourceGroupsRepository::class.java)
+    val tenantsRepository = applicationContext.getBean(TenantsRepository::class.java)
+    val serversRepository = applicationContext.getBean(ServersRepository::class.java)
+    val serverTypesRepository = applicationContext.getBean(ServerTypesRepository::class.java)
+    val providersRepository = applicationContext.getBean(ProvidersRepository::class.java)
+
+    fun cleanAllTables() {
+        TABLES_IN_DELETION_ORDER.forEach { dsl.deleteFrom(it).execute() }
+    }
+
+    fun tenantFixture(): TenantFixture {
+        val tenant = tenantsRepository.create(randomName("tenant"), adminPermissions())
+        val environment =
+            environmentsRepository.create(
+                tenant = tenant.id,
+                name = ModelConstants.DEFAULT_ENVIRONMENT_NAME,
+                sshPrivateKey = "private",
+                sshPublicKey = "public",
+                publicDefault = true,
+                permissions = adminPermissions(),
+            )
+
+        return TenantFixture(tenant, environment)
+    }
+
+    fun providerFixture(): ProviderFixture =
+        ProviderFixture(providersRepository.create(randomName("provider"), "libvirt", adminPermissions()))
+
+    fun serverTypeFixture(provider: ProviderEntity = providerFixture().provider): ServerTypeFixture =
+        ServerTypeFixture(
+            provider,
+            serverTypesRepository.create(
+                randomName("server-type"),
+                provider.id,
+                cpus = 2,
+                memory = 4096,
+                diskSize = 40,
+                diskType = DiskType.SSD,
+                adminPermissions(),
+            ),
+        )
+
+    fun resourceGroupFixture(): ResourceGroupFixture =
+        tenantFixture().let {
+            ResourceGroupFixture(
+                it.tenant,
+                it.environment,
+                resourceGroupsRepository.create(it.tenant.id, randomName("resource-group"), adminPermissions()),
+            )
+        }
+
+    fun serviceFixture(): ServiceFixture {
+        val resourceGroup = resourceGroupFixture()
+        val tenant = resourceGroup.tenant
+        val environment = resourceGroup.environment
+        val service =
+            servicesRepository.create(
+                resourceGroup.resourceGroup.id,
+                randomName("service"),
+                "docker",
+                adminPermissions(),
+            )
+        val serverType = serverTypeFixture()
+        val server =
+            serversRepository.create(
+                serverType.serverType.id,
+                "test-server",
+                tenant.id,
+                environment.id,
+                adminPermissions(),
+            )
+
+        return ServiceFixture(
+            tenant = tenant,
+            resourceGroup = resourceGroup.resourceGroup,
+            service = service,
+            provider = serverType.provider,
+            serverType = serverType.serverType,
+            environment = environment,
+            server = server,
+        )
+    }
+
+    data class TenantFixture(
+        val tenant: TenantEntity,
+        val environment: EnvironmentEntity,
+    )
+
+    data class ProviderFixture(
+        val provider: ProviderEntity,
+    )
+
+    data class ServerTypeFixture(
+        val provider: ProviderEntity,
+        val serverType: ServerTypeEntity,
+    )
+
+    data class EnvironmentFixture(
+        val tenant: TenantEntity,
+        val environment: EnvironmentEntity,
+    )
+
+    data class ResourceGroupFixture(
+        val tenant: TenantEntity,
+        val environment: EnvironmentEntity,
+        val resourceGroup: ResourceGroupEntity,
+    )
+
+    data class ServiceFixture(
+        val tenant: TenantEntity,
+        val resourceGroup: ResourceGroupEntity,
+        val service: ServiceEntity,
+        val provider: ProviderEntity,
+        val serverType: ServerTypeEntity,
+        val environment: EnvironmentEntity,
+        val server: ServerEntity,
+    )
+
+    companion object {
+        // Children before parents so a delete is never blocked by a foreign key.
+        private val TABLES_IN_DELETION_ORDER: List<Table<*>> =
+            listOf(
+                ACTIVITY_LOG,
+                SERVICE_LINK_VARIABLES,
+                SERVICE_LINKS,
+                DEPLOYMENTS,
+                SERVERS,
+                SERVICES,
+                SERVER_TYPES,
+                ENVIRONMENTS,
+                RESOURCE_GROUPS,
+                USERS,
+                ENTITY_STATUS,
+                ENTITY_HEALTH,
+                CONFIGURATION_VALUES,
+                PROVIDERS,
+                TENANTS,
+                SHEDLOCK,
+            )
+    }
+}

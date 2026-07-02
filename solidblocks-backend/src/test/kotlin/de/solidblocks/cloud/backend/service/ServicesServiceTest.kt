@@ -20,19 +20,12 @@ import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationEd
 import de.solidblocks.cloud.backend.service.model.TextConfigurationOption
 import de.solidblocks.cloud.backend.tenant.TenantsService
 import de.solidblocks.cloud.backend.user.UserService
-import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
-import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
-import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
-import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
-import de.solidblocks.cloud.model.db.tables.references.SERVICES
-import de.solidblocks.cloud.model.db.tables.references.SERVICE_LINKS
-import de.solidblocks.cloud.model.db.tables.references.SERVICE_LINK_VARIABLES
-import de.solidblocks.cloud.model.db.tables.references.TENANTS
-import de.solidblocks.cloud.model.db.tables.references.USERS
 import de.solidblocks.cloud.model.entities.ResourceGroupName
 import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.entities.ServiceName
 import de.solidblocks.cloud.model.entities.TenantName
+import de.solidblocks.cloud.model.extension.ModelTestbedExtension
+import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
@@ -45,9 +38,8 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
-import org.jooq.DSLContext
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import java.util.UUID
@@ -70,29 +62,16 @@ import java.util.UUID
         SolidblocksJwtAuthenticationConverter::class,
     ],
 )
+@ExtendWith(ModelTestbedExtension::class)
 class ServicesServiceTest
     @Autowired
     constructor(
         private val servicesService: ServicesService,
         private val tenantProvisioner: TenantProvisioner,
         private val tenantsService: TenantsService,
-        private val dsl: DSLContext,
     ) {
-        @BeforeEach
-        fun clean() {
-            dsl.deleteFrom(ACTIVITY_LOG).execute()
-            dsl.deleteFrom(DEPLOYMENTS).execute()
-            dsl.deleteFrom(SERVICE_LINK_VARIABLES).execute()
-            dsl.deleteFrom(SERVICE_LINKS).execute()
-            dsl.deleteFrom(SERVICES).execute()
-            dsl.deleteFrom(ENVIRONMENTS).execute()
-            dsl.deleteFrom(RESOURCE_GROUPS).execute()
-            dsl.deleteFrom(USERS).execute()
-            dsl.deleteFrom(TENANTS).execute()
-        }
-
         private fun provisionTenant(): TenantEntity {
-            val name = "t-" + UUID.randomUUID().toString().replace("-", "")
+            val name = randomName("tenant")
             tenantProvisioner.provision(name, UUID.randomUUID().toString())
             return tenantsService.getByName(TenantName(name), adminPermissions())!!
         }

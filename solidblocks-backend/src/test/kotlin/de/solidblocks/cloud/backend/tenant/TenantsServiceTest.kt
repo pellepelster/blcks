@@ -4,17 +4,15 @@ import de.solidblocks.cloud.backend.BackendModelTestConfiguration
 import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.user.UserService
-import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
-import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.entities.TenantName
+import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
-import org.jooq.DSLContext
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 
@@ -27,18 +25,12 @@ import org.springframework.boot.test.context.SpringBootTest
         JobManager::class,
     ],
 )
+@ExtendWith(ModelTestbedExtension::class)
 class TenantsServiceTest
     @Autowired
     constructor(
         private val tenantsService: TenantsService,
-        private val dsl: DSLContext,
     ) {
-        @BeforeEach
-        fun clean() {
-            dsl.deleteFrom(ACTIVITY_LOG).execute()
-            dsl.deleteFrom(TENANTS).execute()
-        }
-
         @Test
         fun `validateName accepts a well-formed name`() {
             tenantsService.validateName("valid-tenant").shouldBeEmpty()

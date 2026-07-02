@@ -21,14 +21,14 @@ import org.springframework.web.server.ResponseStatusException
 @RestController
 @RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
 class ServersController(
-    private val serverService: ServerService,
+    private val serversService: ServersService,
     private val serverTypeService: ServerTypeService,
 ) {
     @Operation(operationId = "listServers")
     @GetMapping(value = ["/servers"])
     fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
-    ): List<ServerResponse> = serverService.list(principal.tenant, permissions(principal)).map { it.toResponse() }
+    ): List<ServerResponse> = serversService.list(principal.tenant, permissions(principal)).map { it.toResponse() }
 
     @Operation(operationId = "createServer")
     @PostMapping(value = ["/servers"], consumes = [MediaType.APPLICATION_JSON_VALUE])
@@ -37,7 +37,7 @@ class ServersController(
         @RequestBody request: CreateServerRequest,
     ): ServerResponse =
         try {
-            serverService.create(principal.tenant, request.name, request.serverType, permissions(principal)).toResponse()
+            serversService.create(principal.tenant, request.name, request.serverType, permissions(principal)).toResponse()
         } catch (exception: IllegalArgumentException) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, exception.message)
         }

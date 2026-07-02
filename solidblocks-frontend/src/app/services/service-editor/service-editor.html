@@ -6,7 +6,7 @@
     <a routerLink="/services" class="btn btn-link px-0">Back to services</a>
   } @else {
     <app-page-header [title]="editor()!.title" [subtitle]="selected()!.type">
-      <a routerLink="/services" class="btn btn-link px-0">× Cancel</a>
+      <button type="button" routerLink="/services" class="btn btn-link px-0">× Cancel</button>
     </app-page-header>
 
     <div class="card">
@@ -46,7 +46,9 @@
       </div>
 
       <div class="card-footer d-flex gap-2">
-        <a routerLink="/services" class="btn btn-outline-secondary">Cancel</a>
+        <button type="button" routerLink="/services" class="btn btn-outline-secondary">
+          Cancel
+        </button>
         <div class="ms-auto">
           <button
             type="button"

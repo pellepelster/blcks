@@ -1,4 +1,4 @@
-package de.solidblocks.cloud.backend.api
+package de.solidblocks.cloud.api
 
 interface ProvisionerLookupContext
 

@@ -6,7 +6,6 @@ import de.solidblocks.cloud.model.providers.ProvidersRepository
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import org.springframework.stereotype.Service
 
-/** Owns the `Provider` entity; the only code that talks to [ProvidersRepository]. */
 @Service
 class ProviderService(
     private val providersRepository: ProvidersRepository,

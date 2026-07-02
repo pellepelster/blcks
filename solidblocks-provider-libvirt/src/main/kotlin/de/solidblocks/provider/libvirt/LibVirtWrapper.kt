@@ -1,6 +1,5 @@
-package de.solidblocks.cloud.ansible.extension
+package de.solidblocks.provider.libvirt
 
-import de.solidblocks.cloud.ansible.expandHome
 import de.solidblocks.ssh.SSHKeyUtils
 import java.io.File
 import java.net.InetSocketAddress
@@ -22,6 +21,15 @@ class LibVirtWrapper(
         val user: String,
         val privateKey1: String,
         val privateKey2: Path,
+    )
+
+    data class LibVirtVmInfo(
+        val name: String,
+        val running: Boolean,
+        val ip: String?,
+        val cpu: Int,
+        val memory: Int,
+        val disk: Int,
     )
 
     fun create(
@@ -78,6 +86,36 @@ class LibVirtWrapper(
         val ip = waitForIp(vm.name, DEFAULT_SSH_TIMEOUT_SECONDS)
         waitForSsh(ip, vm.user, vm.privateKey2, DEFAULT_SSH_TIMEOUT_SECONDS)
         return vm.copy(ip = ip)
+    }
+
+    /** Reads the current state of a VM by name, or null when no such domain exists. */
+    fun lookup(name: String): LibVirtVmInfo? {
+        if (!domainExists(name)) return null
+        val running = domainRunning(name)
+        val dominfo = virsh("dominfo", name).stdout
+        return LibVirtVmInfo(
+            name = name,
+            running = running,
+            ip = if (running) lookupIp(name) else null,
+            cpu = DOMINFO_CPUS.find(dominfo)!!.groupValues[1].toInt(),
+            memory =
+                DOMINFO_MAX_MEMORY_KIB
+                    .find(dominfo)!!
+                    .groupValues[1]
+                    .toLong()
+                    .let { (it / 1024 / 1024).toInt() },
+            disk = diskGib(name),
+        )
+    }
+
+    private fun diskGib(name: String): Int {
+        // -U (force-share) lets us read the overlay while the running QEMU holds a write lock on it.
+        val out =
+            exec(
+                listOf("qemu-img", "info", "-U", File(imagesDir, "$name.qcow2").absolutePath),
+                timeout = 30,
+            ).stdout
+        return (QEMU_VIRTUAL_SIZE_BYTES.find(out)!!.groupValues[1].toLong() / (1024L * 1024 * 1024)).toInt()
     }
 
     /** Destroys a VM by name. A missing domain is tolerated so teardown is idempotent. */
@@ -386,6 +424,9 @@ class LibVirtWrapper(
         private const val DEFAULT_SSH_TIMEOUT_SECONDS = 180L
         private const val REBOOT_SETTLE_SECONDS = 5L
         private val IPV4_WITH_PREFIX = Regex("""(\d{1,3}(?:\.\d{1,3}){3})/\d+""")
+        private val DOMINFO_CPUS = Regex("""CPU\(s\):\s+(\d+)""")
+        private val DOMINFO_MAX_MEMORY_KIB = Regex("""Max memory:\s+(\d+)\s+KiB""")
+        private val QEMU_VIRTUAL_SIZE_BYTES = Regex("""virtual size:.*?\((\d+) bytes\)""")
         private val IMAGES =
             mapOf(
                 "debian-12" to "https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-genericcloud-amd64.qcow2",
@@ -398,3 +439,5 @@ class LibVirtWrapper(
         )
     }
 }
+
+private fun expandHome(path: String): String = if (path.startsWith("~")) System.getProperty("user.home") + path.substring(1) else path

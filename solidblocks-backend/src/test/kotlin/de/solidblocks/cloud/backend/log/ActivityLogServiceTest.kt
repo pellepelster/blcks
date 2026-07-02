@@ -5,18 +5,17 @@ import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.tenant.TenantsService
 import de.solidblocks.cloud.backend.user.UserService
-import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
-import de.solidblocks.cloud.model.db.tables.references.TENANTS
-import de.solidblocks.cloud.model.db.tables.references.USERS
+import de.solidblocks.cloud.model.extension.ModelTestbed
+import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
+import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
-import org.jooq.DSLContext
 import org.junit.jupiter.api.AfterEach
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
@@ -32,27 +31,17 @@ import java.util.UUID
         JobManager::class,
     ],
 )
+@ExtendWith(ModelTestbedExtension::class)
 class ActivityLogServiceTest
     @Autowired
     constructor(
         private val activityLogService: ActivityLogService,
         private val userService: UserService,
-        private val tenantsService: TenantsService,
-        private val dsl: DSLContext,
     ) {
-        @BeforeEach
-        fun clean() {
-            dsl.deleteFrom(ACTIVITY_LOG).execute()
-            dsl.deleteFrom(USERS).execute()
-            dsl.deleteFrom(TENANTS).execute()
-        }
-
         @AfterEach
         fun clearSecurityContext() {
             SecurityContextHolder.clearContext()
         }
-
-        private fun randomName() = "a-" + UUID.randomUUID().toString().replace("-", "")
 
         private fun authenticate(
             subject: String,
@@ -71,10 +60,10 @@ class ActivityLogServiceTest
         }
 
         @Test
-        fun `log attributes the entry to the authenticated user`() {
-            val tenant = tenantsService.create(randomName(), adminPermissions())
+        fun `log attributes the entry to the authenticated user`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
             val subject = UUID.randomUUID().toString()
-            val user = userService.addUser(randomName(), subject, tenant.id)
+            val user = userService.addUser(randomName("user"), subject, tenant.id)
             authenticate(subject, tenant)
 
             activityLogService.log(tenant, ActivityLogSeverity.info, "did a thing")
@@ -84,8 +73,8 @@ class ActivityLogServiceTest
         }
 
         @Test
-        fun `log records no actor without a security context`() {
-            val tenant = tenantsService.create(randomName(), adminPermissions())
+        fun `log records no actor without a security context`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
 
             activityLogService.log(tenant, ActivityLogSeverity.info, "system action")
 

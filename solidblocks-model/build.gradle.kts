@@ -19,6 +19,7 @@ buildscript {
 
 plugins {
     `java-library`
+    `java-test-fixtures`
     id("de.solidblocks.kotlin-conventions")
     kotlin("plugin.spring") version "2.1.21"
     id("nu.studer.jooq") version "10.2.1"
@@ -71,6 +72,10 @@ dependencies {
     // driver stays on the plugin's isolated `jooqGenerator` classpath.
     jooqGenerator("org.postgresql:postgresql:42.7.5")
 
+    // The test fixtures (ModelTestbed/ModelTestbedExtension) drive Spring test contexts, so
+    // they need the JUnit Jupiter extension API, SpringExtension and ApplicationContext.
+    testFixturesImplementation("org.springframework.boot:spring-boot-starter-test")
+
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testRuntimeOnly("org.postgresql:postgresql")
 }
@@ -84,12 +89,10 @@ jooq {
             jooqConfiguration.apply {
                 logging = Logging.WARN
                 jdbc.apply {
-                    // Reads the schema from a Postgres `jooq` database expected to be
-                    // running at the default local port (see environments/local).
                     driver = "org.postgresql.Driver"
-                    url = "jdbc:postgresql://localhost:5432/jooq"
-                    user = "postgres"
-                    password = "postgres"
+                    url = jooqDbUrl
+                    user = jooqDbUser
+                    password = jooqDbPassword
                 }
                 generator.apply {
                     name = "org.jooq.codegen.KotlinGenerator"

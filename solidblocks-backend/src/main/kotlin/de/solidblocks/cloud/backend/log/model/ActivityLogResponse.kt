@@ -21,7 +21,6 @@ data class ActivityLogResponse(
     val actor: String?,
 )
 
-/** A wire-format reference to a resource; [name] is null for resources without a name (deployment, server). */
 data class ResourceReferenceResponse(
     val id: String,
     val resourceId: String,

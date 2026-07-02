@@ -1,108 +1,93 @@
 package de.solidblocks.cloud.model.servers
 
-import de.solidblocks.cloud.model.ModelRepositoryTest
-import de.solidblocks.cloud.model.environments.EnvironmentsRepository
-import de.solidblocks.cloud.model.providers.ProvidersRepository
+import de.solidblocks.cloud.model.ModelTestConfiguration
+import de.solidblocks.cloud.model.extension.ModelTestbed
+import de.solidblocks.cloud.model.extension.ModelTestbedExtension
+import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
-import de.solidblocks.cloud.model.servertypes.DiskType
-import de.solidblocks.cloud.model.servertypes.ServerTypesRepository
-import de.solidblocks.cloud.model.tenants.TenantsRepository
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
-import org.jooq.DSLContext
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.context.ApplicationContext
-import java.util.UUID
+import org.springframework.boot.test.context.SpringBootTest
 
-private fun randomName() = "s-" + UUID.randomUUID().toString().replace("-", "")
-
+@SpringBootTest(classes = [ModelTestConfiguration::class])
+@ExtendWith(ModelTestbedExtension::class)
 class ServersRepositoryTest
-@Autowired
-constructor(
-    applicationContext: ApplicationContext,
-    private val repository: ServersRepository,
-) : ModelRepositoryTest(applicationContext) {
-    private fun createServerType() =
-        serverTypesRepository.create(
-            randomName(),
-            providersRepository.create(randomName(), "libvirt", adminPermissions()).id,
-            cpus = 2,
-            memory = 4096,
-            diskSize = 40,
-            diskType = DiskType.SSD,
-            adminPermissions(),
-        )
+    @Autowired
+    constructor(
+        private val repository: ServersRepository,
+    ) {
+        @Test
+        fun `create persists a server referencing a server type, retrievable by id`(modelTestbed: ModelTestbed) {
+            val serverType = modelTestbed.serverTypeFixture().serverType
 
-    @Test
-    fun `create persists a server referencing a server type, retrievable by id`() {
-        val serverType = createServerType()
+            val created = repository.create(serverType.id, name = "web-1", tenant = null, environment = null, adminPermissions())
 
-        val created = repository.create(serverType.id, name = "web-1", tenant = null, environment = null, adminPermissions())
+            created.id.uuid.version() shouldBe 7
+            created.name shouldBe "web-1"
+            created.serverType.id shouldBe serverType.id
+            created.tenant.shouldBeNull()
+            created.environment.shouldBeNull()
+            created.serverStatus shouldBe ServerStatus.UNKNOWN
 
-        created.id.uuid.version() shouldBe 7
-        created.name shouldBe "web-1"
-        created.serverType shouldBe serverType.id
-        created.tenant.shouldBeNull()
-        created.environment.shouldBeNull()
-        created.serverStatus shouldBe ServerStatus.UNKNOWN
+            val fetched = repository.get(created.id, adminPermissions()).shouldNotBeNull()
+            fetched.serverType.id shouldBe serverType.id
+            fetched.serverStatus shouldBe ServerStatus.UNKNOWN
 
-        val fetched = repository.get(created.id, adminPermissions()).shouldNotBeNull()
-        fetched.serverType shouldBe serverType.id
-        fetched.serverStatus shouldBe ServerStatus.UNKNOWN
+            // round-trips by its public resource id too
+            repository.get(created.resourceId, adminPermissions())?.id shouldBe created.id
+        }
 
-        // round-trips by its public resource id too
-        repository.get(created.resourceId, adminPermissions())?.id shouldBe created.id
+        @Test
+        fun `create stores the optional tenant and environment references`(modelTestbed: ModelTestbed) {
+            val serverType = modelTestbed.serverTypeFixture().serverType
+            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
+            val environment =
+                modelTestbed.environmentsRepository.create(
+                    tenant = tenant.id,
+                    name = randomName("environment"),
+                    sshPrivateKey = "private",
+                    sshPublicKey = "public",
+                    publicDefault = false,
+                    permissions = adminPermissions(),
+                )
+
+            val created =
+                repository.create(serverType.id, name = "web-1", tenant = tenant.id, environment = environment.id, adminPermissions())
+
+            val fetched = repository.get(created.id, adminPermissions()).shouldNotBeNull()
+            fetched.name shouldBe "web-1"
+            fetched.serverType.id shouldBe serverType.id
+            fetched.tenant?.id shouldBe tenant.id
+            fetched.environment?.id shouldBe environment.id
+        }
+
+        @Test
+        fun `list filters by server type, tenant and environment`(modelTestbed: ModelTestbed) {
+            val typeA = modelTestbed.serverTypeFixture().serverType
+            val typeB = modelTestbed.serverTypeFixture().serverType
+            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
+            val environment =
+                modelTestbed.environmentsRepository.create(
+                    tenant = tenant.id,
+                    name = randomName("environment"),
+                    sshPrivateKey = "private",
+                    sshPublicKey = "public",
+                    publicDefault = false,
+                    permissions = adminPermissions(),
+                )
+
+            val scoped =
+                repository.create(typeA.id, name = "web-1", tenant = tenant.id, environment = environment.id, adminPermissions())
+            repository.create(typeB.id, name = "web-2", tenant = null, environment = null, adminPermissions())
+
+            repository.list(adminPermissions()) shouldHaveSize 2
+            repository.list(typeA.id, adminPermissions()).map { it.id } shouldBe listOf(scoped.id)
+            repository.list(tenant.id, adminPermissions()).map { it.id } shouldBe listOf(scoped.id)
+            repository.list(environment.id, adminPermissions()).map { it.id } shouldBe listOf(scoped.id)
+        }
     }
-
-    @Test
-    fun `create stores the optional tenant and environment references`() {
-        val serverType = createServerType()
-        val tenant = tenantsRepository.create(randomName(), adminPermissions())
-        val environment =
-            environmentsRepository.create(
-                tenant = tenant.id,
-                name = randomName(),
-                sshPrivateKey = "private",
-                sshPublicKey = "public",
-                publicDefault = false,
-                permissions = adminPermissions(),
-            )
-
-        val created =
-            repository.create(serverType.id, name = "web-1", tenant = tenant.id, environment = environment.id, adminPermissions())
-
-        val fetched = repository.get(created.id, adminPermissions()).shouldNotBeNull()
-        fetched.name shouldBe "web-1"
-        fetched.serverType shouldBe serverType.id
-        fetched.tenant shouldBe tenant.id
-        fetched.environment shouldBe environment.id
-    }
-
-    @Test
-    fun `list filters by server type, tenant and environment`() {
-        val typeA = createServerType()
-        val typeB = createServerType()
-        val tenant = tenantsRepository.create(randomName(), adminPermissions())
-        val environment =
-            environmentsRepository.create(
-                tenant = tenant.id,
-                name = randomName(),
-                sshPrivateKey = "private",
-                sshPublicKey = "public",
-                publicDefault = false,
-                permissions = adminPermissions(),
-            )
-
-        val scoped =
-            repository.create(typeA.id, name = "web-1", tenant = tenant.id, environment = environment.id, adminPermissions())
-        repository.create(typeB.id, name = "web-2", tenant = null, environment = null, adminPermissions())
-
-        repository.list(adminPermissions()) shouldHaveSize 2
-        repository.list(typeA.id, adminPermissions()).map { it.id } shouldBe listOf(scoped.id)
-        repository.list(tenant.id, adminPermissions()).map { it.id } shouldBe listOf(scoped.id)
-        repository.list(environment.id, adminPermissions()).map { it.id } shouldBe listOf(scoped.id)
-    }
-}

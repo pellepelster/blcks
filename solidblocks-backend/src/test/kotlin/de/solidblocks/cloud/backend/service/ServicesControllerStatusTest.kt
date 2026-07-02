@@ -13,18 +13,9 @@ import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.backend.tenant.TenantsService
 import de.solidblocks.cloud.backend.user.UserService
-import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
-import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
-import de.solidblocks.cloud.model.db.tables.references.ENTITY_HEALTH
-import de.solidblocks.cloud.model.db.tables.references.ENTITY_STATUS
-import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
-import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
-import de.solidblocks.cloud.model.db.tables.references.SERVICES
-import de.solidblocks.cloud.model.db.tables.references.SERVICE_LINKS
-import de.solidblocks.cloud.model.db.tables.references.SERVICE_LINK_VARIABLES
-import de.solidblocks.cloud.model.db.tables.references.TENANTS
-import de.solidblocks.cloud.model.db.tables.references.USERS
 import de.solidblocks.cloud.model.entities.TenantName
+import de.solidblocks.cloud.model.extension.ModelTestbedExtension
+import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.status.EntityHealthStatus
@@ -33,9 +24,8 @@ import de.solidblocks.cloud.model.tenants.TenantEntity
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
-import org.jooq.DSLContext
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.http.HttpStatus
@@ -62,6 +52,7 @@ import java.util.UUID
         JobsContextConfiguration::class,
     ],
 )
+@ExtendWith(ModelTestbedExtension::class)
 class ServicesControllerStatusTest
     @Autowired
     constructor(
@@ -71,27 +62,11 @@ class ServicesControllerStatusTest
         private val entityHealthService: EntityHealthService,
         private val tenantProvisioner: TenantProvisioner,
         private val tenantsService: TenantsService,
-        private val dsl: DSLContext,
     ) {
         private val controller = ServicesController(servicesService, serviceManagerRegistry, entityStatusService)
 
-        @BeforeEach
-        fun clean() {
-            dsl.deleteFrom(ENTITY_STATUS).execute()
-            dsl.deleteFrom(ENTITY_HEALTH).execute()
-            dsl.deleteFrom(ACTIVITY_LOG).execute()
-            dsl.deleteFrom(DEPLOYMENTS).execute()
-            dsl.deleteFrom(SERVICE_LINK_VARIABLES).execute()
-            dsl.deleteFrom(SERVICE_LINKS).execute()
-            dsl.deleteFrom(SERVICES).execute()
-            dsl.deleteFrom(ENVIRONMENTS).execute()
-            dsl.deleteFrom(RESOURCE_GROUPS).execute()
-            dsl.deleteFrom(USERS).execute()
-            dsl.deleteFrom(TENANTS).execute()
-        }
-
         private fun provisionTenant(): TenantEntity {
-            val name = "t-" + UUID.randomUUID().toString().replace("-", "")
+            val name = randomName("tenant")
             tenantProvisioner.provision(name, UUID.randomUUID().toString())
             return tenantsService.getByName(TenantName(name), adminPermissions())!!
         }

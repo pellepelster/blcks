@@ -3,7 +3,6 @@ package de.solidblocks.cloud.backend.tenant
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.cloud.backend.error.ErrorMessage
 import de.solidblocks.cloud.backend.jobs.JobManager
-import de.solidblocks.cloud.backend.jobs.TenantHealthCheckJob
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.utils.isOpenApiProfile
 import de.solidblocks.cloud.backend.validation.nameErrors

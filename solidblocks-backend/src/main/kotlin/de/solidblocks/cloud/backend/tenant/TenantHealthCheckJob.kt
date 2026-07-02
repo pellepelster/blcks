@@ -1,5 +1,6 @@
-package de.solidblocks.cloud.backend.jobs
+package de.solidblocks.cloud.backend.tenant
 
+import de.solidblocks.cloud.backend.jobs.BaseHealthCheckJob
 import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.entities.logText
 import de.solidblocks.cloud.model.status.EntityHealthStatus
@@ -8,24 +9,21 @@ import de.solidblocks.cloud.model.tenants.TenantsRepository
 import org.quartz.JobDataMap
 import org.springframework.context.ApplicationContext
 import org.springframework.stereotype.Component
-import java.util.*
+import java.util.UUID
 
 @Component
 class TenantHealthCheckJob(
     applicationContext: ApplicationContext,
     repository: TenantsRepository,
 ) : BaseHealthCheckJob<TenantEntity, TenantId>(
-    applicationContext,
-    repository,
-    TenantHealthCheckJob::class
-) {
-
+        applicationContext,
+        repository,
+        TenantHealthCheckJob::class,
+    ) {
     override fun healthCheck(
         entity: TenantEntity,
-        jobData: JobDataMap
-    ): EntityHealthStatus {
-        return EntityHealthStatus.healthy
-    }
+        jobData: JobDataMap,
+    ): EntityHealthStatus = EntityHealthStatus.healthy
 
     override fun parentEntity(entity: TenantEntity) = null
 
@@ -45,5 +43,4 @@ class TenantHealthCheckJob(
     }
 
     override fun entityId(uuid: UUID) = TenantId(uuid)
-
 }

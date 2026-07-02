@@ -14,24 +14,14 @@ import de.solidblocks.cloud.model.servers.ServersRepository
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
 import org.springframework.stereotype.Service
 
-/**
- * A server instance paired with the [ServerTypeEntity] it was provisioned from and the
- * [EnvironmentEntity] it lives in (when set), so callers get the offering's
- * provider/cpu/memory/disk and its environment without a second lookup.
- */
 data class ServerView(
     val server: ServerEntity,
     val serverType: ServerTypeEntity,
     val environment: EnvironmentEntity?,
 )
 
-/**
- * Owns the `Server` entity; the only code that talks to [ServersRepository]. A server
- * is provisioned from a server type and lives in a tenant's default environment, so it
- * depends on [ServerTypeService] and [EnvironmentService] rather than their repositories.
- */
 @Service
-class ServerService(
+class ServersService(
     private val serversRepository: ServersRepository,
     private val serverTypeService: ServerTypeService,
     private val environmentService: EnvironmentService,
@@ -49,9 +39,9 @@ class ServerService(
 
     private fun ServerEntity.toView(permissions: ResourcePermissions): ServerView {
         val serverType =
-            serverTypeService.get(serverType, permissions)
+            serverTypeService.get(serverType.id, permissions)
                 ?: throw IllegalStateException("server ${id.uuid} references unknown server type")
-        val environment = environment?.let { environmentService.get(it, permissions) }
+        val environment = environment?.let { environmentService.get(it.id, permissions) }
         return ServerView(this, serverType, environment)
     }
 

@@ -1,0 +1,14 @@
+package de.solidblocks.cloud.backend
+
+import de.solidblocks.cloud.model.ModelConfiguration
+import de.solidblocks.provider.libvirt.LibvirtConfiguration
+import org.springframework.boot.context.properties.ConfigurationPropertiesScan
+import org.springframework.boot.context.properties.EnableConfigurationProperties
+import org.springframework.context.annotation.Configuration
+import org.springframework.context.annotation.Import
+
+@Configuration
+@Import(ModelConfiguration::class, LibvirtConfiguration::class)
+@EnableConfigurationProperties
+@ConfigurationPropertiesScan(basePackageClasses = [SolidblocksApplicationConfiguration::class])
+class SolidblocksApplicationConfiguration

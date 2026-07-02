@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.ansible.extension
 
 import de.solidblocks.cloud.ansible.generateTestId
+import de.solidblocks.provider.libvirt.LibVirtWrapper
 import io.github.oshai.kotlinlogging.KotlinLogging
 
 class LibVirtVmTestbed {

@@ -10,7 +10,6 @@
   <a pageAction routerLink="add" class="btn btn-primary">+ Add server</a>
   <thead>
     <tr>
-      <th scope="col" class="label-mono">Resource id</th>
       <th scope="col" class="label-mono">Name</th>
       <th scope="col" class="label-mono">Status</th>
       <th scope="col" class="label-mono">Provider type</th>
@@ -23,8 +22,7 @@
   <tbody>
     @for (server of servers(); track server.id) {
       <tr>
-        <td class="font-mono fw-semibold">{{ server.resourceId }}</td>
-        <td class="font-mono">{{ server.name }}</td>
+        <td class="font-mono fw-semibold">{{ server.name }}</td>
         <td class="font-mono text-secondary">{{ server.status }}</td>
         <td class="font-mono text-secondary">{{ server.providerType }}</td>
         <td class="font-mono text-secondary">{{ server.serverType }}</td>

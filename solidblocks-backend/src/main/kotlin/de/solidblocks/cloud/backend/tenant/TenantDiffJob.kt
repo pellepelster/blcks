@@ -9,7 +9,7 @@ import de.solidblocks.cloud.model.tenants.TenantsRepository
 import org.quartz.JobDataMap
 import org.springframework.context.ApplicationContext
 import org.springframework.stereotype.Component
-import java.util.*
+import java.util.UUID
 
 @Component
 class TenantDiffJob(
@@ -17,27 +17,32 @@ class TenantDiffJob(
     repository: TenantsRepository,
     val service: TenantsService,
 ) : BaseResourceGroupDiffJob<TenantEntity, TenantId>(
-    applicationContext,
-    repository,
-    TenantDiffJob::class,
-) {
+        applicationContext,
+        repository,
+        TenantDiffJob::class,
+    ) {
     override fun createResourceGroup(entity: TenantEntity) = ResourceGroup()
 
     override fun parentEntity(entity: TenantEntity) = null
+
     override fun afterFirstDiff(entity: TenantEntity) {
     }
 
     override fun entityId(uuid: UUID) = TenantId(uuid)
 
     override fun onStatusChange(
-        entity: TenantEntity, oldStatus: EntityStatus, newStatus: EntityStatus,
-        jobData: JobDataMap
+        entity: TenantEntity,
+        oldStatus: EntityStatus,
+        newStatus: EntityStatus,
+        jobData: JobDataMap,
     ) {
-        //jobManager.scheduleOneShot(entity, TenantApplyJob::class.java)
+        // jobManager.scheduleOneShot(entity, TenantApplyJob::class.java)
     }
 
-    override fun onDiff(entity: TenantEntity, currentStatus: EntityStatus) {
-        //jobManager.scheduleOneShot(entity, TenantApplyJob::class.java)
+    override fun onDiff(
+        entity: TenantEntity,
+        currentStatus: EntityStatus,
+    ) {
+        // jobManager.scheduleOneShot(entity, TenantApplyJob::class.java)
     }
-
 }

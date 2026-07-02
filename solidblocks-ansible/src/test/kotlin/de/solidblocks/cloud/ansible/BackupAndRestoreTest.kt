@@ -7,7 +7,6 @@ import com.github.tomakehurst.wiremock.client.WireMock.urlMatching
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration.options
 import de.solidblocks.cloud.ansible.extension.LibVirtVmExtension
 import de.solidblocks.cloud.ansible.extension.LibVirtVmTestbed
-import de.solidblocks.cloud.ansible.extension.LibVirtWrapper
 import de.solidblocks.cloud.ansible.kotest.containDog
 import de.solidblocks.cloud.ansible.kotest.createDogsTable
 import de.solidblocks.cloud.ansible.kotest.insertDog
@@ -16,6 +15,7 @@ import de.solidblocks.cloud.ansible.roles.PgbackrestS3Config
 import de.solidblocks.cloud.ansible.roles.PostgresStandaloneRole
 import de.solidblocks.infra.test.SolidblocksTest
 import de.solidblocks.infra.test.SolidblocksTestContext
+import de.solidblocks.provider.libvirt.LibVirtWrapper
 import de.solidblocks.ssh.SSHKeyUtils
 import io.kotest.matchers.should
 import io.kotest.matchers.shouldBe

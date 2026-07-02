@@ -7,6 +7,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
 
     testImplementation(project(":solidblocks-utils"))
+    testImplementation(project(":solidblocks-provider-libvirt"))
     testImplementation(platform("org.junit:junit-bom:5.11.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testImplementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.18.2")

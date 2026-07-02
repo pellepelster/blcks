@@ -4,12 +4,22 @@ import de.solidblocks.cloud.model.BaseRepository
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
+import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.SERVERS
+import de.solidblocks.cloud.model.db.tables.references.SERVER_TYPES
+import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.entities.EnvironmentId
+import de.solidblocks.cloud.model.entities.EnvironmentName
+import de.solidblocks.cloud.model.entities.EnvironmentResourceId
+import de.solidblocks.cloud.model.entities.NamedEntityReference
+import de.solidblocks.cloud.model.entities.NamedResourceEntityReference
 import de.solidblocks.cloud.model.entities.ServerId
 import de.solidblocks.cloud.model.entities.ServerResourceId
 import de.solidblocks.cloud.model.entities.ServerTypeId
+import de.solidblocks.cloud.model.entities.ServerTypeName
 import de.solidblocks.cloud.model.entities.TenantId
+import de.solidblocks.cloud.model.entities.TenantName
+import de.solidblocks.cloud.model.entities.TenantResourceId
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import org.jooq.Condition
 import org.jooq.DSLContext
@@ -67,7 +77,14 @@ class ServersRepository(
         limit: Int?,
         showDeleted: Boolean,
     ) = dsl
-        .selectFrom(SERVERS)
+        .select()
+        .from(SERVERS)
+        .leftJoin(SERVER_TYPES)
+        .on(SERVERS.SERVER_TYPE.eq(SERVER_TYPES.ID))
+        .leftJoin(TENANTS)
+        .on(SERVERS.TENANT.eq(TENANTS.ID))
+        .leftJoin(ENVIRONMENTS)
+        .on(SERVERS.ENVIRONMENT.eq(ENVIRONMENTS.ID))
         .where(
             notDeleted(SERVERS.DELETED, showDeleted).and(filter),
         ).orderBy(SERVERS.CREATED.asc())
@@ -78,9 +95,27 @@ class ServersRepository(
                 id = ServerId(it.get(SERVERS.ID)!!),
                 resourceId = ServerResourceId(it.get(SERVERS.RESOURCE_ID)!!),
                 name = it.get(SERVERS.NAME)!!,
-                serverType = ServerTypeId(it.get(SERVERS.SERVER_TYPE)!!),
-                tenant = it.get(SERVERS.TENANT)?.let { uuid -> TenantId(uuid) },
-                environment = it.get(SERVERS.ENVIRONMENT)?.let { uuid -> EnvironmentId(uuid) },
+                serverType =
+                    NamedEntityReference(
+                        ServerTypeId(it.get(SERVERS.SERVER_TYPE)!!),
+                        ServerTypeName(it.get(SERVER_TYPES.NAME)!!),
+                    ),
+                tenant =
+                    it.get(SERVERS.TENANT)?.let { _ ->
+                        NamedResourceEntityReference(
+                            TenantId(it.get(TENANTS.ID)!!),
+                            TenantResourceId(it.get(TENANTS.RESOURCE_ID)!!),
+                            TenantName(it.get(TENANTS.NAME)!!),
+                        )
+                    },
+                environment =
+                    it.get(SERVERS.ENVIRONMENT)?.let { _ ->
+                        NamedResourceEntityReference(
+                            EnvironmentId(it.get(ENVIRONMENTS.ID)!!),
+                            EnvironmentResourceId(it.get(ENVIRONMENTS.RESOURCE_ID)!!),
+                            EnvironmentName(it.get(ENVIRONMENTS.NAME)!!),
+                        )
+                    },
                 serverStatus = ServerStatus.fromLiteral(it.get(SERVERS.STATUS)!!),
             )
         }

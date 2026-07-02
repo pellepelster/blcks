@@ -2,23 +2,25 @@ package de.solidblocks.cloud.model
 
 import de.solidblocks.cloud.model.configuration.ConfigurationRepository
 import de.solidblocks.cloud.model.entities.EntityId
+import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import io.kotest.assertions.assertSoftly
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
-import org.jooq.DSLContext
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.context.ApplicationContext
+import org.springframework.boot.test.context.SpringBootTest
 import java.util.UUID
 
+@SpringBootTest(classes = [ModelTestConfiguration::class])
+@ExtendWith(ModelTestbedExtension::class)
 class ConfigurationRepositoryTest
     @Autowired
     constructor(
-        applicationContext: ApplicationContext,
         private val repository: ConfigurationRepository,
-    ) : ModelRepositoryTest(applicationContext) {
+    ) {
         @Test
         fun `a value set by name with no value is stored as null`() {
             val name = randomName()
