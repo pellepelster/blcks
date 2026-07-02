@@ -62,7 +62,6 @@ class UserRepository(
         permissions: ResourcePermissions,
         filter: Condition?,
         limit: Int?,
-        showDeleted: Boolean,
     ): List<User> =
         dsl
             .select(USERS.ID, USERS.NAME, USERS.KEYCLOAK_SUB, USERS.TENANT)
@@ -87,8 +86,7 @@ class UserRepository(
     override fun get(
         name: UserName,
         permissions: ResourcePermissions,
-        showDeleted: Boolean,
-    ) = list(permissions, USERS.NAME.eq(name.name), showDeleted = showDeleted).singleByName(name)
+    ) = list(permissions, USERS.NAME.eq(name.name)).singleByName(name)
 
     private fun Record.toUser() =
         User(

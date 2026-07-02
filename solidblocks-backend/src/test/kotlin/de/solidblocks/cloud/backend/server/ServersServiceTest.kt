@@ -17,7 +17,6 @@ import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
-import de.solidblocks.cloud.model.servers.ServerStatus
 import de.solidblocks.cloud.model.servertypes.DiskType
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import io.kotest.assertions.throwables.shouldThrow
@@ -78,7 +77,6 @@ class ServersServiceTest
                         permissions(fixture.tenant),
                     )!!
                     .id
-            view.server.serverStatus shouldBe ServerStatus.UNKNOWN
         }
 
         @Test

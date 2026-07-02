@@ -21,5 +21,4 @@ data class ServerEntity(
     val serverType: NamedEntityReference<ServerTypeId, ServerTypeName>,
     val tenant: NamedResourceEntityReference<TenantId, TenantResourceId, TenantName>?,
     val environment: NamedResourceEntityReference<EnvironmentId, EnvironmentResourceId, EnvironmentName>?,
-    val serverStatus: ServerStatus,
 ) : ResourceEntity<ServerId, ServerResourceId>

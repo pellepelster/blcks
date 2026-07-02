@@ -31,6 +31,7 @@ describe('DeploymentWizard', () => {
 
   const server: ServerResponse = {
     id: 'srv1',
+    name: 'web-1',
     resourceId: 'abc123',
     serverType: 'cx21',
     providerName: 'libvirt',
@@ -39,7 +40,6 @@ describe('DeploymentWizard', () => {
     memory: 2048,
     diskSize: 16,
     diskType: 'ssd',
-    status: 'unknown',
     environment: 'default',
   };
 

@@ -9,6 +9,5 @@ interface NamedRepository<T : Entity<ID>, ID : EntityId, NAME : EntityName> : Re
     fun get(
         name: NAME,
         permissions: ResourcePermissions,
-        showDeleted: Boolean = false,
     ): T?
 }

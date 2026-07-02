@@ -23,6 +23,7 @@ import de.solidblocks.cloud.model.entities.TenantResourceId
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import org.jooq.Condition
 import org.jooq.DSLContext
+import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 
@@ -55,7 +56,6 @@ class ServersRepository(
                 SERVERS.SERVER_TYPE,
                 SERVERS.TENANT,
                 SERVERS.ENVIRONMENT,
-                SERVERS.STATUS,
                 SERVERS.CREATED,
             ).values(
                 id.uuid,
@@ -64,7 +64,6 @@ class ServersRepository(
                 serverType.uuid,
                 tenant?.uuid,
                 environment?.uuid,
-                ServerStatus.UNKNOWN.literal,
                 modelNow(),
             ).execute()
 
@@ -75,7 +74,6 @@ class ServersRepository(
         permissions: ResourcePermissions,
         filter: Condition?,
         limit: Int?,
-        showDeleted: Boolean,
     ) = dsl
         .select()
         .from(SERVERS)
@@ -86,7 +84,7 @@ class ServersRepository(
         .leftJoin(ENVIRONMENTS)
         .on(SERVERS.ENVIRONMENT.eq(ENVIRONMENTS.ID))
         .where(
-            notDeleted(SERVERS.DELETED, showDeleted).and(filter),
+            DSL.noCondition().and(filter),
         ).orderBy(SERVERS.CREATED.asc())
         .apply { limit?.let { this.limit(it) } }
         .fetch()
@@ -116,7 +114,6 @@ class ServersRepository(
                             EnvironmentName(it.get(ENVIRONMENTS.NAME)!!),
                         )
                     },
-                serverStatus = ServerStatus.fromLiteral(it.get(SERVERS.STATUS)!!),
             )
         }
 

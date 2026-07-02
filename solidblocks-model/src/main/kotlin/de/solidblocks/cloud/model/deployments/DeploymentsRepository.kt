@@ -56,6 +56,19 @@ class DeploymentsRepository(
     ): DeploymentEntity {
         val id = DeploymentId(newId())
 
+        // Supersede the currently active deployment before inserting the new one, so
+        // idx_deployments_service_environment_active never sees two active rows; the
+        // deferred superseded_by FK is only checked at commit, when the new row exists.
+        dsl
+            .update(DEPLOYMENTS)
+            .set(DEPLOYMENTS.SUPERSEDED_BY, id.uuid)
+            .where(
+                DEPLOYMENTS.SERVICE
+                    .eq(service.uuid)
+                    .and(DEPLOYMENTS.ENVIRONMENT.eq(environment.uuid))
+                    .and(DEPLOYMENTS.SUPERSEDED_BY.isNull),
+            ).execute()
+
         dsl
             .insertInto(DEPLOYMENTS)
             .columns(
@@ -78,17 +91,6 @@ class DeploymentsRepository(
                 null,
             ).execute()
 
-        dsl
-            .update(DEPLOYMENTS)
-            .set(DEPLOYMENTS.SUPERSEDED_BY, id.uuid)
-            .where(
-                DEPLOYMENTS.ID
-                    .notEqual(id.uuid)
-                    .and(DEPLOYMENTS.SERVICE.eq(service.uuid))
-                    .and(DEPLOYMENTS.ENVIRONMENT.eq(environment.uuid))
-                    .and(DEPLOYMENTS.SUPERSEDED_BY.isNull),
-            ).execute()
-
         return get(id, permissions)!!
     }
 
@@ -96,7 +98,6 @@ class DeploymentsRepository(
         permissions: ResourcePermissions,
         filter: Condition?,
         limit: Int?,
-        showDeleted: Boolean,
     ): List<DeploymentEntity> {
         val superseded = DEPLOYMENTS.`as`("superseded")
 
@@ -120,7 +121,8 @@ class DeploymentsRepository(
                     .leftJoin(statusRepository.latestStatus)
                     .on(DEPLOYMENTS.ID.eq(statusRepository.latestStatusEntity())),
             ).where(
-                notDeleted(DEPLOYMENTS.DELETED, showDeleted)
+                DSL
+                    .noCondition()
                     .and(filter)
                     .and(
                         createPermissionConditions(
@@ -222,8 +224,8 @@ class DeploymentsRepository(
         permissions: ResourcePermissions,
     ) = list(
         permissions,
-        DEPLOYMENTS.DELETED.isNull
-            .and(DEPLOYMENTS.SUPERSEDED_BY.isNull)
+        DEPLOYMENTS.SUPERSEDED_BY
+            .isNull
             .and(
                 if (service == null) DSL.noCondition() else DEPLOYMENTS.SERVICE.eq(service.uuid),
             ).and(
@@ -254,14 +256,13 @@ class DeploymentsRepository(
         permissions,
         DEPLOYMENTS.SUPERSEDED_BY
             .isNull()
-            .and(DEPLOYMENTS.DELETED.isNull)
             .and(TENANTS.ID.eq(tenant.uuid)),
     )
 
     fun activeDeployments() =
         list(
             adminPermissions(),
-            DEPLOYMENTS.SUPERSEDED_BY.isNull().and(DEPLOYMENTS.DELETED.isNull),
+            DEPLOYMENTS.SUPERSEDED_BY.isNull(),
         )
 
     fun hasActiveDeployment(
@@ -277,7 +278,6 @@ class DeploymentsRepository(
         permissions,
         DEPLOYMENTS.SUPERSEDED_BY
             .isNull()
-            .and(DEPLOYMENTS.DELETED.isNull)
             .and(DEPLOYMENTS.ID.eq(deployment.uuid)),
     ).isNotEmpty()
 

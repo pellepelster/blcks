@@ -58,11 +58,6 @@ databaseChangeLog:
                   type: timestamp
                   constraints:
                     nullable: true
-              - column:
-                  name: deleted
-                  type: timestamp
-                  constraints:
-                    nullable: true
         - createIndex:
             columns:
               - column:
@@ -205,11 +200,6 @@ databaseChangeLog:
                   type: timestamp
                   constraints:
                     nullable: true
-              - column:
-                  name: deleted
-                  type: timestamp
-                  constraints:
-                    nullable: true
         - createIndex:
             columns:
               - column:
@@ -283,16 +273,6 @@ databaseChangeLog:
                   type: timestamp
                   constraints:
                     nullable: true
-              - column:
-                  name: deleted
-                  type: timestamp
-                  constraints:
-                    nullable: true
-              - column:
-                  name: cleaned
-                  type: timestamp
-                  constraints:
-                    nullable: true
         - createIndex:
             columns:
               - column:
@@ -334,11 +314,20 @@ databaseChangeLog:
                   type: timestamp
                   constraints:
                     nullable: false
+        # Composite index matching the latest-row-per-entity window sort
+        # (PARTITION BY entity ORDER BY timestamp DESC, id DESC) so it can be
+        # answered by an ordered index scan instead of sorting the whole table.
         - createIndex:
             columns:
               - column:
                   name: entity
-            indexName: idx_entity_health_entity
+              - column:
+                  name: timestamp
+                  descending: true
+              - column:
+                  name: id
+                  descending: true
+            indexName: idx_entity_health_entity_timestamp_id
             tableName: entity_health
 
         - createTable:
@@ -424,11 +413,6 @@ databaseChangeLog:
                   type: timestamp
                   constraints:
                     nullable: true
-              - column:
-                  name: deleted
-                  type: timestamp
-                  constraints:
-                    nullable: true
         - createIndex:
             columns:
               - column:
@@ -488,11 +472,6 @@ databaseChangeLog:
                   type: timestamp
                   constraints:
                     nullable: true
-              - column:
-                  name: deleted
-                  type: timestamp
-                  constraints:
-                    nullable: true
         - createIndex:
             columns:
               - column:
@@ -544,22 +523,12 @@ databaseChangeLog:
                     foreignKeyName: fk_servers_environment
                     references: environments(id)
               - column:
-                  name: status
-                  type: varchar(256)
-                  constraints:
-                    nullable: false
-              - column:
                   name: created
                   type: timestamp
                   constraints:
                     nullable: false
               - column:
                   name: updated
-                  type: timestamp
-                  constraints:
-                    nullable: true
-              - column:
-                  name: deleted
                   type: timestamp
                   constraints:
                     nullable: true
@@ -634,8 +603,6 @@ databaseChangeLog:
                   type: uuid
                   constraints:
                     nullable: true
-                    foreignKeyName: fk_deployments_superseded_by
-                    references: deployments(id)
               - column:
                   name: created
                   type: timestamp
@@ -643,16 +610,6 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: updated
-                  type: timestamp
-                  constraints:
-                    nullable: true
-              - column:
-                  name: deleted
-                  type: timestamp
-                  constraints:
-                    nullable: true
-              - column:
-                  name: cleaned
                   type: timestamp
                   constraints:
                     nullable: true
@@ -681,6 +638,29 @@ databaseChangeLog:
                   name: superseded_by
             indexName: idx_deployments_superseded_by
             tableName: deployments
+        - createIndex:
+            columns:
+              - column:
+                  name: server
+            indexName: idx_deployments_server
+            tableName: deployments
+        # Deferred so a new deployment can supersede the active one (pointing at the new id)
+        # before the new row is inserted; the reference is checked at commit.
+        - addForeignKeyConstraint:
+            constraintName: fk_deployments_superseded_by
+            baseTableName: deployments
+            baseColumnNames: superseded_by
+            referencedTableName: deployments
+            referencedColumnNames: id
+            deferrable: true
+            initiallyDeferred: true
+        # Partial unique index: at most one active (not superseded) deployment per
+        # service and environment.
+        - sql:
+            sql: >-
+              CREATE UNIQUE INDEX idx_deployments_service_environment_active
+              ON deployments (service, environment)
+              WHERE superseded_by IS NULL
 
         - createTable:
             tableName: entity_status
@@ -706,11 +686,20 @@ databaseChangeLog:
                   type: timestamp
                   constraints:
                     nullable: false
+        # Composite index matching the latest-row-per-entity window sort
+        # (PARTITION BY entity ORDER BY timestamp DESC, id DESC) so it can be
+        # answered by an ordered index scan instead of sorting the whole table.
         - createIndex:
             columns:
               - column:
                   name: entity
-            indexName: idx_entity_status_entity
+              - column:
+                  name: timestamp
+                  descending: true
+              - column:
+                  name: id
+                  descending: true
+            indexName: idx_entity_status_entity_timestamp_id
             tableName: entity_status
 
         - createTable:
@@ -795,11 +784,16 @@ databaseChangeLog:
               CREATE UNIQUE INDEX idx_services_resource_group_name
               ON services (resource_group, name)
               WHERE deleted IS NULL
+        # Full (non-partial) index on the FK column: the partial index above only
+        # covers non-deleted rows, so it cannot back FK enforcement or queries
+        # touching deleted services.
+        - createIndex:
+            columns:
+              - column:
+                  name: resource_group
+            indexName: idx_services_resource_group
+            tableName: services
 
-  - changeSet:
-      id: 2-create-activity-log
-      author: blcks
-      changes:
         - createTable:
             tableName: activity_log
             columns:
@@ -914,4 +908,10 @@ databaseChangeLog:
               - column:
                   name: server
             indexName: idx_activity_log_server
+            tableName: activity_log
+        - createIndex:
+            columns:
+              - column:
+                  name: actor
+            indexName: idx_activity_log_actor
             tableName: activity_log

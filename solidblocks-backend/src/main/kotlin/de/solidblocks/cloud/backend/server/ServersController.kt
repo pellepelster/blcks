@@ -62,7 +62,6 @@ class ServersController(
             memory = serverType.memory,
             diskSize = serverType.diskSize,
             diskType = serverType.diskType.literal,
-            status = server.serverStatus.literal,
             environment = environment?.name?.name,
         )
 

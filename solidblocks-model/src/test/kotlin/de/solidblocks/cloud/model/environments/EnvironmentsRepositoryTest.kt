@@ -17,7 +17,6 @@ import de.solidblocks.cloud.model.status.EntityStatusRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
-import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import org.junit.jupiter.api.Test
@@ -116,30 +115,6 @@ class EnvironmentsRepositoryTest
             repository.get(first.id, adminPermissions())?.publicDefault shouldBe false
             repository.get(second.id, adminPermissions())?.publicDefault shouldBe true
             repository.hasPublic(adminPermissions()) shouldBe true
-        }
-
-        @Test
-        fun `markDeleted hides the environment from the default listing`(modelTestbed: ModelTestbed) {
-            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
-            val environment = createEnvironment(tenant.id, publicDefault = false)
-
-            repository.markDeleted(environment.id, adminPermissions()) shouldBe true
-
-            repository.get(environment.id, adminPermissions()).shouldBeNull()
-            repository.getDeleted(environment.id, adminPermissions()).shouldNotBeNull()
-            repository.list(tenant.id, adminPermissions()) shouldHaveSize 0
-        }
-
-        @Test
-        fun `deleted but not cleaned environments are listed until marked cleaned`(modelTestbed: ModelTestbed) {
-            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
-            val environment = createEnvironment(tenant.id, publicDefault = false)
-
-            repository.markDeleted(environment.id, adminPermissions())
-            repository.listDeletedNotCleaned(adminPermissions()).map { it.id } shouldBe listOf(environment.id)
-
-            repository.markCleaned(environment.id, adminPermissions()) shouldBe true
-            repository.listDeletedNotCleaned(adminPermissions()) shouldHaveSize 0
         }
 
         @Test

@@ -13,6 +13,5 @@ abstract class BaseNamedRepository<T : Entity<ID>, ID : EntityId, NAME : EntityN
     fun exists(
         name: NAME,
         permissions: ResourcePermissions,
-        showDeleted: Boolean = false,
-    ) = get(name, permissions, showDeleted) != null
+    ) = get(name, permissions) != null
 }

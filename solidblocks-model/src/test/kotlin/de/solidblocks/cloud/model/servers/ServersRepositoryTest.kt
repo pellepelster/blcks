@@ -32,11 +32,9 @@ class ServersRepositoryTest
             created.serverType.id shouldBe serverType.id
             created.tenant.shouldBeNull()
             created.environment.shouldBeNull()
-            created.serverStatus shouldBe ServerStatus.UNKNOWN
 
             val fetched = repository.get(created.id, adminPermissions()).shouldNotBeNull()
             fetched.serverType.id shouldBe serverType.id
-            fetched.serverStatus shouldBe ServerStatus.UNKNOWN
 
             // round-trips by its public resource id too
             repository.get(created.resourceId, adminPermissions())?.id shouldBe created.id

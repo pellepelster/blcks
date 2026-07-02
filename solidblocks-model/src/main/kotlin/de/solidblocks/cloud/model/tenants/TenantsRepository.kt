@@ -23,6 +23,7 @@ import de.solidblocks.cloud.model.status.EntityHealthRepository
 import de.solidblocks.cloud.model.status.EntityStatusRepository
 import org.jooq.Condition
 import org.jooq.DSLContext
+import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
@@ -59,7 +60,6 @@ class TenantsRepository(
         permissions: ResourcePermissions,
         filter: Condition?,
         limit: Int?,
-        showDeleted: Boolean,
     ) = dsl
         .selectFrom(
             TENANTS
@@ -68,7 +68,8 @@ class TenantsRepository(
                 .leftJoin(entityStatusRepository.latestStatus)
                 .on(TENANTS.ID.eq(entityStatusRepository.latestStatusEntity())),
         ).where(
-            notDeleted(TENANTS.DELETED, showDeleted)
+            DSL
+                .noCondition()
                 .and(filter)
                 .and(createPermissionConditions(permissions.permissions, tenants = TENANTS)),
         ).orderBy(TENANTS.NAME.asc())
@@ -116,10 +117,9 @@ class TenantsRepository(
     override fun get(
         name: TenantName,
         permissions: ResourcePermissions,
-        showDeleted: Boolean,
         // Tenant names are globally unique (idx_tenants_name), so singleOrNull never sees ambiguity
         // and the parent-scoped singleByName used by the other named repositories does not apply.
-    ) = list(permissions, TENANTS.NAME.eq(name.name), showDeleted = showDeleted).singleOrNull()
+    ) = list(permissions, TENANTS.NAME.eq(name.name)).singleOrNull()
 
     override fun get(
         id: TenantId,

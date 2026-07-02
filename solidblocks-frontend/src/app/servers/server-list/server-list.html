@@ -11,7 +11,6 @@
   <thead>
     <tr>
       <th scope="col" class="label-mono">Name</th>
-      <th scope="col" class="label-mono">Status</th>
       <th scope="col" class="label-mono">Provider type</th>
       <th scope="col" class="label-mono">Server type</th>
       <th scope="col" class="label-mono text-end">CPU</th>
@@ -23,7 +22,6 @@
     @for (server of servers(); track server.id) {
       <tr>
         <td class="font-mono fw-semibold">{{ server.name }}</td>
-        <td class="font-mono text-secondary">{{ server.status }}</td>
         <td class="font-mono text-secondary">{{ server.providerType }}</td>
         <td class="font-mono text-secondary">{{ server.serverType }}</td>
         <td class="font-mono text-end">{{ server.cpus }}</td>

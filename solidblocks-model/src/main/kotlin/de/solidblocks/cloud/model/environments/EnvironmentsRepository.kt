@@ -21,6 +21,7 @@ import de.solidblocks.cloud.model.utils.decrypt
 import de.solidblocks.cloud.model.utils.encrypt
 import org.jooq.Condition
 import org.jooq.DSLContext
+import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 import java.time.ZoneOffset
@@ -38,7 +39,6 @@ class EnvironmentsRepository(
         permissions: ResourcePermissions,
         filter: Condition?,
         limit: Int?,
-        showDeleted: Boolean,
     ) = dsl
         .selectFrom(
             ENVIRONMENTS
@@ -49,7 +49,8 @@ class EnvironmentsRepository(
                 .leftJoin(entityStatusRepository.latestStatus)
                 .on(ENVIRONMENTS.ID.eq(entityStatusRepository.latestStatusEntity())),
         ).where(
-            notDeleted(ENVIRONMENTS.DELETED, showDeleted)
+            DSL
+                .noCondition()
                 .and(filter)
                 .and(
                     createPermissionConditions(
@@ -85,7 +86,6 @@ class EnvironmentsRepository(
                         permissions,
                     ),
                 created = it.get(ENVIRONMENTS.CREATED)!!.toInstant(ZoneOffset.UTC),
-                deleted = it.get(ENVIRONMENTS.DELETED)?.toInstant(ZoneOffset.UTC),
             )
         }
 
@@ -144,16 +144,10 @@ class EnvironmentsRepository(
         permissions: ResourcePermissions,
     ): EnvironmentEntity? = list(permissions, ENVIRONMENTS.ID.eq(id.uuid)).singleOrNull()
 
-    fun getDeleted(
-        id: EnvironmentId,
-        permissions: ResourcePermissions,
-    ): EnvironmentEntity? = list(permissions, ENVIRONMENTS.ID.eq(id.uuid), showDeleted = true).singleOrNull()
-
     override fun get(
         name: EnvironmentName,
         permissions: ResourcePermissions,
-        showDeleted: Boolean,
-    ): EnvironmentEntity? = list(permissions, ENVIRONMENTS.NAME.eq(name.name), showDeleted = showDeleted).singleByName(name)
+    ): EnvironmentEntity? = list(permissions, ENVIRONMENTS.NAME.eq(name.name)).singleByName(name)
 
     fun list(
         tenant: TenantId,
@@ -170,33 +164,6 @@ class EnvironmentsRepository(
         resourceId: EnvironmentResourceId,
         permissions: ResourcePermissions,
     ) = list(permissions, ENVIRONMENTS.RESOURCE_ID.eq(resourceId.id)).singleOrNull()
-
-    fun markDeleted(
-        id: EnvironmentId,
-        permissions: ResourcePermissions,
-    ) = get(id, permissions)?.let {
-        dsl
-            .update(ENVIRONMENTS)
-            .set(ENVIRONMENTS.DELETED, modelNow())
-            .where(ENVIRONMENTS.ID.eq(id.uuid))
-            .execute() == 1
-    } ?: false
-
-    fun listDeletedNotCleaned(permissions: ResourcePermissions) =
-        list(permissions, ENVIRONMENTS.DELETED.isNotNull().and(ENVIRONMENTS.CLEANED.isNull()), showDeleted = true)
-
-    fun markCleaned(
-        id: EnvironmentId,
-        permissions: ResourcePermissions,
-        // An environment is only cleaned after it has been deleted, so the lookup must include
-        // deleted rows; otherwise this could never succeed.
-    ) = getDeleted(id, permissions)?.let {
-        dsl
-            .update(ENVIRONMENTS)
-            .set(ENVIRONMENTS.CLEANED, modelNow())
-            .where(ENVIRONMENTS.ID.eq(id.uuid))
-            .execute() == 1
-    } ?: false
 
     fun hasPublic(permissions: ResourcePermissions) = list(permissions, ENVIRONMENTS.PUBLIC_DEFAULT.isTrue).isNotEmpty()
 }

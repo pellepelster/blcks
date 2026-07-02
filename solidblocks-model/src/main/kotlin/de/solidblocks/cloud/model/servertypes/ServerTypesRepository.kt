@@ -14,6 +14,7 @@ import de.solidblocks.cloud.model.providers.ProviderEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import org.jooq.Condition
 import org.jooq.DSLContext
+import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 
@@ -63,12 +64,11 @@ class ServerTypesRepository(
         permissions: ResourcePermissions,
         filter: Condition?,
         limit: Int?,
-        showDeleted: Boolean,
     ) = dsl
         .select()
         .from(SERVER_TYPES.join(PROVIDERS).on(SERVER_TYPES.PROVIDER.eq(PROVIDERS.ID)))
         .where(
-            notDeleted(SERVER_TYPES.DELETED, showDeleted).and(filter),
+            DSL.noCondition().and(filter),
         ).orderBy(SERVER_TYPES.NAME.asc())
         .apply { limit?.let { this.limit(it) } }
         .fetch()
@@ -94,8 +94,7 @@ class ServerTypesRepository(
     override fun get(
         name: ServerTypeName,
         permissions: ResourcePermissions,
-        showDeleted: Boolean,
-    ) = list(permissions, SERVER_TYPES.NAME.eq(name.name), showDeleted = showDeleted).singleByName(name)
+    ) = list(permissions, SERVER_TYPES.NAME.eq(name.name)).singleByName(name)
 
     override fun get(
         id: ServerTypeId,

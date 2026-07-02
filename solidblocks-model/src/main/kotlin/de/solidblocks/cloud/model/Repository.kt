@@ -10,7 +10,6 @@ interface Repository<T : Entity<ID>, ID : EntityId> {
         permissions: ResourcePermissions,
         filter: Condition? = null,
         limit: Int? = null,
-        showDeleted: Boolean = false,
     ): List<T>
 
     fun get(

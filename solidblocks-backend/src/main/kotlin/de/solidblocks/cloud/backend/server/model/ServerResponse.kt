@@ -11,6 +11,5 @@ data class ServerResponse(
     val memory: Long,
     val diskSize: Long,
     val diskType: String,
-    val status: String,
     val environment: String?,
 )

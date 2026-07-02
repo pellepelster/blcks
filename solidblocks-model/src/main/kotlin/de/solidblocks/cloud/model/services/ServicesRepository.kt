@@ -77,6 +77,12 @@ class ServicesRepository(
         permissions: ResourcePermissions,
         filter: Condition?,
         limit: Int?,
+    ) = list(permissions, filter, limit, showDeleted = false)
+
+    fun list(
+        permissions: ResourcePermissions,
+        filter: Condition?,
+        limit: Int?,
         showDeleted: Boolean,
     ) = dsl
         .selectFrom(
@@ -90,7 +96,7 @@ class ServicesRepository(
                 .leftJoin(entityStatusRepository.latestStatus)
                 .on(SERVICES.ID.eq(entityStatusRepository.latestStatusEntity())),
         ).where(
-            notDeleted(SERVICES.DELETED, showDeleted)
+            (if (showDeleted) DSL.noCondition() else SERVICES.DELETED.isNull)
                 .and(filter)
                 .and(
                     createPermissionConditions(
@@ -235,8 +241,13 @@ class ServicesRepository(
     override fun get(
         name: ServiceName,
         permissions: ResourcePermissions,
+    ) = get(name, permissions, showDeleted = false)
+
+    fun get(
+        name: ServiceName,
+        permissions: ResourcePermissions,
         showDeleted: Boolean,
-    ) = list(permissions, SERVICES.NAME.eq(name.name), showDeleted = showDeleted).singleByName(name)
+    ) = list(permissions, SERVICES.NAME.eq(name.name), null, showDeleted = showDeleted).singleByName(name)
 
     override fun get(
         id: ServiceId,

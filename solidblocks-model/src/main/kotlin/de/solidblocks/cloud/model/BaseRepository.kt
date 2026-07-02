@@ -10,9 +10,7 @@ import de.solidblocks.cloud.model.resources.ResourcePermission
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import org.jooq.Condition
 import org.jooq.DSLContext
-import org.jooq.Field
 import org.jooq.impl.DSL
-import java.time.LocalDateTime
 
 abstract class BaseRepository<T : Entity<ID>, ID : EntityId>(
     val dsl: DSLContext,
@@ -36,12 +34,6 @@ abstract class BaseRepository<T : Entity<ID>, ID : EntityId>(
                     "lookup by name '${name.name}' is ambiguous: $size matches; scope the lookup by its parent",
                 )
         }
-
-    /** Soft-delete filter: matches every row when [showDeleted], otherwise only rows where [deleted] is null. */
-    protected fun notDeleted(
-        deleted: Field<LocalDateTime?>,
-        showDeleted: Boolean,
-    ): Condition = if (showDeleted) DSL.noCondition() else deleted.isNull
 
     companion object {
         fun createPermissionConditions(

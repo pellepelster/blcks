@@ -24,7 +24,6 @@ data class EnvironmentEntity(
     val publicDefault: Boolean,
     val activeDeployments: List<DeploymentEntity>,
     val created: Instant,
-    val deleted: Instant?,
 ) : NamedResourceEntity<EnvironmentId, EnvironmentResourceId, EnvironmentName>
 
 class EnvironmentEntityReference(
