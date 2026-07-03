@@ -67,7 +67,6 @@ class EnvironmentsRepository(
                         TenantResourceId(it.get(TENANTS.RESOURCE_ID)!!),
                         TenantName(it.get(TENANTS.NAME)!!),
                     ),
-                sshPublicKey = it.get(ENVIRONMENTS.SSH_PUBLIC_KEY)!!,
                 publicDefault = it.get(ENVIRONMENTS.PUBLIC_DEFAULT)!!,
                 health = entityHealthRepository.toHealthOrDefault(it, it.get(ENVIRONMENTS.ID)!!),
                 status = entityStatusRepository.toStatusOrDefault(it, it.get(ENVIRONMENTS.ID)!!),
@@ -79,7 +78,6 @@ class EnvironmentsRepository(
     fun create(
         tenant: TenantId,
         name: String,
-        sshPublicKey: String,
         publicDefault: Boolean,
         permissions: ResourcePermissions,
     ): EnvironmentEntity {
@@ -101,7 +99,6 @@ class EnvironmentsRepository(
                 ENVIRONMENTS.ID,
                 ENVIRONMENTS.RESOURCE_ID,
                 ENVIRONMENTS.NAME,
-                ENVIRONMENTS.SSH_PUBLIC_KEY,
                 ENVIRONMENTS.CREATED,
                 ENVIRONMENTS.PUBLIC_DEFAULT,
                 ENVIRONMENTS.TENANT,
@@ -109,7 +106,6 @@ class EnvironmentsRepository(
                 id.uuid,
                 newResourceId(),
                 name,
-                sshPublicKey,
                 modelNow(),
                 publicDefault,
                 tenant.uuid,

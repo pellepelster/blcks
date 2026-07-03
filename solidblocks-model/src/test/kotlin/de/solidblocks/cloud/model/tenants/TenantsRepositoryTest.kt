@@ -122,7 +122,6 @@ class TenantsRepositoryTest
                 modelTestbed.environmentsRepository.create(
                     tenant = tenant.id,
                     name = randomName("environment"),
-                    sshPublicKey = "public",
                     publicDefault = false,
                     permissions = adminPermissions(),
                 )
@@ -147,7 +146,6 @@ class TenantsRepositoryTest
                 modelTestbed.environmentsRepository.create(
                     tenant = tenantB.id,
                     name = randomName("environment"),
-                    sshPublicKey = "public",
                     publicDefault = false,
                     permissions = adminPermissions(),
                 )

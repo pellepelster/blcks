@@ -16,7 +16,6 @@ data class EnvironmentEntity(
     override val resourceId: EnvironmentResourceId,
     val health: HealthEntity,
     val status: StatusEntity,
-    val sshPublicKey: String,
     val tenant: TenantEntityReference,
     val publicDefault: Boolean,
     val created: Instant,

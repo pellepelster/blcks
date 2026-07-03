@@ -12,7 +12,9 @@ import de.solidblocks.cloud.model.secrets.SecretType
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldMatch
+import io.kotest.matchers.string.shouldStartWith
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
@@ -45,17 +47,20 @@ class EnvironmentServiceTest
                 environmentService.create(
                     tenant = tenant.id,
                     name = randomName("environment"),
-                    sshPrivateKey = "the-private-key",
-                    sshPublicKey = "the-public-key",
                     publicDefault = false,
                     permissions = adminPermissions(),
                 )
 
-            val stored = modelTestbed.secretsRepository.get(SecretType.EnvironmentSshPrivateKey, created.id)!!
-            stored.secret.keyVersion shouldBe 2
-            stored.secret.decrypt("the-rotated-key") shouldBe "the-private-key"
+            val privateKey = modelTestbed.secretsRepository.get(SecretType.EnvironmentSshPrivateKey, created.id)!!
+            privateKey.secret.keyVersion shouldBe 2
+            privateKey.secret.decrypt("the-rotated-key") shouldContain "BEGIN OPENSSH PRIVATE KEY"
 
-            environmentService.sshPrivateKey(created.id, adminPermissions()) shouldBe "the-private-key"
+            val publicKey = modelTestbed.secretsRepository.get(SecretType.EnvironmentSshPublicKey, created.id)!!
+            publicKey.secret.keyVersion shouldBe 2
+            publicKey.secret.decrypt("the-rotated-key") shouldStartWith "ssh-ed25519 AAAA"
+
+            environmentService.sshPrivateKey(created.id, adminPermissions()) shouldContain "BEGIN OPENSSH PRIVATE KEY"
+            environmentService.sshPublicKey(created.id, adminPermissions()) shouldStartWith "ssh-ed25519 AAAA"
         }
 
         @Test
@@ -66,14 +71,14 @@ class EnvironmentServiceTest
                 environmentService.create(
                     tenant = tenant.id,
                     name = randomName("environment"),
-                    sshPrivateKey = "the-private-key",
-                    sshPublicKey = "the-public-key",
                     publicDefault = false,
                     permissions = adminPermissions(),
                 )
 
             modelTestbed.secretsRepository.get(SecretType.BackupEncryptionKey, created.id)!!.generation shouldBe 1
-            environmentService.backupEncryptionKey(created.id, adminPermissions()).shouldNotBeNull() shouldMatch "[0-9a-f]{64}"
+            environmentService
+                .backupEncryptionKey(created.id, adminPermissions())
+                .shouldNotBeNull() shouldMatch "[0-9a-f]{64}"
         }
 
         @Test
@@ -83,8 +88,6 @@ class EnvironmentServiceTest
                 environmentService.create(
                     tenant = tenant.id,
                     name = randomName("environment"),
-                    sshPrivateKey = "the-private-key",
-                    sshPublicKey = "the-public-key",
                     publicDefault = false,
                     permissions = adminPermissions(),
                 )

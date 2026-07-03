@@ -29,6 +29,8 @@ dependencies {
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
 
+    implementation("de.solidblocks:ssh:0.0.0")
+
     implementation("de.solidblocks:api:0.0.0")
     implementation("de.solidblocks:provisioner:0.0.0")
     implementation("net.javacrumbs.shedlock:shedlock-spring:6.0.2")

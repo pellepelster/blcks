@@ -9,6 +9,8 @@ import de.solidblocks.cloud.model.environments.EnvironmentsRepository
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.secrets.SecretType
+import de.solidblocks.ssh.SSHKeyUtils
+import de.solidblocks.ssh.toPem
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.security.SecureRandom
@@ -24,8 +26,6 @@ class EnvironmentService(
     fun create(
         tenant: TenantId,
         name: String,
-        sshPrivateKey: String,
-        sshPublicKey: String,
         publicDefault: Boolean,
         permissions: ResourcePermissions,
     ): EnvironmentEntity {
@@ -33,11 +33,22 @@ class EnvironmentService(
             repository.create(
                 tenant = tenant,
                 name = name,
-                sshPublicKey = sshPublicKey,
                 publicDefault = publicDefault,
                 permissions = permissions,
             )
-        secretService.create(SecretType.EnvironmentSshPrivateKey, environment.id, sshPrivateKey)
+
+        val sshKey = SSHKeyUtils.ED25519.generate().toPem()
+
+        secretService.create(
+            SecretType.EnvironmentSshPrivateKey,
+            environment.id,
+            SSHKeyUtils.ED25519.privateKeyToOpenSsh(sshKey.privateKey),
+        )
+        secretService.create(
+            SecretType.EnvironmentSshPublicKey,
+            environment.id,
+            SSHKeyUtils.ED25519.publicKeyToOpenSsh(sshKey.publicKey),
+        )
         secretService.create(SecretType.BackupEncryptionKey, environment.id, generateBackupEncryptionKey())
         activityLogService.log(environment, ActivityLogSeverity.info, "environment '${environment.name.name}' created")
         return environment
@@ -48,11 +59,11 @@ class EnvironmentService(
         permissions: ResourcePermissions,
     ): String? = repository.get(id, permissions)?.let { secretService.get(SecretType.EnvironmentSshPrivateKey, it.id) }
 
-    /**
-     * The backup encryption key for [generation], or the active one when no generation is
-     * given. Retired generations stay retrievable so backups encrypted with an older key
-     * can still be decrypted.
-     */
+    fun sshPublicKey(
+        id: EnvironmentId,
+        permissions: ResourcePermissions,
+    ): String? = repository.get(id, permissions)?.let { secretService.get(SecretType.EnvironmentSshPublicKey, it.id) }
+
     fun backupEncryptionKey(
         id: EnvironmentId,
         permissions: ResourcePermissions,

@@ -268,11 +268,6 @@ databaseChangeLog:
                     foreignKeyName: fk_environments_tenant
                     references: tenants(id)
               - column:
-                  name: ssh_public_key
-                  type: clob
-                  constraints:
-                    nullable: false
-              - column:
                   name: created
                   type: timestamptz
                   constraints:
@@ -539,11 +534,6 @@ databaseChangeLog:
                     nullable: true
                     foreignKeyName: fk_servers_environment
                     references: environments(id)
-              - column:
-                  name: ssh_public_key
-                  type: clob
-                  constraints:
-                    nullable: true
               - column:
                   name: created
                   type: timestamptz

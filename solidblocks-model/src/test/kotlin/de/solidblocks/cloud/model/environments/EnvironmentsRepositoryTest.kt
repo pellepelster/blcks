@@ -42,7 +42,6 @@ class EnvironmentsRepositoryTest
                 repository.create(
                     tenant = tenant.id,
                     name = randomName("environment"),
-                    sshPublicKey = "public",
                     publicDefault = false,
                     permissions = adminPermissions(),
                 )
@@ -65,10 +64,10 @@ class EnvironmentsRepositoryTest
         fun `create rejects a name that could forge an srn permission`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
             shouldThrow<IllegalArgumentException> {
-                repository.create(tenant.id, "*", "k", false, adminPermissions())
+                repository.create(tenant.id, "*", false, adminPermissions())
             }
             shouldThrow<IllegalArgumentException> {
-                repository.create(tenant.id, "a:b", "k", false, adminPermissions())
+                repository.create(tenant.id, "a:b", false, adminPermissions())
             }
         }
 
@@ -81,14 +80,12 @@ class EnvironmentsRepositoryTest
                 repository.create(
                     tenant = tenant.id,
                     name = name,
-                    sshPublicKey = "the-public-key",
                     publicDefault = false,
                     permissions = adminPermissions(),
                 )
 
             created.name shouldBe EnvironmentName(name)
             created.tenant.id shouldBe tenant.id
-            created.sshPublicKey shouldBe "the-public-key"
 
             repository.get(tenant.id, name, adminPermissions())?.id shouldBe created.id
         }
@@ -142,14 +139,12 @@ class EnvironmentsRepositoryTest
                 repository.create(
                     tenant = tenantA.id,
                     name = sharedName,
-                    sshPublicKey = "public",
                     publicDefault = false,
                     permissions = adminPermissions(),
                 )
             repository.create(
                 tenant = tenantB.id,
                 name = sharedName,
-                sshPublicKey = "public",
                 publicDefault = false,
                 permissions = adminPermissions(),
             )
@@ -187,14 +182,12 @@ class EnvironmentsRepositoryTest
                 repository.create(
                     tenant = acme.id,
                     name = "prod",
-                    sshPublicKey = "public",
                     publicDefault = false,
                     permissions = adminPermissions(),
                 )
             repository.create(
                 tenant = globex.id,
                 name = "prod",
-                sshPublicKey = "public",
                 publicDefault = false,
                 permissions = adminPermissions(),
             )
@@ -219,7 +212,6 @@ class EnvironmentsRepositoryTest
         ) = repository.create(
             tenant = tenant,
             name = randomName("environment"),
-            sshPublicKey = "public",
             publicDefault = publicDefault,
             permissions = adminPermissions(),
         )

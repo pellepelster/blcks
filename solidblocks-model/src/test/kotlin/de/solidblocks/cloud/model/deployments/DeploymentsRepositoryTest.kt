@@ -177,7 +177,6 @@ class DeploymentsRepositoryTest
                 modelTestbed.environmentsRepository.create(
                     tenant = tenant.id,
                     name = randomName("environment"),
-                    sshPublicKey = "public",
                     publicDefault = false,
                     permissions = adminPermissions(),
                 )

@@ -1,6 +1,5 @@
 package de.solidblocks.cloud.backend.register
 
-import de.solidblocks.cloud.backend.Constants.PLACEHOLDER_SSH_KEY
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.error.ErrorMessage
 import de.solidblocks.cloud.backend.error.ValidationErrorsException
@@ -123,8 +122,6 @@ class TenantProvisioner(
         environmentService.create(
             tenant = tenant.id,
             name = ModelConstants.DEFAULT_ENVIRONMENT_NAME,
-            sshPrivateKey = PLACEHOLDER_SSH_KEY,
-            sshPublicKey = PLACEHOLDER_SSH_KEY,
             publicDefault = true,
             permissions = adminPermissions(),
         )

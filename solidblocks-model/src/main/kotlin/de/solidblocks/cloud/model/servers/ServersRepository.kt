@@ -123,7 +123,6 @@ class ServersRepository(
                             EnvironmentName(it.get(ENVIRONMENTS.NAME)!!),
                         )
                     },
-                sshPublicKey = it.get(SERVERS.SSH_PUBLIC_KEY),
             )
         }
 
@@ -151,16 +150,4 @@ class ServersRepository(
         environment: EnvironmentId,
         permissions: ResourcePermissions,
     ) = list(permissions, SERVERS.ENVIRONMENT.eq(environment.uuid))
-
-    @Transactional
-    fun updateSshPublicKey(
-        id: ServerId,
-        sshPublicKey: String,
-    ): Boolean =
-        dsl
-            .update(SERVERS)
-            .set(SERVERS.SSH_PUBLIC_KEY, sshPublicKey)
-            .set(SERVERS.UPDATED, modelNow())
-            .where(SERVERS.ID.eq(id.uuid))
-            .execute() == 1
 }

@@ -174,7 +174,9 @@ class SecretsRepository(
     private fun scopeColumn(type: SecretType<*>) =
         when (type) {
             SecretType.EnvironmentSshPrivateKey, SecretType.BackupEncryptionKey -> SECRETS.ENVIRONMENT
+            SecretType.EnvironmentSshPublicKey, SecretType.BackupEncryptionKey -> SECRETS.ENVIRONMENT
             SecretType.ServerSshPrivateKey -> SECRETS.SERVER
+            SecretType.ServerSshPublicKey -> SECRETS.SERVER
             SecretType.ProviderApiKey -> SECRETS.PROVIDER
         }
 

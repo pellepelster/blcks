@@ -63,7 +63,6 @@ class ModelTestbed(
             environmentsRepository.create(
                 tenant = tenant.id,
                 name = ModelConstants.DEFAULT_ENVIRONMENT_NAME,
-                sshPublicKey = "public",
                 publicDefault = true,
                 permissions = adminPermissions(),
             )

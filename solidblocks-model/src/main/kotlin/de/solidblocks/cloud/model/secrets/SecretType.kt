@@ -18,16 +18,22 @@ sealed class SecretType<ID : EntityId>(
     internal val scopeId: (UUID) -> ID,
 ) {
     data object EnvironmentSshPrivateKey :
-        SecretType<EnvironmentId>("environment-ssh-private-key", false, ::EnvironmentId)
+        SecretType<EnvironmentId>("ssh-private-key", false, ::EnvironmentId)
+
+    data object EnvironmentSshPublicKey :
+        SecretType<EnvironmentId>("ssh-public-key", false, ::EnvironmentId)
 
     data object BackupEncryptionKey :
         SecretType<EnvironmentId>("backup-encryption-key", true, ::EnvironmentId)
 
     data object ServerSshPrivateKey :
-        SecretType<ServerId>("server-ssh-private-key", false, ::ServerId)
+        SecretType<ServerId>("ssh-private-key", false, ::ServerId)
+
+    data object ServerSshPublicKey :
+        SecretType<ServerId>("ssh-public-key", false, ::ServerId)
 
     data object ProviderApiKey :
-        SecretType<ProviderId>("provider-api-key", false, ::ProviderId)
+        SecretType<ProviderId>("api-key", false, ::ProviderId)
 
     companion object {
         // Lazy so initializing a data object (which runs this class's static init) can't
@@ -35,8 +41,10 @@ sealed class SecretType<ID : EntityId>(
         val all: List<SecretType<*>> by lazy {
             listOf(
                 EnvironmentSshPrivateKey,
+                EnvironmentSshPublicKey,
                 BackupEncryptionKey,
                 ServerSshPrivateKey,
+                ServerSshPublicKey,
                 ProviderApiKey,
             )
         }
