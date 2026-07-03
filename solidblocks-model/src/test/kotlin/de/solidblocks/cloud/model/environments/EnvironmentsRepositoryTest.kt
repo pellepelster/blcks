@@ -1,11 +1,8 @@
 package de.solidblocks.cloud.model.environments
 
-import de.solidblocks.base.EncryptedSecret
-import de.solidblocks.base.SolidblocksBaseConfiguration.Companion.INSECURE_DEFAULT_SECRET_KEY
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.model.ModelTestConfiguration
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
-import de.solidblocks.cloud.model.encryptedWithDefaultKey
 import de.solidblocks.cloud.model.entities.EnvironmentName
 import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.extension.ModelTestbed
@@ -21,7 +18,6 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.shouldNotBe
 import org.jooq.DSLContext
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -46,7 +42,6 @@ class EnvironmentsRepositoryTest
                 repository.create(
                     tenant = tenant.id,
                     name = randomName("environment"),
-                    sshPrivateKey = encryptedWithDefaultKey("private"),
                     sshPublicKey = "public",
                     publicDefault = false,
                     permissions = adminPermissions(),
@@ -70,15 +65,15 @@ class EnvironmentsRepositoryTest
         fun `create rejects a name that could forge an srn permission`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
             shouldThrow<IllegalArgumentException> {
-                repository.create(tenant.id, "*", encryptedWithDefaultKey("k"), "k", false, adminPermissions())
+                repository.create(tenant.id, "*", "k", false, adminPermissions())
             }
             shouldThrow<IllegalArgumentException> {
-                repository.create(tenant.id, "a:b", encryptedWithDefaultKey("k"), "k", false, adminPermissions())
+                repository.create(tenant.id, "a:b", "k", false, adminPermissions())
             }
         }
 
         @Test
-        fun `create stores an environment and round-trips the encrypted ssh private key`(modelTestbed: ModelTestbed) {
+        fun `create stores an environment`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
             val name = randomName("environment")
 
@@ -86,7 +81,6 @@ class EnvironmentsRepositoryTest
                 repository.create(
                     tenant = tenant.id,
                     name = name,
-                    sshPrivateKey = encryptedWithDefaultKey("the-private-key"),
                     sshPublicKey = "the-public-key",
                     publicDefault = false,
                     permissions = adminPermissions(),
@@ -94,49 +88,9 @@ class EnvironmentsRepositoryTest
 
             created.name shouldBe EnvironmentName(name)
             created.tenant.id shouldBe tenant.id
-            created.sshPrivateKey.keyVersion shouldBe 1
-            created.sshPrivateKey.decrypt(INSECURE_DEFAULT_SECRET_KEY) shouldBe "the-private-key"
             created.sshPublicKey shouldBe "the-public-key"
 
-            // The private key is encrypted at rest, not stored in plaintext.
-            modelTestbed.dsl
-                .select(ENVIRONMENTS.SSH_PRIVATE_KEY, ENVIRONMENTS.SSH_PRIVATE_KEY_VERSION)
-                .from(ENVIRONMENTS)
-                .where(ENVIRONMENTS.ID.eq(created.id.uuid))
-                .fetchSingle()
-                .let {
-                    it.value1() shouldNotBe "the-private-key"
-                    it.value2() shouldBe 1
-                }
-
-            repository
-                .get(created.id, adminPermissions())!!
-                .sshPrivateKey
-                .decrypt(INSECURE_DEFAULT_SECRET_KEY) shouldBe "the-private-key"
             repository.get(tenant.id, name, adminPermissions())?.id shouldBe created.id
-        }
-
-        @Test
-        fun `updateSshPrivateKey replaces the secret only when the expected key version matches`(modelTestbed: ModelTestbed) {
-            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
-            val created = createEnvironment(tenant.id, publicDefault = false)
-
-            repository.updateSshPrivateKey(
-                created.id,
-                expectedKeyVersion = 1,
-                sshPrivateKey = EncryptedSecret.encrypt("new-key", 2, "private"),
-            ) shouldBe true
-
-            val rotated = repository.get(created.id, adminPermissions())!!.sshPrivateKey
-            rotated.keyVersion shouldBe 2
-            rotated.decrypt("new-key") shouldBe "private"
-
-            repository.updateSshPrivateKey(
-                created.id,
-                expectedKeyVersion = 1,
-                sshPrivateKey = EncryptedSecret.encrypt("other-key", 3, "private"),
-            ) shouldBe false
-            repository.get(created.id, adminPermissions())!!.sshPrivateKey shouldBe rotated
         }
 
         @Test
@@ -188,7 +142,6 @@ class EnvironmentsRepositoryTest
                 repository.create(
                     tenant = tenantA.id,
                     name = sharedName,
-                    sshPrivateKey = encryptedWithDefaultKey("private"),
                     sshPublicKey = "public",
                     publicDefault = false,
                     permissions = adminPermissions(),
@@ -196,7 +149,6 @@ class EnvironmentsRepositoryTest
             repository.create(
                 tenant = tenantB.id,
                 name = sharedName,
-                sshPrivateKey = encryptedWithDefaultKey("private"),
                 sshPublicKey = "public",
                 publicDefault = false,
                 permissions = adminPermissions(),
@@ -235,7 +187,6 @@ class EnvironmentsRepositoryTest
                 repository.create(
                     tenant = acme.id,
                     name = "prod",
-                    sshPrivateKey = encryptedWithDefaultKey("private"),
                     sshPublicKey = "public",
                     publicDefault = false,
                     permissions = adminPermissions(),
@@ -243,7 +194,6 @@ class EnvironmentsRepositoryTest
             repository.create(
                 tenant = globex.id,
                 name = "prod",
-                sshPrivateKey = encryptedWithDefaultKey("private"),
                 sshPublicKey = "public",
                 publicDefault = false,
                 permissions = adminPermissions(),
@@ -269,7 +219,6 @@ class EnvironmentsRepositoryTest
         ) = repository.create(
             tenant = tenant,
             name = randomName("environment"),
-            sshPrivateKey = encryptedWithDefaultKey("private"),
             sshPublicKey = "public",
             publicDefault = publicDefault,
             permissions = adminPermissions(),

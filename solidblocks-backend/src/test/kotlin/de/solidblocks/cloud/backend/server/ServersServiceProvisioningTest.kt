@@ -9,6 +9,7 @@ import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.backend.register.TenantProvisioner
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
+import de.solidblocks.cloud.backend.secret.SecretService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.backend.tenant.TenantsService
@@ -34,6 +35,7 @@ import org.springframework.boot.test.context.SpringBootTest
         TenantsService::class,
         ResourceGroupService::class,
         EnvironmentService::class,
+        SecretService::class,
         EntityHealthService::class,
         EntityStatusService::class,
         ProviderService::class,

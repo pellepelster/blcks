@@ -1,6 +1,5 @@
 package de.solidblocks.cloud.model.environments
 
-import de.solidblocks.base.EncryptedSecret
 import de.solidblocks.cloud.model.entities.EnvironmentId
 import de.solidblocks.cloud.model.entities.EnvironmentName
 import de.solidblocks.cloud.model.entities.EnvironmentResourceId
@@ -17,7 +16,6 @@ data class EnvironmentEntity(
     override val resourceId: EnvironmentResourceId,
     val health: HealthEntity,
     val status: StatusEntity,
-    val sshPrivateKey: EncryptedSecret,
     val sshPublicKey: String,
     val tenant: TenantEntityReference,
     val publicDefault: Boolean,

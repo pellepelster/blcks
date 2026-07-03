@@ -7,6 +7,7 @@ import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.backend.register.TenantProvisioner
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
+import de.solidblocks.cloud.backend.secret.SecretService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.backend.tenant.TenantsService
 import de.solidblocks.cloud.backend.user.UserService
@@ -34,6 +35,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean
         TenantsService::class,
         ResourceGroupService::class,
         EnvironmentService::class,
+        SecretService::class,
         ProviderService::class,
         ServerTypeService::class,
         ServersService::class,

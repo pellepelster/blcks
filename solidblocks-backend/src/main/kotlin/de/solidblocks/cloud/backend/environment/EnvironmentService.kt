@@ -1,32 +1,26 @@
 package de.solidblocks.cloud.backend.environment
 
-import de.solidblocks.base.EncryptedSecret
-import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.cloud.backend.log.ActivityLogService
-import de.solidblocks.cloud.backend.utils.isOpenApiProfile
+import de.solidblocks.cloud.backend.secret.SecretService
 import de.solidblocks.cloud.model.entities.EnvironmentId
 import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentsRepository
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
-import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
-import io.github.oshai.kotlinlogging.KotlinLogging
-import org.springframework.boot.context.event.ApplicationReadyEvent
-import org.springframework.context.event.EventListener
-import org.springframework.core.env.Environment
+import de.solidblocks.cloud.model.secrets.SecretType
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import java.security.SecureRandom
 
 /** Owns the `Environment` entity; the only code that talks to [EnvironmentsRepository]. */
 @Service
 class EnvironmentService(
     private val repository: EnvironmentsRepository,
     private val activityLogService: ActivityLogService,
-    private val baseConfiguration: SolidblocksBaseConfiguration,
-    private val environment: Environment,
+    private val secretService: SecretService,
 ) {
-    private val logger = KotlinLogging.logger {}
-
+    @Transactional
     fun create(
         tenant: TenantId,
         name: String,
@@ -39,44 +33,55 @@ class EnvironmentService(
             repository.create(
                 tenant = tenant,
                 name = name,
-                sshPrivateKey =
-                    EncryptedSecret.encrypt(
-                        baseConfiguration.activeKey,
-                        baseConfiguration.activeKeyVersion,
-                        sshPrivateKey,
-                    ),
                 sshPublicKey = sshPublicKey,
                 publicDefault = publicDefault,
                 permissions = permissions,
             )
+        secretService.create(SecretType.EnvironmentSshPrivateKey, environment.id, sshPrivateKey)
+        secretService.create(SecretType.BackupEncryptionKey, environment.id, generateBackupEncryptionKey())
         activityLogService.log(environment, ActivityLogSeverity.info, "environment '${environment.name.name}' created")
         return environment
     }
 
-    /** Re-encrypts ssh private keys still on an older key version with the active key. */
-    @EventListener(ApplicationReadyEvent::class)
-    fun rotateSshPrivateKeys() {
-        if (environment.isOpenApiProfile()) {
-            return
+    fun sshPrivateKey(
+        id: EnvironmentId,
+        permissions: ResourcePermissions,
+    ): String? = repository.get(id, permissions)?.let { secretService.get(SecretType.EnvironmentSshPrivateKey, it.id) }
+
+    /**
+     * The backup encryption key for [generation], or the active one when no generation is
+     * given. Retired generations stay retrievable so backups encrypted with an older key
+     * can still be decrypted.
+     */
+    fun backupEncryptionKey(
+        id: EnvironmentId,
+        permissions: ResourcePermissions,
+        generation: Int? = null,
+    ): String? =
+        repository.get(id, permissions)?.let {
+            if (generation == null) {
+                secretService.get(SecretType.BackupEncryptionKey, it.id)
+            } else {
+                secretService.get(SecretType.BackupEncryptionKey, it.id, generation)
+            }
         }
 
-        val activeVersion = baseConfiguration.activeKeyVersion
-        val rotated =
-            repository
-                .list(adminPermissions())
-                .filter { it.sshPrivateKey.keyVersion < activeVersion }
-                .count {
-                    val plainText =
-                        it.sshPrivateKey.decrypt(baseConfiguration.keyForVersion(it.sshPrivateKey.keyVersion))
-                    repository.updateSshPrivateKey(
-                        it.id,
-                        it.sshPrivateKey.keyVersion,
-                        EncryptedSecret.encrypt(baseConfiguration.activeKey, activeVersion, plainText),
-                    )
-                }
-        if (rotated > 0) {
-            logger.info { "rotated $rotated environment ssh private keys to key version $activeVersion" }
-        }
+    /** Rotates to a fresh random backup encryption key and returns the new generation. */
+    fun rotateBackupEncryptionKey(
+        id: EnvironmentId,
+        permissions: ResourcePermissions,
+    ): Int {
+        val environment =
+            repository.get(id, permissions)
+                ?: throw IllegalArgumentException("environment ${id.uuid} not found")
+
+        val secret = secretService.rotate(SecretType.BackupEncryptionKey, environment.id, generateBackupEncryptionKey())
+        activityLogService.log(
+            environment,
+            ActivityLogSeverity.info,
+            "backup encryption key rotated to generation ${secret.generation}",
+        )
+        return secret.generation
     }
 
     fun getDefault(
@@ -88,4 +93,10 @@ class EnvironmentService(
         id: EnvironmentId,
         permissions: ResourcePermissions,
     ) = repository.get(id, permissions)
+
+    private fun generateBackupEncryptionKey(): String {
+        val bytes = ByteArray(32)
+        SecureRandom().nextBytes(bytes)
+        return bytes.joinToString("") { "%02x".format(it) }
+    }
 }

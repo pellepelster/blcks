@@ -1,7 +1,6 @@
 package de.solidblocks.cloud.model.servers
 
 import de.solidblocks.cloud.model.ModelTestConfiguration
-import de.solidblocks.cloud.model.encryptedWithDefaultKey
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
@@ -50,7 +49,6 @@ class ServersRepositoryTest
                 modelTestbed.environmentsRepository.create(
                     tenant = tenant.id,
                     name = randomName("environment"),
-                    sshPrivateKey = encryptedWithDefaultKey("private"),
                     sshPublicKey = "public",
                     publicDefault = false,
                     permissions = adminPermissions(),
@@ -75,7 +73,6 @@ class ServersRepositoryTest
                 modelTestbed.environmentsRepository.create(
                     tenant = tenant.id,
                     name = randomName("environment"),
-                    sshPrivateKey = encryptedWithDefaultKey("private"),
                     sshPublicKey = "public",
                     publicDefault = false,
                     permissions = adminPermissions(),

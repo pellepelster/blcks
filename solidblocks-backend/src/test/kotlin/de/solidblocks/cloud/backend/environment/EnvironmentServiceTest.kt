@@ -1,15 +1,18 @@
 package de.solidblocks.cloud.backend.environment
 
-import de.solidblocks.base.EncryptedSecret
-import de.solidblocks.base.SolidblocksBaseConfiguration.Companion.INSECURE_DEFAULT_SECRET_KEY
 import de.solidblocks.cloud.backend.BackendTestConfiguration
 import de.solidblocks.cloud.backend.log.ActivityLogService
+import de.solidblocks.cloud.backend.secret.SecretService
 import de.solidblocks.cloud.backend.user.UserService
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.secrets.SecretType
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldMatch
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
@@ -19,6 +22,7 @@ import org.springframework.boot.test.context.SpringBootTest
     classes = [
         BackendTestConfiguration::class,
         EnvironmentService::class,
+        SecretService::class,
         ActivityLogService::class,
         UserService::class,
     ],
@@ -34,7 +38,7 @@ class EnvironmentServiceTest
         private val environmentService: EnvironmentService,
     ) {
         @Test
-        fun `create encrypts the ssh private key with the active key version`(modelTestbed: ModelTestbed) {
+        fun `create stores the ssh private key encrypted with the active key version`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
 
             val created =
@@ -47,31 +51,49 @@ class EnvironmentServiceTest
                     permissions = adminPermissions(),
                 )
 
-            val stored = modelTestbed.environmentsRepository.get(created.id, adminPermissions())!!.sshPrivateKey
-            stored.keyVersion shouldBe 2
-            stored.decrypt("the-rotated-key") shouldBe "the-private-key"
+            val stored = modelTestbed.secretsRepository.get(SecretType.EnvironmentSshPrivateKey, created.id)!!
+            stored.secret.keyVersion shouldBe 2
+            stored.secret.decrypt("the-rotated-key") shouldBe "the-private-key"
+
+            environmentService.sshPrivateKey(created.id, adminPermissions()) shouldBe "the-private-key"
         }
 
         @Test
-        fun `rotateSshPrivateKeys re-encrypts environments still on an older key version`(modelTestbed: ModelTestbed) {
+        fun `create provisions an active backup encryption key`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
-            val stale =
-                modelTestbed.environmentsRepository.create(
+
+            val created =
+                environmentService.create(
                     tenant = tenant.id,
                     name = randomName("environment"),
-                    sshPrivateKey = EncryptedSecret.encrypt(INSECURE_DEFAULT_SECRET_KEY, 1, "the-private-key"),
+                    sshPrivateKey = "the-private-key",
                     sshPublicKey = "the-public-key",
                     publicDefault = false,
                     permissions = adminPermissions(),
                 )
 
-            environmentService.rotateSshPrivateKeys()
+            modelTestbed.secretsRepository.get(SecretType.BackupEncryptionKey, created.id)!!.generation shouldBe 1
+            environmentService.backupEncryptionKey(created.id, adminPermissions()).shouldNotBeNull() shouldMatch "[0-9a-f]{64}"
+        }
 
-            val rotated = modelTestbed.environmentsRepository.get(stale.id, adminPermissions())!!.sshPrivateKey
-            rotated.keyVersion shouldBe 2
-            rotated.decrypt("the-rotated-key") shouldBe "the-private-key"
+        @Test
+        fun `rotateBackupEncryptionKey keeps the old generation retrievable for old backups`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
+            val created =
+                environmentService.create(
+                    tenant = tenant.id,
+                    name = randomName("environment"),
+                    sshPrivateKey = "the-private-key",
+                    sshPublicKey = "the-public-key",
+                    publicDefault = false,
+                    permissions = adminPermissions(),
+                )
+            val originalKey = environmentService.backupEncryptionKey(created.id, adminPermissions())!!
 
-            environmentService.rotateSshPrivateKeys()
-            modelTestbed.environmentsRepository.get(stale.id, adminPermissions())!!.sshPrivateKey shouldBe rotated
+            val generation = environmentService.rotateBackupEncryptionKey(created.id, adminPermissions())
+
+            generation shouldBe 2
+            environmentService.backupEncryptionKey(created.id, adminPermissions()) shouldNotBe originalKey
+            environmentService.backupEncryptionKey(created.id, adminPermissions(), generation = 1) shouldBe originalKey
         }
     }

@@ -6,6 +6,7 @@ import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
+import de.solidblocks.cloud.backend.secret.SecretService
 import de.solidblocks.cloud.backend.server.ServersService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.backend.service.DockerService
@@ -38,6 +39,7 @@ import java.util.UUID
         ActivityLogService::class,
         ResourceGroupService::class,
         EnvironmentService::class,
+        SecretService::class,
         ServicesService::class,
         ServiceManagerRegistry::class,
         DockerService::class,

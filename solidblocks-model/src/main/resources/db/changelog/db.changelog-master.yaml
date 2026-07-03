@@ -266,16 +266,6 @@ databaseChangeLog:
                     foreignKeyName: fk_environments_tenant
                     references: tenants(id)
               - column:
-                  name: ssh_private_key
-                  type: clob
-                  constraints:
-                    nullable: false
-              - column:
-                  name: ssh_private_key_salt
-                  type: clob
-                  constraints:
-                    nullable: false
-              - column:
                   name: ssh_public_key
                   type: clob
                   constraints:
@@ -547,6 +537,11 @@ databaseChangeLog:
                     nullable: true
                     foreignKeyName: fk_servers_environment
                     references: environments(id)
+              - column:
+                  name: ssh_public_key
+                  type: clob
+                  constraints:
+                    nullable: true
               - column:
                   name: created
                   type: timestamptz
@@ -940,16 +935,107 @@ databaseChangeLog:
                   name: actor
             indexName: idx_activity_log_actor
             tableName: activity_log
-  - changeSet:
-      id: 2-environments-ssh-private-key-version
-      author: blcks
-      changes:
-        - addColumn:
-            tableName: environments
+
+        - createTable:
+            tableName: secrets
             columns:
               - column:
-                  name: ssh_private_key_version
-                  type: int
-                  defaultValueNumeric: 1
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: name
+                  type: varchar(256)
                   constraints:
                     nullable: false
+              - column:
+                  name: environment
+                  type: uuid
+                  constraints:
+                    nullable: true
+                    foreignKeyName: fk_secrets_environment
+                    references: environments(id)
+              - column:
+                  name: server
+                  type: uuid
+                  constraints:
+                    nullable: true
+                    foreignKeyName: fk_secrets_server
+                    references: servers(id)
+              - column:
+                  name: provider
+                  type: uuid
+                  constraints:
+                    nullable: true
+                    foreignKeyName: fk_secrets_provider
+                    references: providers(id)
+              - column:
+                  name: generation
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: ciphertext
+                  type: clob
+                  constraints:
+                    nullable: false
+              - column:
+                  name: salt
+                  type: clob
+                  constraints:
+                    nullable: false
+              - column:
+                  name: key_version
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: retired
+                  type: timestamptz
+                  constraints:
+                    nullable: true
+              - column:
+                  name: created
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated
+                  type: timestamptz
+                  constraints:
+                    nullable: true
+        - createIndex:
+            columns:
+              - column:
+                  name: environment
+            indexName: idx_secrets_environment
+            tableName: secrets
+        - createIndex:
+            columns:
+              - column:
+                  name: server
+            indexName: idx_secrets_server
+            tableName: secrets
+        - createIndex:
+            columns:
+              - column:
+                  name: provider
+            indexName: idx_secrets_provider
+            tableName: secrets
+        # Partial unique index: at most one active (not retired) generation per
+        # secret name and scope. NULLS NOT DISTINCT makes the unused scope
+        # columns (always NULL for a given secret type) part of the key.
+        - sql:
+            sql: >-
+              CREATE UNIQUE INDEX idx_secrets_scope_active
+              ON secrets (name, environment, server, provider)
+              NULLS NOT DISTINCT
+              WHERE retired IS NULL
+        # Backstop against two concurrent rotations allocating the same generation.
+        - sql:
+            sql: >-
+              CREATE UNIQUE INDEX idx_secrets_scope_generation
+              ON secrets (name, environment, server, provider, generation)
+              NULLS NOT DISTINCT

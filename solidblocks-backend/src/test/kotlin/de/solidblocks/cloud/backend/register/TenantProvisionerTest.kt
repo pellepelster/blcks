@@ -6,6 +6,7 @@ import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService.Companion.DEFAULT_RESOURCE_GROUP_NAME
+import de.solidblocks.cloud.backend.secret.SecretService
 import de.solidblocks.cloud.backend.security.SolidblocksJwtAuthenticationConverter
 import de.solidblocks.cloud.backend.service.DockerService
 import de.solidblocks.cloud.backend.service.PostgresService
@@ -35,6 +36,7 @@ import java.util.UUID
         JobManager::class,
         ResourceGroupService::class,
         EnvironmentService::class,
+        SecretService::class,
         ServicesService::class,
         ServiceManagerRegistry::class,
         DockerService::class,

@@ -1,6 +1,5 @@
 package de.solidblocks.cloud.model.environments
 
-import de.solidblocks.base.EncryptedSecret
 import de.solidblocks.cloud.model.BaseNamedRepository
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
@@ -68,12 +67,6 @@ class EnvironmentsRepository(
                         TenantResourceId(it.get(TENANTS.RESOURCE_ID)!!),
                         TenantName(it.get(TENANTS.NAME)!!),
                     ),
-                sshPrivateKey =
-                    EncryptedSecret(
-                        ciphertext = it.get(ENVIRONMENTS.SSH_PRIVATE_KEY)!!,
-                        salt = it.get(ENVIRONMENTS.SSH_PRIVATE_KEY_SALT)!!,
-                        keyVersion = it.get(ENVIRONMENTS.SSH_PRIVATE_KEY_VERSION)!!,
-                    ),
                 sshPublicKey = it.get(ENVIRONMENTS.SSH_PUBLIC_KEY)!!,
                 publicDefault = it.get(ENVIRONMENTS.PUBLIC_DEFAULT)!!,
                 health = entityHealthRepository.toHealthOrDefault(it, it.get(ENVIRONMENTS.ID)!!),
@@ -86,7 +79,6 @@ class EnvironmentsRepository(
     fun create(
         tenant: TenantId,
         name: String,
-        sshPrivateKey: EncryptedSecret,
         sshPublicKey: String,
         publicDefault: Boolean,
         permissions: ResourcePermissions,
@@ -109,9 +101,6 @@ class EnvironmentsRepository(
                 ENVIRONMENTS.ID,
                 ENVIRONMENTS.RESOURCE_ID,
                 ENVIRONMENTS.NAME,
-                ENVIRONMENTS.SSH_PRIVATE_KEY,
-                ENVIRONMENTS.SSH_PRIVATE_KEY_SALT,
-                ENVIRONMENTS.SSH_PRIVATE_KEY_VERSION,
                 ENVIRONMENTS.SSH_PUBLIC_KEY,
                 ENVIRONMENTS.CREATED,
                 ENVIRONMENTS.PUBLIC_DEFAULT,
@@ -120,9 +109,6 @@ class EnvironmentsRepository(
                 id.uuid,
                 newResourceId(),
                 name,
-                sshPrivateKey.ciphertext,
-                sshPrivateKey.salt,
-                sshPrivateKey.keyVersion,
                 sshPublicKey,
                 modelNow(),
                 publicDefault,
@@ -159,19 +145,4 @@ class EnvironmentsRepository(
     ) = list(permissions, ENVIRONMENTS.RESOURCE_ID.eq(resourceId.id)).singleOrNull()
 
     fun hasPublic(permissions: ResourcePermissions) = list(permissions, ENVIRONMENTS.PUBLIC_DEFAULT.isTrue).isNotEmpty()
-
-    @Transactional
-    fun updateSshPrivateKey(
-        id: EnvironmentId,
-        expectedKeyVersion: Int,
-        sshPrivateKey: EncryptedSecret,
-    ): Boolean =
-        dsl
-            .update(ENVIRONMENTS)
-            .set(ENVIRONMENTS.SSH_PRIVATE_KEY, sshPrivateKey.ciphertext)
-            .set(ENVIRONMENTS.SSH_PRIVATE_KEY_SALT, sshPrivateKey.salt)
-            .set(ENVIRONMENTS.SSH_PRIVATE_KEY_VERSION, sshPrivateKey.keyVersion)
-            .where(ENVIRONMENTS.ID.eq(id.uuid))
-            .and(ENVIRONMENTS.SSH_PRIVATE_KEY_VERSION.eq(expectedKeyVersion))
-            .execute() == 1
 }

@@ -9,6 +9,7 @@ import de.solidblocks.cloud.backend.jobs.JobsContextConfiguration
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.register.TenantProvisioner
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
+import de.solidblocks.cloud.backend.secret.SecretService
 import de.solidblocks.cloud.backend.security.SolidblocksJwtAuthenticationConverter
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.status.EntityStatusService
@@ -35,6 +36,7 @@ import java.util.UUID
         TenantsService::class,
         ResourceGroupService::class,
         EnvironmentService::class,
+        SecretService::class,
         TenantProvisioner::class,
         SolidblocksJwtAuthenticationConverter::class,
         EntityStatusService::class,

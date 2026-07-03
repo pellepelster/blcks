@@ -53,3 +53,7 @@ class ServiceLinkId(
 class ActivityLogId(
     uuid: UUID,
 ) : EntityId(uuid)
+
+class SecretId(
+    uuid: UUID,
+) : EntityId(uuid)

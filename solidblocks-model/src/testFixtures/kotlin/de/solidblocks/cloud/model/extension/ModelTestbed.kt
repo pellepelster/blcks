@@ -9,6 +9,7 @@ import de.solidblocks.cloud.model.db.tables.references.ENTITY_STATUS
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.PROVIDERS
 import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
+import de.solidblocks.cloud.model.db.tables.references.SECRETS
 import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVER_TYPES
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
@@ -17,7 +18,6 @@ import de.solidblocks.cloud.model.db.tables.references.SERVICE_LINK_VARIABLES
 import de.solidblocks.cloud.model.db.tables.references.SHEDLOCK
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.db.tables.references.USERS
-import de.solidblocks.cloud.model.encryptedWithDefaultKey
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentsRepository
 import de.solidblocks.cloud.model.providers.ProviderEntity
@@ -26,6 +26,7 @@ import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resourcegroups.ResourceGroupEntity
 import de.solidblocks.cloud.model.resourcegroups.ResourceGroupsRepository
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.secrets.SecretsRepository
 import de.solidblocks.cloud.model.servers.ServerEntity
 import de.solidblocks.cloud.model.servers.ServersRepository
 import de.solidblocks.cloud.model.servertypes.DiskType
@@ -50,6 +51,7 @@ class ModelTestbed(
     val serversRepository = applicationContext.getBean(ServersRepository::class.java)
     val serverTypesRepository = applicationContext.getBean(ServerTypesRepository::class.java)
     val providersRepository = applicationContext.getBean(ProvidersRepository::class.java)
+    val secretsRepository = applicationContext.getBean(SecretsRepository::class.java)
 
     fun cleanAllTables() {
         TABLES_IN_DELETION_ORDER.forEach { dsl.deleteFrom(it).execute() }
@@ -61,7 +63,6 @@ class ModelTestbed(
             environmentsRepository.create(
                 tenant = tenant.id,
                 name = ModelConstants.DEFAULT_ENVIRONMENT_NAME,
-                sshPrivateKey = encryptedWithDefaultKey("private"),
                 sshPublicKey = "public",
                 publicDefault = true,
                 permissions = adminPermissions(),
@@ -167,6 +168,7 @@ class ModelTestbed(
         // Children before parents so a delete is never blocked by a foreign key.
         private val TABLES_IN_DELETION_ORDER: List<Table<*>> =
             listOf(
+                SECRETS,
                 ACTIVITY_LOG,
                 SERVICE_LINK_VARIABLES,
                 SERVICE_LINKS,

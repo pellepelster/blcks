@@ -21,4 +21,5 @@ data class ServerEntity(
     val serverType: NamedEntityReference<ServerTypeId, ServerTypeName>,
     val tenant: NamedResourceEntityReference<TenantId, TenantResourceId, TenantName>?,
     val environment: NamedResourceEntityReference<EnvironmentId, EnvironmentResourceId, EnvironmentName>?,
+    val sshPublicKey: String?,
 ) : ResourceEntity<ServerId, ServerResourceId>
