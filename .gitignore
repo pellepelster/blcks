@@ -30,3 +30,6 @@ solidblocks-frontend/src/app/api/
 .terraform.lock.hcl
 terraform.tfstate
 terraform.tfstate.backup
+
+# Python
+__pycache__/
