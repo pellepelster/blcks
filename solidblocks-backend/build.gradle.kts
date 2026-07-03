@@ -69,5 +69,5 @@ tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
 }
 
 tasks.named("forkedSpringBootRun") {
-    dependsOn(":solidblocks-model:jar", ":solidblocks-base:jar")
+    dependsOn(":solidblocks-model:jar", ":solidblocks-base:jar", ":solidblocks-provider-libvirt:jar")
 }

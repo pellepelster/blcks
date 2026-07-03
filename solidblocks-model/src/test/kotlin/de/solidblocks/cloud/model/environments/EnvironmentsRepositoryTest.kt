@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.model.environments
 
+import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.model.ModelTestConfiguration
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.entities.EnvironmentName
@@ -11,7 +12,6 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.resources.parsePermissions
 import de.solidblocks.cloud.model.status.EntityHealthRepository
-import de.solidblocks.cloud.model.status.EntityHealthStatus
 import de.solidblocks.cloud.model.status.EntityStatus
 import de.solidblocks.cloud.model.status.EntityStatusRepository
 import io.kotest.assertions.throwables.shouldThrow
@@ -50,15 +50,15 @@ class EnvironmentsRepositoryTest
                 )
 
             repository.get(environment.id, adminPermissions())!!.let {
-                it.health.status shouldBe EntityHealthStatus.unknown
+                it.health.status shouldBe HealthStatus.unknown
                 it.status.status shouldBe EntityStatus.unknown
             }
 
-            entityHealthRepository.updateStatus(environment.id, EntityHealthStatus.healthy)
+            entityHealthRepository.updateStatus(environment.id, HealthStatus.healthy)
             entityStatusRepository.updateStatus(environment.id, EntityStatus.applyRunning)
 
             repository.get(environment.id, adminPermissions())!!.let {
-                it.health.status shouldBe EntityHealthStatus.healthy
+                it.health.status shouldBe HealthStatus.healthy
                 it.status.status shouldBe EntityStatus.applyRunning
             }
         }

@@ -2,6 +2,7 @@ package de.solidblocks.cloud.backend.deployment
 
 import de.solidblocks.cloud.backend.BackendTestConfiguration
 import de.solidblocks.cloud.backend.environment.EnvironmentService
+import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
@@ -43,6 +44,7 @@ import java.util.UUID
         PostgresService::class,
         ProviderService::class,
         ServerTypeService::class,
+        JobManager::class,
         ServersService::class,
         DeploymentService::class,
     ],

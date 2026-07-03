@@ -97,6 +97,11 @@ jooq {
                 }
                 generator.apply {
                     name = "org.jooq.codegen.KotlinGenerator"
+                    generate.apply {
+                        // Self-referential fk_deployments_superseded_by makes the to-many
+                        // implicit join path collide with the to-one path; the paths are unused.
+                        isImplicitJoinPathsToMany = false
+                    }
                     database.apply {
                         name = "org.jooq.meta.postgres.PostgresDatabase"
                         inputSchema = "public"
