@@ -14,4 +14,5 @@ data class SecretEntity(
     val secret: EncryptedSecret,
     val retired: Instant?,
     val created: Instant,
+    val updated: Instant?,
 ) : Entity<SecretId>

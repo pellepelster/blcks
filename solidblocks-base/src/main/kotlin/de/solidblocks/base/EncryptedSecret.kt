@@ -23,7 +23,7 @@ data class EncryptedSecret(
             keyVersion: Int,
             plainText: String,
         ): EncryptedSecret {
-            val salt = String(Hex.encode(ByteArray(16).also { SecureRandom.getInstanceStrong().nextBytes(it) }))
+            val salt = String(Hex.encode(ByteArray(16).also { SecureRandom().nextBytes(it) }))
             return EncryptedSecret(
                 Base64.encode(Encryptors.stronger(hexEncode(key), salt).encrypt(plainText.toByteArray())),
                 salt,

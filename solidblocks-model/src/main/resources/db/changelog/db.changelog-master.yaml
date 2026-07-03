@@ -3,12 +3,15 @@ databaseChangeLog:
       id: 1-create-schema
       author: blcks
       changes:
+        # Primary key on name only: shedlock's JdbcLockProvider acquires a lock by
+        # inserting the row and treating a duplicate-key failure as "already locked",
+        # so a composite key with locked_by would let two instances hold the same lock.
         - createTable:
             tableName: shedlock
             columns:
               - column:
                   name: name
-                  type: varchar(65)
+                  type: varchar(64)
                   constraints:
                     primaryKey: true
                     nullable: false
@@ -16,7 +19,6 @@ databaseChangeLog:
                   name: locked_by
                   type: varchar(255)
                   constraints:
-                    primaryKey: true
                     nullable: false
               - column:
                   name: lock_until
@@ -1039,3 +1041,10 @@ databaseChangeLog:
               CREATE UNIQUE INDEX idx_secrets_scope_generation
               ON secrets (name, environment, server, provider, generation)
               NULLS NOT DISTINCT
+        # A secret is scoped to exactly one owning entity; multi-scope rows are
+        # never legitimate (unlike activity_log).
+        - sql:
+            sql: >-
+              ALTER TABLE secrets
+              ADD CONSTRAINT check_secrets_single_scope
+              CHECK (num_nonnulls(environment, server, provider) = 1)

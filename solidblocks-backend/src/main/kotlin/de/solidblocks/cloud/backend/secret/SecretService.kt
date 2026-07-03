@@ -60,6 +60,8 @@ class SecretService(
     /**
      * Re-encrypts all secrets still on an older key version with the active key, including
      * retired generations so data encrypted with historic secret values stays decryptable.
+     * A secret that cannot be re-encrypted (missing key version, corrupt ciphertext) is
+     * logged and skipped so a single bad row does not block application startup.
      */
     @EventListener(ApplicationReadyEvent::class)
     fun rotateSecretKeys() {
@@ -70,7 +72,12 @@ class SecretService(
         val activeVersion = baseConfiguration.activeKeyVersion
         val rotated =
             repository.listByKeyVersionBelow(activeVersion).count {
-                repository.reEncrypt(it.id, it.secret.keyVersion, encryptWithActiveKey(it.decrypt()))
+                try {
+                    repository.reEncrypt(it.id, it.secret.keyVersion, encryptWithActiveKey(it.decrypt()))
+                } catch (e: Exception) {
+                    logger.error(e) { "failed to rotate secret ${it.id.uuid} from key version ${it.secret.keyVersion}" }
+                    false
+                }
             }
         if (rotated > 0) {
             logger.info { "rotated $rotated secrets to key version $activeVersion" }

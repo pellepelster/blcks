@@ -2,6 +2,7 @@ package de.solidblocks.cloud.model.secrets
 
 import de.solidblocks.base.EncryptedSecret
 import de.solidblocks.base.SolidblocksBaseConfiguration.Companion.INSECURE_DEFAULT_SECRET_KEY
+import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.ModelTestConfiguration
 import de.solidblocks.cloud.model.db.tables.references.SECRETS
 import de.solidblocks.cloud.model.encryptedWithDefaultKey
@@ -161,6 +162,38 @@ class SecretsRepositoryTest
                 .get(SecretType.BackupEncryptionKey, environmentB.id)!!
                 .secret
                 .decrypt(INSECURE_DEFAULT_SECRET_KEY) shouldBe "key-b"
+        }
+
+        @Test
+        fun `the schema rejects a secret scoped to more than one entity`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val secret = encryptedWithDefaultKey("the-secret")
+
+            shouldThrow<DataAccessException> {
+                modelTestbed.dsl
+                    .insertInto(SECRETS)
+                    .columns(
+                        SECRETS.ID,
+                        SECRETS.NAME,
+                        SECRETS.ENVIRONMENT,
+                        SECRETS.SERVER,
+                        SECRETS.GENERATION,
+                        SECRETS.CIPHERTEXT,
+                        SECRETS.SALT,
+                        SECRETS.KEY_VERSION,
+                        SECRETS.CREATED,
+                    ).values(
+                        ModelConstants.newId(),
+                        SecretType.ServerSshPrivateKey.secretName,
+                        fixture.environment.id.uuid,
+                        fixture.server.id.uuid,
+                        1,
+                        secret.ciphertext,
+                        secret.salt,
+                        secret.keyVersion,
+                        ModelConstants.modelNow(),
+                    ).execute()
+            }
         }
 
         @Test

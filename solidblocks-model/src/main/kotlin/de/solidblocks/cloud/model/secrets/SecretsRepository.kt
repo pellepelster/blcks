@@ -194,6 +194,7 @@ class SecretsRepository(
                 ),
             retired = get(SECRETS.RETIRED)?.toInstant(),
             created = get(SECRETS.CREATED)!!.toInstant(),
+            updated = get(SECRETS.UPDATED)?.toInstant(),
         )
     }
 }
