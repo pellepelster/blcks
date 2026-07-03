@@ -5,8 +5,9 @@
 export { SectionOutlet } from './section-outlet/section-outlet';
 export { ResourceListPage } from './resource-list-page/resource-list-page';
 export { Paginator } from './paginator/paginator';
+export { EntityStatus } from './entity-status/entity-status';
 export { LocalDateTimePipe } from './local-date-time.pipe';
-export { load, type LoadTarget } from './load';
+export { load, poll, type LoadTarget } from './load';
 export { countSubtitle } from './subtitle';
 export { formatMemory, formatDisk } from './format';
 export { FailedImages } from './failed-images';

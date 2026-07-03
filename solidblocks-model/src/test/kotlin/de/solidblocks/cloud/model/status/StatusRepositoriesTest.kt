@@ -11,78 +11,78 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
-import java.util.*
+import java.util.UUID
 
 @SpringBootTest(classes = [ModelTestConfiguration::class])
 @ExtendWith(ModelTestbedExtension::class)
 class StatusRepositoriesTest
-@Autowired
-constructor(
-    private val healthRepository: EntityHealthRepository,
-    private val statusRepository: EntityStatusRepository,
-) {
-    @Test
-    fun `latest health returns the most recently written status`() {
-        val id = EntityId(UUID.randomUUID())
+    @Autowired
+    constructor(
+        private val healthRepository: EntityHealthRepository,
+        private val statusRepository: EntityStatusRepository,
+    ) {
+        @Test
+        fun `latest health returns the most recently written status`() {
+            val id = EntityId(UUID.randomUUID())
 
-        healthRepository.latest(id).shouldBeNull()
+            healthRepository.latest(id).shouldBeNull()
 
-        healthRepository.updateStatus(id, HealthStatus.unhealthy)
-        healthRepository.updateStatus(id, HealthStatus.healthy)
+            healthRepository.updateStatus(id, HealthStatus.unhealthy)
+            healthRepository.updateStatus(id, HealthStatus.healthy)
 
-        healthRepository.latest(id)?.status shouldBe HealthStatus.healthy
-    }
+            healthRepository.latest(id)?.status shouldBe HealthStatus.healthy
+        }
 
-    @Test
-    fun `health list returns most recent first and honours the limit even when timestamps tie`() {
-        val id = EntityId(UUID.randomUUID())
+        @Test
+        fun `health list returns most recent first and honours the limit even when timestamps tie`() {
+            val id = EntityId(UUID.randomUUID())
 
-        // Written in the same tick; the UUIDv7 id tie-breaks by insertion order.
-        healthRepository.updateStatus(id, HealthStatus.unknown)
-        healthRepository.updateStatus(id, HealthStatus.unhealthy)
-        healthRepository.updateStatus(id, HealthStatus.healthy)
+            // Written in the same tick; the UUIDv7 id tie-breaks by insertion order.
+            healthRepository.updateStatus(id, HealthStatus.unknown)
+            healthRepository.updateStatus(id, HealthStatus.unhealthy)
+            healthRepository.updateStatus(id, HealthStatus.healthy)
 
-        healthRepository.list(id, 3).map { it.status } shouldBe
-            listOf(HealthStatus.healthy, HealthStatus.unhealthy, HealthStatus.unknown)
-        healthRepository.list(id, 1).map { it.status } shouldBe listOf(HealthStatus.healthy)
-    }
+            healthRepository.list(id, 3).map { it.status } shouldBe
+                listOf(HealthStatus.healthy, HealthStatus.unhealthy, HealthStatus.unknown)
+            healthRepository.list(id, 1).map { it.status } shouldBe listOf(HealthStatus.healthy)
+        }
 
-    @Test
-    fun `latest status returns the most recently written status`() {
-        val id = EntityId(UUID.randomUUID())
+        @Test
+        fun `latest status returns the most recently written status`() {
+            val id = EntityId(UUID.randomUUID())
 
-        statusRepository.latest(id.uuid).shouldBeNull()
+            statusRepository.latest(id.uuid).shouldBeNull()
 
-        statusRepository.updateStatus(id, EntityStatus.applyPending)
-        statusRepository.updateStatus(id, EntityStatus.ok)
+            statusRepository.updateStatus(id, EntityStatus.applyPending)
+            statusRepository.updateStatus(id, EntityStatus.ok)
 
-        statusRepository.latest(id.uuid).let {
-            it?.status shouldBe EntityStatus.ok
-            it?.entity shouldBe id.uuid
+            statusRepository.latest(id.uuid).let {
+                it?.status shouldBe EntityStatus.ok
+                it?.entity shouldBe id.uuid
+            }
+        }
+
+        @Test
+        fun `latest status honours the condition filter`() {
+            val id = EntityId(UUID.randomUUID())
+            statusRepository.updateStatus(id, EntityStatus.applyRunning)
+            statusRepository.updateStatus(id, EntityStatus.ok)
+
+            statusRepository.latest(id.uuid, ENTITY_STATUS.STATUS.eq(EntityStatus.applyRunning.name))?.status shouldBe
+                EntityStatus.applyRunning
+            statusRepository.latest(id.uuid, ENTITY_STATUS.STATUS.eq(EntityStatus.error.name)).shouldBeNull()
+        }
+
+        @Test
+        fun `cleanupEphemeralData removes all health and status rows`() {
+            val id = EntityId(UUID.randomUUID())
+            healthRepository.updateStatus(id, HealthStatus.healthy)
+            statusRepository.updateStatus(id, EntityStatus.ok)
+
+            healthRepository.cleanupEphemeralData()
+            statusRepository.cleanupEphemeralData()
+
+            healthRepository.latest(id).shouldBeNull()
+            statusRepository.latest(id.uuid).shouldBeNull()
         }
     }
-
-    @Test
-    fun `latest status honours the condition filter`() {
-        val id = EntityId(UUID.randomUUID())
-        statusRepository.updateStatus(id, EntityStatus.applyRunning)
-        statusRepository.updateStatus(id, EntityStatus.ok)
-
-        statusRepository.latest(id.uuid, ENTITY_STATUS.STATUS.eq(EntityStatus.applyRunning.name))?.status shouldBe
-            EntityStatus.applyRunning
-        statusRepository.latest(id.uuid, ENTITY_STATUS.STATUS.eq(EntityStatus.error.name)).shouldBeNull()
-    }
-
-    @Test
-    fun `cleanupEphemeralData removes all health and status rows`() {
-        val id = EntityId(UUID.randomUUID())
-        healthRepository.updateStatus(id, HealthStatus.healthy)
-        statusRepository.updateStatus(id, EntityStatus.ok)
-
-        healthRepository.cleanupEphemeralData()
-        statusRepository.cleanupEphemeralData()
-
-        healthRepository.latest(id).shouldBeNull()
-        statusRepository.latest(id.uuid).shouldBeNull()
-    }
-}

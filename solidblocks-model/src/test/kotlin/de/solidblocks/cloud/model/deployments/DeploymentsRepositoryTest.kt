@@ -23,219 +23,223 @@ import org.springframework.boot.test.context.SpringBootTest
 @SpringBootTest(classes = [ModelTestConfiguration::class])
 @ExtendWith(ModelTestbedExtension::class)
 class DeploymentsRepositoryTest
-@Autowired
-constructor(
-    private val repository: DeploymentsRepository,
-    private val healthRepository: EntityHealthRepository,
-    val statusRepository: EntityStatusRepository,
-) {
-    @Test
-    fun `create persists a deployment retrievable by id with its breadcrumbs`(modelTestbed: ModelTestbed) {
-        val fixture = modelTestbed.serviceFixture()
+    @Autowired
+    constructor(
+        private val repository: DeploymentsRepository,
+        private val healthRepository: EntityHealthRepository,
+        val statusRepository: EntityStatusRepository,
+    ) {
+        @Test
+        fun `create persists a deployment retrievable by id with its breadcrumbs`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
 
-        val created =
-            repository.create(fixture.service.id, fixture.server.id, fixture.environment.id, adminPermissions())
+            val created =
+                repository.create(fixture.service.id, fixture.server.id, fixture.environment.id, adminPermissions())
 
-        created.service.id shouldBe fixture.service.id
-        created.environment.id shouldBe fixture.environment.id
-        created.server.id shouldBe fixture.server.id
-        created.version.shouldBeNull()
-        created.supersededBy.shouldBeNull()
+            created.service.id shouldBe fixture.service.id
+            created.environment.id shouldBe fixture.environment.id
+            created.server.id shouldBe fixture.server.id
+            created.version.shouldBeNull()
+            created.supersededBy.shouldBeNull()
 
-        repository.get(created.id, adminPermissions())?.id shouldBe created.id
-    }
+            repository.get(created.id, adminPermissions())?.id shouldBe created.id
+        }
 
-    @Test
-    fun `create persists the pinned configuration version and target server`(modelTestbed: ModelTestbed) {
-        val fixture = modelTestbed.serviceFixture()
+        @Test
+        fun `create persists the pinned configuration version and target server`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
 
-        val created = repository.create(
-            fixture.service.id,
-            fixture.server.id,
-            fixture.environment.id,
-            adminPermissions(),
-            version = 3
-        )
+            val created =
+                repository.create(
+                    fixture.service.id,
+                    fixture.server.id,
+                    fixture.environment.id,
+                    adminPermissions(),
+                    version = 3,
+                )
 
-        created.version shouldBe 3
-        created.server.id shouldBe fixture.server.id
+            created.version shouldBe 3
+            created.server.id shouldBe fixture.server.id
 
-        repository.get(created.id, adminPermissions())!!.let {
-            it.version shouldBe 3
-            it.server.id shouldBe fixture.server.id
+            repository.get(created.id, adminPermissions())!!.let {
+                it.version shouldBe 3
+                it.server.id shouldBe fixture.server.id
+            }
+        }
+
+        @Test
+        fun `creating a new deployment supersedes the previous active one`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+
+            val first = repository.create(fixture.service.id, fixture.server.id, fixture.environment.id, adminPermissions())
+            val second =
+                repository.create(fixture.service.id, fixture.server.id, fixture.environment.id, adminPermissions())
+
+            repository.activeDeployments(fixture.environment.id, adminPermissions()).let {
+                it shouldHaveSize 1
+                it.single().id shouldBe second.id
+            }
+            repository.isActive(first.id, adminPermissions()) shouldBe false
+            repository.isActive(second.id, adminPermissions()) shouldBe true
+            repository.previousDeployment(second.id)?.id shouldBe first.id
+        }
+
+        @Test
+        fun `the active deployment is listable for the environment`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment =
+                repository.create(fixture.service.id, fixture.server.id, fixture.environment.id, adminPermissions())
+
+            val active = repository.activeDeployments(fixture.environment.id, adminPermissions())
+
+            active shouldHaveSize 1
+            active.single().id shouldBe deployment.id
+        }
+
+        @Test
+        fun `a deployment carries service, resource group and tenant references from the list joins`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+
+            val created =
+                repository.create(fixture.service.id, fixture.server.id, fixture.environment.id, adminPermissions())
+
+            created.service.id shouldBe fixture.service.id
+            created.service.name shouldBe fixture.service.name
+            created.service.type shouldBe fixture.service.type
+            created.service.resourceGroup.id shouldBe fixture.resourceGroup.id
+            created.service.resourceGroup.tenant.id shouldBe fixture.tenant.id
+            created.environment.tenant.id shouldBe fixture.tenant.id
+        }
+
+        @Test
+        fun `a deployment stays retrievable after its service is soft deleted`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment =
+                repository.create(fixture.service.id, fixture.server.id, fixture.environment.id, adminPermissions())
+
+            modelTestbed.servicesRepository.markDeleted(fixture.service.id, adminPermissions()) shouldBe true
+
+            repository
+                .get(deployment.id, adminPermissions())
+                .shouldNotBeNull()
+                .service.id shouldBe fixture.service.id
+        }
+
+        @Test
+        fun `deployments are retrievable by resource id and listable by service, environment and tenant`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+
+            val deployment =
+                repository.create(fixture.service.id, fixture.server.id, fixture.environment.id, adminPermissions())
+
+            repository.get(deployment.resourceId, adminPermissions())?.id shouldBe deployment.id
+            repository.list(fixture.service.id, adminPermissions()).map { it.id } shouldBe listOf(deployment.id)
+            repository.list(fixture.environment.id, adminPermissions()).map { it.id } shouldBe listOf(deployment.id)
+            repository.list(fixture.tenant.id, adminPermissions()).map { it.id } shouldBe listOf(deployment.id)
+            repository.hasActiveDeployment(fixture.environment.id, fixture.service.id, adminPermissions()) shouldBe true
+        }
+
+        @Test
+        fun `the active deployment is reachable by service, tenant and globally`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+
+            val first = repository.create(fixture.service.id, fixture.server.id, fixture.environment.id, adminPermissions())
+            val second =
+                repository.create(fixture.service.id, fixture.server.id, fixture.environment.id, adminPermissions())
+
+            repository
+                .activeDeployment(
+                    fixture.environment.id,
+                    fixture.service.id,
+                    adminPermissions(),
+                )?.id shouldBe second.id
+            repository.activeDeployments(fixture.service.id, adminPermissions()).map { it.id } shouldBe listOf(second.id)
+            repository.activeDeployments(fixture.tenant.id, adminPermissions()).map { it.id } shouldBe listOf(second.id)
+            repository.activeDeployments().map { it.id } shouldBe listOf(second.id)
+            repository.previousDeployment(second.id)?.id shouldBe first.id
+        }
+
+        @Test
+        fun `a resource group scoped permission only exposes that group's deployments`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
+            val groupA = modelTestbed.resourceGroupsRepository.create(tenant.id, "rga", adminPermissions())
+            val groupB = modelTestbed.resourceGroupsRepository.create(tenant.id, "rgb", adminPermissions())
+            val serviceA =
+                modelTestbed.servicesRepository.create(groupA.id, randomName("service"), "docker", adminPermissions())
+            val serviceB =
+                modelTestbed.servicesRepository.create(groupB.id, randomName("service"), "docker", adminPermissions())
+
+            val provider = modelTestbed.providersRepository.create("libvirt", "libvirt", adminPermissions())
+            val serverType =
+                modelTestbed.serverTypesRepository.create("type1", provider.id, 1, 2, 16, DiskType.SSD, adminPermissions())
+
+            val environment =
+                modelTestbed.environmentsRepository.create(
+                    tenant = tenant.id,
+                    name = randomName("environment"),
+                    sshPrivateKey = "private",
+                    sshPublicKey = "public",
+                    publicDefault = false,
+                    permissions = adminPermissions(),
+                )
+            val server =
+                modelTestbed.serversRepository.create(
+                    serverType.id,
+                    "test-server",
+                    tenant.id,
+                    environment.id,
+                    adminPermissions(),
+                )
+
+            val deploymentA = repository.create(serviceA.id, server.id, environment.id, adminPermissions())
+            repository.create(serviceB.id, server.id, environment.id, adminPermissions())
+
+            repository.list(adminPermissions()) shouldHaveSize 2
+            repository
+                .list("srn:${tenant.name.name}:rga:*".parsePermissions())
+                .map { it.id } shouldBe listOf(deploymentA.id)
+        }
+
+        @Test
+        fun `a deployment still resolves its service after the service is updated`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment =
+                repository.create(fixture.service.id, fixture.server.id, fixture.environment.id, adminPermissions())
+
+            // the service is updated in place, so it keeps its id
+            modelTestbed.servicesRepository
+                .update(fixture.service.id, randomName("service"), adminPermissions())
+                .shouldNotBeNull()
+
+            repository.get(deployment.id, adminPermissions())!!.service.id shouldBe fixture.service.id
+        }
+
+        @Test
+        fun `entity status surfaces on the deployment and drives runningDeployments`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment =
+                repository.create(fixture.service.id, fixture.server.id, fixture.environment.id, adminPermissions())
+
+            repository.get(deployment.id, adminPermissions())!!.status.status shouldBe EntityStatus.unknown
+            repository.runningDeployments(fixture.service.id, fixture.environment.id) shouldBe 0
+
+            statusRepository.updateStatus(deployment.id, EntityStatus.applyRunning)
+
+            repository.get(deployment.id, adminPermissions())!!.status.status shouldBe EntityStatus.applyRunning
+            repository.runningDeployments(fixture.service.id, fixture.environment.id) shouldBe 1
+        }
+
+        @Test
+        fun `a deployment surfaces its latest health via the join, defaulting to unknown`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment =
+                repository.create(fixture.service.id, fixture.server.id, fixture.environment.id, adminPermissions())
+
+            repository.get(deployment.id, adminPermissions())!!.health.status shouldBe HealthStatus.unknown
+
+            healthRepository.updateStatus(deployment.id, HealthStatus.unhealthy)
+            healthRepository.updateStatus(deployment.id, HealthStatus.healthy)
+
+            repository.get(deployment.id, adminPermissions())!!.health.status shouldBe HealthStatus.healthy
         }
     }
-
-    @Test
-    fun `creating a new deployment supersedes the previous active one`(modelTestbed: ModelTestbed) {
-        val fixture = modelTestbed.serviceFixture()
-
-        val first = repository.create(fixture.service.id, fixture.server.id, fixture.environment.id, adminPermissions())
-        val second =
-            repository.create(fixture.service.id, fixture.server.id, fixture.environment.id, adminPermissions())
-
-        repository.activeDeployments(fixture.environment.id, adminPermissions()).let {
-            it shouldHaveSize 1
-            it.single().id shouldBe second.id
-        }
-        repository.isActive(first.id, adminPermissions()) shouldBe false
-        repository.isActive(second.id, adminPermissions()) shouldBe true
-        repository.previousDeployment(second.id)?.id shouldBe first.id
-    }
-
-    @Test
-    fun `the active deployment is listable for the environment`(modelTestbed: ModelTestbed) {
-        val fixture = modelTestbed.serviceFixture()
-        val deployment =
-            repository.create(fixture.service.id, fixture.server.id, fixture.environment.id, adminPermissions())
-
-        val active = repository.activeDeployments(fixture.environment.id, adminPermissions())
-
-        active shouldHaveSize 1
-        active.single().id shouldBe deployment.id
-    }
-
-    @Test
-    fun `a deployment carries service, resource group and tenant references from the list joins`(modelTestbed: ModelTestbed) {
-        val fixture = modelTestbed.serviceFixture()
-
-        val created =
-            repository.create(fixture.service.id, fixture.server.id, fixture.environment.id, adminPermissions())
-
-        created.service.id shouldBe fixture.service.id
-        created.service.name shouldBe fixture.service.name
-        created.service.type shouldBe fixture.service.type
-        created.service.resourceGroup.id shouldBe fixture.resourceGroup.id
-        created.service.resourceGroup.tenant.id shouldBe fixture.tenant.id
-        created.environment.tenant.id shouldBe fixture.tenant.id
-    }
-
-    @Test
-    fun `a deployment stays retrievable after its service is soft deleted`(modelTestbed: ModelTestbed) {
-        val fixture = modelTestbed.serviceFixture()
-        val deployment =
-            repository.create(fixture.service.id, fixture.server.id, fixture.environment.id, adminPermissions())
-
-        modelTestbed.servicesRepository.markDeleted(fixture.service.id, adminPermissions()) shouldBe true
-
-        repository
-            .get(deployment.id, adminPermissions())
-            .shouldNotBeNull()
-            .service.id shouldBe fixture.service.id
-    }
-
-    @Test
-    fun `deployments are retrievable by resource id and listable by service, environment and tenant`(modelTestbed: ModelTestbed) {
-        val fixture = modelTestbed.serviceFixture()
-
-        val deployment =
-            repository.create(fixture.service.id, fixture.server.id, fixture.environment.id, adminPermissions())
-
-        repository.get(deployment.resourceId, adminPermissions())?.id shouldBe deployment.id
-        repository.list(fixture.service.id, adminPermissions()).map { it.id } shouldBe listOf(deployment.id)
-        repository.list(fixture.environment.id, adminPermissions()).map { it.id } shouldBe listOf(deployment.id)
-        repository.list(fixture.tenant.id, adminPermissions()).map { it.id } shouldBe listOf(deployment.id)
-        repository.hasActiveDeployment(fixture.environment.id, fixture.service.id, adminPermissions()) shouldBe true
-    }
-
-    @Test
-    fun `the active deployment is reachable by service, tenant and globally`(modelTestbed: ModelTestbed) {
-        val fixture = modelTestbed.serviceFixture()
-
-        val first = repository.create(fixture.service.id, fixture.server.id, fixture.environment.id, adminPermissions())
-        val second =
-            repository.create(fixture.service.id, fixture.server.id, fixture.environment.id, adminPermissions())
-
-        repository.activeDeployment(
-            fixture.environment.id,
-            fixture.service.id,
-            adminPermissions()
-        )?.id shouldBe second.id
-        repository.activeDeployments(fixture.service.id, adminPermissions()).map { it.id } shouldBe listOf(second.id)
-        repository.activeDeployments(fixture.tenant.id, adminPermissions()).map { it.id } shouldBe listOf(second.id)
-        repository.activeDeployments().map { it.id } shouldBe listOf(second.id)
-        repository.previousDeployment(second.id)?.id shouldBe first.id
-    }
-
-    @Test
-    fun `a resource group scoped permission only exposes that group's deployments`(modelTestbed: ModelTestbed) {
-        val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
-        val groupA = modelTestbed.resourceGroupsRepository.create(tenant.id, "rga", adminPermissions())
-        val groupB = modelTestbed.resourceGroupsRepository.create(tenant.id, "rgb", adminPermissions())
-        val serviceA =
-            modelTestbed.servicesRepository.create(groupA.id, randomName("service"), "docker", adminPermissions())
-        val serviceB =
-            modelTestbed.servicesRepository.create(groupB.id, randomName("service"), "docker", adminPermissions())
-
-        val provider = modelTestbed.providersRepository.create("libvirt", "libvirt", adminPermissions())
-        val serverType =
-            modelTestbed.serverTypesRepository.create("type1", provider.id, 1, 2, 16, DiskType.SSD, adminPermissions())
-
-        val environment =
-            modelTestbed.environmentsRepository.create(
-                tenant = tenant.id,
-                name = randomName("environment"),
-                sshPrivateKey = "private",
-                sshPublicKey = "public",
-                publicDefault = false,
-                permissions = adminPermissions(),
-            )
-        val server = modelTestbed.serversRepository.create(
-            serverType.id,
-            "test-server",
-            tenant.id,
-            environment.id,
-            adminPermissions()
-        )
-
-        val deploymentA = repository.create(serviceA.id, server.id, environment.id, adminPermissions())
-        repository.create(serviceB.id, server.id, environment.id, adminPermissions())
-
-        repository.list(adminPermissions()) shouldHaveSize 2
-        repository
-            .list("srn:${tenant.name.name}:rga:*".parsePermissions())
-            .map { it.id } shouldBe listOf(deploymentA.id)
-    }
-
-    @Test
-    fun `a deployment still resolves its service after the service is updated`(modelTestbed: ModelTestbed) {
-        val fixture = modelTestbed.serviceFixture()
-        val deployment =
-            repository.create(fixture.service.id, fixture.server.id, fixture.environment.id, adminPermissions())
-
-        // the service is updated in place, so it keeps its id
-        modelTestbed.servicesRepository.update(fixture.service.id, randomName("service"), adminPermissions())
-            .shouldNotBeNull()
-
-        repository.get(deployment.id, adminPermissions())!!.service.id shouldBe fixture.service.id
-    }
-
-    @Test
-    fun `entity status surfaces on the deployment and drives runningDeployments`(modelTestbed: ModelTestbed) {
-        val fixture = modelTestbed.serviceFixture()
-        val deployment =
-            repository.create(fixture.service.id, fixture.server.id, fixture.environment.id, adminPermissions())
-
-        repository.get(deployment.id, adminPermissions())!!.status.status shouldBe EntityStatus.unknown
-        repository.runningDeployments(fixture.service.id, fixture.environment.id) shouldBe 0
-
-        statusRepository.updateStatus(deployment.id, EntityStatus.applyRunning)
-
-        repository.get(deployment.id, adminPermissions())!!.status.status shouldBe EntityStatus.applyRunning
-        repository.runningDeployments(fixture.service.id, fixture.environment.id) shouldBe 1
-    }
-
-    @Test
-    fun `a deployment surfaces its latest health via the join, defaulting to unknown`(modelTestbed: ModelTestbed) {
-        val fixture = modelTestbed.serviceFixture()
-        val deployment =
-            repository.create(fixture.service.id, fixture.server.id, fixture.environment.id, adminPermissions())
-
-        repository.get(deployment.id, adminPermissions())!!.health.status shouldBe HealthStatus.unknown
-
-        healthRepository.updateStatus(deployment.id, HealthStatus.unhealthy)
-        healthRepository.updateStatus(deployment.id, HealthStatus.healthy)
-
-        repository.get(deployment.id, adminPermissions())!!.health.status shouldBe HealthStatus.healthy
-    }
-}

@@ -47,33 +47,31 @@ import org.springframework.boot.test.context.SpringBootTest
 )
 @ExtendWith(ModelTestbedExtension::class)
 class ServersServiceProvisioningTest
-@Autowired
-constructor(
-    private val serversService: ServersService,
-    private val serverTypeService: ServerTypeService,
-    private val providerService: ProviderService,
-    private val healthService: EntityHealthService,
-) {
+    @Autowired
+    constructor(
+        private val serversService: ServersService,
+        private val serverTypeService: ServerTypeService,
+        private val providerService: ProviderService,
+        private val healthService: EntityHealthService,
+    ) {
+        private fun permissions(tenant: TenantEntity) = ResourcePermissions.tenantPermissions(tenant.name)
 
-    private fun permissions(tenant: TenantEntity) = ResourcePermissions.tenantPermissions(tenant.name)
+        private fun seedServerType(name: String) {
+            providerService.getByName(ProviderName("libvirt"), adminPermissions())
+                ?: providerService.create("libvirt", "libvirt", adminPermissions())
+            serverTypeService.create(name, "libvirt", 2, 4096, 40, DiskType.SSD.literal, adminPermissions())
+        }
 
-    private fun seedServerType(name: String) {
-        providerService.getByName(ProviderName("libvirt"), adminPermissions())
-            ?: providerService.create("libvirt", "libvirt", adminPermissions())
-        serverTypeService.create(name, "libvirt", 2, 4096, 40, DiskType.SSD.literal, adminPermissions())
+        @Test
+        fun `server creation provisioning flow`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.tenantFixture()
+            seedServerType("cx21")
+
+            val server = serversService.create(fixture.tenant.id, "web-1", "cx21", permissions(fixture.tenant))
+
+            healthService.latest(server.server.id) shouldBe null
+
+            val latestHealth = await untilNotNull { healthService.latest(server.server.id) }
+            latestHealth.status shouldBe HealthStatus.unknown
+        }
     }
-
-    @Test
-    fun `server creation provisioning flow`(modelTestbed: ModelTestbed) {
-        val fixture = modelTestbed.tenantFixture()
-        seedServerType("cx21")
-
-        val server = serversService.create(fixture.tenant.id, "web-1", "cx21", permissions(fixture.tenant))
-
-        healthService.latest(server.server.id) shouldBe null
-
-        val latestHealth = await untilNotNull { healthService.latest(server.server.id) }
-        latestHealth.status shouldBe HealthStatus.unknown
-    }
-
-}

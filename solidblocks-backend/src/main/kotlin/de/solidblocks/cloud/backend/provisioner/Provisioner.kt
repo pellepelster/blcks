@@ -14,54 +14,48 @@ import de.solidblocks.cloud.api.resources.BaseInfrastructureResource
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.provisioner.BaseProvisioner
 import io.github.oshai.kotlinlogging.KotlinLogging
-import org.springframework.stereotype.Component
 
 class Provisioner(
     registry: ProvisionersRegistry,
 ) : BaseProvisioner<ProvisionerDiffContext, ProvisionerApplyContext, ProvisionerDestroyContext, ProvisionerLookupContext>(
-    registry,
-) {
+        registry,
+    ) {
     private val logger = KotlinLogging.logger {}
 
-    val nullLogger = object : LogContext {
-        override val indent: Int
-            get() = 1
+    val nullLogger =
+        object : LogContext {
+            override val indent: Int
+                get() = 1
 
-        override fun indent(): LogContext {
-            return this
+            override fun indent(): LogContext = this
+
+            override fun unindent(): LogContext = this
+
+            override fun withTiming(): TimingLogContext {
+                TODO("Not yet implemented")
+            }
+
+            override fun info(message: String) {
+            }
+
+            override fun warning(message: String) {
+            }
+
+            override fun debug(message: String) {
+            }
+
+            override fun error(message: String) {
+            }
+
+            override fun success(message: String) {
+            }
+
+            override fun bold(message: String) = message
+
+            override fun dim(message: String) = message
         }
 
-        override fun unindent(): LogContext {
-            return this
-        }
-
-        override fun withTiming(): TimingLogContext {
-            TODO("Not yet implemented")
-        }
-
-        override fun info(message: String) {
-        }
-
-        override fun warning(message: String) {
-        }
-
-        override fun debug(message: String) {
-        }
-
-        override fun error(message: String) {
-        }
-
-        override fun success(message: String) {
-        }
-
-        override fun bold(message: String) = message
-
-        override fun dim(message: String) = message
-    }
-
-    fun diff(
-        resourceGroups: List<ResourceGroup>,
-    ): Result<Map<ResourceGroup, List<ResourceDiff>>> =
+    fun diff(resourceGroups: List<ResourceGroup>): Result<Map<ResourceGroup, List<ResourceDiff>>> =
         super.diff(resourceGroups, { false }, nullLogger, {
             object : ProvisionerDiffContext {
             }

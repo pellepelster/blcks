@@ -8,7 +8,7 @@ import de.solidblocks.cloud.model.status.EntityHealthRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.core.env.Environment
 import org.springframework.stereotype.Component
-import java.util.*
+import java.util.UUID
 
 @Component
 class EntityHealthService(
@@ -39,8 +39,7 @@ class EntityHealthService(
 
     fun latest(entity: Entity<*>) = latest(entity.id)
 
-    fun latest(id: UUID) =
-        repository.latest(id)
+    fun latest(id: UUID) = repository.latest(id)
 
     fun updateStatus(
         id: EntityId,

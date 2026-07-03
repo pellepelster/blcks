@@ -1,5 +1,6 @@
 import { WritableSignal } from '@angular/core';
-import { Observable } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { catchError, map, Observable, of, switchMap, timer } from 'rxjs';
 
 /** The writable signals a {@link load} call drives as a request progresses. */
 export interface LoadTarget<T> {
@@ -32,4 +33,37 @@ export function load<T>(
       target.loading.set(false);
     },
   });
+}
+
+/**
+ * Like {@link load}, but re-fetches every `intervalMs`: `loading` only covers the
+ * initial fetch, later ticks update `value` silently. A failed tick sets `error`
+ * and polling continues, so the next success clears it again. Must be called in an
+ * injection context (e.g. a component constructor); polling stops on destroy.
+ */
+export function poll<T>(
+  sourceFactory: () => Observable<T>,
+  intervalMs: number,
+  target: LoadTarget<T>,
+): void {
+  target.loading.set(true);
+  timer(0, intervalMs)
+    .pipe(
+      switchMap(() =>
+        sourceFactory().pipe(
+          map((value) => ({ ok: true as const, value })),
+          catchError(() => of({ ok: false as const })),
+        ),
+      ),
+      takeUntilDestroyed(),
+    )
+    .subscribe((result) => {
+      if (result.ok) {
+        target.value.set(result.value);
+        target.error.set(false);
+      } else {
+        target.error.set(true);
+      }
+      target.loading.set(false);
+    });
 }

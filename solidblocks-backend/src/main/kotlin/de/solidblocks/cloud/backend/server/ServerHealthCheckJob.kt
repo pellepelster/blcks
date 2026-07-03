@@ -16,10 +16,10 @@ class ServerHealthCheckJob(
     applicationContext: ApplicationContext,
     repository: ServersRepository,
 ) : BaseHealthCheckJob<ServerEntity, ServerId>(
-    applicationContext,
-    repository,
-    ServerHealthCheckJob::class,
-) {
+        applicationContext,
+        repository,
+        ServerHealthCheckJob::class,
+    ) {
     override fun healthCheck(
         entity: ServerEntity,
         jobData: JobDataMap,

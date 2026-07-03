@@ -39,6 +39,12 @@ tasks.named("openApiGenerate") {
   dependsOn(":solidblocks-backend:generateOpenApiDocs")
 }
 
+// The generated client lives inside spotless' `src/**` scan; order the tasks so
+// Gradle doesn't flag the undeclared producer/consumer relationship.
+tasks.named("spotlessKotlin") {
+  mustRunAfter("openApiGenerate")
+}
+
 tasks.register<NpmTask>("ngBuild") {
   dependsOn("npmInstall", "openApiGenerate")
   args.set(listOf("run", "build"))

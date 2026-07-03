@@ -239,6 +239,18 @@ $status-colors: (
     box-shadow: none;
   }
 }
+// One-shot attention pulse, fired when a status value changes
+.status-pulse {
+  animation: status-pulse 0.9s ease-out;
+}
+@keyframes status-pulse {
+  0% {
+    box-shadow: 0 0 0 0 currentColor;
+  }
+  100% {
+    box-shadow: 0 0 0 0.7rem transparent;
+  }
+}
 
 // Terminal / log panel — always dark, regardless of theme
 .terminal {

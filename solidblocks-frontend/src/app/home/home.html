@@ -1,1 +1,13 @@
-<div class="page"></div>
+<div class="page">
+  <app-page-header title="Tenant" subtitle="status and health" />
+  @if (loadError()) {
+    <div class="alert alert-danger">Failed to load tenant status.</div>
+  } @else if (tenantStatus(); as ts) {
+    <app-entity-status
+      [status]="ts.status"
+      [health]="ts.health"
+      [statusTimestamp]="ts.statusTimestamp"
+      [healthTimestamp]="ts.healthTimestamp"
+    />
+  }
+</div>

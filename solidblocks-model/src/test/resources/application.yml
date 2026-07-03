@@ -6,3 +6,7 @@ spring:
     url: jdbc:postgresql://localhost:5432/test
     username: postgres
     password: postgres
+    hikari:
+      # Every cached Spring test context keeps its own pool; the Hikari default of 10
+      # exhausts Postgres' max_connections once enough contexts have been created.
+      maximum-pool-size: 2

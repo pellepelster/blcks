@@ -1,20 +1,27 @@
-import { Component, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
-import { map } from 'rxjs';
+import { Component, inject, signal } from '@angular/core';
 
-import { InfoControllerService } from '../api';
+import { TenantsControllerService, TenantStatusResponse } from '../api';
+import { PageHeader } from '../page-header/page-header';
+import { EntityStatus, poll } from '../shared';
 
 @Component({
   selector: 'app-home',
-  imports: [RouterLink],
+  imports: [PageHeader, EntityStatus],
   templateUrl: './home.html',
   styleUrl: './home.css',
 })
 export class Home {
-  private readonly infoService = inject(InfoControllerService);
+  private readonly tenantsService = inject(TenantsControllerService);
 
-  protected readonly greeting = toSignal(
-    this.infoService.getInfo().pipe(map((info) => info.greeting)),
-  );
+  protected readonly loading = signal(true);
+  protected readonly loadError = signal(false);
+  protected readonly tenantStatus = signal<TenantStatusResponse | undefined>(undefined);
+
+  constructor() {
+    poll(() => this.tenantsService.getTenantStatus(), 10_000, {
+      loading: this.loading,
+      error: this.loadError,
+      value: this.tenantStatus,
+    });
+  }
 }
