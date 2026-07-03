@@ -17,6 +17,7 @@ import de.solidblocks.cloud.model.db.tables.references.SERVICE_LINK_VARIABLES
 import de.solidblocks.cloud.model.db.tables.references.SHEDLOCK
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.db.tables.references.USERS
+import de.solidblocks.cloud.model.encryptedWithDefaultKey
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentsRepository
 import de.solidblocks.cloud.model.providers.ProviderEntity
@@ -60,7 +61,7 @@ class ModelTestbed(
             environmentsRepository.create(
                 tenant = tenant.id,
                 name = ModelConstants.DEFAULT_ENVIRONMENT_NAME,
-                sshPrivateKey = "private",
+                sshPrivateKey = encryptedWithDefaultKey("private"),
                 sshPublicKey = "public",
                 publicDefault = true,
                 permissions = adminPermissions(),

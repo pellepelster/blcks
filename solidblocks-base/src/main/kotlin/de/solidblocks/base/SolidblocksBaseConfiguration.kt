@@ -6,17 +6,27 @@ import org.springframework.boot.context.properties.ConfigurationProperties
 data class SolidblocksBaseConfiguration(
     val instance: String = "local",
     val prod: Boolean = false,
-    val secretKey: String = INSECURE_DEFAULT_SECRET_KEY,
+    val secretKeys: Map<Int, String> = mapOf(1 to INSECURE_DEFAULT_SECRET_KEY),
     val rootDomain: String? = null,
     val debug: Boolean = false,
     val diffCheckInterval: Int = 30,
     val healthCheckInterval: Int = 30,
 ) {
+    val activeKeyVersion: Int get() = secretKeys.keys.max()
+
+    val activeKey: String get() = secretKeys.getValue(activeKeyVersion)
+
+    fun keyForVersion(version: Int): String =
+        secretKeys[version] ?: throw IllegalStateException("no encryption key configured for key version $version")
+
     init {
-        // The default key is only acceptable for local/test runs; a production instance must supply
-        // its own so secrets are never encrypted with a publicly known key.
-        require(!prod || (secretKey.isNotBlank() && secretKey != INSECURE_DEFAULT_SECRET_KEY)) {
-            "solidblocks.secret-key must be set to a non-default value when solidblocks.prod=true"
+        require(secretKeys.isNotEmpty()) { "solidblocks.secret-keys must contain at least one key" }
+        require(secretKeys.keys.all { it >= 1 }) { "solidblocks.secret-keys versions must be >= 1" }
+        require(secretKeys.values.none { it.isBlank() }) { "solidblocks.secret-keys must not contain blank keys" }
+        // Older versions may still hold the insecure default while their rows await rotation; only
+        // the active key (used for new encryption) must be a real secret in production.
+        require(!prod || activeKey != INSECURE_DEFAULT_SECRET_KEY) {
+            "the active key (highest version) in solidblocks.secret-keys must be non-default when solidblocks.prod=true"
         }
     }
 

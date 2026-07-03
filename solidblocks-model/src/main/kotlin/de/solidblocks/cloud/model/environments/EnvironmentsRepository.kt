@@ -1,6 +1,6 @@
 package de.solidblocks.cloud.model.environments
 
-import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.base.EncryptedSecret
 import de.solidblocks.cloud.model.BaseNamedRepository
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
@@ -18,8 +18,6 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.status.EntityHealthRepository
 import de.solidblocks.cloud.model.status.EntityStatusRepository
 import de.solidblocks.cloud.model.tenants.TenantEntityReference
-import de.solidblocks.cloud.model.utils.decrypt
-import de.solidblocks.cloud.model.utils.encrypt
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
@@ -31,7 +29,6 @@ class EnvironmentsRepository(
     dsl: DSLContext,
     val entityHealthRepository: EntityHealthRepository,
     val entityStatusRepository: EntityStatusRepository,
-    val baseConfiguration: SolidblocksBaseConfiguration,
 ) : BaseNamedRepository<EnvironmentEntity, EnvironmentId, EnvironmentName>(dsl) {
     override fun list(
         permissions: ResourcePermissions,
@@ -72,10 +69,10 @@ class EnvironmentsRepository(
                         TenantName(it.get(TENANTS.NAME)!!),
                     ),
                 sshPrivateKey =
-                    decrypt(
-                        baseConfiguration,
-                        it.get(ENVIRONMENTS.SSH_PRIVATE_KEY_SALT)!!,
-                        it.get(ENVIRONMENTS.SSH_PRIVATE_KEY)!!,
+                    EncryptedSecret(
+                        ciphertext = it.get(ENVIRONMENTS.SSH_PRIVATE_KEY)!!,
+                        salt = it.get(ENVIRONMENTS.SSH_PRIVATE_KEY_SALT)!!,
+                        keyVersion = it.get(ENVIRONMENTS.SSH_PRIVATE_KEY_VERSION)!!,
                     ),
                 sshPublicKey = it.get(ENVIRONMENTS.SSH_PUBLIC_KEY)!!,
                 publicDefault = it.get(ENVIRONMENTS.PUBLIC_DEFAULT)!!,
@@ -89,7 +86,7 @@ class EnvironmentsRepository(
     fun create(
         tenant: TenantId,
         name: String,
-        sshPrivateKey: String,
+        sshPrivateKey: EncryptedSecret,
         sshPublicKey: String,
         publicDefault: Boolean,
         permissions: ResourcePermissions,
@@ -106,8 +103,6 @@ class EnvironmentsRepository(
                 .execute()
         }
 
-        val encryptedSshPrivateKey = encrypt(baseConfiguration, sshPrivateKey)
-
         dsl
             .insertInto(ENVIRONMENTS)
             .columns(
@@ -116,6 +111,7 @@ class EnvironmentsRepository(
                 ENVIRONMENTS.NAME,
                 ENVIRONMENTS.SSH_PRIVATE_KEY,
                 ENVIRONMENTS.SSH_PRIVATE_KEY_SALT,
+                ENVIRONMENTS.SSH_PRIVATE_KEY_VERSION,
                 ENVIRONMENTS.SSH_PUBLIC_KEY,
                 ENVIRONMENTS.CREATED,
                 ENVIRONMENTS.PUBLIC_DEFAULT,
@@ -124,8 +120,9 @@ class EnvironmentsRepository(
                 id.uuid,
                 newResourceId(),
                 name,
-                encryptedSshPrivateKey.secret,
-                encryptedSshPrivateKey.salt,
+                sshPrivateKey.ciphertext,
+                sshPrivateKey.salt,
+                sshPrivateKey.keyVersion,
                 sshPublicKey,
                 modelNow(),
                 publicDefault,
@@ -162,4 +159,19 @@ class EnvironmentsRepository(
     ) = list(permissions, ENVIRONMENTS.RESOURCE_ID.eq(resourceId.id)).singleOrNull()
 
     fun hasPublic(permissions: ResourcePermissions) = list(permissions, ENVIRONMENTS.PUBLIC_DEFAULT.isTrue).isNotEmpty()
+
+    @Transactional
+    fun updateSshPrivateKey(
+        id: EnvironmentId,
+        expectedKeyVersion: Int,
+        sshPrivateKey: EncryptedSecret,
+    ): Boolean =
+        dsl
+            .update(ENVIRONMENTS)
+            .set(ENVIRONMENTS.SSH_PRIVATE_KEY, sshPrivateKey.ciphertext)
+            .set(ENVIRONMENTS.SSH_PRIVATE_KEY_SALT, sshPrivateKey.salt)
+            .set(ENVIRONMENTS.SSH_PRIVATE_KEY_VERSION, sshPrivateKey.keyVersion)
+            .where(ENVIRONMENTS.ID.eq(id.uuid))
+            .and(ENVIRONMENTS.SSH_PRIVATE_KEY_VERSION.eq(expectedKeyVersion))
+            .execute() == 1
 }

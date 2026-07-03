@@ -16,6 +16,7 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.maps.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
@@ -29,6 +30,7 @@ import org.springframework.boot.test.context.SpringBootTest
     ],
 )
 @ExtendWith(ModelTestbedExtension::class, LibvirtCleanupExtension::class)
+@Tag("integration")
 class ProvisionerTest
     @Autowired
     constructor(

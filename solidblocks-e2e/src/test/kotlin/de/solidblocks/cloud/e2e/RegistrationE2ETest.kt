@@ -10,6 +10,7 @@ import com.microsoft.playwright.options.AriaRole
 import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 
 /**
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.Test
  *
  * Run with `mise e2e`.
  */
+@Tag("integration")
 class RegistrationE2ETest {
     private val mailpit = Mailpit()
 

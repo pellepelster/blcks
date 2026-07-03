@@ -18,10 +18,12 @@ import de.solidblocks.cloud.ansible.roles.PostgresStandaloneRole
 import de.solidblocks.provider.libvirt.LibVirtWrapper
 import io.kotest.matchers.should
 import io.kotest.matchers.shouldNot
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 
 @ExtendWith(LibVirtVmExtension::class)
+@Tag("integration")
 class AnsiblePostgresStandaloneTest {
     val wiremock = WireMockServer(options().dynamicPort())
 

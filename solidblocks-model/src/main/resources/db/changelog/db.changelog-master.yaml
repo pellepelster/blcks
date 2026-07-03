@@ -940,3 +940,16 @@ databaseChangeLog:
                   name: actor
             indexName: idx_activity_log_actor
             tableName: activity_log
+  - changeSet:
+      id: 2-environments-ssh-private-key-version
+      author: blcks
+      changes:
+        - addColumn:
+            tableName: environments
+            columns:
+              - column:
+                  name: ssh_private_key_version
+                  type: int
+                  defaultValueNumeric: 1
+                  constraints:
+                    nullable: false

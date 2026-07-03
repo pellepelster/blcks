@@ -19,11 +19,13 @@ import de.solidblocks.provider.libvirt.LibVirtWrapper
 import de.solidblocks.ssh.SSHKeyUtils
 import io.kotest.matchers.should
 import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 
 @ExtendWith(SolidblocksTest::class)
 @ExtendWith(LibVirtVmExtension::class)
+@Tag("integration")
 public class BackupAndRestoreTest {
     val wiremock = WireMockServer(options().dynamicPort())
 

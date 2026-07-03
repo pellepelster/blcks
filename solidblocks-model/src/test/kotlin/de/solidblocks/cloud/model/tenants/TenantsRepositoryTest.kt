@@ -2,6 +2,7 @@ package de.solidblocks.cloud.model.tenants
 
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.model.ModelTestConfiguration
+import de.solidblocks.cloud.model.encryptedWithDefaultKey
 import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
@@ -122,7 +123,7 @@ class TenantsRepositoryTest
                 modelTestbed.environmentsRepository.create(
                     tenant = tenant.id,
                     name = randomName("environment"),
-                    sshPrivateKey = "private",
+                    sshPrivateKey = encryptedWithDefaultKey("private"),
                     sshPublicKey = "public",
                     publicDefault = false,
                     permissions = adminPermissions(),
@@ -148,7 +149,7 @@ class TenantsRepositoryTest
                 modelTestbed.environmentsRepository.create(
                     tenant = tenantB.id,
                     name = randomName("environment"),
-                    sshPrivateKey = "private",
+                    sshPrivateKey = encryptedWithDefaultKey("private"),
                     sshPublicKey = "public",
                     publicDefault = false,
                     permissions = adminPermissions(),

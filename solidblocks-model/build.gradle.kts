@@ -67,7 +67,6 @@ dependencies {
     implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310")
     implementation("com.github.f4b6a3:uuid-creator:6.1.1")
     implementation("org.liquibase:liquibase-core")
-    implementation("org.springframework.security:spring-security-crypto")
 
     // jOOQ codegen reads the schema from a running Postgres `jooq` database. The
     // driver stays on the plugin's isolated `jooqGenerator` classpath.

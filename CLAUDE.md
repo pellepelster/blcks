@@ -3,7 +3,7 @@
 Multi-project Gradle build:
 
 - `solidblocks-backend` — Spring Boot (Kotlin) REST API.
-- `solidblocks-model` — jOOQ data model/repositories; codegen runs the Liquibase changelog against H2.
+- `solidblocks-model` — jOOQ data model/repositories; codegen applies the Liquibase changelog to the local Postgres `jooq` database (localhost:5432, provisioned by `mise env:local:start`).
 - `solidblocks-frontend` — Angular app; API client generated from the backend's OpenAPI spec.
 - `solidblocks-keycloak` — Keycloakify (Angular) login theme. `buildKeycloakImage` bakes it into a Keycloak image; `assemble` builds both. Preview via `mise keycloak:storybook`.
 
@@ -17,6 +17,7 @@ Multi-project Gradle build:
 - Every business entity (`User`, `Group`, `Environment`, `Tenant`, …) is owned by a `<Entity>Service` in `solidblocks-backend`. All business logic and orchestration for that entity lives in its service.
 - A `<Entity>Service` is the **only** code that talks to its own `<Entity>Repository` (the jOOQ repositories in `solidblocks-model`). Controllers, seeders and other callers go through the service, never the repository.
 - A `<Entity>Service` **never** uses another entity's `<Entity>Repository` directly — it depends on that entity's `<Entity>Service` instead (e.g. `EnvironmentService` calls `TenantService`, not `TenantsRepository`). This keeps each entity's invariants in one place and avoids cross-entity coupling at the data layer.
+- Secrets cross the model boundary only as `EncryptedSecret` (encrypted at rest); services own encryption, decryption and key handling — repositories never see key material or plaintext secrets.
 - Classes that manage an external system (Keycloak, …) are named `<System>Manager` (e.g. `KeycloakManager`), not `*Service`. They are the only code that talks to that external system's client/SDK; services and orchestration go through the manager.
 - REST API DTOs are named `<Type>Request` (request bodies) and `<Type>Response` (responses) and live in the web layer next to their controller (e.g. `register/model/`). They are a wire-format contract, nothing more.
 - These `<Type>Request` / `<Type>Response` classes must **never** be referenced by an `<Entity>Service`, a `<System>Manager`, or the model. Controllers translate between DTOs and plain service inputs/outputs, so internal fields can't accidentally leak out through the API and domain logic stays decoupled from the wire format.
@@ -32,6 +33,7 @@ Multi-project Gradle build:
 - JUnit 5 (Jupiter) platform — `@Test`, lifecycle annotations, Testcontainers JUnit integration.
 - Assertions: [Kotest](https://kotest.io/docs/assertions/assertions.html) (`io.kotest:kotest-assertions-core`) only — no AssertJ, JUnit `Assertions`, or `kotlin.test`.
 - Name `@Test` methods with backtick-enclosed natural language describing the behavior (e.g. `` `addUser persists the user` ``), not camelCase. Lifecycle/helper methods keep normal identifiers. (Frontend vitest/Playwright tests use natural `it('…')` descriptions.)
+- Tests that need real infrastructure beyond Postgres — Playwright e2e (`solidblocks-e2e`) and qemu/libvirt VM tests — are marked `@Tag("integration")` and are excluded from `test`/`check` by default (opt in with `-PincludeIntegration`; wired in `buildSrc` kotlin-conventions). **Never run integration-tagged tests to verify changes**; verify with the unit/repository/service tests instead.
 
 ## Build & environment
 
