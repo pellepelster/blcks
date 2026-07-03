@@ -20,14 +20,20 @@ import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.servertypes.DiskType
+import de.solidblocks.cloud.model.status.EntityStatus
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import io.kotest.matchers.shouldBe
+import org.awaitility.kotlin.atMost
 import org.awaitility.kotlin.await
+import org.awaitility.kotlin.until
 import org.awaitility.kotlin.untilNotNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import java.time.Duration.ofMinutes
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 @SpringBootTest(
     classes = [
@@ -49,31 +55,35 @@ import org.springframework.boot.test.context.SpringBootTest
 )
 @ExtendWith(ModelTestbedExtension::class)
 class ServersServiceProvisioningTest
-    @Autowired
-    constructor(
-        private val serversService: ServersService,
-        private val serverTypeService: ServerTypeService,
-        private val providerService: ProviderService,
-        private val healthService: EntityHealthService,
-    ) {
-        private fun permissions(tenant: TenantEntity) = ResourcePermissions.tenantPermissions(tenant.name)
+@Autowired
+constructor(
+    private val serversService: ServersService,
+    private val serverTypeService: ServerTypeService,
+    private val providerService: ProviderService,
+    private val healthService: EntityHealthService,
+    private val statusService: EntityStatusService,
+) {
+    private fun permissions(tenant: TenantEntity) = ResourcePermissions.tenantPermissions(tenant.name)
 
-        private fun seedServerType(name: String) {
-            providerService.getByName(ProviderName("libvirt"), adminPermissions())
-                ?: providerService.create("libvirt", "libvirt", adminPermissions())
-            serverTypeService.create(name, "libvirt", 2, 4096, 40, DiskType.SSD.literal, adminPermissions())
-        }
-
-        @Test
-        fun `server creation provisioning flow`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.tenantFixture()
-            seedServerType("cx21")
-
-            val server = serversService.create(fixture.tenant.id, "web-1", "cx21", permissions(fixture.tenant))
-
-            healthService.latest(server.server.id) shouldBe null
-
-            val latestHealth = await untilNotNull { healthService.latest(server.server.id) }
-            latestHealth.status shouldBe HealthStatus.unknown
-        }
+    private fun seedServerType(name: String) {
+        providerService.getByName(ProviderName("libvirt"), adminPermissions())
+            ?: providerService.create("libvirt", "libvirt", adminPermissions())
+        serverTypeService.create(name, "libvirt", 2, 4096, 40, DiskType.SSD.literal, adminPermissions())
     }
+
+    @Test
+    fun `server creation provisioning flow`(modelTestbed: ModelTestbed) {
+        val fixture = modelTestbed.tenantFixture()
+        seedServerType("cx21")
+
+        val server = serversService.create(fixture.tenant.id, "web-1", "cx21", permissions(fixture.tenant))
+
+        healthService.latest(server.server.id) shouldBe null
+
+        val latestHealth = await untilNotNull { healthService.latest(server.server.id) }
+        latestHealth.status shouldBe HealthStatus.unknown
+
+        await atMost(ofMinutes(5)) until { statusService.latest(server.server.id)?.status == EntityStatus.applyPending }
+
+    }
+}

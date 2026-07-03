@@ -116,8 +116,8 @@ class ServersService(
 
     private fun createJobs(entity: ServerEntity) {
         logger.info { "creating jobs for ${entity.logText()}" }
-        // jobManager.scheduleOneShot(tenant, TenantDiffJob::class.java)
-        // jobManager.createAndScheduleDiffJob(tenant, TenantDiffJob::class.java)
+        jobManager.scheduleOneShot(entity, ServerDiffJob::class.java)
+        //jobManager.createAndScheduleDiffJob(tenant, ServerDiffJob::class.java)
         jobManager.createAndScheduleJob(
             entity,
             ServerHealthCheckJob::class.java,

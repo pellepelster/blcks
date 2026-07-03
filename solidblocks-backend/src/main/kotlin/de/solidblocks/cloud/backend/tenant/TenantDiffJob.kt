@@ -3,6 +3,8 @@ package de.solidblocks.cloud.backend.tenant
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.jobs.BaseResourceGroupDiffJob
 import de.solidblocks.cloud.model.entities.TenantId
+import de.solidblocks.cloud.model.entities.TenantName
+import de.solidblocks.cloud.model.entities.TenantResourceId
 import de.solidblocks.cloud.model.status.EntityStatus
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.cloud.model.tenants.TenantsRepository
@@ -16,7 +18,7 @@ class TenantDiffJob(
     applicationContext: ApplicationContext,
     repository: TenantsRepository,
     val service: TenantsService,
-) : BaseResourceGroupDiffJob<TenantEntity, TenantId>(
+) : BaseResourceGroupDiffJob<TenantEntity, TenantId, TenantName, TenantResourceId>(
         applicationContext,
         repository,
         TenantDiffJob::class,

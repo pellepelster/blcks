@@ -30,7 +30,6 @@ import org.springframework.boot.test.context.SpringBootTest
     ],
 )
 @ExtendWith(ModelTestbedExtension::class, LibvirtCleanupExtension::class)
-@Tag("integration")
 class ProvisionerTest
     @Autowired
     constructor(

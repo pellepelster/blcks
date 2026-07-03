@@ -9,7 +9,6 @@ import de.solidblocks.cloud.model.entities.ServerId
 import org.jooq.Record
 import org.jooq.TableField
 import java.util.UUID
-import kotlin.collections.get
 
 sealed class SecretType<ID : EntityId>(
     val secretName: String,
@@ -50,7 +49,7 @@ sealed class SecretType<ID : EntityId>(
             val name = record.get(SECRETS.NAME)
 
             return all.singleOrNull {
-                it.secretName == name && it.tableField.get(record) != null
+                it.secretName == name && record.get(it.tableField) != null
             } ?: throw IllegalArgumentException("unknown or not unique secret name '$name'")
         }
     }

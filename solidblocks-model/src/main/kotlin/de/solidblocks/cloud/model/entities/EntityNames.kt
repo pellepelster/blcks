@@ -42,6 +42,10 @@ class TenantName(
     name: String,
 ) : EntityName(name)
 
+class ServerName(
+    name: String,
+) : EntityName(name)
+
 class ResourceGroupName(
     name: String,
 ) : EntityName(name)

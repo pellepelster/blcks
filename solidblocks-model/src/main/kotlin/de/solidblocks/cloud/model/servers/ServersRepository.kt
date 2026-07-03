@@ -14,6 +14,7 @@ import de.solidblocks.cloud.model.entities.EnvironmentResourceId
 import de.solidblocks.cloud.model.entities.NamedEntityReference
 import de.solidblocks.cloud.model.entities.NamedResourceEntityReference
 import de.solidblocks.cloud.model.entities.ServerId
+import de.solidblocks.cloud.model.entities.ServerName
 import de.solidblocks.cloud.model.entities.ServerResourceId
 import de.solidblocks.cloud.model.entities.ServerTypeId
 import de.solidblocks.cloud.model.entities.ServerTypeName
@@ -101,7 +102,7 @@ class ServersRepository(
             ServerEntity(
                 id = ServerId(it.get(SERVERS.ID)!!),
                 resourceId = ServerResourceId(it.get(SERVERS.RESOURCE_ID)!!),
-                name = it.get(SERVERS.NAME)!!,
+                name = ServerName(it.get(SERVERS.NAME)!!),
                 serverType =
                     NamedEntityReference(
                         ServerTypeId(it.get(SERVERS.SERVER_TYPE)!!),

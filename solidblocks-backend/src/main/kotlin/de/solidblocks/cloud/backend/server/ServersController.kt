@@ -54,7 +54,7 @@ class ServersController(
         ServerResponse(
             id = server.id.uuid.toString(),
             resourceId = server.resourceId.id,
-            name = server.name,
+            name = server.name.name,
             serverType = serverType.name.name,
             providerName = serverType.provider.name.name,
             providerType = serverType.provider.type,
