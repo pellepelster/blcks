@@ -59,13 +59,11 @@ class SecretsRepository(
         scope: ID,
         secret: EncryptedSecret,
     ): SecretEntity {
-        val scopeColumn = scopeColumn(type)
-
         dsl
             .update(SECRETS)
             .set(SECRETS.RETIRED, modelNow())
             .where(SECRETS.NAME.eq(type.secretName))
-            .and(scopeColumn.eq(scope.uuid))
+            .and(type.tableField.eq(scope.uuid))
             .and(SECRETS.RETIRED.isNull)
             .execute()
 
@@ -74,7 +72,7 @@ class SecretsRepository(
                 .select(DSL.coalesce(DSL.max(SECRETS.GENERATION), 0))
                 .from(SECRETS)
                 .where(SECRETS.NAME.eq(type.secretName))
-                .and(scopeColumn.eq(scope.uuid))
+                .and(type.tableField.eq(scope.uuid))
                 .fetchSingle()
                 .value1()!! + 1
 
@@ -84,7 +82,7 @@ class SecretsRepository(
             dsl
                 .deleteFrom(SECRETS)
                 .where(SECRETS.NAME.eq(type.secretName))
-                .and(scopeColumn.eq(scope.uuid))
+                .and(type.tableField.eq(scope.uuid))
                 .and(SECRETS.RETIRED.isNotNull)
                 .execute()
         }
@@ -130,7 +128,7 @@ class SecretsRepository(
             .columns(
                 SECRETS.ID,
                 SECRETS.NAME,
-                scopeColumn(type),
+                type.tableField,
                 SECRETS.GENERATION,
                 SECRETS.CIPHERTEXT,
                 SECRETS.SALT,
@@ -165,28 +163,19 @@ class SecretsRepository(
         dsl
             .selectFrom(SECRETS)
             .where(SECRETS.NAME.eq(type.secretName))
-            .and(scopeColumn(type).eq(scope.uuid))
+            .and(type.tableField.eq(scope.uuid))
             .and(condition)
             .orderBy(SECRETS.GENERATION.desc())
             .fetch()
             .map { it.toSecretEntity() }
 
-    private fun scopeColumn(type: SecretType<*>) =
-        when (type) {
-            SecretType.EnvironmentSshPrivateKey, SecretType.BackupEncryptionKey -> SECRETS.ENVIRONMENT
-            SecretType.EnvironmentSshPublicKey, SecretType.BackupEncryptionKey -> SECRETS.ENVIRONMENT
-            SecretType.ServerSshPrivateKey -> SECRETS.SERVER
-            SecretType.ServerSshPublicKey -> SECRETS.SERVER
-            SecretType.ProviderApiKey -> SECRETS.PROVIDER
-        }
-
     private fun Record.toSecretEntity(): SecretEntity {
-        val type = SecretType.fromName(get(SECRETS.NAME)!!)
+        val type = SecretType.fromRecord(this)
 
         return SecretEntity(
             id = SecretId(get(SECRETS.ID)!!),
             type = type,
-            scope = type.scopeId(get(scopeColumn(type))!!),
+            scope = type.scopeId(get(type.tableField)!!),
             generation = get(SECRETS.GENERATION)!!,
             secret =
                 EncryptedSecret(

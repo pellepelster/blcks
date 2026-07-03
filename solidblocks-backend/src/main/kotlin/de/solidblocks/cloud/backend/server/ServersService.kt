@@ -15,9 +15,12 @@ import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.servers.ServerEntity
 import de.solidblocks.cloud.model.servers.ServersRepository
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
+import de.solidblocks.ssh.SSHKeyUtils
+import de.solidblocks.ssh.toPem
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
 import org.springframework.core.env.Environment
@@ -80,6 +83,20 @@ class ServersService(
             ActivityLogSeverity.info,
             "server '${server.name}' (${server.resourceId.id}) created (${resolvedServerType.name.name})",
         )
+
+        val sshKey = SSHKeyUtils.ED25519.generate().toPem()
+
+        secretService.create(
+            SecretType.ServerSshPrivateKey,
+            server.id,
+            SSHKeyUtils.ED25519.privateKeyToOpenSsh(sshKey.privateKey),
+        )
+        secretService.create(
+            SecretType.ServerSshPublicKey,
+            server.id,
+            SSHKeyUtils.ED25519.publicKeyToOpenSsh(sshKey.publicKey),
+        )
+
         createJobs(server)
 
         return ServerView(server, resolvedServerType, environment)
@@ -107,4 +124,14 @@ class ServersService(
             baseConfiguration.healthCheckInterval,
         )
     }
+
+    fun sshPrivateKey(
+        id: ServerId,
+        permissions: ResourcePermissions,
+    ): String? = repository.get(id, permissions)?.let { secretService.get(SecretType.ServerSshPrivateKey, it.id) }
+
+    fun sshPublicKey(
+        id: ServerId,
+        permissions: ResourcePermissions,
+    ): String? = repository.get(id, permissions)?.let { secretService.get(SecretType.ServerSshPublicKey, it.id) }
 }

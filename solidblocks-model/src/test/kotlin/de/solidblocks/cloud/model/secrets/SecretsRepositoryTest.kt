@@ -6,6 +6,7 @@ import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.ModelTestConfiguration
 import de.solidblocks.cloud.model.db.tables.references.SECRETS
 import de.solidblocks.cloud.model.encryptedWithDefaultKey
+import de.solidblocks.cloud.model.entities.SecretId
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import io.kotest.assertions.throwables.shouldThrow
@@ -162,6 +163,101 @@ class SecretsRepositoryTest
                 .get(SecretType.BackupEncryptionKey, environmentB.id)!!
                 .secret
                 .decrypt(INSECURE_DEFAULT_SECRET_KEY) shouldBe "key-b"
+        }
+
+        @Test
+        fun `the same secret name is isolated between different scope entity types`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            repository.create(SecretType.EnvironmentSshPrivateKey, fixture.environment.id, encryptedWithDefaultKey("environment-key"))
+            repository.create(SecretType.ServerSshPrivateKey, fixture.server.id, encryptedWithDefaultKey("server-key"))
+
+            val environmentSecret = repository.get(SecretType.EnvironmentSshPrivateKey, fixture.environment.id)!!
+            environmentSecret.type shouldBe SecretType.EnvironmentSshPrivateKey
+            environmentSecret.scope shouldBe fixture.environment.id
+            environmentSecret.secret.decrypt(INSECURE_DEFAULT_SECRET_KEY) shouldBe "environment-key"
+
+            val serverSecret = repository.get(SecretType.ServerSshPrivateKey, fixture.server.id)!!
+            serverSecret.type shouldBe SecretType.ServerSshPrivateKey
+            serverSecret.scope shouldBe fixture.server.id
+            serverSecret.secret.decrypt(INSECURE_DEFAULT_SECRET_KEY) shouldBe "server-key"
+        }
+
+        @Test
+        fun `get returns null when no secret exists for the scope`(modelTestbed: ModelTestbed) {
+            val environment = modelTestbed.tenantFixture().environment
+
+            repository.get(SecretType.EnvironmentSshPrivateKey, environment.id).shouldBeNull()
+            repository.get(SecretType.EnvironmentSshPrivateKey, environment.id, generation = 1).shouldBeNull()
+        }
+
+        @Test
+        fun `get by generation returns null for deleted generations of latest-only types`(modelTestbed: ModelTestbed) {
+            val provider = modelTestbed.providerFixture().provider
+            repository.create(SecretType.ProviderApiKey, provider.id, encryptedWithDefaultKey("old-key"))
+            repository.rotate(SecretType.ProviderApiKey, provider.id, encryptedWithDefaultKey("new-key"))
+
+            repository.get(SecretType.ProviderApiKey, provider.id, generation = 1).shouldBeNull()
+            repository.get(SecretType.ProviderApiKey, provider.id, generation = 2).shouldNotBeNull()
+        }
+
+        @Test
+        fun `rotate does not reuse generation numbers deleted for latest-only types`(modelTestbed: ModelTestbed) {
+            val provider = modelTestbed.providerFixture().provider
+            repository.create(SecretType.ProviderApiKey, provider.id, encryptedWithDefaultKey("key-1"))
+            repository.rotate(SecretType.ProviderApiKey, provider.id, encryptedWithDefaultKey("key-2"))
+
+            val rotated = repository.rotate(SecretType.ProviderApiKey, provider.id, encryptedWithDefaultKey("key-3"))
+
+            rotated.generation shouldBe 3
+            repository.listGenerations(SecretType.ProviderApiKey, provider.id) shouldHaveSize 1
+        }
+
+        @Test
+        fun `listGenerations returns generations newest first`(modelTestbed: ModelTestbed) {
+            val environment = modelTestbed.tenantFixture().environment
+            repository.create(SecretType.BackupEncryptionKey, environment.id, encryptedWithDefaultKey("key-1"))
+            repository.rotate(SecretType.BackupEncryptionKey, environment.id, encryptedWithDefaultKey("key-2"))
+            repository.rotate(SecretType.BackupEncryptionKey, environment.id, encryptedWithDefaultKey("key-3"))
+
+            repository
+                .listGenerations(SecretType.BackupEncryptionKey, environment.id)
+                .map { it.generation } shouldBe listOf(3, 2, 1)
+        }
+
+        @Test
+        fun `reEncrypt returns false for an unknown secret id`() {
+            repository.reEncrypt(
+                SecretId(ModelConstants.newId()),
+                expectedKeyVersion = 1,
+                secret = EncryptedSecret.encrypt("new-key", 2, "private"),
+            ) shouldBe false
+        }
+
+        @Test
+        fun `the schema rejects a secret without a scope entity`(modelTestbed: ModelTestbed) {
+            val secret = encryptedWithDefaultKey("the-secret")
+
+            shouldThrow<DataAccessException> {
+                modelTestbed.dsl
+                    .insertInto(SECRETS)
+                    .columns(
+                        SECRETS.ID,
+                        SECRETS.NAME,
+                        SECRETS.GENERATION,
+                        SECRETS.CIPHERTEXT,
+                        SECRETS.SALT,
+                        SECRETS.KEY_VERSION,
+                        SECRETS.CREATED,
+                    ).values(
+                        ModelConstants.newId(),
+                        SecretType.ProviderApiKey.secretName,
+                        1,
+                        secret.ciphertext,
+                        secret.salt,
+                        secret.keyVersion,
+                        ModelConstants.modelNow(),
+                    ).execute()
+            }
         }
 
         @Test

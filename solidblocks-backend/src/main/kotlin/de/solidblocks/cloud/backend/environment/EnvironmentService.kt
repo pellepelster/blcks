@@ -51,6 +51,7 @@ class EnvironmentService(
         )
         secretService.create(SecretType.BackupEncryptionKey, environment.id, generateBackupEncryptionKey())
         activityLogService.log(environment, ActivityLogSeverity.info, "environment '${environment.name.name}' created")
+
         return environment
     }
 

@@ -40,7 +40,7 @@ class EnvironmentServiceTest
         private val environmentService: EnvironmentService,
     ) {
         @Test
-        fun `create stores the ssh private key encrypted with the active key version`(modelTestbed: ModelTestbed) {
+        fun `create service`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
 
             val created =
@@ -53,14 +53,16 @@ class EnvironmentServiceTest
 
             val privateKey = modelTestbed.secretsRepository.get(SecretType.EnvironmentSshPrivateKey, created.id)!!
             privateKey.secret.keyVersion shouldBe 2
-            privateKey.secret.decrypt("the-rotated-key") shouldContain "BEGIN OPENSSH PRIVATE KEY"
+            val privateKeyDecrypted = privateKey.secret.decrypt("the-rotated-key")
+            privateKeyDecrypted shouldContain "BEGIN OPENSSH PRIVATE KEY"
 
             val publicKey = modelTestbed.secretsRepository.get(SecretType.EnvironmentSshPublicKey, created.id)!!
             publicKey.secret.keyVersion shouldBe 2
-            publicKey.secret.decrypt("the-rotated-key") shouldStartWith "ssh-ed25519 AAAA"
+            val publicKeyDecrypted = publicKey.secret.decrypt("the-rotated-key")
+            publicKeyDecrypted shouldStartWith "ssh-ed25519 AAAA"
 
-            environmentService.sshPrivateKey(created.id, adminPermissions()) shouldContain "BEGIN OPENSSH PRIVATE KEY"
-            environmentService.sshPublicKey(created.id, adminPermissions()) shouldStartWith "ssh-ed25519 AAAA"
+            environmentService.sshPrivateKey(created.id, adminPermissions()) shouldBe privateKeyDecrypted
+            environmentService.sshPublicKey(created.id, adminPermissions()) shouldBe publicKeyDecrypted
         }
 
         @Test
