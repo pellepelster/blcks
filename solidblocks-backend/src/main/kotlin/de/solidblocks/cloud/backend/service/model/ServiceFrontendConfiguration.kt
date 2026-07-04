@@ -2,7 +2,7 @@ package de.solidblocks.cloud.backend.service.model
 
 import com.fasterxml.jackson.annotation.JsonSubTypes
 import com.fasterxml.jackson.annotation.JsonTypeInfo
-import de.solidblocks.cloud.backend.error.ErrorMessage
+import de.solidblocks.base.ErrorMessage
 import io.swagger.v3.oas.annotations.media.ArraySchema
 import io.swagger.v3.oas.annotations.media.DiscriminatorMapping
 import io.swagger.v3.oas.annotations.media.Schema

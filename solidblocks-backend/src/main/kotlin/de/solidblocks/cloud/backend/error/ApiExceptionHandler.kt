@@ -1,10 +1,11 @@
 package de.solidblocks.cloud.backend.error
 
 import com.fasterxml.jackson.databind.exc.MismatchedInputException
-import de.solidblocks.cloud.backend.keycloak.TenantAlreadyExistsException
-import de.solidblocks.cloud.backend.keycloak.UserAlreadyExistsException
+import de.solidblocks.base.ErrorMessage
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.model.toResponse
+import de.solidblocks.keycloak.TenantAlreadyExistsException
+import de.solidblocks.keycloak.UserAlreadyExistsException
 import org.springframework.http.HttpStatus
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.web.bind.annotation.ExceptionHandler

@@ -4,17 +4,13 @@ interface Entity<ID : EntityId> {
     val id: ID
 }
 
+private fun Any.logPrefix() = this::class.java.simpleName.replace("Entity", "").lowercase()
+
 fun Entity<*>.logText() =
     when (this) {
-        is NamedEntity<*, *> ->
-            "${
-                this::class.java.simpleName.replace("Entity", "").lowercase()
-            } '${name.name}' (${id.uuid})"
-
-        is NamedResourceEntity<*, *, *> ->
-            "${
-                this::class.java.simpleName.replace("Entity", "").lowercase()
-            } '${name.name}' (${resourceId.id})"
-
-        else -> "${this::class.java.simpleName.replace("Entity", "").lowercase()} (${id.uuid})"
+        is NamedResourceEntity<*, *, *> -> "${logPrefix()} '${name.name}' (${resourceId.id})"
+        is NamedEntity<*, *> -> "${logPrefix()} '${name.name}' (${id.uuid})"
+        else -> "${logPrefix()} (${id.uuid})"
     }
+
+fun NamedResourceEntityReference<*, *, *>.logText() = "${logPrefix()} '${name.name}' (${resourceId.id})"

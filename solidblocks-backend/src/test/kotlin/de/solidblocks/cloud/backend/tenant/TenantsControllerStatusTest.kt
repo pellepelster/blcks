@@ -1,19 +1,12 @@
 package de.solidblocks.cloud.backend.tenant
 
 import de.solidblocks.cloud.api.health.HealthStatus
-import de.solidblocks.cloud.backend.BackendTestConfiguration
-import de.solidblocks.cloud.backend.environment.EnvironmentService
+import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.health.EntityHealthService
-import de.solidblocks.cloud.backend.jobs.JobManager
-import de.solidblocks.cloud.backend.jobs.JobsContextConfiguration
-import de.solidblocks.cloud.backend.log.ActivityLogService
+import de.solidblocks.cloud.backend.jobs.DisableJobs
 import de.solidblocks.cloud.backend.register.TenantProvisioner
-import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
-import de.solidblocks.cloud.backend.secret.SecretService
-import de.solidblocks.cloud.backend.security.SolidblocksJwtAuthenticationConverter
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.status.EntityStatusService
-import de.solidblocks.cloud.backend.user.UserService
 import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
@@ -30,21 +23,10 @@ import java.util.UUID
 
 @SpringBootTest(
     classes = [
-        BackendTestConfiguration::class,
-        UserService::class,
-        ActivityLogService::class,
-        TenantsService::class,
-        ResourceGroupService::class,
-        EnvironmentService::class,
-        SecretService::class,
-        TenantProvisioner::class,
-        SolidblocksJwtAuthenticationConverter::class,
-        EntityStatusService::class,
-        EntityHealthService::class,
-        JobManager::class,
-        JobsContextConfiguration::class,
+        BackendServiceTestConfiguration::class,
     ],
 )
+@DisableJobs
 @ExtendWith(ModelTestbedExtension::class)
 class TenantsControllerStatusTest
     @Autowired

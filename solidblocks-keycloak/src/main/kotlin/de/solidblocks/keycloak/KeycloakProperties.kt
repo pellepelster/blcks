@@ -1,4 +1,4 @@
-package de.solidblocks.cloud.backend.keycloak
+package de.solidblocks.keycloak
 
 import org.springframework.boot.context.properties.ConfigurationProperties
 

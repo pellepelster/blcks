@@ -1,6 +1,6 @@
 package de.solidblocks.cloud.backend.service
 
-import de.solidblocks.cloud.backend.error.ErrorMessage
+import de.solidblocks.base.ErrorMessage
 import de.solidblocks.cloud.backend.service.model.ChoiceConfigurationOption
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainer
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainerType

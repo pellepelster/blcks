@@ -1,9 +1,7 @@
 package de.solidblocks.cloud.backend.log
 
-import de.solidblocks.cloud.backend.BackendTestConfiguration
-import de.solidblocks.cloud.backend.jobs.JobManager
+import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
-import de.solidblocks.cloud.backend.tenant.TenantsService
 import de.solidblocks.cloud.backend.user.UserService
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
@@ -24,11 +22,7 @@ import java.util.UUID
 
 @SpringBootTest(
     classes = [
-        BackendTestConfiguration::class,
-        ActivityLogService::class,
-        UserService::class,
-        TenantsService::class,
-        JobManager::class,
+        BackendServiceTestConfiguration::class,
     ],
 )
 @ExtendWith(ModelTestbedExtension::class)

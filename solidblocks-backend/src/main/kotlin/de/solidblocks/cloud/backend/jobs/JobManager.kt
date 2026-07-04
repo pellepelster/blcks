@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.jobs
 
+import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.cloud.backend.Constants.JOB_DATA_ENTITY_ID_KEY
 import de.solidblocks.cloud.backend.Constants.JOB_DATA_FIRST_RUN_KEY
 import de.solidblocks.cloud.backend.Constants.jobGroupName
@@ -9,6 +10,9 @@ import de.solidblocks.cloud.backend.utils.isOpenApiProfile
 import de.solidblocks.cloud.model.config.SolidblocksCoreConfiguration
 import de.solidblocks.cloud.model.entities.Entity
 import de.solidblocks.cloud.model.entities.EntityId
+import de.solidblocks.cloud.model.entities.EntityName
+import de.solidblocks.cloud.model.entities.EntityResourceId
+import de.solidblocks.cloud.model.entities.NamedResourceEntity
 import de.solidblocks.cloud.model.entities.logText
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
@@ -23,6 +27,9 @@ import org.quartz.TriggerBuilder
 import org.quartz.impl.matchers.GroupMatcher
 import org.springframework.core.env.Environment
 import org.springframework.stereotype.Component
+import org.springframework.transaction.support.TransactionSynchronization
+import org.springframework.transaction.support.TransactionSynchronizationManager
+import java.time.Duration
 import java.time.Instant
 import java.util.Date
 
@@ -30,12 +37,22 @@ import java.util.Date
 class JobManager(
     val scheduler: Scheduler,
     val dslContext: DSLContext,
-    private val baseConfiguration: SolidblocksCoreConfiguration,
     private val environment: Environment,
+    private val baseConfiguration: SolidblocksBaseConfiguration,
 ) {
     private val logger = KotlinLogging.logger {}
 
-    private val initialDelay = Date.from(Instant.now().plusSeconds(5))
+    private fun afterCommitOrNow(block: () -> Unit) {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            TransactionSynchronizationManager.registerSynchronization(
+                object : TransactionSynchronization {
+                    override fun afterCommit() = block()
+                },
+            )
+        } else {
+            block()
+        }
+    }
 
     /*
     fun <T : Entity<ID>, ID : EntityId> createAndScheduleDiffJob(
@@ -59,19 +76,44 @@ class JobManager(
         interval: Int,
     ) {
         logger.info { "creating job '${jobClazz.name}' for entity '${entity.logText()}' with interval $interval" }
-        val trigger =
-            TriggerBuilder
-                .newTrigger()
-                .startAt(initialDelay)
-                .withIdentity(jobName(jobClazz), jobGroupName(entity))
-                .withSchedule(simpleSchedule().repeatForever().withIntervalInSeconds(interval))
+        afterCommitOrNow {
+            val trigger =
+                TriggerBuilder
+                    .newTrigger()
+                    .withIdentity(jobName(jobClazz), jobGroupName(entity))
+                    .withSchedule(simpleSchedule().repeatForever().withIntervalInSeconds(interval))
 
-        scheduler.scheduleJobs(mapOf(ensureJob(jobClazz, entity) to setOf(trigger.build())), true)
+            scheduler.scheduleJobs(mapOf(ensureJob(jobClazz, entity) to setOf(trigger.build())), true)
+        }
     }
 
     fun <T : Entity<ID>, ID : EntityId> deleteAllJobsForEntity(entity: T) {
         scheduler.getJobKeys(GroupMatcher.jobGroupEquals(jobGroupName(entity))).forEach {
             scheduler.deleteJob(it)
+        }
+    }
+
+    fun cancelAndRemoveAllJobs(timeout: Duration = Duration.ofSeconds(30)) {
+        val wasStarted = scheduler.isStarted
+        scheduler.standby()
+        scheduler.clear()
+
+        scheduler.currentlyExecutingJobs.forEach {
+            runCatching { scheduler.interrupt(it.fireInstanceId) }
+        }
+
+        val deadline = Instant.now().plus(timeout)
+        while (scheduler.currentlyExecutingJobs.isNotEmpty()) {
+            if (Instant.now().isAfter(deadline)) {
+                throw IllegalStateException(
+                    "jobs still running after $timeout: ${scheduler.currentlyExecutingJobs.joinToString { it.jobDetail.key.toString() }}",
+                )
+            }
+            Thread.sleep(100)
+        }
+
+        if (wasStarted) {
+            scheduler.start()
         }
     }
 
@@ -94,26 +136,26 @@ class JobManager(
     fun <T : Entity<ID>, ID : EntityId> scheduleOneShot(
         entity: T,
         jobClazz: Class<out Job>,
-        initialDelay: Long = 2,
         jobData: Map<String, String> = emptyMap(),
         firstRun: Boolean = false,
     ) {
-        val trigger =
-            TriggerBuilder
-                .newTrigger()
-                .startAt(Date.from(Instant.now().plusSeconds(initialDelay)))
-                .withPriority(Int.MAX_VALUE)
-                .withIdentity(triggerName(jobClazz), jobGroupName(entity))
+        afterCommitOrNow {
+            val trigger =
+                TriggerBuilder
+                    .newTrigger()
+                    .withPriority(Int.MAX_VALUE)
+                    .withIdentity(triggerName(jobClazz), jobGroupName(entity))
 
-        jobData.forEach {
-            trigger.usingJobData(it.key, it.value)
+            jobData.forEach {
+                trigger.usingJobData(it.key, it.value)
+            }
+
+            if (firstRun) {
+                trigger.usingJobData(JOB_DATA_FIRST_RUN_KEY, true.toString())
+            }
+
+            scheduler.scheduleJobs(mapOf(ensureJob(jobClazz, entity) to setOf(trigger.build())), true)
         }
-
-        if (firstRun) {
-            trigger.usingJobData(JOB_DATA_FIRST_RUN_KEY, true.toString())
-        }
-
-        scheduler.scheduleJobs(mapOf(ensureJob(jobClazz, entity) to setOf(trigger.build())), true)
     }
 
     fun <T : Entity<ID>, ID : EntityId> scheduleJob(
@@ -121,14 +163,15 @@ class JobManager(
         jobClazz: Class<out Job>,
         interval: Int = 10,
     ) {
-        val trigger =
-            TriggerBuilder
-                .newTrigger()
-                .startAt(initialDelay)
-                .withSchedule(simpleSchedule().repeatForever().withIntervalInSeconds(interval))
-                .withIdentity(triggerName(jobClazz), jobGroupName(entity))
-                .startNow()
-        scheduler.scheduleJobs(mapOf(ensureJob(jobClazz, entity) to setOf(trigger.build())), true)
+        afterCommitOrNow {
+            val trigger =
+                TriggerBuilder
+                    .newTrigger()
+                    .withSchedule(simpleSchedule().repeatForever().withIntervalInSeconds(interval))
+                    .withIdentity(triggerName(jobClazz), jobGroupName(entity))
+                    .startNow()
+            scheduler.scheduleJobs(mapOf(ensureJob(jobClazz, entity) to setOf(trigger.build())), true)
+        }
     }
 
     private fun <T : Entity<ID>, ID : EntityId> ensureJob(
@@ -160,6 +203,21 @@ class JobManager(
                 },
             ).build()
     }
+
+    fun <T : NamedResourceEntity<ID, RESOURCE, NAME>, ID : EntityId, NAME : EntityName, RESOURCE : EntityResourceId> createAndScheduleDiffJob(
+        entity: T,
+        jobClazz: Class<out BaseResourceGroupDiffJob<T, ID, NAME, RESOURCE>>
+    ) {
+        val trigger =
+            TriggerBuilder.newTrigger()
+                .withIdentity(jobName(jobClazz), jobGroupName(entity))
+                .withSchedule(
+                    simpleSchedule().repeatForever().withIntervalInSeconds(baseConfiguration.diffCheckInterval)
+                )
+
+        scheduler.scheduleJobs(mapOf(ensureJob(jobClazz, entity) to setOf(trigger.build())), true)
+    }
+
 }
 
 fun JobDataMap.isFirstRun() = this[JOB_DATA_FIRST_RUN_KEY] == true.toString()

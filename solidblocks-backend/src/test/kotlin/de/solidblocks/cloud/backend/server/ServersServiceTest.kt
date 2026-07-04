@@ -1,16 +1,11 @@
 package de.solidblocks.cloud.backend.server
 
-import de.solidblocks.cloud.backend.BackendTestConfiguration
+import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.environment.EnvironmentService
+import de.solidblocks.cloud.backend.jobs.JobCleanupExtension
 import de.solidblocks.cloud.backend.jobs.JobManager
-import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.provider.ProviderService
-import de.solidblocks.cloud.backend.register.TenantProvisioner
-import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
-import de.solidblocks.cloud.backend.secret.SecretService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
-import de.solidblocks.cloud.backend.tenant.TenantsService
-import de.solidblocks.cloud.backend.user.UserService
 import de.solidblocks.cloud.model.entities.ProviderName
 import de.solidblocks.cloud.model.entities.ServerTypeName
 import de.solidblocks.cloud.model.extension.ModelTestbed
@@ -34,24 +29,14 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean
 
 @SpringBootTest(
     classes = [
-        BackendTestConfiguration::class,
-        TenantsService::class,
-        ResourceGroupService::class,
-        EnvironmentService::class,
-        SecretService::class,
-        ProviderService::class,
-        ServerTypeService::class,
-        ServersService::class,
-        UserService::class,
-        ActivityLogService::class,
-        TenantProvisioner::class,
+        BackendServiceTestConfiguration::class,
     ],
     properties = [
         "solidblocks.secret-keys.1=insecure-default-secret-key",
         "solidblocks.secret-keys.2=the-rotated-key",
     ],
 )
-@ExtendWith(ModelTestbedExtension::class)
+@ExtendWith(JobCleanupExtension::class, ModelTestbedExtension::class)
 class ServersServiceTest
     @Autowired
     constructor(
@@ -78,7 +63,7 @@ class ServersServiceTest
 
             val view = serversService.create(fixture.tenant.id, "web-1", "cx21", permissions(fixture.tenant))
 
-            view.server.name shouldBe "web-1"
+            view.server.name.name shouldBe "web-1"
             view.serverType.name shouldBe ServerTypeName("cx21")
             view.server.tenant?.id shouldBe fixture.tenant.id
             view.server.environment?.id shouldBe

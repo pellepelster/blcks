@@ -1,6 +1,6 @@
 package de.solidblocks.cloud.backend.model
 
-import de.solidblocks.cloud.backend.error.ErrorMessage
+import de.solidblocks.base.ErrorMessage
 
 data class ValidationErrorResponse(
     val errors: List<ErrorMessageResponse>,

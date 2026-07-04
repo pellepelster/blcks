@@ -1,6 +1,6 @@
 package de.solidblocks.cloud.backend.user
 
-import de.solidblocks.cloud.backend.BackendTestConfiguration
+import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.extension.ModelTestbed
@@ -14,7 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import java.util.UUID
 
-@SpringBootTest(classes = [BackendTestConfiguration::class, UserService::class])
+@SpringBootTest(classes = [BackendServiceTestConfiguration::class])
 @ExtendWith(ModelTestbedExtension::class)
 class UserServiceTest
     @Autowired
@@ -23,15 +23,15 @@ class UserServiceTest
     ) {
         @Test
         fun `validateName accepts a well-formed name`() {
-            userService.validateName("valid-user").shouldBeEmpty()
+            userService.validate("valid-user").shouldBeEmpty()
         }
 
         @Test
         fun `validateName reports the field error for each rule`() {
-            userService.validateName("").first().code shouldBe "MISSING_NAME"
-            userService.validateName("ab").first().code shouldBe "MIN_LENGTH"
-            userService.validateName("a".repeat(65)).first().code shouldBe "MAX_LENGTH"
-            userService.validateName("Invalid_Name").first().code shouldBe "PATTERN"
+            userService.validate("").first().code shouldBe "REQUIRED"
+            userService.validate("ab").first().code shouldBe "MIN_LENGTH"
+            userService.validate("a".repeat(65)).first().code shouldBe "MAX_LENGTH"
+            userService.validate("Invalid_Name").first().code shouldBe "PATTERN"
         }
 
         @Test

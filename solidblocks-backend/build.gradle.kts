@@ -18,8 +18,8 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-jooq")
     implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.9")
-    implementation("org.keycloak:keycloak-admin-client:26.0.4")
     implementation(project(":solidblocks-base"))
+    implementation(project(":solidblocks-keycloak"))
     implementation(project(":solidblocks-model"))
     implementation(project(":solidblocks-cloud-api"))
     implementation(project(":solidblocks-provider-libvirt"))
@@ -41,7 +41,6 @@ dependencies {
     testImplementation(testFixtures(project(":solidblocks-model")))
     testImplementation(testFixtures(project(":solidblocks-provider-libvirt")))
     testImplementation("org.springframework.boot:spring-boot-starter-test")
-    testImplementation("com.github.dasniko:testcontainers-keycloak:3.6.0")
     testImplementation("org.awaitility:awaitility-kotlin:4.2.2")
 }
 

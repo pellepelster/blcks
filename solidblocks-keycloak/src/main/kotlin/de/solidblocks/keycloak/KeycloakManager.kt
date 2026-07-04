@@ -1,22 +1,20 @@
-package de.solidblocks.cloud.backend.keycloak
+package de.solidblocks.keycloak
 
-import de.solidblocks.cloud.backend.error.ErrorMessage
+import de.solidblocks.base.ErrorMessage
+import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.ws.rs.core.Response
 import org.keycloak.admin.client.CreatedResponseUtil
 import org.keycloak.admin.client.Keycloak
 import org.keycloak.representations.idm.CredentialRepresentation
 import org.keycloak.representations.idm.GroupRepresentation
 import org.keycloak.representations.idm.UserRepresentation
-import org.slf4j.LoggerFactory
-import org.springframework.stereotype.Service
 
 /** Manages users and groups in Keycloak via the admin API. */
-@Service
 class KeycloakManager(
     private val keycloak: Keycloak,
     private val properties: KeycloakProperties,
 ) {
-    private val log = LoggerFactory.getLogger(javaClass)
+    private val log = KotlinLogging.logger {}
 
     /** Validates the email (the Keycloak login identity); returns the field errors, if any. */
     fun validateEmail(email: String): List<ErrorMessage> =
@@ -178,7 +176,7 @@ class KeycloakManager(
                 .users()
                 .delete(userId)
                 .close()
-        }.onFailure { log.warn("failed to clean up Keycloak user '{}' after a failed registration", userId, it) }
+        }.onFailure { log.warn(it) { "failed to clean up Keycloak user '$userId' after a failed registration" } }
         if (groupId != null) {
             runCatching {
                 keycloak
@@ -186,7 +184,7 @@ class KeycloakManager(
                     .groups()
                     .group(groupId)
                     .remove()
-            }.onFailure { log.warn("failed to clean up Keycloak group '{}' after a failed registration", groupId, it) }
+            }.onFailure { log.warn(it) { "failed to clean up Keycloak group '$groupId' after a failed registration" } }
         }
     }
 

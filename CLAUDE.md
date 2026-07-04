@@ -5,7 +5,8 @@ Multi-project Gradle build:
 - `solidblocks-backend` — Spring Boot (Kotlin) REST API.
 - `solidblocks-model` — jOOQ data model/repositories; codegen applies the Liquibase changelog to the local Postgres `jooq` database (localhost:5432, provisioned by `mise env:local:start`).
 - `solidblocks-frontend` — Angular app; API client generated from the backend's OpenAPI spec.
-- `solidblocks-keycloak` — Keycloakify (Angular) login theme. `buildKeycloakImage` bakes it into a Keycloak image; `assemble` builds both. Preview via `mise keycloak:storybook`.
+- `solidblocks-keycloak` — Kotlin library for the Keycloak admin API (`KeycloakManager`, `KeycloakConfig`/`KeycloakProperties`); the backend imports `KeycloakConfig` to get the beans.
+- `solidblocks-keycloak-theme` — Keycloakify (Angular) login theme. `buildKeycloakImage` bakes it into a Keycloak image; `assemble` builds both. Preview via `mise keycloak:storybook`.
 
 ## Naming
 

@@ -2,7 +2,7 @@ package de.solidblocks.cloud.backend.secret
 
 import de.solidblocks.base.EncryptedSecret
 import de.solidblocks.base.SolidblocksBaseConfiguration.Companion.INSECURE_DEFAULT_SECRET_KEY
-import de.solidblocks.cloud.backend.BackendTestConfiguration
+import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.secrets.SecretType
@@ -17,8 +17,7 @@ import org.springframework.boot.test.context.SpringBootTest
 
 @SpringBootTest(
     classes = [
-        BackendTestConfiguration::class,
-        SecretService::class,
+        BackendServiceTestConfiguration::class,
     ],
     properties = [
         "solidblocks.secret-keys.1=insecure-default-secret-key",

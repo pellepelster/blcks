@@ -16,7 +16,10 @@ object ModelConstants {
 
     fun newId(): UUID = UuidCreator.getTimeOrderedEpoch()
 
-    fun newResourceId(): String = (1..12).map { resourceIdCharPool[Random.nextInt(0, resourceIdCharPool.size)] }.joinToString("")
+    fun newResourceId(): String =
+        (1..12).map { resourceIdCharPool[Random.nextInt(0, resourceIdCharPool.size)] }.joinToString("")
 
     const val DEFAULT_ENVIRONMENT_NAME = "default"
+
+    const val DEFAULT_RESOURCE_GROUP_NAME = "default"
 }

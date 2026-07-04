@@ -1,9 +1,6 @@
 package de.solidblocks.cloud.backend.environment
 
-import de.solidblocks.cloud.backend.BackendTestConfiguration
-import de.solidblocks.cloud.backend.log.ActivityLogService
-import de.solidblocks.cloud.backend.secret.SecretService
-import de.solidblocks.cloud.backend.user.UserService
+import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
@@ -22,11 +19,7 @@ import org.springframework.boot.test.context.SpringBootTest
 
 @SpringBootTest(
     classes = [
-        BackendTestConfiguration::class,
-        EnvironmentService::class,
-        SecretService::class,
-        ActivityLogService::class,
-        UserService::class,
+        BackendServiceTestConfiguration::class,
     ],
     properties = [
         "solidblocks.secret-keys.1=insecure-default-secret-key",

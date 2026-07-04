@@ -45,7 +45,7 @@ dir = "{{config_root}}/solidblocks-frontend"
 run = "npm start"
 
 [tasks."keycloak:storybook"]
-dir = "{{config_root}}/solidblocks-keycloak"
+dir = "{{config_root}}/solidblocks-keycloak-theme"
 run = "npm run storybook"
 
 [tasks."e2e"]
@@ -55,7 +55,7 @@ env = { E2E = "1" }
 run = "./gradlew :solidblocks-e2e:test"
 
 [tasks."keycloak:docker:build"]
-run = "./gradlew :solidblocks-keycloak:buildKeycloakImage"
+run = "./gradlew :solidblocks-keycloak-theme:buildKeycloakImage"
 
 [tasks."dev:run"]
 depends = ["dev:backend:run", "dev:frontend:run"]
@@ -119,5 +119,5 @@ dir = "{{config_root}}"
 run = [
   "./gradlew spotlessApply",
   "npm --prefix solidblocks-frontend run format",
-  "npm --prefix solidblocks-keycloak run format",
+  "npm --prefix solidblocks-keycloak-theme run format",
 ]

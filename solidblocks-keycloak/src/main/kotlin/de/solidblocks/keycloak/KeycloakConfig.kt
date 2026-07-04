@@ -1,4 +1,4 @@
-package de.solidblocks.cloud.backend.keycloak
+package de.solidblocks.keycloak
 
 import org.keycloak.OAuth2Constants
 import org.keycloak.admin.client.Keycloak
@@ -7,11 +7,6 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 
-/**
- * Wires the Keycloak admin client from [KeycloakProperties]. The client is lazy:
- * it only authenticates on first use, so the app starts without Keycloak being
- * reachable.
- */
 @Configuration
 @EnableConfigurationProperties(KeycloakProperties::class)
 class KeycloakConfig {
@@ -28,4 +23,10 @@ class KeycloakConfig {
             .password(admin.password)
             .build()
     }
+
+    @Bean
+    fun keycloakManager(
+        keycloak: Keycloak,
+        properties: KeycloakProperties,
+    ) = KeycloakManager(keycloak, properties)
 }

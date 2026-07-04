@@ -1,16 +1,9 @@
 package de.solidblocks.cloud.backend.service
 
-import de.solidblocks.cloud.backend.BackendTestConfiguration
-import de.solidblocks.cloud.backend.environment.EnvironmentService
-import de.solidblocks.cloud.backend.error.ErrorMessage
+import de.solidblocks.base.ErrorMessage
+import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.error.ValidationErrorsException
-import de.solidblocks.cloud.backend.jobs.JobManager
-import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.register.TenantProvisioner
-import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
-import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService.Companion.DEFAULT_RESOURCE_GROUP_NAME
-import de.solidblocks.cloud.backend.secret.SecretService
-import de.solidblocks.cloud.backend.security.SolidblocksJwtAuthenticationConverter
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainer
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainerType
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionTabContainer
@@ -20,7 +13,7 @@ import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationCr
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationEditor
 import de.solidblocks.cloud.backend.service.model.TextConfigurationOption
 import de.solidblocks.cloud.backend.tenant.TenantsService
-import de.solidblocks.cloud.backend.user.UserService
+import de.solidblocks.cloud.model.ModelConstants.DEFAULT_RESOURCE_GROUP_NAME
 import de.solidblocks.cloud.model.entities.ResourceGroupName
 import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.entities.ServiceName
@@ -47,21 +40,8 @@ import java.util.UUID
 
 @SpringBootTest(
     classes = [
-        BackendTestConfiguration::class,
-        UserService::class,
-        ActivityLogService::class,
-        TenantsService::class,
-        JobManager::class,
-        ResourceGroupService::class,
-        EnvironmentService::class,
-        SecretService::class,
-        ServicesService::class,
-        ServiceManagerRegistry::class,
-        DockerService::class,
-        PostgresService::class,
+        BackendServiceTestConfiguration::class,
         ValidatingServiceManager::class,
-        TenantProvisioner::class,
-        SolidblocksJwtAuthenticationConverter::class,
     ],
 )
 @ExtendWith(ModelTestbedExtension::class)

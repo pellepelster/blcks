@@ -1,23 +1,21 @@
 package de.solidblocks.cloud.backend.validation
 
-import io.kotest.assertions.throwables.shouldNotThrowAny
-import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 
 class NameValidatorsTest {
-    private fun codes(name: String) = nameErrors(name).map { it.code }
+    private fun codes(name: String) = validateName(name).map { it.code }
 
     @Test
     fun `accepts a well-formed name`() {
-        nameErrors("my-service-1").shouldBeEmpty()
+        validateName("my-service-1").shouldBeEmpty()
     }
 
     @Test
     fun `rejects a blank name`() {
-        codes("") shouldBe listOf("MISSING_NAME")
-        codes("   ") shouldBe listOf("MISSING_NAME")
+        codes("") shouldBe listOf("REQUIRED")
+        codes("   ") shouldBe listOf("REQUIRED")
     }
 
     @Test
@@ -34,17 +32,5 @@ class NameValidatorsTest {
     fun `rejects uppercase letters and invalid characters`() {
         codes("MyService") shouldBe listOf("PATTERN")
         codes("my_service") shouldBe listOf("PATTERN")
-    }
-
-    @Test
-    fun `requireValidName throws for an invalid name`() {
-        shouldThrow<IllegalArgumentException> { requireValidName("") }
-        shouldThrow<IllegalArgumentException> { requireValidName("ab") }
-        shouldThrow<IllegalArgumentException> { requireValidName("Invalid_Name") }
-    }
-
-    @Test
-    fun `requireValidName passes for a valid name`() {
-        shouldNotThrowAny { requireValidName("valid-name") }
     }
 }

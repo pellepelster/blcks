@@ -36,18 +36,23 @@ class Provisioner(
             }
 
             override fun info(message: String) {
+                logger.info { message }
             }
 
             override fun warning(message: String) {
+                logger.warn { message }
             }
 
             override fun debug(message: String) {
+                logger.info { message }
             }
 
             override fun error(message: String) {
+                logger.error { message }
             }
 
             override fun success(message: String) {
+                logger.info { message }
             }
 
             override fun bold(message: String) = message

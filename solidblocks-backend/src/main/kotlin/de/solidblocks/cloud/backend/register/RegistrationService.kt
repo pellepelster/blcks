@@ -1,15 +1,11 @@
 package de.solidblocks.cloud.backend.register
 
-import de.solidblocks.cloud.backend.environment.EnvironmentService
-import de.solidblocks.cloud.backend.error.ErrorMessage
+import de.solidblocks.base.ErrorMessage
 import de.solidblocks.cloud.backend.error.ValidationErrorsException
-import de.solidblocks.cloud.backend.keycloak.KeycloakManager
-import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
-import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService.Companion.DEFAULT_RESOURCE_GROUP_NAME
 import de.solidblocks.cloud.backend.tenant.TenantsService
 import de.solidblocks.cloud.backend.user.UserService
-import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.keycloak.KeycloakManager
 import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -24,9 +20,7 @@ class RegistrationService(
         name: String,
         email: String,
     ): RegisteredUser {
-        // Phase 1: presence/format, aggregated across both fields so the client
-        // sees every problem at once.
-        val formatErrors = userService.validateName(name) + keycloakManager.validateEmail(email)
+        val formatErrors = userService.validate(name) + keycloakManager.validateEmail(email)
         if (formatErrors.isNotEmpty()) {
             throw ValidationErrorsException(formatErrors)
         }
@@ -69,7 +63,7 @@ class RegistrationService(
         password: String,
     ): RegisteredUser {
         val formatErrors =
-            userService.validateName(name) +
+            userService.validate(name) +
                 keycloakManager.validateEmail(email) +
                 validatePassword(password)
         if (formatErrors.isNotEmpty()) {
@@ -107,23 +101,13 @@ class RegistrationService(
 class TenantProvisioner(
     private val userService: UserService,
     private val tenantsService: TenantsService,
-    private val resourceGroupService: ResourceGroupService,
-    private val environmentService: EnvironmentService,
 ) {
     @Transactional
     fun provision(
         name: String,
         sub: String,
     ) {
-        // the user links to its tenant, so the tenant must exist first
         val tenant = tenantsService.create(name, adminPermissions())
         userService.addUser(name, sub, tenant.id)
-        resourceGroupService.create(tenant.id, DEFAULT_RESOURCE_GROUP_NAME, adminPermissions())
-        environmentService.create(
-            tenant = tenant.id,
-            name = ModelConstants.DEFAULT_ENVIRONMENT_NAME,
-            publicDefault = true,
-            permissions = adminPermissions(),
-        )
     }
 }

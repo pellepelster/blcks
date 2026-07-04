@@ -25,6 +25,7 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
 import org.springframework.core.env.Environment
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 
 data class ServerView(
     val server: ServerEntity,
@@ -63,6 +64,7 @@ class ServersService(
         return ServerView(this, serverType, environment)
     }
 
+    @Transactional
     fun create(
         tenant: TenantId,
         name: String,
@@ -117,7 +119,7 @@ class ServersService(
     private fun createJobs(entity: ServerEntity) {
         logger.info { "creating jobs for ${entity.logText()}" }
         jobManager.scheduleOneShot(entity, ServerDiffJob::class.java)
-        //jobManager.createAndScheduleDiffJob(tenant, ServerDiffJob::class.java)
+        // jobManager.createAndScheduleDiffJob(tenant, ServerDiffJob::class.java)
         jobManager.createAndScheduleJob(
             entity,
             ServerHealthCheckJob::class.java,

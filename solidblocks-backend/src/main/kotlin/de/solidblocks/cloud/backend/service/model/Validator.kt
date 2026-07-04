@@ -1,17 +1,12 @@
 package de.solidblocks.cloud.backend.service.model
 
+import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonSubTypes
 import com.fasterxml.jackson.annotation.JsonTypeInfo
-import de.solidblocks.cloud.backend.error.ErrorMessage
+import de.solidblocks.base.ErrorMessage
 import io.swagger.v3.oas.annotations.media.DiscriminatorMapping
 import io.swagger.v3.oas.annotations.media.Schema
 
-/**
- * A declarative validation rule carried by a [ConfigurationOption]. Serialized to the frontend (the
- * `type` discriminator selects the subtype) so the same rule drives client-side early feedback, and
- * executed server-side through [ConfigurationOption.validate]. Values whose type the rule does not
- * apply to are skipped, so a rule attached to the wrong control is simply a no-op.
- */
 @JsonTypeInfo(
     use = JsonTypeInfo.Id.NAME,
     include = JsonTypeInfo.As.EXISTING_PROPERTY,
@@ -19,6 +14,7 @@ import io.swagger.v3.oas.annotations.media.Schema
     visible = true,
 )
 @JsonSubTypes(
+    JsonSubTypes.Type(value = RequiredValidator::class, name = "required"),
     JsonSubTypes.Type(value = LengthValidator::class, name = "length"),
     JsonSubTypes.Type(value = RegexValidator::class, name = "regex"),
     JsonSubTypes.Type(value = RangeValidator::class, name = "range"),
@@ -26,6 +22,7 @@ import io.swagger.v3.oas.annotations.media.Schema
 @Schema(
     discriminatorProperty = "type",
     discriminatorMapping = [
+        DiscriminatorMapping(value = "required", schema = RequiredValidator::class),
         DiscriminatorMapping(value = "length", schema = LengthValidator::class),
         DiscriminatorMapping(value = "regex", schema = RegexValidator::class),
         DiscriminatorMapping(value = "range", schema = RangeValidator::class),
@@ -34,14 +31,29 @@ import io.swagger.v3.oas.annotations.media.Schema
 sealed class Validator {
     abstract val type: String
 
-    /** A field error for [attribute] when [value] is invalid, or `null` when valid (or not applicable). */
+    /** When true, a failure of this validator aborts the remaining chain in [List.validate]. */
+    @get:JsonIgnore
+    open val abortOnError: Boolean = false
+
     abstract fun validate(
         attribute: String,
         value: Any?,
     ): ErrorMessage?
 }
 
-/** Bounds the length of a string value. Either bound may be omitted. */
+fun List<Validator>.validate(
+    attribute: String,
+    value: Any?,
+): List<ErrorMessage> {
+    val errors = mutableListOf<ErrorMessage>()
+    for (validator in this) {
+        val error = validator.validate(attribute, value) ?: continue
+        errors.add(error)
+        if (validator.abortOnError) break
+    }
+    return errors
+}
+
 class LengthValidator(
     val min: Int? = null,
     val max: Int? = null,
@@ -54,14 +66,46 @@ class LengthValidator(
     ): ErrorMessage? {
         val length = (value as? String)?.length ?: return null
         return when {
-            min != null && length < min -> ErrorMessage("MIN_LENGTH", attribute, "'$attribute' must be at least $min characters")
-            max != null && length > max -> ErrorMessage("MAX_LENGTH", attribute, "'$attribute' must be at most $max characters")
+            min != null && length < min ->
+                ErrorMessage(
+                    "MIN_LENGTH",
+                    attribute,
+                    "'$attribute' must be at least $min characters",
+                )
+
+            max != null && length > max ->
+                ErrorMessage(
+                    "MAX_LENGTH",
+                    attribute,
+                    "'$attribute' must be at most $max characters",
+                )
+
             else -> null
         }
     }
 }
 
-/** Requires a string value to fully match [pattern], reporting [message] when it does not. */
+class RequiredValidator : Validator() {
+    override val type = "required"
+
+    override val abortOnError = true
+
+    override fun validate(
+        attribute: String,
+        value: Any?,
+    ): ErrorMessage? =
+        when {
+            value == null || value.toString().isBlank() ->
+                ErrorMessage(
+                    "REQUIRED",
+                    attribute,
+                    "'$attribute' must be set",
+                )
+
+            else -> null
+        }
+}
+
 class RegexValidator(
     val pattern: String,
     val message: String,
@@ -77,7 +121,6 @@ class RegexValidator(
     }
 }
 
-/** Bounds a numeric value (posted as the entered string). Either bound may be omitted. */
 class RangeValidator(
     val min: Int? = null,
     val max: Int? = null,

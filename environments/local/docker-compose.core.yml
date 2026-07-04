@@ -3,7 +3,7 @@ name: blcks-keycloak
 services:
   keycloak:
     # Custom Keycloak image with the blcks login theme baked in. Build it with
-    # `./gradlew :solidblocks-keycloak:buildKeycloakImage` (or `assemble`).
+    # `./gradlew :solidblocks-keycloak-theme:buildKeycloakImage` (or `assemble`).
     image: blcks-keycloak:latest
     command: start-dev
     environment:
@@ -21,7 +21,7 @@ services:
     networks:
       - blcks-local
     healthcheck:
-      # `curl` is baked into the image (see solidblocks-keycloak/Dockerfile). The
+      # `curl` is baked into the image (see solidblocks-keycloak-theme/Dockerfile). The
       # readiness endpoint returns 200 only once Keycloak is fully started.
       test: ["CMD-SHELL", "curl -fsS http://localhost:9000/health/ready || exit 1"]
       interval: 10s

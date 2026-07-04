@@ -6,6 +6,7 @@ import de.solidblocks.cloud.model.entities.Entity
 import de.solidblocks.cloud.model.entities.EntityId
 import de.solidblocks.cloud.model.entities.logText
 import de.solidblocks.cloud.model.status.EntityStatus
+import de.solidblocks.cloud.model.status.EntityStatus.unknown
 import org.quartz.JobDataMap
 import org.springframework.context.ApplicationContext
 import kotlin.reflect.KClass
@@ -27,7 +28,8 @@ abstract class BaseEntityStatusJob<T : Entity<ID>, ID : EntityId>(
             throw RuntimeException("'runOnStatuses' is empty, job will never run")
         }
 
-        if (runOnStatuses.contains(entityStatusService.latest(entity)?.status)) {
+        val currentStatusWithDefault = entityStatusService.latest(entity)?.status ?: unknown
+        if (runOnStatuses.contains(currentStatusWithDefault)) {
             val status =
                 try {
                     entityStatus(entity, jobData)
@@ -54,7 +56,7 @@ abstract class BaseEntityStatusJob<T : Entity<ID>, ID : EntityId>(
         newStatus: EntityStatus,
         jobData: JobDataMap,
     ) {
-        val oldStatus = entityStatusService.latest(entity)?.status ?: return
+        val oldStatus = entityStatusService.latest(entity)?.status ?: unknown
 
         if (oldStatus != newStatus) {
             onStatusChange(entity, oldStatus, newStatus, jobData)

@@ -111,7 +111,7 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
             )
 
         if (!result.wasExecuted()) {
-            logger.info { "skipped execution for ${entity.logText()} because it was locked (${lockName(entity)})" }
+            logger.info { "skipped execution for ${entity.logText()} because it was locked" }
             return
         }
 

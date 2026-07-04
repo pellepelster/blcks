@@ -1,4 +1,4 @@
-package de.solidblocks.cloud.backend.keycloak
+package de.solidblocks.keycloak
 
 import dasniko.testcontainers.keycloak.KeycloakContainer
 import io.kotest.assertions.throwables.shouldThrow

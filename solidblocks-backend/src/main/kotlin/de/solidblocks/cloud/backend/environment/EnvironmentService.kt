@@ -1,16 +1,28 @@
 package de.solidblocks.cloud.backend.environment
 
+import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.base.throwIfHasErrors
+import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.secret.SecretService
+import de.solidblocks.cloud.backend.tenant.TenantDiffJob
+import de.solidblocks.cloud.backend.tenant.TenantHealthCheckJob
+import de.solidblocks.cloud.backend.utils.isOpenApiProfile
+import de.solidblocks.cloud.backend.validation.validateName
 import de.solidblocks.cloud.model.entities.EnvironmentId
 import de.solidblocks.cloud.model.entities.TenantId
+import de.solidblocks.cloud.model.entities.logText
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentsRepository
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
+import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.ssh.SSHKeyUtils
 import de.solidblocks.ssh.toPem
+import io.github.oshai.kotlinlogging.KotlinLogging
+import jakarta.annotation.PostConstruct
+import org.springframework.core.env.Environment
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.security.SecureRandom
@@ -21,7 +33,14 @@ class EnvironmentService(
     private val repository: EnvironmentsRepository,
     private val activityLogService: ActivityLogService,
     private val secretService: SecretService,
+    private val environment: Environment,
+    private val jobManager: JobManager,
+    private val baseConfiguration: SolidblocksBaseConfiguration,
 ) {
+    private val logger = KotlinLogging.logger {}
+
+    private fun validate(name: String) = validateName(name)
+
     @Transactional
     fun create(
         tenant: TenantId,
@@ -29,6 +48,8 @@ class EnvironmentService(
         publicDefault: Boolean,
         permissions: ResourcePermissions,
     ): EnvironmentEntity {
+        validate(name).throwIfHasErrors()
+
         val environment =
             repository.create(
                 tenant = tenant,
@@ -51,6 +72,8 @@ class EnvironmentService(
         )
         secretService.create(SecretType.BackupEncryptionKey, environment.id, generateBackupEncryptionKey())
         activityLogService.log(environment, ActivityLogSeverity.info, "environment '${environment.name.name}' created")
+
+        createJobs(environment)
 
         return environment
     }
@@ -78,7 +101,6 @@ class EnvironmentService(
             }
         }
 
-    /** Rotates to a fresh random backup encryption key and returns the new generation. */
     fun rotateBackupEncryptionKey(
         id: EnvironmentId,
         permissions: ResourcePermissions,
@@ -110,5 +132,28 @@ class EnvironmentService(
         val bytes = ByteArray(32)
         SecureRandom().nextBytes(bytes)
         return bytes.joinToString("") { "%02x".format(it) }
+    }
+
+    @PostConstruct
+    fun createJobs() {
+        if (environment.isOpenApiProfile()) {
+            return
+        }
+
+        logger.info { "creating tenant jobs" }
+        repository.list(adminPermissions()).forEach {
+            createJobs(it)
+        }
+    }
+
+    private fun createJobs(entity: EnvironmentEntity) {
+        logger.info { "creating jobs for ${entity.logText()}" }
+        jobManager.scheduleOneShot(entity, EnvironmentDiffJob::class.java)
+        jobManager.createAndScheduleDiffJob(entity, EnvironmentDiffJob::class.java)
+        jobManager.createAndScheduleJob(
+            entity,
+            EnvironmentHealthCheckJob::class.java,
+            baseConfiguration.healthCheckInterval,
+        )
     }
 }

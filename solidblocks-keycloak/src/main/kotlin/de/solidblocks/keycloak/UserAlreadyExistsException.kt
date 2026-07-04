@@ -1,4 +1,4 @@
-package de.solidblocks.cloud.backend.keycloak
+package de.solidblocks.keycloak
 
 /** Thrown when a Keycloak user with the given username already exists. */
 class UserAlreadyExistsException(

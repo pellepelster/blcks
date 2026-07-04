@@ -1,19 +1,6 @@
 package de.solidblocks.cloud.backend.deployment
 
-import de.solidblocks.cloud.backend.BackendTestConfiguration
-import de.solidblocks.cloud.backend.environment.EnvironmentService
-import de.solidblocks.cloud.backend.jobs.JobManager
-import de.solidblocks.cloud.backend.log.ActivityLogService
-import de.solidblocks.cloud.backend.provider.ProviderService
-import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
-import de.solidblocks.cloud.backend.secret.SecretService
-import de.solidblocks.cloud.backend.server.ServersService
-import de.solidblocks.cloud.backend.servertype.ServerTypeService
-import de.solidblocks.cloud.backend.service.DockerService
-import de.solidblocks.cloud.backend.service.PostgresService
-import de.solidblocks.cloud.backend.service.ServiceManagerRegistry
-import de.solidblocks.cloud.backend.service.ServicesService
-import de.solidblocks.cloud.backend.user.UserService
+import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.model.entities.EnvironmentId
 import de.solidblocks.cloud.model.entities.ServerId
 import de.solidblocks.cloud.model.entities.ServiceId
@@ -34,21 +21,7 @@ import java.util.UUID
 
 @SpringBootTest(
     classes = [
-        BackendTestConfiguration::class,
-        UserService::class,
-        ActivityLogService::class,
-        ResourceGroupService::class,
-        EnvironmentService::class,
-        SecretService::class,
-        ServicesService::class,
-        ServiceManagerRegistry::class,
-        DockerService::class,
-        PostgresService::class,
-        ProviderService::class,
-        ServerTypeService::class,
-        JobManager::class,
-        ServersService::class,
-        DeploymentService::class,
+        BackendServiceTestConfiguration::class,
     ],
 )
 @ExtendWith(ModelTestbedExtension::class)

@@ -1,0 +1,49 @@
+package de.solidblocks.cloud.backend
+
+import de.solidblocks.cloud.backend.jobs.JobManager
+import de.solidblocks.cloud.backend.jobs.JobsContextConfiguration
+import de.solidblocks.cloud.model.ModelConfiguration
+import de.solidblocks.keycloak.KeycloakManager
+import org.mockito.Mockito.mock
+import org.springframework.boot.SpringBootConfiguration
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration
+import org.springframework.boot.autoconfigure.security.oauth2.resource.servlet.OAuth2ResourceServerAutoConfiguration
+import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration
+import org.springframework.boot.autoconfigure.security.servlet.SecurityFilterAutoConfiguration
+import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.ComponentScan
+import org.springframework.context.annotation.FilterType
+import org.springframework.context.annotation.Import
+
+@SpringBootConfiguration
+@EnableAutoConfiguration(
+    exclude = [
+        SecurityAutoConfiguration::class,
+        SecurityFilterAutoConfiguration::class,
+        UserDetailsServiceAutoConfiguration::class,
+        OAuth2ResourceServerAutoConfiguration::class,
+    ],
+)
+@Import(ModelConfiguration::class, JobsContextConfiguration::class, JobManager::class)
+@ComponentScan(
+    basePackages = ["de.solidblocks.cloud.backend"],
+    excludeFilters = [
+        // The security package needs the jwk-set-uri property and the real Keycloak
+        // wiring; tests exercise services directly and never go through the filter chain.
+        ComponentScan.Filter(
+            type = FilterType.REGEX,
+            pattern = ["de\\.solidblocks\\.cloud\\.backend\\.security\\..*"],
+        ),
+        // The application classes would recursively scan/import the full app
+        // (SecurityConfig, KeycloakConfig, LibvirtConfiguration, ...).
+        ComponentScan.Filter(
+            type = FilterType.ASSIGNABLE_TYPE,
+            classes = [SolidblocksBackendApplication::class, SolidblocksApplicationConfiguration::class],
+        ),
+    ],
+)
+class BackendServiceTestConfiguration {
+    @Bean
+    fun keycloakManager(): KeycloakManager = mock()
+}
