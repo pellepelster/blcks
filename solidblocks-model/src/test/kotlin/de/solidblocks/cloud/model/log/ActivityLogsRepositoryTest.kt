@@ -42,10 +42,9 @@ class ActivityLogsRepositoryTest
                     adminPermissions(),
                 )
             val server =
-                modelTestbed.serversRepository.create(
+                modelTestbed.environmentServersRepository.create(
                     serverType.id,
                     "test-server",
-                    fixture.tenant.id,
                     fixture.environment.id,
                     adminPermissions(),
                 )

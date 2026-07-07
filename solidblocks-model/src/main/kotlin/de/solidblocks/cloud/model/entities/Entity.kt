@@ -4,7 +4,10 @@ interface Entity<ID : EntityId> {
     val id: ID
 }
 
-private fun Any.logPrefix() = this::class.java.simpleName.replace("Entity", "").lowercase()
+private fun Any.logPrefix() =
+    this::class.java.simpleName
+        .replace("Entity", "")
+        .lowercase()
 
 fun Entity<*>.logText() =
     when (this) {

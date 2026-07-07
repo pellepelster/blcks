@@ -19,7 +19,9 @@ data class EnvironmentEntity(
     val tenant: TenantEntityReference,
     val publicDefault: Boolean,
     val created: Instant,
-) : NamedResourceEntity<EnvironmentId, EnvironmentResourceId, EnvironmentName>
+) : NamedResourceEntity<EnvironmentId, EnvironmentResourceId, EnvironmentName> {
+    fun toReference() = EnvironmentEntityReference(this.id, this.resourceId, this.name, this.tenant)
+}
 
 class EnvironmentEntityReference(
     id: EnvironmentId,

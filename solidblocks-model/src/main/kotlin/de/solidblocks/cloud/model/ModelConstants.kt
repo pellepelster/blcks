@@ -1,6 +1,14 @@
 package de.solidblocks.cloud.model
 
 import com.github.f4b6a3.uuid.UuidCreator
+import de.solidblocks.cloud.model.environments.EnvironmentEntity
+import de.solidblocks.cloud.model.environments.EnvironmentEntityReference
+import de.solidblocks.cloud.model.servers.BaseServerEntity
+import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
+import de.solidblocks.cloud.model.servers.ServerEntity
+import de.solidblocks.cloud.model.servers.TenantServerEntity
+import de.solidblocks.cloud.model.tenants.TenantEntity
+import de.solidblocks.cloud.model.tenants.TenantEntityReference
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
@@ -16,10 +24,26 @@ object ModelConstants {
 
     fun newId(): UUID = UuidCreator.getTimeOrderedEpoch()
 
-    fun newResourceId(): String =
-        (1..12).map { resourceIdCharPool[Random.nextInt(0, resourceIdCharPool.size)] }.joinToString("")
+    fun newResourceId(): String = (1..12).map { resourceIdCharPool[Random.nextInt(0, resourceIdCharPool.size)] }.joinToString("")
 
     const val DEFAULT_ENVIRONMENT_NAME = "default"
 
     const val DEFAULT_RESOURCE_GROUP_NAME = "default"
+
+    fun tenantResourceId(entity: TenantEntity) = tenantResourceId(entity.toReference())
+
+    fun tenantResourceId(entity: TenantEntityReference) = entity.resourceId
+
+    fun environmentResourceId(entity: EnvironmentEntity) = environmentResourceId(entity.toReference())
+
+    fun environmentResourceId(entity: EnvironmentEntityReference) = "${tenantResourceId(entity.tenant)}-${entity.resourceId}"
+
+    fun serversResourceId(entity: EnvironmentServerEntity) = "${environmentResourceId(entity.environment)}-${entity.resourceId}"
+
+    fun serverResourceId(entity: BaseServerEntity) =
+        when (entity) {
+            is ServerEntity -> entity.resourceId.id
+            is TenantServerEntity -> "${tenantResourceId(entity.tenant)}-${entity.resourceId}"
+            is EnvironmentServerEntity -> "${environmentResourceId(entity.environment)}-${entity.resourceId}"
+        }
 }

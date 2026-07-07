@@ -1,17 +1,17 @@
 package de.solidblocks.cloud.ansible.extension
 
 import de.solidblocks.cloud.ansible.generateTestId
-import de.solidblocks.provider.libvirt.LibVirtWrapper
+import de.solidblocks.provider.libvirt.LibvirtWrapper
 import io.github.oshai.kotlinlogging.KotlinLogging
 
 class LibVirtVmTestbed {
     private val logger = KotlinLogging.logger {}
 
-    private val vms = mutableListOf<LibVirtWrapper.LibVirtVm>()
+    private val vms = mutableListOf<LibvirtWrapper.LibVirtVm>()
 
-    val libVirtWrapper = LibVirtWrapper()
+    val libVirtWrapper = LibvirtWrapper()
 
-    fun createVM(): LibVirtWrapper.LibVirtVm {
+    fun createVM(): LibvirtWrapper.LibVirtVm {
         val vmName = "test-${generateTestId(length = 12)}"
         logger.info { "creating vm '$vmName'" }
         return libVirtWrapper.create(vmName).also {
@@ -20,7 +20,7 @@ class LibVirtVmTestbed {
         }
     }
 
-    fun reboot(vm: LibVirtWrapper.LibVirtVm): LibVirtWrapper.LibVirtVm {
+    fun reboot(vm: LibvirtWrapper.LibVirtVm): LibvirtWrapper.LibVirtVm {
         logger.info { "rebooting vm '${vm.name}' (${vm.ip})" }
         return libVirtWrapper.reboot(vm).also {
             logger.info { "rebooted vm '${it.name}' (${it.ip})" }
@@ -32,7 +32,7 @@ class LibVirtVmTestbed {
      * replacement host: the new VM has its own disk and SSH key, so anything to
      * be recovered has to come from an external source (e.g. an S3 backup).
      */
-    fun recreate(vm: LibVirtWrapper.LibVirtVm): LibVirtWrapper.LibVirtVm {
+    fun recreate(vm: LibvirtWrapper.LibVirtVm): LibvirtWrapper.LibVirtVm {
         logger.info { "recreating vm '${vm.name}' (${vm.ip})" }
         libVirtWrapper.destroy(vm.name)
         vms.remove(vm)

@@ -1,25 +1,52 @@
 package de.solidblocks.cloud.model.servers
 
-import de.solidblocks.cloud.model.entities.EnvironmentId
-import de.solidblocks.cloud.model.entities.EnvironmentName
-import de.solidblocks.cloud.model.entities.EnvironmentResourceId
 import de.solidblocks.cloud.model.entities.NamedEntityReference
 import de.solidblocks.cloud.model.entities.NamedResourceEntity
-import de.solidblocks.cloud.model.entities.NamedResourceEntityReference
 import de.solidblocks.cloud.model.entities.ServerId
 import de.solidblocks.cloud.model.entities.ServerName
 import de.solidblocks.cloud.model.entities.ServerResourceId
 import de.solidblocks.cloud.model.entities.ServerTypeId
 import de.solidblocks.cloud.model.entities.ServerTypeName
-import de.solidblocks.cloud.model.entities.TenantId
-import de.solidblocks.cloud.model.entities.TenantName
-import de.solidblocks.cloud.model.entities.TenantResourceId
+import de.solidblocks.cloud.model.environments.EnvironmentEntityReference
+import de.solidblocks.cloud.model.tenants.TenantEntityReference
+
+/**
+ * A server is in exactly one of three assignment states, each modeled as its own
+ * subtype: unassigned ([ServerEntity]), assigned to a tenant ([TenantServerEntity])
+ * or assigned to an environment ([EnvironmentServerEntity], tenant implied via the
+ * environment).
+ */
+sealed interface BaseServerEntity : NamedResourceEntity<ServerId, ServerResourceId, ServerName> {
+    val serverType: NamedEntityReference<ServerTypeId, ServerTypeName>
+    val ipAddressV4: String?
+    val ipAddressV6: String?
+}
 
 data class ServerEntity(
     override val id: ServerId,
     override val resourceId: ServerResourceId,
     override val name: ServerName,
-    val serverType: NamedEntityReference<ServerTypeId, ServerTypeName>,
-    val tenant: NamedResourceEntityReference<TenantId, TenantResourceId, TenantName>?,
-    val environment: NamedResourceEntityReference<EnvironmentId, EnvironmentResourceId, EnvironmentName>?,
-) : NamedResourceEntity<ServerId, ServerResourceId, ServerName>
+    override val serverType: NamedEntityReference<ServerTypeId, ServerTypeName>,
+    override val ipAddressV4: String?,
+    override val ipAddressV6: String?,
+) : BaseServerEntity
+
+data class TenantServerEntity(
+    override val id: ServerId,
+    override val resourceId: ServerResourceId,
+    override val name: ServerName,
+    override val serverType: NamedEntityReference<ServerTypeId, ServerTypeName>,
+    override val ipAddressV4: String?,
+    override val ipAddressV6: String?,
+    val tenant: TenantEntityReference,
+) : BaseServerEntity
+
+data class EnvironmentServerEntity(
+    override val id: ServerId,
+    override val resourceId: ServerResourceId,
+    override val name: ServerName,
+    override val serverType: NamedEntityReference<ServerTypeId, ServerTypeName>,
+    override val ipAddressV4: String?,
+    override val ipAddressV6: String?,
+    val environment: EnvironmentEntityReference,
+) : BaseServerEntity

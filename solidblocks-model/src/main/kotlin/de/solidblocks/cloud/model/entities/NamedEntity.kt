@@ -6,8 +6,6 @@ interface NamedEntity<ID : EntityId, NAME : EntityName> : Entity<ID> {
 
 interface NamedResourceEntity<ID : EntityId, RESOURCE : EntityResourceId, NAME : EntityName> : NamedEntity<ID, NAME> {
     val resourceId: RESOURCE
-
-    fun toReference() = NamedResourceEntityReference(this.id, this.resourceId, this.name)
 }
 
 open class NamedResourceEntityReference<ID : EntityId, RESOURCE : EntityResourceId, NAME : EntityName>(
@@ -27,8 +25,6 @@ open class NamedEntityReference<ID : EntityId, NAME : EntityName>(
 
 interface ResourceEntity<ID : EntityId, RESOURCE : EntityResourceId> : Entity<ID> {
     val resourceId: RESOURCE
-
-    fun toReference() = ResourceEntityReference(this.id, this.resourceId)
 }
 
 open class ResourceEntityReference<ID : EntityId, RESOURCE : EntityResourceId>(

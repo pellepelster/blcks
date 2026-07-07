@@ -3,7 +3,9 @@ package de.solidblocks.cloud.backend
 import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.jobs.JobsContextConfiguration
 import de.solidblocks.cloud.model.ModelConfiguration
+import de.solidblocks.core.CoreConfiguration
 import de.solidblocks.keycloak.KeycloakManager
+import de.solidblocks.provider.libvirt.LibvirtConfiguration
 import org.mockito.Mockito.mock
 import org.springframework.boot.SpringBootConfiguration
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration
@@ -25,7 +27,13 @@ import org.springframework.context.annotation.Import
         OAuth2ResourceServerAutoConfiguration::class,
     ],
 )
-@Import(ModelConfiguration::class, JobsContextConfiguration::class, JobManager::class)
+@Import(
+    LibvirtConfiguration::class,
+    ModelConfiguration::class,
+    CoreConfiguration::class,
+    JobsContextConfiguration::class,
+    JobManager::class,
+)
 @ComponentScan(
     basePackages = ["de.solidblocks.cloud.backend"],
     excludeFilters = [

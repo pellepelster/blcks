@@ -544,6 +544,12 @@ databaseChangeLog:
                   type: timestamptz
                   constraints:
                     nullable: true
+              - column:
+                  name: ip_address_v4
+                  type: varchar(64)
+              - column:
+                  name: ip_address_v6
+                  type: varchar(64)
         - createIndex:
             columns:
               - column:
@@ -569,6 +575,13 @@ databaseChangeLog:
                   name: environment
             indexName: idx_servers_environment
             tableName: servers
+        # A server is unassigned (both NULL), tenant-assigned (tenant set) or
+        # environment-assigned (environment set, tenant derived via environments.tenant).
+        - sql:
+            sql: >-
+              ALTER TABLE servers
+              ADD CONSTRAINT chk_servers_tenant_xor_environment
+              CHECK (tenant IS NULL OR environment IS NULL)
 
         - createTable:
             tableName: deployments

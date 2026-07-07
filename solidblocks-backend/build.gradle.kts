@@ -22,8 +22,11 @@ dependencies {
     implementation(project(":solidblocks-keycloak"))
     implementation(project(":solidblocks-model"))
     implementation(project(":solidblocks-cloud-api"))
+    implementation(project(":solidblocks-core"))
     implementation(project(":solidblocks-provider-libvirt"))
     implementation("org.liquibase:liquibase-core")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
+
     runtimeOnly("org.postgresql:postgresql")
     // Kotlin support for Jackson (data-class (de)serialization) and reflection.
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")

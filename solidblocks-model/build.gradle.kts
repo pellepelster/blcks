@@ -75,9 +75,11 @@ dependencies {
     // The test fixtures (ModelTestbed/ModelTestbedExtension) drive Spring test contexts, so
     // they need the JUnit Jupiter extension API, SpringExtension and ApplicationContext.
     testFixturesImplementation("org.springframework.boot:spring-boot-starter-test")
+    // ModelTestConfiguration wires the local `test` database, so every consumer of the
+    // fixtures needs the driver at test runtime.
+    testFixturesRuntimeOnly("org.postgresql:postgresql")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
-    testRuntimeOnly("org.postgresql:postgresql")
 }
 
 jooq {

@@ -6,8 +6,12 @@ import de.solidblocks.cloud.api.diff.ResourceDiffStatus.missing
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.up_to_date
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
+import de.solidblocks.cloud.backend.tenant.TenantsService
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
+import de.solidblocks.cloud.model.resources.ResourcePermissions
+import de.solidblocks.cloud.model.secrets.SecretType
+import de.solidblocks.core.lookup.SecretLookup
 import de.solidblocks.provider.libvirt.LibvirtCleanupExtension
 import de.solidblocks.provider.libvirt.LibvirtConfiguration
 import de.solidblocks.provider.libvirt.LibvirtVm
@@ -32,10 +36,16 @@ class ProvisionerTest
     @Autowired
     constructor(
         private val provisioner: Provisioner,
+        private val tenantsService: TenantsService,
     ) {
         @Test
         fun `diff and apply flow`() {
-            val resource = LibvirtVm(randomName("server"), cpu = 1, memory = 1, disk = 4)
+            val tenant = tenantsService.create(randomName("tenant"), ResourcePermissions.adminPermissions())
+
+            val sshPrivateKey = SecretLookup(SecretType.EnvironmentSshPrivateKey, tenant.environments.single().id)
+            val sshPublicKey = SecretLookup(SecretType.EnvironmentSshPublicKey, tenant.environments.single().id)
+
+            val resource = LibvirtVm(randomName("server"), sshPrivateKey, sshPublicKey, cpu = 1, memory = 1, disk = 4)
             val rg = ResourceGroup(randomName("rg"), listOf(resource))
 
             val result = provisioner.diff(listOf(rg)).shouldBeInstanceOf<Success<Map<ResourceGroup, List<ResourceDiff>>>>()

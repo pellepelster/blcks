@@ -1,6 +1,6 @@
 package de.solidblocks.cloud.ansible.extension
 
-import de.solidblocks.provider.libvirt.LibVirtWrapper
+import de.solidblocks.provider.libvirt.LibvirtWrapper
 import org.junit.jupiter.api.extension.AfterAllCallback
 import org.junit.jupiter.api.extension.ExtensionContext
 import org.junit.jupiter.api.extension.ParameterContext
@@ -22,7 +22,7 @@ class LibVirtVmExtension :
     ): Boolean =
         when (parameterContext.parameter.type) {
             LibVirtVmTestbed::class.java -> true
-            LibVirtWrapper.LibVirtVm::class.java -> true
+            LibvirtWrapper.LibVirtVm::class.java -> true
             else -> false
         }
 
@@ -31,7 +31,7 @@ class LibVirtVmExtension :
         extensionContext: ExtensionContext,
     ) = when (parameterContext.parameter.type) {
         LibVirtVmTestbed::class.java -> libVirtTestbed
-        LibVirtWrapper.LibVirtVm::class.java -> libVirtTestbed.createVM()
+        LibvirtWrapper.LibVirtVm::class.java -> libVirtTestbed.createVM()
         else -> null
     }
 }

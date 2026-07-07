@@ -27,7 +27,8 @@ import de.solidblocks.cloud.model.resourcegroups.ResourceGroupEntity
 import de.solidblocks.cloud.model.resourcegroups.ResourceGroupsRepository
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretsRepository
-import de.solidblocks.cloud.model.servers.ServerEntity
+import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
+import de.solidblocks.cloud.model.servers.EnvironmentServersRepository
 import de.solidblocks.cloud.model.servers.ServersRepository
 import de.solidblocks.cloud.model.servertypes.DiskType
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
@@ -49,6 +50,7 @@ class ModelTestbed(
     val resourceGroupsRepository = applicationContext.getBean(ResourceGroupsRepository::class.java)
     val tenantsRepository = applicationContext.getBean(TenantsRepository::class.java)
     val serversRepository = applicationContext.getBean(ServersRepository::class.java)
+    val environmentServersRepository = applicationContext.getBean(EnvironmentServersRepository::class.java)
     val serverTypesRepository = applicationContext.getBean(ServerTypesRepository::class.java)
     val providersRepository = applicationContext.getBean(ProvidersRepository::class.java)
     val secretsRepository = applicationContext.getBean(SecretsRepository::class.java)
@@ -109,10 +111,9 @@ class ModelTestbed(
             )
         val serverType = serverTypeFixture()
         val server =
-            serversRepository.create(
+            environmentServersRepository.create(
                 serverType.serverType.id,
                 "test-server",
-                tenant.id,
                 environment.id,
                 adminPermissions(),
             )
@@ -160,7 +161,7 @@ class ModelTestbed(
         val provider: ProviderEntity,
         val serverType: ServerTypeEntity,
         val environment: EnvironmentEntity,
-        val server: ServerEntity,
+        val server: EnvironmentServerEntity,
     )
 
     companion object {

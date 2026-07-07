@@ -8,6 +8,7 @@ import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.servers.EnvironmentServersRepository
 import de.solidblocks.cloud.model.servers.ServersRepository
 import de.solidblocks.cloud.model.services.ServicesRepository
 import io.kotest.assertions.throwables.shouldThrow
@@ -31,6 +32,7 @@ class DeploymentServiceTest
         private val deploymentService: DeploymentService,
         private val servicesRepository: ServicesRepository,
         private val serversRepository: ServersRepository,
+        private val environmentServersRepository: EnvironmentServersRepository,
     ) {
         data class Fixture(
             val service: ServiceId,
@@ -54,13 +56,11 @@ class DeploymentServiceTest
                 )
             val serverType = modelTestbed.serverTypeFixture().serverType
             val server =
-                serversRepository.create(
-                    serverType.id,
-                    "test-server",
-                    fixture.tenant.id,
-                    if (serverWithEnvironment) fixture.environment.id else null,
-                    adminPermissions(),
-                )
+                if (serverWithEnvironment) {
+                    environmentServersRepository.create(serverType.id, "test-server", fixture.environment.id, adminPermissions())
+                } else {
+                    serversRepository.create(serverType.id, "test-server", fixture.tenant.id, adminPermissions())
+                }
             return Fixture(service.id, server.id, fixture.environment.id)
         }
 

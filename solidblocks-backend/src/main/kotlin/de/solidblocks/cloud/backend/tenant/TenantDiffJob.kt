@@ -2,6 +2,7 @@ package de.solidblocks.cloud.backend.tenant
 
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.jobs.BaseResourceGroupDiffJob
+import de.solidblocks.cloud.model.ModelConstants.tenantResourceId
 import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.entities.TenantResourceId
@@ -23,7 +24,7 @@ class TenantDiffJob(
         repository,
         TenantDiffJob::class,
     ) {
-    override fun createResourceGroup(entity: TenantEntity) = ResourceGroup()
+    override fun createResourceGroup(entity: TenantEntity) = ResourceGroup("tenant-${tenantResourceId(entity)}")
 
     override fun parentEntity(entity: TenantEntity) = null
 

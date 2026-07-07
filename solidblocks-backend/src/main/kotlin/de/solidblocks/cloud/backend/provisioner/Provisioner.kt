@@ -11,6 +11,8 @@ import de.solidblocks.cloud.api.endpoint.Endpoint
 import de.solidblocks.cloud.api.log.LogContext
 import de.solidblocks.cloud.api.log.TimingLogContext
 import de.solidblocks.cloud.api.resources.BaseInfrastructureResource
+import de.solidblocks.cloud.api.resources.BaseInfrastructureResourceRuntime
+import de.solidblocks.cloud.api.resources.InfrastructureResourceLookup
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.provisioner.BaseProvisioner
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -18,8 +20,8 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 class Provisioner(
     registry: ProvisionersRegistry,
 ) : BaseProvisioner<ProvisionerDiffContext, ProvisionerApplyContext, ProvisionerDestroyContext, ProvisionerLookupContext>(
-        registry,
-    ) {
+    registry,
+) {
     private val logger = KotlinLogging.logger {}
 
     val nullLogger =
@@ -68,20 +70,35 @@ class Provisioner(
 
     suspend fun apply(
         resources: List<BaseInfrastructureResource<*>>,
-        context: ProvisionerApplyContext,
-    ) = super.apply(resources, {
-        context
-    })
+    ): Result<Unit> {
+        val lookupContext = object : ProvisionerLookupContext {
+        }
 
-    fun apply(resourceGroupDiffs: Map<ResourceGroup, List<ResourceDiff>>): Result<Unit> =
-        super.apply(
+        return super.apply(resources, {
+            object : ProvisionerApplyContext {
+                override fun <RuntimeType, ResourceLookupType : InfrastructureResourceLookup<RuntimeType>> lookup(
+                    lookup: ResourceLookupType
+                ) = registry.lookup(lookup, lookupContext)
+            }
+        }).apply {
+        }
+    }
+
+    fun apply(resourceGroupDiffs: Map<ResourceGroup, List<ResourceDiff>>): Result<Unit> {
+
+        val lookupContext = object : ProvisionerLookupContext {
+        }
+
+        return super.apply(
             resourceGroupDiffs,
             {
-                object : ProvisionerLookupContext {
-                }
+                lookupContext
             },
             {
                 object : ProvisionerApplyContext {
+                    override fun <RuntimeType, ResourceLookupType : InfrastructureResourceLookup<RuntimeType>> lookup(
+                        lookup: ResourceLookupType
+                    ) = registry.lookup(lookup, lookupContext)
                 }
             },
             {
@@ -90,6 +107,7 @@ class Provisioner(
             },
             nullLogger,
         )
+    }
 
     override suspend fun waitForEndpoint(
         it: Endpoint,

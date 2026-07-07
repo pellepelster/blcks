@@ -13,6 +13,7 @@ import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
+import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import de.solidblocks.cloud.model.servertypes.DiskType
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import io.kotest.assertions.throwables.shouldThrow
@@ -20,6 +21,7 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldStartWith
+import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.Mockito.mock
@@ -65,8 +67,9 @@ class ServersServiceTest
 
             view.server.name.name shouldBe "web-1"
             view.serverType.name shouldBe ServerTypeName("cx21")
-            view.server.tenant?.id shouldBe fixture.tenant.id
-            view.server.environment?.id shouldBe
+            val server = view.server.shouldBeInstanceOf<EnvironmentServerEntity>()
+            server.environment.tenant.id shouldBe fixture.tenant.id
+            server.environment.id shouldBe
                 environmentService
                     .getDefault(
                         fixture.tenant.id,

@@ -181,10 +181,9 @@ class DeploymentsRepositoryTest
                     permissions = adminPermissions(),
                 )
             val server =
-                modelTestbed.serversRepository.create(
+                modelTestbed.environmentServersRepository.create(
                     serverType.id,
                     "test-server",
-                    tenant.id,
                     environment.id,
                     adminPermissions(),
                 )

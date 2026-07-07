@@ -10,6 +10,7 @@ import de.solidblocks.cloud.model.entities.ServerId
 import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
+import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import org.springframework.stereotype.Service
 
 /**
@@ -46,7 +47,7 @@ class DeploymentService(
                 ?: throw IllegalArgumentException("unknown server '${server.uuid}'")
 
         val environment =
-            serverView.server.environment?.id
+            (serverView.server as? EnvironmentServerEntity)?.environment?.id
                 ?: throw IllegalArgumentException("server '${server.uuid}' is not attached to an environment")
 
         if (version != null) {

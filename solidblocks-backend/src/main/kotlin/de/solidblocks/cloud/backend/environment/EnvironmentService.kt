@@ -4,10 +4,6 @@ import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.throwIfHasErrors
 import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.log.ActivityLogService
-import de.solidblocks.cloud.backend.secret.SecretService
-import de.solidblocks.cloud.backend.tenant.TenantDiffJob
-import de.solidblocks.cloud.backend.tenant.TenantHealthCheckJob
-import de.solidblocks.cloud.backend.utils.isOpenApiProfile
 import de.solidblocks.cloud.backend.validation.validateName
 import de.solidblocks.cloud.model.entities.EnvironmentId
 import de.solidblocks.cloud.model.entities.TenantId
@@ -18,6 +14,8 @@ import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
+import de.solidblocks.core.secret.SecretService
+import de.solidblocks.core.utils.isOpenApiProfile
 import de.solidblocks.ssh.SSHKeyUtils
 import de.solidblocks.ssh.toPem
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -148,7 +146,6 @@ class EnvironmentService(
 
     private fun createJobs(entity: EnvironmentEntity) {
         logger.info { "creating jobs for ${entity.logText()}" }
-        jobManager.scheduleOneShot(entity, EnvironmentDiffJob::class.java)
         jobManager.createAndScheduleDiffJob(entity, EnvironmentDiffJob::class.java)
         jobManager.createAndScheduleJob(
             entity,

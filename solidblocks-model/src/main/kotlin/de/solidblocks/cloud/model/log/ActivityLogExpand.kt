@@ -10,7 +10,9 @@ import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.resourcegroups.ResourceGroupEntity
+import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import de.solidblocks.cloud.model.servers.ServerEntity
+import de.solidblocks.cloud.model.servers.TenantServerEntity
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.tenants.TenantEntity
 
@@ -49,6 +51,14 @@ fun Entity<*>.expand(): ExpandedEntity =
                 deployment = id,
             )
 
-        is ServerEntity -> ExpandedEntity(tenant = tenant?.id, environment = environment?.id, server = id)
+        is ServerEntity -> ExpandedEntity(server = id)
+        is TenantServerEntity -> ExpandedEntity(tenant = tenant.id, server = id)
+        is EnvironmentServerEntity ->
+            ExpandedEntity(
+                tenant = environment.tenant.id,
+                environment = environment.id,
+                server = id,
+            )
+
         else -> throw IllegalArgumentException("unsupported entity '${this.javaClass.name}'")
     }

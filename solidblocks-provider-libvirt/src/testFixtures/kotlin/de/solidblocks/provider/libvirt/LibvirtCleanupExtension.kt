@@ -8,7 +8,7 @@ import org.junit.jupiter.api.extension.ExtensionContext
  * Register with `@ExtendWith(LibvirtCleanupExtension::class)`.
  */
 class LibvirtCleanupExtension : AfterEachCallback {
-    private val wrapper = LibVirtWrapper()
+    private val wrapper = LibvirtWrapper()
 
     override fun afterEach(context: ExtensionContext) {
         wrapper.list().forEach { wrapper.destroy(it) }

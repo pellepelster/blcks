@@ -1,24 +1,17 @@
-package de.solidblocks.cloud.backend.secret
+package de.solidblocks.core.secret
 
 import de.solidblocks.base.EncryptedSecret
 import de.solidblocks.base.SolidblocksBaseConfiguration
-import de.solidblocks.cloud.backend.utils.isOpenApiProfile
 import de.solidblocks.cloud.model.entities.EntityId
 import de.solidblocks.cloud.model.secrets.SecretEntity
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.secrets.SecretsRepository
+import de.solidblocks.core.utils.isOpenApiProfile
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.boot.context.event.ApplicationReadyEvent
 import org.springframework.context.event.EventListener
 import org.springframework.core.env.Environment
-import org.springframework.stereotype.Service
 
-/**
- * Owns the `Secret` entity; the only code that talks to [SecretsRepository]. All encryption,
- * decryption and key handling happens here — entity services permission-check their own scope
- * entity and then delegate, plaintext never crosses the model boundary.
- */
-@Service
 class SecretService(
     private val repository: SecretsRepository,
     private val baseConfiguration: SolidblocksBaseConfiguration,
@@ -44,7 +37,6 @@ class SecretService(
         scope: ID,
     ): String? = repository.get(type, scope)?.decrypt()
 
-    /** Decrypted value of a specific generation, including retired ones for history-retaining types. */
     fun <ID : EntityId> get(
         type: SecretType<ID>,
         scope: ID,

@@ -6,7 +6,6 @@ import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
-import de.solidblocks.cloud.backend.utils.isOpenApiProfile
 import de.solidblocks.cloud.backend.validation.validateName
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.ModelConstants.DEFAULT_RESOURCE_GROUP_NAME
@@ -17,6 +16,7 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.cloud.model.tenants.TenantsRepository
+import de.solidblocks.core.utils.isOpenApiProfile
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
 import org.springframework.core.env.Environment
@@ -78,8 +78,8 @@ class TenantsService(
 
     private fun createJobs(tenant: TenantEntity) {
         logger.info { "creating jobs for ${tenant.logText()}" }
-        jobManager.scheduleOneShot(tenant, TenantDiffJob::class.java)
         jobManager.createAndScheduleDiffJob(tenant, TenantDiffJob::class.java)
+
         jobManager.createAndScheduleJob(
             tenant,
             TenantHealthCheckJob::class.java,

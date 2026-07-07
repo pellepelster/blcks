@@ -15,7 +15,7 @@ import de.solidblocks.cloud.ansible.kotest.isListeningOn
 import de.solidblocks.cloud.ansible.kotest.postgresConnection
 import de.solidblocks.cloud.ansible.kotest.shouldHaveServerMajorVersion
 import de.solidblocks.cloud.ansible.roles.PostgresStandaloneRole
-import de.solidblocks.provider.libvirt.LibVirtWrapper
+import de.solidblocks.provider.libvirt.LibvirtWrapper
 import io.kotest.matchers.should
 import io.kotest.matchers.shouldNot
 import org.junit.jupiter.api.Tag
@@ -35,7 +35,7 @@ class AnsiblePostgresStandaloneTest {
     val notifyUrl = "http://localhost:${wiremock.port()}/ansible/events"
 
     @Test
-    fun `installs two postgres instances of different versions side by side`(vm: LibVirtWrapper.LibVirtVm) {
+    fun `installs two postgres instances of different versions side by side`(vm: LibvirtWrapper.LibVirtVm) {
         val roles =
             listOf(
                 PostgresStandaloneRole(
@@ -69,7 +69,7 @@ class AnsiblePostgresStandaloneTest {
     }
 
     @Test
-    fun `rotates superuser password`(vm: LibVirtWrapper.LibVirtVm) {
+    fun `rotates superuser password`(vm: LibvirtWrapper.LibVirtVm) {
         val role = PostgresStandaloneRole(generateTestId(), "/data", "first-secret")
 
         Ansible().applyRoles(
@@ -91,7 +91,7 @@ class AnsiblePostgresStandaloneTest {
 
     @Test
     fun `auto starts after reboot`(
-        vm: LibVirtWrapper.LibVirtVm,
+        vm: LibvirtWrapper.LibVirtVm,
         testBed: LibVirtVmTestbed,
     ) {
         Ansible().applyRoles(

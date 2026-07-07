@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.server
 
+import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.jobs.JobCleanupExtension
@@ -8,6 +9,7 @@ import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.backend.tenant.TenantsService
 import de.solidblocks.cloud.model.entities.ProviderName
+import de.solidblocks.cloud.model.entities.logText
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
@@ -16,13 +18,20 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminP
 import de.solidblocks.cloud.model.servertypes.DiskType
 import de.solidblocks.cloud.model.status.EntityStatus
 import de.solidblocks.cloud.model.tenants.TenantEntity
+import de.solidblocks.provider.libvirt.LibvirtCleanupExtension
+import io.kotest.matchers.shouldBe
 import org.awaitility.kotlin.atMost
 import org.awaitility.kotlin.await
 import org.awaitility.kotlin.until
+import org.awaitility.kotlin.untilNotNull
+import org.awaitility.kotlin.withPollInterval
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.test.context.ActiveProfiles
+import java.time.Duration.ofMinutes
+import java.time.Duration.ofSeconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration
 
@@ -31,7 +40,8 @@ import kotlin.time.toJavaDuration
         BackendServiceTestConfiguration::class,
     ],
 )
-@ExtendWith(JobCleanupExtension::class, ModelTestbedExtension::class)
+@ActiveProfiles("test")
+@ExtendWith(JobCleanupExtension::class, ModelTestbedExtension::class, LibvirtCleanupExtension::class)
 class FullIntegrationTest
 @Autowired
 constructor(
@@ -54,21 +64,39 @@ constructor(
     fun `server creation provisioning flow`(modelTestbed: ModelTestbed) {
         val tenant = tenantsService.create(randomName("tenant"), adminPermissions())
 
-        await atMost (20.seconds.toJavaDuration()) until { statusService.latest(tenant.id)?.status == EntityStatus.ok }
-        await atMost (20.seconds.toJavaDuration()) until { statusService.latest(tenant.environments.single().id)?.status == EntityStatus.ok }
-        /*
-        val fixture = modelTestbed.tenantFixture()
+        await withPollInterval (ofSeconds(1)) atMost (20.seconds.toJavaDuration()) until {
+            val status = statusService.latest(tenant.id)?.status
+            println("${tenant.logText()}: $status")
+            status == EntityStatus.ok
+        }
+        await withPollInterval (ofSeconds(1)) atMost (20.seconds.toJavaDuration()) until
+            {
+                val status = statusService.latest(tenant.environments.single().id)?.status
+                println("${tenant.environments.single().logText()}: $status")
+                status == EntityStatus.ok
+            }
+
         seedServerType("cx21")
 
-        val server = serversService.create(fixture.tenant.id, "web-1", "cx21", permissions(fixture.tenant))
+        val server = serversService.create(tenant.id, "web-1", "cx21", permissions(tenant))
 
         healthService.latest(server.server.id) shouldBe null
 
-        val latestHealth = await untilNotNull { healthService.latest(server.server.id) }
-        latestHealth.status shouldBe HealthStatus.unknown
+        await withPollInterval (ofSeconds(1)) atMost (ofMinutes(5)) until {
+            val status = statusService.latest(server.server.id)?.status
+            println("${server.server.logText()}: $status")
+            status == EntityStatus.applyPending
+        }
 
-        await atMost (ofMinutes(5)) until { statusService.latest(server.server.id)?.status == EntityStatus.applyPending }
+        await withPollInterval (ofSeconds(1)) atMost (ofMinutes(5)) until {
+            val status = statusService.latest(server.server.id)?.status
+            println("${server.server.logText()}: $status")
+            status == EntityStatus.ok
+        }
 
-         */
+        //await withPollInterval (ofSeconds(1)) atMost (ofMinutes(5)) until {
+        await until {
+            healthService.latest(server.server.id)?.status == HealthStatus.healthy
+        }
     }
 }

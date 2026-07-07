@@ -1,13 +1,17 @@
 package de.solidblocks.cloud.backend.server
 
 import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.log.ActivityLogService
-import de.solidblocks.cloud.backend.secret.SecretService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
-import de.solidblocks.cloud.backend.utils.isOpenApiProfile
+import de.solidblocks.cloud.model.ModelConstants.modelNow
+import de.solidblocks.cloud.model.ModelConstants.serverResourceId
+import de.solidblocks.cloud.model.ModelConstants.serversResourceId
+import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.entities.ServerId
+import de.solidblocks.cloud.model.entities.ServerName
 import de.solidblocks.cloud.model.entities.ServerTypeName
 import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.entities.logText
@@ -16,9 +20,15 @@ import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
-import de.solidblocks.cloud.model.servers.ServerEntity
+import de.solidblocks.cloud.model.servers.BaseServerEntity
+import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
+import de.solidblocks.cloud.model.servers.EnvironmentServersRepository
 import de.solidblocks.cloud.model.servers.ServersRepository
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
+import de.solidblocks.core.lookup.SecretLookup
+import de.solidblocks.core.secret.SecretService
+import de.solidblocks.core.utils.isOpenApiProfile
+import de.solidblocks.provider.libvirt.LibvirtVm
 import de.solidblocks.ssh.SSHKeyUtils
 import de.solidblocks.ssh.toPem
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -28,7 +38,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 data class ServerView(
-    val server: ServerEntity,
+    val server: BaseServerEntity,
     val serverType: ServerTypeEntity,
     val environment: EnvironmentEntity?,
 )
@@ -36,6 +46,7 @@ data class ServerView(
 @Service
 class ServersService(
     private val repository: ServersRepository,
+    private val environmentServersRepository: EnvironmentServersRepository,
     private val serverTypeService: ServerTypeService,
     private val environmentService: EnvironmentService,
     private val activityLogService: ActivityLogService,
@@ -49,18 +60,19 @@ class ServersService(
     fun list(
         tenant: TenantId,
         permissions: ResourcePermissions,
-    ): List<ServerView> = repository.list(tenant, permissions).map { it.toView(permissions) }
+    ): List<ServerView> = repository.listAll(tenant, permissions).map { it.toView(permissions) }
 
     fun get(
         id: ServerId,
         permissions: ResourcePermissions,
     ): ServerView? = repository.get(id, permissions)?.toView(permissions)
 
-    private fun ServerEntity.toView(permissions: ResourcePermissions): ServerView {
+    private fun BaseServerEntity.toView(permissions: ResourcePermissions): ServerView {
         val serverType =
             serverTypeService.get(serverType.id, permissions)
                 ?: throw IllegalStateException("server ${id.uuid} references unknown server type")
-        val environment = environment?.let { environmentService.get(it.id, permissions) }
+        val environment =
+            (this as? EnvironmentServerEntity)?.let { environmentService.get(it.environment.id, permissions) }
         return ServerView(this, serverType, environment)
     }
 
@@ -79,7 +91,7 @@ class ServersService(
             environmentService.getDefault(tenant, permissions)
                 ?: throw IllegalStateException("tenant ${tenant.uuid} has no default environment")
 
-        val server = repository.create(resolvedServerType.id, name, tenant, environment.id, permissions)
+        val server = environmentServersRepository.create(resolvedServerType.id, name, environment.id, permissions)
         activityLogService.log(
             server,
             ActivityLogSeverity.info,
@@ -111,21 +123,68 @@ class ServersService(
         }
 
         logger.info { "creating tenant jobs" }
-        repository.list(adminPermissions()).forEach {
+        environmentServersRepository.list(adminPermissions()).forEach {
             createJobs(it)
         }
     }
 
-    private fun createJobs(entity: ServerEntity) {
+    private fun createJobs(entity: EnvironmentServerEntity) {
         logger.info { "creating jobs for ${entity.logText()}" }
-        jobManager.scheduleOneShot(entity, ServerDiffJob::class.java)
-        // jobManager.createAndScheduleDiffJob(tenant, ServerDiffJob::class.java)
+        jobManager.createAndScheduleDiffJob(entity, ServerDiffJob::class.java)
         jobManager.createAndScheduleJob(
             entity,
             ServerHealthCheckJob::class.java,
             baseConfiguration.healthCheckInterval,
         )
     }
+
+    fun createResourceGroup(entity: EnvironmentServerEntity): ResourceGroup {
+        val sshPrivateKey = SecretLookup(SecretType.EnvironmentSshPrivateKey, entity.environment.id)
+        val sshPublicKey = SecretLookup(SecretType.EnvironmentSshPublicKey, entity.environment.id)
+
+        return ResourceGroup(
+            "server-${serverResourceId(entity)}",
+            listOf(
+                LibvirtVm(
+                    serversResourceId(entity),
+                    sshPrivateKey,
+                    sshPublicKey,
+                    cpu = 1,
+                    memory = 1,
+                    disk = 4,
+                    onCreateCallback = {
+                        this.updateIpAddresses(entity.id, it.ip, null, adminPermissions())
+                    })
+            ),
+        )
+    }
+
+    @Transactional
+    fun updateIpAddresses(
+        name: ServerName,
+        ipAddressV4: String?,
+        ipAddressV6: String?,
+        permissions: ResourcePermissions,
+    ) {
+        val server = repository.get(name, permissions)
+
+        if (server == null) {
+            logger.warn { "could not update ip address, server $name not found" }
+            return
+        }
+
+        logger.info { "updating ip address for server $name to ${ipAddressV4}" }
+        repository.updateIpAddresses(server.id, ipAddressV4, ipAddressV4, permissions)
+    }
+
+    @Transactional
+    fun updateIpAddresses(
+        id: ServerId,
+        ipAddressV4: String?,
+        ipAddressV6: String?,
+        permissions: ResourcePermissions,
+    ) = repository.updateIpAddresses(id, ipAddressV4, ipAddressV6, permissions)
+
 
     fun sshPrivateKey(
         id: ServerId,

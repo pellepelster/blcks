@@ -14,12 +14,18 @@ import de.solidblocks.cloud.api.diff.ResourceDiffItem
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.has_changes
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.missing
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.up_to_date
+import de.solidblocks.cloud.api.ensureLookup
 import de.solidblocks.cloud.api.resources.DestroyableResourceProvisioner
+import de.solidblocks.cloud.model.entities.ServerName
+import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.servers.ServersRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
+import org.springframework.stereotype.Component
 import kotlin.reflect.KClass
 
+@Component
 class LibvirtVmProvisioner(
-    private val wrapper: LibVirtWrapper,
+    private val wrapper: LibvirtWrapper,
 ) : ResourceLookupProvider<LibvirtVmLookup, LibvirtVmRuntime>,
     ResourceProvisioner<LibvirtVm, LibvirtVmRuntime, LibvirtVmLookup>,
     DestroyableResourceProvisioner<LibvirtVmLookup, ProvisionerDestroyContext> {
@@ -30,10 +36,9 @@ class LibvirtVmProvisioner(
         context: ProvisionerLookupContext,
     ) = lookupInternal(lookup.name)
 
-    private fun lookupInternal(name: String) =
-        wrapper.lookup(name)?.let {
-            LibvirtVmRuntime(it.name, it.running, it.ip, it.cpu, it.memory, it.disk)
-        }
+    private fun lookupInternal(name: String) = wrapper.lookup(name)?.let {
+        LibvirtVmRuntime(it.name, it.running, it.ip, it.cpu, it.memory, it.disk)
+    }
 
     override suspend fun apply(
         resource: LibvirtVm,
@@ -43,19 +48,27 @@ class LibvirtVmProvisioner(
             logger.info {
                 "creating ${resource.logText()} with ${resource.cpu} cpu(s), ${resource.memory}GiB memory, ${resource.disk}GiB disk"
             }
+
+            val sshPrivateKey = context.ensureLookup(resource.sshPrivateKey)
+            val sshPublicKey = context.ensureLookup(resource.sshPublicKey)
+
             wrapper.create(
                 name = resource.name,
                 cpu = resource.cpu,
                 memory = resource.memory,
                 disk = resource.disk,
+                sshPrivateKey = sshPrivateKey.value,
+                sshPublicKey = sshPublicKey.value,
                 image = resource.image,
                 user = resource.user,
                 network = resource.network,
             )
         }
 
-        return lookupInternal(resource.name)?.let { Success(it) }
-            ?: Error("error creating ${resource.logText()}")
+        return lookupInternal(resource.name)?.let {
+            resource.onCreateCallback?.invoke(it)
+            Success(it)
+        } ?: Error("error creating ${resource.logText()}")
     }
 
     override suspend fun diff(
@@ -67,26 +80,33 @@ class LibvirtVmProvisioner(
         // The wrapper can only create or destroy a domain, so any shape drift requires a recreate.
         val changes = mutableListOf<ResourceDiffItem>()
         if (runtime.cpu != resource.cpu) {
-            changes +=
-                ResourceDiffItem("cpu", changed = true, triggersRecreate = true, expectedValue = resource.cpu, actualValue = runtime.cpu)
+            changes += ResourceDiffItem(
+                "cpu", changed = true, triggersRecreate = true, expectedValue = resource.cpu, actualValue = runtime.cpu
+            )
         }
         if (runtime.memory != resource.memory) {
-            changes +=
-                ResourceDiffItem(
-                    "memory",
-                    changed = true,
-                    triggersRecreate = true,
-                    expectedValue = resource.memory,
-                    actualValue = runtime.memory,
-                )
+            changes += ResourceDiffItem(
+                "memory",
+                changed = true,
+                triggersRecreate = true,
+                expectedValue = resource.memory,
+                actualValue = runtime.memory,
+            )
         }
         if (runtime.disk != resource.disk) {
-            changes +=
-                ResourceDiffItem("disk", changed = true, triggersRecreate = true, expectedValue = resource.disk, actualValue = runtime.disk)
+            changes += ResourceDiffItem(
+                "disk",
+                changed = true,
+                triggersRecreate = true,
+                expectedValue = resource.disk,
+                actualValue = runtime.disk
+            )
         }
 
         return Success(
-            if (changes.isEmpty()) ResourceDiff(resource, up_to_date) else ResourceDiff(resource, has_changes, changes = changes),
+            if (changes.isEmpty()) ResourceDiff(resource, up_to_date) else ResourceDiff(
+                resource, has_changes, changes = changes
+            ),
         )
     }
 

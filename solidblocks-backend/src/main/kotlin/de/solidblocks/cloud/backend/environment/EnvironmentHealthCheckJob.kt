@@ -3,12 +3,9 @@ package de.solidblocks.cloud.backend.environment
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.jobs.BaseHealthCheckJob
 import de.solidblocks.cloud.model.entities.EnvironmentId
-import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.entities.logText
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentsRepository
-import de.solidblocks.cloud.model.tenants.TenantEntity
-import de.solidblocks.cloud.model.tenants.TenantsRepository
 import org.quartz.JobDataMap
 import org.springframework.context.ApplicationContext
 import org.springframework.stereotype.Component

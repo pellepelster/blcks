@@ -1,6 +1,7 @@
 package de.solidblocks.provider.libvirt
 
 import de.solidblocks.ssh.SSHKeyUtils
+import org.springframework.stereotype.Component
 import java.io.File
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -11,7 +12,8 @@ import java.nio.file.StandardCopyOption
 import java.util.concurrent.TimeUnit
 import kotlin.io.path.writeText
 
-class LibVirtWrapper(
+@Component
+class LibvirtWrapper(
     private val imagesDir: File = File("/tmp/libvirt/images"),
     private val connectUri: String = "qemu:///system",
 ) {
@@ -19,8 +21,6 @@ class LibVirtWrapper(
         val name: String,
         val ip: String,
         val user: String,
-        val privateKey1: String,
-        val privateKey2: Path,
     )
 
     data class LibVirtVmInfo(
@@ -37,6 +37,8 @@ class LibVirtWrapper(
         cpu: Int = 1,
         memory: Int = 1,
         disk: Int = 4,
+        sshPrivateKey: String,
+        sshPublicKey: String,
         image: String = DEFAULT_IMAGE,
         user: String = DEFAULT_USER,
         network: String = "default",
@@ -45,7 +47,6 @@ class LibVirtWrapper(
         if (domainExists(name)) {
             error("a domain named '$name' already exists")
         }
-        val sshKey = SSHKeyUtils.RSA.generate()
 
         imagesDir.mkdirs()
         val base = ensureBaseImage(image)
@@ -54,20 +55,13 @@ class LibVirtWrapper(
         val domainXml = Files.createTempFile("blcks-test-", ".xml").toFile()
         try {
             createOverlay(base, overlay, disk)
-            buildSeedIso(name, user, SSHKeyUtils.publicKeyToOpenSSH(sshKey.public), seed)
+            buildSeedIso(name, user, sshPublicKey, seed)
             domainXml.writeText(renderDomainXml(name, memory * 1024, cpu, overlay, seed, network))
             virsh("define", domainXml.absolutePath)
             virsh("start", name)
 
-            val opensshKey = SSHKeyUtils.privateKeyToOpenSsh(sshKey.private)
-            val opensshKeyFile =
-                Files.createTempFile("ssh", "key").apply {
-                    writeText(privateKeyToPkcs8Pem(sshKey.private))
-                }
-
             val ip = waitForIp(name, sshTimeoutSeconds)
-            waitForSsh(ip, user, opensshKeyFile, sshTimeoutSeconds)
-            return LibVirtVm(name, ip, user, opensshKey, opensshKeyFile)
+            return LibVirtVm(name, ip, user)
         } catch (throwable: Throwable) {
             // Roll back so a failed run leaves nothing half-created behind.
             safeCleanup(name, overlay, seed)
@@ -84,7 +78,6 @@ class LibVirtWrapper(
         // to actually go down before a reachable ssh counts as "back up".
         Thread.sleep(REBOOT_SETTLE_SECONDS * 1000)
         val ip = waitForIp(vm.name, DEFAULT_SSH_TIMEOUT_SECONDS)
-        waitForSsh(ip, vm.user, vm.privateKey2, DEFAULT_SSH_TIMEOUT_SECONDS)
         return vm.copy(ip = ip)
     }
 
@@ -237,30 +230,6 @@ class LibVirtWrapper(
         val result = virsh("domifaddr", name, "--source", "lease", check = false)
         if (result.exitCode != 0) return null
         return IPV4_WITH_PREFIX.find(result.stdout)?.groupValues?.get(1)
-    }
-
-    // Waits until the VM not only has port 22 open but also accepts key-based
-    // logins as [user]. cloud-init creates the user and installs the authorized
-    // key after boot, so a reachable port alone doesn't mean ssh will
-    // authenticate yet; clients connecting too early get "Permission denied".
-    private fun waitForSsh(
-        ip: String,
-        user: String,
-        keyFile: Path,
-        timeoutSeconds: Long,
-        port: Int = 22,
-    ) {
-        val deadline = System.nanoTime() + timeoutSeconds * 1_000_000_000
-        while (System.nanoTime() < deadline) {
-            try {
-                Socket().use { it.connect(InetSocketAddress(ip, port), 5000) }
-                if (canAuthenticate(ip, user, keyFile, port)) return
-            } catch (_: java.io.IOException) {
-                // not reachable yet
-            }
-            Thread.sleep(2000)
-        }
-        error("timed out waiting for ssh on $ip:$port")
     }
 
     private fun canAuthenticate(

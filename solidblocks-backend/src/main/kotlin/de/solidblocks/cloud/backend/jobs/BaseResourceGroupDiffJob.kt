@@ -58,6 +58,8 @@ abstract class BaseResourceGroupDiffJob<
 
         return if (diffs.entries.flatMap { it.value }.any { it.status != up_to_date }) {
             logger.info { "diff for ${entity.logText()} has changes" }
+            val currentStatus = entityStatusService.latest(entity)?.status ?: EntityStatus.unknown
+            onDiff(entity, currentStatus)
             EntityStatus.applyPending
         } else {
             logger.info { "diff for ${entity.logText()} has no changes" }

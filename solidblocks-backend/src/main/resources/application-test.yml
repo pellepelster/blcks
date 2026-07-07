@@ -1,0 +1,3 @@
+solidblocks:
+  diff-check-interval: 5
+  health-check-interval: 5

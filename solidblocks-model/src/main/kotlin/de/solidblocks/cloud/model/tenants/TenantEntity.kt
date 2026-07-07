@@ -22,12 +22,12 @@ data class TenantEntity(
     val status: StatusEntity,
     val resourceGroups: List<NamedResourceEntityReference<ResourceGroupId, ResourceGroupResourceId, ResourceGroupName>>,
     val environments: List<NamedResourceEntityReference<EnvironmentId, EnvironmentResourceId, EnvironmentName>>,
-) : NamedResourceEntity<TenantId, TenantResourceId, TenantName>
+) : NamedResourceEntity<TenantId, TenantResourceId, TenantName> {
+    fun toReference() = TenantEntityReference(this.id, this.resourceId, this.name)
+}
 
 class TenantEntityReference(
     id: TenantId,
     resourceId: TenantResourceId,
     name: TenantName,
 ) : NamedResourceEntityReference<TenantId, TenantResourceId, TenantName>(id, resourceId, name)
-
-fun TenantEntity.toTenantBreadcrumb() = TenantEntityReference(id, resourceId, name)
