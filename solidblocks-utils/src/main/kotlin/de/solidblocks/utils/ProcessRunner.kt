@@ -5,6 +5,23 @@ import java.io.InputStream
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
+/** Runs external commands; swap in a fake to unit-test callers without shelling out. */
+fun interface CommandExecutor {
+    fun execute(
+        command: List<String>,
+        directory: File?,
+        timeoutSeconds: Long,
+    ): ProcessResult
+}
+
+class ProcessCommandExecutor : CommandExecutor {
+    override fun execute(
+        command: List<String>,
+        directory: File?,
+        timeoutSeconds: Long,
+    ): ProcessResult = runProcess(command, directory, timeoutSeconds = timeoutSeconds, log = {})
+}
+
 fun runProcess(
     command: List<String>,
     directory: File? = null,

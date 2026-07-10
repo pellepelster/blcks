@@ -16,9 +16,6 @@ import de.solidblocks.cloud.api.diff.ResourceDiffStatus.missing
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.up_to_date
 import de.solidblocks.cloud.api.ensureLookup
 import de.solidblocks.cloud.api.resources.DestroyableResourceProvisioner
-import de.solidblocks.cloud.model.entities.ServerName
-import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
-import de.solidblocks.cloud.model.servers.ServersRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Component
 import kotlin.reflect.KClass
@@ -36,9 +33,10 @@ class LibvirtVmProvisioner(
         context: ProvisionerLookupContext,
     ) = lookupInternal(lookup.name)
 
-    private fun lookupInternal(name: String) = wrapper.lookup(name)?.let {
-        LibvirtVmRuntime(it.name, it.running, it.ip, it.cpu, it.memory, it.disk)
-    }
+    private fun lookupInternal(name: String) =
+        wrapper.lookup(name)?.let {
+            LibvirtVmRuntime(it.name, it.running, it.ip, it.cpu, it.memory, it.disk)
+        }
 
     override suspend fun apply(
         resource: LibvirtVm,
@@ -80,33 +78,46 @@ class LibvirtVmProvisioner(
         // The wrapper can only create or destroy a domain, so any shape drift requires a recreate.
         val changes = mutableListOf<ResourceDiffItem>()
         if (runtime.cpu != resource.cpu) {
-            changes += ResourceDiffItem(
-                "cpu", changed = true, triggersRecreate = true, expectedValue = resource.cpu, actualValue = runtime.cpu
-            )
+            changes +=
+                ResourceDiffItem(
+                    "cpu",
+                    changed = true,
+                    triggersRecreate = true,
+                    expectedValue = resource.cpu,
+                    actualValue = runtime.cpu,
+                )
         }
         if (runtime.memory != resource.memory) {
-            changes += ResourceDiffItem(
-                "memory",
-                changed = true,
-                triggersRecreate = true,
-                expectedValue = resource.memory,
-                actualValue = runtime.memory,
-            )
+            changes +=
+                ResourceDiffItem(
+                    "memory",
+                    changed = true,
+                    triggersRecreate = true,
+                    expectedValue = resource.memory,
+                    actualValue = runtime.memory,
+                )
         }
         if (runtime.disk != resource.disk) {
-            changes += ResourceDiffItem(
-                "disk",
-                changed = true,
-                triggersRecreate = true,
-                expectedValue = resource.disk,
-                actualValue = runtime.disk
-            )
+            changes +=
+                ResourceDiffItem(
+                    "disk",
+                    changed = true,
+                    triggersRecreate = true,
+                    expectedValue = resource.disk,
+                    actualValue = runtime.disk,
+                )
         }
 
         return Success(
-            if (changes.isEmpty()) ResourceDiff(resource, up_to_date) else ResourceDiff(
-                resource, has_changes, changes = changes
-            ),
+            if (changes.isEmpty()) {
+                ResourceDiff(resource, up_to_date)
+            } else {
+                ResourceDiff(
+                    resource,
+                    has_changes,
+                    changes = changes,
+                )
+            },
         )
     }
 

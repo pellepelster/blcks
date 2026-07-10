@@ -7,6 +7,5 @@ import org.springframework.boot.context.properties.ConfigurationProperties
 data class SolidblocksCoreConfiguration(
     val sshAdminKey: String?,
 ) {
-    fun sshAdminKeyWithDefault(baseConfiguration: SolidblocksBaseConfiguration) =
-        sshAdminKey ?: "blcks-${baseConfiguration.instance}-admin"
+    fun sshAdminKeyWithDefault(baseConfiguration: SolidblocksBaseConfiguration) = sshAdminKey ?: "blcks-${baseConfiguration.instance}-admin"
 }

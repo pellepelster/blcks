@@ -23,7 +23,6 @@ import io.kotest.matchers.shouldBe
 import org.awaitility.kotlin.atMost
 import org.awaitility.kotlin.await
 import org.awaitility.kotlin.until
-import org.awaitility.kotlin.untilNotNull
 import org.awaitility.kotlin.withPollInterval
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -43,60 +42,60 @@ import kotlin.time.toJavaDuration
 @ActiveProfiles("test")
 @ExtendWith(JobCleanupExtension::class, ModelTestbedExtension::class, LibvirtCleanupExtension::class)
 class FullIntegrationTest
-@Autowired
-constructor(
-    private val serversService: ServersService,
-    private val serverTypeService: ServerTypeService,
-    private val providerService: ProviderService,
-    private val healthService: EntityHealthService,
-    private val statusService: EntityStatusService,
-    @Autowired private val tenantsService: TenantsService,
-) {
-    private fun permissions(tenant: TenantEntity) = ResourcePermissions.tenantPermissions(tenant.name)
+    @Autowired
+    constructor(
+        private val serversService: ServersService,
+        private val serverTypeService: ServerTypeService,
+        private val providerService: ProviderService,
+        private val healthService: EntityHealthService,
+        private val statusService: EntityStatusService,
+        @Autowired private val tenantsService: TenantsService,
+    ) {
+        private fun permissions(tenant: TenantEntity) = ResourcePermissions.tenantPermissions(tenant.name)
 
-    private fun seedServerType(name: String) {
-        providerService.getByName(ProviderName("libvirt"), adminPermissions())
-            ?: providerService.create("libvirt", "libvirt", adminPermissions())
-        serverTypeService.create(name, "libvirt", 2, 4096, 40, DiskType.SSD.literal, adminPermissions())
-    }
-
-    @Test
-    fun `server creation provisioning flow`(modelTestbed: ModelTestbed) {
-        val tenant = tenantsService.create(randomName("tenant"), adminPermissions())
-
-        await withPollInterval (ofSeconds(1)) atMost (20.seconds.toJavaDuration()) until {
-            val status = statusService.latest(tenant.id)?.status
-            println("${tenant.logText()}: $status")
-            status == EntityStatus.ok
+        private fun seedServerType(name: String) {
+            providerService.getByName(ProviderName("libvirt"), adminPermissions())
+                ?: providerService.create("libvirt", "libvirt", adminPermissions())
+            serverTypeService.create(name, "libvirt", 2, 4096, 40, DiskType.SSD.literal, adminPermissions())
         }
-        await withPollInterval (ofSeconds(1)) atMost (20.seconds.toJavaDuration()) until
-            {
-                val status = statusService.latest(tenant.environments.single().id)?.status
-                println("${tenant.environments.single().logText()}: $status")
+
+        @Test
+        fun `server creation provisioning flow`(modelTestbed: ModelTestbed) {
+            val tenant = tenantsService.create(randomName("tenant"), adminPermissions())
+
+            await withPollInterval (ofSeconds(1)) atMost (20.seconds.toJavaDuration()) until {
+                val status = statusService.latest(tenant.id)?.status
+                println("${tenant.logText()}: $status")
+                status == EntityStatus.ok
+            }
+            await withPollInterval (ofSeconds(1)) atMost (20.seconds.toJavaDuration()) until
+                {
+                    val status = statusService.latest(tenant.environments.single().id)?.status
+                    println("${tenant.environments.single().logText()}: $status")
+                    status == EntityStatus.ok
+                }
+
+            seedServerType("cx21")
+
+            val server = serversService.create(tenant.id, "web-1", "cx21", permissions(tenant))
+
+            healthService.latest(server.server.id) shouldBe null
+
+            await withPollInterval (ofSeconds(1)) atMost (ofMinutes(1)) until {
+                val status = statusService.latest(server.server.id)?.status
+                println("${server.server.logText()}: $status")
+                status == EntityStatus.applyPending
+            }
+
+            await withPollInterval (ofSeconds(1)) atMost (ofMinutes(1)) until {
+                val status = statusService.latest(server.server.id)?.status
+                println("${server.server.logText()}: $status")
                 status == EntityStatus.ok
             }
 
-        seedServerType("cx21")
-
-        val server = serversService.create(tenant.id, "web-1", "cx21", permissions(tenant))
-
-        healthService.latest(server.server.id) shouldBe null
-
-        await withPollInterval (ofSeconds(1)) atMost (ofMinutes(5)) until {
-            val status = statusService.latest(server.server.id)?.status
-            println("${server.server.logText()}: $status")
-            status == EntityStatus.applyPending
-        }
-
-        await withPollInterval (ofSeconds(1)) atMost (ofMinutes(5)) until {
-            val status = statusService.latest(server.server.id)?.status
-            println("${server.server.logText()}: $status")
-            status == EntityStatus.ok
-        }
-
-        //await withPollInterval (ofSeconds(1)) atMost (ofMinutes(5)) until {
-        await until {
-            healthService.latest(server.server.id)?.status == HealthStatus.healthy
+            // await withPollInterval (ofSeconds(1)) atMost (ofMinutes(5)) until {
+            await until {
+                healthService.latest(server.server.id)?.status == HealthStatus.healthy
+            }
         }
     }
-}

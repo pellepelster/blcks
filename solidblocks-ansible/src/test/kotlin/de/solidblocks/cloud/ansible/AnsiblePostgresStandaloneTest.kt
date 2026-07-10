@@ -53,7 +53,7 @@ class AnsiblePostgresStandaloneTest {
             )
 
         Ansible().applyRoles(
-            Ansible.Host(vm.ip, vm.user, vm.privateKey2),
+            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile),
             roles,
             notifyUrl,
         )
@@ -73,14 +73,14 @@ class AnsiblePostgresStandaloneTest {
         val role = PostgresStandaloneRole(generateTestId(), "/data", "first-secret")
 
         Ansible().applyRoles(
-            Ansible.Host(vm.ip, vm.user, vm.privateKey2),
+            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile),
             listOf(role),
             notifyUrl,
         )
         vm.ip should acceptSuperuserLogin(5432, "first-secret")
 
         Ansible().applyRoles(
-            Ansible.Host(vm.ip, vm.user, vm.privateKey2),
+            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile),
             listOf(role.copy(password = "second-secret")),
             httpNotifyUrl = notifyUrl,
         )
@@ -95,7 +95,7 @@ class AnsiblePostgresStandaloneTest {
         testBed: LibVirtVmTestbed,
     ) {
         Ansible().applyRoles(
-            Ansible.Host(vm.ip, vm.user, vm.privateKey2),
+            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile),
             listOf(PostgresStandaloneRole(generateTestId(), "/data", "first-secret")),
             notifyUrl,
         )

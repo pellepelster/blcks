@@ -35,7 +35,7 @@ class AnsibleHttpNotifyTest {
     @Test
     fun `receives ansible events`(vm: LibvirtWrapper.LibVirtVm) {
         Ansible().applyRoles(
-            Ansible.Host(vm.ip, vm.user, vm.privateKey2),
+            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile),
             listOf(CommonRole()),
             httpNotifyUrl = notifyUrl,
         )

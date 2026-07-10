@@ -59,6 +59,16 @@ class ProcessRunnerTest {
     }
 
     @Test
+    fun `does not deadlock when a process fills the stderr pipe buffer`() {
+        // 200_000 bytes exceed the 64KiB pipe buffer, so reading the streams
+        // sequentially instead of concurrently would deadlock here.
+        val result = runProcess(listOf("sh", "-c", "head -c 200000 /dev/zero | tr '\\0' 'e' >&2"), log = {})
+
+        result.exitCode shouldBe 0
+        result.stderr.trim().length shouldBe 200000
+    }
+
+    @Test
     fun `throws when the process exceeds the timeout`() {
         val exception =
             shouldThrow<IllegalStateException> {

@@ -5,6 +5,8 @@ plugins {
 }
 
 dependencies {
+    // api: LibvirtWrapper's constructor exposes CommandExecutor to consumers (e.g. test fakes)
+    api(project(":solidblocks-utils"))
     implementation(project(":solidblocks-cloud-api"))
     implementation(project(":solidblocks-core"))
     implementation("de.solidblocks:ssh:0.0.0")

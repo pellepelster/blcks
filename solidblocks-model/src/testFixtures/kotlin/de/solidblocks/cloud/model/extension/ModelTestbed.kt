@@ -69,7 +69,7 @@ class ModelTestbed(
                 permissions = adminPermissions(),
             )
 
-        return TenantFixture(tenant, environment)
+        return TenantFixture(tenantsRepository.get(tenant.id, adminPermissions())!!, environment)
     }
 
     fun providerFixture(): ProviderFixture =

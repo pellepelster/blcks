@@ -76,7 +76,11 @@ class ServersRepositoryTest
             fetched.ipAddressV4 shouldBe "192.168.1.10"
             fetched.ipAddressV6 shouldBe "2001:db8::1"
 
-            repository.updateIpAddresses(created.id, null, null, adminPermissions()).shouldNotBeNull().ipAddressV4.shouldBeNull()
+            repository
+                .updateIpAddresses(created.id, null, null, adminPermissions())
+                .shouldNotBeNull()
+                .ipAddressV4
+                .shouldBeNull()
         }
 
         @Test
@@ -88,7 +92,11 @@ class ServersRepositoryTest
 
             val tenantPermissions = ResourcePermissions.tenantPermissions(fixture.tenant.name)
             repository.updateIpAddresses(unassigned.id, "192.168.1.10", null, tenantPermissions).shouldBeNull()
-            repository.get(unassigned.id, adminPermissions()).shouldNotBeNull().ipAddressV4.shouldBeNull()
+            repository
+                .get(unassigned.id, adminPermissions())
+                .shouldNotBeNull()
+                .ipAddressV4
+                .shouldBeNull()
         }
 
         @Test

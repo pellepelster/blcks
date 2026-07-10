@@ -2,6 +2,7 @@ package de.solidblocks.cloud.ansible.extension
 
 import de.solidblocks.cloud.ansible.generateTestId
 import de.solidblocks.provider.libvirt.LibvirtWrapper
+import de.solidblocks.ssh.SSHKeyUtils
 import io.github.oshai.kotlinlogging.KotlinLogging
 
 class LibVirtVmTestbed {
@@ -14,7 +15,7 @@ class LibVirtVmTestbed {
     fun createVM(): LibvirtWrapper.LibVirtVm {
         val vmName = "test-${generateTestId(length = 12)}"
         logger.info { "creating vm '$vmName'" }
-        return libVirtWrapper.create(vmName).also {
+        return createVm(vmName).also {
             logger.info { "created vm '${it.name}' (${it.ip})" }
             this.vms.add(it)
         }
@@ -36,10 +37,19 @@ class LibVirtVmTestbed {
         logger.info { "recreating vm '${vm.name}' (${vm.ip})" }
         libVirtWrapper.destroy(vm.name)
         vms.remove(vm)
-        return libVirtWrapper.create(vm.name).also {
+        return createVm(vm.name).also {
             logger.info { "recreated vm '${it.name}' (${it.ip})" }
             vms.add(it)
         }
+    }
+
+    private fun createVm(name: String): LibvirtWrapper.LibVirtVm {
+        val sshKey = SSHKeyUtils.RSA.generate()
+        return libVirtWrapper.create(
+            name,
+            sshPrivateKey = SSHKeyUtils.privateKeyToOpenSsh(sshKey.private),
+            sshPublicKey = SSHKeyUtils.publicKeyToOpenSSH(sshKey.public),
+        )
     }
 
     fun destroyAll() {

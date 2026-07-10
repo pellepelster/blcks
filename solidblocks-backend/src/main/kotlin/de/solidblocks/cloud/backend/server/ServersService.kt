@@ -6,10 +6,8 @@ import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
-import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.serverResourceId
 import de.solidblocks.cloud.model.ModelConstants.serversResourceId
-import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.entities.ServerId
 import de.solidblocks.cloud.model.entities.ServerName
 import de.solidblocks.cloud.model.entities.ServerTypeName
@@ -154,7 +152,8 @@ class ServersService(
                     disk = 4,
                     onCreateCallback = {
                         this.updateIpAddresses(entity.id, it.ip, null, adminPermissions())
-                    })
+                    },
+                ),
             ),
         )
     }
@@ -173,7 +172,7 @@ class ServersService(
             return
         }
 
-        logger.info { "updating ip address for server $name to ${ipAddressV4}" }
+        logger.info { "updating ip address for server $name to $ipAddressV4" }
         repository.updateIpAddresses(server.id, ipAddressV4, ipAddressV4, permissions)
     }
 
@@ -184,7 +183,6 @@ class ServersService(
         ipAddressV6: String?,
         permissions: ResourcePermissions,
     ) = repository.updateIpAddresses(id, ipAddressV4, ipAddressV6, permissions)
-
 
     fun sshPrivateKey(
         id: ServerId,

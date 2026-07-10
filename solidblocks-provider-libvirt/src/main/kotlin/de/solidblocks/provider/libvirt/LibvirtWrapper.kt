@@ -1,26 +1,29 @@
 package de.solidblocks.provider.libvirt
 
-import de.solidblocks.ssh.SSHKeyUtils
+import de.solidblocks.utils.CommandExecutor
+import de.solidblocks.utils.ProcessCommandExecutor
+import de.solidblocks.utils.ProcessResult
 import org.springframework.stereotype.Component
 import java.io.File
-import java.net.InetSocketAddress
-import java.net.Socket
 import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
-import java.util.concurrent.TimeUnit
+import java.nio.file.attribute.PosixFilePermissions
 import kotlin.io.path.writeText
 
 @Component
 class LibvirtWrapper(
     private val imagesDir: File = File("/tmp/libvirt/images"),
     private val connectUri: String = "qemu:///system",
+    private val executor: CommandExecutor = ProcessCommandExecutor(),
 ) {
     data class LibVirtVm(
         val name: String,
         val ip: String,
         val user: String,
+        val sshPrivateKey: String,
+        val sshPrivateKeyFile: Path,
     )
 
     data class LibVirtVmInfo(
@@ -60,8 +63,10 @@ class LibvirtWrapper(
             virsh("define", domainXml.absolutePath)
             virsh("start", name)
 
+            val keyFile = writePrivateKeyFile(sshPrivateKey)
             val ip = waitForIp(name, sshTimeoutSeconds)
-            return LibVirtVm(name, ip, user)
+            waitForSsh(ip, user, keyFile, sshTimeoutSeconds)
+            return LibVirtVm(name, ip, user, sshPrivateKey, keyFile)
         } catch (throwable: Throwable) {
             // Roll back so a failed run leaves nothing half-created behind.
             safeCleanup(name, overlay, seed)
@@ -72,13 +77,18 @@ class LibvirtWrapper(
     }
 
     /** Reboots [vm] and blocks until it is SSH-reachable again, returning it with its refreshed ip. */
-    fun reboot(vm: LibVirtVm): LibVirtVm {
+    fun reboot(
+        vm: LibVirtVm,
+        settleSeconds: Long = REBOOT_SETTLE_SECONDS,
+    ): LibVirtVm {
         virsh("reboot", vm.name)
         // An in-guest ACPI reboot keeps the domain 'running', so give it a moment
         // to actually go down before a reachable ssh counts as "back up".
-        Thread.sleep(REBOOT_SETTLE_SECONDS * 1000)
+        Thread.sleep(settleSeconds * 1000)
+        val keyFile = if (Files.exists(vm.sshPrivateKeyFile)) vm.sshPrivateKeyFile else writePrivateKeyFile(vm.sshPrivateKey)
         val ip = waitForIp(vm.name, DEFAULT_SSH_TIMEOUT_SECONDS)
-        return vm.copy(ip = ip)
+        waitForSsh(ip, vm.user, keyFile, DEFAULT_SSH_TIMEOUT_SECONDS)
+        return vm.copy(ip = ip, sshPrivateKeyFile = keyFile)
     }
 
     /** Reads the current state of a VM by name, or null when no such domain exists. */
@@ -144,10 +154,22 @@ class LibvirtWrapper(
         if (dest.isFile) return dest
 
         val tmp = File(baseDir, "${dest.name}.tmp")
-        URI(url).toURL().openStream().use { input ->
-            Files.copy(input, tmp.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        try {
+            val connection = URI(url).toURL().openConnection()
+            val expectedBytes = connection.contentLengthLong
+            val copiedBytes =
+                connection.getInputStream().use { input ->
+                    Files.copy(input, tmp.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                }
+            // A dropped connection can end the stream without an exception; a truncated
+            // image cached here poisons every subsequent run, so verify before caching.
+            if (expectedBytes >= 0 && copiedBytes != expectedBytes) {
+                error("download of '$url' is incomplete ($copiedBytes of $expectedBytes bytes)")
+            }
+            Files.move(tmp.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            tmp.delete()
         }
-        Files.move(tmp.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING)
         return dest
     }
 
@@ -206,13 +228,14 @@ class LibvirtWrapper(
         }
     }
 
-    private fun privateKeyToPkcs8Pem(key: java.security.PrivateKey): String {
-        val base64 =
-            java.util.Base64
-                .getMimeEncoder(64, byteArrayOf('\n'.code.toByte()))
-                .encodeToString(key.encoded)
-        return "-----BEGIN PRIVATE KEY-----\n$base64\n-----END PRIVATE KEY-----\n"
-    }
+    // ssh refuses keys that are group/world readable and wants a trailing newline.
+    private fun writePrivateKeyFile(privateKey: String): Path =
+        Files
+            .createTempFile(
+                "blcks-ssh-",
+                ".key",
+                PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")),
+            ).apply { writeText(if (privateKey.endsWith("\n")) privateKey else "$privateKey\n") }
 
     private fun waitForIp(
         name: String,
@@ -230,6 +253,22 @@ class LibvirtWrapper(
         val result = virsh("domifaddr", name, "--source", "lease", check = false)
         if (result.exitCode != 0) return null
         return IPV4_WITH_PREFIX.find(result.stdout)?.groupValues?.get(1)
+    }
+
+    // cloud-init creates the user and installs the authorized key only after boot, so an
+    // obtained ip alone doesn't mean ssh will authenticate yet; poll a real key-based login.
+    private fun waitForSsh(
+        ip: String,
+        user: String,
+        keyFile: Path,
+        timeoutSeconds: Long,
+    ) {
+        val deadline = System.nanoTime() + timeoutSeconds * 1_000_000_000
+        while (System.nanoTime() < deadline) {
+            if (canAuthenticate(ip, user, keyFile, 22)) return
+            Thread.sleep(2000)
+        }
+        error("timed out waiting for ssh login as '$user' on $ip")
     }
 
     private fun canAuthenticate(
@@ -360,36 +399,19 @@ class LibvirtWrapper(
         vararg args: String,
         check: Boolean = true,
         timeout: Long = 60,
-    ): CommandResult = exec(listOf("virsh", "-c", connectUri) + args, timeout = timeout, check = check)
-
-    private data class CommandResult(
-        val exitCode: Int,
-        val stdout: String,
-        val stderr: String,
-    )
+    ): ProcessResult = exec(listOf("virsh", "-c", connectUri) + args, timeout = timeout, check = check)
 
     private fun exec(
         command: List<String>,
         directory: File? = null,
         timeout: Long,
         check: Boolean = true,
-    ): CommandResult {
-        val process =
-            ProcessBuilder(command)
-                .also { builder -> directory?.let { builder.directory(it) } }
-                .start()
-
-        val stdout = process.inputStream.bufferedReader().readText()
-        val stderr = process.errorStream.bufferedReader().readText()
-
-        if (!process.waitFor(timeout, TimeUnit.SECONDS)) {
-            process.destroyForcibly()
-            error("`${command.joinToString(" ")}` timed out after ${timeout}s")
-        }
-
-        val result = CommandResult(process.exitValue(), stdout, stderr)
+    ): ProcessResult {
+        val result = executor.execute(command, directory, timeout)
         if (check && result.exitCode != 0) {
-            error("`${command.joinToString(" ")}` failed (exit ${result.exitCode})\nstdout:\n$stdout\nstderr:\n$stderr")
+            error(
+                "`${command.joinToString(" ")}` failed (exit ${result.exitCode})\nstdout:\n${result.stdout}\nstderr:\n${result.stderr}",
+            )
         }
         return result
     }
@@ -409,11 +431,6 @@ class LibvirtWrapper(
                 "debian-12" to "https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-genericcloud-amd64.qcow2",
                 "debian-13" to "https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2",
             )
-
-        data class SSHKey(
-            val privateKey: Path,
-            val publicKey: Path,
-        )
     }
 }
 

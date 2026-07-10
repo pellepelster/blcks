@@ -58,8 +58,7 @@ class ServersRepository(
         name: String,
         tenant: TenantId,
         permissions: ResourcePermissions,
-    ): TenantServerEntity =
-        create(serverType, name, tenant = tenant, environment = null, permissions) as TenantServerEntity
+    ): TenantServerEntity = create(serverType, name, tenant = tenant, environment = null, permissions) as TenantServerEntity
 
     internal fun create(
         serverType: ServerTypeId,

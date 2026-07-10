@@ -8,4 +8,3 @@ class SecretLookup<ID : EntityId>(
     val type: SecretType<ID>,
     val scope: ID,
 ) : InfrastructureResourceLookup<SecretRuntime>("${type.secretName}-${scope.uuid}", emptySet())
-

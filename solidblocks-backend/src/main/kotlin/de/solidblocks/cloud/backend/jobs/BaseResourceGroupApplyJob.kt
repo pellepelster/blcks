@@ -1,7 +1,6 @@
 package de.solidblocks.cloud.backend.jobs
 
 import de.solidblocks.cloud.api.Error
-import de.solidblocks.cloud.api.ProvisionerApplyContext
 import de.solidblocks.cloud.api.Success
 import de.solidblocks.cloud.api.diff.ResourceDiff
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.up_to_date

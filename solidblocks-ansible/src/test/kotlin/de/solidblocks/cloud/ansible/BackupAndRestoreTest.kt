@@ -62,7 +62,7 @@ public class BackupAndRestoreTest {
             )
 
         Ansible().applyRoles(
-            Ansible.Host(vm.ip, vm.user, vm.privateKey2),
+            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile),
             listOf(role),
             notifyUrl,
         )
@@ -73,7 +73,7 @@ public class BackupAndRestoreTest {
             insertDog("rex")
         }
 
-        val keyPair = SSHKeyUtils.RSA.loadFromOpenSSH(vm.privateKey1)
+        val keyPair = SSHKeyUtils.RSA.loadFromOpenSSH(vm.sshPrivateKey)
         val ssh = context.ssh(vm.ip, keyPair!!, username = vm.user)
 
         ssh.command("sudo -u postgres pgbackrest --stanza=$instanceId --type=full backup").exitCode shouldBe 0
@@ -83,7 +83,7 @@ public class BackupAndRestoreTest {
 
         // Re-applying the same role on the fresh host must restore from the backup.
         Ansible().applyRoles(
-            Ansible.Host(recreated.ip, recreated.user, recreated.privateKey2),
+            Ansible.Host(recreated.ip, recreated.user, recreated.sshPrivateKeyFile),
             listOf(role),
             notifyUrl,
         )
