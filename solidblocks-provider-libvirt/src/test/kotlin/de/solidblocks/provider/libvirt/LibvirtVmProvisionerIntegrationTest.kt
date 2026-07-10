@@ -1,15 +1,14 @@
 package de.solidblocks.provider.libvirt
 
 import de.solidblocks.cloud.api.Error
-import de.solidblocks.cloud.api.ProvisionerApplyContext
-import de.solidblocks.cloud.api.ProvisionerDestroyContext
-import de.solidblocks.cloud.api.ProvisionerDiffContext
-import de.solidblocks.cloud.api.ProvisionerLookupContext
 import de.solidblocks.cloud.api.Result
 import de.solidblocks.cloud.api.Success
+import de.solidblocks.cloud.api.TestApplyContext
+import de.solidblocks.cloud.api.TestDestroyContext
+import de.solidblocks.cloud.api.TestDiffContext
+import de.solidblocks.cloud.api.TestLookupContext
 import de.solidblocks.cloud.api.diff.ResourceDiff
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus
-import de.solidblocks.cloud.api.resources.InfrastructureResourceLookup
 import de.solidblocks.cloud.model.ModelTestConfiguration
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
@@ -17,7 +16,7 @@ import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.core.CoreConfiguration
 import de.solidblocks.core.lookup.SecretLookup
-import de.solidblocks.core.lookup.SecretRuntime
+import de.solidblocks.core.lookup.SecretLookupProvider
 import de.solidblocks.core.secret.SecretService
 import de.solidblocks.ssh.SSHKeyUtils
 import de.solidblocks.ssh.toPem
@@ -28,6 +27,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
@@ -39,7 +39,7 @@ private fun Result<ResourceDiff>.diffData(): ResourceDiff =
         is Error<ResourceDiff> -> throw AssertionError("expected diff to succeed but was error: $error")
     }
 
-// @Tag("integration")
+@Tag("integration")
 @SpringBootTest(
     classes = [
         LibvirtConfiguration::class,
@@ -54,12 +54,8 @@ open class LibvirtVmProvisionerIntegrationTest
     constructor(
         private val provisioner: LibvirtVmProvisioner,
         private val secretService: SecretService,
+        private val secretLookupProvider: SecretLookupProvider,
     ) {
-        private val lookupContext = object : ProvisionerLookupContext {}
-
-        private val diffContext = object : ProvisionerDiffContext {}
-        private val destroyContext = object : ProvisionerDestroyContext {}
-
         @Test
         fun `apply creates a running vm and diff tracks shape drift`(modelTestbed: ModelTestbed) =
             runBlocking {
@@ -79,20 +75,8 @@ open class LibvirtVmProvisionerIntegrationTest
 
                 val serverName = randomName("server")
 
-                val sshPrivateKey =
-                    SecretLookup(
-                        SecretType.EnvironmentSshPrivateKey,
-                        fixture.tenant.environments
-                            .single()
-                            .id,
-                    )
-                val sshPublicKey =
-                    SecretLookup(
-                        SecretType.EnvironmentSshPublicKey,
-                        fixture.tenant.environments
-                            .single()
-                            .id,
-                    )
+                val sshPrivateKey = SecretLookup(SecretType.ServerSshPrivateKey, fixture.server.id)
+                val sshPublicKey = SecretLookup(SecretType.ServerSshPublicKey, fixture.server.id)
 
                 val resource =
                     LibvirtVm(
@@ -104,30 +88,10 @@ open class LibvirtVmProvisionerIntegrationTest
                         disk = 4,
                     )
 
-                val applyContext =
-                    object : ProvisionerApplyContext {
-                        override fun <RuntimeType, ResourceLookupType : InfrastructureResourceLookup<RuntimeType>> lookup(
-                            lookup: ResourceLookupType,
-                        ): RuntimeType? =
-                            when (lookup) {
-                                is SecretLookup<*> -> {
-                                    when (lookup.type) {
-                                        SecretType.EnvironmentSshPrivateKey ->
-                                            SecretRuntime(SSHKeyUtils.ED25519.privateKeyToOpenSsh(sshKey.privateKey))
-
-                                        SecretType.EnvironmentSshPublicKey ->
-                                            SecretRuntime(SSHKeyUtils.ED25519.publicKeyToOpenSsh(sshKey.publicKey))
-
-                                        else -> TODO("Not yet implemented")
-                                    }
-                                }
-
-                                else -> TODO("Not yet implemented")
-                            } as RuntimeType?
-                    }
+                val applyContext = TestApplyContext(listOf(secretLookupProvider, provisioner))
 
                 try {
-                    provisioner.diff(resource, diffContext).diffData().status shouldBe ResourceDiffStatus.missing
+                    provisioner.diff(resource, TestDiffContext).diffData().status shouldBe ResourceDiffStatus.missing
 
                     val applied = provisioner.apply(resource, applyContext)
                     applied.shouldBeInstanceOf<Success<LibvirtVmRuntime>>()
@@ -139,7 +103,7 @@ open class LibvirtVmProvisionerIntegrationTest
                             LibvirtVmLookup(
                                 serverName,
                             ),
-                            lookupContext,
+                            TestLookupContext,
                         )
                     runtime.shouldNotBeNull()
                     assertSoftly(runtime) {
@@ -148,7 +112,7 @@ open class LibvirtVmProvisionerIntegrationTest
                         disk shouldBe 4
                     }
 
-                    provisioner.diff(resource, diffContext).diffData().status shouldBe ResourceDiffStatus.up_to_date
+                    provisioner.diff(resource, TestDiffContext).diffData().status shouldBe ResourceDiffStatus.up_to_date
 
                     assertSoftly(
                         provisioner
@@ -161,7 +125,7 @@ open class LibvirtVmProvisionerIntegrationTest
                                     memory = 2,
                                     disk = 8,
                                 ),
-                                diffContext,
+                                TestDiffContext,
                             ).diffData(),
                     ) {
                         status shouldBe ResourceDiffStatus.has_changes
@@ -173,10 +137,10 @@ open class LibvirtVmProvisionerIntegrationTest
                         cpuChange.triggersRecreate shouldBe true
                     }
                 } finally {
-                    provisioner.destroy(LibvirtVmLookup(serverName), destroyContext) shouldBe true
+                    provisioner.destroy(LibvirtVmLookup(serverName), TestDestroyContext) shouldBe true
                 }
 
-                provisioner.diff(resource, diffContext).diffData().status shouldBe ResourceDiffStatus.missing
-                provisioner.lookup(LibvirtVmLookup(serverName), lookupContext).shouldBeNull()
+                provisioner.diff(resource, TestDiffContext).diffData().status shouldBe ResourceDiffStatus.missing
+                provisioner.lookup(LibvirtVmLookup(serverName), TestLookupContext).shouldBeNull()
             }
     }

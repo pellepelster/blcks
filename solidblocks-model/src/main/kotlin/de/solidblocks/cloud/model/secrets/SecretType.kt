@@ -31,6 +31,8 @@ sealed class SecretType<ID : EntityId>(
 
     data object ProviderApiKey : SecretType<ProviderId>("api-key", false, SECRETS.PROVIDER, ::ProviderId)
 
+    data object ServerApiSecret : SecretType<ServerId>("api-secret", false, SECRETS.SERVER, ::ServerId)
+
     companion object {
         // Lazy so initializing a data object (which runs this class's static init) can't
         // capture a not-yet-constructed sibling as null.
@@ -42,6 +44,7 @@ sealed class SecretType<ID : EntityId>(
                 ServerSshPrivateKey,
                 ServerSshPublicKey,
                 ProviderApiKey,
+                ServerApiSecret,
             )
         }
 

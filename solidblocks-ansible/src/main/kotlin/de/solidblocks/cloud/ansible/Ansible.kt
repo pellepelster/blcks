@@ -8,7 +8,7 @@ import java.nio.file.Path
 import kotlin.io.path.absolutePathString
 
 class Ansible(
-    private val collectionsRoot: Path = Path.of("."),
+    private val collectionsRoot: Path = BundledAnsibleCollections.root,
 ) {
     data class Host(
         val host: String,
@@ -19,7 +19,8 @@ class Ansible(
     fun applyRoles(
         vm: Host,
         roles: List<TypedRole>,
-        httpNotifyUrl: String,
+        httpNotifyUrl: String? = null,
+        httpNotifyToken: String? = null,
     ) {
         val workdir = Files.createTempDirectory("blcks-ansible-").toFile()
 
@@ -53,7 +54,7 @@ class Ansible(
                 }.render(),
             )
 
-            runPlaybook(inventoryFile, playbookFile, httpNotifyUrl)
+            runPlaybook(inventoryFile, playbookFile, httpNotifyUrl, httpNotifyToken)
         } finally {
             workdir.deleteRecursively()
         }
@@ -63,6 +64,7 @@ class Ansible(
         inventory: File,
         playbook: File,
         httpNotifyUrl: String?,
+        httpNotifyToken: String?,
     ) {
         val environment =
             buildMap {
@@ -71,6 +73,9 @@ class Ansible(
                 if (httpNotifyUrl != null) {
                     put("ANSIBLE_CALLBACKS_ENABLED", "blcks.cloud.http_notify")
                     put("ANSIBLE_HTTP_NOTIFY_URL", httpNotifyUrl)
+                    if (httpNotifyToken != null) {
+                        put("ANSIBLE_HTTP_NOTIFY_TOKEN", httpNotifyToken)
+                    }
                 }
             }
 

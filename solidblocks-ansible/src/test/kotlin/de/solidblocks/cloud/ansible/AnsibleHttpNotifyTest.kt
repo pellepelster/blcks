@@ -38,12 +38,13 @@ class AnsibleHttpNotifyTest {
             Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile),
             listOf(CommonRole()),
             httpNotifyUrl = notifyUrl,
+            httpNotifyToken = "test-token",
         )
 
-        val events =
-            wiremock
-                .findAll(postRequestedFor(urlMatching(".*")))
-                .map { AnsibleEventParser.parse(it.bodyAsString) }
+        val requests = wiremock.findAll(postRequestedFor(urlMatching(".*")))
+        requests.forEach { it.getHeader("Authorization") shouldBe "Ansible test-token" }
+
+        val events = requests.map { AnsibleEventParser.parse(it.bodyAsString) }
 
         events.filterIsInstance<AnsibleEvent.PlayStart>().shouldNotBeEmpty()
         events.filterIsInstance<AnsibleEvent.TaskStart>().shouldNotBeEmpty()

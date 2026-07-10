@@ -1,6 +1,6 @@
 package de.solidblocks.cloud.backend.secret
 
-import de.solidblocks.cloud.api.ProvisionerLookupContext
+import de.solidblocks.cloud.api.TestLookupContext
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.provisioner.ProvisionersRegistry
 import de.solidblocks.cloud.model.extension.ModelTestbed
@@ -36,8 +36,6 @@ class SecretLookupProviderTest
         private val secretLookupProvider: SecretLookupProvider,
         private val provisionersRegistry: ProvisionersRegistry,
     ) {
-        private val lookupContext = object : ProvisionerLookupContext {}
-
         @Test
         fun `lookup returns the decrypted secret`(modelTestbed: ModelTestbed) {
             val provider = modelTestbed.providerFixture().provider
@@ -45,7 +43,7 @@ class SecretLookupProviderTest
 
             val runtime =
                 runBlocking {
-                    secretLookupProvider.lookup(SecretLookup(SecretType.ProviderApiKey, provider.id), lookupContext)
+                    secretLookupProvider.lookup(SecretLookup(SecretType.ProviderApiKey, provider.id), TestLookupContext)
                 }
 
             runtime.shouldNotBeNull()
@@ -57,7 +55,7 @@ class SecretLookupProviderTest
             val provider = modelTestbed.providerFixture().provider
 
             runBlocking {
-                secretLookupProvider.lookup(SecretLookup(SecretType.ProviderApiKey, provider.id), lookupContext)
+                secretLookupProvider.lookup(SecretLookup(SecretType.ProviderApiKey, provider.id), TestLookupContext)
             }.shouldBeNull()
         }
 
@@ -71,7 +69,7 @@ class SecretLookupProviderTest
             val provider = modelTestbed.providerFixture().provider
             secretService.create(SecretType.ProviderApiKey, provider.id, "the-api-key")
 
-            val runtime = provisionersRegistry.lookup(SecretLookup(SecretType.ProviderApiKey, provider.id), lookupContext)
+            val runtime = provisionersRegistry.lookup(SecretLookup(SecretType.ProviderApiKey, provider.id), TestLookupContext)
 
             runtime.shouldNotBeNull()
             runtime.value shouldBe "the-api-key"

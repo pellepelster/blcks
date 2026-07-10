@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.backend.server
 
 import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.cloud.ansible.roles.CommonRole
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.jobs.JobManager
@@ -26,6 +27,8 @@ import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
 import de.solidblocks.core.lookup.SecretLookup
 import de.solidblocks.core.secret.SecretService
 import de.solidblocks.core.utils.isOpenApiProfile
+import de.solidblocks.provider.ansible.AnsibleHttpNotify
+import de.solidblocks.provider.ansible.AnsibleRoles
 import de.solidblocks.provider.libvirt.LibvirtVm
 import de.solidblocks.ssh.SSHKeyUtils
 import de.solidblocks.ssh.toPem
@@ -34,6 +37,9 @@ import jakarta.annotation.PostConstruct
 import org.springframework.core.env.Environment
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Base64
 
 data class ServerView(
     val server: BaseServerEntity,
@@ -108,6 +114,7 @@ class ServersService(
             server.id,
             SSHKeyUtils.ED25519.publicKeyToOpenSsh(sshKey.publicKey),
         )
+        secretService.create(SecretType.ServerApiSecret, server.id, generateApiSecret())
 
         createJobs(server)
 
@@ -140,20 +147,33 @@ class ServersService(
         val sshPrivateKey = SecretLookup(SecretType.EnvironmentSshPrivateKey, entity.environment.id)
         val sshPublicKey = SecretLookup(SecretType.EnvironmentSshPublicKey, entity.environment.id)
 
+        val vm =
+            LibvirtVm(
+                serversResourceId(entity),
+                sshPrivateKey,
+                sshPublicKey,
+                cpu = 1,
+                memory = 1,
+                disk = 4,
+                onCreateCallback = {
+                    this.updateIpAddresses(entity.id, it.ip, null, adminPermissions())
+                },
+            )
+        val roles =
+            AnsibleRoles(
+                vm,
+                listOf(CommonRole()),
+                AnsibleHttpNotify(
+                    baseConfiguration.ansibleEventsUrl,
+                    SecretLookup(SecretType.ServerApiSecret, entity.id),
+                ),
+            )
+
         return ResourceGroup(
             "server-${serverResourceId(entity)}",
             listOf(
-                LibvirtVm(
-                    serversResourceId(entity),
-                    sshPrivateKey,
-                    sshPublicKey,
-                    cpu = 1,
-                    memory = 1,
-                    disk = 4,
-                    onCreateCallback = {
-                        this.updateIpAddresses(entity.id, it.ip, null, adminPermissions())
-                    },
-                ),
+                vm,
+                roles,
             ),
         )
     }
@@ -193,4 +213,27 @@ class ServersService(
         id: ServerId,
         permissions: ResourcePermissions,
     ): String? = repository.get(id, permissions)?.let { secretService.get(SecretType.ServerSshPublicKey, it.id) }
+
+    fun apiSecret(
+        id: ServerId,
+        permissions: ResourcePermissions,
+    ): String? = repository.get(id, permissions)?.let { secretService.get(SecretType.ServerApiSecret, it.id) }
+
+    /**
+     * Resolves the server owning [candidate] as its api secret, or null if no server matches.
+     * Used to authenticate ansible event callbacks, which happens before any tenant context
+     * exists — hence the admin-scoped enumeration instead of a permissions parameter.
+     */
+    fun resolveApiSecret(candidate: String): BaseServerEntity? =
+        repository.list(adminPermissions()).firstOrNull { server ->
+            secretService.get(SecretType.ServerApiSecret, server.id)?.let {
+                MessageDigest.isEqual(it.toByteArray(), candidate.toByteArray())
+            } ?: false
+        }
+
+    private fun generateApiSecret(): String {
+        val bytes = ByteArray(32)
+        SecureRandom().nextBytes(bytes)
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+    }
 }

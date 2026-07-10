@@ -24,7 +24,9 @@ import org.springframework.security.web.SecurityFilterChain
  * Stateless OAuth2 resource server. The public endpoints (service info, the
  * whoami status probe, and sign-up) are open; every other endpoint requires
  * either a valid Keycloak-issued JWT or the admin API token (see
- * [AdminApiTokenAuthenticationFilter]). The OpenAPI docs are permitted so the
+ * [AdminApiTokenAuthenticationFilter]). The ansible events endpoint is the
+ * exception: it accepts only a server's api secret (see
+ * [AnsibleApiTokenAuthenticationFilter]). The OpenAPI docs are permitted so the
  * frontend client codegen (generateOpenApiDocs) can fetch the spec.
  */
 @Configuration
@@ -32,6 +34,7 @@ import org.springframework.security.web.SecurityFilterChain
 class SecurityConfig(
     private val jwtAuthenticationConverter: SolidblocksJwtAuthenticationConverter,
     private val adminApiTokenAuthenticationFilter: AdminApiTokenAuthenticationFilter,
+    private val ansibleApiTokenAuthenticationFilter: AnsibleApiTokenAuthenticationFilter,
 ) {
     @Bean
     fun securityFilterChain(http: HttpSecurity): SecurityFilterChain {
@@ -48,11 +51,14 @@ class SecurityConfig(
                     .permitAll()
                     .requestMatchers("/api/v1/admin/**")
                     .hasRole("ADMIN")
+                    .requestMatchers(HttpMethod.POST, AnsibleApiTokenAuthenticationFilter.EVENTS_PATH)
+                    .hasRole("ANSIBLE")
                     .anyRequest()
                     .authenticated()
             }.oauth2ResourceServer { resourceServer ->
                 resourceServer.jwt { it.jwtAuthenticationConverter(jwtAuthenticationConverter) }
             }.addFilterBefore(adminApiTokenAuthenticationFilter, BearerTokenAuthenticationFilter::class.java)
+            .addFilterBefore(ansibleApiTokenAuthenticationFilter, BearerTokenAuthenticationFilter::class.java)
         return http.build()
     }
 

@@ -1,6 +1,7 @@
 # Posts one JSON event per play/task/host-result to an HTTP endpoint so an
 # external system can follow an Ansible run step by step. Enabled via
-# ANSIBLE_CALLBACKS_ENABLED=http_notify; target set via ANSIBLE_HTTP_NOTIFY_URL.
+# ANSIBLE_CALLBACKS_ENABLED=http_notify; target set via ANSIBLE_HTTP_NOTIFY_URL,
+# optional auth token via ANSIBLE_HTTP_NOTIFY_TOKEN.
 from __future__ import annotations
 
 import json
@@ -20,7 +21,12 @@ DOCUMENTATION = """
             description: Endpoint that receives the POSTed events.
             env:
                 - name: ANSIBLE_HTTP_NOTIFY_URL
-            default: http://localhost:8080/ansible/events
+            default: http://localhost:8080/api/v1/ansible/events
+            type: str
+        token:
+            description: Optional token sent in the Authorization header with the Ansible scheme.
+            env:
+                - name: ANSIBLE_HTTP_NOTIFY_TOKEN
             type: str
 """
 
@@ -34,14 +40,16 @@ class CallbackModule(CallbackBase):
     def __init__(self):
         super().__init__()
         self.url = os.environ.get(
-            "ANSIBLE_HTTP_NOTIFY_URL", "http://localhost:8080/ansible/events"
+            "ANSIBLE_HTTP_NOTIFY_URL", "http://localhost:8080/api/v1/ansible/events"
         )
+        self.token = os.environ.get("ANSIBLE_HTTP_NOTIFY_TOKEN")
 
     def _post(self, event, **data):
         payload = json.dumps({"event": event, **data}, default=str).encode("utf-8")
-        request = urllib.request.Request(
-            self.url, data=payload, headers={"Content-Type": "application/json"}
-        )
+        headers = {"Content-Type": "application/json"}
+        if self.token:
+            headers["Authorization"] = "Ansible %s" % self.token
+        request = urllib.request.Request(self.url, data=payload, headers=headers)
         try:
             urllib.request.urlopen(request, timeout=5).close()
         except Exception as error:  # never let notification failures break a run

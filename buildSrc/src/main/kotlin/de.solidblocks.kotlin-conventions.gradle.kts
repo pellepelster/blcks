@@ -33,10 +33,16 @@ dependencies {
 tasks.test {
 	jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-javaagent:${mockitoAgent.asPath}") })
 
+	testLogging {
+		events("passed", "skipped", "failed")
+		showStandardStreams = true
+		exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+	}
+
 	useJUnitPlatform {
 		// Integration tests (e2e, qemu/libvirt) need real infrastructure and only
 		// run when explicitly requested via -PincludeIntegration.
-		if (!project.hasProperty("includeIntegration")) {
+		if (!project.hasProperty("includeIntegration") && System.getenv("INCLUDE_INTEGRATION") == null) {
 			excludeTags("integration")
 		}
 	}

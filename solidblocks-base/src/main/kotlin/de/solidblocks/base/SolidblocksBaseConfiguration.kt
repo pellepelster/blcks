@@ -11,6 +11,7 @@ data class SolidblocksBaseConfiguration(
     val debug: Boolean = false,
     val diffCheckInterval: Int = 30,
     val healthCheckInterval: Int = 30,
+    val ansibleEventsUrl: String = "http://localhost:8080/api/v1/ansible/events",
 ) {
     val activeKeyVersion: Int get() = secretKeys.keys.max()
 

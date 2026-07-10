@@ -17,6 +17,10 @@ abstract class BaseHealthCheckJob<T : Entity<ID>, ID : EntityId>(
 ) : BaseEntityJob<T, ID>(applicationContext, repository, loggerName) {
     private val entityHealthService = applicationContext.getBean(EntityHealthService::class.java)
 
+    // Health checks only observe the entity; sharing the entity lock with the
+    // diff/apply jobs starves them when the triggers fire on the same tick.
+    override fun lockName(entity: T) = "healthcheck-${entity.id}"
+
     override fun executeForEntity(
         entity: T,
         jobData: JobDataMap,

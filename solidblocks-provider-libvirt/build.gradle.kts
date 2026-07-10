@@ -16,6 +16,7 @@ dependencies {
     testFixturesImplementation(platform("org.junit:junit-bom:5.11.4"))
     testFixturesImplementation("org.junit.jupiter:junit-jupiter-api")
 
+    testImplementation(testFixtures(project(":solidblocks-cloud-api")))
     testImplementation(testFixtures(project(":solidblocks-model")))
 
     testImplementation(platform("org.junit:junit-bom:5.11.4"))

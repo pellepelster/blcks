@@ -23,6 +23,7 @@ dependencies {
     implementation(project(":solidblocks-model"))
     implementation(project(":solidblocks-cloud-api"))
     implementation(project(":solidblocks-core"))
+    implementation(project(":solidblocks-provider-ansible"))
     implementation(project(":solidblocks-provider-libvirt"))
     implementation("org.liquibase:liquibase-core")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
@@ -41,6 +42,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-quartz")
 
     developmentOnly("org.springframework.boot:spring-boot-devtools")
+    testImplementation(testFixtures(project(":solidblocks-cloud-api")))
     testImplementation(testFixtures(project(":solidblocks-model")))
     testImplementation(testFixtures(project(":solidblocks-provider-libvirt")))
     testImplementation("org.springframework.boot:spring-boot-starter-test")
@@ -73,5 +75,10 @@ tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
 }
 
 tasks.named("forkedSpringBootRun") {
-    dependsOn(":solidblocks-model:jar", ":solidblocks-base:jar", ":solidblocks-provider-libvirt:jar")
+    dependsOn(
+        ":solidblocks-model:jar",
+        ":solidblocks-base:jar",
+        ":solidblocks-provider-ansible:jar",
+        ":solidblocks-provider-libvirt:jar",
+    )
 }

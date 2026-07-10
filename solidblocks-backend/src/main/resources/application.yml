@@ -25,6 +25,9 @@ solidblocks:
   core:
   admin:
     token: ${BLCKS_ADMIN_TOKEN:}
+  # Where the http_notify ansible callback plugin posts its events; localhost is
+  # correct as long as ansible-playbook runs inside the backend process.
+  ansible-events-url: ${BLCKS_ANSIBLE_EVENTS_URL:http://localhost:8080/api/v1/ansible/events}
 
 # Keycloak connection used to provision users from the register endpoint.
 keycloak:

@@ -5,6 +5,7 @@ import de.solidblocks.cloud.backend.jobs.JobsContextConfiguration
 import de.solidblocks.cloud.model.ModelConfiguration
 import de.solidblocks.core.CoreConfiguration
 import de.solidblocks.keycloak.KeycloakManager
+import de.solidblocks.provider.ansible.AnsibleProviderConfiguration
 import de.solidblocks.provider.libvirt.LibvirtConfiguration
 import org.mockito.Mockito.mock
 import org.springframework.boot.SpringBootConfiguration
@@ -29,6 +30,7 @@ import org.springframework.context.annotation.Import
 )
 @Import(
     LibvirtConfiguration::class,
+    AnsibleProviderConfiguration::class,
     ModelConfiguration::class,
     CoreConfiguration::class,
     JobsContextConfiguration::class,

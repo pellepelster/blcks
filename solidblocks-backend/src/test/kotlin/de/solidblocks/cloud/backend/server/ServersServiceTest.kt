@@ -16,10 +16,12 @@ import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import de.solidblocks.cloud.model.servertypes.DiskType
 import de.solidblocks.cloud.model.tenants.TenantEntity
+import de.solidblocks.provider.ansible.AnsibleRoles
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotBeBlank
 import io.kotest.matchers.string.shouldStartWith
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
@@ -89,6 +91,49 @@ class ServersServiceTest
 
             serversService.sshPrivateKey(view.server.id, adminPermissions()) shouldBe privateKeyDecrypted
             serversService.sshPublicKey(view.server.id, adminPermissions()) shouldBe publicKeyDecrypted
+
+            val apiSecret = modelTestbed.secretsRepository.get(SecretType.ServerApiSecret, view.server.id)!!
+            apiSecret.secret.keyVersion shouldBe 2
+            val apiSecretDecrypted = apiSecret.secret.decrypt("the-rotated-key")
+            apiSecretDecrypted.shouldNotBeBlank()
+            serversService.apiSecret(view.server.id, adminPermissions()) shouldBe apiSecretDecrypted
+        }
+
+        @Test
+        fun `resolveApiSecret returns the server owning the token and null for unknown tokens`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.tenantFixture()
+            seedServerType("cx21")
+            val serverA = serversService.create(fixture.tenant.id, "web-a", "cx21", permissions(fixture.tenant)).server
+            val serverB = serversService.create(fixture.tenant.id, "web-b", "cx21", permissions(fixture.tenant)).server
+
+            val tokenA = serversService.apiSecret(serverA.id, adminPermissions())!!
+            val tokenB = serversService.apiSecret(serverB.id, adminPermissions())!!
+
+            serversService.resolveApiSecret(tokenA)!!.id shouldBe serverA.id
+            serversService.resolveApiSecret(tokenB)!!.id shouldBe serverB.id
+            serversService.resolveApiSecret("unknown-token") shouldBe null
+        }
+
+        @Test
+        fun `createResourceGroup wires the ansible roles to the events endpoint with the server's api secret`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.tenantFixture()
+            seedServerType("cx21")
+            val server =
+                serversService
+                    .create(fixture.tenant.id, "web-1", "cx21", permissions(fixture.tenant))
+                    .server
+                    .shouldBeInstanceOf<EnvironmentServerEntity>()
+
+            val group = serversService.createResourceGroup(server)
+
+            val httpNotify =
+                group.resources
+                    .filterIsInstance<AnsibleRoles>()
+                    .single()
+                    .httpNotify!!
+            httpNotify.url shouldBe "http://localhost:8080/api/v1/ansible/events"
+            httpNotify.token!!.type shouldBe SecretType.ServerApiSecret
+            httpNotify.token!!.scope shouldBe server.id
         }
 
         @Test

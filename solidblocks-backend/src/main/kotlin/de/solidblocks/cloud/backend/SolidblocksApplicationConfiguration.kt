@@ -3,6 +3,7 @@ package de.solidblocks.cloud.backend
 import de.solidblocks.cloud.model.ModelConfiguration
 import de.solidblocks.core.CoreConfiguration
 import de.solidblocks.keycloak.KeycloakConfig
+import de.solidblocks.provider.ansible.AnsibleProviderConfiguration
 import de.solidblocks.provider.libvirt.LibvirtConfiguration
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan
 import org.springframework.boot.context.properties.EnableConfigurationProperties
@@ -10,7 +11,13 @@ import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Import
 
 @Configuration
-@Import(LibvirtConfiguration::class, ModelConfiguration::class, CoreConfiguration::class, KeycloakConfig::class)
+@Import(
+    LibvirtConfiguration::class,
+    AnsibleProviderConfiguration::class,
+    ModelConfiguration::class,
+    CoreConfiguration::class,
+    KeycloakConfig::class,
+)
 @EnableConfigurationProperties
 @ConfigurationPropertiesScan(basePackageClasses = [SolidblocksApplicationConfiguration::class])
 class SolidblocksApplicationConfiguration

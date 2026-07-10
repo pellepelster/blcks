@@ -5,8 +5,8 @@ plugins {
 
 dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+    implementation(project(":solidblocks-utils"))
 
-    testImplementation(project(":solidblocks-utils"))
     testImplementation(project(":solidblocks-provider-libvirt"))
     testImplementation(platform("org.junit:junit-bom:5.11.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
@@ -15,4 +15,11 @@ dependencies {
     testImplementation("org.postgresql:postgresql:42.7.4")
     testImplementation("de.solidblocks:infra-test:0.0.0")
     testImplementation("de.solidblocks:ssh:0.0.0")
+}
+
+tasks.processResources {
+    from(layout.projectDirectory.dir("ansible_collections")) {
+        into("ansible_collections")
+        exclude("**/__pycache__/**")
+    }
 }
