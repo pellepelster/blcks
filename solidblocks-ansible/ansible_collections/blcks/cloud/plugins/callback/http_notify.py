@@ -1,7 +1,9 @@
 # Posts one JSON event per play/task/host-result to an HTTP endpoint so an
 # external system can follow an Ansible run step by step. Enabled via
 # ANSIBLE_CALLBACKS_ENABLED=http_notify; target set via ANSIBLE_HTTP_NOTIFY_URL,
-# optional auth token via ANSIBLE_HTTP_NOTIFY_TOKEN.
+# optional auth token via ANSIBLE_HTTP_NOTIFY_TOKEN. Caller-supplied metadata
+# (JSON object in ANSIBLE_HTTP_NOTIFY_META) is sent as the "meta" field of every
+# posted body: {"meta": {...}, "event": {...}}.
 from __future__ import annotations
 
 import json
@@ -28,6 +30,12 @@ DOCUMENTATION = """
             env:
                 - name: ANSIBLE_HTTP_NOTIFY_TOKEN
             type: str
+        meta:
+            description: JSON object sent verbatim as the C(meta) field of every posted event.
+            env:
+                - name: ANSIBLE_HTTP_NOTIFY_META
+            default: "{}"
+            type: str
 """
 
 
@@ -43,9 +51,12 @@ class CallbackModule(CallbackBase):
             "ANSIBLE_HTTP_NOTIFY_URL", "http://localhost:8080/api/v1/ansible/events"
         )
         self.token = os.environ.get("ANSIBLE_HTTP_NOTIFY_TOKEN")
+        self.meta = json.loads(os.environ.get("ANSIBLE_HTTP_NOTIFY_META", "{}") or "{}")
 
     def _post(self, event, **data):
-        payload = json.dumps({"event": event, **data}, default=str).encode("utf-8")
+        payload = json.dumps(
+            {"meta": self.meta, "event": {"event": event, **data}}, default=str
+        ).encode("utf-8")
         headers = {"Content-Type": "application/json"}
         if self.token:
             headers["Authorization"] = "Ansible %s" % self.token

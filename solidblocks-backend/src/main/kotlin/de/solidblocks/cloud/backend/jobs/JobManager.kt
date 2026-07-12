@@ -44,7 +44,16 @@ class JobManager(
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             TransactionSynchronizationManager.registerSynchronization(
                 object : TransactionSynchronization {
-                    override fun afterCommit() = block()
+                    // Must not throw: the transaction is already committed, and an exception here
+                    // would surface to the caller as a failure of an operation that succeeded
+                    // (e.g. triggering registration compensation against a committed tenant).
+                    override fun afterCommit() {
+                        try {
+                            block()
+                        } catch (e: Exception) {
+                            logger.error(e) { "scheduling job after commit failed" }
+                        }
+                    }
                 },
             )
         } else {
@@ -93,25 +102,29 @@ class JobManager(
     }
 
     fun cancelAndRemoveAllJobs(timeout: Duration = Duration.ofSeconds(30)) {
-        val wasStarted = scheduler.isStarted
         scheduler.standby()
-        scheduler.clear()
+        try {
+            scheduler.clear()
 
-        scheduler.currentlyExecutingJobs.forEach {
-            runCatching { scheduler.interrupt(it.fireInstanceId) }
-        }
-
-        val deadline = Instant.now().plus(timeout)
-        while (scheduler.currentlyExecutingJobs.isNotEmpty()) {
-            if (Instant.now().isAfter(deadline)) {
-                throw IllegalStateException(
-                    "jobs still running after $timeout: ${scheduler.currentlyExecutingJobs.joinToString { it.jobDetail.key.toString() }}",
-                )
+            scheduler.currentlyExecutingJobs.forEach {
+                runCatching { scheduler.interrupt(it.fireInstanceId) }
             }
-            Thread.sleep(100)
-        }
 
-        if (wasStarted) {
+            val deadline = Instant.now().plus(timeout)
+            while (scheduler.currentlyExecutingJobs.isNotEmpty()) {
+                if (Instant.now().isAfter(deadline)) {
+                    throw IllegalStateException(
+                        "jobs still running after $timeout: ${scheduler.currentlyExecutingJobs.joinToString {
+                            it.jobDetail.key.toString()
+                        }}",
+                    )
+                }
+                Thread.sleep(100)
+            }
+        } finally {
+            // Never leave the scheduler in standby — everything scheduled afterwards would
+            // silently never fire. isStarted is false while in standby, so it cannot be used
+            // to decide whether to restart.
             scheduler.start()
         }
     }

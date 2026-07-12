@@ -49,8 +49,9 @@ class ServerHealthCheckJob(
         val sshKeyPair = SSHKeyUtils.loadKey(sshPrivateKey)
 
         return try {
-            SSHClient(entity.ipAddressV4!!, sshKeyPair, null, username = DEFAULT_USER)
-            HealthStatus.healthy
+            SSHClient(entity.ipAddressV4!!, sshKeyPair, null, username = DEFAULT_USER).use {
+                HealthStatus.healthy
+            }
         } catch (e: Exception) {
             HealthStatus.unhealthy
         }

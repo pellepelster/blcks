@@ -23,6 +23,7 @@ dependencies {
     implementation(project(":solidblocks-model"))
     implementation(project(":solidblocks-cloud-api"))
     implementation(project(":solidblocks-core"))
+    implementation(project(":solidblocks-pki"))
     implementation(project(":solidblocks-provider-ansible"))
     implementation(project(":solidblocks-provider-libvirt"))
     implementation("org.liquibase:liquibase-core")
@@ -68,6 +69,12 @@ openApi {
     customBootRun {
         systemProperties.put("spring.profiles.active", "openapi")
     }
+}
+
+tasks.register("generate") {
+    group = "build"
+    description = "Generates the OpenAPI specs by booting the application with the `openapi` profile."
+    dependsOn("generateOpenApiDocs")
 }
 
 tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {

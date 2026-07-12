@@ -51,6 +51,27 @@ class PlaybookTest {
     }
 
     @Test
+    fun `escapes newlines in multi-line var values so they survive yaml parsing`() {
+        val rendered =
+            playbook {
+                play("all") {
+                    role("postgres") {
+                        "certificate" to "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n"
+                    }
+                }
+            }.render()
+
+        rendered shouldBe
+            """
+            ---
+            - hosts: all
+              roles:
+                - role: postgres
+                  certificate: "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n"
+            """.trimIndent() + "\n"
+    }
+
+    @Test
     fun `renders multiple plays in declaration order`() {
         val rendered =
             playbook {

@@ -80,7 +80,7 @@
     name: "postgresql@{{ postgres_standalone_version }}-{{ postgres_standalone_instance_id }}.service"
     state: restarted
   when: >-
-    (postgres_standalone_config is changed or postgres_standalone_pg_hba is changed)
+    (postgres_standalone_config_changed | bool)
     and not (postgres_standalone_pgbackrest_restore | bool)
 
 - name: Restore {{ postgres_standalone_instance_id }} from the existing pgBackRest backup

@@ -5,5 +5,15 @@ local   all       postgres                  peer
 local   all       all                       peer
 host    all       all       127.0.0.1/32    scram-sha-256
 host    all       all       ::1/128         scram-sha-256
+{% if postgres_standalone_server_certificate | length > 0 %}
+{% if postgres_standalone_client_ca_certificate | length > 0 %}
+hostssl all       all       0.0.0.0/0       scram-sha-256   clientcert=verify-ca
+hostssl all       all       ::/0            scram-sha-256   clientcert=verify-ca
+{% else %}
+hostssl all       all       0.0.0.0/0       scram-sha-256
+hostssl all       all       ::/0            scram-sha-256
+{% endif %}
+{% else %}
 host    all       all       0.0.0.0/0       scram-sha-256
 host    all       all       ::/0            scram-sha-256
+{% endif %}

@@ -13,7 +13,8 @@ import kotlin.time.Duration.Companion.seconds
  * Kotest matcher asserting that PostgreSQL on the receiver host accepts a
  * superuser login with [password] on [port] and reports superuser privileges,
  * e.g. `vm.ip should acceptSuperuserLogin(5432, "secret")`. [user] defaults to
- * the role's default superuser name (`rds`).
+ * the role's default superuser name (`rds`). TLS is disabled unless
+ * [sslProperties] are given (e.g. `sslmode`, `sslrootcert`, `sslcert`, `sslkey`).
  */
 fun acceptSuperuserLogin(
     port: Int,
@@ -21,6 +22,7 @@ fun acceptSuperuserLogin(
     user: String = "rds",
     database: String = "postgres",
     timeout: Duration = 5.seconds,
+    sslProperties: Map<String, String> = emptyMap(),
 ): Matcher<String> =
     Matcher { host ->
         val url = "jdbc:postgresql://$host:$port/$database"
@@ -31,6 +33,7 @@ fun acceptSuperuserLogin(
                 setProperty("sslmode", "disable")
                 setProperty("connectTimeout", timeout.inWholeSeconds.toString())
                 setProperty("loginTimeout", timeout.inWholeSeconds.toString())
+                sslProperties.forEach { (key, value) -> setProperty(key, value) }
             }
 
         val (passed, detail) =

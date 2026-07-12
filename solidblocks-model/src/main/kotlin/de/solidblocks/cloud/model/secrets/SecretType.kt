@@ -22,6 +22,18 @@ sealed class SecretType<ID : EntityId>(
     data object EnvironmentSshPublicKey :
         SecretType<EnvironmentId>("ssh-public-key", false, SECRETS.ENVIRONMENT, ::EnvironmentId)
 
+    data object EnvironmentClientCaPrivateKey :
+        SecretType<EnvironmentId>("client-root-ca-private-key", true, SECRETS.ENVIRONMENT, ::EnvironmentId)
+
+    data object EnvironmentClientCaCertificate :
+        SecretType<EnvironmentId>("client-root-ca-certificate", true, SECRETS.ENVIRONMENT, ::EnvironmentId)
+
+    data object EnvironmentServerCaPrivateKey :
+        SecretType<EnvironmentId>("server-root-ca-private-key", true, SECRETS.ENVIRONMENT, ::EnvironmentId)
+
+    data object EnvironmentServerCaCertificate :
+        SecretType<EnvironmentId>("server-root-ca-certificate", true, SECRETS.ENVIRONMENT, ::EnvironmentId)
+
     data object BackupEncryptionKey :
         SecretType<EnvironmentId>("backup-encryption-key", true, SECRETS.ENVIRONMENT, ::EnvironmentId)
 
@@ -40,6 +52,10 @@ sealed class SecretType<ID : EntityId>(
             listOf(
                 EnvironmentSshPrivateKey,
                 EnvironmentSshPublicKey,
+                EnvironmentClientCaPrivateKey,
+                EnvironmentClientCaCertificate,
+                EnvironmentServerCaPrivateKey,
+                EnvironmentServerCaCertificate,
                 BackupEncryptionKey,
                 ServerSshPrivateKey,
                 ServerSshPublicKey,

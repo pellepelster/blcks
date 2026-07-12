@@ -7,6 +7,21 @@
       the postgres_standalone role only supports Debian-family systems
       (found {{ ansible_facts['os_family'] | default('unknown') }})
 
+- name: Ensure the TLS options are consistent
+  ansible.builtin.assert:
+    that:
+      - >-
+        (postgres_standalone_server_certificate | length > 0)
+        == (postgres_standalone_server_certificate_key | length > 0)
+      - >-
+        postgres_standalone_client_ca_certificate | length == 0
+        or postgres_standalone_server_certificate | length > 0
+    fail_msg: >-
+      postgres_standalone_server_certificate and
+      postgres_standalone_server_certificate_key must be provided together, and
+      postgres_standalone_client_ca_certificate requires them (TLS cannot be
+      enabled without a server certificate)
+
 - name: Install and configure the {{ postgres_standalone_instance_id }} PostgreSQL instance
   become: true
   block:
@@ -106,6 +121,38 @@
         name: "postgresql@{{ postgres_standalone_version }}-{{ postgres_standalone_instance_id }}.service"
         state: started
 
+    - name: Install the TLS certificates for {{ postgres_standalone_instance_id }}
+      when: postgres_standalone_server_certificate | length > 0
+      block:
+        - name: Install the {{ postgres_standalone_instance_id }} server certificate
+          ansible.builtin.copy:
+            content: "{{ postgres_standalone_server_certificate }}"
+            dest: "/etc/postgresql/{{ postgres_standalone_version }}/{{ postgres_standalone_instance_id }}/server.crt"
+            owner: postgres
+            group: postgres
+            mode: "0644"
+          register: postgres_standalone_server_certificate_file
+
+        - name: Install the {{ postgres_standalone_instance_id }} server certificate key
+          ansible.builtin.copy:
+            content: "{{ postgres_standalone_server_certificate_key }}"
+            dest: "/etc/postgresql/{{ postgres_standalone_version }}/{{ postgres_standalone_instance_id }}/server.key"
+            owner: postgres
+            group: postgres
+            mode: "0600"
+          no_log: true
+          register: postgres_standalone_server_certificate_key_file
+
+        - name: Install the {{ postgres_standalone_instance_id }} client CA certificate
+          ansible.builtin.copy:
+            content: "{{ postgres_standalone_client_ca_certificate }}"
+            dest: "/etc/postgresql/{{ postgres_standalone_version }}/{{ postgres_standalone_instance_id }}/client-ca.crt"
+            owner: postgres
+            group: postgres
+            mode: "0644"
+          when: postgres_standalone_client_ca_certificate | length > 0
+          register: postgres_standalone_client_ca_certificate_file
+
     # The whole configuration is owned by the role: a single minimal
     # postgresql.conf and pg_hba.conf are rendered in place over Debian's
     # generated files, instead of patching them or using live ALTER SYSTEM calls.
@@ -126,6 +173,17 @@
         group: postgres
         mode: "0640"
       register: postgres_standalone_pg_hba
+
+    # Skipped tasks still register (with changed=false), so this is safe when
+    # the TLS tasks did not run.
+    - name: Determine whether {{ postgres_standalone_instance_id }} has pending config changes
+      ansible.builtin.set_fact:
+        postgres_standalone_config_changed: >-
+          {{ postgres_standalone_config is changed
+             or postgres_standalone_pg_hba is changed
+             or postgres_standalone_server_certificate_file is changed
+             or postgres_standalone_server_certificate_key_file is changed
+             or postgres_standalone_client_ca_certificate_file is changed }}
 
     - name: Create the {{ postgres_standalone_superuser_name }} superuser
       community.postgresql.postgresql_user:
@@ -150,7 +208,7 @@
         name: "postgresql@{{ postgres_standalone_version }}-{{ postgres_standalone_instance_id }}.service"
         state: restarted
       when: >-
-        (postgres_standalone_config is changed or postgres_standalone_pg_hba is changed)
+        (postgres_standalone_config_changed | bool)
         and not (postgres_standalone_pgbackrest_enabled | bool)
 
     - name: Set up pgBackRest backups for {{ postgres_standalone_instance_id }}

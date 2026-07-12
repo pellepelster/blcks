@@ -15,12 +15,24 @@ import de.solidblocks.cloud.ansible.kotest.isListeningOn
 import de.solidblocks.cloud.ansible.kotest.postgresConnection
 import de.solidblocks.cloud.ansible.kotest.shouldHaveServerMajorVersion
 import de.solidblocks.cloud.ansible.roles.PostgresStandaloneRole
+import de.solidblocks.pki.CaUtils
+import de.solidblocks.pki.CertificateWithKey
 import de.solidblocks.provider.libvirt.LibvirtWrapper
 import io.kotest.matchers.should
 import io.kotest.matchers.shouldNot
+import org.bouncycastle.openssl.PEMKeyPair
+import org.bouncycastle.openssl.PEMParser
+import org.bouncycastle.openssl.jcajce.JcaPEMKeyConverter
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.io.TempDir
+import java.io.StringReader
+import java.nio.file.Path
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+import kotlin.io.path.writeBytes
+import kotlin.io.path.writeText
 
 @ExtendWith(LibVirtVmExtension::class)
 @Tag("integration")
@@ -87,6 +99,100 @@ class AnsiblePostgresStandaloneTest {
 
         vm.ip should acceptSuperuserLogin(5432, "second-secret")
         vm.ip shouldNot acceptSuperuserLogin(5432, "first-secret")
+    }
+
+    @Test
+    fun `only accepts tls connections when a server certificate is provided`(
+        vm: LibvirtWrapper.LibVirtVm,
+        @TempDir tempDir: Path,
+    ) {
+        val validUntil = Instant.now().plus(365, ChronoUnit.DAYS)
+        val serverRootCa = CaUtils.generateRootCa("server root ca", validUntil)
+        val serverCertificate = CaUtils.generateCertificate(serverRootCa, "postgres", validUntil)
+
+        Ansible().applyRoles(
+            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile),
+            listOf(
+                PostgresStandaloneRole(
+                    generateTestId(),
+                    "/data",
+                    "tls-secret",
+                    serverCertificate = serverCertificate,
+                ),
+            ),
+            notifyUrl,
+        )
+
+        val rootCaFile = tempDir.resolve("server-root-ca.crt").apply { writeText(serverRootCa.certificatePem) }
+
+        vm.ip shouldNot acceptSuperuserLogin(5432, "tls-secret")
+        vm.ip should
+            acceptSuperuserLogin(
+                5432,
+                "tls-secret",
+                sslProperties =
+                    mapOf(
+                        "sslmode" to "verify-ca",
+                        "sslrootcert" to rootCaFile.toString(),
+                    ),
+            )
+    }
+
+    @Test
+    fun `only accepts client certificates signed by the client ca when provided`(
+        vm: LibvirtWrapper.LibVirtVm,
+        @TempDir tempDir: Path,
+    ) {
+        val validUntil = Instant.now().plus(365, ChronoUnit.DAYS)
+        val serverRootCa = CaUtils.generateRootCa("server root ca", validUntil)
+        val serverCertificate = CaUtils.generateCertificate(serverRootCa, "postgres", validUntil)
+        val clientRootCa = CaUtils.generateRootCa("client root ca", validUntil)
+        val clientCertificate = CaUtils.generateCertificate(clientRootCa, "rds", validUntil)
+        // Signed by the server CA, not the client CA, so it must be rejected.
+        val wrongCaCertificate = CaUtils.generateCertificate(serverRootCa, "rds", validUntil)
+
+        Ansible().applyRoles(
+            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile),
+            listOf(
+                PostgresStandaloneRole(
+                    generateTestId(),
+                    "/data",
+                    "tls-secret",
+                    serverCertificate = serverCertificate,
+                    clientCaCertificate = clientRootCa.certificatePem,
+                ),
+            ),
+            notifyUrl,
+        )
+
+        val rootCaFile = tempDir.resolve("server-root-ca.crt").apply { writeText(serverRootCa.certificatePem) }
+
+        fun sslProperties(clientCert: CertificateWithKey?): Map<String, String> =
+            buildMap {
+                put("sslmode", "verify-ca")
+                put("sslrootcert", rootCaFile.toString())
+                clientCert?.let {
+                    val name = "client-${System.identityHashCode(it)}"
+                    val certFile = tempDir.resolve("$name.crt").apply { writeText(it.certificatePem) }
+                    put("sslcert", certFile.toString())
+                    put("sslkey", writePkcs8Key(tempDir, "$name.pk8", it.privateKeyPem).toString())
+                }
+            }
+
+        vm.ip shouldNot acceptSuperuserLogin(5432, "tls-secret", sslProperties = sslProperties(null))
+        vm.ip shouldNot acceptSuperuserLogin(5432, "tls-secret", sslProperties = sslProperties(wrongCaCertificate))
+        vm.ip should acceptSuperuserLogin(5432, "tls-secret", sslProperties = sslProperties(clientCertificate))
+    }
+
+    // pgjdbc only reads client keys in PKCS#8 DER form, not the PEM from solidblocks-pki.
+    private fun writePkcs8Key(
+        dir: Path,
+        name: String,
+        privateKeyPem: String,
+    ): Path {
+        val pemKeyPair = PEMParser(StringReader(privateKeyPem)).use { it.readObject() } as PEMKeyPair
+        val privateKey = JcaPEMKeyConverter().getKeyPair(pemKeyPair).private
+        return dir.resolve(name).apply { writeBytes(privateKey.encoded) }
     }
 
     @Test

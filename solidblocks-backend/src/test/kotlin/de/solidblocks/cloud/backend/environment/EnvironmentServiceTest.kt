@@ -1,11 +1,14 @@
 package de.solidblocks.cloud.backend.environment
 
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
+import de.solidblocks.cloud.model.entities.EnvironmentId
+import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
+import io.kotest.matchers.ints.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
@@ -16,6 +19,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import java.security.cert.CertificateFactory
+import java.security.cert.X509Certificate
 
 @SpringBootTest(
     classes = [
@@ -56,6 +61,66 @@ class EnvironmentServiceTest
 
             environmentService.sshPrivateKey(created.id, adminPermissions()) shouldBe privateKeyDecrypted
             environmentService.sshPublicKey(created.id, adminPermissions()) shouldBe publicKeyDecrypted
+        }
+
+        @Test
+        fun `create stores a client and a server root ca key and certificate`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
+
+            val created =
+                environmentService.create(
+                    tenant = tenant.id,
+                    name = randomName("environment"),
+                    publicDefault = false,
+                    permissions = adminPermissions(),
+                )
+
+            assertRootCa(
+                modelTestbed,
+                created,
+                SecretType.EnvironmentClientCaPrivateKey,
+                SecretType.EnvironmentClientCaCertificate,
+                "client root ca",
+            )
+            environmentService.clientCaPrivateKey(created.id, adminPermissions()).shouldNotBeNull()
+            environmentService.clientCaCertificate(created.id, adminPermissions()).shouldNotBeNull()
+
+            assertRootCa(
+                modelTestbed,
+                created,
+                SecretType.EnvironmentServerCaPrivateKey,
+                SecretType.EnvironmentServerCaCertificate,
+                "server root ca",
+            )
+            environmentService.serverCaPrivateKey(created.id, adminPermissions()).shouldNotBeNull()
+            environmentService.serverCaCertificate(created.id, adminPermissions()).shouldNotBeNull()
+
+            environmentService.clientCaCertificate(created.id, adminPermissions()) shouldNotBe
+                environmentService.serverCaCertificate(created.id, adminPermissions())
+        }
+
+        private fun assertRootCa(
+            modelTestbed: ModelTestbed,
+            environment: EnvironmentEntity,
+            privateKeyType: SecretType<EnvironmentId>,
+            certificateType: SecretType<EnvironmentId>,
+            expectedCommonNameSuffix: String,
+        ) {
+            val privateKey = modelTestbed.secretsRepository.get(privateKeyType, environment.id)!!
+            privateKey.secret.decrypt("the-rotated-key") shouldStartWith "-----BEGIN EC PRIVATE KEY-----"
+
+            val certificatePem = modelTestbed.secretsRepository.get(certificateType, environment.id)!!
+            val certificatePemDecrypted = certificatePem.secret.decrypt("the-rotated-key")
+            certificatePemDecrypted shouldStartWith "-----BEGIN CERTIFICATE-----"
+
+            val certificate =
+                CertificateFactory
+                    .getInstance("X.509")
+                    .generateCertificate(certificatePemDecrypted.byteInputStream()) as X509Certificate
+            certificate.subjectX500Principal.name shouldContain environment.name.name
+            certificate.subjectX500Principal.name shouldContain expectedCommonNameSuffix
+            certificate.basicConstraints shouldBeGreaterThanOrEqual 0
+            certificate.verify(certificate.publicKey)
         }
 
         @Test

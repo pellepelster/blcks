@@ -39,12 +39,16 @@ class AnsibleHttpNotifyTest {
             listOf(CommonRole()),
             httpNotifyUrl = notifyUrl,
             httpNotifyToken = "test-token",
+            eventMetadata = mapOf("test-key" to "test-value"),
         )
 
         val requests = wiremock.findAll(postRequestedFor(urlMatching(".*")))
         requests.forEach { it.getHeader("Authorization") shouldBe "Ansible test-token" }
 
-        val events = requests.map { AnsibleEventParser.parse(it.bodyAsString) }
+        val envelopes = requests.map { AnsibleEventParser.parse(it.bodyAsString) }
+        envelopes.forEach { it.meta shouldBe mapOf("test-key" to "test-value") }
+
+        val events = envelopes.map { it.event }
 
         events.filterIsInstance<AnsibleEvent.PlayStart>().shouldNotBeEmpty()
         events.filterIsInstance<AnsibleEvent.TaskStart>().shouldNotBeEmpty()

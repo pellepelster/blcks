@@ -32,7 +32,7 @@ class AnsibleEventsController(
         @AuthenticationPrincipal principal: SolidblocksAnsiblePrincipal,
         @RequestBody body: String,
     ) {
-        val event =
+        val envelope =
             try {
                 // kotlinx SerializationException extends IllegalArgumentException
                 AnsibleEventParser.parse(body)
@@ -40,6 +40,6 @@ class AnsibleEventsController(
                 throw ResponseStatusException(HttpStatus.BAD_REQUEST, "unparseable ansible event", e)
             }
 
-        ansibleEventsService.handle(principal.server, principal.serverName, event)
+        ansibleEventsService.handle(principal.server, principal.serverName, envelope.event, envelope.meta)
     }
 }

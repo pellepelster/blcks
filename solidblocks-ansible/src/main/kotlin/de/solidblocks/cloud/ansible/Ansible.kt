@@ -2,6 +2,8 @@ package de.solidblocks.cloud.ansible
 
 import de.solidblocks.cloud.ansible.roles.TypedRole
 import de.solidblocks.utils.runProcess
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
@@ -21,6 +23,7 @@ class Ansible(
         roles: List<TypedRole>,
         httpNotifyUrl: String? = null,
         httpNotifyToken: String? = null,
+        eventMetadata: Map<String, String> = emptyMap(),
     ) {
         val workdir = Files.createTempDirectory("blcks-ansible-").toFile()
 
@@ -54,7 +57,7 @@ class Ansible(
                 }.render(),
             )
 
-            runPlaybook(inventoryFile, playbookFile, httpNotifyUrl, httpNotifyToken)
+            runPlaybook(inventoryFile, playbookFile, httpNotifyUrl, httpNotifyToken, eventMetadata)
         } finally {
             workdir.deleteRecursively()
         }
@@ -65,6 +68,7 @@ class Ansible(
         playbook: File,
         httpNotifyUrl: String?,
         httpNotifyToken: String?,
+        eventMetadata: Map<String, String>,
     ) {
         val environment =
             buildMap {
@@ -73,6 +77,7 @@ class Ansible(
                 if (httpNotifyUrl != null) {
                     put("ANSIBLE_CALLBACKS_ENABLED", "blcks.cloud.http_notify")
                     put("ANSIBLE_HTTP_NOTIFY_URL", httpNotifyUrl)
+                    put("ANSIBLE_HTTP_NOTIFY_META", Json.encodeToString(eventMetadata))
                     if (httpNotifyToken != null) {
                         put("ANSIBLE_HTTP_NOTIFY_TOKEN", httpNotifyToken)
                     }

@@ -45,6 +45,12 @@ tasks.named("spotlessKotlin") {
   mustRunAfter("openApiGenerate")
 }
 
+tasks.register("generate") {
+  group = "build"
+  description = "Generates the Angular API client from the backend's OpenAPI spec."
+  dependsOn("openApiGenerate")
+}
+
 tasks.register<NpmTask>("ngBuild") {
   dependsOn("npmInstall", "openApiGenerate")
   args.set(listOf("run", "build"))

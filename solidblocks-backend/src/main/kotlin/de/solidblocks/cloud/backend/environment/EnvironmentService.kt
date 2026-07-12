@@ -16,6 +16,7 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminP
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.core.secret.SecretService
 import de.solidblocks.core.utils.isOpenApiProfile
+import de.solidblocks.pki.CaUtils
 import de.solidblocks.ssh.SSHKeyUtils
 import de.solidblocks.ssh.toPem
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -24,6 +25,10 @@ import org.springframework.core.env.Environment
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.security.SecureRandom
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+
+private const val CA_VALIDITY_DAYS = 10L * 365
 
 /** Owns the `Environment` entity; the only code that talks to [EnvironmentsRepository]. */
 @Service
@@ -68,6 +73,15 @@ class EnvironmentService(
             environment.id,
             SSHKeyUtils.ED25519.publicKeyToOpenSsh(sshKey.publicKey),
         )
+        val caValidUntil = Instant.now().plus(CA_VALIDITY_DAYS, ChronoUnit.DAYS)
+
+        val clientRootCa = CaUtils.generateRootCa("${environment.name.name} client root ca", caValidUntil)
+        secretService.create(SecretType.EnvironmentClientCaPrivateKey, environment.id, clientRootCa.privateKeyPem)
+        secretService.create(SecretType.EnvironmentClientCaCertificate, environment.id, clientRootCa.certificatePem)
+
+        val serverRootCa = CaUtils.generateRootCa("${environment.name.name} server root ca", caValidUntil)
+        secretService.create(SecretType.EnvironmentServerCaPrivateKey, environment.id, serverRootCa.privateKeyPem)
+        secretService.create(SecretType.EnvironmentServerCaCertificate, environment.id, serverRootCa.certificatePem)
         secretService.create(SecretType.BackupEncryptionKey, environment.id, generateBackupEncryptionKey())
         activityLogService.log(environment, ActivityLogSeverity.info, "environment '${environment.name.name}' created")
 
@@ -85,6 +99,26 @@ class EnvironmentService(
         id: EnvironmentId,
         permissions: ResourcePermissions,
     ): String? = repository.get(id, permissions)?.let { secretService.get(SecretType.EnvironmentSshPublicKey, it.id) }
+
+    fun clientCaPrivateKey(
+        id: EnvironmentId,
+        permissions: ResourcePermissions,
+    ): String? = repository.get(id, permissions)?.let { secretService.get(SecretType.EnvironmentClientCaPrivateKey, it.id) }
+
+    fun clientCaCertificate(
+        id: EnvironmentId,
+        permissions: ResourcePermissions,
+    ): String? = repository.get(id, permissions)?.let { secretService.get(SecretType.EnvironmentClientCaCertificate, it.id) }
+
+    fun serverCaPrivateKey(
+        id: EnvironmentId,
+        permissions: ResourcePermissions,
+    ): String? = repository.get(id, permissions)?.let { secretService.get(SecretType.EnvironmentServerCaPrivateKey, it.id) }
+
+    fun serverCaCertificate(
+        id: EnvironmentId,
+        permissions: ResourcePermissions,
+    ): String? = repository.get(id, permissions)?.let { secretService.get(SecretType.EnvironmentServerCaCertificate, it.id) }
 
     fun backupEncryptionKey(
         id: EnvironmentId,

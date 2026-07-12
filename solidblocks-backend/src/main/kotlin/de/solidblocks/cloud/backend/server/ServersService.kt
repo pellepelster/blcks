@@ -167,6 +167,7 @@ class ServersService(
                     baseConfiguration.ansibleEventsUrl,
                     SecretLookup(SecretType.ServerApiSecret, entity.id),
                 ),
+                eventMetadata = mapOf("server-resource-id" to entity.resourceId.id),
             )
 
         return ResourceGroup(
@@ -193,7 +194,7 @@ class ServersService(
         }
 
         logger.info { "updating ip address for server $name to $ipAddressV4" }
-        repository.updateIpAddresses(server.id, ipAddressV4, ipAddressV4, permissions)
+        repository.updateIpAddresses(server.id, ipAddressV4, ipAddressV6, permissions)
     }
 
     @Transactional

@@ -3,6 +3,16 @@ package de.solidblocks.cloud.ansible.events
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+/**
+ * The body POSTed by the `blcks.cloud.http_notify` callback plugin: the
+ * caller-supplied metadata that was passed to the run, plus the actual event.
+ */
+@Serializable
+data class AnsibleEventEnvelope(
+    val meta: Map<String, String> = emptyMap(),
+    val event: AnsibleEvent,
+)
+
 /** An event POSTed by the `blcks.cloud.http_notify` callback plugin, keyed on its `event` field. */
 @Serializable
 sealed class AnsibleEvent {

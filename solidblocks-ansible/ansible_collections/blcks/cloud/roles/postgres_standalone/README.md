@@ -25,6 +25,26 @@ The role only supports Debian-family systems and fails fast on anything else. It
 uses the `community.postgresql` collection (a dependency of this collection) and
 installs `python3-psycopg2` on the target.
 
+## TLS
+
+Set `postgres_standalone_server_certificate` and
+`postgres_standalone_server_certificate_key` (PEM strings, e.g. from
+`solidblocks-pki`) to enable TLS:
+
+- The certificate, key and (optionally) client CA are written next to the
+  instance's config as `server.crt`, `server.key` and `client-ca.crt`, and
+  `ssl = on` is configured.
+- The remote-wide `pg_hba.conf` rules switch from `host` to `hostssl`, so
+  **non-TLS remote connections are rejected**. Local socket (`peer`) and
+  loopback rules are unchanged, keeping the role's own maintenance connections
+  working.
+- Additionally set `postgres_standalone_client_ca_certificate` to require
+  client certificates: remote TLS connections then get
+  `clientcert=verify-ca`, so clients must present a certificate signed by that
+  CA **in addition to** `scram-sha-256` password authentication. Because
+  PostgreSQL cannot enable TLS without a server certificate, the client CA
+  option requires the server certificate options.
+
 ## Backups (pgBackRest → S3)
 
 Set `postgres_standalone_pgbackrest_enabled: true` to back the instance up to an
@@ -66,6 +86,9 @@ stores (MinIO, localstack) override `…_s3_endpoint` and set `…_s3_uri_style:
 | `postgres_standalone_version` | `18` | PostgreSQL major version to install. |
 | `postgres_standalone_port` | `5432` | TCP port the instance listens on. |
 | `postgres_standalone_listen_address` | `*` | `listen_addresses` value; `*` binds all interfaces. |
+| `postgres_standalone_server_certificate` | `""` | PEM server certificate; when set (with the key), remote connections require TLS. |
+| `postgres_standalone_server_certificate_key` | `""` | PEM private key for the server certificate. |
+| `postgres_standalone_client_ca_certificate` | `""` | PEM client CA; when set, remote TLS connections require a client cert signed by it. |
 | `postgres_standalone_pgbackrest_enabled` | `false` | Set up pgBackRest backups to S3 (see above). |
 | `postgres_standalone_pgbackrest_s3_bucket` | _(required if enabled)_ | Target S3 bucket. |
 | `postgres_standalone_pgbackrest_s3_key` | _(required if enabled)_ | S3 access key id. |

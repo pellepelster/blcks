@@ -19,6 +19,7 @@ class AnsibleRoles(
     val vm: LibvirtVm,
     val roles: List<TypedRole>,
     val httpNotify: AnsibleHttpNotify? = null,
+    val eventMetadata: Map<String, String> = emptyMap(),
     dependsOn: Set<BaseResource> = emptySet(),
 ) : BaseInfrastructureResource<AnsibleRolesRuntime>("${vm.name}-ansible-roles", dependsOn + vm) {
     override val lookupType = AnsibleRolesLookup::class

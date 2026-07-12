@@ -126,14 +126,17 @@ class ServersServiceTest
 
             val group = serversService.createResourceGroup(server)
 
-            val httpNotify =
+            val ansibleRoles =
                 group.resources
                     .filterIsInstance<AnsibleRoles>()
                     .single()
-                    .httpNotify!!
+
+            val httpNotify = ansibleRoles.httpNotify!!
             httpNotify.url shouldBe "http://localhost:8080/api/v1/ansible/events"
             httpNotify.token!!.type shouldBe SecretType.ServerApiSecret
             httpNotify.token!!.scope shouldBe server.id
+
+            ansibleRoles.eventMetadata shouldBe mapOf("server-resource-id" to server.resourceId.id)
         }
 
         @Test

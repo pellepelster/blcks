@@ -11,6 +11,7 @@ import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.services.ServiceLink
 import de.solidblocks.cloud.model.services.ServicesRepository
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 
 /** Owns the `Service` entity; the only code that talks to [ServicesRepository]. */
 @Service
@@ -19,6 +20,7 @@ class ServicesService(
     private val resourceGroupService: ResourceGroupService,
     private val serviceManagerRegistry: ServiceManagerRegistry,
 ) {
+    @Transactional
     fun createFromWizard(
         tenant: TenantId,
         type: String,
@@ -75,6 +77,7 @@ class ServicesService(
         permissions: ResourcePermissions,
     ): ServiceEntity? = servicesRepository.update(id, name, permissions)
 
+    @Transactional
     fun update(
         id: ServiceId,
         name: String,

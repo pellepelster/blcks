@@ -1,5 +1,7 @@
 package de.solidblocks.cloud.ansible.roles
 
+import de.solidblocks.pki.CertificateWithKey
+
 data class PgbackrestS3Config(
     val bucket: String,
     val key: String,
@@ -22,7 +24,18 @@ data class PostgresStandaloneRole(
     val port: Int = 5432,
     val version: Int = 18,
     val pgbackrest: PgbackrestS3Config? = null,
+    // When set, TLS is enabled and remote connections must use it.
+    val serverCertificate: CertificateWithKey? = null,
+    // PEM CA certificate; when set, remote connections must present a client
+    // certificate signed by this CA. Requires serverCertificate.
+    val clientCaCertificate: String? = null,
 ) : TypedRole {
+    init {
+        require(clientCaCertificate == null || serverCertificate != null) {
+            "clientCaCertificate requires a serverCertificate, TLS cannot be enabled without one"
+        }
+    }
+
     override val name = "blcks.cloud.postgres_standalone"
     override val vars: Map<String, String> =
         buildMap {
@@ -31,6 +44,13 @@ data class PostgresStandaloneRole(
             put("postgres_standalone_base_data_dir", baseDataDir)
             put("postgres_standalone_port", "$port")
             put("postgres_standalone_superuser_password", password)
+            serverCertificate?.let {
+                put("postgres_standalone_server_certificate", it.certificatePem)
+                put("postgres_standalone_server_certificate_key", it.privateKeyPem)
+            }
+            clientCaCertificate?.let {
+                put("postgres_standalone_client_ca_certificate", it)
+            }
             pgbackrest?.let {
                 put("postgres_standalone_pgbackrest_enabled", "true")
                 put("postgres_standalone_pgbackrest_s3_bucket", it.bucket)

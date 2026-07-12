@@ -21,12 +21,16 @@ class AnsibleEventsControllerTest {
 
     @Test
     fun `parses the event and hands it to the service attributed to the calling server`() {
-        controller.receive(principal, """{"event": "ok", "host": "10.0.0.5", "task": "Update", "changed": true}""")
+        controller.receive(
+            principal,
+            """{"meta": {"server-id": "123"}, "event": {"event": "ok", "host": "10.0.0.5", "task": "Update", "changed": true}}""",
+        )
 
         verify(ansibleEventsService).handle(
             principal.server,
             principal.serverName,
             AnsibleEvent.Ok("10.0.0.5", "Update", changed = true),
+            mapOf("server-id" to "123"),
         )
     }
 
@@ -45,7 +49,7 @@ class AnsibleEventsControllerTest {
     fun `rejects an unknown event type with bad request`() {
         val exception =
             shouldThrow<ResponseStatusException> {
-                controller.receive(principal, """{"event": "does-not-exist"}""")
+                controller.receive(principal, """{"meta": {}, "event": {"event": "does-not-exist"}}""")
             }
 
         exception.statusCode shouldBe HttpStatus.BAD_REQUEST

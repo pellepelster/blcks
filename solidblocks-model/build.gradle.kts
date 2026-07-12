@@ -54,6 +54,12 @@ val migrateJooqDatabase by
 
 tasks.withType<JooqGenerate>().configureEach { dependsOn(migrateJooqDatabase) }
 
+tasks.register("generate") {
+    group = "build"
+    description = "Generates the jOOQ data model from the local `jooq` codegen database."
+    dependsOn("generateJooq")
+}
+
 dependencies {
     api(platform("org.springframework.boot:spring-boot-dependencies:3.5.6"))
 

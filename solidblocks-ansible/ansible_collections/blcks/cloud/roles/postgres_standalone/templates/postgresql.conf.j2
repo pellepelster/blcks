@@ -14,6 +14,15 @@ unix_socket_directories = '/var/run/postgresql'
 port = {{ postgres_standalone_port }}
 listen_addresses = '{{ postgres_standalone_listen_address }}'
 
+{% if postgres_standalone_server_certificate | length > 0 %}
+ssl = on
+ssl_cert_file = '/etc/postgresql/{{ postgres_standalone_version }}/{{ postgres_standalone_instance_id }}/server.crt'
+ssl_key_file = '/etc/postgresql/{{ postgres_standalone_version }}/{{ postgres_standalone_instance_id }}/server.key'
+{% if postgres_standalone_client_ca_certificate | length > 0 %}
+ssl_ca_file = '/etc/postgresql/{{ postgres_standalone_version }}/{{ postgres_standalone_instance_id }}/client-ca.crt'
+{% endif %}
+{% endif %}
+
 {% if postgres_standalone_pgbackrest_enabled | bool %}
 archive_mode = on
 archive_command = 'pgbackrest --stanza={{ postgres_standalone_instance_id }} archive-push %p'

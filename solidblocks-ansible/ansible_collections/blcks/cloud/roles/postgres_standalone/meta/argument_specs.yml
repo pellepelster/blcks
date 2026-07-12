@@ -45,6 +45,29 @@ argument_specs:
         required: true
         no_log: true
         description: Password set for the superuser role.
+      postgres_standalone_server_certificate:
+        type: str
+        default: ""
+        description: >-
+          PEM encoded server certificate. When set (together with
+          postgres_standalone_server_certificate_key), TLS is enabled and remote
+          TCP connections are only accepted over TLS with this certificate;
+          non-TLS remote connections are rejected via pg_hba.
+      postgres_standalone_server_certificate_key:
+        type: str
+        default: ""
+        no_log: true
+        description: >-
+          PEM encoded private key for the server certificate. Required when
+          postgres_standalone_server_certificate is set.
+      postgres_standalone_client_ca_certificate:
+        type: str
+        default: ""
+        description: >-
+          PEM encoded CA certificate for client certificate verification. When
+          set, remote TLS connections must present a client certificate signed
+          by this CA (clientcert=verify-ca) in addition to password
+          authentication. Requires postgres_standalone_server_certificate.
       postgres_standalone_pgbackrest_enabled:
         type: bool
         default: false

@@ -69,6 +69,7 @@ class AnsibleRolesProvisioner(
                 resource.roles,
                 httpNotifyUrl = resource.httpNotify?.url,
                 httpNotifyToken = httpNotifyToken,
+                eventMetadata = resource.eventMetadata,
             )
 
             Success(AnsibleRolesRuntime(resource.roles.map { it.name }))

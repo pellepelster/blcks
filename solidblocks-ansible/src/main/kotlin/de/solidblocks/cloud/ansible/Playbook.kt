@@ -44,8 +44,18 @@ class Role(
 
 // Render a string as a double-quoted YAML scalar so values containing YAML-
 // significant characters (e.g. the leading '*' in pgBackRest OnCalendar
-// expressions, or ':') don't break the document.
-private fun yamlScalar(value: String): String = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+// expressions, or ':') don't break the document. Newlines must be escaped:
+// raw line breaks inside a double-quoted scalar are folded to spaces, which
+// would corrupt multi-line values like PEM certificates.
+private fun yamlScalar(value: String): String =
+    "\"" +
+        value
+            .replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+            .replace("\n", "\\n")
+            .replace("\r", "\\r")
+            .replace("\t", "\\t") +
+        "\""
 
 @AnsibleDsl
 class PlayBuilder(
