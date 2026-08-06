@@ -8,6 +8,8 @@ import {
   ServiceFrontendConfigurationCreateWizard,
   ServiceFrontendConfigurationEditor,
   ServiceLinkRequest,
+  TypedKeyValueConfigurationOption,
+  TypedKeyValueConfigurationOptionAllOfKeys,
 } from '../api';
 import { clientValidator } from './client-validators';
 
@@ -50,9 +52,11 @@ export const OPTION_TYPE = {
   text: 'text',
   secret: 'secret',
   number: 'number',
+  boolean: 'boolean',
   choice: 'choice',
   list: 'list',
   keyValue: 'keyvalue',
+  typedKeyValue: 'typedkeyvalue',
 } as const;
 
 /** The set of `type`s the dynamic form renders with a built-in control. */
@@ -69,19 +73,21 @@ export function isBuiltInType(type: string): boolean {
 /** `display` values of a choice option: how it renders and whether it multi-selects. */
 export const CHOICE_DISPLAY = {
   dropdown: 'dropdown',
+  card: 'card',
   multi: 'multi',
   tag: 'tag',
 } as const;
 
 /**
  * Whether an option binds to an array-valued control: the multi-select choice
- * displays (`multi`, `tag`). These bind to an array-valued control; everything
- * else binds to a single string.
+ * displays (`multi`, `tag`). The single-select displays (`dropdown`, `card`)
+ * and everything else bind to a single string.
  */
 export function isMultiValueChoice(option: ConfigurationOption): boolean {
+  const display = (option as ChoiceConfigurationOption).display;
   return (
     option.type === OPTION_TYPE.choice &&
-    (option as ChoiceConfigurationOption).display !== CHOICE_DISPLAY.dropdown
+    (display === CHOICE_DISPLAY.multi || display === CHOICE_DISPLAY.tag)
   );
 }
 
@@ -90,9 +96,14 @@ export function isMultiValueChoice(option: ConfigurationOption): boolean {
  * options default to `null` so object- or array-valued custom controls start
  * clean rather than with an empty string.
  */
-export function defaultOptionValue(option: ConfigurationOption): string | string[] | null {
+export function defaultOptionValue(
+  option: ConfigurationOption,
+): string | string[] | boolean | null {
   if (isMultiValueChoice(option)) {
     return [];
+  }
+  if (option.type === OPTION_TYPE.boolean) {
+    return false;
   }
   if (!isBuiltInType(option.type)) {
     return null;
@@ -196,17 +207,27 @@ export function buildSectionGroup(
 
     for (const option of container.options) {
       const validators = optionValidators(option);
-      if (option.type === OPTION_TYPE.list || option.type === OPTION_TYPE.keyValue) {
+      if (
+        option.type === OPTION_TYPE.list ||
+        option.type === OPTION_TYPE.keyValue ||
+        option.type === OPTION_TYPE.typedKeyValue
+      ) {
         containerGroup.addControl(optionId(option.attribute), fb.array([], validators));
       } else if (isMultiValueChoice(option)) {
         containerGroup.addControl(
           optionId(option.attribute),
           fb.control<string[]>([], { validators }),
         );
+      } else if (option.type === OPTION_TYPE.boolean) {
+        containerGroup.addControl(optionId(option.attribute), fb.control(false, { validators }));
       } else if (!isBuiltInType(option.type)) {
         containerGroup.addControl(optionId(option.attribute), fb.control(null, { validators }));
       } else {
         containerGroup.addControl(optionId(option.attribute), fb.control('', { validators }));
+      }
+      // readonly options render disabled; their value still round-trips via sectionToJson
+      if (option.readonly) {
+        containerGroup.get(optionId(option.attribute))?.disable();
       }
     }
 
@@ -254,6 +275,17 @@ export function sectionToJson(
           const key = (item.get('key')?.value ?? '').trim();
           if (key) {
             map[key] = item.get('value')?.value ?? '';
+          }
+        }
+        containerResult[option.attribute] = map;
+      } else if (option.type === OPTION_TYPE.typedKeyValue) {
+        const array = containerGroup.get(optionId(option.attribute)) as FormArray;
+        const map: Record<string, unknown> = {};
+        for (const item of array.controls) {
+          const key = (item.get('key')?.value ?? '').trim();
+          if (key) {
+            // values keep their native json type (boolean stays boolean)
+            map[key] = item.get('value')?.value;
           }
         }
         containerResult[option.attribute] = map;
@@ -319,6 +351,21 @@ export function populateSectionGroup(
           group.get('value')?.setValue(value == null ? '' : String(value));
           array.push(group);
         }
+      } else if (option.type === OPTION_TYPE.typedKeyValue) {
+        const array = containerGroup.get(optionId(option.attribute)) as FormArray;
+        array.clear();
+        const entries =
+          optionValue && typeof optionValue === 'object'
+            ? Object.entries(optionValue as Record<string, unknown>)
+            : [];
+        for (const [key, value] of entries) {
+          const group = buildTypedKeyValueRowGroup(fb);
+          const keyOption = typedKeyOption(option as TypedKeyValueConfigurationOption, key);
+          group.get('key')?.setValue(key);
+          // no string coercion: the stored value already carries the key's type
+          group.get('value')?.setValue(value ?? (keyOption ? defaultOptionValue(keyOption) : ''));
+          array.push(group);
+        }
       } else {
         containerGroup
           .get(optionId(option.attribute))
@@ -342,6 +389,23 @@ export function buildKeyValuePairGroup(fb: FormBuilder): FormGroup {
   return fb.group({ key: fb.control(''), value: fb.control('') });
 }
 
+/**
+ * Creates one row group for a typed key/value option. The `value` control holds
+ * whatever type the picked key's option produces; the editor resets it to the
+ * key's default when the key is picked.
+ */
+export function buildTypedKeyValueRowGroup(fb: FormBuilder): FormGroup {
+  return fb.group({ key: fb.control(''), value: fb.control<unknown>('') });
+}
+
+/** The predefined key option of a typed key/value option matching a row's picked key. */
+export function typedKeyOption(
+  option: TypedKeyValueConfigurationOption,
+  key: string,
+): TypedKeyValueConfigurationOptionAllOfKeys | undefined {
+  return option.keys.find((keyOption) => keyOption.attribute === key);
+}
+
 /** Creates one item group for a list option, with a control per sub-option. */
 export function buildListItemGroup(fb: FormBuilder, option: ListConfigurationOption): FormGroup {
   const group = fb.group({});
@@ -349,6 +413,8 @@ export function buildListItemGroup(fb: FormBuilder, option: ListConfigurationOpt
     const validators = optionValidators(sub);
     if (isMultiValueChoice(sub)) {
       group.addControl(optionId(sub.attribute), fb.control<string[]>([], { validators }));
+    } else if (sub.type === OPTION_TYPE.boolean) {
+      group.addControl(optionId(sub.attribute), fb.control(false, { validators }));
     } else {
       group.addControl(optionId(sub.attribute), fb.control('', { validators }));
     }

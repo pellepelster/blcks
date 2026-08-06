@@ -168,7 +168,7 @@ class ServicesController(
     ): ServiceResponse {
         val permissions = permissions(principal)
         val service =
-            servicesService.update(ServiceId(id), request.name, request.configuration, request.links?.toServiceLinks(), permissions)
+            servicesService.update(ServiceId(id), request.configuration, request.links?.toServiceLinks(), permissions)
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         return service.toResponse(servicesService.getConfiguration(ServiceId(id), permissions) ?: emptyMap())
     }

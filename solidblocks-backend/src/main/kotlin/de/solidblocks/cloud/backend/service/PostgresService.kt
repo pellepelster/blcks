@@ -11,6 +11,7 @@ import de.solidblocks.cloud.backend.service.model.LinkVariable
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfiguration
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationCreateWizard
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationEditor
+import de.solidblocks.cloud.backend.service.model.TextConfigurationOption
 import de.solidblocks.cloud.backend.service.model.validate
 import org.springframework.stereotype.Component
 
@@ -37,20 +38,14 @@ class PostgresService : ServiceManager {
                         children = listOf(general),
                     ),
                     ConfigurationWizardStep(
-                        id = "extensions",
-                        description =
-                            "Optionally preload extension libraries when the server starts. " +
-                                "You can change these later from the service editor.",
+                        id = "connectivity",
+                        description = "Choose how this instance is reachable on the network.",
                         children =
                             listOf(
                                 ConfigurationOptionContainer(
-                                    id = "extensions",
+                                    id = "connectivity",
                                     type = ConfigurationOptionContainerType.vertical,
-                                    title = "Shared libraries",
-                                    description =
-                                        "Loaded via shared_preload_libraries; changing the " +
-                                            "selection restarts the database.",
-                                    options = listOf(preloadLibraries),
+                                    options = listOf(networkAccess),
                                 ),
                             ),
                     ),
@@ -60,9 +55,26 @@ class PostgresService : ServiceManager {
                 "PostgreSQL",
                 listOf(
                     ConfigurationOptionTabContainer(
-                        id = "version",
-                        description = "The PostgreSQL major version this instance runs.",
-                        children = listOf(general),
+                        id = "general",
+                        title = "General",
+                        children =
+                            listOf(
+                                ConfigurationOptionContainer(
+                                    id = "general",
+                                    type = ConfigurationOptionContainerType.vertical,
+                                    options =
+                                        listOf(
+                                            TextConfigurationOption("name", title = "Name", readonly = true),
+                                            ChoiceConfigurationOption.dropdown(
+                                                "version",
+                                                version.choices,
+                                                title = "Major version",
+                                                description = "The engine version; it cannot be changed after the instance is created.",
+                                                readonly = true,
+                                            ),
+                                        ),
+                                ),
+                            ),
                     ),
                 ),
             ),
@@ -71,7 +83,10 @@ class PostgresService : ServiceManager {
     override fun validateOnCreate(
         name: String,
         configuration: Map<String, Any>,
-    ): List<ErrorMessage> = frontendConfiguration().create.validate(configuration, version)
+    ): List<ErrorMessage> {
+        val wizard = frontendConfiguration().create
+        return wizard.validate(configuration, version) + wizard.validate(configuration, networkAccess)
+    }
 
     override fun linkVariables(consumerType: String): List<LinkVariable> =
         listOf(
@@ -96,16 +111,16 @@ class PostgresService : ServiceManager {
                 description = "The engine version; it cannot be changed after the instance is created.",
             )
 
-        val preloadLibraries =
-            ChoiceConfigurationOption.tag(
-                "preloadLibraries",
+        val networkAccess =
+            ChoiceConfigurationOption.card(
+                "networkAccess",
                 listOf(
-                    DropdownChoice("pg_stat_statements", "pg_stat_statements"),
-                    DropdownChoice("pgaudit", "pgaudit"),
-                    DropdownChoice("auto_explain", "auto_explain"),
+                    DropdownChoice("Mutual TLS", "mtls"),
+                    DropdownChoice("WireGuard", "wireguard"),
                 ),
-                title = "Preloaded libraries",
-                description = "Added to shared_preload_libraries at startup.",
+                required = true,
+                title = "Network access",
+                description = "How clients connect to the database over the network.",
             )
     }
 }

@@ -90,7 +90,7 @@ class ServicesServiceTest
         @Test
         fun `createFromWizard creates a service of the given type in the default resource group`() {
             val tenant = provisionTenant()
-            val configuration = mapOf<String, Any>("version" to "16")
+            val configuration = mapOf<String, Any>("version" to "16", "networkAccess" to "mtls")
 
             val service =
                 servicesService.createFromWizard(tenant.id, "postgresql", "pg", configuration, emptyList(), permissions(tenant))
@@ -134,7 +134,7 @@ class ServicesServiceTest
                 servicesService.createFromWizard(tenant.id, "validating", "svc", emptyMap(), emptyList(), permissions(tenant))
 
             shouldThrow<ValidationErrorsException> {
-                servicesService.update(service.id, "svc", mapOf("reject" to true), null, permissions(tenant))
+                servicesService.update(service.id, mapOf("reject" to true), null, permissions(tenant))
             }
         }
 
@@ -144,7 +144,7 @@ class ServicesServiceTest
             val a = dockerService(tenant, "svc-a")
             val b = dockerService(tenant, "svc-b")
 
-            val updated = servicesService.update(a.id, "svc-a", emptyMap(), listOf(ServiceLink(b.id)), permissions(tenant))!!
+            val updated = servicesService.update(a.id, emptyMap(), listOf(ServiceLink(b.id)), permissions(tenant))!!
 
             servicesService.get(updated.id, permissions(tenant))!!.links.map { it.id } shouldBe listOf(b.id)
         }
@@ -154,11 +154,11 @@ class ServicesServiceTest
             val tenant = provisionTenant()
             val a = dockerService(tenant, "svc-a")
             val b = dockerService(tenant, "svc-b")
-            val linked = servicesService.update(a.id, "svc-a", emptyMap(), listOf(ServiceLink(b.id)), permissions(tenant))!!
+            val linked = servicesService.update(a.id, emptyMap(), listOf(ServiceLink(b.id)), permissions(tenant))!!
 
-            val renamed = servicesService.update(linked.id, "renamed", emptyMap(), null, permissions(tenant))!!
+            val updated = servicesService.update(linked.id, emptyMap(), null, permissions(tenant))!!
 
-            servicesService.get(renamed.id, permissions(tenant))!!.links.map { it.id } shouldBe listOf(b.id)
+            servicesService.get(updated.id, permissions(tenant))!!.links.map { it.id } shouldBe listOf(b.id)
         }
 
         @Test
@@ -167,7 +167,7 @@ class ServicesServiceTest
             val a = dockerService(tenant, "svc-a")
 
             shouldThrow<ValidationErrorsException> {
-                servicesService.update(a.id, "svc-a", emptyMap(), listOf(ServiceLink(a.id)), permissions(tenant))
+                servicesService.update(a.id, emptyMap(), listOf(ServiceLink(a.id)), permissions(tenant))
             }
         }
 
@@ -177,7 +177,7 @@ class ServicesServiceTest
             val a = dockerService(tenant, "svc-a")
 
             shouldThrow<ValidationErrorsException> {
-                servicesService.update(a.id, "svc-a", emptyMap(), listOf(ServiceLink(ServiceId(UUID.randomUUID()))), permissions(tenant))
+                servicesService.update(a.id, emptyMap(), listOf(ServiceLink(ServiceId(UUID.randomUUID()))), permissions(tenant))
             }
         }
 
@@ -186,10 +186,10 @@ class ServicesServiceTest
             val tenant = provisionTenant()
             val a = dockerService(tenant, "svc-a")
             val b = dockerService(tenant, "svc-b")
-            val a2 = servicesService.update(a.id, "svc-a", emptyMap(), listOf(ServiceLink(b.id)), permissions(tenant))!!
+            val a2 = servicesService.update(a.id, emptyMap(), listOf(ServiceLink(b.id)), permissions(tenant))!!
 
             shouldThrow<ValidationErrorsException> {
-                servicesService.update(b.id, "svc-b", emptyMap(), listOf(ServiceLink(a2.id)), permissions(tenant))
+                servicesService.update(b.id, emptyMap(), listOf(ServiceLink(a2.id)), permissions(tenant))
             }
         }
 
@@ -200,11 +200,11 @@ class ServicesServiceTest
             val b = dockerService(tenant, "svc-b")
             val c = dockerService(tenant, "svc-c")
             // build the chain a2 -> b2 -> c on current versions, then closing c -> a2 would cycle
-            val b2 = servicesService.update(b.id, "svc-b", emptyMap(), listOf(ServiceLink(c.id)), permissions(tenant))!!
-            val a2 = servicesService.update(a.id, "svc-a", emptyMap(), listOf(ServiceLink(b2.id)), permissions(tenant))!!
+            val b2 = servicesService.update(b.id, emptyMap(), listOf(ServiceLink(c.id)), permissions(tenant))!!
+            val a2 = servicesService.update(a.id, emptyMap(), listOf(ServiceLink(b2.id)), permissions(tenant))!!
 
             shouldThrow<ValidationErrorsException> {
-                servicesService.update(c.id, "svc-c", emptyMap(), listOf(ServiceLink(a2.id)), permissions(tenant))
+                servicesService.update(c.id, emptyMap(), listOf(ServiceLink(a2.id)), permissions(tenant))
             }
         }
 
@@ -222,7 +222,14 @@ class ServicesServiceTest
         private fun postgresService(
             tenant: TenantEntity,
             name: String,
-        ) = servicesService.createFromWizard(tenant.id, "postgresql", name, mapOf("version" to "16"), emptyList(), permissions(tenant))
+        ) = servicesService.createFromWizard(
+            tenant.id,
+            "postgresql",
+            name,
+            mapOf("version" to "16", "networkAccess" to "mtls"),
+            emptyList(),
+            permissions(tenant),
+        )
 
         @Test
         fun `update persists the selected link variables and their aliases`() {
@@ -233,7 +240,6 @@ class ServicesServiceTest
             val updated =
                 servicesService.update(
                     consumer.id,
-                    "app",
                     emptyMap(),
                     listOf(ServiceLink(producer.id, listOf(ServiceLinkVariable("host", "DB_HOST"), ServiceLinkVariable("port")))),
                     permissions(tenant),
@@ -257,7 +263,6 @@ class ServicesServiceTest
                 shouldThrow<ValidationErrorsException> {
                     servicesService.update(
                         consumer.id,
-                        "app",
                         emptyMap(),
                         listOf(ServiceLink(producer.id, listOf(ServiceLinkVariable("nonexistent")))),
                         permissions(tenant),
@@ -276,7 +281,6 @@ class ServicesServiceTest
                 shouldThrow<ValidationErrorsException> {
                     servicesService.update(
                         consumer.id,
-                        "app",
                         emptyMap(),
                         listOf(ServiceLink(producer.id, listOf(ServiceLinkVariable("host", "1-bad")))),
                         permissions(tenant),
@@ -296,7 +300,6 @@ class ServicesServiceTest
                 shouldThrow<ValidationErrorsException> {
                     servicesService.update(
                         consumer.id,
-                        "app",
                         emptyMap(),
                         listOf(
                             ServiceLink(db1.id, listOf(ServiceLinkVariable("host", "DB_HOST"))),
@@ -324,7 +327,7 @@ class ServicesServiceTest
             val tenant = provisionTenant()
             val a = dockerService(tenant, "svc-a")
             val b = dockerService(tenant, "svc-b")
-            servicesService.update(b.id, "svc-b", emptyMap(), listOf(ServiceLink(a.id)), permissions(tenant))
+            servicesService.update(b.id, emptyMap(), listOf(ServiceLink(a.id)), permissions(tenant))
 
             val exception =
                 shouldThrow<ValidationErrorsException> { servicesService.delete(a.id, permissions(tenant)) }
@@ -381,7 +384,7 @@ class ServicesServiceTest
         @Test
         fun `getConfiguration returns the configuration stored by the wizard`() {
             val tenant = provisionTenant()
-            val configuration = mapOf<String, Any>("version" to "16")
+            val configuration = mapOf<String, Any>("version" to "16", "networkAccess" to "mtls")
             val service =
                 servicesService.createFromWizard(tenant.id, "postgresql", "pg", configuration, emptyList(), permissions(tenant))
 
@@ -395,28 +398,28 @@ class ServicesServiceTest
             val service = dockerService(tenant, "my-service")
             val configuration = mapOf<String, Any>("port" to "5432")
 
-            val updated = servicesService.update(service.id, "edited", configuration, null, permissions(tenant))!!
+            val updated = servicesService.update(service.id, configuration, null, permissions(tenant))!!
 
             servicesService.getConfiguration(updated.id, permissions(tenant)) shouldBe configuration
         }
 
         @Test
-        fun `update renames a service in place`() {
+        fun `update keeps the service name`() {
             val tenant = provisionTenant()
             val created = dockerService(tenant, "my-service")
 
-            val updated = servicesService.update(created.id, "renamed-service", permissions(tenant))
+            val updated = servicesService.update(created.id, emptyMap(), null, permissions(tenant))
 
             updated?.id shouldBe created.id
-            updated?.name shouldBe ServiceName("renamed-service")
-            servicesService.get(created.id, permissions(tenant))?.name shouldBe ServiceName("renamed-service")
+            updated?.name shouldBe ServiceName("my-service")
+            servicesService.get(created.id, permissions(tenant))?.name shouldBe ServiceName("my-service")
         }
 
         @Test
         fun `update returns null for an unknown service`() {
             val tenant = provisionTenant()
 
-            servicesService.update(ServiceId(UUID.randomUUID()), "renamed-service", permissions(tenant)).shouldBeNull()
+            servicesService.update(ServiceId(UUID.randomUUID()), emptyMap(), null, permissions(tenant)).shouldBeNull()
         }
 
         @Test
@@ -425,7 +428,7 @@ class ServicesServiceTest
             val tenantB = provisionTenant()
             val service = dockerService(tenantA, "service-a")
 
-            servicesService.update(service.id, "hijacked", permissions(tenantB)).shouldBeNull()
+            servicesService.update(service.id, mapOf("image" to "hijacked"), null, permissions(tenantB)).shouldBeNull()
             servicesService.get(service.id, permissions(tenantA))?.name shouldBe ServiceName("service-a")
         }
 
@@ -488,7 +491,6 @@ class ValidatingServiceManager : ServiceManager {
 
     override fun validateOnUpdate(
         existing: ServiceEntity,
-        name: String,
         configuration: Map<String, Any>,
     ) = rejectionErrors(configuration)
 

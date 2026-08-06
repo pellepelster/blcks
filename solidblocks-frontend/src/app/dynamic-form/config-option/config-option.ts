@@ -7,7 +7,10 @@ import {
   ErrorMessageResponse,
   KeyValueConfigurationOption,
   ListConfigurationOption,
+  TypedKeyValueConfigurationOption,
 } from '../../api';
+import { CardSelect } from '../card-select/card-select';
+import { Checkbox } from '../checkbox/checkbox';
 import { Input } from '../input/input';
 import { MultiSelect } from '../multi-select/multi-select';
 import { Select } from '../select/select';
@@ -15,6 +18,7 @@ import { TagSelect } from '../tag-select/tag-select';
 import { CustomControlHost } from '../custom-control/custom-control-host';
 import { KeyValueEditor } from '../key-value-editor/key-value-editor';
 import { ListOption } from '../list-option/list-option';
+import { TypedKeyValueEditor } from '../typed-key-value-editor/typed-key-value-editor';
 import { CHOICE_DISPLAY, isBuiltInType, OPTION_TYPE, optionId, optionTitle } from '../wizard-form';
 
 /**
@@ -28,10 +32,13 @@ import { CHOICE_DISPLAY, isBuiltInType, OPTION_TYPE, optionId, optionTitle } fro
     ReactiveFormsModule,
     Input,
     Select,
+    CardSelect,
     MultiSelect,
     TagSelect,
+    Checkbox,
     ListOption,
     KeyValueEditor,
+    TypedKeyValueEditor,
     CustomControlHost,
   ],
   templateUrl: './config-option.html',
@@ -55,6 +62,9 @@ export class ConfigOption {
   protected readonly array = computed(() => this.group().get(this.field()) as FormArray);
   protected readonly listOption = computed(() => this.option() as ListConfigurationOption);
   protected readonly keyValueOption = computed(() => this.option() as KeyValueConfigurationOption);
+  protected readonly typedKeyValueOption = computed(
+    () => this.option() as TypedKeyValueConfigurationOption,
+  );
   protected readonly choiceOption = computed(() => this.option() as ChoiceConfigurationOption);
 
   /** HTML input type for the reused {@link Input} control. */

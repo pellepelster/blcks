@@ -7,7 +7,7 @@ import liquibase.resource.DirectoryResourceAccessor
 import nu.studer.gradle.jooq.JooqEdition
 import nu.studer.gradle.jooq.JooqGenerate
 import org.jooq.meta.jaxb.Logging
-import java.sql.DriverManager
+import java.util.Properties
 
 buildscript {
     dependencies {
@@ -22,6 +22,7 @@ plugins {
     `java-test-fixtures`
     id("de.solidblocks.kotlin-conventions")
     kotlin("plugin.spring") version "2.1.21"
+    kotlin("plugin.serialization") version "2.3.0"
     id("nu.studer.jooq") version "10.2.1"
 }
 
@@ -39,7 +40,14 @@ val migrateJooqDatabase by
     tasks.registering {
         description = "Applies the Liquibase changelog to the `jooq` codegen database (assumed to already exist)."
         doLast {
-            DriverManager.getConnection(jooqDbUrl, jooqDbUser, jooqDbPassword).use { connection ->
+            // Instantiate the driver directly: DriverManager's caller-classloader check
+            // can't see the buildscript classpath once additional plugins are applied.
+            val properties =
+                Properties().apply {
+                    setProperty("user", jooqDbUser)
+                    setProperty("password", jooqDbPassword)
+                }
+            org.postgresql.Driver().connect(jooqDbUrl, properties).use { connection ->
                 val database =
                     DatabaseFactory
                         .getInstance()
@@ -68,6 +76,7 @@ dependencies {
 
     api("org.jooq:jooq:3.20.3")
     api("org.springframework.boot:spring-boot-starter-jooq")
+    api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
 
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
     implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310")

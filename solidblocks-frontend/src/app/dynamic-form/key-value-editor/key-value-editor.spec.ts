@@ -9,6 +9,7 @@ const option: KeyValueConfigurationOption = {
   type: 'keyvalue',
   required: false,
   keyLabel: 'Name',
+  readonly: false,
   valueLabel: 'Value',
 };
 

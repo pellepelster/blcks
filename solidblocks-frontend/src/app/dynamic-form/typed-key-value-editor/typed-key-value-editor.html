@@ -1,0 +1,84 @@
+<label class="form-label mb-1">{{ optionTitle(option()) }}</label>
+@if (option().description; as description) {
+  <p class="text-muted small mb-2">{{ description }}</p>
+}
+
+@if (rows().length === 0) {
+  <p class="text-muted small mb-2">No entries yet.</p>
+} @else {
+  <div class="d-flex flex-column gap-2 mb-2">
+    @for (row of rows(); track row; let i = $index) {
+      <div class="d-flex align-items-end gap-2" [formGroup]="row">
+        <div class="flex-fill">
+          @if (i === 0) {
+            <label class="form-label">{{ option().keyLabel }}</label>
+          }
+          <select
+            class="form-select"
+            [attr.aria-label]="option().keyLabel"
+            (change)="onKeyPick(row, $event)"
+          >
+            <option value="" disabled hidden [selected]="!row.get('key')?.value">Select…</option>
+            @for (key of availableKeys(row); track key.attribute) {
+              <option [value]="key.attribute" [selected]="key.attribute === row.get('key')?.value">
+                {{ keyLabel(key) }}
+              </option>
+            }
+          </select>
+        </div>
+        <div class="flex-fill">
+          @if (keyOption(row); as key) {
+            @switch (key.type) {
+              @case (optionType.boolean) {
+                <app-checkbox
+                  [label]="i === 0 ? option().valueLabel : ''"
+                  [description]="key.description ?? ''"
+                  [field]="key.attribute"
+                  formControlName="value"
+                  [errors]="errors()"
+                />
+              }
+              @case (optionType.choice) {
+                <app-select
+                  [label]="i === 0 ? option().valueLabel : ''"
+                  [description]="key.description ?? ''"
+                  [field]="key.attribute"
+                  [choices]="choices(key)"
+                  formControlName="value"
+                  [errors]="errors()"
+                />
+              }
+              @default {
+                <app-input
+                  [label]="i === 0 ? option().valueLabel : ''"
+                  [description]="key.description ?? ''"
+                  [field]="key.attribute"
+                  [type]="inputType(key)"
+                  formControlName="value"
+                  [errors]="errors()"
+                />
+              }
+            }
+          }
+        </div>
+        <button
+          type="button"
+          class="btn btn-sm btn-outline-danger mb-1"
+          (click)="remove(i)"
+          aria-label="Remove entry"
+        >
+          Delete
+        </button>
+      </div>
+    }
+  </div>
+}
+
+<button
+  type="button"
+  class="btn btn-sm btn-outline-primary"
+  (click)="add()"
+  [disabled]="allKeysUsed()"
+>
+  Add
+</button>

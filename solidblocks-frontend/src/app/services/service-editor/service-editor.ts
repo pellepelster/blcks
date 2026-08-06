@@ -20,8 +20,6 @@ import {
   editorSections,
   formToJson,
   populateForm,
-  takeServiceLinks,
-  takeServiceName,
 } from '../../dynamic-form';
 
 /**
@@ -56,6 +54,8 @@ export class ServiceEditor implements DynamicFormModel {
   protected readonly errors = signal<ErrorMessageResponse[]>([]);
 
   protected readonly selected = signal<ServiceFrontendConfiguration | null>(null);
+  /** The service's (immutable) name, shown in the header since it is not editable. */
+  protected readonly serviceName = signal('');
   protected readonly tabIndex = signal(0);
 
   private readonly form = signal<FormGroup | null>(null);
@@ -81,6 +81,7 @@ export class ServiceEditor implements DynamicFormModel {
         }
 
         this.selected.set(config);
+        this.serviceName.set(service.name);
         const sections = editorSections(config.editor);
         const form = buildForm(this.fb, sections);
         populateForm(this.fb, sections, form, service);
@@ -105,7 +106,7 @@ export class ServiceEditor implements DynamicFormModel {
     this.tabIndex.set(index);
   }
 
-  /** The whole form has validation errors (e.g. the required name is empty) — guards the save. */
+  /** The whole form has validation errors — guards the save. */
   protected formInvalid(): boolean {
     const form = this.form();
     return !!form && form.invalid;
@@ -121,11 +122,10 @@ export class ServiceEditor implements DynamicFormModel {
     this.submitting.set(true);
     this.errors.set([]);
 
+    // links are omitted (not sent as []) so the backend leaves the service's links untouched
     const configuration = formToJson(editorSections(editor), form);
-    const name = takeServiceName(configuration);
-    const links = takeServiceLinks(configuration);
 
-    this.serviceService.update(this.id, { name, links, ...configuration }).subscribe({
+    this.serviceService.update(this.id, { ...configuration }).subscribe({
       next: () => this.router.navigate(['/services']),
       error: (error: HttpErrorResponse) => {
         this.errors.set(toErrorMessages(error, 'Could not update service.'));

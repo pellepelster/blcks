@@ -95,4 +95,25 @@ class ConfigurationOptionValueTest {
         nestedText.validate(mapOf("db" to mapOf("name" to "DB")), dbName).first().code shouldBe "PATTERN"
         nestedText.validate(mapOf("db" to mapOf("name" to "db")), dbName).shouldBeEmpty()
     }
+
+    // a typed key/value option and a boolean option nested under the "settings" container attribute
+    private val flags =
+        TypedKeyValueConfigurationOption("flags", keys = listOf(BooleanConfigurationOption("debug")))
+    private val tls = BooleanConfigurationOption("tls")
+    private val nestedTyped =
+        wizardWith(
+            ConfigurationOptionContainer(
+                id = "settings",
+                type = ConfigurationOptionContainerType.vertical,
+                attribute = "settings",
+                options = listOf(flags, tls),
+            ),
+        )
+
+    @Test
+    fun `valueOf resolves a typed key value map and a boolean`() {
+        val configuration = mapOf("settings" to mapOf("flags" to mapOf("debug" to true), "tls" to false))
+        nestedTyped.valueOf(configuration, flags) shouldBe mapOf("debug" to true)
+        nestedTyped.valueOf(configuration, tls) shouldBe false
+    }
 }

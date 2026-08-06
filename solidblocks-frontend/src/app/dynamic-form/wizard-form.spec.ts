@@ -8,6 +8,7 @@ import {
   buildForm,
   buildKeyValuePairGroup,
   buildListItemGroup,
+  buildTypedKeyValueRowGroup,
   displayTitle,
   optionTitle,
   editorSections,
@@ -30,15 +31,17 @@ const wizard: ServiceFrontendConfigurationCreateWizard = {
           attribute: 'basic',
           type: 'vertical',
           options: [
-            { attribute: 'name', type: 'text', required: false },
-            { attribute: 'password', type: 'secret', required: false },
+            { attribute: 'name', type: 'text', required: false, readonly: false },
+            { attribute: 'password', type: 'secret', required: false, readonly: false },
           ],
           children: [
             {
               id: 'tuning',
               attribute: 'tuning',
               type: 'horizontal',
-              options: [{ attribute: 'connections', type: 'number', required: false }],
+              options: [
+                { attribute: 'connections', type: 'number', required: false, readonly: false },
+              ],
               children: [],
             },
           ],
@@ -144,7 +147,7 @@ describe('wizard-form', () => {
             {
               id: 'layout',
               type: 'vertical',
-              options: [{ attribute: 'name', type: 'text', required: false }],
+              options: [{ attribute: 'name', type: 'text', required: false, readonly: false }],
               children: [],
             },
           ],
@@ -176,8 +179,8 @@ describe('service-links options', () => {
             id: 'basics',
             type: 'vertical',
             options: [
-              { attribute: 'name', type: 'text', required: true },
-              { attribute: 'links', type: 'service-links', required: false },
+              { attribute: 'name', type: 'text', required: true, readonly: false },
+              { attribute: 'links', type: 'service-links', required: false, readonly: false },
             ],
             children: [],
           },
@@ -242,8 +245,8 @@ const editor: ServiceFrontendConfigurationEditor = {
           attribute: 'basic',
           type: 'vertical',
           options: [
-            { attribute: 'name', type: 'text', required: false },
-            { attribute: 'connections', type: 'number', required: false },
+            { attribute: 'name', type: 'text', required: false, readonly: false },
+            { attribute: 'connections', type: 'number', required: false, readonly: false },
           ],
           children: [],
         },
@@ -335,6 +338,15 @@ const choiceWizard: ServiceFrontendConfigurationCreateWizard = {
                 { label: 'staging', name: 'staging' },
               ],
             },
+            {
+              attribute: 'networkAccess',
+              type: 'choice',
+              display: 'card',
+              choices: [
+                { label: 'Mutual TLS', name: 'mtls' },
+                { label: 'WireGuard', name: 'wireguard' },
+              ],
+            },
           ] as never,
           children: [],
         },
@@ -350,10 +362,11 @@ describe('choice options', () => {
     fb = new FormBuilder();
   });
 
-  it('builds a string control for dropdown and array controls for multi and tag', () => {
+  it('builds string controls for dropdown and card and array controls for multi and tag', () => {
     const form = buildForm(fb, wizardSections(choiceWizard));
 
     expect(form.get(['step1', 'general', 'version'])!.value).toBe('');
+    expect(form.get(['step1', 'general', 'networkaccess'])!.value).toBe('');
     expect(form.get(['step1', 'general', 'libraries'])!.value).toEqual([]);
     expect(form.get(['step1', 'general', 'labels'])!.value).toEqual([]);
   });
@@ -365,6 +378,7 @@ describe('choice options', () => {
           version: '16',
           libraries: ['pg_stat_statements', 'auto_explain'],
           labels: ['production'],
+          networkAccess: 'mtls',
         },
       },
     };
@@ -376,7 +390,57 @@ describe('choice options', () => {
       'pg_stat_statements',
       'auto_explain',
     ]);
+    expect(form.get(['step1', 'general', 'networkaccess'])!.value).toBe('mtls');
     expect(formToJson(wizardSections(choiceWizard), form)).toEqual(configuration);
+  });
+});
+
+const readonlyEditor: ServiceFrontendConfigurationEditor = {
+  title: 'PostgreSQL',
+  tabs: [
+    {
+      id: 'general',
+      children: [
+        {
+          id: 'general',
+          type: 'vertical',
+          options: [
+            { attribute: 'name', type: 'text', required: false, readonly: true },
+            {
+              attribute: 'version',
+              type: 'choice',
+              display: 'dropdown',
+              readonly: true,
+              choices: [{ label: 'PostgreSQL 16', name: '16' }],
+            },
+          ] as never,
+          children: [],
+        },
+      ],
+    },
+  ],
+};
+
+describe('readonly options', () => {
+  let fb: FormBuilder;
+
+  beforeEach(() => {
+    fb = new FormBuilder();
+  });
+
+  it('builds disabled controls whose values still round-trip', () => {
+    const sections = editorSections(readonlyEditor);
+    const form = buildForm(fb, sections);
+
+    const name = form.get(['general', 'general', 'name'])!;
+    const version = form.get(['general', 'general', 'version'])!;
+    expect(name.disabled).toBe(true);
+    expect(version.disabled).toBe(true);
+
+    populateForm(fb, sections, form, { name: 'db', version: '16' });
+    expect(name.value).toBe('db');
+
+    expect(formToJson(sections, form)).toEqual({ name: 'db', version: '16' });
   });
 });
 
@@ -450,6 +514,101 @@ describe('key/value options', () => {
   });
 });
 
+const typedKeyValueWizard: ServiceFrontendConfigurationCreateWizard = {
+  title: 'typed key/value',
+  steps: [
+    {
+      id: 'step1',
+      attribute: 'general',
+      children: [
+        {
+          id: 'general',
+          attribute: 'general',
+          type: 'vertical',
+          options: [
+            {
+              attribute: 'settings',
+              type: 'typedkeyvalue',
+              keyLabel: 'Setting',
+              valueLabel: 'Value',
+              keys: [
+                { attribute: 'debug', type: 'boolean' },
+                { attribute: 'prefix', type: 'text' },
+                {
+                  attribute: 'logLevel',
+                  type: 'choice',
+                  display: 'dropdown',
+                  choices: [
+                    { label: 'Info', name: 'info' },
+                    { label: 'Debug', name: 'debug' },
+                  ],
+                },
+              ],
+            } as never,
+            { attribute: 'tls', type: 'boolean' } as never,
+          ],
+          children: [],
+        },
+      ],
+    },
+  ],
+};
+
+describe('typed key/value and boolean options', () => {
+  let fb: FormBuilder;
+
+  beforeEach(() => {
+    fb = new FormBuilder();
+  });
+
+  it('builds a form array for a typed key/value option and a false-defaulted boolean control', () => {
+    const form = buildForm(fb, wizardSections(typedKeyValueWizard));
+    expect(form.get(['step1', 'general', 'settings'])).toBeInstanceOf(FormArray);
+    expect(form.get(['step1', 'general', 'tls'])!.value).toBe(false);
+  });
+
+  it('assembles typed values, drops blank-key rows and keeps a false boolean', () => {
+    const form = buildForm(fb, wizardSections(typedKeyValueWizard));
+    const array = form.get(['step1', 'general', 'settings']) as FormArray;
+
+    const debug = buildTypedKeyValueRowGroup(fb);
+    debug.get('key')!.setValue('debug');
+    debug.get('value')!.setValue(true);
+    array.push(debug);
+
+    const logLevel = buildTypedKeyValueRowGroup(fb);
+    logLevel.get('key')!.setValue('logLevel');
+    logLevel.get('value')!.setValue('info');
+    array.push(logLevel);
+
+    const blank = buildTypedKeyValueRowGroup(fb);
+    blank.get('value')!.setValue('ignored');
+    array.push(blank);
+
+    expect(formToJson(wizardSections(typedKeyValueWizard), form)).toEqual({
+      general: {
+        general: { settings: { debug: true, logLevel: 'info' }, tls: false },
+      },
+    });
+  });
+
+  it('round-trips typed values through populate and toJson without string coercion', () => {
+    const configuration = {
+      general: {
+        general: { settings: { debug: false, prefix: 'app' }, tls: true },
+      },
+    };
+
+    const form = buildForm(fb, wizardSections(typedKeyValueWizard));
+    populateForm(fb, wizardSections(typedKeyValueWizard), form, configuration);
+
+    const array = form.get(['step1', 'general', 'settings']) as FormArray;
+    expect(array.length).toBe(2);
+    expect(array.at(0).get('value')!.value).toBe(false);
+    expect(formToJson(wizardSections(typedKeyValueWizard), form)).toEqual(configuration);
+  });
+});
+
 const requiredWizard: ServiceFrontendConfigurationCreateWizard = {
   title: 'required',
   steps: [
@@ -462,7 +621,7 @@ const requiredWizard: ServiceFrontendConfigurationCreateWizard = {
           attribute: 'general',
           type: 'vertical',
           options: [
-            { attribute: 'name', type: 'text', required: true },
+            { attribute: 'name', type: 'text', required: true, readonly: false },
             {
               attribute: 'libraries',
               type: 'choice',

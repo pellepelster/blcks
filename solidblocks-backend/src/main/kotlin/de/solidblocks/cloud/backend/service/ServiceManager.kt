@@ -18,7 +18,6 @@ interface ServiceManager {
 
     fun validateOnUpdate(
         existing: ServiceEntity,
-        name: String,
         configuration: Map<String, Any>,
     ): List<ErrorMessage> = emptyList()
 

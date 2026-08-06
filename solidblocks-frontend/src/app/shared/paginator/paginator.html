@@ -1,17 +1,15 @@
-@if (totalPages() > 1) {
-  <nav aria-label="Pagination">
-    <ul class="pagination pagination-sm mb-0">
-      <li class="page-item" [class.disabled]="page() === 0">
-        <button type="button" class="page-link" (click)="select(page() - 1)">Previous</button>
+<nav aria-label="Pagination">
+  <ul class="pagination pagination-sm mb-0">
+    <li class="page-item" [class.disabled]="page() === 0">
+      <button type="button" class="page-link" (click)="select(page() - 1)">Previous</button>
+    </li>
+    @for (p of pages(); track p) {
+      <li class="page-item" [class.active]="p === page()">
+        <button type="button" class="page-link" (click)="select(p)">{{ p + 1 }}</button>
       </li>
-      @for (p of pages(); track p) {
-        <li class="page-item" [class.active]="p === page()">
-          <button type="button" class="page-link" (click)="select(p)">{{ p + 1 }}</button>
-        </li>
-      }
-      <li class="page-item" [class.disabled]="page() === totalPages() - 1">
-        <button type="button" class="page-link" (click)="select(page() + 1)">Next</button>
-      </li>
-    </ul>
-  </nav>
-}
+    }
+    <li class="page-item" [class.disabled]="page() === totalPages() - 1">
+      <button type="button" class="page-link" (click)="select(page() + 1)">Next</button>
+    </li>
+  </ul>
+</nav>

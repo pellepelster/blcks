@@ -3,7 +3,6 @@ package de.solidblocks.cloud.backend.service
 import de.solidblocks.cloud.backend.service.model.ConfigurationOption
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainer
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainerType
-import de.solidblocks.cloud.backend.service.model.ConfigurationOptionTabContainer
 import de.solidblocks.cloud.backend.service.model.ConfigurationWizardStep
 import de.solidblocks.cloud.backend.service.model.CustomConfigurationOption
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfiguration
@@ -32,10 +31,10 @@ class ServiceManagerRegistry(
 
     fun frontendConfigurations(): List<ServiceFrontendConfiguration> = managers.map { withStandardSections(it.frontendConfiguration()) }
 
+    // only the create wizard gets a standard leading step; editor tabs are fully manager-defined
     private fun withStandardSections(configuration: ServiceFrontendConfiguration): ServiceFrontendConfiguration =
         configuration.copy(
             create = configuration.create.copy(steps = listOf(standardCreateStep()) + configuration.create.steps),
-            editor = configuration.editor.copy(tabs = listOf(standardEditorTab()) + configuration.editor.tabs),
         )
 
     private fun standardContainer(options: List<ConfigurationOption>) =
@@ -47,24 +46,13 @@ class ServiceManagerRegistry(
 
     private fun nameOption() = TextConfigurationOption("name", required = true, validators = nameValidators)
 
-    private fun standardOptions(): List<ConfigurationOption> =
-        listOf(
-            nameOption(),
-            CustomConfigurationOption("links", title = "Network Links", type = "service-links"),
-        )
+    private fun linksOption() = CustomConfigurationOption("links", title = "Network Links", type = "service-links")
 
     private fun standardCreateStep() =
         ConfigurationWizardStep(
             id = STANDARD_SECTION_ID,
             title = "General",
-            children = listOf(standardContainer(standardOptions())),
-        )
-
-    private fun standardEditorTab() =
-        ConfigurationOptionTabContainer(
-            id = STANDARD_SECTION_ID,
-            title = "General",
-            children = listOf(standardContainer(standardOptions())),
+            children = listOf(standardContainer(listOf(nameOption(), linksOption()))),
         )
 
     companion object {

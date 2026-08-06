@@ -85,6 +85,10 @@ tasks.named("forkedSpringBootRun") {
     dependsOn(
         ":solidblocks-model:jar",
         ":solidblocks-base:jar",
+        ":solidblocks-keycloak:jar",
+        ":solidblocks-cloud-api:jar",
+        ":solidblocks-core:jar",
+        ":solidblocks-pki:jar",
         ":solidblocks-provider-ansible:jar",
         ":solidblocks-provider-libvirt:jar",
     )

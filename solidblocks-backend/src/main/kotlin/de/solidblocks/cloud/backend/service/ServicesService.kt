@@ -71,23 +71,16 @@ class ServicesService(
         return servicesRepository.listConfigurationVersions(id)
     }
 
-    fun update(
-        id: ServiceId,
-        name: String,
-        permissions: ResourcePermissions,
-    ): ServiceEntity? = servicesRepository.update(id, name, permissions)
-
     @Transactional
     fun update(
         id: ServiceId,
-        name: String,
         configuration: Map<String, Any>,
         links: List<ServiceLink>?,
         permissions: ResourcePermissions,
     ): ServiceEntity? {
         val existing = servicesRepository.get(id, permissions) ?: return null
         val manager = requireManager(existing.type)
-        throwOnValidationErrors(manager.validateOnUpdate(existing, name, configuration))
+        throwOnValidationErrors(manager.validateOnUpdate(existing, configuration))
 
         // Validate links before applying any change, so an invalid link leaves the service untouched.
         val distinctLinks = links?.distinctBy { it.target }
@@ -95,7 +88,7 @@ class ServicesService(
             validateLinks(id, existing.type, distinctLinks, permissions)
         }
 
-        val updated = servicesRepository.update(id, name, configuration, permissions) ?: return null
+        val updated = servicesRepository.update(id, configuration, permissions) ?: return null
         if (distinctLinks == null) {
             return updated
         }

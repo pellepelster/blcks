@@ -5,7 +5,7 @@
     <div class="alert alert-danger" role="alert">Service not found.</div>
     <a routerLink="/services" class="btn btn-link px-0">Back to services</a>
   } @else {
-    <app-page-header [title]="editor()!.title" [subtitle]="selected()!.type">
+    <app-page-header [title]="serviceName()" [subtitle]="selected()!.type">
       <button type="button" routerLink="/services" class="btn btn-link px-0">× Cancel</button>
     </app-page-header>
 

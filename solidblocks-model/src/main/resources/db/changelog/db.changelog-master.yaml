@@ -106,40 +106,19 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: config_value
-                  type: clob
+                  type: jsonb
                   constraints:
                     nullable: true
-              - column:
-                  name: parent
-                  type: uuid
-                  constraints:
-                    nullable: true
-                    foreignKeyName: fk_configuration_values_parent
-                    references: configuration_values(id)
-        - createIndex:
-            columns:
-              - column:
-                  name: entity
-            indexName: idx_configuration_values_entity
-            tableName: configuration_values
-        - createIndex:
-            columns:
-              - column:
-                  name: parent
-            indexName: idx_configuration_values_parent
-            tableName: configuration_values
-        # Partial unique index: at most one root row (parent IS NULL) per
-        # (entity, name, version). NULLS NOT DISTINCT covers global values
-        # (entity IS NULL) and unnamed marker rows (name IS NULL). Child rows
-        # (parent NOT NULL) are exempt: list-item wrappers legitimately share
-        # (entity, NULL, version), and map children are read parent-scoped.
-        # Backstop against two concurrent writers allocating the same version.
+        # Unique index: one row per (entity, name, version). NULLS NOT DISTINCT
+        # covers global values (entity IS NULL) and unnamed marker rows
+        # (name IS NULL). Doubles as the lookup index (leading column entity)
+        # and as the backstop against two concurrent writers allocating the
+        # same version.
         - sql:
             sql: >-
               CREATE UNIQUE INDEX idx_configuration_values_scope_version
               ON configuration_values (entity, name, version)
               NULLS NOT DISTINCT
-              WHERE parent IS NULL
 
         - createTable:
             tableName: users

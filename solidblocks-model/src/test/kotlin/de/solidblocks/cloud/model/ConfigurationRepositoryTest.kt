@@ -9,6 +9,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
+import kotlinx.serialization.Serializable
 import org.jooq.DSLContext
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -34,12 +35,12 @@ class ConfigurationRepositoryTest
         fun `a value set by name with no value is stored as null`() {
             val name = randomName()
 
-            repository.latestValue(name) shouldBe null
+            repository.latestString(name) shouldBe null
             repository.hasValue(name) shouldBe false
             repository.latestVersion(name) shouldBe null
 
             repository.setValue(name)
-            repository.latestValue(name) shouldBe null
+            repository.latestString(name) shouldBe null
             repository.hasValue(name) shouldBe true
             repository.latestVersion(name)?.version shouldBe 0
         }
@@ -48,12 +49,12 @@ class ConfigurationRepositoryTest
         fun `a value set by entity with no value is stored as null`() {
             val id = EntityId(UUID.randomUUID())
 
-            repository.latestValue(id) shouldBe null
+            repository.latestString(id) shouldBe null
             repository.hasValue(id) shouldBe false
             repository.latestVersion(id) shouldBe null
 
             repository.setValue(id)
-            repository.latestValue(id) shouldBe null
+            repository.latestString(id) shouldBe null
             repository.hasValue(id) shouldBe true
             repository.latestVersion(id)?.version shouldBe 0
         }
@@ -63,12 +64,12 @@ class ConfigurationRepositoryTest
             val name = randomName()
             val id = EntityId(UUID.randomUUID())
 
-            repository.latestValue(name, id) shouldBe null
+            repository.latestString(name, id) shouldBe null
             repository.hasValue(name, id) shouldBe false
             repository.latestVersion(name, id) shouldBe null
 
             repository.setValue(name, id)
-            repository.latestValue(name, id) shouldBe null
+            repository.latestString(name, id) shouldBe null
             repository.hasValue(name, id) shouldBe true
             repository.latestVersion(name, id)?.version shouldBe 0
         }
@@ -77,12 +78,12 @@ class ConfigurationRepositoryTest
         fun `a value by name stores and returns the value`() {
             val name = randomName()
 
-            repository.latestValue(name) shouldBe null
+            repository.latestString(name) shouldBe null
             repository.hasValue(name) shouldBe false
             repository.latestVersion(name) shouldBe null
 
             repository.setValue(name, "aaa")
-            repository.latestValue(name) shouldBe "aaa"
+            repository.latestString(name) shouldBe "aaa"
             repository.hasValue(name) shouldBe true
             repository.latestVersion(name)?.version shouldBe 0
         }
@@ -91,12 +92,12 @@ class ConfigurationRepositoryTest
         fun `a value by entity stores and returns the value`() {
             val id = EntityId(UUID.randomUUID())
 
-            repository.latestValue(id) shouldBe null
+            repository.latestString(id) shouldBe null
             repository.hasValue(id) shouldBe false
             repository.latestVersion(id) shouldBe null
 
             repository.setValue(id, "aaa")
-            repository.latestValue(id) shouldBe "aaa"
+            repository.latestString(id) shouldBe "aaa"
             repository.hasValue(id) shouldBe true
             repository.latestVersion(id)?.version shouldBe 0
         }
@@ -106,31 +107,51 @@ class ConfigurationRepositoryTest
             val name = randomName()
             val id = EntityId(UUID.randomUUID())
 
-            repository.latestValue(name, id) shouldBe null
+            repository.latestString(name, id) shouldBe null
             repository.hasValue(name, id) shouldBe false
             repository.latestVersion(name, id) shouldBe null
 
             repository.setValue(name, id, "aaa")
-            repository.latestValue(name, id) shouldBe "aaa"
+            repository.latestString(name, id) shouldBe "aaa"
             repository.hasValue(name, id) shouldBe true
             repository.latestVersion(name, id)?.version shouldBe 0
+            // Not set globally (without the entity).
+            repository.hasValue(name) shouldBe false
+            repository.latestString(name) shouldBe null
         }
 
         @Test
-        fun `an entity scoped value is also visible when queried by entity and name`() {
+        fun `a boolean value round-trips and is versioned`() {
             val name = randomName()
             val id = EntityId(UUID.randomUUID())
 
-            repository.latestValue(name, id) shouldBe null
-            repository.hasValue(name, id) shouldBe false
-            repository.latestVersion(name, id) shouldBe null
-            repository.latestValue(id) shouldBe null
-            repository.hasValue(id) shouldBe false
-            repository.latestVersion(id) shouldBe null
+            repository.setValue(name, true)
+            repository.latestBoolean(name) shouldBe true
 
-            repository.setValue(id)
-            repository.latestVersion(id)?.version shouldBe 0
-            repository.latestVersion(name, id)?.version shouldBe 0
+            repository.setValue(name, id, false)
+            repository.latestBoolean(name, id) shouldBe false
+
+            repository.setValue(name, false)
+            repository.latestBoolean(name) shouldBe false
+            repository.latestBoolean(name, version = 0) shouldBe true
+            repository.latestVersion(name)?.version shouldBe 1
+        }
+
+        @Test
+        fun `an int value round-trips and is versioned`() {
+            val name = randomName()
+            val id = EntityId(UUID.randomUUID())
+
+            repository.setValue(name, 1)
+            repository.latestInt(name) shouldBe 1
+
+            repository.setValue(name, id, 2)
+            repository.latestInt(name, id) shouldBe 2
+
+            repository.setValue(name, 3)
+            repository.latestInt(name) shouldBe 3
+            repository.latestInt(name, version = 0) shouldBe 1
+            repository.latestVersion(name)?.version shouldBe 1
         }
 
         @Test
@@ -140,31 +161,31 @@ class ConfigurationRepositoryTest
             val value = randomName()
             val newValue = randomName()
 
-            repository.latestValue(name) shouldBe null
+            repository.latestString(name) shouldBe null
             repository.hasValue(name) shouldBe false
             repository.latestVersion(name) shouldBe null
 
-            repository.latestValue(name, id) shouldBe null
+            repository.latestString(name, id) shouldBe null
             repository.hasValue(name, id) shouldBe false
             repository.latestVersion(name, id) shouldBe null
 
             repository.setValue(name, value)
-            repository.latestValue(name) shouldBe value
+            repository.latestString(name) shouldBe value
             repository.hasValue(name) shouldBe true
             repository.latestVersion(name)?.version shouldBe 0
 
             repository.setValue(name, id, value)
-            repository.latestValue(name, id) shouldBe value
+            repository.latestString(name, id) shouldBe value
             repository.hasValue(name, id) shouldBe true
             repository.latestVersion(name, id)?.version shouldBe 0
 
             repository.setValue(name, newValue)
-            repository.latestValue(name) shouldBe newValue
+            repository.latestString(name) shouldBe newValue
             repository.hasValue(name) shouldBe true
             repository.latestVersion(name)?.version shouldBe 1
 
             repository.setValue(name, id, newValue)
-            repository.latestValue(name, id) shouldBe newValue
+            repository.latestString(name, id) shouldBe newValue
             repository.hasValue(name, id) shouldBe true
             repository.latestVersion(name, id)?.version shouldBe 1
         }
@@ -182,10 +203,8 @@ class ConfigurationRepositoryTest
             val mapValue3 = randomName()
 
             repository.hasValue(name) shouldBe false
-            repository.latestValue(name) shouldBe null
             repository.latestVersion(name) shouldBe null
             repository.hasValue(name, id) shouldBe false
-            repository.latestValue(name, id) shouldBe null
             repository.latestVersion(name, id) shouldBe null
 
             repository.setValue(name, mapOf(mapName1 to mapValue1))
@@ -222,36 +241,36 @@ class ConfigurationRepositoryTest
             val id = EntityId(UUID.randomUUID())
             val name = randomName()
 
-            repository.setTypedValue(name, listOf(Object1("string1", 1, true), Object1("string2", 2, false)))
+            repository.setList(name, values = listOf(Object1("string1", 1, true), Object1("string2", 2, false)))
 
-            assertSoftly(repository.typedList(name, Object1::class.java)!!) {
+            assertSoftly(repository.latestList<Object1>(name)!!) {
                 it shouldHaveSize 2
                 it shouldContain Object1("string1", 1, true)
                 it shouldContain Object1("string2", 2, false)
             }
 
-            repository.setTypedValue(name, id, listOf(Object1("string1", 1, true), Object1("string2", 2, false)))
+            repository.setList(name, id, listOf(Object1("string1", 1, true), Object1("string2", 2, false)))
 
-            assertSoftly(repository.typedList(name, id, Object1::class.java)!!) {
+            assertSoftly(repository.latestList<Object1>(name, id)!!) {
                 it shouldHaveSize 2
                 it shouldContain Object1("string1", 1, true)
                 it shouldContain Object1("string2", 2, false)
             }
-            repository.latestVersion(id)?.version shouldBe 0
+            repository.latestVersion(name, id)?.version shouldBe 0
 
-            repository.setTypedValue(name, id, listOf(Object1("string3", 3, true)))
-            assertSoftly(repository.typedList(name, id, Object1::class.java)!!) {
+            repository.setList(name, id, listOf(Object1("string3", 3, true)))
+            assertSoftly(repository.latestList<Object1>(name, id)!!) {
                 it shouldHaveSize 1
                 it shouldContain Object1("string3", 3, true)
             }
-            repository.latestVersion(id)?.version shouldBe 1
+            repository.latestVersion(name, id)?.version shouldBe 1
 
-            assertSoftly(repository.typedList(name, id, Object1::class.java, 1)!!) {
+            assertSoftly(repository.latestList<Object1>(name, id, 1)!!) {
                 it shouldHaveSize 1
                 it shouldContain Object1("string3", 3, true)
             }
 
-            assertSoftly(repository.typedList(name, id, Object1::class.java, 0)!!) {
+            assertSoftly(repository.latestList<Object1>(name, id, 0)!!) {
                 it shouldHaveSize 2
                 it shouldContain Object1("string1", 1, true)
                 it shouldContain Object1("string2", 2, false)
@@ -259,68 +278,70 @@ class ConfigurationRepositoryTest
         }
 
         @Test
+        fun `a typed object round-trips and is retrievable by version`() {
+            val id = EntityId(UUID.randomUUID())
+            val name = randomName()
+
+            repository.latestObject<Object1>(name, id) shouldBe null
+
+            repository.setObject(name, id, Object1("string1", 1, true))
+            repository.latestObject<Object1>(name, id) shouldBe Object1("string1", 1, true)
+            repository.latestVersion(name, id)?.version shouldBe 0
+
+            repository.setObject(name, id, Object1("string2", 2, false, "set"))
+            repository.latestObject<Object1>(name, id) shouldBe Object1("string2", 2, false, "set")
+            repository.latestVersion(name, id)?.version shouldBe 1
+
+            repository.latestObject<Object1>(name, id, 0) shouldBe Object1("string1", 1, true)
+        }
+
+        @Test
         fun `lists of maps by name and by entity are versioned independently`() {
             val id = EntityId(UUID.randomUUID())
             val name = randomName()
 
-            val map1Name = randomName()
-            val map1Value = randomName()
+            val map1 = mapOf(randomName() to randomName())
+            val map2 = mapOf(randomName() to randomName())
+            val map3 = mapOf(randomName() to randomName())
 
-            val map2Name = randomName()
-            val map2Value = randomName()
-
-            val map3Name = randomName()
-            val map3Value = randomName()
-
-            repository.latestValue(name) shouldBe null
             repository.hasValue(name) shouldBe false
             repository.latestVersion(name) shouldBe null
-            repository.latestValue(name, id) shouldBe null
             repository.hasValue(name, id) shouldBe false
-            repository.latestVersion(name) shouldBe null
+            repository.latestVersion(name, id) shouldBe null
 
-            repository.setValue(name, listOf(mapOf(map1Name to map1Value)))
-            repository.mapList(name) shouldBe listOf(mapOf(map1Name to map1Value))
+            repository.setList(name, values = listOf(map1))
+            repository.latestList<Map<String, String>>(name) shouldBe listOf(map1)
             repository.hasValue(name) shouldBe true
             repository.latestVersion(name)?.version shouldBe 0
             repository.hasValue(name, id) shouldBe false
             repository.latestVersion(name, id) shouldBe null
-            repository.mapList(name, id) shouldBe null
+            repository.latestList<Map<String, String>>(name, id) shouldBe null
 
-            repository.setValue(name, id, listOf(mapOf(map1Name to map1Value)))
-            repository.mapList(name, id) shouldBe listOf(mapOf(map1Name to map1Value))
+            repository.setList(name, id, listOf(map1))
+            repository.latestList<Map<String, String>>(name, id) shouldBe listOf(map1)
             repository.hasValue(name, id) shouldBe true
             repository.latestVersion(name, id)?.version shouldBe 0
-            repository.mapList(name) shouldBe listOf(mapOf(map1Name to map1Value))
-            repository.hasValue(name) shouldBe true
+            repository.latestList<Map<String, String>>(name) shouldBe listOf(map1)
             repository.latestVersion(name)?.version shouldBe 0
 
-            repository.setValue(name, listOf(mapOf(map1Name to map1Value), mapOf(map2Name to map2Value)))
+            repository.setList(name, values = listOf(map1, map2))
             repository.latestVersion(name)?.version shouldBe 1
-            assertSoftly(repository.mapList(name)!!) {
+            assertSoftly(repository.latestList<Map<String, String>>(name)!!) {
                 it shouldHaveSize 2
-                it shouldContain mapOf(map1Name to map1Value)
-                it shouldContain mapOf(map2Name to map2Value)
+                it shouldContain map1
+                it shouldContain map2
             }
-            repository.mapList(name, id) shouldBe listOf(mapOf(map1Name to map1Value))
-            repository.hasValue(name, id) shouldBe true
+            repository.latestList<Map<String, String>>(name, id) shouldBe listOf(map1)
             repository.latestVersion(name, id)?.version shouldBe 0
 
-            repository.setValue(name, id, listOf(mapOf(map1Name to map1Value), mapOf(map3Name to map3Value)))
+            repository.setList(name, id, listOf(map1, map3))
             repository.latestVersion(name, id)?.version shouldBe 1
-            assertSoftly(repository.mapList(name, id)!!) {
+            assertSoftly(repository.latestList<Map<String, String>>(name, id)!!) {
                 it shouldHaveSize 2
-                it shouldContain mapOf(map1Name to map1Value)
-                it shouldContain mapOf(map3Name to map3Value)
+                it shouldContain map1
+                it shouldContain map3
             }
             repository.latestVersion(name)?.version shouldBe 1
-            assertSoftly(repository.mapList(name)!!) {
-                it shouldHaveSize 2
-                it shouldContain mapOf(map1Name to map1Value)
-                it shouldContain mapOf(map2Name to map2Value)
-            }
-
-            repository.latestVersion(id)?.version shouldBe 1
         }
 
         @Test
@@ -351,50 +372,31 @@ class ConfigurationRepositoryTest
         }
 
         @Test
-        fun `setValue with entity name and value stores an entity scoped value`() {
-            val id = EntityId(UUID.randomUUID())
-            val name = randomName()
-
-            repository.setValue(id, name, "aaa")
-
-            repository.latestValue(name, id) shouldBe "aaa"
-            repository.hasValue(name, id) shouldBe true
-            repository.latestVersion(name, id)?.version shouldBe 0
-            // Not set globally (without the entity).
-            repository.hasValue(name) shouldBe false
-            repository.latestValue(name) shouldBe null
-        }
-
-        @Test
-        fun `configurationValue returns the scalar value as of an older version`() {
+        fun `latestString returns the scalar value as of an older version`() {
             val id = EntityId(UUID.randomUUID())
             val name = randomName()
 
             repository.setValue(name, id, "v0")
             repository.setValue(name, id, "v1")
 
-            repository.configurationValue(name, id, 0)?.value shouldBe "v0"
-            repository.configurationValue(name, id, 1)?.value shouldBe "v1"
-            repository.configurationValue(name, id)?.value shouldBe "v1"
+            repository.latestString(name, id, 0) shouldBe "v0"
+            repository.latestString(name, id, 1) shouldBe "v1"
+            repository.latestString(name, id) shouldBe "v1"
         }
 
         @Test
-        fun `mapList returns the list as of an older version`() {
+        fun `latestMap returns the map as of an older version`() {
             val id = EntityId(UUID.randomUUID())
             val name = randomName()
 
             val map1 = mapOf(randomName() to randomName())
-            val map2 = mapOf(randomName() to randomName())
+            val map2 = map1 + mapOf(randomName() to randomName())
 
-            repository.setValue(name, id, listOf(map1))
-            repository.setValue(name, id, listOf(map1, map2))
+            repository.setValue(name, id, map1)
+            repository.setValue(name, id, map2)
 
-            repository.mapList(name, id, 0) shouldBe listOf(map1)
-            assertSoftly(repository.mapList(name, id, 1)!!) {
-                it shouldHaveSize 2
-                it shouldContain map1
-                it shouldContain map2
-            }
+            repository.latestMap(name, id, 0) shouldBe map1
+            repository.latestMap(name, id, 1) shouldBe map2
         }
 
         @Suppress("UNCHECKED_CAST")
@@ -465,9 +467,44 @@ class ConfigurationRepositoryTest
         }
 
         @Test
-        fun `configurationValue without a name or entity throws`() {
+        fun `a map with mixed value types round-trips with types preserved`() {
+            val name = randomName()
+            val mixed =
+                mapOf(
+                    "string" to "x",
+                    "int" to 42,
+                    "boolean" to true,
+                    "list" to listOf("a", "b"),
+                    "nested" to mapOf("inner" to 7, "flag" to false),
+                )
+
+            repository.setValue(name, mixed)
+
+            repository.latestMap(name) shouldBe mixed
+        }
+
+        @Test
+        fun `a scalar read of a mismatched type throws`() {
+            val name = randomName()
+
+            repository.setValue(name, "not a number")
+            shouldThrow<NumberFormatException> {
+                repository.latestInt(name)
+            }
+
+            repository.setValue(name, mapOf("a" to "1"))
+            shouldThrow<IllegalStateException> {
+                repository.latestString(name)
+            }
+        }
+
+        @Test
+        fun `reads and writes without a name or entity throw`() {
             shouldThrow<RuntimeException> {
-                repository.configurationValue(null, null)
+                repository.latestJson(null, null)
+            }
+            shouldThrow<RuntimeException> {
+                repository.setJson(null, null, null)
             }
         }
 
@@ -498,41 +535,40 @@ class ConfigurationRepositoryTest
         }
 
         @Test
-        fun `the schema rejects two root rows with the same entity name and version`() {
+        fun `the schema rejects two rows with the same entity name and version`() {
             val entity = UUID.randomUUID()
             val name = randomName()
 
-            insertRow(entity, name, version = 0, parent = null)
+            insertRow(entity, name, version = 0)
             shouldThrow<DataAccessException> {
-                insertRow(entity, name, version = 0, parent = null)
+                insertRow(entity, name, version = 0)
             }
         }
 
         @Test
-        fun `the schema rejects two unnamed marker root rows with the same entity and version`() {
+        fun `the schema rejects two unnamed marker rows with the same entity and version`() {
             val entity = UUID.randomUUID()
 
-            insertRow(entity, name = null, version = 0, parent = null)
+            insertRow(entity, name = null, version = 0)
             shouldThrow<DataAccessException> {
-                insertRow(entity, name = null, version = 0, parent = null)
+                insertRow(entity, name = null, version = 0)
             }
         }
 
         @Test
-        fun `child rows may share entity name and version`() {
-            val entity = UUID.randomUUID()
+        fun `the schema rejects two global rows with the same name and version`() {
             val name = randomName()
 
-            val root = insertRow(entity, name, version = 0, parent = null)
-            insertRow(entity, name = null, version = 0, parent = root)
-            insertRow(entity, name = null, version = 0, parent = root)
+            insertRow(entity = null, name = name, version = 0)
+            shouldThrow<DataAccessException> {
+                insertRow(entity = null, name = name, version = 0)
+            }
         }
 
         private fun insertRow(
             entity: UUID?,
             name: String?,
             version: Int,
-            parent: UUID?,
         ): UUID {
             val id = UUID.randomUUID()
             dsl
@@ -540,15 +576,15 @@ class ConfigurationRepositoryTest
                 .columns(
                     CONFIGURATION_VALUES.ID,
                     CONFIGURATION_VALUES.ENTITY,
-                    CONFIGURATION_VALUES.PARENT,
                     CONFIGURATION_VALUES.NAME,
                     CONFIGURATION_VALUES.VERSION,
                     CONFIGURATION_VALUES.TIMESTAMP,
-                ).values(id, entity, parent, name, version, OffsetDateTime.now(ZoneOffset.UTC))
+                ).values(id, entity, name, version, OffsetDateTime.now(ZoneOffset.UTC))
                 .execute()
             return id
         }
 
+        @Serializable
         data class Object1(
             val string: String,
             val integer: Int,

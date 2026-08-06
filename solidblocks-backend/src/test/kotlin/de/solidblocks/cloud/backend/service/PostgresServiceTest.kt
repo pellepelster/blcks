@@ -11,16 +11,15 @@ class PostgresServiceTest {
     private val wizard = service.frontendConfiguration().create
 
     @Test
-    fun `the version option reads the posted value type-safely as a String`() {
-        val configuration = mapOf("version" to "16", "preloadLibraries" to listOf("pgaudit"))
+    fun `the version and networkAccess options read the posted values type-safely as Strings`() {
+        val configuration = mapOf("version" to "16", "networkAccess" to "mtls")
 
         // statically typed as String? — the option carries its produced value type
         val version: String? = wizard.valueOf(configuration, PostgresService.version)
         version shouldBe "16"
 
-        // multi-select tag option reads back as a List<String>
-        val libraries: List<String>? = wizard.valueOf(configuration, PostgresService.preloadLibraries)
-        libraries shouldBe listOf("pgaudit")
+        val networkAccess: String? = wizard.valueOf(configuration, PostgresService.networkAccess)
+        networkAccess shouldBe "mtls"
     }
 
     @Test
@@ -30,21 +29,38 @@ class PostgresServiceTest {
 
     @Test
     fun `validateOnCreate rejects an unknown version via the choice control`() {
-        val errors = service.validateOnCreate("db", mapOf("version" to "9"))
+        val errors = service.validateOnCreate("db", mapOf("version" to "9", "networkAccess" to "mtls"))
         errors shouldHaveSize 1
         errors.first().field shouldBe "version"
         errors.first().code shouldBe "INVALID_CHOICE"
     }
 
     @Test
-    fun `validateOnCreate flags a missing required version`() {
+    fun `validateOnCreate flags all missing required options`() {
         val errors = service.validateOnCreate("db", emptyMap())
+        errors shouldHaveSize 2
+        errors.map { it.code }.toSet() shouldBe setOf("REQUIRED")
+        errors.map { it.field } shouldBe listOf("version", "networkAccess")
+    }
+
+    @Test
+    fun `validateOnCreate flags a missing networkAccess`() {
+        val errors = service.validateOnCreate("db", mapOf("version" to "16"))
         errors shouldHaveSize 1
+        errors.first().field shouldBe "networkAccess"
         errors.first().code shouldBe "REQUIRED"
     }
 
     @Test
-    fun `validateOnCreate accepts a known version`() {
-        service.validateOnCreate("db", mapOf("version" to "16")).shouldBeEmpty()
+    fun `validateOnCreate rejects an unknown networkAccess`() {
+        val errors = service.validateOnCreate("db", mapOf("version" to "16", "networkAccess" to "vpn"))
+        errors shouldHaveSize 1
+        errors.first().field shouldBe "networkAccess"
+        errors.first().code shouldBe "INVALID_CHOICE"
+    }
+
+    @Test
+    fun `validateOnCreate accepts a valid configuration`() {
+        service.validateOnCreate("db", mapOf("version" to "16", "networkAccess" to "wireguard")).shouldBeEmpty()
     }
 }

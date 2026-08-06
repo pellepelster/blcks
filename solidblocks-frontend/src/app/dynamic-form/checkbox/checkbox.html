@@ -1,0 +1,30 @@
+<div class="form-check form-switch">
+  <input
+    [id]="id"
+    type="checkbox"
+    role="switch"
+    class="form-check-input"
+    [class.is-invalid]="fieldErrors().length > 0 || controlError()"
+    [checked]="value()"
+    [disabled]="disabled()"
+    (change)="onToggle($event)"
+    (blur)="onTouched()"
+  />
+  <label [for]="id" class="form-check-label">
+    {{ label() }}
+    @if (required()) {
+      <span class="text-danger" aria-hidden="true">&nbsp;*</span>
+    }
+  </label>
+  @for (error of fieldErrors(); track error.code) {
+    <div class="invalid-feedback">{{ error.message }}</div>
+  }
+  @if (fieldErrors().length === 0) {
+    @for (message of controlMessages(); track message) {
+      <div class="invalid-feedback">{{ message }}</div>
+    }
+  }
+</div>
+@if (description()) {
+  <div class="form-text mt-0">{{ description() }}</div>
+}

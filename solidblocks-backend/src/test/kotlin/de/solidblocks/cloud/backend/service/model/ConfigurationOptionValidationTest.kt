@@ -32,6 +32,26 @@ class ConfigurationOptionValidationTest {
         errors.first().field shouldBe "version"
     }
 
+    private val networkAccess =
+        ChoiceConfigurationOption.card(
+            "networkAccess",
+            listOf(DropdownChoice("Mutual TLS", "mtls"), DropdownChoice("WireGuard", "wireguard")),
+            required = true,
+        )
+
+    @Test
+    fun `a valid card choice passes`() {
+        networkAccess.validate("mtls").shouldBeEmpty()
+    }
+
+    @Test
+    fun `an unknown card choice is rejected`() {
+        val errors = networkAccess.validate("vpn")
+        errors shouldHaveSize 1
+        errors.first().code shouldBe "INVALID_CHOICE"
+        errors.first().field shouldBe "networkAccess"
+    }
+
     @Test
     fun `a missing required value is rejected`() {
         version.validate(null).first().code shouldBe "REQUIRED"
@@ -71,5 +91,76 @@ class ConfigurationOptionValidationTest {
     @Test
     fun `validators are skipped for an empty non-required value`() {
         name.validate("").shouldBeEmpty()
+    }
+
+    private val tls = BooleanConfigurationOption("tls")
+
+    @Test
+    fun `a boolean option accepts true and false`() {
+        tls.validate(true).shouldBeEmpty()
+        tls.validate(false).shouldBeEmpty()
+    }
+
+    @Test
+    fun `a boolean option rejects a non-boolean value`() {
+        val errors = tls.validate("yes")
+        errors shouldHaveSize 1
+        errors.first().code shouldBe "INVALID_BOOLEAN"
+        errors.first().field shouldBe "tls"
+    }
+
+    @Test
+    fun `a required boolean option rejects a missing value`() {
+        BooleanConfigurationOption("tls", required = true).validate(null).first().code shouldBe "REQUIRED"
+    }
+
+    private val settings =
+        TypedKeyValueConfigurationOption(
+            "settings",
+            keys =
+                listOf(
+                    BooleanConfigurationOption("debug", title = "Debug output"),
+                    TextConfigurationOption("prefix"),
+                    ChoiceConfigurationOption.dropdown(
+                        "logLevel",
+                        listOf(DropdownChoice("Info", "info"), DropdownChoice("Debug", "debug")),
+                    ),
+                ),
+        )
+
+    @Test
+    fun `a typed key value option accepts values of the declared types`() {
+        settings.validate(mapOf("debug" to true, "prefix" to "app", "logLevel" to "info")).shouldBeEmpty()
+    }
+
+    @Test
+    fun `a typed key value option rejects an unknown key`() {
+        val errors = settings.validate(mapOf("bogus" to "x"))
+        errors shouldHaveSize 1
+        errors.first().code shouldBe "UNKNOWN_KEY"
+        errors.first().field shouldBe "settings"
+    }
+
+    @Test
+    fun `a typed key value option delegates value validation to the key's option`() {
+        val choiceErrors = settings.validate(mapOf("logLevel" to "trace"))
+        choiceErrors shouldHaveSize 1
+        choiceErrors.first().code shouldBe "INVALID_CHOICE"
+        choiceErrors.first().field shouldBe "logLevel"
+
+        val booleanErrors = settings.validate(mapOf("debug" to "yes"))
+        booleanErrors shouldHaveSize 1
+        booleanErrors.first().code shouldBe "INVALID_BOOLEAN"
+        booleanErrors.first().field shouldBe "debug"
+    }
+
+    @Test
+    fun `a typed key value option rejects a non-object value`() {
+        settings.validate("debug=true").first().code shouldBe "INVALID_VALUE"
+    }
+
+    @Test
+    fun `a non-required typed key value option accepts an empty map`() {
+        settings.validate(emptyMap<String, Any?>()).shouldBeEmpty()
     }
 }

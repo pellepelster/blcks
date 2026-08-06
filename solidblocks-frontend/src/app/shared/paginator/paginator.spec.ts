@@ -22,9 +22,15 @@ describe('Paginator', () => {
     return Array.from(el.querySelectorAll<HTMLButtonElement>('.page-link'));
   }
 
-  it('renders nothing when everything fits on one page', () => {
+  it('renders a disabled single-page pager when everything fits on one page', () => {
     const fixture = createPaginator(0, 50, 10);
-    expect((fixture.nativeElement as HTMLElement).querySelector('.pagination')).toBeNull();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.pagination')).not.toBeNull();
+    expect(pageLinks(el).map((b) => b.textContent?.trim())).toEqual(['Previous', '1', 'Next']);
+    const items = el.querySelectorAll('.page-item');
+    expect(items[0].classList.contains('disabled')).toBe(true);
+    expect(items[items.length - 1].classList.contains('disabled')).toBe(true);
+    expect(el.querySelector('.page-item.active')?.textContent).toContain('1');
   });
 
   it('renders page buttons and marks the current page active', () => {

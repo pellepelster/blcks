@@ -17,7 +17,6 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
@@ -294,27 +293,27 @@ class ServicesRepositoryTest
                 repository.create(resourceGroup.id, randomName("service"), "postgresql", adminPermissions(), configuration)
 
             val stored =
-                repository.configurationRepository.latestValue(
+                repository.configurationRepository.latestMap(
                     ServicesRepository.CONFIGURATION,
                     created.id,
                 )
             stored.shouldNotBeNull()
-            stored shouldContain "\"value\":\"db\""
+            stored shouldBe configuration
         }
 
         @Test
-        fun `update renames a service in place`(modelTestbed: ModelTestbed) {
+        fun `update leaves the name untouched`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
             val group =
                 modelTestbed.resourceGroupsRepository.create(tenant.id, randomName("resource-group"), adminPermissions())
-            val service = repository.create(group.id, randomName("service"), "docker", adminPermissions())
+            val name = randomName("service")
+            val service = repository.create(group.id, name, "docker", adminPermissions())
 
-            val updated = repository.update(service.id, "renamed", adminPermissions())!!
+            val updated = repository.update(service.id, mapOf("image" to "nginx"), adminPermissions())!!
 
             updated.id shouldBe service.id
-            updated.name.name shouldBe "renamed"
-            repository.get(service.id, adminPermissions())?.name?.name shouldBe "renamed"
-            repository.list(group.id, adminPermissions()).map { it.id } shouldBe listOf(service.id)
+            updated.name.name shouldBe name
+            repository.get(service.id, adminPermissions())?.name?.name shouldBe name
         }
 
         @Test
@@ -327,7 +326,7 @@ class ServicesRepositoryTest
             val service = repository.create(group.id, randomName("service"), "docker", adminPermissions(), configuration)
             repository.setLinks(service.id, listOf(ServiceLink(target.id, listOf(ServiceLinkVariable("host", "DB_HOST")))))
 
-            val updated = repository.update(service.id, service.name.name, adminPermissions())!!
+            val updated = repository.update(service.id, null, adminPermissions())!!
 
             updated.links.map { it.id } shouldBe listOf(target.id)
             updated.links.single().variables shouldBe listOf(ServiceLinkVariable("host", "DB_HOST"))

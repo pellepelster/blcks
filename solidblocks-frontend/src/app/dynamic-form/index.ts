@@ -6,13 +6,16 @@
  * directly (by relative path) to avoid import cycles through the barrel.
  */
 export { Input } from './input/input';
+export { Checkbox } from './checkbox/checkbox';
 export { Select } from './select/select';
+export { CardSelect } from './card-select/card-select';
 export { MultiSelect } from './multi-select/multi-select';
 export { TagSelect } from './tag-select/tag-select';
 export { ConfigOption } from './config-option/config-option';
 export { ConfigContainer } from './config-container/config-container';
 export { ListOption } from './list-option/list-option';
 export { KeyValueEditor } from './key-value-editor/key-value-editor';
+export { TypedKeyValueEditor } from './typed-key-value-editor/typed-key-value-editor';
 export { DynamicFormModel } from './dynamic-form-model';
 export {
   CUSTOM_CONFIG_CONTROL,

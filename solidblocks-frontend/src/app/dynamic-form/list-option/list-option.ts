@@ -8,6 +8,8 @@ import {
   ListConfigurationOption,
   SimpleConfigurationOption,
 } from '../../api';
+import { CardSelect } from '../card-select/card-select';
+import { Checkbox } from '../checkbox/checkbox';
 import { Input } from '../input/input';
 import { MultiSelect } from '../multi-select/multi-select';
 import { Select } from '../select/select';
@@ -27,7 +29,7 @@ import {
  */
 @Component({
   selector: 'app-list-option',
-  imports: [ReactiveFormsModule, Input, Select, MultiSelect, TagSelect],
+  imports: [ReactiveFormsModule, Input, Select, CardSelect, MultiSelect, TagSelect, Checkbox],
   templateUrl: './list-option.html',
   styleUrl: './list-option.css',
 })
@@ -60,7 +62,12 @@ export class ListOption {
 
   protected summary(item: FormGroup): string {
     return this.option()
-      .options.map((sub) => `${sub.attribute}: ${item.get(optionId(sub.attribute))?.value || '—'}`)
+      .options.map((sub) => {
+        const value = item.get(optionId(sub.attribute))?.value;
+        // booleans render as true/false; a bare `value || '—'` would swallow `false`
+        const rendered = typeof value === 'boolean' ? String(value) : value || '—';
+        return `${sub.attribute}: ${rendered}`;
+      })
       .join(', ');
   }
 

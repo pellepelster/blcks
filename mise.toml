@@ -44,6 +44,16 @@ run = "npm install"
 dir = "{{config_root}}/solidblocks-frontend"
 run = "npm start"
 
+[tasks."dev:frontend:e2e"]
+description = "Run the frontend Playwright story/component tests (starts an `ng serve` dev server, or reuses a running one)"
+dir = "{{config_root}}/solidblocks-frontend"
+run = "npm run e2e"
+
+[tasks."dev:frontend:storybook"]
+description = "Run the frontend Storybook (component stories, port 6007)"
+dir = "{{config_root}}/solidblocks-frontend"
+run = "npm run storybook"
+
 [tasks."keycloak:storybook"]
 dir = "{{config_root}}/solidblocks-keycloak-theme"
 run = "npm run storybook"

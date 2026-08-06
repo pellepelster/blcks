@@ -4,8 +4,8 @@ import { Component, computed, input, output } from '@angular/core';
 const WINDOW_SIZE = 5;
 
 /**
- * Bootstrap pagination control for 0-based, offset-paged lists. Renders nothing
- * when everything fits on a single page.
+ * Bootstrap pagination control for 0-based, offset-paged lists. Always visible;
+ * on a single page it renders with Previous/Next disabled and page 1 active.
  */
 @Component({
   selector: 'app-paginator',

@@ -32,13 +32,18 @@ export const routes: Routes = [
     loadChildren: () =>
       import('./activity-log/activity-log.routes').then((m) => m.activityLogRoutes),
   },
-  // Visual story page backing the Playwright spec; dev-only and lazily loaded so
-  // it never lands in the production bundle.
+  // Visual story pages backing the Playwright specs; dev-only and lazily loaded so
+  // they never land in the production bundle.
   ...(isDevMode()
     ? [
         {
           path: 'stories/input',
           loadComponent: () => import('./stories/input-stories').then((m) => m.InputStories),
+        },
+        {
+          path: 'stories/config-option',
+          loadComponent: () =>
+            import('./stories/config-option-stories').then((m) => m.ConfigOptionStories),
         },
       ]
     : []),

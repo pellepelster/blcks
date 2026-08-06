@@ -58,7 +58,7 @@ class ServiceManagerRegistryTest {
         )
 
     @Test
-    fun `frontendConfigurations prepends a standard step and tab with name and links`() {
+    fun `frontendConfigurations prepends a standard step with name and links and leaves the editor untouched`() {
         val registry = ServiceManagerRegistry(listOf(manager("example")))
 
         val configuration = registry.frontendConfigurations().single()
@@ -71,20 +71,13 @@ class ServiceManagerRegistryTest {
         stepContainer.options.map { it.attribute } shouldBe listOf("name", "links")
         stepContainer.options.first { it.attribute == "links" }.type shouldBe "service-links"
 
-        val firstTab = configuration.editor.tabs.first()
-        firstTab.id shouldBe ServiceManagerRegistry.STANDARD_SECTION_ID
-        firstTab.attribute.shouldBeNull()
-        val tabContainer = firstTab.children.single()
-        tabContainer.attribute.shouldBeNull()
-        tabContainer.options.map { it.attribute } shouldBe listOf("name", "links")
-        tabContainer.options.first { it.attribute == "links" }.type shouldBe "service-links"
-
         configuration.create.steps
             .drop(1)
             .single()
             .id shouldBe "step"
+
+        // editor tabs are fully manager-defined; no standard tab is injected
         configuration.editor.tabs
-            .drop(1)
             .single()
             .id shouldBe "tab"
     }

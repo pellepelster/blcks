@@ -1,6 +1,5 @@
 package de.solidblocks.cloud.model.services
 
-import com.fasterxml.jackson.core.type.TypeReference
 import de.solidblocks.cloud.model.BaseNamedRepository
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
@@ -19,7 +18,6 @@ import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.status.EntityHealthRepository
 import de.solidblocks.cloud.model.status.EntityStatusRepository
-import de.solidblocks.cloud.model.utils.blcksObjectMapper
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
@@ -69,7 +67,7 @@ class ServicesRepository(
     private fun writeConfiguration(
         id: ServiceId,
         configuration: Map<String, Any>,
-    ) = configurationRepository.setValue(id, CONFIGURATION, blcksObjectMapper().writeValueAsString(configuration))
+    ) = configurationRepository.setValue(CONFIGURATION, id, configuration)
 
     override fun list(
         permissions: ResourcePermissions,
@@ -294,39 +292,31 @@ class ServicesRepository(
             return null
         }
 
-        val value = configurationRepository.latestValue(CONFIGURATION, id) ?: return emptyMap()
-        return blcksObjectMapper().readValue(value, object : TypeReference<Map<String, Any>>() {})
+        val value = configurationRepository.latestMap(CONFIGURATION, id) ?: return emptyMap()
+
+        @Suppress("UNCHECKED_CAST")
+        return value as Map<String, Any>
     }
 
     fun listConfigurationVersions(id: ServiceId): List<ConfigurationRepository.Version> =
         configurationRepository.listVersions(CONFIGURATION, id)
 
-    @Transactional
-    fun update(
-        id: ServiceId,
-        name: String,
-        permissions: ResourcePermissions,
-    ): ServiceEntity? = update(id, name, null, permissions)
-
     /**
-     * Updates a service in place: renames it and, when [configuration] is provided, stores a new
-     * (config-versioned) configuration for it. Links are managed separately via [setLinks]. Returns
-     * the updated service, or null when [id] is not a current service.
+     * Updates a service in place: when [configuration] is provided, stores a new (config-versioned)
+     * configuration for it. The name is immutable — it is set on create only. Links are managed
+     * separately via [setLinks]. Returns the updated service, or null when [id] is not a current
+     * service.
      */
     @Transactional
     fun update(
         id: ServiceId,
-        name: String,
         configuration: Map<String, Any>?,
         permissions: ResourcePermissions,
     ): ServiceEntity? {
-        EntityName.requireValid(name)
-
         get(id, permissions) ?: return null
 
         dsl
             .update(SERVICES)
-            .set(SERVICES.NAME, name)
             .set(SERVICES.UPDATED, modelNow())
             .where(SERVICES.ID.eq(id.uuid))
             .execute()

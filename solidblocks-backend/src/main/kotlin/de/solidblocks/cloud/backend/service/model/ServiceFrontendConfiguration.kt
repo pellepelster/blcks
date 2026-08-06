@@ -22,9 +22,11 @@ import io.swagger.v3.oas.annotations.media.Schema
     JsonSubTypes.Type(value = TextConfigurationOption::class, name = "text"),
     JsonSubTypes.Type(value = SecretConfigurationOption::class, name = "secret"),
     JsonSubTypes.Type(value = NumberConfigurationOption::class, name = "number"),
+    JsonSubTypes.Type(value = BooleanConfigurationOption::class, name = "boolean"),
     JsonSubTypes.Type(value = ChoiceConfigurationOption::class, name = "choice"),
     JsonSubTypes.Type(value = ListConfigurationOption::class, name = "list"),
     JsonSubTypes.Type(value = KeyValueConfigurationOption::class, name = "keyvalue"),
+    JsonSubTypes.Type(value = TypedKeyValueConfigurationOption::class, name = "typedkeyvalue"),
 )
 @Schema(
     discriminatorProperty = "type",
@@ -32,9 +34,11 @@ import io.swagger.v3.oas.annotations.media.Schema
         DiscriminatorMapping(value = "text", schema = TextConfigurationOption::class),
         DiscriminatorMapping(value = "secret", schema = SecretConfigurationOption::class),
         DiscriminatorMapping(value = "number", schema = NumberConfigurationOption::class),
+        DiscriminatorMapping(value = "boolean", schema = BooleanConfigurationOption::class),
         DiscriminatorMapping(value = "choice", schema = ChoiceConfigurationOption::class),
         DiscriminatorMapping(value = "list", schema = ListConfigurationOption::class),
         DiscriminatorMapping(value = "keyvalue", schema = KeyValueConfigurationOption::class),
+        DiscriminatorMapping(value = "typedkeyvalue", schema = TypedKeyValueConfigurationOption::class),
     ],
 )
 sealed class ConfigurationOption(
@@ -48,6 +52,8 @@ sealed class ConfigurationOption(
     val description: String? = null,
     /** declarative rules run server-side and (serialized) re-used by the frontend for early feedback */
     val validators: List<Validator>? = null,
+    /** when `true` the control is rendered disabled; its stored value is shown and posted back unchanged */
+    val readonly: Boolean = false,
 ) {
     abstract val type: String
 
@@ -181,6 +187,7 @@ private fun flattenContainers(containers: List<ConfigurationOptionContainer>): L
     JsonSubTypes.Type(value = TextConfigurationOption::class, name = "text"),
     JsonSubTypes.Type(value = SecretConfigurationOption::class, name = "secret"),
     JsonSubTypes.Type(value = NumberConfigurationOption::class, name = "number"),
+    JsonSubTypes.Type(value = BooleanConfigurationOption::class, name = "boolean"),
     JsonSubTypes.Type(value = ChoiceConfigurationOption::class, name = "choice"),
 )
 @Schema(
@@ -189,6 +196,7 @@ private fun flattenContainers(containers: List<ConfigurationOptionContainer>): L
         DiscriminatorMapping(value = "text", schema = TextConfigurationOption::class),
         DiscriminatorMapping(value = "secret", schema = SecretConfigurationOption::class),
         DiscriminatorMapping(value = "number", schema = NumberConfigurationOption::class),
+        DiscriminatorMapping(value = "boolean", schema = BooleanConfigurationOption::class),
         DiscriminatorMapping(value = "choice", schema = ChoiceConfigurationOption::class),
     ],
 )
@@ -198,7 +206,8 @@ sealed class SimpleConfigurationOption(
     title: String? = null,
     description: String? = null,
     validators: List<Validator>? = null,
-) : ConfigurationOption(attribute, required, title, description, validators)
+    readonly: Boolean = false,
+) : ConfigurationOption(attribute, required, title, description, validators, readonly)
 
 /**
  * text control, not masked
@@ -209,7 +218,8 @@ class TextConfigurationOption(
     title: String? = null,
     description: String? = null,
     validators: List<Validator>? = null,
-) : SimpleConfigurationOption(attribute, required, title, description, validators),
+    readonly: Boolean = false,
+) : SimpleConfigurationOption(attribute, required, title, description, validators, readonly),
     Typed<String> {
     override val type = "text"
 }
@@ -243,6 +253,28 @@ class NumberConfigurationOption(
 }
 
 /**
+ * on/off switch control; its value is posted as a json boolean
+ */
+class BooleanConfigurationOption(
+    attribute: String,
+    required: Boolean = false,
+    title: String? = null,
+    description: String? = null,
+    validators: List<Validator>? = null,
+    readonly: Boolean = false,
+) : SimpleConfigurationOption(attribute, required, title, description, validators, readonly),
+    Typed<Boolean> {
+    override val type = "boolean"
+
+    override fun validateValue(value: Any?): List<ErrorMessage> =
+        if (value is Boolean) {
+            emptyList()
+        } else {
+            listOf(ErrorMessage("INVALID_BOOLEAN", attribute, "'$attribute' must be a boolean"))
+        }
+}
+
+/**
  * a single choice of a [ChoiceConfigurationOption]: `label` is shown in the frontend, `name` is
  * the value written to the produced json
  */
@@ -253,23 +285,25 @@ data class DropdownChoice(
 
 /**
  * how a [ChoiceConfigurationOption] is rendered and whether one or several choices can be picked:
- * `dropdown` is a single-select dropdown, `multi` a checkbox list and `tag` a tag/chip selector;
- * `multi` and `tag` are multi-select
+ * `dropdown` is a single-select dropdown, `card` a single-select grid of selectable cards,
+ * `multi` a checkbox list and `tag` a tag/chip selector; `multi` and `tag` are multi-select
  */
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class ChoiceDisplay {
     dropdown,
+    card,
     multi,
     tag,
 }
 
 /**
- * choice control. [display] selects the rendering and selection mode: `dropdown` is single-select
- * and stores the selected choice's `name` (a `String`); `multi` (checkbox list) and `tag` (tag/chip
- * selector) are multi-select and store the list of selected `name`s (a `List<String>`).
+ * choice control. [display] selects the rendering and selection mode: `dropdown` and `card` (card
+ * grid) are single-select and store the selected choice's `name` (a `String`); `multi` (checkbox
+ * list) and `tag` (tag/chip selector) are multi-select and store the list of selected `name`s (a
+ * `List<String>`).
  *
- * Use the [dropdown], [multi] and [tag] factories so the produced value type [T] is fixed to match
- * the selection mode.
+ * Use the [dropdown], [card], [multi] and [tag] factories so the produced value type [T] is fixed
+ * to match the selection mode.
  */
 class ChoiceConfigurationOption<out T> private constructor(
     attribute: String,
@@ -278,7 +312,8 @@ class ChoiceConfigurationOption<out T> private constructor(
     required: Boolean,
     title: String?,
     description: String?,
-) : SimpleConfigurationOption(attribute, required, title, description),
+    readonly: Boolean = false,
+) : SimpleConfigurationOption(attribute, required, title, description, readonly = readonly),
     Typed<T> {
     override val type = "choice"
 
@@ -299,8 +334,19 @@ class ChoiceConfigurationOption<out T> private constructor(
             required: Boolean = false,
             title: String? = null,
             description: String? = null,
+            readonly: Boolean = false,
         ): ChoiceConfigurationOption<String> =
-            ChoiceConfigurationOption(attribute, choices, ChoiceDisplay.dropdown, required, title, description)
+            ChoiceConfigurationOption(attribute, choices, ChoiceDisplay.dropdown, required, title, description, readonly)
+
+        /** single-select card grid; its value is the selected choice's `name`. */
+        fun card(
+            attribute: String,
+            choices: List<DropdownChoice>,
+            required: Boolean = false,
+            title: String? = null,
+            description: String? = null,
+        ): ChoiceConfigurationOption<String> =
+            ChoiceConfigurationOption(attribute, choices, ChoiceDisplay.card, required, title, description)
 
         /** multi-select checkbox list; its value is the list of selected `name`s. */
         fun multi(
@@ -354,6 +400,38 @@ class KeyValueConfigurationOption(
 ) : ConfigurationOption(attribute, required, title, description),
     Typed<Map<String, String>> {
     override val type = "keyvalue"
+}
+
+/**
+ * key/value control over a predefined key set, edited as inline rows: each entry's key is picked
+ * from [keys] (an entry's key is the key option's `attribute`, its display label the key option's
+ * `title` falling back to the raw key) and its value control follows that key's option type
+ * (text/secret/number/boolean/choice; choice keys should use the `dropdown` display). its value is
+ * a json object mapping each picked key to its typed value
+ */
+class TypedKeyValueConfigurationOption(
+    attribute: String,
+    val keys: List<SimpleConfigurationOption>,
+    val keyLabel: String = "Key",
+    val valueLabel: String = "Value",
+    required: Boolean = false,
+    title: String? = null,
+    description: String? = null,
+) : ConfigurationOption(attribute, required, title, description),
+    Typed<Map<String, Any?>> {
+    override val type = "typedkeyvalue"
+
+    /** every entry's key must be one of [keys]; each value is validated by its key's own option */
+    override fun validateValue(value: Any?): List<ErrorMessage> {
+        if (value !is Map<*, *>) {
+            return listOf(ErrorMessage("INVALID_VALUE", attribute, "'$attribute' must be a json object"))
+        }
+        val byAttribute = keys.associateBy { it.attribute }
+        return value.entries.flatMap { (key, entryValue) ->
+            byAttribute[key.toString()]?.validate(entryValue)
+                ?: listOf(ErrorMessage("UNKNOWN_KEY", attribute, "'$key' is not a valid key for '$attribute'"))
+        }
+    }
 }
 
 /**

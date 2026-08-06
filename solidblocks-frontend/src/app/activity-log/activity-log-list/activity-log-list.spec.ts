@@ -76,9 +76,13 @@ describe('ActivityLogList', () => {
     expect((create().nativeElement as HTMLElement).textContent).toContain('137 entries');
   });
 
-  it('hides the paginator when everything fits on one page', () => {
+  it('shows the paginator even when everything fits on one page', () => {
     configure(() => of(page([entry('log-1', 'server created')], 3)));
-    expect((create().nativeElement as HTMLElement).querySelector('.pagination')).toBeNull();
+    const el = create().nativeElement as HTMLElement;
+    expect(el.querySelector('.pagination')).not.toBeNull();
+    const items = el.querySelectorAll('.page-item');
+    expect(items[0].classList.contains('disabled')).toBe(true);
+    expect(items[items.length - 1].classList.contains('disabled')).toBe(true);
   });
 
   it('loads the next page when the paginator emits', () => {

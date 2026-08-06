@@ -1,0 +1,163 @@
+kotlin version: 2.3.0
+error message: java.lang.RuntimeException: Exception while generating code for:
+FUN name:latestJson visibility:public modality:OPEN returnType:kotlinx.serialization.json.JsonElement?
+  VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:de.solidblocks.cloud.model.configuration.ConfigurationRepository
+  VALUE_PARAMETER kind:Regular name:name index:1 type:kotlin.String?
+  VALUE_PARAMETER kind:Regular name:id index:2 type:de.solidblocks.cloud.model.entities.EntityId?
+    EXPRESSION_BODY
+      ERROR_EXPR 'Default Stub' type=de.solidblocks.cloud.model.entities.EntityId?
+  VALUE_PARAMETER kind:Regular name:version index:3 type:kotlin.Int?
+    EXPRESSION_BODY
+      ERROR_EXPR 'Default Stub' type=kotlin.Int?
+  BLOCK_BODY
+    RETURN type=kotlin.Nothing from='public open fun latestJson (name: kotlin.String?, id: de.solidblocks.cloud.model.entities.EntityId?, version: kotlin.Int?): kotlinx.serialization.json.JsonElement? declared in de.solidblocks.cloud.model.configuration.ConfigurationRepository'
+      BLOCK type=kotlinx.serialization.json.JsonElement? origin=FOLDED_SAFE_CALL
+        WHEN type=kotlinx.serialization.json.JsonElement? origin=FOLDED_SAFE_CALL
+          BRANCH
+            if: CALL 'public final fun ANDAND (arg0: kotlin.Boolean, arg1: kotlin.Boolean): kotlin.Boolean declared in kotlin.internal.ir' type=kotlin.Boolean origin=null
+              ARG arg0: CALL 'public final fun ANDAND (arg0: kotlin.Boolean, arg1: kotlin.Boolean): kotlin.Boolean declared in kotlin.internal.ir' type=kotlin.Boolean origin=null
+                ARG arg0: COMPOSITE type=kotlin.Boolean origin=null
+                  VAR IR_TEMPORARY_VARIABLE name:tmp1_safe_receiver type:de.solidblocks.cloud.model.db.tables.records.ConfigurationValuesRecord? [val]
+                    CALL 'private open fun latestRow (id: java.util.UUID?, name: kotlin.String?, version: kotlin.Int?): de.solidblocks.cloud.model.db.tables.records.ConfigurationValuesRecord? declared in de.solidblocks.cloud.model.configuration.ConfigurationRepository' type=de.solidblocks.cloud.model.db.tables.records.ConfigurationValuesRecord? origin=null
+                      ARG <this>: GET_VAR '<this>: de.solidblocks.cloud.model.configuration.ConfigurationRepository declared in de.solidblocks.cloud.model.configuration.ConfigurationRepository.latestJson' type=de.solidblocks.cloud.model.configuration.ConfigurationRepository origin=IMPLICIT_ARGUMENT
+                      ARG id: BLOCK type=java.util.UUID? origin=FOLDED_SAFE_CALL
+                        WHEN type=java.util.UUID? origin=FOLDED_SAFE_CALL
+                          BRANCH
+                            if: COMPOSITE type=kotlin.Boolean origin=null
+                              CALL 'public final fun not (): kotlin.Boolean [operator] declared in kotlin.Boolean' type=kotlin.Boolean origin=null
+                                ARG <this>: CALL 'public final fun EQEQ (arg0: kotlin.Any?, arg1: kotlin.Any?): kotlin.Boolean declared in kotlin.internal.ir' type=kotlin.Boolean origin=null
+                                  ARG arg0: GET_VAR 'id: de.solidblocks.cloud.model.entities.EntityId? declared in de.solidblocks.cloud.model.configuration.ConfigurationRepository.latestJson' type=de.solidblocks.cloud.model.entities.EntityId? origin=null
+                                  ARG arg1: CONST Null type=kotlin.Nothing? value=null
+                            then: CALL 'public final fun <get-uuid> (): java.util.UUID declared in de.solidblocks.cloud.model.entities.EntityId' type=java.util.UUID origin=GET_PROPERTY
+                              ARG <this>: TYPE_OP type=de.solidblocks.cloud.model.entities.EntityId origin=IMPLICIT_CAST typeOperand=de.solidblocks.cloud.model.entities.EntityId
+                                GET_VAR 'id: de.solidblocks.cloud.model.entities.EntityId? declared in de.solidblocks.cloud.model.configuration.ConfigurationRepository.latestJson' type=de.solidblocks.cloud.model.entities.EntityId? origin=null
+                          BRANCH
+                            if: CONST Boolean type=kotlin.Boolean value=true
+                            then: CONST Null type=kotlin.Nothing? value=null
+                      ARG name: GET_VAR 'name: kotlin.String? declared in de.solidblocks.cloud.model.configuration.ConfigurationRepository.latestJson' type=kotlin.String? origin=null
+                      ARG version: GET_VAR 'version: kotlin.Int? declared in de.solidblocks.cloud.model.configuration.ConfigurationRepository.latestJson' type=kotlin.Int? origin=null
+                  CALL 'public final fun not (): kotlin.Boolean [operator] declared in kotlin.Boolean' type=kotlin.Boolean origin=null
+                    ARG <this>: CALL 'public final fun EQEQ (arg0: kotlin.Any?, arg1: kotlin.Any?): kotlin.Boolean declared in kotlin.internal.ir' type=kotlin.Boolean origin=null
+                      ARG arg0: GET_VAR 'val tmp1_safe_receiver: de.solidblocks.cloud.model.db.tables.records.ConfigurationValuesRecord? [val] declared in de.solidblocks.cloud.model.configuration.ConfigurationRepository.latestJson' type=de.solidblocks.cloud.model.db.tables.records.ConfigurationValuesRecord? origin=null
+                      ARG arg1: CONST Null type=kotlin.Nothing? value=null
+                ARG arg1: COMPOSITE type=kotlin.Boolean origin=null
+                  VAR IR_TEMPORARY_VARIABLE name:tmp2_safe_receiver type:org.jooq.JSONB? [val]
+                    CALL 'public open fun <get-configValue> (): org.jooq.JSONB? declared in de.solidblocks.cloud.model.db.tables.records.ConfigurationValuesRecord' type=org.jooq.JSONB? origin=GET_PROPERTY
+                      ARG <this>: TYPE_OP type=de.solidblocks.cloud.model.db.tables.records.ConfigurationValuesRecord origin=IMPLICIT_CAST typeOperand=de.solidblocks.cloud.model.db.tables.records.ConfigurationValuesRecord
+                        GET_VAR 'val tmp1_safe_receiver: de.solidblocks.cloud.model.db.tables.records.ConfigurationValuesRecord? [val] declared in de.solidblocks.cloud.model.configuration.ConfigurationRepository.latestJson' type=de.solidblocks.cloud.model.db.tables.records.ConfigurationValuesRecord? origin=null
+                  CALL 'public final fun not (): kotlin.Boolean [operator] declared in kotlin.Boolean' type=kotlin.Boolean origin=null
+                    ARG <this>: CALL 'public final fun EQEQ (arg0: kotlin.Any?, arg1: kotlin.Any?): kotlin.Boolean declared in kotlin.internal.ir' type=kotlin.Boolean origin=null
+                      ARG arg0: GET_VAR 'val tmp2_safe_receiver: org.jooq.JSONB? [val] declared in de.solidblocks.cloud.model.configuration.ConfigurationRepository.latestJson' type=org.jooq.JSONB? origin=null
+                      ARG arg1: CONST Null type=kotlin.Nothing? value=null
+              ARG arg1: COMPOSITE type=kotlin.Boolean origin=null
+                VAR IR_TEMPORARY_VARIABLE name:tmp3_safe_receiver type:@[EnhancedNullability] @[NotNull(value = <null>)] kotlin.String [val]
+                  CALL 'public final fun data (): @[NotNull(value = <null>)] @[EnhancedNullability] kotlin.String declared in org.jooq.JSONB' type=@[EnhancedNullability] @[NotNull(value = <null>)] kotlin.String origin=null
+                    ARG <this>: TYPE_OP type=org.jooq.JSONB origin=IMPLICIT_CAST typeOperand=org.jooq.JSONB
+                      GET_VAR 'val tmp2_safe_receiver: org.jooq.JSONB? [val] declared in de.solidblocks.cloud.model.configuration.ConfigurationRepository.latestJson' type=org.jooq.JSONB? origin=null
+                CALL 'public final fun not (): kotlin.Boolean [operator] declared in kotlin.Boolean' type=kotlin.Boolean origin=null
+                  ARG <this>: CALL 'public final fun EQEQ (arg0: kotlin.Any?, arg1: kotlin.Any?): kotlin.Boolean declared in kotlin.internal.ir' type=kotlin.Boolean origin=null
+                    ARG arg0: GET_VAR 'val tmp3_safe_receiver: @[EnhancedNullability] @[NotNull(value = <null>)] kotlin.String [val] declared in de.solidblocks.cloud.model.configuration.ConfigurationRepository.latestJson' type=@[EnhancedNullability] @[NotNull(value = <null>)] kotlin.String origin=null
+                    ARG arg1: CONST Null type=kotlin.Nothing? value=null
+            then: CALL 'public final fun let <T, R> (<this>: T of kotlin.StandardKt.let, block: kotlin.Function1<T of kotlin.StandardKt.let, R of kotlin.StandardKt.let>): R of kotlin.StandardKt.let [inline] declared in kotlin.StandardKt' type=kotlinx.serialization.json.JsonElement origin=null
+              TYPE_ARG T: @[NotNull(value = <null>)] kotlin.String
+              TYPE_ARG R: kotlinx.serialization.json.JsonElement
+              ARG <this>: TYPE_OP type=@[EnhancedNullability] @[NotNull(value = <null>)] kotlin.String origin=IMPLICIT_CAST typeOperand=@[EnhancedNullability] @[NotNull(value = <null>)] kotlin.String
+                GET_VAR 'val tmp3_safe_receiver: @[EnhancedNullability] @[NotNull(value = <null>)] kotlin.String [val] declared in de.solidblocks.cloud.model.configuration.ConfigurationRepository.latestJson' type=@[EnhancedNullability] @[NotNull(value = <null>)] kotlin.String? origin=null
+              ARG block: RICH_FUNCTION_REFERENCE type=kotlin.Function1<@[NotNull(value = <null>)] kotlin.String, kotlinx.serialization.json.JsonElement> origin=INLINE_LAMBDA reflectionTarget='null'
+                overriddenFunctionSymbol: public abstract fun invoke (p1: P1 of kotlin.Function1): R of kotlin.Function1 [operator] declared in kotlin.Function1
+                bound this$0: GET_VAR '<this>: de.solidblocks.cloud.model.configuration.ConfigurationRepository declared in de.solidblocks.cloud.model.configuration.ConfigurationRepository.latestJson' type=de.solidblocks.cloud.model.configuration.ConfigurationRepository origin=null
+                invoke: FUN INLINE_LAMBDA name:latestJson$lambda$0 visibility:private modality:FINAL returnType:kotlinx.serialization.json.JsonElement
+                  VALUE_PARAMETER BOUND_VALUE_PARAMETER kind:Regular name:this$0 index:0 type:de.solidblocks.cloud.model.configuration.ConfigurationRepository
+                  VALUE_PARAMETER kind:Regular name:it index:1 type:@[NotNull(value = <null>)] kotlin.String
+                  BLOCK_BODY
+                    VAR name:$i$a$-let-ConfigurationRepository$latestJson$1 type:kotlin.Int [val]
+                      CONST Int type=kotlin.Int value=0
+                    RETURN type=kotlin.Nothing from='private final fun latestJson$lambda$0 (this$0: de.solidblocks.cloud.model.configuration.ConfigurationRepository, it: @[NotNull(value = <null>)] kotlin.String): kotlinx.serialization.json.JsonElement declared in de.solidblocks.cloud.model.configuration.ConfigurationRepository.latestJson'
+                      CALL 'public final fun parseToJsonElement (string: kotlin.String): kotlinx.serialization.json.JsonElement [fake_override] declared in kotlinx.serialization.json.Json.Default' type=kotlinx.serialization.json.JsonElement origin=null
+                        ARG <this>: GET_FIELD 'FIELD PROPERTY_BACKING_FIELD name:json type:kotlinx.serialization.json.Json.Default visibility:private [final]' type=kotlinx.serialization.json.Json.Default origin=null
+                          receiver: GET_VAR 'this$0: de.solidblocks.cloud.model.configuration.ConfigurationRepository declared in de.solidblocks.cloud.model.configuration.ConfigurationRepository.latestJson.latestJson$lambda$0' type=de.solidblocks.cloud.model.configuration.ConfigurationRepository origin=null
+                        ARG string: GET_VAR 'it: @[NotNull(value = <null>)] kotlin.String declared in de.solidblocks.cloud.model.configuration.ConfigurationRepository.latestJson.latestJson$lambda$0' type=@[NotNull(value = <null>)] kotlin.String origin=null
+          BRANCH
+            if: CONST Boolean type=kotlin.Boolean value=true
+            then: CONST Null type=kotlin.Nothing? value=null
+
+	at org.jetbrains.kotlin.backend.jvm.codegen.FunctionCodegen.generate(FunctionCodegen.kt:56)
+	at org.jetbrains.kotlin.backend.jvm.codegen.FunctionCodegen.generate$default(FunctionCodegen.kt:49)
+	at org.jetbrains.kotlin.backend.jvm.codegen.ClassCodegen.generateMethodNode(ClassCodegen.kt:428)
+	at org.jetbrains.kotlin.backend.jvm.codegen.ClassCodegen.generateMethod(ClassCodegen.kt:445)
+	at org.jetbrains.kotlin.backend.jvm.codegen.ClassCodegen.generate(ClassCodegen.kt:168)
+	at org.jetbrains.kotlin.backend.jvm.JvmIrCodegenFactory.generateFile(JvmIrCodegenFactory.kt:467)
+	at org.jetbrains.kotlin.backend.jvm.JvmIrCodegenFactory.invokeCodegen(JvmIrCodegenFactory.kt:433)
+	at org.jetbrains.kotlin.cli.jvm.compiler.KotlinToJVMBytecodeCompiler.runCodegen$cli(KotlinToJVMBytecodeCompiler.kt:409)
+	at org.jetbrains.kotlin.cli.pipeline.jvm.JvmBackendPipelinePhase.executePhase(JvmBackendPipelinePhase.kt:89)
+	at org.jetbrains.kotlin.cli.pipeline.jvm.JvmBackendPipelinePhase.executePhase(JvmBackendPipelinePhase.kt:27)
+	at org.jetbrains.kotlin.cli.pipeline.PipelinePhase.phaseBody(PipelinePhase.kt:68)
+	at org.jetbrains.kotlin.cli.pipeline.PipelinePhase.phaseBody(PipelinePhase.kt:58)
+	at org.jetbrains.kotlin.config.phaser.NamedCompilerPhase.invoke(CompilerPhase.kt:102)
+	at org.jetbrains.kotlin.backend.common.phaser.CompositePhase.invoke(PhaseBuilders.kt:22)
+	at org.jetbrains.kotlin.config.phaser.CompilerPhaseKt.invokeToplevel(CompilerPhase.kt:53)
+	at org.jetbrains.kotlin.cli.pipeline.AbstractCliPipeline.runPhasedPipeline(AbstractCliPipeline.kt:109)
+	at org.jetbrains.kotlin.cli.pipeline.AbstractCliPipeline.execute(AbstractCliPipeline.kt:68)
+	at org.jetbrains.kotlin.cli.jvm.K2JVMCompiler.doExecutePhased(K2JVMCompiler.kt:51)
+	at org.jetbrains.kotlin.cli.jvm.K2JVMCompiler.doExecutePhased(K2JVMCompiler.kt:42)
+	at org.jetbrains.kotlin.cli.common.CLICompiler.execImpl(CLICompiler.kt:89)
+	at org.jetbrains.kotlin.cli.common.CLICompiler.exec(CLICompiler.kt:359)
+	at org.jetbrains.kotlin.incremental.IncrementalJvmCompilerRunnerBase.runCompiler(IncrementalJvmCompilerRunnerBase.kt:178)
+	at org.jetbrains.kotlin.incremental.IncrementalJvmCompilerRunnerBase.runCompiler(IncrementalJvmCompilerRunnerBase.kt:40)
+	at org.jetbrains.kotlin.incremental.IncrementalCompilerRunner.doCompile(IncrementalCompilerRunner.kt:504)
+	at org.jetbrains.kotlin.incremental.IncrementalCompilerRunner.compileImpl(IncrementalCompilerRunner.kt:418)
+	at org.jetbrains.kotlin.incremental.IncrementalCompilerRunner.compileNonIncrementally(IncrementalCompilerRunner.kt:301)
+	at org.jetbrains.kotlin.incremental.IncrementalCompilerRunner.compile(IncrementalCompilerRunner.kt:128)
+	at org.jetbrains.kotlin.daemon.CompileServiceImplBase.execIncrementalCompiler(CompileServiceImpl.kt:684)
+	at org.jetbrains.kotlin.daemon.CompileServiceImplBase.access$execIncrementalCompiler(CompileServiceImpl.kt:94)
+	at org.jetbrains.kotlin.daemon.CompileServiceImpl.compile(CompileServiceImpl.kt:1810)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at java.rmi/sun.rmi.server.UnicastServerRef.dispatch(UnicastServerRef.java:360)
+	at java.rmi/sun.rmi.transport.Transport$1.run(Transport.java:200)
+	at java.rmi/sun.rmi.transport.Transport$1.run(Transport.java:197)
+	at java.base/java.security.AccessController.doPrivileged(AccessController.java:714)
+	at java.rmi/sun.rmi.transport.Transport.serviceCall(Transport.java:196)
+	at java.rmi/sun.rmi.transport.tcp.TCPTransport.handleMessages(TCPTransport.java:598)
+	at java.rmi/sun.rmi.transport.tcp.TCPTransport$ConnectionHandler.run0(TCPTransport.java:844)
+	at java.rmi/sun.rmi.transport.tcp.TCPTransport$ConnectionHandler.lambda$run$0(TCPTransport.java:721)
+	at java.base/java.security.AccessController.doPrivileged(AccessController.java:400)
+	at java.rmi/sun.rmi.transport.tcp.TCPTransport$ConnectionHandler.run(TCPTransport.java:720)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)
+	at java.base/java.lang.Thread.run(Thread.java:1583)
+Caused by: java.lang.OutOfMemoryError: GC overhead limit exceeded
+	at java.base/java.util.ArrayList.iterator(ArrayList.java:1029)
+	at org.jetbrains.kotlin.backend.jvm.codegen.ExpressionCodegen.visitStatementContainer(ExpressionCodegen.kt:1586)
+	at org.jetbrains.kotlin.backend.jvm.codegen.ExpressionCodegen.visitBlockBody(ExpressionCodegen.kt:494)
+	at org.jetbrains.kotlin.backend.jvm.codegen.ExpressionCodegen.visitBlockBody(ExpressionCodegen.kt:138)
+	at org.jetbrains.kotlin.ir.expressions.IrBlockBody.accept(IrBlockBody.kt:20)
+	at org.jetbrains.kotlin.backend.jvm.codegen.ExpressionCodegen.generate(ExpressionCodegen.kt:231)
+	at org.jetbrains.kotlin.backend.jvm.codegen.FunctionCodegen.doGenerate(FunctionCodegen.kt:132)
+	at org.jetbrains.kotlin.backend.jvm.codegen.FunctionCodegen.generate(FunctionCodegen.kt:53)
+	at org.jetbrains.kotlin.backend.jvm.codegen.FunctionCodegen.generate$default(FunctionCodegen.kt:49)
+	at org.jetbrains.kotlin.backend.jvm.codegen.ClassCodegen.generateMethodNode(ClassCodegen.kt:428)
+	at org.jetbrains.kotlin.backend.jvm.codegen.ClassCodegen.generateMethod(ClassCodegen.kt:445)
+	at org.jetbrains.kotlin.backend.jvm.codegen.ClassCodegen.generate(ClassCodegen.kt:168)
+	at org.jetbrains.kotlin.backend.jvm.JvmIrCodegenFactory.generateFile(JvmIrCodegenFactory.kt:467)
+	at org.jetbrains.kotlin.backend.jvm.JvmIrCodegenFactory.invokeCodegen(JvmIrCodegenFactory.kt:433)
+	at org.jetbrains.kotlin.cli.jvm.compiler.KotlinToJVMBytecodeCompiler.runCodegen$cli(KotlinToJVMBytecodeCompiler.kt:409)
+	at org.jetbrains.kotlin.cli.pipeline.jvm.JvmBackendPipelinePhase.executePhase(JvmBackendPipelinePhase.kt:89)
+	at org.jetbrains.kotlin.cli.pipeline.jvm.JvmBackendPipelinePhase.executePhase(JvmBackendPipelinePhase.kt:27)
+	at org.jetbrains.kotlin.cli.pipeline.PipelinePhase.phaseBody(PipelinePhase.kt:68)
+	at org.jetbrains.kotlin.cli.pipeline.PipelinePhase.phaseBody(PipelinePhase.kt:58)
+	at org.jetbrains.kotlin.config.phaser.NamedCompilerPhase.invoke(CompilerPhase.kt:102)
+	at org.jetbrains.kotlin.backend.common.phaser.CompositePhase.invoke(PhaseBuilders.kt:22)
+	at org.jetbrains.kotlin.config.phaser.CompilerPhaseKt.invokeToplevel(CompilerPhase.kt:53)
+	at org.jetbrains.kotlin.cli.pipeline.AbstractCliPipeline.runPhasedPipeline(AbstractCliPipeline.kt:109)
+	at org.jetbrains.kotlin.cli.pipeline.AbstractCliPipeline.execute(AbstractCliPipeline.kt:68)
+	at org.jetbrains.kotlin.cli.jvm.K2JVMCompiler.doExecutePhased(K2JVMCompiler.kt:51)
+	at org.jetbrains.kotlin.cli.jvm.K2JVMCompiler.doExecutePhased(K2JVMCompiler.kt:42)
+	at org.jetbrains.kotlin.cli.common.CLICompiler.execImpl(CLICompiler.kt:89)
+	at org.jetbrains.kotlin.cli.common.CLICompiler.exec(CLICompiler.kt:359)
+	at org.jetbrains.kotlin.incremental.IncrementalJvmCompilerRunnerBase.runCompiler(IncrementalJvmCompilerRunnerBase.kt:178)
+	at org.jetbrains.kotlin.incremental.IncrementalJvmCompilerRunnerBase.runCompiler(IncrementalJvmCompilerRunnerBase.kt:40)
+	at org.jetbrains.kotlin.incremental.IncrementalCompilerRunner.doCompile(IncrementalCompilerRunner.kt:504)
+	at org.jetbrains.kotlin.incremental.IncrementalCompilerRunner.compileImpl(IncrementalCompilerRunner.kt:418)
+
+

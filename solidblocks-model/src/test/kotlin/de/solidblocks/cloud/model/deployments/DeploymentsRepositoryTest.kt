@@ -205,7 +205,7 @@ class DeploymentsRepositoryTest
 
             // the service is updated in place, so it keeps its id
             modelTestbed.servicesRepository
-                .update(fixture.service.id, randomName("service"), adminPermissions())
+                .update(fixture.service.id, mapOf("image" to "nginx"), adminPermissions())
                 .shouldNotBeNull()
 
             repository.get(deployment.id, adminPermissions())!!.service.id shouldBe fixture.service.id

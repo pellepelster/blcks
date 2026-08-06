@@ -45,6 +45,16 @@
           @for (sub of option().options; track sub.attribute) {
             <div class="mb-3">
               @switch (sub.type) {
+                @case (optionType.boolean) {
+                  <app-checkbox
+                    [label]="optionTitle(sub)"
+                    [description]="sub.description ?? ''"
+                    [field]="fieldId(sub.attribute)"
+                    [required]="sub.required"
+                    [formControlName]="fieldId(sub.attribute)"
+                    [errors]="errors()"
+                  />
+                }
                 @case (optionType.choice) {
                   @switch (display(sub)) {
                     @case (choiceDisplay.multi) {
@@ -60,6 +70,17 @@
                     }
                     @case (choiceDisplay.tag) {
                       <app-tag-select
+                        [label]="optionTitle(sub)"
+                        [description]="sub.description ?? ''"
+                        [field]="fieldId(sub.attribute)"
+                        [choices]="choices(sub)"
+                        [required]="sub.required"
+                        [formControlName]="fieldId(sub.attribute)"
+                        [errors]="errors()"
+                      />
+                    }
+                    @case (choiceDisplay.card) {
+                      <app-card-select
                         [label]="optionTitle(sub)"
                         [description]="sub.description ?? ''"
                         [field]="fieldId(sub.attribute)"
