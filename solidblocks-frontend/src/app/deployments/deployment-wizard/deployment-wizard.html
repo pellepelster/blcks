@@ -2,9 +2,9 @@
   @if (loading()) {
     <p class="text-muted">Loading…</p>
   } @else if (loadError()) {
-    <div class="alert alert-danger" role="alert">Could not load services or servers.</div>
+    <div class="alert alert-danger" role="alert">Could not load services or environments.</div>
   } @else {
-    <app-page-header title="New deployment" subtitle="Deploy a service to a server">
+    <app-page-header title="New deployment" subtitle="Deploy a service to an environment">
       <button type="button" routerLink="/deployments" class="btn btn-link px-0">× Cancel</button>
     </app-page-header>
 
@@ -85,23 +85,23 @@
               }
             }
             @case (2) {
-              <h2 class="h6 mb-3">Select a server</h2>
-              @if (deployableServers().length === 0) {
-                <p class="text-muted mb-0">
-                  No servers attached to an environment are available. Add a server first.
-                </p>
+              <h2 class="h6 mb-3">Select an environment</h2>
+              @if (environments().length === 0) {
+                <p class="text-muted mb-0">No environments available.</p>
               } @else {
                 <div class="option-list">
-                  @for (server of deployableServers(); track server.id) {
+                  @for (environment of environments(); track environment.id) {
                     <button
                       type="button"
                       class="option"
-                      [class.selected]="selectedServer()?.id === server.id"
-                      (click)="selectServer(server)"
+                      [class.selected]="selectedEnvironment()?.id === environment.id"
+                      (click)="selectEnvironment(environment)"
                     >
-                      <span class="font-mono fw-semibold">{{ server.resourceId }}</span>
-                      <span class="text-secondary">{{ server.serverType }}</span>
-                      <span class="ms-auto label-mono">env: {{ server.environment }}</span>
+                      <span class="fw-semibold">{{ environment.name }}</span>
+                      <span class="font-mono text-secondary">{{ environment.resourceId }}</span>
+                      @if (environment.publicDefault) {
+                        <span class="ms-auto label-mono">default</span>
+                      }
                     </button>
                   }
                 </div>

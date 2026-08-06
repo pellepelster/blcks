@@ -22,7 +22,7 @@ describe('DeploymentList', () => {
       id: 'dep-1',
       resourceId: 'res1',
       service: { id: 'svc-1', name: 'alpha', type: 'docker' },
-      server: { id: 'srv-1', resourceId: 'abc123' },
+      servers: [{ id: 'srv-1', resourceId: 'abc123' }],
       environment: { id: 'env-1', name: 'default', tenant: 'acme' },
       version: 2,
       status: 'unknown',
@@ -45,12 +45,17 @@ describe('DeploymentList', () => {
       .forEach((req) => req.flush(deployments));
   }
 
-  it('lists deployments with their service, version, server and environment', () => {
+  it('lists deployments with their service, version, servers and environment', () => {
     const el = render(() => flushList([deployment()]));
     expect(el.textContent).toContain('alpha');
     expect(el.textContent).toContain('v2');
     expect(el.textContent).toContain('abc123');
     expect(el.textContent).toContain('default');
+  });
+
+  it('renders a placeholder for a deployment without assigned servers', () => {
+    const el = render(() => flushList([deployment({ servers: [] })]));
+    expect(el.textContent).toContain('—');
   });
 
   it('hides superseded deployments, showing only the active one', () => {

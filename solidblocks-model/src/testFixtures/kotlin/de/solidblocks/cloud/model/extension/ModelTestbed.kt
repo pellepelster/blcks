@@ -18,6 +18,7 @@ import de.solidblocks.cloud.model.db.tables.references.SERVICE_LINK_VARIABLES
 import de.solidblocks.cloud.model.db.tables.references.SHEDLOCK
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.db.tables.references.USERS
+import de.solidblocks.cloud.model.deployments.DeploymentsRepository
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentsRepository
 import de.solidblocks.cloud.model.providers.ProviderEntity
@@ -50,6 +51,7 @@ class ModelTestbed(
     val resourceGroupsRepository = applicationContext.getBean(ResourceGroupsRepository::class.java)
     val tenantsRepository = applicationContext.getBean(TenantsRepository::class.java)
     val serversRepository = applicationContext.getBean(ServersRepository::class.java)
+    val deploymentsRepository = applicationContext.getBean(DeploymentsRepository::class.java)
     val environmentServersRepository = applicationContext.getBean(EnvironmentServersRepository::class.java)
     val serverTypesRepository = applicationContext.getBean(ServerTypesRepository::class.java)
     val providersRepository = applicationContext.getBean(ProvidersRepository::class.java)
@@ -172,8 +174,8 @@ class ModelTestbed(
                 ACTIVITY_LOG,
                 SERVICE_LINK_VARIABLES,
                 SERVICE_LINKS,
-                DEPLOYMENTS,
                 SERVERS,
+                DEPLOYMENTS,
                 SERVICES,
                 SERVER_TYPES,
                 ENVIRONMENTS,

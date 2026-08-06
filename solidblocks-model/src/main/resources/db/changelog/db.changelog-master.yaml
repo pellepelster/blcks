@@ -529,6 +529,12 @@ databaseChangeLog:
               - column:
                   name: ip_address_v6
                   type: varchar(64)
+              # FK to deployments is added after the deployments table is created below.
+              - column:
+                  name: deployment
+                  type: uuid
+                  constraints:
+                    nullable: true
         - createIndex:
             columns:
               - column:
@@ -554,6 +560,12 @@ databaseChangeLog:
                   name: environment
             indexName: idx_servers_environment
             tableName: servers
+        - createIndex:
+            columns:
+              - column:
+                  name: deployment
+            indexName: idx_servers_deployment
+            tableName: servers
         # A server is unassigned (both NULL), tenant-assigned (tenant set) or
         # environment-assigned (environment set, tenant derived via environments.tenant).
         - sql:
@@ -576,13 +588,6 @@ databaseChangeLog:
                   type: varchar(12)
                   constraints:
                     nullable: false
-              - column:
-                  name: server
-                  type: uuid
-                  constraints:
-                    nullable: false
-                    foreignKeyName: fk_deployments_server
-                    references: servers(id)
               - column:
                   name: environment
                   type: uuid
@@ -642,12 +647,14 @@ databaseChangeLog:
                   name: superseded_by
             indexName: idx_deployments_superseded_by
             tableName: deployments
-        - createIndex:
-            columns:
-              - column:
-                  name: server
-            indexName: idx_deployments_server
-            tableName: deployments
+        # Servers reference their deployment; added here because the servers table is
+        # created before deployments.
+        - addForeignKeyConstraint:
+            constraintName: fk_servers_deployment
+            baseTableName: servers
+            baseColumnNames: deployment
+            referencedTableName: deployments
+            referencedColumnNames: id
         # Deferred so a new deployment can supersede the active one (pointing at the new id)
         # before the new row is inserted; the reference is checked at commit.
         - addForeignKeyConstraint:
@@ -1028,5 +1035,5 @@ databaseChangeLog:
         - sql:
             sql: >-
               ALTER TABLE secrets
-              ADD CONSTRAINT check_secrets_single_scope
+              ADD CONSTRAINT check_secrets_single_scope 
               CHECK (num_nonnulls(environment, server, provider) = 1)

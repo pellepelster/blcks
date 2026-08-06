@@ -16,6 +16,8 @@
       <th scope="col" class="label-mono text-end">CPU</th>
       <th scope="col" class="label-mono text-end">Memory</th>
       <th scope="col" class="label-mono text-end">Disk</th>
+      <th scope="col" class="label-mono">Deployment</th>
+      <th scope="col" class="label-mono"><span class="visually-hidden">Actions</span></th>
     </tr>
   </thead>
   <tbody>
@@ -27,7 +29,98 @@
         <td class="font-mono text-end">{{ server.cpus }}</td>
         <td class="font-mono text-end">{{ formatMemory(server.memory) }}</td>
         <td class="font-mono text-end">{{ formatDisk(server) }}</td>
+        <td class="font-mono text-secondary">{{ server.deployment?.resourceId ?? '—' }}</td>
+        <td class="text-end">
+          @if (server.environmentId) {
+            @if (server.deployment) {
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-secondary"
+                [disabled]="submitting()"
+                (click)="unassign(server)"
+              >
+                Unassign
+              </button>
+            } @else {
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-primary"
+                [disabled]="submitting()"
+                (click)="openAssign(server)"
+              >
+                Assign
+              </button>
+            }
+          }
+        </td>
       </tr>
     }
   </tbody>
 </app-resource-list-page>
+
+@if (assigning(); as server) {
+  <div class="modal d-block" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Assign deployment</h5>
+          <button
+            type="button"
+            class="btn-close"
+            (click)="cancelAssign()"
+            aria-label="Close"
+          ></button>
+        </div>
+        <div class="modal-body">
+          <app-form-errors [errors]="errors()" />
+          @if (candidateDeployments().length === 0) {
+            <p class="text-muted mb-0">
+              No active deployments available in the environment of server
+              <span class="font-mono">{{ server.name }}</span
+              >.
+            </p>
+          } @else {
+            <p>
+              Select a deployment for server
+              <span class="font-mono">{{ server.name }}</span
+              >:
+            </p>
+            <div class="option-list">
+              @for (deployment of candidateDeployments(); track deployment.id) {
+                <button
+                  type="button"
+                  class="option"
+                  [class.selected]="selectedDeployment()?.id === deployment.id"
+                  (click)="selectDeployment(deployment)"
+                >
+                  <span class="fw-semibold">{{ deployment.service.name }}</span>
+                  <span class="font-mono text-secondary">{{ versionLabel(deployment) }}</span>
+                  <span class="ms-auto label-mono">{{ deployment.resourceId }}</span>
+                </button>
+              }
+            </div>
+          }
+        </div>
+        <div class="modal-footer">
+          <button
+            type="button"
+            class="btn btn-secondary"
+            [disabled]="submitting()"
+            (click)="cancelAssign()"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="submitting() || !selectedDeployment()"
+            (click)="confirmAssign()"
+          >
+            {{ submitting() ? 'Assigning…' : 'Assign deployment' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-backdrop fade show"></div>
+}

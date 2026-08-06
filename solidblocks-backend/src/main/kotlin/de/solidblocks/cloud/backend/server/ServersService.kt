@@ -3,12 +3,14 @@ package de.solidblocks.cloud.backend.server
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.cloud.ansible.roles.CommonRole
 import de.solidblocks.cloud.api.resources.ResourceGroup
+import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.model.ModelConstants.serverResourceId
 import de.solidblocks.cloud.model.ModelConstants.serversResourceId
+import de.solidblocks.cloud.model.entities.DeploymentId
 import de.solidblocks.cloud.model.entities.ServerId
 import de.solidblocks.cloud.model.entities.ServerName
 import de.solidblocks.cloud.model.entities.ServerTypeName
@@ -53,6 +55,7 @@ class ServersService(
     private val environmentServersRepository: EnvironmentServersRepository,
     private val serverTypeService: ServerTypeService,
     private val environmentService: EnvironmentService,
+    private val deploymentService: DeploymentService,
     private val activityLogService: ActivityLogService,
     private val secretService: SecretService,
     private val jobManager: JobManager,
@@ -177,6 +180,61 @@ class ServersService(
                 roles,
             ),
         )
+    }
+
+    @Transactional
+    fun assignDeployment(
+        id: ServerId,
+        deployment: DeploymentId,
+        permissions: ResourcePermissions,
+    ): ServerView {
+        val server =
+            repository.get(id, permissions)
+                ?: throw IllegalArgumentException("unknown server '${id.uuid}'")
+
+        if (server !is EnvironmentServerEntity) {
+            throw IllegalArgumentException("server '${id.uuid}' is not attached to an environment")
+        }
+
+        val deploymentEntity =
+            deploymentService.get(deployment, permissions)
+                ?: throw IllegalArgumentException("unknown deployment '${deployment.uuid}'")
+
+        if (deploymentEntity.environment.id != server.environment.id) {
+            throw IllegalArgumentException(
+                "deployment '${deployment.uuid}' is not in the environment of server '${id.uuid}'",
+            )
+        }
+
+        if (deploymentEntity.supersededBy != null) {
+            throw IllegalArgumentException("deployment '${deployment.uuid}' is superseded")
+        }
+
+        val updated = repository.updateDeployment(id, deployment, permissions)!!
+        activityLogService.log(
+            updated,
+            ActivityLogSeverity.info,
+            "deployment '${deploymentEntity.resourceId.id}' assigned to server '${updated.name.name}'",
+        )
+        return updated.toView(permissions)
+    }
+
+    @Transactional
+    fun unassignDeployment(
+        id: ServerId,
+        permissions: ResourcePermissions,
+    ): ServerView {
+        val server =
+            repository.get(id, permissions)
+                ?: throw IllegalArgumentException("unknown server '${id.uuid}'")
+
+        val updated = repository.updateDeployment(server.id, null, permissions)!!
+        activityLogService.log(
+            updated,
+            ActivityLogSeverity.info,
+            "deployment unassigned from server '${updated.name.name}'",
+        )
+        return updated.toView(permissions)
     }
 
     @Transactional

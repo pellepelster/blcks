@@ -160,6 +160,11 @@ class EnvironmentService(
         permissions: ResourcePermissions,
     ) = repository.get(id, permissions)
 
+    fun list(
+        tenant: TenantId,
+        permissions: ResourcePermissions,
+    ) = repository.list(tenant, permissions)
+
     private fun generateBackupEncryptionKey(): String {
         val bytes = ByteArray(32)
         SecureRandom().nextBytes(bytes)

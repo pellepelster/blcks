@@ -1,7 +1,10 @@
 package de.solidblocks.cloud.model.servers
 
+import de.solidblocks.cloud.model.entities.DeploymentId
+import de.solidblocks.cloud.model.entities.DeploymentResourceId
 import de.solidblocks.cloud.model.entities.NamedEntityReference
 import de.solidblocks.cloud.model.entities.NamedResourceEntity
+import de.solidblocks.cloud.model.entities.ResourceEntityReference
 import de.solidblocks.cloud.model.entities.ServerId
 import de.solidblocks.cloud.model.entities.ServerName
 import de.solidblocks.cloud.model.entities.ServerResourceId
@@ -49,4 +52,5 @@ data class EnvironmentServerEntity(
     override val ipAddressV4: String?,
     override val ipAddressV6: String?,
     val environment: EnvironmentEntityReference,
+    val deployment: ResourceEntityReference<DeploymentId, DeploymentResourceId>?,
 ) : BaseServerEntity

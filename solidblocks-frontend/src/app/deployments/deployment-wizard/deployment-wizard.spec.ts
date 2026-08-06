@@ -4,7 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { DeploymentWizard } from './deployment-wizard';
-import { ServerResponse, ServiceResponse } from '../../api';
+import { EnvironmentResponse, ServiceResponse } from '../../api';
 
 describe('DeploymentWizard', () => {
   let httpTesting: HttpTestingController;
@@ -29,18 +29,11 @@ describe('DeploymentWizard', () => {
     configuration: {},
   };
 
-  const server: ServerResponse = {
-    id: 'srv1',
-    name: 'web-1',
-    resourceId: 'abc123',
-    serverType: 'cx21',
-    providerName: 'libvirt',
-    providerType: 'libvirt',
-    cpus: 1,
-    memory: 2048,
-    diskSize: 16,
-    diskType: 'ssd',
-    environment: 'default',
+  const environment: EnvironmentResponse = {
+    id: 'env1',
+    resourceId: 'envres',
+    name: 'default',
+    publicDefault: true,
   };
 
   function boot(): ComponentFixture<DeploymentWizard> {
@@ -49,8 +42,8 @@ describe('DeploymentWizard', () => {
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services'))
       .flush([service]);
     httpTesting
-      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/servers'))
-      .flush([server]);
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/environments'))
+      .flush([environment]);
     fixture.detectChanges();
     return fixture;
   }
@@ -59,7 +52,7 @@ describe('DeploymentWizard', () => {
     return el.querySelector('.card-footer .btn-primary') as HTMLButtonElement;
   }
 
-  it('walks service → version → server and posts the deployment with the pinned version', () => {
+  it('walks service → version → environment and posts the deployment with the pinned version', () => {
     const fixture = boot();
     const el = fixture.nativeElement as HTMLElement;
 
@@ -75,10 +68,10 @@ describe('DeploymentWizard', () => {
 
     primary(el).click(); // continue to version step (latest version pre-selected)
     fixture.detectChanges();
-    primary(el).click(); // continue to server step
+    primary(el).click(); // continue to environment step
     fixture.detectChanges();
 
-    // Step 3: select the (environment-attached) server.
+    // Step 3: select the environment.
     (el.querySelector('.option') as HTMLButtonElement).click();
     fixture.detectChanges();
 
@@ -87,18 +80,21 @@ describe('DeploymentWizard', () => {
     const post = httpTesting.expectOne(
       (req) => req.method === 'POST' && req.url.endsWith('/deployments'),
     );
-    expect(post.request.body).toEqual({ service: 'svc1', server: 'srv1', version: 1 });
+    expect(post.request.body).toEqual({ service: 'svc1', environment: 'env1', version: 1 });
     post.flush({});
   });
 
-  it('only offers servers attached to an environment', () => {
+  it('offers the tenant environments on the environment step', () => {
     const fixture = TestBed.createComponent(DeploymentWizard);
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services'))
       .flush([service]);
     httpTesting
-      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/servers'))
-      .flush([server, { ...server, id: 'srv2', resourceId: 'no-env', environment: undefined }]);
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/environments'))
+      .flush([
+        environment,
+        { ...environment, id: 'env2', resourceId: 'stgres', name: 'staging', publicDefault: false },
+      ]);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
 
@@ -110,7 +106,7 @@ describe('DeploymentWizard', () => {
     primary(el).click();
     fixture.detectChanges();
 
-    expect(el.textContent).toContain('abc123');
-    expect(el.textContent).not.toContain('no-env');
+    expect(el.textContent).toContain('default');
+    expect(el.textContent).toContain('staging');
   });
 });

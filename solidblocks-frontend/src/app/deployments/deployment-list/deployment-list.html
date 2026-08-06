@@ -13,7 +13,7 @@
       <th scope="col" class="label-mono">Service</th>
       <th scope="col" class="label-mono">Type</th>
       <th scope="col" class="label-mono">Version</th>
-      <th scope="col" class="label-mono">Server</th>
+      <th scope="col" class="label-mono">Servers</th>
       <th scope="col" class="label-mono">Environment</th>
       <th scope="col" class="label-mono">Status</th>
       <th scope="col" class="label-mono">Health</th>
@@ -25,7 +25,7 @@
         <td class="fw-semibold">{{ deployment.service.name }}</td>
         <td class="font-mono text-secondary">{{ deployment.service.type }}</td>
         <td class="font-mono">{{ versionLabel(deployment) }}</td>
-        <td class="font-mono text-secondary">{{ deployment.server.resourceId }}</td>
+        <td class="font-mono text-secondary">{{ serversLabel(deployment) }}</td>
         <td class="font-mono text-secondary">{{ deployment.environment.name }}</td>
         <td class="font-mono text-secondary">{{ deployment.status }}</td>
         <td class="font-mono text-secondary">{{ deployment.health }}</td>

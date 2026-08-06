@@ -8,7 +8,7 @@ import de.solidblocks.cloud.backend.deployment.model.DeploymentServiceResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.entities.DeploymentId
-import de.solidblocks.cloud.model.entities.ServerId
+import de.solidblocks.cloud.model.entities.EnvironmentId
 import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import io.swagger.v3.oas.annotations.Operation
@@ -54,7 +54,7 @@ class DeploymentsController(
     ): DeploymentResponse =
         try {
             deploymentService
-                .create(ServiceId(request.service), ServerId(request.server), request.version, permissions(principal))
+                .create(ServiceId(request.service), EnvironmentId(request.environment), request.version, permissions(principal))
                 .toResponse()
         } catch (exception: IllegalArgumentException) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, exception.message)
@@ -67,7 +67,7 @@ class DeploymentsController(
             id = id.uuid.toString(),
             resourceId = resourceId.id,
             service = DeploymentServiceResponse(service.id.uuid.toString(), service.name.name, service.type),
-            server = DeploymentServerResponse(server.id.uuid.toString(), server.resourceId.id),
+            servers = servers.map { DeploymentServerResponse(it.id.uuid.toString(), it.resourceId.id) },
             environment =
                 DeploymentEnvironmentResponse(
                     environment.id.uuid.toString(),

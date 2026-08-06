@@ -53,7 +53,6 @@ class DeploymentsRepository(
     @Transactional
     fun create(
         service: ServiceId,
-        server: ServerId,
         environment: EnvironmentId,
         permissions: ResourcePermissions,
         version: Int? = null,
@@ -79,7 +78,6 @@ class DeploymentsRepository(
                 DEPLOYMENTS.ID,
                 DEPLOYMENTS.RESOURCE_ID,
                 DEPLOYMENTS.SERVICE,
-                DEPLOYMENTS.SERVER,
                 DEPLOYMENTS.ENVIRONMENT,
                 DEPLOYMENTS.VERSION,
                 DEPLOYMENTS.CREATED,
@@ -88,7 +86,6 @@ class DeploymentsRepository(
                 id.uuid,
                 newResourceId(),
                 service.uuid,
-                server.uuid,
                 environment.uuid,
                 version,
                 modelNow(),
@@ -121,8 +118,8 @@ class DeploymentsRepository(
                     .on(DEPLOYMENTS.ENVIRONMENT.eq(ENVIRONMENTS.ID))
                     .join(TENANTS)
                     .on(ENVIRONMENTS.TENANT.eq(TENANTS.ID))
-                    .join(SERVERS)
-                    .on(DEPLOYMENTS.SERVER.eq(SERVERS.ID))
+                    .leftJoin(SERVERS)
+                    .on(SERVERS.DEPLOYMENT.eq(DEPLOYMENTS.ID))
                     .leftJoin(superseded)
                     .on(DEPLOYMENTS.SUPERSEDED_BY.eq(superseded.ID))
                     .leftJoin(healthRepository.latestHealth)
@@ -141,11 +138,13 @@ class DeploymentsRepository(
                             environments = ENVIRONMENTS,
                         ),
                     ),
-            ).orderBy(DEPLOYMENTS.CREATED.asc())
-            .apply {
-                limit?.let { this.limit(it) }
-            }.fetch()
-            .map {
+            ).orderBy(DEPLOYMENTS.CREATED.asc(), SERVERS.CREATED.asc())
+            // The servers left join multiplies rows per assigned server, so deployments are
+            // grouped first and the SQL limit is applied per deployment after grouping.
+            .fetchGroups(DEPLOYMENTS.ID)
+            .values
+            .map { records ->
+                val it = records.first()
                 DeploymentEntity(
                     id = DeploymentId(it.get(DEPLOYMENTS.ID)!!),
                     health = healthRepository.toHealthOrDefault(it, it.get(DEPLOYMENTS.ID)!!),
@@ -168,11 +167,15 @@ class DeploymentsRepository(
                                 ),
                             ),
                         ),
-                    server =
-                        ResourceEntityReference(
-                            ServerId(it.get(SERVERS.ID)!!),
-                            ServerResourceId(it.get(SERVERS.RESOURCE_ID)!!),
-                        ),
+                    servers =
+                        records.mapNotNull { record ->
+                            record.get(SERVERS.ID)?.let { serverId ->
+                                ResourceEntityReference(
+                                    ServerId(serverId),
+                                    ServerResourceId(record.get(SERVERS.RESOURCE_ID)!!),
+                                )
+                            }
+                        },
                     version = it.get(DEPLOYMENTS.VERSION),
                     created = it.get(DEPLOYMENTS.CREATED)!!.toInstant(),
                     supersededBy =
@@ -194,7 +197,7 @@ class DeploymentsRepository(
                             ),
                         ),
                 )
-            }
+            }.let { deployments -> limit?.let { deployments.take(it) } ?: deployments }
     }
 
     override fun get(

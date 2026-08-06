@@ -84,6 +84,29 @@ class ServersRepositoryTest
         }
 
         @Test
+        fun `updateDeployment assigns and clears the deployment reference on an environment server`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment =
+                modelTestbed.deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions())
+
+            fixture.server.deployment.shouldBeNull()
+
+            val updated =
+                repository
+                    .updateDeployment(fixture.server.id, deployment.id, adminPermissions())
+                    .shouldNotBeNull()
+                    .shouldBeInstanceOf<EnvironmentServerEntity>()
+            updated.deployment.shouldNotBeNull().id shouldBe deployment.id
+
+            repository
+                .updateDeployment(fixture.server.id, null, adminPermissions())
+                .shouldNotBeNull()
+                .shouldBeInstanceOf<EnvironmentServerEntity>()
+                .deployment
+                .shouldBeNull()
+        }
+
+        @Test
         fun `updateIpAddresses returns null for an invisible server`(modelTestbed: ModelTestbed) {
             val serverType = modelTestbed.serverTypeFixture().serverType
             val fixture = modelTestbed.tenantFixture()

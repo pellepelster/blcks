@@ -4,9 +4,9 @@ import { Router, RouterLink } from '@angular/router';
 
 import {
   DeploymentsControllerService,
+  EnvironmentResponse,
+  EnvironmentsControllerService,
   ErrorMessageResponse,
-  ServerResponse,
-  ServersControllerService,
   ServiceResponse,
   ServicesControllerService,
   ServiceVersionResponse,
@@ -15,7 +15,7 @@ import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { PageHeader } from '../../page-header/page-header';
 import { LocalDateTimePipe, stepNav } from '../../shared';
 
-const STEPS = ['Service', 'Version', 'Server'] as const;
+const STEPS = ['Service', 'Version', 'Environment'] as const;
 
 @Component({
   selector: 'app-deployment-wizard',
@@ -26,7 +26,7 @@ const STEPS = ['Service', 'Version', 'Server'] as const;
 export class DeploymentWizard {
   private readonly deploymentService = inject(DeploymentsControllerService);
   private readonly servicesService = inject(ServicesControllerService);
-  private readonly serversService = inject(ServersControllerService);
+  private readonly environmentsService = inject(EnvironmentsControllerService);
   private readonly router = inject(Router);
 
   protected readonly steps = STEPS;
@@ -39,20 +39,15 @@ export class DeploymentWizard {
   protected readonly errors = signal<ErrorMessageResponse[]>([]);
 
   protected readonly services = signal<ServiceResponse[]>([]);
-  protected readonly servers = signal<ServerResponse[]>([]);
+  protected readonly environments = signal<EnvironmentResponse[]>([]);
 
   protected readonly selectedService = signal<ServiceResponse | null>(null);
-  protected readonly selectedServer = signal<ServerResponse | null>(null);
+  protected readonly selectedEnvironment = signal<EnvironmentResponse | null>(null);
 
   protected readonly versions = signal<ServiceVersionResponse[]>([]);
   protected readonly versionsLoading = signal(false);
   // null means "deploy the current configuration" (used when a service has no stored versions).
   protected readonly selectedVersion = signal<number | null>(null);
-
-  // Only servers attached to an environment can be a deployment target.
-  protected readonly deployableServers = computed(() =>
-    this.servers().filter((server) => !!server.environment),
-  );
 
   protected readonly stepValid = computed(() => {
     switch (this.stepIndex()) {
@@ -61,7 +56,7 @@ export class DeploymentWizard {
       case 1:
         return this.versions().length === 0 || this.selectedVersion() !== null;
       case 2:
-        return this.selectedServer() !== null;
+        return this.selectedEnvironment() !== null;
       default:
         return false;
     }
@@ -74,7 +69,7 @@ export class DeploymentWizard {
     this.servicesService.list().subscribe({
       next: (services) => {
         this.services.set(services);
-        this.loadServers();
+        this.loadEnvironments();
       },
       error: () => {
         this.loadError.set(true);
@@ -83,10 +78,10 @@ export class DeploymentWizard {
     });
   }
 
-  private loadServers(): void {
-    this.serversService.listServers().subscribe({
-      next: (servers) => {
-        this.servers.set(servers);
+  private loadEnvironments(): void {
+    this.environmentsService.listEnvironments().subscribe({
+      next: (environments) => {
+        this.environments.set(environments);
         this.loading.set(false);
       },
       error: () => {
@@ -127,8 +122,8 @@ export class DeploymentWizard {
     this.selectedVersion.set(version);
   }
 
-  protected selectServer(server: ServerResponse): void {
-    this.selectedServer.set(server);
+  protected selectEnvironment(environment: EnvironmentResponse): void {
+    this.selectedEnvironment.set(environment);
   }
 
   protected goTo(index: number): void {
@@ -149,8 +144,8 @@ export class DeploymentWizard {
 
   protected submit(): void {
     const service = this.selectedService();
-    const server = this.selectedServer();
-    if (!service || !server || this.submitting()) {
+    const environment = this.selectedEnvironment();
+    if (!service || !environment || this.submitting()) {
       return;
     }
 
@@ -160,7 +155,7 @@ export class DeploymentWizard {
     this.deploymentService
       .createDeployment({
         service: service.id,
-        server: server.id,
+        environment: environment.id,
         version: this.selectedVersion() ?? undefined,
       })
       .subscribe({

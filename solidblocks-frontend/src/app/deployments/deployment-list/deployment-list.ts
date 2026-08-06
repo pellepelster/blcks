@@ -41,4 +41,10 @@ export class DeploymentList {
   protected versionLabel(deployment: DeploymentResponse): string {
     return deployment.version === undefined ? 'current' : `v${deployment.version}`;
   }
+
+  protected serversLabel(deployment: DeploymentResponse): string {
+    return deployment.servers.length === 0
+      ? '—'
+      : deployment.servers.map((server) => server.resourceId).join(', ');
+  }
 }

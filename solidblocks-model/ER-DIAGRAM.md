@@ -74,6 +74,7 @@ erDiagram
     uuid server_type FK
     uuid tenant FK "nullable, XOR environment"
     uuid environment FK "nullable, XOR tenant"
+    uuid deployment FK "nullable"
     varchar(64) ip_address_v4 "nullable"
     varchar(64) ip_address_v6 "nullable"
     timestamptz created
@@ -82,7 +83,6 @@ erDiagram
   deployments {
     uuid id PK
     varchar(12) resource_id UK
-    uuid server FK
     uuid environment FK
     uuid service FK
     int version "nullable"
@@ -137,7 +137,7 @@ erDiagram
   server_types ||--o{ servers : "server_type"
   tenants |o--o{ servers : "tenant"
   environments |o--o{ servers : "environment"
-  servers ||--o{ deployments : "server"
+  deployments |o--o{ servers : "deployment"
   environments ||--o{ deployments : "environment"
   services ||--o{ deployments : "service"
   deployments |o--o{ deployments : "superseded_by"

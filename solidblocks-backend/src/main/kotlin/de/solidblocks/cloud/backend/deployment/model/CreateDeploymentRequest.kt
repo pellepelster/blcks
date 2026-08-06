@@ -4,6 +4,6 @@ import java.util.UUID
 
 data class CreateDeploymentRequest(
     val service: UUID,
-    val server: UUID,
+    val environment: UUID,
     val version: Int?,
 )
