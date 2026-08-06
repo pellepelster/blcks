@@ -11,10 +11,8 @@ import de.solidblocks.cloud.model.entities.ResourceGroupId
 import de.solidblocks.cloud.model.entities.ResourceGroupName
 import de.solidblocks.cloud.model.entities.ResourceGroupResourceId
 import de.solidblocks.cloud.model.entities.TenantId
-import de.solidblocks.cloud.model.entities.TenantName
-import de.solidblocks.cloud.model.entities.TenantResourceId
 import de.solidblocks.cloud.model.resources.ResourcePermissions
-import de.solidblocks.cloud.model.tenants.TenantEntityReference
+import de.solidblocks.cloud.model.tenants.toTenantEntityReference
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
@@ -50,12 +48,7 @@ class ResourceGroupsRepository(
                 id = ResourceGroupId(it.get(RESOURCE_GROUPS.ID)!!),
                 resourceId = ResourceGroupResourceId(it.get(RESOURCE_GROUPS.RESOURCE_ID)!!),
                 name = ResourceGroupName(it.get(RESOURCE_GROUPS.NAME)!!),
-                tenant =
-                    TenantEntityReference(
-                        TenantId(it.get(TENANTS.ID)!!),
-                        TenantResourceId(it.get(TENANTS.RESOURCE_ID)!!),
-                        TenantName(it.get(TENANTS.NAME)!!),
-                    ),
+                tenant = it.toTenantEntityReference(),
             )
         }
 
@@ -80,7 +73,9 @@ class ResourceGroupsRepository(
             ).values(id.uuid, newResourceId(), name, modelNow(), tenant.uuid)
             .execute()
 
-        return get(id, permissions)!!
+        return checkNotNull(get(id, permissions)) {
+            "created resource group ${id.uuid} is not visible with the given permissions"
+        }
     }
 
     override fun get(

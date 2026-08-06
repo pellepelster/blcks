@@ -11,6 +11,7 @@ import de.solidblocks.cloud.model.db.tables.references.SERVER_TYPES
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.entities.DeploymentId
 import de.solidblocks.cloud.model.entities.DeploymentResourceId
+import de.solidblocks.cloud.model.entities.EntityName
 import de.solidblocks.cloud.model.entities.EnvironmentId
 import de.solidblocks.cloud.model.entities.EnvironmentName
 import de.solidblocks.cloud.model.entities.EnvironmentResourceId
@@ -22,11 +23,9 @@ import de.solidblocks.cloud.model.entities.ServerResourceId
 import de.solidblocks.cloud.model.entities.ServerTypeId
 import de.solidblocks.cloud.model.entities.ServerTypeName
 import de.solidblocks.cloud.model.entities.TenantId
-import de.solidblocks.cloud.model.entities.TenantName
-import de.solidblocks.cloud.model.entities.TenantResourceId
 import de.solidblocks.cloud.model.environments.EnvironmentEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
-import de.solidblocks.cloud.model.tenants.TenantEntityReference
+import de.solidblocks.cloud.model.tenants.toTenantEntityReference
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
@@ -71,6 +70,8 @@ class ServersRepository(
         environment: EnvironmentId?,
         permissions: ResourcePermissions,
     ): BaseServerEntity {
+        EntityName.requireValid(name)
+
         val id = ServerId(newId())
 
         dsl
@@ -93,7 +94,9 @@ class ServersRepository(
                 modelNow(),
             ).execute()
 
-        return get(id, permissions)!!
+        return checkNotNull(get(id, permissions)) {
+            "created server ${id.uuid} is not visible with the given permissions"
+        }
     }
 
     override fun list(
@@ -143,14 +146,7 @@ class ServersRepository(
                         DeploymentResourceId(it.get(DEPLOYMENTS.RESOURCE_ID)!!),
                     )
                 }
-            val tenant =
-                it.get(TENANTS.ID)?.let { _ ->
-                    TenantEntityReference(
-                        TenantId(it.get(TENANTS.ID)!!),
-                        TenantResourceId(it.get(TENANTS.RESOURCE_ID)!!),
-                        TenantName(it.get(TENANTS.NAME)!!),
-                    )
-                }
+            val tenant = it.get(TENANTS.ID)?.let { _ -> it.toTenantEntityReference() }
 
             when {
                 it.get(SERVERS.ENVIRONMENT) != null ->
@@ -223,7 +219,9 @@ class ServersRepository(
     fun get(
         name: ServerName,
         permissions: ResourcePermissions,
-    ) = list(permissions, SERVERS.NAME.eq(name.name)).singleOrNull()
+        // Server names have no uniqueness in the schema, so duplicates must surface as an error
+        // instead of singleOrNull's silent null.
+    ) = list(permissions, SERVERS.NAME.eq(name.name)).singleByName(name)
 
     fun get(
         id: ServerResourceId,

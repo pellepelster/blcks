@@ -1,11 +1,13 @@
 package de.solidblocks.cloud.model.servers
 
 import de.solidblocks.cloud.model.ModelTestConfiguration
+import de.solidblocks.cloud.model.entities.ServerName
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
@@ -40,6 +42,33 @@ class ServersRepositoryTest
 
             // round-trips by its public resource id too
             repository.get(created.resourceId, adminPermissions())?.id shouldBe created.id
+        }
+
+        @Test
+        fun `create rejects a name that could forge an srn permission`(modelTestbed: ModelTestbed) {
+            val serverType = modelTestbed.serverTypeFixture().serverType
+
+            shouldThrow<IllegalArgumentException> {
+                repository.create(serverType.id, "*", adminPermissions())
+            }
+            shouldThrow<IllegalArgumentException> {
+                repository.create(serverType.id, "a:b", adminPermissions())
+            }
+        }
+
+        @Test
+        fun `get by name throws for duplicate server names instead of silently returning null`(modelTestbed: ModelTestbed) {
+            val serverType = modelTestbed.serverTypeFixture().serverType
+            val shared = randomName("server")
+            val created = repository.create(serverType.id, shared, adminPermissions())
+
+            repository.get(ServerName(shared), adminPermissions())?.id shouldBe created.id
+
+            repository.create(serverType.id, shared, adminPermissions())
+
+            shouldThrow<IllegalStateException> {
+                repository.get(ServerName(shared), adminPermissions())
+            }
         }
 
         @Test

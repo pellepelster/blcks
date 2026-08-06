@@ -5,10 +5,9 @@ import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
 import de.solidblocks.cloud.model.configuration.ConfigurationRepository
+import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
-import de.solidblocks.cloud.model.db.tables.references.SERVICE_LINKS
-import de.solidblocks.cloud.model.db.tables.references.SERVICE_LINK_VARIABLES
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.entities.EntityName
 import de.solidblocks.cloud.model.entities.ResourceGroupId
@@ -61,7 +60,9 @@ class ServicesRepository(
             configurationRepository.setValue(id)
         }
 
-        return get(id, permissions)!!
+        return checkNotNull(get(id, permissions)) {
+            "created service ${id.uuid} is not visible with the given permissions"
+        }
     }
 
     private fun writeConfiguration(
@@ -106,152 +107,7 @@ class ServicesRepository(
         .fetch()
         .map {
             it.toServiceEntity(entityHealthRepository, entityStatusRepository)
-        }.let(::attachLinks)
-
-    /** Attaches each service's linked-service references and their imported variables in batched queries (no N+1). */
-    private fun attachLinks(services: List<ServiceEntity>): List<ServiceEntity> {
-        if (services.isEmpty()) {
-            return services
         }
-
-        val linkRows =
-            dsl
-                .select(SERVICE_LINKS.ID, SERVICE_LINKS.SERVICE, SERVICES.ID, SERVICES.NAME, SERVICES.RESOURCE_ID, SERVICES.TYPE)
-                .from(SERVICE_LINKS)
-                .join(SERVICES)
-                .on(SERVICE_LINKS.LINKED_SERVICE.eq(SERVICES.ID))
-                .where(SERVICE_LINKS.SERVICE.`in`(services.map { it.id.uuid }))
-                .orderBy(SERVICES.NAME.asc())
-                .fetch()
-
-        val variablesByLink = linkVariables(linkRows.map { it.get(SERVICE_LINKS.ID)!! })
-
-        val referencesBySource =
-            linkRows.groupBy({ ServiceId(it.get(SERVICE_LINKS.SERVICE)!!) }) {
-                it.toServiceLink().copy(variables = variablesByLink[it.get(SERVICE_LINKS.ID)!!] ?: emptyList())
-            }
-
-        return services.map { it.copy(links = referencesBySource[it.id] ?: emptyList()) }
-    }
-
-    private fun linkVariables(linkIds: List<java.util.UUID>): Map<java.util.UUID, List<ServiceLinkVariable>> {
-        if (linkIds.isEmpty()) {
-            return emptyMap()
-        }
-        return dsl
-            .select(SERVICE_LINK_VARIABLES.LINK, SERVICE_LINK_VARIABLES.NAME, SERVICE_LINK_VARIABLES.ALIAS)
-            .from(SERVICE_LINK_VARIABLES)
-            .where(SERVICE_LINK_VARIABLES.LINK.`in`(linkIds))
-            .orderBy(SERVICE_LINK_VARIABLES.NAME.asc())
-            .fetch()
-            .groupBy({ it.get(SERVICE_LINK_VARIABLES.LINK)!! }) {
-                ServiceLinkVariable(it.get(SERVICE_LINK_VARIABLES.NAME)!!, it.get(SERVICE_LINK_VARIABLES.ALIAS))
-            }
-    }
-
-    /** Non-deleted, permission-visible services that link to [id] (the reverse of [linkedServiceIds]). */
-    fun servicesLinkingTo(
-        id: ServiceId,
-        permissions: ResourcePermissions,
-    ): List<ServiceEntity> =
-        list(
-            permissions,
-            SERVICES.ID.`in`(
-                DSL
-                    .select(SERVICE_LINKS.SERVICE)
-                    .from(SERVICE_LINKS)
-                    .where(SERVICE_LINKS.LINKED_SERVICE.eq(id.uuid)),
-            ),
-        )
-
-    /** Ids of the services [id] links to; cheap id-only lookup used for cycle detection. */
-    fun linkedServiceIds(id: ServiceId): List<ServiceId> =
-        dsl
-            .select(SERVICE_LINKS.LINKED_SERVICE)
-            .from(SERVICE_LINKS)
-            .where(SERVICE_LINKS.SERVICE.eq(id.uuid))
-            .fetch()
-            .map { ServiceId(it.get(SERVICE_LINKS.LINKED_SERVICE)!!) }
-
-    /** The links [id] declares, each with its imported variables. */
-    fun links(id: ServiceId): List<ServiceLink> {
-        val linkRows =
-            dsl
-                .select(SERVICE_LINKS.ID, SERVICE_LINKS.LINKED_SERVICE)
-                .from(SERVICE_LINKS)
-                .where(SERVICE_LINKS.SERVICE.eq(id.uuid))
-                .fetch()
-        val variablesByLink = linkVariables(linkRows.map { it.get(SERVICE_LINKS.ID)!! })
-        return linkRows.map {
-            ServiceLink(
-                ServiceId(it.get(SERVICE_LINKS.LINKED_SERVICE)!!),
-                variablesByLink[it.get(SERVICE_LINKS.ID)!!] ?: emptyList(),
-            )
-        }
-    }
-
-    /**
-     * Replaces the set of links [id] declares, including each link's imported variables.
-     * Callers validate first (cycle detection, user-facing errors); self-links and links to
-     * missing or soft-deleted services are rejected here as the safety net, mirroring the
-     * linked-to check in [markDeleted]. The guards run before the existing links are
-     * dropped, so a rejected call leaves them untouched.
-     */
-    @Transactional
-    fun setLinks(
-        id: ServiceId,
-        links: List<ServiceLink>,
-    ) {
-        val targets = links.map { it.target }.distinct()
-        require(id !in targets) { "service ${id.uuid} cannot link to itself" }
-        if (targets.isNotEmpty()) {
-            val live =
-                dsl.fetchCount(
-                    SERVICES,
-                    SERVICES.ID.`in`(targets.map { it.uuid }).and(SERVICES.DELETED.isNull),
-                )
-            check(live == targets.size) {
-                "links of service ${id.uuid} may only target existing non-deleted services"
-            }
-        }
-
-        deleteLinks(id)
-        links.distinctBy { it.target }.forEach { insertLink(id, it) }
-    }
-
-    private fun deleteLinks(service: ServiceId) {
-        dsl
-            .deleteFrom(SERVICE_LINK_VARIABLES)
-            .where(
-                SERVICE_LINK_VARIABLES.LINK.`in`(
-                    DSL.select(SERVICE_LINKS.ID).from(SERVICE_LINKS).where(SERVICE_LINKS.SERVICE.eq(service.uuid)),
-                ),
-            ).execute()
-        dsl.deleteFrom(SERVICE_LINKS).where(SERVICE_LINKS.SERVICE.eq(service.uuid)).execute()
-    }
-
-    private fun insertLink(
-        service: ServiceId,
-        link: ServiceLink,
-    ) {
-        val linkId = newId()
-        dsl
-            .insertInto(SERVICE_LINKS)
-            .columns(SERVICE_LINKS.ID, SERVICE_LINKS.SERVICE, SERVICE_LINKS.LINKED_SERVICE)
-            .values(linkId, service.uuid, link.target.uuid)
-            .execute()
-        link.variables.distinctBy { it.name }.forEach { variable ->
-            dsl
-                .insertInto(SERVICE_LINK_VARIABLES)
-                .columns(
-                    SERVICE_LINK_VARIABLES.ID,
-                    SERVICE_LINK_VARIABLES.LINK,
-                    SERVICE_LINK_VARIABLES.NAME,
-                    SERVICE_LINK_VARIABLES.ALIAS,
-                ).values(newId(), linkId, variable.name, variable.alias)
-                .execute()
-        }
-    }
 
     override fun get(
         name: ServiceName,
@@ -279,11 +135,6 @@ class ServicesRepository(
         permissions: ResourcePermissions,
     ) = list(permissions, TENANTS.ID.eq(id.uuid))
 
-    fun list(
-        id: ServiceId,
-        permissions: ResourcePermissions,
-    ) = list(permissions, SERVICES.ID.eq(id.uuid))
-
     fun getConfiguration(
         id: ServiceId,
         permissions: ResourcePermissions,
@@ -298,14 +149,19 @@ class ServicesRepository(
         return value as Map<String, Any>
     }
 
-    fun listConfigurationVersions(id: ServiceId): List<ConfigurationRepository.Version> =
-        configurationRepository.listVersions(CONFIGURATION, id)
+    /** The stored configuration versions of the service, oldest first, or null when [id] is not visible. */
+    fun listConfigurationVersions(
+        id: ServiceId,
+        permissions: ResourcePermissions,
+    ): List<ConfigurationRepository.Version>? {
+        get(id, permissions) ?: return null
+        return configurationRepository.listVersions(CONFIGURATION, id)
+    }
 
     /**
      * Updates a service in place: when [configuration] is provided, stores a new (config-versioned)
-     * configuration for it. The name is immutable — it is set on create only. Links are managed
-     * separately via [setLinks]. Returns the updated service, or null when [id] is not a current
-     * service.
+     * configuration for it. The name is immutable — it is set on create only. Returns the updated
+     * service, or null when [id] is not a current service.
      */
     @Transactional
     fun update(
@@ -329,10 +185,10 @@ class ServicesRepository(
     }
 
     /**
-     * Soft-deletes the service. Throws when another service still links to it — callers
+     * Soft-deletes the service. Throws when it still has an active deployment — deployments
+     * reference their service, so deleting it would orphan the active deployment. Callers
      * (see `ServicesService.delete`) validate first for a user-facing error; this is the
-     * permission-independent safety net. The service's own declared links are current
-     * wiring, not history, and are removed with it.
+     * permission-independent safety net.
      */
     @Transactional
     fun markDeleted(
@@ -341,11 +197,14 @@ class ServicesRepository(
     ): Boolean {
         get(id, permissions) ?: return false
 
-        check(!dsl.fetchExists(SERVICE_LINKS, SERVICE_LINKS.LINKED_SERVICE.eq(id.uuid))) {
-            "service ${id.uuid} cannot be deleted because other services still link to it"
+        check(
+            !dsl.fetchExists(
+                DEPLOYMENTS,
+                DEPLOYMENTS.SERVICE.eq(id.uuid).and(DEPLOYMENTS.SUPERSEDED_BY.isNull),
+            ),
+        ) {
+            "service ${id.uuid} cannot be deleted because it still has an active deployment"
         }
-
-        deleteLinks(id)
 
         return dsl
             .update(SERVICES)

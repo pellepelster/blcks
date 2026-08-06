@@ -108,7 +108,7 @@ class EnvironmentServersRepositoryTest
             serversRepository.create(serverType.id, name = "web-tenant", fixture.tenant.id, adminPermissions())
 
             val environmentPermissions =
-                ResourcePermissions.parse(listOf("srn:${fixture.tenant.name.name}:*:${fixture.environment.name.name}"))
+                ResourcePermissions.parse(listOf("srn:*:${fixture.tenant.name.name}:*:${fixture.environment.name.name}:*"))
             repository.list(environmentPermissions).map { it.id } shouldBe listOf(environmentServer.id)
         }
     }

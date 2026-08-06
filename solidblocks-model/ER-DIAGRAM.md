@@ -90,17 +90,6 @@ erDiagram
     timestamptz created
     timestamptz updated "nullable"
   }
-  service_links {
-    uuid id PK
-    uuid service FK
-    uuid linked_service FK "unique pair with service"
-  }
-  service_link_variables {
-    uuid id PK
-    uuid link FK
-    varchar(256) name "unique per link"
-    varchar(256) alias "nullable"
-  }
   activity_log {
     uuid id PK
     uuid tenant FK "nullable"
@@ -141,9 +130,6 @@ erDiagram
   environments ||--o{ deployments : "environment"
   services ||--o{ deployments : "service"
   deployments |o--o{ deployments : "superseded_by"
-  services ||--o{ service_links : "service"
-  services ||--o{ service_links : "linked_service"
-  service_links ||--o{ service_link_variables : "link"
   tenants |o--o{ activity_log : "tenant"
   resource_groups |o--o{ activity_log : "resource_group"
   environments |o--o{ activity_log : "environment"

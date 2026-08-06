@@ -25,7 +25,6 @@ describe('DeploymentWizard', () => {
     id: 'svc1',
     name: 'alpha',
     type: 'docker',
-    links: [],
     configuration: {},
   };
 

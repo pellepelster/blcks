@@ -33,7 +33,6 @@ export {
   wizardSections,
   editorSections,
   takeServiceName,
-  takeServiceLinks,
   displayTitle,
   optionTitle,
   type ConfigSection,

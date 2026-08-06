@@ -44,7 +44,9 @@ class ProvidersRepository(
             ).values(id.uuid, name, type, modelNow())
             .execute()
 
-        return get(id, permissions)!!
+        return checkNotNull(get(id, permissions)) {
+            "created provider ${id.uuid} is not visible with the given permissions"
+        }
     }
 
     override fun list(
@@ -58,13 +60,7 @@ class ProvidersRepository(
         ).orderBy(PROVIDERS.NAME.asc())
         .apply { limit?.let { this.limit(it) } }
         .fetch()
-        .map {
-            ProviderEntity(
-                id = ProviderId(it.get(PROVIDERS.ID)!!),
-                name = ProviderName(it.get(PROVIDERS.NAME)!!),
-                type = it.get(PROVIDERS.TYPE)!!,
-            )
-        }
+        .map { it.toProviderEntity() }
 
     // Provider names are globally unique (idx_providers_name), so singleOrNull never
     // sees ambiguity.

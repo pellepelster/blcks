@@ -4,7 +4,6 @@ import de.solidblocks.cloud.backend.service.model.ConfigurationOption
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainer
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainerType
 import de.solidblocks.cloud.backend.service.model.ConfigurationWizardStep
-import de.solidblocks.cloud.backend.service.model.CustomConfigurationOption
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfiguration
 import de.solidblocks.cloud.backend.service.model.TextConfigurationOption
 import de.solidblocks.cloud.backend.validation.nameValidators
@@ -46,13 +45,11 @@ class ServiceManagerRegistry(
 
     private fun nameOption() = TextConfigurationOption("name", required = true, validators = nameValidators)
 
-    private fun linksOption() = CustomConfigurationOption("links", title = "Network Links", type = "service-links")
-
     private fun standardCreateStep() =
         ConfigurationWizardStep(
             id = STANDARD_SECTION_ID,
             title = "General",
-            children = listOf(standardContainer(listOf(nameOption(), linksOption()))),
+            children = listOf(standardContainer(listOf(nameOption()))),
         )
 
     companion object {

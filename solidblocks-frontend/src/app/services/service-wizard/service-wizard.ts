@@ -20,7 +20,6 @@ import {
   DynamicFormModel,
   formToJson,
   sectionToJson,
-  takeServiceLinks,
   takeServiceName,
   wizardSections,
 } from '../../dynamic-form';
@@ -186,16 +185,13 @@ export class ServiceWizard implements DynamicFormModel {
 
     const configuration = formToJson(wizardSections(wizard), form);
     const name = takeServiceName(configuration);
-    const links = takeServiceLinks(configuration);
 
-    this.serviceService
-      .createFromWizard({ type: config.type, name, links, ...configuration })
-      .subscribe({
-        next: () => this.router.navigate(['/services']),
-        error: (error: HttpErrorResponse) => {
-          this.errors.set(toErrorMessages(error, 'Could not create service.'));
-          this.submitting.set(false);
-        },
-      });
+    this.serviceService.createFromWizard({ type: config.type, name, ...configuration }).subscribe({
+      next: () => this.router.navigate(['/services']),
+      error: (error: HttpErrorResponse) => {
+        this.errors.set(toErrorMessages(error, 'Could not create service.'));
+        this.submitting.set(false);
+      },
+    });
   }
 }

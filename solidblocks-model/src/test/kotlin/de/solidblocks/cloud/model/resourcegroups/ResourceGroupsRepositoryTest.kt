@@ -71,7 +71,7 @@ class ResourceGroupsRepositoryTest
             val acmeGroup = repository.create(acme.id, randomName("resource-group"), adminPermissions())
             repository.create(globex.id, randomName("resource-group"), adminPermissions())
 
-            val permissions = "srn:acme:*:*".parsePermissions()
+            val permissions = "srn:*:acme:*:*:*".parsePermissions()
 
             repository.list(permissions) shouldHaveSize 1
             repository.get(acmeGroup.id, permissions)?.id shouldBe acmeGroup.id

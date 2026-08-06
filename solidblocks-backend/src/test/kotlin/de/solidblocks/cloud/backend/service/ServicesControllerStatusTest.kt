@@ -63,7 +63,7 @@ class ServicesControllerStatusTest
         private fun dockerService(
             tenant: TenantEntity,
             name: String,
-        ) = servicesService.createFromWizard(tenant.id, "docker", name, emptyMap(), emptyList(), permissions(tenant))
+        ) = servicesService.createFromWizard(tenant.id, "docker", name, emptyMap(), permissions(tenant))
 
         @Test
         fun `getServiceStatus returns latest status and health for an owned service`() {

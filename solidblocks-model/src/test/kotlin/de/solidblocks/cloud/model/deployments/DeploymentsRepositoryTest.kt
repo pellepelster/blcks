@@ -5,11 +5,13 @@ import de.solidblocks.cloud.model.ModelTestConfiguration
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
+import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.resources.parsePermissions
 import de.solidblocks.cloud.model.status.EntityHealthRepository
 import de.solidblocks.cloud.model.status.EntityStatus
 import de.solidblocks.cloud.model.status.EntityStatusRepository
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
@@ -47,6 +49,16 @@ class DeploymentsRepositoryTest
         }
 
         @Test
+        fun `create rejects a deployment for a deleted service`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            modelTestbed.servicesRepository.markDeleted(fixture.service.id, adminPermissions()) shouldBe true
+
+            shouldThrow<IllegalStateException> {
+                repository.create(fixture.service.id, fixture.environment.id, adminPermissions())
+            }
+        }
+
+        @Test
         fun `create persists the pinned configuration version`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
 
@@ -77,7 +89,8 @@ class DeploymentsRepositoryTest
             }
             repository.isActive(first.id, adminPermissions()) shouldBe false
             repository.isActive(second.id, adminPermissions()) shouldBe true
-            repository.previousDeployment(second.id)?.id shouldBe first.id
+            repository.previousDeployment(second.id, adminPermissions())?.id shouldBe first.id
+            repository.previousDeployment(second.id, ResourcePermissions()).shouldBeNull()
         }
 
         @Test
@@ -105,20 +118,6 @@ class DeploymentsRepositoryTest
             created.service.resourceGroup.id shouldBe fixture.resourceGroup.id
             created.service.resourceGroup.tenant.id shouldBe fixture.tenant.id
             created.environment.tenant.id shouldBe fixture.tenant.id
-        }
-
-        @Test
-        fun `a deployment stays retrievable after its service is soft deleted`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.serviceFixture()
-            val deployment =
-                repository.create(fixture.service.id, fixture.environment.id, adminPermissions())
-
-            modelTestbed.servicesRepository.markDeleted(fixture.service.id, adminPermissions()) shouldBe true
-
-            repository
-                .get(deployment.id, adminPermissions())
-                .shouldNotBeNull()
-                .service.id shouldBe fixture.service.id
         }
 
         @Test
@@ -151,8 +150,8 @@ class DeploymentsRepositoryTest
                 )?.id shouldBe second.id
             repository.activeDeployments(fixture.service.id, adminPermissions()).map { it.id } shouldBe listOf(second.id)
             repository.activeDeployments(fixture.tenant.id, adminPermissions()).map { it.id } shouldBe listOf(second.id)
-            repository.activeDeployments().map { it.id } shouldBe listOf(second.id)
-            repository.previousDeployment(second.id)?.id shouldBe first.id
+            repository.activeDeployments(adminPermissions()).map { it.id } shouldBe listOf(second.id)
+            repository.previousDeployment(second.id, adminPermissions())?.id shouldBe first.id
         }
 
         @Test
@@ -178,7 +177,7 @@ class DeploymentsRepositoryTest
 
             repository.list(adminPermissions()) shouldHaveSize 2
             repository
-                .list("srn:${tenant.name.name}:rga:*".parsePermissions())
+                .list("srn:*:${tenant.name.name}:rga:*:*".parsePermissions())
                 .map { it.id } shouldBe listOf(deploymentA.id)
         }
 
@@ -203,12 +202,13 @@ class DeploymentsRepositoryTest
                 repository.create(fixture.service.id, fixture.environment.id, adminPermissions())
 
             repository.get(deployment.id, adminPermissions())!!.status.status shouldBe EntityStatus.unknown
-            repository.runningDeployments(fixture.service.id, fixture.environment.id) shouldBe 0
+            repository.runningDeployments(fixture.service.id, fixture.environment.id, adminPermissions()) shouldBe 0
 
             statusRepository.updateStatus(deployment.id, EntityStatus.applyRunning)
 
             repository.get(deployment.id, adminPermissions())!!.status.status shouldBe EntityStatus.applyRunning
-            repository.runningDeployments(fixture.service.id, fixture.environment.id) shouldBe 1
+            repository.runningDeployments(fixture.service.id, fixture.environment.id, adminPermissions()) shouldBe 1
+            repository.runningDeployments(fixture.service.id, fixture.environment.id, ResourcePermissions()) shouldBe 0
         }
 
         @Test

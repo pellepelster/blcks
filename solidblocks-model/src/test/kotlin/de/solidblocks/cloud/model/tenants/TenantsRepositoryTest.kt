@@ -77,7 +77,7 @@ class TenantsRepositoryTest
             val acme = repository.create("acme", adminPermissions())
             repository.create("globex", adminPermissions())
 
-            val permissions = "srn:acme:*:*".parsePermissions()
+            val permissions = "srn:*:acme:*:*:*".parsePermissions()
 
             repository.list(permissions) shouldHaveSize 1
             repository.get(acme.id, permissions).shouldNotBeNull()
@@ -156,6 +156,31 @@ class TenantsRepositoryTest
             loaded.getValue(tenantA.id).environments shouldHaveSize 0
             loaded.getValue(tenantB.id).resourceGroups.map { it.id } shouldBe listOf(resourceGroupB.id)
             loaded.getValue(tenantB.id).environments.map { it.id } shouldBe listOf(environmentB.id)
+        }
+
+        @Test
+        fun `breadcrumbs apply the caller's permissions`(modelTestbed: ModelTestbed) {
+            val tenant = repository.create("acme", adminPermissions())
+            val visibleGroup = modelTestbed.resourceGroupsRepository.create(tenant.id, "group-a", adminPermissions())
+            modelTestbed.resourceGroupsRepository.create(tenant.id, "group-b", adminPermissions())
+            val visibleEnvironment =
+                modelTestbed.environmentsRepository.create(
+                    tenant = tenant.id,
+                    name = "env-a",
+                    publicDefault = false,
+                    permissions = adminPermissions(),
+                )
+            modelTestbed.environmentsRepository.create(
+                tenant = tenant.id,
+                name = "env-b",
+                publicDefault = false,
+                permissions = adminPermissions(),
+            )
+
+            val loaded = repository.get(tenant.id, "srn:*:acme:group-a:env-a:*".parsePermissions())!!
+
+            loaded.resourceGroups.map { it.id } shouldBe listOf(visibleGroup.id)
+            loaded.environments.map { it.id } shouldBe listOf(visibleEnvironment.id)
         }
 
         @Test

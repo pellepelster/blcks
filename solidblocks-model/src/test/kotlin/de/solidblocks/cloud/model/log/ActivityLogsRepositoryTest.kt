@@ -49,7 +49,9 @@ class ActivityLogsRepositoryTest
                     adminPermissions(),
                 )
 
-            val entry = repository.log(server, ActivityLogSeverity.info, "server created", actor = null)
+            val id = repository.log(server, ActivityLogSeverity.info, "server created", actor = null)
+
+            val entry = repository.get(id, adminPermissions()).shouldNotBeNull()
 
             entry.severity shouldBe ActivityLogSeverity.info
             entry.line shouldBe "server created"
@@ -68,7 +70,9 @@ class ActivityLogsRepositoryTest
             val deployment =
                 deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions())
 
-            val entry = repository.log(deployment, ActivityLogSeverity.warning, "deployed", actor = null)
+            val id = repository.log(deployment, ActivityLogSeverity.warning, "deployed", actor = null)
+
+            val entry = repository.get(id, adminPermissions()).shouldNotBeNull()
 
             entry.tenant?.id shouldBe fixture.tenant.id
             entry.resourceGroup?.id shouldBe fixture.resourceGroup.id
@@ -83,10 +87,9 @@ class ActivityLogsRepositoryTest
             val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
             val user = userRepository.create(randomName("user"), UUID.randomUUID().toString(), tenant.id)
 
-            val entry = repository.log(tenant, ActivityLogSeverity.info, "tenant created", actor = user.id)
+            val id = repository.log(tenant, ActivityLogSeverity.info, "tenant created", actor = user.id)
 
-            entry.actor shouldBe user.id
-            repository.get(entry.id, adminPermissions()).shouldNotBeNull().actor shouldBe user.id
+            repository.get(id, adminPermissions()).shouldNotBeNull().actor shouldBe user.id
         }
 
         @Test
@@ -108,10 +111,10 @@ class ActivityLogsRepositoryTest
             val otherTenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
             repository.log(tenant, ActivityLogSeverity.info, "scoped", actor = null)
 
-            repository.list("srn:${tenant.name.name}:*:*".parsePermissions(), tenant.id, 0, 10).entries shouldHaveSize 1
+            repository.list("srn:*:${tenant.name.name}:*:*:*".parsePermissions(), tenant.id, 0, 10).entries shouldHaveSize 1
             repository
                 .list(
-                    "srn:${otherTenant.name.name}:*:*".parsePermissions(),
+                    "srn:*:${otherTenant.name.name}:*:*:*".parsePermissions(),
                     tenant.id,
                     0,
                     10,
@@ -121,7 +124,8 @@ class ActivityLogsRepositoryTest
         @Test
         fun `list filters entries by the since timestamp`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
-            val entry = repository.log(tenant, ActivityLogSeverity.info, "logged", actor = null)
+            val id = repository.log(tenant, ActivityLogSeverity.info, "logged", actor = null)
+            val entry = repository.get(id, adminPermissions()).shouldNotBeNull()
 
             repository.list(adminPermissions(), tenant.id, 0, 10, since = entry.timestamp).entries shouldHaveSize 1
             repository

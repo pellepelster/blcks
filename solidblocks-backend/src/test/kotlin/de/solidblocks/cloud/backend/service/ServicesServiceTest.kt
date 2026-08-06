@@ -18,16 +18,14 @@ import de.solidblocks.cloud.model.entities.ResourceGroupName
 import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.entities.ServiceName
 import de.solidblocks.cloud.model.entities.TenantName
+import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
-import de.solidblocks.cloud.model.services.ServiceLink
-import de.solidblocks.cloud.model.services.ServiceLinkVariable
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import io.kotest.assertions.throwables.shouldThrow
-import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -63,7 +61,7 @@ class ServicesServiceTest
         private fun dockerService(
             tenant: TenantEntity,
             name: String,
-        ) = servicesService.createFromWizard(tenant.id, "docker", name, emptyMap(), emptyList(), permissions(tenant))
+        ) = servicesService.createFromWizard(tenant.id, "docker", name, emptyMap(), permissions(tenant))
 
         @Test
         fun `create attaches the service to the tenant's default resource group`() {
@@ -77,23 +75,12 @@ class ServicesServiceTest
         }
 
         @Test
-        fun `linkableServices returns all of the tenant's services by default`() {
-            val tenant = provisionTenant()
-            dockerService(tenant, "service-a")
-            dockerService(tenant, "service-b")
-
-            val linkable = servicesService.linkableServices(tenant.id, "docker", permissions(tenant))
-
-            linkable.map { it.name.name } shouldContainExactlyInAnyOrder listOf("service-a", "service-b")
-        }
-
-        @Test
         fun `createFromWizard creates a service of the given type in the default resource group`() {
             val tenant = provisionTenant()
             val configuration = mapOf<String, Any>("version" to "16", "networkAccess" to "mtls")
 
             val service =
-                servicesService.createFromWizard(tenant.id, "postgresql", "pg", configuration, emptyList(), permissions(tenant))
+                servicesService.createFromWizard(tenant.id, "postgresql", "pg", configuration, permissions(tenant))
 
             service.name shouldBe ServiceName("pg")
             service.type shouldBe "postgresql"
@@ -110,7 +97,6 @@ class ServicesServiceTest
                     "validating",
                     "rejected",
                     mapOf("reject" to true),
-                    emptyList(),
                     permissions(tenant),
                 )
             }
@@ -123,7 +109,7 @@ class ServicesServiceTest
             val tenant = provisionTenant()
 
             shouldThrow<ValidationErrorsException> {
-                servicesService.createFromWizard(tenant.id, "unknown", "svc", emptyMap(), emptyList(), permissions(tenant))
+                servicesService.createFromWizard(tenant.id, "unknown", "svc", emptyMap(), permissions(tenant))
             }
         }
 
@@ -131,184 +117,11 @@ class ServicesServiceTest
         fun `update rejects an invalid configuration`() {
             val tenant = provisionTenant()
             val service =
-                servicesService.createFromWizard(tenant.id, "validating", "svc", emptyMap(), emptyList(), permissions(tenant))
+                servicesService.createFromWizard(tenant.id, "validating", "svc", emptyMap(), permissions(tenant))
 
             shouldThrow<ValidationErrorsException> {
-                servicesService.update(service.id, mapOf("reject" to true), null, permissions(tenant))
+                servicesService.update(service.id, mapOf("reject" to true), permissions(tenant))
             }
-        }
-
-        @Test
-        fun `update links a service to another and exposes it as a reference`() {
-            val tenant = provisionTenant()
-            val a = dockerService(tenant, "svc-a")
-            val b = dockerService(tenant, "svc-b")
-
-            val updated = servicesService.update(a.id, emptyMap(), listOf(ServiceLink(b.id)), permissions(tenant))!!
-
-            servicesService.get(updated.id, permissions(tenant))!!.links.map { it.id } shouldBe listOf(b.id)
-        }
-
-        @Test
-        fun `update with null links leaves existing links intact`() {
-            val tenant = provisionTenant()
-            val a = dockerService(tenant, "svc-a")
-            val b = dockerService(tenant, "svc-b")
-            val linked = servicesService.update(a.id, emptyMap(), listOf(ServiceLink(b.id)), permissions(tenant))!!
-
-            val updated = servicesService.update(linked.id, emptyMap(), null, permissions(tenant))!!
-
-            servicesService.get(updated.id, permissions(tenant))!!.links.map { it.id } shouldBe listOf(b.id)
-        }
-
-        @Test
-        fun `update rejects a self link`() {
-            val tenant = provisionTenant()
-            val a = dockerService(tenant, "svc-a")
-
-            shouldThrow<ValidationErrorsException> {
-                servicesService.update(a.id, emptyMap(), listOf(ServiceLink(a.id)), permissions(tenant))
-            }
-        }
-
-        @Test
-        fun `update rejects an unknown linked service`() {
-            val tenant = provisionTenant()
-            val a = dockerService(tenant, "svc-a")
-
-            shouldThrow<ValidationErrorsException> {
-                servicesService.update(a.id, emptyMap(), listOf(ServiceLink(ServiceId(UUID.randomUUID()))), permissions(tenant))
-            }
-        }
-
-        @Test
-        fun `update rejects a direct circular link`() {
-            val tenant = provisionTenant()
-            val a = dockerService(tenant, "svc-a")
-            val b = dockerService(tenant, "svc-b")
-            val a2 = servicesService.update(a.id, emptyMap(), listOf(ServiceLink(b.id)), permissions(tenant))!!
-
-            shouldThrow<ValidationErrorsException> {
-                servicesService.update(b.id, emptyMap(), listOf(ServiceLink(a2.id)), permissions(tenant))
-            }
-        }
-
-        @Test
-        fun `update rejects a transitive circular link`() {
-            val tenant = provisionTenant()
-            val a = dockerService(tenant, "svc-a")
-            val b = dockerService(tenant, "svc-b")
-            val c = dockerService(tenant, "svc-c")
-            // build the chain a2 -> b2 -> c on current versions, then closing c -> a2 would cycle
-            val b2 = servicesService.update(b.id, emptyMap(), listOf(ServiceLink(c.id)), permissions(tenant))!!
-            val a2 = servicesService.update(a.id, emptyMap(), listOf(ServiceLink(b2.id)), permissions(tenant))!!
-
-            shouldThrow<ValidationErrorsException> {
-                servicesService.update(c.id, emptyMap(), listOf(ServiceLink(a2.id)), permissions(tenant))
-            }
-        }
-
-        @Test
-        fun `createFromWizard persists links`() {
-            val tenant = provisionTenant()
-            val a = dockerService(tenant, "svc-a")
-
-            val b =
-                servicesService.createFromWizard(tenant.id, "docker", "svc-b", emptyMap(), listOf(ServiceLink(a.id)), permissions(tenant))
-
-            servicesService.get(b.id, permissions(tenant))!!.links.map { it.id } shouldBe listOf(a.id)
-        }
-
-        private fun postgresService(
-            tenant: TenantEntity,
-            name: String,
-        ) = servicesService.createFromWizard(
-            tenant.id,
-            "postgresql",
-            name,
-            mapOf("version" to "16", "networkAccess" to "mtls"),
-            emptyList(),
-            permissions(tenant),
-        )
-
-        @Test
-        fun `update persists the selected link variables and their aliases`() {
-            val tenant = provisionTenant()
-            val consumer = dockerService(tenant, "app")
-            val producer = postgresService(tenant, "db")
-
-            val updated =
-                servicesService.update(
-                    consumer.id,
-                    emptyMap(),
-                    listOf(ServiceLink(producer.id, listOf(ServiceLinkVariable("host", "DB_HOST"), ServiceLinkVariable("port")))),
-                    permissions(tenant),
-                )!!
-
-            servicesService
-                .get(updated.id, permissions(tenant))!!
-                .links
-                .single()
-                .variables shouldBe
-                listOf(ServiceLinkVariable("host", "DB_HOST"), ServiceLinkVariable("port"))
-        }
-
-        @Test
-        fun `update rejects a variable the producer does not expose`() {
-            val tenant = provisionTenant()
-            val consumer = dockerService(tenant, "app")
-            val producer = postgresService(tenant, "db")
-
-            val exception =
-                shouldThrow<ValidationErrorsException> {
-                    servicesService.update(
-                        consumer.id,
-                        emptyMap(),
-                        listOf(ServiceLink(producer.id, listOf(ServiceLinkVariable("nonexistent")))),
-                        permissions(tenant),
-                    )
-                }
-            exception.errors.single().code shouldBe "UNKNOWN_LINK_VARIABLE"
-        }
-
-        @Test
-        fun `update rejects an alias that is not a valid variable name`() {
-            val tenant = provisionTenant()
-            val consumer = dockerService(tenant, "app")
-            val producer = postgresService(tenant, "db")
-
-            val exception =
-                shouldThrow<ValidationErrorsException> {
-                    servicesService.update(
-                        consumer.id,
-                        emptyMap(),
-                        listOf(ServiceLink(producer.id, listOf(ServiceLinkVariable("host", "1-bad")))),
-                        permissions(tenant),
-                    )
-                }
-            exception.errors.single().code shouldBe "INVALID_LINK_VARIABLE_ALIAS"
-        }
-
-        @Test
-        fun `update rejects the same effective variable name imported from two links`() {
-            val tenant = provisionTenant()
-            val consumer = dockerService(tenant, "app")
-            val db1 = postgresService(tenant, "db1")
-            val db2 = postgresService(tenant, "db2")
-
-            val exception =
-                shouldThrow<ValidationErrorsException> {
-                    servicesService.update(
-                        consumer.id,
-                        emptyMap(),
-                        listOf(
-                            ServiceLink(db1.id, listOf(ServiceLinkVariable("host", "DB_HOST"))),
-                            ServiceLink(db2.id, listOf(ServiceLinkVariable("port", "DB_HOST"))),
-                        ),
-                        permissions(tenant),
-                    )
-                }
-            exception.errors.single().code shouldBe "DUPLICATE_LINK_VARIABLE"
         }
 
         @Test
@@ -323,18 +136,24 @@ class ServicesServiceTest
         }
 
         @Test
-        fun `delete throws an unbound error when another service links to it`() {
+        fun `delete throws an unbound error when the service still has an active deployment`(modelTestbed: ModelTestbed) {
             val tenant = provisionTenant()
-            val a = dockerService(tenant, "svc-a")
-            val b = dockerService(tenant, "svc-b")
-            servicesService.update(b.id, emptyMap(), listOf(ServiceLink(a.id)), permissions(tenant))
+            val service = dockerService(tenant, "svc-a")
+            val environment =
+                modelTestbed.environmentsRepository.create(
+                    tenant = tenant.id,
+                    name = randomName("environment"),
+                    publicDefault = false,
+                    permissions = adminPermissions(),
+                )
+            modelTestbed.deploymentsRepository.create(service.id, environment.id, adminPermissions())
 
             val exception =
-                shouldThrow<ValidationErrorsException> { servicesService.delete(a.id, permissions(tenant)) }
-            exception.errors.single().code shouldBe "SERVICE_LINKED"
+                shouldThrow<ValidationErrorsException> { servicesService.delete(service.id, permissions(tenant)) }
+            exception.errors.single().code shouldBe "SERVICE_DEPLOYED"
             exception.errors.single().field shouldBe ""
 
-            servicesService.get(a.id, permissions(tenant)).shouldNotBeNull()
+            servicesService.get(service.id, permissions(tenant)).shouldNotBeNull()
         }
 
         @Test
@@ -386,7 +205,7 @@ class ServicesServiceTest
             val tenant = provisionTenant()
             val configuration = mapOf<String, Any>("version" to "16", "networkAccess" to "mtls")
             val service =
-                servicesService.createFromWizard(tenant.id, "postgresql", "pg", configuration, emptyList(), permissions(tenant))
+                servicesService.createFromWizard(tenant.id, "postgresql", "pg", configuration, permissions(tenant))
 
             servicesService.getConfiguration(service.id, permissions(tenant)) shouldBe configuration
             servicesService.getConfiguration(ServiceId(UUID.randomUUID()), permissions(tenant)).shouldBeNull()
@@ -398,7 +217,7 @@ class ServicesServiceTest
             val service = dockerService(tenant, "my-service")
             val configuration = mapOf<String, Any>("port" to "5432")
 
-            val updated = servicesService.update(service.id, configuration, null, permissions(tenant))!!
+            val updated = servicesService.update(service.id, configuration, permissions(tenant))!!
 
             servicesService.getConfiguration(updated.id, permissions(tenant)) shouldBe configuration
         }
@@ -408,7 +227,7 @@ class ServicesServiceTest
             val tenant = provisionTenant()
             val created = dockerService(tenant, "my-service")
 
-            val updated = servicesService.update(created.id, emptyMap(), null, permissions(tenant))
+            val updated = servicesService.update(created.id, emptyMap(), permissions(tenant))
 
             updated?.id shouldBe created.id
             updated?.name shouldBe ServiceName("my-service")
@@ -419,7 +238,7 @@ class ServicesServiceTest
         fun `update returns null for an unknown service`() {
             val tenant = provisionTenant()
 
-            servicesService.update(ServiceId(UUID.randomUUID()), emptyMap(), null, permissions(tenant)).shouldBeNull()
+            servicesService.update(ServiceId(UUID.randomUUID()), emptyMap(), permissions(tenant)).shouldBeNull()
         }
 
         @Test
@@ -428,7 +247,7 @@ class ServicesServiceTest
             val tenantB = provisionTenant()
             val service = dockerService(tenantA, "service-a")
 
-            servicesService.update(service.id, mapOf("image" to "hijacked"), null, permissions(tenantB)).shouldBeNull()
+            servicesService.update(service.id, mapOf("image" to "hijacked"), permissions(tenantB)).shouldBeNull()
             servicesService.get(service.id, permissions(tenantA))?.name shouldBe ServiceName("service-a")
         }
 

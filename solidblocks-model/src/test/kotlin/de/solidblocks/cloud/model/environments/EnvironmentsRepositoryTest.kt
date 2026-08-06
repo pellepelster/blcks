@@ -87,7 +87,7 @@ class EnvironmentsRepositoryTest
             created.name shouldBe EnvironmentName(name)
             created.tenant.id shouldBe tenant.id
 
-            repository.get(tenant.id, name, adminPermissions())?.id shouldBe created.id
+            repository.get(tenant.id, EnvironmentName(name), adminPermissions())?.id shouldBe created.id
         }
 
         @Test
@@ -152,7 +152,7 @@ class EnvironmentsRepositoryTest
             shouldThrow<IllegalStateException> {
                 repository.get(EnvironmentName(sharedName), adminPermissions())
             }
-            repository.get(tenantA.id, sharedName, adminPermissions())?.id shouldBe environmentA.id
+            repository.get(tenantA.id, EnvironmentName(sharedName), adminPermissions())?.id shouldBe environmentA.id
         }
 
         @Test
@@ -171,7 +171,7 @@ class EnvironmentsRepositoryTest
             createEnvironment(acme.id, publicDefault = false)
             createEnvironment(globex.id, publicDefault = false)
 
-            repository.list("srn:acme:*:*".parsePermissions()) shouldHaveSize 1
+            repository.list("srn:*:acme:*:*:*".parsePermissions()) shouldHaveSize 1
         }
 
         @Test
@@ -192,7 +192,7 @@ class EnvironmentsRepositoryTest
                 permissions = adminPermissions(),
             )
 
-            repository.list("srn:acme:*:prod".parsePermissions()).map { it.id } shouldBe listOf(acmeProd.id)
+            repository.list("srn:*:acme:*:prod:*".parsePermissions()).map { it.id } shouldBe listOf(acmeProd.id)
         }
 
         @Test
@@ -203,7 +203,7 @@ class EnvironmentsRepositoryTest
             createEnvironment(globex.id, publicDefault = false)
 
             // The wildcard grant must not be swallowed when OR-combined with the tenant-scoped one.
-            repository.list(listOf("srn:acme:*:*", "srn:*:*:*").parsePermissions()) shouldHaveSize 2
+            repository.list(listOf("srn:*:acme:*:*:*", "srn:*:*:*:*:*").parsePermissions()) shouldHaveSize 2
         }
 
         private fun createEnvironment(

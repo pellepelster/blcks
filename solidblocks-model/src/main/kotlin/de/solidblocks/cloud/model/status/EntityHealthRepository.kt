@@ -53,7 +53,9 @@ class EntityHealthRepository(
 
     /**
      * Maps the [latestHealth] fields of a joined [record] to a [HealthEntity], falling back to the
-     * default `unknown` health when the LEFT JOIN produced no matching row.
+     * default `unknown` health when the LEFT JOIN produced no matching row. The fallback is
+     * deterministic (entity-derived id, epoch timestamp) so re-reads of the same entity compare
+     * equal — the guarantee `ModelConstants.modelNow` exists for.
      */
     fun toHealthOrDefault(
         record: Record,
@@ -61,7 +63,7 @@ class EntityHealthRepository(
     ): HealthEntity {
         val id =
             record.get(latestHealth.field(ENTITY_HEALTH.ID))
-                ?: return HealthEntity(HealthId(newId()), entity, HealthStatus.unknown, Instant.now())
+                ?: return HealthEntity(HealthId(entity), entity, HealthStatus.unknown, Instant.EPOCH)
 
         return HealthEntity(
             HealthId(id),
@@ -78,7 +80,7 @@ class EntityHealthRepository(
         dsl
             .insertInto(ENTITY_HEALTH)
             .columns(ENTITY_HEALTH.ID, ENTITY_HEALTH.ENTITY, ENTITY_HEALTH.STATUS, ENTITY_HEALTH.TIMESTAMP)
-            .values(newId(), id.uuid, status.toString(), modelNow())
+            .values(newId(), id.uuid, status.name, modelNow())
             .execute()
     }
 

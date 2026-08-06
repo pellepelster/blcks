@@ -46,10 +46,6 @@ class StatusId(
     uuid: UUID,
 ) : EntityId(uuid)
 
-class ServiceLinkId(
-    uuid: UUID,
-) : EntityId(uuid)
-
 class ActivityLogId(
     uuid: UUID,
 ) : EntityId(uuid)

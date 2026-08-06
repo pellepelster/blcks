@@ -15,7 +15,6 @@ import {
   flattenContainers,
   formToJson,
   populateForm,
-  takeServiceLinks,
   wizardSections,
 } from './wizard-form';
 
@@ -162,14 +161,14 @@ describe('wizard-form', () => {
   });
 });
 
-describe('service-links options', () => {
+describe('custom options', () => {
   let fb: FormBuilder;
 
   beforeEach(() => {
     fb = new FormBuilder();
   });
 
-  const wizardWithLinks: ServiceFrontendConfigurationCreateWizard = {
+  const wizardWithCustomOption: ServiceFrontendConfigurationCreateWizard = {
     title: 'basics',
     steps: [
       {
@@ -180,7 +179,7 @@ describe('service-links options', () => {
             type: 'vertical',
             options: [
               { attribute: 'name', type: 'text', required: true, readonly: false },
-              { attribute: 'links', type: 'service-links', required: false, readonly: false },
+              { attribute: 'custom', type: 'custom-widget', required: false, readonly: false },
             ],
             children: [],
           },
@@ -189,47 +188,28 @@ describe('service-links options', () => {
     ],
   };
 
-  it('treats service-links as a custom option and round-trips its value to the root', () => {
-    const form = buildForm(fb, wizardSections(wizardWithLinks));
-    const control = form.get(['basics', 'basics', 'links'])!;
+  it('round-trips a custom option value to the root', () => {
+    const form = buildForm(fb, wizardSections(wizardWithCustomOption));
+    const control = form.get(['basics', 'basics', 'custom'])!;
 
     // a custom option's control defaults to null; its registered control owns the value
     expect(control.value).toBeNull();
 
     form.get(['basics', 'basics', 'name'])!.setValue('db');
-    // the control emits the ServiceLinkRequest shape directly
-    control.setValue([
-      { service: 'id-1', variables: [{ name: 'host', alias: 'DB_HOST' }] },
-      { service: 'id-2', variables: [] },
-    ]);
+    control.setValue([{ key: 'value' }]);
 
-    expect(formToJson(wizardSections(wizardWithLinks), form)).toEqual({
+    expect(formToJson(wizardSections(wizardWithCustomOption), form)).toEqual({
       name: 'db',
-      links: [
-        { service: 'id-1', variables: [{ name: 'host', alias: 'DB_HOST' }] },
-        { service: 'id-2', variables: [] },
-      ],
+      custom: [{ key: 'value' }],
     });
   });
 
   it('omits an unset custom option from the assembled json instead of sending null', () => {
-    const form = buildForm(fb, wizardSections(wizardWithLinks));
+    const form = buildForm(fb, wizardSections(wizardWithCustomOption));
     form.get(['basics', 'basics', 'name'])!.setValue('db');
 
-    // links is left at its custom-control default (null); it must not appear in the payload
-    expect(formToJson(wizardSections(wizardWithLinks), form)).toEqual({ name: 'db' });
-  });
-
-  it('takeServiceLinks extracts and removes the root links', () => {
-    const links = [{ service: 'id-1', variables: [{ name: 'host', alias: 'DB_HOST' }] }];
-    const configuration: Record<string, unknown> = { name: 'db', links, image: 'nginx' };
-
-    expect(takeServiceLinks(configuration)).toEqual(links);
-    expect(configuration).toEqual({ name: 'db', image: 'nginx' });
-  });
-
-  it('takeServiceLinks defaults to an empty list when no links are present', () => {
-    expect(takeServiceLinks({ name: 'db' })).toEqual([]);
+    // custom is left at its custom-control default (null); it must not appear in the payload
+    expect(formToJson(wizardSections(wizardWithCustomOption), form)).toEqual({ name: 'db' });
   });
 });
 

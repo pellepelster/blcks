@@ -33,7 +33,6 @@ import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.entities.TenantResourceId
 import de.solidblocks.cloud.model.entities.UserId
 import de.solidblocks.cloud.model.resources.ResourcePermissions
-import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import org.jooq.DSLContext
 import org.jooq.Record
 import org.jooq.impl.DSL
@@ -46,12 +45,17 @@ import java.time.ZoneOffset
 class ActivityLogsRepository(
     val dsl: DSLContext,
 ) {
+    /**
+     * Appends a log entry and returns its id. Deliberately does not return the [ActivityLogEntity]:
+     * hydrating it would require a read-back, and the caller's permissions may not cover the entry
+     * it just wrote — readers go through [get]/[list] with their own permissions instead.
+     */
     fun log(
         entity: Entity<*>,
         severity: ActivityLogSeverity,
         line: String,
         actor: UserId?,
-    ): ActivityLogEntity {
+    ): ActivityLogId {
         val id = ActivityLogId(newId())
         val expanded = entity.expand()
 
@@ -80,10 +84,10 @@ class ActivityLogsRepository(
                 actor?.uuid,
                 line,
                 modelNow(),
-                severity.toString(),
+                severity.name,
             ).execute()
 
-        return get(id, adminPermissions())!!
+        return id
     }
 
     fun get(

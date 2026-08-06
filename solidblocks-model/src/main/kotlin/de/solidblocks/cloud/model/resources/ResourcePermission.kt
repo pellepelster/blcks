@@ -6,6 +6,11 @@ fun List<String>.parsePermissions() = ResourcePermissions(this.map { ResourcePer
 
 fun String.parsePermissions() = listOf(this).parsePermissions()
 
+data class ServicePermission(
+    val wildcard: Boolean,
+    val service: String?,
+)
+
 data class ResourceGroupPermission(
     val wildcard: Boolean,
     val resourceGroup: String?,
@@ -21,43 +26,46 @@ data class TenantPermission(
     val tenant: String?,
 )
 
+data class NamePermission(
+    val wildcard: Boolean,
+    val name: String?,
+)
+
 data class ResourcePermissions(
     val permissions: List<ResourcePermission> = emptyList(),
 ) {
-    val isResourceGroupWildcard: Boolean
-        get() = permissions.any { it.resourceGroup.wildcard }
-
-    val resourceGroups: List<String>
-        get() = permissions.mapNotNull { it.resourceGroup.resourceGroup }
-
-    val isEnvironmentWildcard: Boolean
-        get() = permissions.any { it.environment.wildcard }
-
-    val environments: List<String>
-        get() = permissions.mapNotNull { it.environment.environment }
-
-    val isTenantWildcard: Boolean
-        get() = permissions.any { it.tenant.wildcard }
-
-    val tenants: List<String>
-        get() = permissions.mapNotNull { it.tenant.tenant }
-
     companion object {
-        fun parse(permissions: List<String>) = ResourcePermissions(permissions.map { ResourcePermission.parse(it) })
+        fun parse(permissions: List<String>) = permissions.parsePermissions()
 
-        fun adminPermissions() = listOf("srn:*:*:*").parsePermissions()
+        fun adminPermissions() = ResourcePermission.srn().parsePermissions()
 
-        fun tenantPermissions(tenant: TenantName) = listOf("srn:${tenant.name}:*:*").parsePermissions()
+        fun tenantPermissions(tenant: TenantName) = ResourcePermission.srn(tenant = tenant.name).parsePermissions()
     }
 }
 
 data class ResourcePermission(
+    val service: ServicePermission,
     val tenant: TenantPermission,
     val resourceGroup: ResourceGroupPermission,
     val environment: EnvironmentPermission,
+    val name: NamePermission,
 ) {
     companion object {
         const val WILDCARD_CHAR = "*"
+
+        /** Builds an srn permission string; omitted segments default to the wildcard. */
+        fun srn(
+            service: String = WILDCARD_CHAR,
+            tenant: String = WILDCARD_CHAR,
+            resourceGroup: String = WILDCARD_CHAR,
+            environment: String = WILDCARD_CHAR,
+            name: String = WILDCARD_CHAR,
+        ) = "srn:$service:$tenant:$resourceGroup:$environment:$name"
+
+        private fun <T> segment(
+            part: String,
+            create: (wildcard: Boolean, value: String?) -> T,
+        ) = create(part == WILDCARD_CHAR, part.takeUnless { it == WILDCARD_CHAR })
 
         fun parse(permission: String?): ResourcePermission {
             if (permission == null) {
@@ -66,7 +74,7 @@ data class ResourcePermission(
 
             val parts = permission.split(":")
 
-            if (parts.size != 4) {
+            if (parts.size != 6) {
                 throw RuntimeException("invalid permissions syntax")
             }
 
@@ -74,39 +82,28 @@ data class ResourcePermission(
                 throw RuntimeException("invalid permissions syntax")
             }
 
-            if (parts[1].isBlank() || parts[2].isBlank() || parts[3].isBlank()) {
+            if (parts.drop(1).any { it.isBlank() }) {
                 throw RuntimeException("invalid permissions syntax")
             }
 
-            val tenant =
-                TenantPermission(
-                    wildcard = parts[1] == WILDCARD_CHAR,
-                    tenant = if (parts[1] == WILDCARD_CHAR) null else parts[1],
-                )
+            val service = segment(parts[1], ::ServicePermission)
+            val tenant = segment(parts[2], ::TenantPermission)
+            val resourceGroup = segment(parts[3], ::ResourceGroupPermission)
+            val environment = segment(parts[4], ::EnvironmentPermission)
+            val name = segment(parts[5], ::NamePermission)
 
-            val resourceGroup =
-                ResourceGroupPermission(
-                    wildcard = parts[2] == WILDCARD_CHAR,
-                    resourceGroup = if (parts[2] == WILDCARD_CHAR) null else parts[2],
-                )
-
-            val environment =
-                EnvironmentPermission(
-                    wildcard = parts[3] == WILDCARD_CHAR,
-                    environment = if (parts[3] == WILDCARD_CHAR) null else parts[3],
-                )
-
-            // Resource groups and environments are children of a tenant and their names are only
+            // Resource groups, environments and resource names are children of a tenant and are only
             // unique within that tenant. A wildcard tenant combined with a concrete child would
             // therefore match that child name across every tenant, so it is rejected: a concrete
-            // child requires a concrete tenant.
-            if (tenant.wildcard && (!resourceGroup.wildcard || !environment.wildcard)) {
+            // child requires a concrete tenant. The service segment is an orthogonal namespace and
+            // combines freely.
+            if (tenant.wildcard && (!resourceGroup.wildcard || !environment.wildcard || !name.wildcard)) {
                 throw RuntimeException(
-                    "invalid permission '$permission': a wildcard tenant cannot be combined with a concrete resource group or environment",
+                    "invalid permission '$permission': a wildcard tenant cannot be combined with a concrete resource group, environment or name",
                 )
             }
 
-            return ResourcePermission(tenant, resourceGroup, environment)
+            return ResourcePermission(service, tenant, resourceGroup, environment, name)
         }
     }
 }

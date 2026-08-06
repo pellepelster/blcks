@@ -11,12 +11,10 @@ import de.solidblocks.cloud.model.entities.EnvironmentId
 import de.solidblocks.cloud.model.entities.EnvironmentName
 import de.solidblocks.cloud.model.entities.EnvironmentResourceId
 import de.solidblocks.cloud.model.entities.TenantId
-import de.solidblocks.cloud.model.entities.TenantName
-import de.solidblocks.cloud.model.entities.TenantResourceId
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.status.EntityHealthRepository
 import de.solidblocks.cloud.model.status.EntityStatusRepository
-import de.solidblocks.cloud.model.tenants.TenantEntityReference
+import de.solidblocks.cloud.model.tenants.toTenantEntityReference
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
@@ -61,12 +59,7 @@ class EnvironmentsRepository(
                 id = EnvironmentId(it.get(ENVIRONMENTS.ID)!!),
                 resourceId = EnvironmentResourceId(it.get(ENVIRONMENTS.RESOURCE_ID)!!),
                 name = EnvironmentName(it.get(ENVIRONMENTS.NAME)!!),
-                tenant =
-                    TenantEntityReference(
-                        TenantId(it.get(TENANTS.ID)!!),
-                        TenantResourceId(it.get(TENANTS.RESOURCE_ID)!!),
-                        TenantName(it.get(TENANTS.NAME)!!),
-                    ),
+                tenant = it.toTenantEntityReference(),
                 publicDefault = it.get(ENVIRONMENTS.PUBLIC_DEFAULT)!!,
                 health = entityHealthRepository.toHealthOrDefault(it, it.get(ENVIRONMENTS.ID)!!),
                 status = entityStatusRepository.toStatusOrDefault(it, it.get(ENVIRONMENTS.ID)!!),
@@ -111,7 +104,9 @@ class EnvironmentsRepository(
                 tenant.uuid,
             ).execute()
 
-        return get(id, permissions)!!
+        return checkNotNull(get(id, permissions)) {
+            "created environment ${id.uuid} is not visible with the given permissions"
+        }
     }
 
     override fun get(
@@ -131,9 +126,9 @@ class EnvironmentsRepository(
 
     fun get(
         tenant: TenantId,
-        name: String,
+        name: EnvironmentName,
         permissions: ResourcePermissions,
-    ) = list(permissions, ENVIRONMENTS.NAME.eq(name).and(ENVIRONMENTS.TENANT.eq(tenant.uuid))).singleOrNull()
+    ) = list(permissions, ENVIRONMENTS.NAME.eq(name.name).and(ENVIRONMENTS.TENANT.eq(tenant.uuid))).singleOrNull()
 
     fun get(
         resourceId: EnvironmentResourceId,

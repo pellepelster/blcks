@@ -54,7 +54,9 @@ class EntityStatusRepository(
 
     /**
      * Maps the [latestStatus] fields of a joined [record] to a [StatusEntity], falling back to the
-     * default `unknown` status when the LEFT JOIN produced no matching row.
+     * default `unknown` status when the LEFT JOIN produced no matching row. The fallback is
+     * deterministic (entity-derived id, epoch timestamp) so re-reads of the same entity compare
+     * equal — the guarantee `ModelConstants.modelNow` exists for.
      */
     fun toStatusOrDefault(
         record: Record,
@@ -62,7 +64,7 @@ class EntityStatusRepository(
     ): StatusEntity {
         val id =
             record.get(latestStatus.field(ENTITY_STATUS.ID))
-                ?: return StatusEntity(StatusId(newId()), entity, EntityStatus.unknown, Instant.now())
+                ?: return StatusEntity(StatusId(entity), entity, EntityStatus.unknown, Instant.EPOCH)
 
         return StatusEntity(
             StatusId(id),

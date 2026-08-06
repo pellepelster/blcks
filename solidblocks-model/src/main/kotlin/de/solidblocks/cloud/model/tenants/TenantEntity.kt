@@ -1,5 +1,7 @@
 package de.solidblocks.cloud.model.tenants
 
+import de.solidblocks.cloud.model.db.tables.Tenants
+import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.entities.EnvironmentId
 import de.solidblocks.cloud.model.entities.EnvironmentName
 import de.solidblocks.cloud.model.entities.EnvironmentResourceId
@@ -31,3 +33,11 @@ class TenantEntityReference(
     resourceId: TenantResourceId,
     name: TenantName,
 ) : NamedResourceEntityReference<TenantId, TenantResourceId, TenantName>(id, resourceId, name)
+
+/** Maps the (possibly aliased) [tenants] columns of a joined record to a [TenantEntityReference]. */
+fun org.jooq.Record.toTenantEntityReference(tenants: Tenants = TENANTS): TenantEntityReference =
+    TenantEntityReference(
+        TenantId(get(tenants.ID)!!),
+        TenantResourceId(get(tenants.RESOURCE_ID)!!),
+        TenantName(get(tenants.NAME)!!),
+    )

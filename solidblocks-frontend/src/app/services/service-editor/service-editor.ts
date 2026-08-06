@@ -122,7 +122,6 @@ export class ServiceEditor implements DynamicFormModel {
     this.submitting.set(true);
     this.errors.set([]);
 
-    // links are omitted (not sent as []) so the backend leaves the service's links untouched
     const configuration = formToJson(editorSections(editor), form);
 
     this.serviceService.update(this.id, { ...configuration }).subscribe({

@@ -29,7 +29,7 @@ class ActivityLogService(
         entity: Entity<*>,
         severity: ActivityLogSeverity,
         message: String,
-    ): ActivityLogId = activityLogsRepository.log(entity, severity, message, currentActor()).id
+    ): ActivityLogId = activityLogsRepository.log(entity, severity, message, currentActor())
 
     fun log(
         entity: Entity<*>,

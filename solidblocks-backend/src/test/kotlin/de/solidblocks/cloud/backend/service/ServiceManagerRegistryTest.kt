@@ -58,7 +58,7 @@ class ServiceManagerRegistryTest {
         )
 
     @Test
-    fun `frontendConfigurations prepends a standard step with name and links and leaves the editor untouched`() {
+    fun `frontendConfigurations prepends a standard step with the name and leaves the editor untouched`() {
         val registry = ServiceManagerRegistry(listOf(manager("example")))
 
         val configuration = registry.frontendConfigurations().single()
@@ -68,8 +68,7 @@ class ServiceManagerRegistryTest {
         firstStep.attribute.shouldBeNull()
         val stepContainer = firstStep.children.single()
         stepContainer.attribute.shouldBeNull()
-        stepContainer.options.map { it.attribute } shouldBe listOf("name", "links")
-        stepContainer.options.first { it.attribute == "links" }.type shouldBe "service-links"
+        stepContainer.options.map { it.attribute } shouldBe listOf("name")
 
         configuration.create.steps
             .drop(1)

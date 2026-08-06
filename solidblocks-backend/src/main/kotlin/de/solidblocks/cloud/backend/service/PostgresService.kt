@@ -7,7 +7,6 @@ import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainerTy
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionTabContainer
 import de.solidblocks.cloud.backend.service.model.ConfigurationWizardStep
 import de.solidblocks.cloud.backend.service.model.DropdownChoice
-import de.solidblocks.cloud.backend.service.model.LinkVariable
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfiguration
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationCreateWizard
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationEditor
@@ -87,15 +86,6 @@ class PostgresService : ServiceManager {
         val wizard = frontendConfiguration().create
         return wizard.validate(configuration, version) + wizard.validate(configuration, networkAccess)
     }
-
-    override fun linkVariables(consumerType: String): List<LinkVariable> =
-        listOf(
-            LinkVariable("host", "Database host"),
-            LinkVariable("port", "Database port"),
-            LinkVariable("database", "Database name"),
-            LinkVariable("username", "Database user"),
-            LinkVariable("password", "Database password"),
-        )
 
     companion object {
         val version =

@@ -13,7 +13,6 @@ import io.swagger.v3.oas.annotations.media.Schema
 data class CreateServiceRequest(
     val type: String,
     val name: String,
-    val links: List<ServiceLinkRequest> = emptyList(),
 ) {
     @get:JsonAnyGetter
     @get:Schema(hidden = true)

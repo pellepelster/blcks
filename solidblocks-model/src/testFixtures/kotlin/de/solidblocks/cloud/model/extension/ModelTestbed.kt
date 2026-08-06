@@ -13,8 +13,6 @@ import de.solidblocks.cloud.model.db.tables.references.SECRETS
 import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVER_TYPES
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
-import de.solidblocks.cloud.model.db.tables.references.SERVICE_LINKS
-import de.solidblocks.cloud.model.db.tables.references.SERVICE_LINK_VARIABLES
 import de.solidblocks.cloud.model.db.tables.references.SHEDLOCK
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.db.tables.references.USERS
@@ -172,8 +170,6 @@ class ModelTestbed(
             listOf(
                 SECRETS,
                 ACTIVITY_LOG,
-                SERVICE_LINK_VARIABLES,
-                SERVICE_LINKS,
                 SERVERS,
                 DEPLOYMENTS,
                 SERVICES,

@@ -52,7 +52,9 @@ class TenantsRepository(
             ).values(id.uuid, newResourceId(), name, modelNow())
             .execute()
 
-        return get(id, permissions)!!
+        return checkNotNull(get(id, permissions)) {
+            "created tenant ${id.uuid} is not visible with the given permissions"
+        }
     }
 
     override fun list(
@@ -85,10 +87,17 @@ class TenantsRepository(
                 status = entityStatusRepository.toStatusOrDefault(it, tenant),
                 environments = emptyList(),
             )
-        }.let(::attachBreadcrumbs)
+        }.let { attachBreadcrumbs(it, permissions) }
 
-    /** Attaches each tenant's resource-group and environment breadcrumbs in batched queries (no N+1). */
-    private fun attachBreadcrumbs(tenants: List<TenantEntity>): List<TenantEntity> {
+    /**
+     * Attaches each tenant's resource-group and environment breadcrumbs in batched queries (no N+1).
+     * The breadcrumb queries apply the same permission conditions as the resource-group and
+     * environment repositories, so they never reveal rows those repositories would filter out.
+     */
+    private fun attachBreadcrumbs(
+        tenants: List<TenantEntity>,
+        permissions: ResourcePermissions,
+    ): List<TenantEntity> {
         if (tenants.isEmpty()) {
             return tenants
         }
@@ -97,29 +106,47 @@ class TenantsRepository(
 
         val resourceGroupsByTenant =
             dsl
-                .selectFrom(RESOURCE_GROUPS)
-                .where(RESOURCE_GROUPS.TENANT.`in`(ids))
-                .orderBy(RESOURCE_GROUPS.NAME.asc())
+                .selectFrom(RESOURCE_GROUPS.leftJoin(TENANTS).on(RESOURCE_GROUPS.TENANT.eq(TENANTS.ID)))
+                .where(
+                    RESOURCE_GROUPS.TENANT
+                        .`in`(ids)
+                        .and(
+                            createPermissionConditions(
+                                permissions.permissions,
+                                tenants = TENANTS,
+                                resourceGroups = RESOURCE_GROUPS,
+                            ),
+                        ),
+                ).orderBy(RESOURCE_GROUPS.NAME.asc())
                 .fetch()
-                .groupBy({ it.tenant!! }) {
+                .groupBy({ it.get(RESOURCE_GROUPS.TENANT)!! }) {
                     NamedResourceEntityReference(
-                        ResourceGroupId(it.id!!),
-                        ResourceGroupResourceId(it.resourceId!!),
-                        ResourceGroupName(it.name!!),
+                        ResourceGroupId(it.get(RESOURCE_GROUPS.ID)!!),
+                        ResourceGroupResourceId(it.get(RESOURCE_GROUPS.RESOURCE_ID)!!),
+                        ResourceGroupName(it.get(RESOURCE_GROUPS.NAME)!!),
                     )
                 }
 
         val environmentsByTenant =
             dsl
-                .selectFrom(ENVIRONMENTS)
-                .where(ENVIRONMENTS.TENANT.`in`(ids))
-                .orderBy(ENVIRONMENTS.NAME.asc())
+                .selectFrom(ENVIRONMENTS.leftJoin(TENANTS).on(ENVIRONMENTS.TENANT.eq(TENANTS.ID)))
+                .where(
+                    ENVIRONMENTS.TENANT
+                        .`in`(ids)
+                        .and(
+                            createPermissionConditions(
+                                permissions.permissions,
+                                tenants = TENANTS,
+                                environments = ENVIRONMENTS,
+                            ),
+                        ),
+                ).orderBy(ENVIRONMENTS.NAME.asc())
                 .fetch()
-                .groupBy({ it.tenant!! }) {
+                .groupBy({ it.get(ENVIRONMENTS.TENANT)!! }) {
                     NamedResourceEntityReference(
-                        EnvironmentId(it.id!!),
-                        EnvironmentResourceId(it.resourceId!!),
-                        EnvironmentName(it.name!!),
+                        EnvironmentId(it.get(ENVIRONMENTS.ID)!!),
+                        EnvironmentResourceId(it.get(ENVIRONMENTS.RESOURCE_ID)!!),
+                        EnvironmentName(it.get(ENVIRONMENTS.NAME)!!),
                     )
                 }
 

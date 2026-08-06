@@ -7,10 +7,9 @@ import de.solidblocks.cloud.model.db.tables.references.PROVIDERS
 import de.solidblocks.cloud.model.db.tables.references.SERVER_TYPES
 import de.solidblocks.cloud.model.entities.EntityName
 import de.solidblocks.cloud.model.entities.ProviderId
-import de.solidblocks.cloud.model.entities.ProviderName
 import de.solidblocks.cloud.model.entities.ServerTypeId
 import de.solidblocks.cloud.model.entities.ServerTypeName
-import de.solidblocks.cloud.model.providers.ProviderEntity
+import de.solidblocks.cloud.model.providers.toProviderEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import org.jooq.Condition
 import org.jooq.DSLContext
@@ -57,7 +56,9 @@ class ServerTypesRepository(
             ).values(id.uuid, name, provider.uuid, cpus, memory, diskSize, diskType.literal, modelNow())
             .execute()
 
-        return get(id, permissions)!!
+        return checkNotNull(get(id, permissions)) {
+            "created server type ${id.uuid} is not visible with the given permissions"
+        }
     }
 
     override fun list(
@@ -76,12 +77,7 @@ class ServerTypesRepository(
             ServerTypeEntity(
                 id = ServerTypeId(it.get(SERVER_TYPES.ID)!!),
                 name = ServerTypeName(it.get(SERVER_TYPES.NAME)!!),
-                provider =
-                    ProviderEntity(
-                        id = ProviderId(it.get(PROVIDERS.ID)!!),
-                        name = ProviderName(it.get(PROVIDERS.NAME)!!),
-                        type = it.get(PROVIDERS.TYPE)!!,
-                    ),
+                provider = it.toProviderEntity(),
                 cpus = it.get(SERVER_TYPES.CPUS)!!,
                 memory = it.get(SERVER_TYPES.MEMORY)!!,
                 diskSize = it.get(SERVER_TYPES.DISK_SIZE)!!,

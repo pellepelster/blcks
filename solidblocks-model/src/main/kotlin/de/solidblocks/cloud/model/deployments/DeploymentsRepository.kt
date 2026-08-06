@@ -26,17 +26,14 @@ import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.entities.ServiceName
 import de.solidblocks.cloud.model.entities.ServiceResourceId
 import de.solidblocks.cloud.model.entities.TenantId
-import de.solidblocks.cloud.model.entities.TenantName
-import de.solidblocks.cloud.model.entities.TenantResourceId
 import de.solidblocks.cloud.model.environments.EnvironmentEntityReference
 import de.solidblocks.cloud.model.resourcegroups.ResourceGroupEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
-import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.services.ServiceEntityReference
 import de.solidblocks.cloud.model.status.EntityHealthRepository
 import de.solidblocks.cloud.model.status.EntityStatus
 import de.solidblocks.cloud.model.status.EntityStatusRepository
-import de.solidblocks.cloud.model.tenants.TenantEntityReference
+import de.solidblocks.cloud.model.tenants.toTenantEntityReference
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
@@ -57,6 +54,14 @@ class DeploymentsRepository(
         permissions: ResourcePermissions,
         version: Int? = null,
     ): DeploymentEntity {
+        // Mirrors the soft-delete guard in ServicesRepository.markDeleted: deployments may only
+        // target current services.
+        check(
+            dsl.fetchExists(SERVICES, SERVICES.ID.eq(service.uuid).and(SERVICES.DELETED.isNull)),
+        ) {
+            "deployments may only target existing non-deleted services"
+        }
+
         val id = DeploymentId(newId())
 
         // Supersede the currently active deployment before inserting the new one, so
@@ -92,7 +97,9 @@ class DeploymentsRepository(
                 null,
             ).execute()
 
-        return get(id, permissions)!!
+        return checkNotNull(get(id, permissions)) {
+            "created deployment ${id.uuid} is not visible with the given permissions"
+        }
     }
 
     override fun list(
@@ -105,42 +112,62 @@ class DeploymentsRepository(
         // group may (in principle) belong to a different tenant, so it gets its own alias.
         val resourceGroupTenants = TENANTS.`as`("resource_group_tenants")
 
-        return dsl
-            .selectFrom(
-                DEPLOYMENTS
-                    .join(SERVICES)
-                    .on(DEPLOYMENTS.SERVICE.eq(SERVICES.ID))
-                    .join(RESOURCE_GROUPS)
-                    .on(SERVICES.RESOURCE_GROUP.eq(RESOURCE_GROUPS.ID))
-                    .join(resourceGroupTenants)
-                    .on(RESOURCE_GROUPS.TENANT.eq(resourceGroupTenants.ID))
-                    .join(ENVIRONMENTS)
-                    .on(DEPLOYMENTS.ENVIRONMENT.eq(ENVIRONMENTS.ID))
-                    .join(TENANTS)
-                    .on(ENVIRONMENTS.TENANT.eq(TENANTS.ID))
-                    .leftJoin(SERVERS)
-                    .on(SERVERS.DEPLOYMENT.eq(DEPLOYMENTS.ID))
-                    .leftJoin(superseded)
-                    .on(DEPLOYMENTS.SUPERSEDED_BY.eq(superseded.ID))
-                    .leftJoin(healthRepository.latestHealth)
-                    .on(DEPLOYMENTS.ID.eq(healthRepository.latestHealthEntity()))
-                    .leftJoin(statusRepository.latestStatus)
-                    .on(DEPLOYMENTS.ID.eq(statusRepository.latestStatusEntity())),
-            ).where(
-                DSL
-                    .noCondition()
-                    .and(filter)
-                    .and(
-                        createPermissionConditions(
-                            permissions.permissions,
-                            tenants = TENANTS,
-                            resourceGroups = RESOURCE_GROUPS,
-                            environments = ENVIRONMENTS,
-                        ),
+        val joins =
+            DEPLOYMENTS
+                .join(SERVICES)
+                .on(DEPLOYMENTS.SERVICE.eq(SERVICES.ID))
+                .join(RESOURCE_GROUPS)
+                .on(SERVICES.RESOURCE_GROUP.eq(RESOURCE_GROUPS.ID))
+                .join(resourceGroupTenants)
+                .on(RESOURCE_GROUPS.TENANT.eq(resourceGroupTenants.ID))
+                .join(ENVIRONMENTS)
+                .on(DEPLOYMENTS.ENVIRONMENT.eq(ENVIRONMENTS.ID))
+                .join(TENANTS)
+                .on(ENVIRONMENTS.TENANT.eq(TENANTS.ID))
+                .leftJoin(SERVERS)
+                .on(SERVERS.DEPLOYMENT.eq(DEPLOYMENTS.ID))
+                .leftJoin(superseded)
+                .on(DEPLOYMENTS.SUPERSEDED_BY.eq(superseded.ID))
+                .leftJoin(healthRepository.latestHealth)
+                .on(DEPLOYMENTS.ID.eq(healthRepository.latestHealthEntity()))
+                .leftJoin(statusRepository.latestStatus)
+                .on(DEPLOYMENTS.ID.eq(statusRepository.latestStatusEntity()))
+
+        val where =
+            DSL
+                .noCondition()
+                .and(filter)
+                .and(
+                    createPermissionConditions(
+                        permissions.permissions,
+                        tenants = TENANTS,
+                        resourceGroups = RESOURCE_GROUPS,
+                        environments = ENVIRONMENTS,
                     ),
-            ).orderBy(DEPLOYMENTS.CREATED.asc(), SERVERS.CREATED.asc())
+                )
+
+        // The servers left join multiplies rows per assigned server, so a plain SQL limit would
+        // cut server rows, not deployments; a distinct subselect picks the first [limit]
+        // deployment ids instead and the outer query is restricted to them.
+        val limitedWhere =
+            limit?.let {
+                val limited =
+                    dsl
+                        .selectDistinct(DEPLOYMENTS.ID, DEPLOYMENTS.CREATED)
+                        .from(joins)
+                        .where(where)
+                        .orderBy(DEPLOYMENTS.CREATED.asc())
+                        .limit(it)
+                        .asTable("limited")
+                where.and(DEPLOYMENTS.ID.`in`(dsl.select(limited.field(DEPLOYMENTS.ID)).from(limited)))
+            } ?: where
+
+        return dsl
+            .selectFrom(joins)
+            .where(limitedWhere)
+            .orderBy(DEPLOYMENTS.CREATED.asc(), SERVERS.CREATED.asc())
             // The servers left join multiplies rows per assigned server, so deployments are
-            // grouped first and the SQL limit is applied per deployment after grouping.
+            // grouped after fetching.
             .fetchGroups(DEPLOYMENTS.ID)
             .values
             .map { records ->
@@ -160,11 +187,7 @@ class DeploymentsRepository(
                                 ResourceGroupId(it.get(RESOURCE_GROUPS.ID)!!),
                                 ResourceGroupResourceId(it.get(RESOURCE_GROUPS.RESOURCE_ID)!!),
                                 ResourceGroupName(it.get(RESOURCE_GROUPS.NAME)!!),
-                                TenantEntityReference(
-                                    TenantId(it.get(resourceGroupTenants.ID)!!),
-                                    TenantResourceId(it.get(resourceGroupTenants.RESOURCE_ID)!!),
-                                    TenantName(it.get(resourceGroupTenants.NAME)!!),
-                                ),
+                                it.toTenantEntityReference(resourceGroupTenants),
                             ),
                         ),
                     servers =
@@ -190,14 +213,10 @@ class DeploymentsRepository(
                             EnvironmentId(it.get(ENVIRONMENTS.ID)!!),
                             EnvironmentResourceId(it.get(ENVIRONMENTS.RESOURCE_ID)!!),
                             EnvironmentName(it.get(ENVIRONMENTS.NAME)!!),
-                            TenantEntityReference(
-                                TenantId(it.get(TENANTS.ID)!!),
-                                TenantResourceId(it.get(TENANTS.RESOURCE_ID)!!),
-                                TenantName(it.get(TENANTS.NAME)!!),
-                            ),
+                            it.toTenantEntityReference(),
                         ),
                 )
-            }.let { deployments -> limit?.let { deployments.take(it) } ?: deployments }
+            }
     }
 
     override fun get(
@@ -218,21 +237,38 @@ class DeploymentsRepository(
     fun runningDeployments(
         service: ServiceId,
         environment: EnvironmentId,
+        permissions: ResourcePermissions,
     ): Int =
         dsl
             .select(count())
             .from(
                 DEPLOYMENTS
+                    .join(SERVICES)
+                    .on(DEPLOYMENTS.SERVICE.eq(SERVICES.ID))
+                    .join(RESOURCE_GROUPS)
+                    .on(SERVICES.RESOURCE_GROUP.eq(RESOURCE_GROUPS.ID))
+                    .join(ENVIRONMENTS)
+                    .on(DEPLOYMENTS.ENVIRONMENT.eq(ENVIRONMENTS.ID))
+                    .join(TENANTS)
+                    .on(ENVIRONMENTS.TENANT.eq(TENANTS.ID))
                     .leftJoin(statusRepository.latestStatus)
                     .on(DEPLOYMENTS.ID.eq(statusRepository.latestStatusEntity())),
             ).where(
-                DEPLOYMENTS.SERVICE.eq(service.uuid).and(
-                    DEPLOYMENTS.ENVIRONMENT.eq(environment.uuid).and(
+                DEPLOYMENTS.SERVICE
+                    .eq(service.uuid)
+                    .and(DEPLOYMENTS.ENVIRONMENT.eq(environment.uuid))
+                    .and(
                         statusRepository.latestStatus
                             .field(ENTITY_STATUS.STATUS)!!
                             .`in`(EntityStatus.applyPending.name, EntityStatus.applyRunning.name),
+                    ).and(
+                        createPermissionConditions(
+                            permissions.permissions,
+                            tenants = TENANTS,
+                            resourceGroups = RESOURCE_GROUPS,
+                            environments = ENVIRONMENTS,
+                        ),
                     ),
-                ),
             ).fetchSingle()
             .component1()
 
@@ -287,11 +323,7 @@ class DeploymentsRepository(
             .and(TENANTS.ID.eq(tenant.uuid)),
     )
 
-    fun activeDeployments() =
-        list(
-            adminPermissions(),
-            DEPLOYMENTS.SUPERSEDED_BY.isNull(),
-        )
+    fun activeDeployments(permissions: ResourcePermissions) = listActive(null, null, permissions)
 
     fun hasActiveDeployment(
         environment: EnvironmentId,
@@ -309,6 +341,8 @@ class DeploymentsRepository(
             .and(DEPLOYMENTS.ID.eq(deployment.uuid)),
     ).isNotEmpty()
 
-    fun previousDeployment(id: DeploymentId): DeploymentEntity? =
-        list(adminPermissions(), DEPLOYMENTS.SUPERSEDED_BY.eq(id.uuid)).singleOrNull()
+    fun previousDeployment(
+        id: DeploymentId,
+        permissions: ResourcePermissions,
+    ): DeploymentEntity? = list(permissions, DEPLOYMENTS.SUPERSEDED_BY.eq(id.uuid)).singleOrNull()
 }

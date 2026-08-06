@@ -7,7 +7,6 @@ import {
   ListConfigurationOption,
   ServiceFrontendConfigurationCreateWizard,
   ServiceFrontendConfigurationEditor,
-  ServiceLinkRequest,
   TypedKeyValueConfigurationOption,
   TypedKeyValueConfigurationOptionAllOfKeys,
 } from '../api';
@@ -444,18 +443,6 @@ export function takeServiceName(configuration: Record<string, unknown>): string 
   const name = String(configuration['name'] ?? '');
   delete configuration['name'];
   return name;
-}
-
-/**
- * Removes the promoted `links` attribute from an assembled configuration and returns it. Like
- * {@link takeServiceName}, the `service-links` option sits at the root of the standard leading
- * step/tab, so its value is read from `configuration['links']`; the control already emits the
- * {@link ServiceLinkRequest} shape (target service + imported variables with optional aliases).
- */
-export function takeServiceLinks(configuration: Record<string, unknown>): ServiceLinkRequest[] {
-  const links = configuration['links'];
-  delete configuration['links'];
-  return Array.isArray(links) ? (links as ServiceLinkRequest[]) : [];
 }
 
 /** Populates a form from a stored configuration (see {@link formToJson}). */

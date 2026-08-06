@@ -21,10 +21,11 @@ open class EntityName(
     override fun toString() = name
 
     companion object {
-        // Tenant, resource group and environment names appear verbatim in
-        // srn:<tenant>:<resourceGroup>:<environment> permission strings, so a name containing ':'
-        // or '*' could forge wildcard or extra segments (e.g. a tenant named '*' would mint admin).
-        // Constrain names to a safe charset and length to keep the srn grammar unambiguous.
+        // Tenant, resource group, environment and resource names appear verbatim in
+        // srn:<service>:<tenant>:<resourceGroup>:<environment>:<name> permission strings, so a name
+        // containing ':' or '*' could forge wildcard or extra segments (e.g. a tenant named '*'
+        // would mint admin). Constrain names to a safe charset and length to keep the srn grammar
+        // unambiguous.
         val VALID_NAME = Regex("^[a-zA-Z0-9][a-zA-Z0-9._-]{0,254}$")
 
         fun requireValid(name: String) =

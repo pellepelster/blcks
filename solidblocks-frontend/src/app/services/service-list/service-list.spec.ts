@@ -38,8 +38,8 @@ describe('ServiceList', () => {
   it('lists the services returned by the API', () => {
     const el = render(() =>
       flushList([
-        { id: '1', name: 'alpha', type: 'docker', links: [], configuration: {} },
-        { id: '2', name: 'beta', type: 'docker', links: [], configuration: {} },
+        { id: '1', name: 'alpha', type: 'docker', configuration: {} },
+        { id: '2', name: 'beta', type: 'docker', configuration: {} },
       ]),
     );
     expect(el.textContent).toContain('alpha');
@@ -64,8 +64,8 @@ describe('ServiceList', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     const fixture = create(() =>
       flushList([
-        { id: '1', name: 'alpha', type: 'docker', links: [], configuration: {} },
-        { id: '2', name: 'beta', type: 'docker', links: [], configuration: {} },
+        { id: '1', name: 'alpha', type: 'docker', configuration: {} },
+        { id: '2', name: 'beta', type: 'docker', configuration: {} },
       ]),
     );
     const el = fixture.nativeElement as HTMLElement;
@@ -76,17 +76,17 @@ describe('ServiceList', () => {
       .expectOne((req) => req.method === 'DELETE' && req.url.includes('/services/1'))
       .flush(null, { status: 204, statusText: 'No Content' });
 
-    flushList([{ id: '2', name: 'beta', type: 'docker', links: [], configuration: {} }]);
+    flushList([{ id: '2', name: 'beta', type: 'docker', configuration: {} }]);
     fixture.detectChanges();
 
     expect(el.textContent).not.toContain('alpha');
     expect(el.textContent).toContain('beta');
   });
 
-  it('shows the unbound error at the top when a delete is rejected', () => {
+  it('shows an error at the top when a delete fails', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     const fixture = create(() =>
-      flushList([{ id: '1', name: 'alpha', type: 'docker', links: [], configuration: {} }]),
+      flushList([{ id: '1', name: 'alpha', type: 'docker', configuration: {} }]),
     );
     const el = fixture.nativeElement as HTMLElement;
 
@@ -94,20 +94,9 @@ describe('ServiceList', () => {
 
     httpTesting
       .expectOne((req) => req.method === 'DELETE' && req.url.includes('/services/1'))
-      .flush(
-        {
-          errors: [
-            {
-              code: 'SERVICE_LINKED',
-              field: '',
-              message: "service 'alpha' cannot be deleted because it is linked by: beta",
-            },
-          ],
-        },
-        { status: 400, statusText: 'Bad Request' },
-      );
+      .flush(null, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
 
-    expect(el.querySelector('.alert-danger')?.textContent).toContain('linked by: beta');
+    expect(el.querySelector('.alert-danger')?.textContent).toContain('Could not delete service.');
   });
 });

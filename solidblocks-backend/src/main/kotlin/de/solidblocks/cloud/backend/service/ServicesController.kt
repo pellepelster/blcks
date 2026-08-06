@@ -1,16 +1,9 @@
 package de.solidblocks.cloud.backend.service
 
-import de.solidblocks.base.ErrorMessage
-import de.solidblocks.cloud.backend.error.ValidationErrorsException
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.service.model.CreateServiceRequest
-import de.solidblocks.cloud.backend.service.model.LinkVariableResponse
-import de.solidblocks.cloud.backend.service.model.LinkVariableSelectionResponse
-import de.solidblocks.cloud.backend.service.model.LinkableServiceResponse
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfiguration
-import de.solidblocks.cloud.backend.service.model.ServiceLinkRequest
-import de.solidblocks.cloud.backend.service.model.ServiceReferenceResponse
 import de.solidblocks.cloud.backend.service.model.ServiceResponse
 import de.solidblocks.cloud.backend.service.model.ServiceStatusResponse
 import de.solidblocks.cloud.backend.service.model.ServiceVersionResponse
@@ -20,9 +13,6 @@ import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
-import de.solidblocks.cloud.model.services.ServiceLink
-import de.solidblocks.cloud.model.services.ServiceLinkEntity
-import de.solidblocks.cloud.model.services.ServiceLinkVariable
 import de.solidblocks.cloud.model.status.EntityStatus
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Content
@@ -39,7 +29,6 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
-import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
@@ -64,7 +53,6 @@ class ServicesController(
                 request.type,
                 request.name,
                 request.configuration,
-                request.links.toServiceLinks(),
                 permissions(principal),
             ).toResponse()
 
@@ -93,32 +81,6 @@ class ServicesController(
     fun uiConfigurations(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
     ): List<ServiceFrontendConfiguration> = serviceManagerRegistry.frontendConfigurations()
-
-    @GetMapping(value = ["/services/types/{type}/links"])
-    fun linkableServices(
-        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
-        @PathVariable type: String,
-    ): List<LinkableServiceResponse> =
-        servicesService
-            .linkableServices(principal.tenant, type, permissions(principal))
-            .map { LinkableServiceResponse(it.id.uuid.toString(), it.name.name, it.type) }
-
-    /**
-     * The variables a producer of [type] exposes to a consumer of type [from] — the available
-     * name choices when editing the variables imported by a link from a [from] service to a [type]
-     * service.
-     */
-    @GetMapping(value = ["/services/types/{type}/link-variables"])
-    fun linkVariables(
-        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
-        @PathVariable type: String,
-        @RequestParam from: String,
-    ): List<LinkVariableResponse> =
-        serviceManagerRegistry
-            .byType(type)
-            ?.linkVariables(from)
-            ?.map { LinkVariableResponse(it.name, it.description) }
-            .orEmpty()
 
     @GetMapping(value = ["/services/{id}"])
     fun get(
@@ -168,7 +130,7 @@ class ServicesController(
     ): ServiceResponse {
         val permissions = permissions(principal)
         val service =
-            servicesService.update(ServiceId(id), request.configuration, request.links?.toServiceLinks(), permissions)
+            servicesService.update(ServiceId(id), request.configuration, permissions)
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         return service.toResponse(servicesService.getConfiguration(ServiceId(id), permissions) ?: emptyMap())
     }
@@ -179,7 +141,7 @@ class ServicesController(
         ApiResponse(responseCode = "204", description = "Service deleted"),
         ApiResponse(
             responseCode = "400",
-            description = "Service is still linked by another service",
+            description = "Service still has an active deployment",
             content = [Content(schema = Schema(implementation = ValidationErrorResponse::class))],
         ),
     )
@@ -194,33 +156,7 @@ class ServicesController(
 
     private fun permissions(principal: SolidblocksJwtPrincipal) = ResourcePermissions.tenantPermissions(principal.tenantName)
 
-    private fun List<ServiceLinkRequest>.toServiceLinks(): List<ServiceLink> =
-        map { link ->
-            ServiceLink(
-                link.service.toServiceId(),
-                link.variables.map { ServiceLinkVariable(it.name, it.alias) },
-            )
-        }
-
-    private fun String.toServiceId(): ServiceId =
-        try {
-            ServiceId(UUID.fromString(this))
-        } catch (_: IllegalArgumentException) {
-            throw ValidationErrorsException(
-                listOf(ErrorMessage("UNKNOWN_LINK", "links", "linked service '$this' is not a valid id")),
-            )
-        }
-
     private fun ServiceEntity.toResponse(configuration: Map<String, Any> = emptyMap()) =
-        ServiceResponse(id.uuid.toString(), name.name, type, links.map { it.toReferenceResponse() })
+        ServiceResponse(id.uuid.toString(), name.name, type)
             .apply { this.configuration.putAll(configuration) }
-
-    private fun ServiceLinkEntity.toReferenceResponse() =
-        ServiceReferenceResponse(
-            id.uuid.toString(),
-            name.name,
-            type,
-            resourceId.id,
-            variables.map { LinkVariableSelectionResponse(it.name, it.alias) },
-        )
 }
