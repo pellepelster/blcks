@@ -1,6 +1,7 @@
 package de.solidblocks.s3.auth
 
 import de.solidblocks.s3.api.S3ErrorXml
+import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.servlet.FilterChain
 import jakarta.servlet.ReadListener
 import jakarta.servlet.ServletInputStream
@@ -19,6 +20,8 @@ import org.springframework.web.filter.OncePerRequestFilter
 class SigV4AuthenticationFilter(
     private val verifier: SigV4Verifier,
 ) : OncePerRequestFilter() {
+    private val logger = KotlinLogging.logger {}
+
     override fun doFilterInternal(
         request: HttpServletRequest,
         response: HttpServletResponse,
@@ -38,6 +41,9 @@ class SigV4AuthenticationFilter(
 
         when (val result = verifier.verify(sigV4Request)) {
             is SigV4Result.Rejected -> {
+                logger.warn {
+                    "rejected ${request.method} ${request.requestURI}: ${result.code} (${result.message})"
+                }
                 S3ErrorXml.write(response, result.status, result.code, result.message, request.requestURI)
             }
 

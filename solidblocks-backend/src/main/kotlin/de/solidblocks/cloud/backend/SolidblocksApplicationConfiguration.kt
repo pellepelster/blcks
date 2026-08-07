@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend
 
+import de.solidblocks.caddy.CaddyConfiguration
 import de.solidblocks.cloud.model.ModelConfiguration
 import de.solidblocks.core.CoreConfiguration
 import de.solidblocks.keycloak.KeycloakConfig
@@ -19,6 +20,7 @@ import org.springframework.context.annotation.Import
     CoreConfiguration::class,
     KeycloakConfig::class,
     S3Configuration::class,
+    CaddyConfiguration::class,
 )
 @EnableConfigurationProperties
 @ConfigurationPropertiesScan(basePackageClasses = [SolidblocksApplicationConfiguration::class])

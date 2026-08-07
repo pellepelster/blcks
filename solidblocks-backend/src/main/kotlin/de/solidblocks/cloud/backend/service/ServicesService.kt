@@ -33,7 +33,9 @@ class ServicesService(
         val resourceGroup =
             resourceGroupService.getDefault(tenant, permissions)
                 ?: throw IllegalStateException("tenant ${tenant.uuid} has no default resource group")
-        return servicesRepository.create(resourceGroup.id, name, type, permissions, configuration)
+        return servicesRepository
+            .create(resourceGroup.id, name, type, permissions, configuration)
+            .also { manager.afterCreate(it, configuration, permissions) }
     }
 
     fun list(
@@ -73,7 +75,9 @@ class ServicesService(
         val manager = requireManager(existing.type)
         throwOnValidationErrors(manager.validateOnUpdate(existing, configuration))
 
-        return servicesRepository.update(id, configuration, permissions)
+        return servicesRepository
+            .update(id, configuration, permissions)
+            ?.also { manager.afterUpdate(it, configuration, permissions) }
     }
 
     /**

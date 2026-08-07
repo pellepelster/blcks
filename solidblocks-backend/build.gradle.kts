@@ -19,6 +19,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.9")
     implementation(project(":solidblocks-base"))
+    implementation(project(":solidblocks-caddy"))
     implementation(project(":solidblocks-keycloak"))
     implementation(project(":solidblocks-model"))
     implementation(project(":solidblocks-cloud-api"))
@@ -49,6 +50,8 @@ dependencies {
     testImplementation(testFixtures(project(":solidblocks-provider-libvirt")))
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.awaitility:awaitility-kotlin:4.2.2")
+    testImplementation("org.testcontainers:testcontainers")
+    testImplementation("org.testcontainers:junit-jupiter")
 }
 
 openApi {
@@ -80,12 +83,15 @@ tasks.register("generate") {
 
 tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
     environment("BLCKS_ADMIN_TOKEN", providers.environmentVariable("BLCKS_ADMIN_TOKEN").getOrElse("aaaa-bbbb-cccc"))
+    // local development runs against the docker compose stack (see environments/local)
+    systemProperty("spring.profiles.active", "local")
 }
 
 tasks.named("forkedSpringBootRun") {
     dependsOn(
         ":solidblocks-model:jar",
         ":solidblocks-base:jar",
+        ":solidblocks-caddy:jar",
         ":solidblocks-keycloak:jar",
         ":solidblocks-cloud-api:jar",
         ":solidblocks-core:jar",

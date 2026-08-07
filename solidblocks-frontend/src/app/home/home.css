@@ -1,8 +1,0 @@
-/* Status pills sit on the raised surface, framed by the standard hairline. */
-.status-panel {
-  background: var(--bs-tertiary-bg);
-  border: 1px solid var(--bs-border-color);
-  border-radius: var(--bs-border-radius-lg);
-  padding: 0.85rem 1rem;
-  margin-bottom: 1.5rem;
-}

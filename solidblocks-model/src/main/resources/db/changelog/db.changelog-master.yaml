@@ -606,7 +606,7 @@ databaseChangeLog:
                   name: version
                   type: int
                   constraints:
-                    nullable: true
+                    nullable: false
               - column:
                   name: superseded_by
                   type: uuid

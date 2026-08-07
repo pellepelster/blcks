@@ -76,7 +76,7 @@ class ServersServiceTest
                 modelTestbed.resourceGroupsRepository.create(fixture.tenant.id, randomName("resource-group"), adminPermissions())
             val service =
                 modelTestbed.servicesRepository.create(resourceGroup.id, randomName("service"), "pages", adminPermissions())
-            return modelTestbed.deploymentsRepository.create(service.id, environment, adminPermissions())
+            return modelTestbed.deploymentsRepository.create(service.id, environment, adminPermissions(), version = 1)
         }
 
         @Test
@@ -241,8 +241,8 @@ class ServersServiceTest
                 modelTestbed.resourceGroupsRepository.create(fixture.tenant.id, randomName("resource-group"), adminPermissions())
             val service =
                 modelTestbed.servicesRepository.create(resourceGroup.id, randomName("service"), "pages", adminPermissions())
-            val superseded = modelTestbed.deploymentsRepository.create(service.id, fixture.environment.id, adminPermissions())
-            modelTestbed.deploymentsRepository.create(service.id, fixture.environment.id, adminPermissions())
+            val superseded = modelTestbed.deploymentsRepository.create(service.id, fixture.environment.id, adminPermissions(), version = 1)
+            modelTestbed.deploymentsRepository.create(service.id, fixture.environment.id, adminPermissions(), version = 1)
 
             shouldThrow<IllegalArgumentException> {
                 serversService.assignDeployment(server.id, superseded.id, permissions(fixture.tenant))

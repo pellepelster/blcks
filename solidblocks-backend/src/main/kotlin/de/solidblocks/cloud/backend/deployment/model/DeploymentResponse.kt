@@ -8,7 +8,7 @@ data class DeploymentResponse(
     val service: DeploymentServiceResponse,
     val servers: List<DeploymentServerResponse>,
     val environment: DeploymentEnvironmentResponse,
-    val version: Int?,
+    val version: Int,
     val status: String,
     val health: String,
     val created: Instant,

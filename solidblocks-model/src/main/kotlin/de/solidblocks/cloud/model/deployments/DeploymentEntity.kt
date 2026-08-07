@@ -17,7 +17,7 @@ data class DeploymentEntity(
     override val resourceId: DeploymentResourceId,
     val service: ServiceEntityReference,
     val servers: List<ResourceEntityReference<ServerId, ServerResourceId>>,
-    val version: Int?,
+    val version: Int,
     val supersededBy: ResourceEntityReference<DeploymentId, DeploymentResourceId>?,
     val environment: EnvironmentEntityReference,
     val created: Instant,

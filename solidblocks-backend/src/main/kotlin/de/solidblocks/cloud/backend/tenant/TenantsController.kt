@@ -3,7 +3,6 @@ package de.solidblocks.cloud.backend.tenant
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.backend.tenant.model.TenantStatusResponse
-import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.status.EntityStatus
 import io.swagger.v3.oas.annotations.Operation
 import org.springframework.http.HttpStatus
@@ -25,7 +24,7 @@ class TenantsController(
     fun status(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
     ): TenantStatusResponse {
-        val permissions = ResourcePermissions.tenantPermissions(principal.tenantName)
+        val permissions = principal.permissions()
         val tenant =
             tenantsService.getByName(principal.tenantName, permissions)
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)

@@ -1,15 +1,27 @@
 package de.solidblocks.cloud.backend.service
 
+import de.solidblocks.cloud.backend.deployment.DeploymentService
+import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainer
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainerType
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfiguration
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationCreateWizard
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationEditor
 import de.solidblocks.cloud.backend.service.model.TextConfigurationOption
+import de.solidblocks.cloud.model.resources.ResourcePermissions
+import de.solidblocks.cloud.model.services.ServiceEntity
+import io.github.oshai.kotlinlogging.KotlinLogging
+import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Component
 
 @Component
-class PagesService : ServiceManager {
+class PagesService(
+    // lazy: DeploymentService depends on ServicesService, which collects all managers
+    @Lazy private val deploymentService: DeploymentService,
+    private val environmentService: EnvironmentService,
+) : ServiceManager {
+    private val logger = KotlinLogging.logger {}
+
     override val type = TYPE
 
     override fun frontendConfiguration() =
@@ -30,6 +42,38 @@ class PagesService : ServiceManager {
                 ),
             ),
         )
+
+    override fun afterCreate(
+        service: ServiceEntity,
+        configuration: Map<String, Any>,
+        permissions: ResourcePermissions,
+    ) = deploy(service, permissions)
+
+    override fun afterUpdate(
+        service: ServiceEntity,
+        configuration: Map<String, Any>,
+        permissions: ResourcePermissions,
+    ) = deploy(service, permissions)
+
+    /**
+     * Every created or updated page is rolled out right away: a deployment of the
+     * latest configuration into the tenant's default environment. Skipped (with a
+     * warning) when the tenant has no default environment yet.
+     */
+    private fun deploy(
+        service: ServiceEntity,
+        permissions: ResourcePermissions,
+    ) {
+        val environment = environmentService.getDefault(service.resourceGroup.tenant.id, permissions)
+        if (environment == null) {
+            logger.warn {
+                "not deploying page '${service.name.name}': tenant has no default environment"
+            }
+            return
+        }
+
+        deploymentService.create(service.id, environment.id, null, permissions)
+    }
 
     companion object {
         const val TYPE = "pages"

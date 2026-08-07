@@ -32,6 +32,11 @@ class DeploymentService(
         permissions: ResourcePermissions,
     ): DeploymentEntity? = deploymentsRepository.get(id, permissions)
 
+    /**
+     * Deploys the service into the environment, pinned to [version] — or, when none is
+     * given, to the service's latest configuration version. A service without any
+     * configuration versions cannot be deployed.
+     */
     fun create(
         service: ServiceId,
         environment: EnvironmentId,
@@ -44,14 +49,19 @@ class DeploymentService(
         environmentService.get(environment, permissions)
             ?: throw IllegalArgumentException("unknown environment '${environment.uuid}'")
 
-        if (version != null) {
-            val versions = servicesService.listConfigurationVersions(service, permissions).orEmpty()
-            if (versions.none { it.version == version }) {
-                throw IllegalArgumentException("service '${service.uuid}' has no configuration version '$version'")
+        val versions = servicesService.listConfigurationVersions(service, permissions).orEmpty()
+        val effectiveVersion =
+            if (version != null) {
+                if (versions.none { it.version == version }) {
+                    throw IllegalArgumentException("service '${service.uuid}' has no configuration version '$version'")
+                }
+                version
+            } else {
+                versions.maxOfOrNull { it.version }
+                    ?: throw IllegalArgumentException("service '${service.uuid}' has no configuration versions to deploy")
             }
-        }
 
-        val deployment = deploymentsRepository.create(service, environment, permissions, version)
+        val deployment = deploymentsRepository.create(service, environment, permissions, effectiveVersion)
         activityLogService.log(
             deployment,
             ActivityLogSeverity.info,

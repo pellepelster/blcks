@@ -1,5 +1,7 @@
 package de.solidblocks.cloud.backend.service
 
+import de.solidblocks.cloud.backend.deployment.DeploymentService
+import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.service.model.TextConfigurationOption
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -7,9 +9,10 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
+import org.mockito.Mockito.mock
 
 class PagesServiceTest {
-    private val service = PagesService()
+    private val service = PagesService(mock(DeploymentService::class.java), mock(EnvironmentService::class.java))
 
     @Test
     fun `create wizard declares no extra steps`() {

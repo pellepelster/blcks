@@ -5,14 +5,16 @@ import com.fasterxml.jackson.annotation.JsonAnySetter
 import io.swagger.v3.oas.annotations.media.Schema
 
 /**
- * The response body is the flat configuration of a service: [id], [name] and [type] are promoted
- * attributes, all remaining attributes are the stored [configuration].
+ * The response body is the flat configuration of a service: [id], [name], [type], [status] and
+ * [health] are promoted attributes, all remaining attributes are the stored [configuration].
  */
 @Schema(additionalProperties = Schema.AdditionalPropertiesValue.TRUE)
 data class ServiceResponse(
     val id: String,
     val name: String,
     val type: String,
+    val status: String,
+    val health: String,
 ) {
     @get:JsonAnyGetter
     @get:Schema(hidden = true)

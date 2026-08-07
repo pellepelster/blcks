@@ -19,6 +19,8 @@
           <tr>
             <th scope="col" class="label-mono">Name</th>
             <th scope="col" class="label-mono">Type</th>
+            <th scope="col" class="label-mono">Status</th>
+            <th scope="col" class="label-mono">Health</th>
           </tr>
         </thead>
         <tbody>
@@ -33,6 +35,8 @@
                 </a>
               </td>
               <td class="font-mono text-secondary">{{ service.type }}</td>
+              <td class="font-mono" [class]="service.status | statusColor">{{ service.status }}</td>
+              <td class="font-mono" [class]="service.health | healthColor">{{ service.health }}</td>
             </tr>
           }
         </tbody>

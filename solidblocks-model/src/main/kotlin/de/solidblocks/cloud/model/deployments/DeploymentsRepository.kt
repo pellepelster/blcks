@@ -52,7 +52,7 @@ class DeploymentsRepository(
         service: ServiceId,
         environment: EnvironmentId,
         permissions: ResourcePermissions,
-        version: Int? = null,
+        version: Int,
     ): DeploymentEntity {
         // Mirrors the soft-delete guard in ServicesRepository.markDeleted: deployments may only
         // target current services.
@@ -199,7 +199,7 @@ class DeploymentsRepository(
                                 )
                             }
                         },
-                    version = it.get(DEPLOYMENTS.VERSION),
+                    version = it.get(DEPLOYMENTS.VERSION)!!,
                     created = it.get(DEPLOYMENTS.CREATED)!!.toInstant(),
                     supersededBy =
                         it.get(superseded.ID)?.let { _ ->

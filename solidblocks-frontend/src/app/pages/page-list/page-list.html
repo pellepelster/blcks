@@ -10,6 +10,8 @@
   <thead>
     <tr>
       <th scope="col" class="label-mono">Name</th>
+      <th scope="col" class="label-mono">Status</th>
+      <th scope="col" class="label-mono">Health</th>
     </tr>
   </thead>
   <tbody>
@@ -20,6 +22,8 @@
             {{ page.name }}
           </a>
         </td>
+        <td class="font-mono" [class]="page.status | statusColor">{{ page.status }}</td>
+        <td class="font-mono" [class]="page.health | healthColor">{{ page.health }}</td>
       </tr>
     }
   </tbody>

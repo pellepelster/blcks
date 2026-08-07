@@ -29,6 +29,32 @@ services:
       retries: 30
       start_period: 30s
 
+  caddy:
+    # Local web server for serving deployed pages; the admin/config API on :2019
+    # allows pushing site configuration at runtime.
+    image: caddy:latest
+    restart: unless-stopped
+    # Bind the admin endpoint to all interfaces so it is reachable via the
+    # published port (the default listens on localhost inside the container only).
+    # Default site on :80 so the published port answers before any config is
+    # pushed via the admin API.
+    command: sh -c 'printf "{\n\tadmin 0.0.0.0:2019\n}\n:80 {\n\trespond \"blcks caddy\" 200\n}\n" > /etc/caddy/Caddyfile && caddy run --config /etc/caddy/Caddyfile'
+    ports:
+      - "8888:80" # http
+      - "2019:2019" # config/admin API
+    # the backend runs on the host and registers itself as a reverse proxy upstream
+    # under this name (see CaddyProxyManager)
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - blcks-local
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:2019/config/"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
   mailpit:
     # Catch-all SMTP sink for local development: Keycloak's realm SMTP server
     # points here (see environments/modules/blcks-keycloak/main.tf), so every

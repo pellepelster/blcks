@@ -10,7 +10,6 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminP
 import de.solidblocks.cloud.model.services.ServicesRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
-import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -52,14 +51,23 @@ class DeploymentServiceTest
         }
 
         @Test
-        fun `create records the requested environment`(modelTestbed: ModelTestbed) {
+        fun `create without a pinned version deploys the latest configuration version`(modelTestbed: ModelTestbed) {
             val fixture = fixture(modelTestbed)
 
             val deployment = deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
 
             deployment.environment.id shouldBe fixture.environment
             deployment.servers.shouldBeEmpty()
-            deployment.version.shouldBeNull()
+            deployment.version shouldBe 0
+        }
+
+        @Test
+        fun `create rejects a service without configuration versions`(modelTestbed: ModelTestbed) {
+            val fixture = fixture(modelTestbed, withServiceConfig = false)
+
+            shouldThrow<IllegalArgumentException> {
+                deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
+            }
         }
 
         @Test

@@ -9,7 +9,6 @@ import de.solidblocks.cloud.model.entities.NamedResourceEntityReference
 import de.solidblocks.cloud.model.entities.ResourceEntityReference
 import de.solidblocks.cloud.model.log.ActivityLogEntity
 import de.solidblocks.cloud.model.log.ActivityLogPage
-import de.solidblocks.cloud.model.resources.ResourcePermissions
 import io.swagger.v3.oas.annotations.Operation
 import org.springframework.http.MediaType
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -36,7 +35,7 @@ class ActivityLogController(
     ): ActivityLogPageResponse =
         activityLogService
             .logs(
-                permissions = ResourcePermissions.tenantPermissions(principal.tenantName),
+                permissions = principal.permissions(),
                 id = principal.tenant,
                 page = page ?: ActivityLogService.DEFAULT_PAGE,
                 pageSize = pageSize ?: ActivityLogService.DEFAULT_PAGE_SIZE,
@@ -54,7 +53,7 @@ class ActivityLogController(
     ): ActivityLogPageResponse =
         activityLogService
             .logs(
-                permissions = ResourcePermissions.tenantPermissions(principal.tenantName),
+                permissions = principal.permissions(),
                 id = EntityId(entityId),
                 page = page ?: ActivityLogService.DEFAULT_PAGE,
                 pageSize = pageSize ?: ActivityLogService.DEFAULT_PAGE_SIZE,

@@ -23,6 +23,8 @@ spring:
 
 solidblocks:
   core:
+  # Base domain every blcks host name is derived from (api.<root-domain>, pages, ...).
+  root-domain: ${BLCKS_ROOT_DOMAIN:blcks.local}
   admin:
     token: ${BLCKS_ADMIN_TOKEN:}
   s3:
@@ -35,6 +37,11 @@ solidblocks:
 # Filesystem backed S3 compatible API (served under /s3).
 s3:
   root-dir: ${BLCKS_S3_ROOT:build/s3-data}
+
+# Caddy admin API used to configure the local page server (see
+# environments/local/docker-compose.core.yml).
+caddy:
+  admin-url: ${BLCKS_CADDY_URL:http://localhost:2019}
 
 # Keycloak connection used to provision users from the register endpoint.
 keycloak:

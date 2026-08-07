@@ -4,7 +4,8 @@ import de.solidblocks.cloud.backend.pages.model.PageResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.service.PagesService
 import de.solidblocks.cloud.backend.service.ServicesService
-import de.solidblocks.cloud.model.resources.ResourcePermissions
+import de.solidblocks.cloud.backend.status.EntityStatusService
+import de.solidblocks.cloud.model.status.EntityStatus
 import io.swagger.v3.oas.annotations.Operation
 import org.springframework.http.MediaType
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController
 @RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
 class PagesController(
     private val servicesService: ServicesService,
+    private val entityStatusService: EntityStatusService,
 ) {
     @Operation(operationId = "listPages")
     @GetMapping(value = ["/pages"])
@@ -26,6 +28,13 @@ class PagesController(
             .listByType(
                 principal.tenant,
                 PagesService.TYPE,
-                ResourcePermissions.tenantPermissions(principal.tenantName),
-            ).map { PageResponse(it.id.uuid.toString(), it.name.name) }
+                principal.permissions(),
+            ).map {
+                PageResponse(
+                    id = it.id.uuid.toString(),
+                    name = it.name.name,
+                    status = entityStatusService.latest(it.id)?.status?.name ?: EntityStatus.unknown.name,
+                    health = it.health.status.name,
+                )
+            }
 }

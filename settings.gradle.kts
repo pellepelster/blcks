@@ -8,6 +8,7 @@ rootProject.name = "solidblocks"
 include("solidblocks-backend")
 include("solidblocks-admin-cli")
 include("solidblocks-base")
+include("solidblocks-caddy")
 include("solidblocks-cloud-api")
 include("solidblocks-core")
 include("solidblocks-ansible")

@@ -2,6 +2,7 @@ package de.solidblocks.cloud.backend.security
 
 import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.entities.TenantName
+import de.solidblocks.cloud.model.resources.ResourcePermissions
 
 /**
  * The authenticated caller, derived from the validated JWT and resolved against the
@@ -29,6 +30,9 @@ data class SolidblocksJwtPrincipal(
         require(email.isNotBlank()) { "principal email must not be blank" }
         require(groups.isNotEmpty()) { "principal must belong to at least one group" }
     }
+
+    /** The caller's permissions: scoped to their tenant. */
+    fun permissions(): ResourcePermissions = ResourcePermissions.tenantPermissions(tenantName)
 
     companion object {
         /**

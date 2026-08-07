@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend
 
+import de.solidblocks.caddy.CaddyManager
 import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.jobs.JobsContextConfiguration
 import de.solidblocks.cloud.model.ModelConfiguration
@@ -14,6 +15,7 @@ import org.springframework.boot.autoconfigure.security.oauth2.resource.servlet.O
 import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration
 import org.springframework.boot.autoconfigure.security.servlet.SecurityFilterAutoConfiguration
 import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.ComponentScan
 import org.springframework.context.annotation.FilterType
@@ -51,9 +53,19 @@ import org.springframework.context.annotation.Import
             type = FilterType.ASSIGNABLE_TYPE,
             classes = [SolidblocksBackendApplication::class, SolidblocksApplicationConfiguration::class],
         ),
+        // A plain @ComponentScan does not apply Boot's TypeExcludeFilter, so without this
+        // every test's nested @TestConfiguration would land in every other test's context.
+        ComponentScan.Filter(
+            type = FilterType.ANNOTATION,
+            classes = [TestConfiguration::class],
+        ),
     ],
 )
 class BackendServiceTestConfiguration {
     @Bean
     fun keycloakManager(): KeycloakManager = mock()
+
+    // external systems are mocked by default; tests that need a real one override this bean
+    @Bean
+    fun caddyManager(): CaddyManager = mock()
 }

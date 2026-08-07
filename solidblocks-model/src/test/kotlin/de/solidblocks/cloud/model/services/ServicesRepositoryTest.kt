@@ -101,7 +101,7 @@ class ServicesRepositoryTest
         @Test
         fun `markDeleted rejects a service with an active deployment`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
-            modelTestbed.deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions())
+            modelTestbed.deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 1)
 
             shouldThrow<IllegalStateException> {
                 repository.markDeleted(fixture.service.id, adminPermissions())

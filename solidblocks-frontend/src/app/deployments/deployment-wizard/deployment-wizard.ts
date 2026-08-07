@@ -46,7 +46,8 @@ export class DeploymentWizard {
 
   protected readonly versions = signal<ServiceVersionResponse[]>([]);
   protected readonly versionsLoading = signal(false);
-  // null means "deploy the current configuration" (used when a service has no stored versions).
+  // null means "let the server pin the latest configuration version" (only relevant
+  // while versions are loading; the newest stored version is preselected below).
   protected readonly selectedVersion = signal<number | null>(null);
 
   protected readonly stepValid = computed(() => {

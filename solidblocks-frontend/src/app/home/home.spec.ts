@@ -16,27 +16,30 @@ describe('Home', () => {
     httpTesting = TestBed.inject(HttpTestingController);
   });
 
-  it('embeds the services list below the tenant status', async () => {
+  it('embeds the services list without a status panel', () => {
     const fixture = TestBed.createComponent(Home);
 
-    // the embedded list loads synchronously on construction
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services'))
-      .flush([{ id: '1', name: 'my-site', type: 'pages', configuration: {} }]);
-
-    // the tenant status poll starts on a timer tick
-    await new Promise((resolve) => setTimeout(resolve));
-    httpTesting
-      .match((req) => req.method === 'GET' && req.url.includes('/tenant/status'))
-      .forEach((req) => req.flush({ status: 'ok', health: 'healthy' }));
+      .flush([
+        {
+          id: '1',
+          name: 'my-site',
+          type: 'pages',
+          status: 'ok',
+          health: 'healthy',
+          configuration: {},
+        },
+      ]);
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Tenant');
     expect(el.textContent).toContain('Services');
     expect(el.textContent).toContain('my-site');
+    expect(el.querySelector('.status-panel')).toBeNull();
+    expect(el.querySelector('app-entity-status')).toBeNull();
 
-    fixture.destroy();
     httpTesting.verify();
   });
 });

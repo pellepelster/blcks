@@ -2,11 +2,17 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { PagesControllerService, PageResponse } from '../../api';
-import { countSubtitle, load, ResourceListPage } from '../../shared';
+import {
+  countSubtitle,
+  HealthColorPipe,
+  load,
+  ResourceListPage,
+  StatusColorPipe,
+} from '../../shared';
 
 @Component({
   selector: 'app-page-list',
-  imports: [RouterLink, ResourceListPage],
+  imports: [RouterLink, ResourceListPage, StatusColorPipe, HealthColorPipe],
   templateUrl: './page-list.html',
 })
 export class PageList {

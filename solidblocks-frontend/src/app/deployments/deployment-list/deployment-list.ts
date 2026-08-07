@@ -39,7 +39,7 @@ export class DeploymentList {
   }
 
   protected versionLabel(deployment: DeploymentResponse): string {
-    return deployment.version === undefined ? 'current' : `v${deployment.version}`;
+    return `v${deployment.version}`;
   }
 
   protected serversLabel(deployment: DeploymentResponse): string {

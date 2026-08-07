@@ -3,6 +3,9 @@ java = "temurin-21"
 node = "22.22.3"
 terraform = "1.9"
 python = "3.12"
+# for the hugo deploy integration test (PagesControllerIntegrationTest); the
+# standard binaries dropped `hugo deploy`, so pick the withdeploy release variant
+"ubi:gohugoio/hugo" = { version = "0.164.0", matching = "extended_withdeploy" }
 
 [tasks."dev:generate"]
 description = "Run all code generation in order: model (Liquibase/jOOQ), backend OpenAPI spec, then frontend OpenAPI client"
@@ -44,7 +47,7 @@ run = "npm install"
 dir = "{{config_root}}/solidblocks-frontend"
 run = "npm start"
 
-[tasks."dev:frontend:e2e"]
+[tasks."dev:frontend:test:e2e"]
 description = "Run the frontend Playwright story/component tests (starts an `ng serve` dev server, or reuses a running one)"
 dir = "{{config_root}}/solidblocks-frontend"
 run = "npm run e2e"
@@ -58,7 +61,7 @@ run = "npm run storybook"
 dir = "{{config_root}}/solidblocks-keycloak-theme"
 run = "npm run storybook"
 
-[tasks."e2e"]
+[tasks."dev:test:e2e"]
 description = "Run the Playwright e2e suite (requires `env:local:start` + `dev run` to be up)"
 dir = "{{config_root}}"
 # The suite is @Tag("integration"); INCLUDE_INTEGRATION lifts the default exclusion

@@ -1,13 +1,16 @@
 package de.solidblocks.base
 
 import org.springframework.boot.context.properties.ConfigurationProperties
+import java.net.URI
 
 @ConfigurationProperties(prefix = "solidblocks")
 data class SolidblocksBaseConfiguration(
     val instance: String = "local",
     val prod: Boolean = false,
     val secretKeys: Map<Int, String> = mapOf(1 to INSECURE_DEFAULT_SECRET_KEY),
-    val rootDomain: String? = null,
+    val rootDomain: String = "blcks.local",
+    /** Address other components (e.g. Caddy) use to reach this application. */
+    val localAddress: String = "http://localhost:8080",
     val debug: Boolean = false,
     val diffCheckInterval: Int = 30,
     val healthCheckInterval: Int = 30,
@@ -21,6 +24,9 @@ data class SolidblocksBaseConfiguration(
         secretKeys[version] ?: throw IllegalStateException("no encryption key configured for key version $version")
 
     init {
+        require(rootDomain.isNotBlank()) { "solidblocks.root-domain must not be blank" }
+        require(localAddress.isNotBlank()) { "solidblocks.local-address must not be blank" }
+        require(!URI(localAddress).host.isNullOrBlank()) { "solidblocks.local-address must be an absolute url" }
         require(secretKeys.isNotEmpty()) { "solidblocks.secret-keys must contain at least one key" }
         require(secretKeys.keys.all { it >= 1 }) { "solidblocks.secret-keys versions must be >= 1" }
         require(secretKeys.values.none { it.isBlank() }) { "solidblocks.secret-keys must not contain blank keys" }

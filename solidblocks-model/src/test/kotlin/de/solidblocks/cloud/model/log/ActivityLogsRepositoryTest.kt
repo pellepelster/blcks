@@ -68,7 +68,7 @@ class ActivityLogsRepositoryTest
         fun `log of a deployment entity records the full resource chain`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
             val deployment =
-                deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions())
+                deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 1)
 
             val id = repository.log(deployment, ActivityLogSeverity.warning, "deployed", actor = null)
 

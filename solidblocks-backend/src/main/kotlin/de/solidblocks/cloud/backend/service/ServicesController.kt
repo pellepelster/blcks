@@ -11,7 +11,6 @@ import de.solidblocks.cloud.backend.service.model.UpdateServiceRequest
 import de.solidblocks.cloud.backend.service.model.ValidateWizardStepRequest
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.model.entities.ServiceId
-import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.status.EntityStatus
 import io.swagger.v3.oas.annotations.Operation
@@ -53,7 +52,7 @@ class ServicesController(
                 request.type,
                 request.name,
                 request.configuration,
-                permissions(principal),
+                principal.permissions(),
             ).toResponse()
 
     @PostMapping(value = ["/services/wizard/validate-step"], consumes = [MediaType.APPLICATION_JSON_VALUE])
@@ -75,7 +74,7 @@ class ServicesController(
     @GetMapping(value = ["/services"])
     fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
-    ): List<ServiceResponse> = servicesService.list(principal.tenant, permissions(principal)).map { it.toResponse() }
+    ): List<ServiceResponse> = servicesService.list(principal.tenant, principal.permissions()).map { it.toResponse() }
 
     @GetMapping(value = ["/services/wizard/configuration"])
     fun uiConfigurations(
@@ -87,7 +86,7 @@ class ServicesController(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @PathVariable id: UUID,
     ): ServiceResponse {
-        val permissions = permissions(principal)
+        val permissions = principal.permissions()
         val service =
             servicesService.get(ServiceId(id), permissions) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         return service.toResponse(servicesService.getConfiguration(ServiceId(id), permissions) ?: emptyMap())
@@ -99,7 +98,7 @@ class ServicesController(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @PathVariable id: UUID,
     ): ServiceStatusResponse {
-        val permissions = permissions(principal)
+        val permissions = principal.permissions()
         val service =
             servicesService.get(ServiceId(id), permissions) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         val status = entityStatusService.latest(ServiceId(id))
@@ -118,7 +117,7 @@ class ServicesController(
         @PathVariable id: UUID,
     ): List<ServiceVersionResponse> =
         (
-            servicesService.listConfigurationVersions(ServiceId(id), permissions(principal))
+            servicesService.listConfigurationVersions(ServiceId(id), principal.permissions())
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         ).map { ServiceVersionResponse(it.version, it.timestamp) }
 
@@ -128,7 +127,7 @@ class ServicesController(
         @PathVariable id: UUID,
         @RequestBody request: UpdateServiceRequest,
     ): ServiceResponse {
-        val permissions = permissions(principal)
+        val permissions = principal.permissions()
         val service =
             servicesService.update(ServiceId(id), request.configuration, permissions)
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
@@ -149,14 +148,17 @@ class ServicesController(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @PathVariable id: UUID,
     ) {
-        if (!servicesService.delete(ServiceId(id), permissions(principal))) {
+        if (!servicesService.delete(ServiceId(id), principal.permissions())) {
             throw ResponseStatusException(HttpStatus.NOT_FOUND)
         }
     }
 
-    private fun permissions(principal: SolidblocksJwtPrincipal) = ResourcePermissions.tenantPermissions(principal.tenantName)
-
     private fun ServiceEntity.toResponse(configuration: Map<String, Any> = emptyMap()) =
-        ServiceResponse(id.uuid.toString(), name.name, type)
-            .apply { this.configuration.putAll(configuration) }
+        ServiceResponse(
+            id = id.uuid.toString(),
+            name = name.name,
+            type = type,
+            status = entityStatusService.latest(id)?.status?.name ?: EntityStatus.unknown.name,
+            health = health.status.name,
+        ).apply { this.configuration.putAll(configuration) }
 }

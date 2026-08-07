@@ -28,15 +28,17 @@ describe('PageList', () => {
     httpTesting.expectOne((req) => req.method === 'GET' && req.url.endsWith('/pages')).flush(pages);
   }
 
-  it('lists the pages returned by the API', () => {
+  it('lists the pages returned by the API with their colored status', () => {
     const el = render(() =>
       flushList([
-        { id: '1', name: 'blog' },
-        { id: '2', name: 'docs' },
+        { id: '1', name: 'blog', status: 'ok', health: 'healthy' },
+        { id: '2', name: 'docs', status: 'error', health: 'unhealthy' },
       ]),
     );
     expect(el.textContent).toContain('blog');
     expect(el.textContent).toContain('docs');
+    expect(el.querySelector('.status-text-running')?.textContent).toContain('ok');
+    expect(el.querySelector('.status-text-failed')?.textContent).toContain('error');
   });
 
   it('shows an empty state when there are no pages', () => {

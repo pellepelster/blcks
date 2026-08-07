@@ -9,7 +9,6 @@ import de.solidblocks.cloud.backend.server.model.ServerTypeResponse
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.model.entities.DeploymentId
 import de.solidblocks.cloud.model.entities.ServerId
-import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
 import io.swagger.v3.oas.annotations.Operation
@@ -37,7 +36,7 @@ class ServersController(
     @GetMapping(value = ["/servers"])
     fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
-    ): List<ServerResponse> = serversService.list(principal.tenant, permissions(principal)).map { it.toResponse() }
+    ): List<ServerResponse> = serversService.list(principal.tenant, principal.permissions()).map { it.toResponse() }
 
     @Operation(operationId = "createServer")
     @PostMapping(value = ["/servers"], consumes = [MediaType.APPLICATION_JSON_VALUE])
@@ -46,7 +45,7 @@ class ServersController(
         @RequestBody request: CreateServerRequest,
     ): ServerResponse =
         try {
-            serversService.create(principal.tenant, request.name, request.serverType, permissions(principal)).toResponse()
+            serversService.create(principal.tenant, request.name, request.serverType, principal.permissions()).toResponse()
         } catch (exception: IllegalArgumentException) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, exception.message)
         }
@@ -58,12 +57,12 @@ class ServersController(
         @PathVariable id: UUID,
         @RequestBody request: AssignServerDeploymentRequest,
     ): ServerResponse {
-        serversService.get(ServerId(id), permissions(principal))
+        serversService.get(ServerId(id), principal.permissions())
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
         return try {
             serversService
-                .assignDeployment(ServerId(id), DeploymentId(request.deployment), permissions(principal))
+                .assignDeployment(ServerId(id), DeploymentId(request.deployment), principal.permissions())
                 .toResponse()
         } catch (exception: IllegalArgumentException) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, exception.message)
@@ -76,19 +75,17 @@ class ServersController(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @PathVariable id: UUID,
     ): ServerResponse {
-        serversService.get(ServerId(id), permissions(principal))
+        serversService.get(ServerId(id), principal.permissions())
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
-        return serversService.unassignDeployment(ServerId(id), permissions(principal)).toResponse()
+        return serversService.unassignDeployment(ServerId(id), principal.permissions()).toResponse()
     }
 
     @Operation(operationId = "listServerTypes")
     @GetMapping(value = ["/server-types"])
     fun listServerTypes(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
-    ): List<ServerTypeResponse> = serverTypeService.list(permissions(principal)).map { it.toResponse() }
-
-    private fun permissions(principal: SolidblocksJwtPrincipal) = ResourcePermissions.tenantPermissions(principal.tenantName)
+    ): List<ServerTypeResponse> = serverTypeService.list(principal.permissions()).map { it.toResponse() }
 
     private fun ServerView.toResponse() =
         ServerResponse(

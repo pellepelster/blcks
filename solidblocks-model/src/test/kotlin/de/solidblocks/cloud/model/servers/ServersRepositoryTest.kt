@@ -116,7 +116,7 @@ class ServersRepositoryTest
         fun `updateDeployment assigns and clears the deployment reference on an environment server`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
             val deployment =
-                modelTestbed.deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions())
+                modelTestbed.deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 1)
 
             fixture.server.deployment.shouldBeNull()
 

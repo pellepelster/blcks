@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { ServicesControllerService, ServiceResponse } from '../../api';
-import { countSubtitle, load } from '../../shared';
+import { countSubtitle, HealthColorPipe, load, StatusColorPipe } from '../../shared';
 
 /**
  * Embeddable read-only services overview: a labeled hairline rule with count and
@@ -11,7 +11,7 @@ import { countSubtitle, load } from '../../shared';
  */
 @Component({
   selector: 'app-service-list-overview',
-  imports: [RouterLink],
+  imports: [RouterLink, StatusColorPipe, HealthColorPipe],
   templateUrl: './service-list-overview.html',
   styleUrl: './service-list-overview.css',
 })

@@ -10,7 +10,6 @@ import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.entities.DeploymentId
 import de.solidblocks.cloud.model.entities.EnvironmentId
 import de.solidblocks.cloud.model.entities.ServiceId
-import de.solidblocks.cloud.model.resources.ResourcePermissions
 import io.swagger.v3.oas.annotations.Operation
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
@@ -33,7 +32,7 @@ class DeploymentsController(
     @GetMapping(value = ["/deployments"])
     fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
-    ): List<DeploymentResponse> = deploymentService.list(permissions(principal)).map { it.toResponse() }
+    ): List<DeploymentResponse> = deploymentService.list(principal.permissions()).map { it.toResponse() }
 
     @Operation(operationId = "getDeployment")
     @GetMapping(value = ["/deployments/{id}"])
@@ -42,7 +41,7 @@ class DeploymentsController(
         @PathVariable id: UUID,
     ): DeploymentResponse =
         (
-            deploymentService.get(DeploymentId(id), permissions(principal))
+            deploymentService.get(DeploymentId(id), principal.permissions())
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         ).toResponse()
 
@@ -54,13 +53,11 @@ class DeploymentsController(
     ): DeploymentResponse =
         try {
             deploymentService
-                .create(ServiceId(request.service), EnvironmentId(request.environment), request.version, permissions(principal))
+                .create(ServiceId(request.service), EnvironmentId(request.environment), request.version, principal.permissions())
                 .toResponse()
         } catch (exception: IllegalArgumentException) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, exception.message)
         }
-
-    private fun permissions(principal: SolidblocksJwtPrincipal) = ResourcePermissions.tenantPermissions(principal.tenantName)
 
     private fun DeploymentEntity.toResponse() =
         DeploymentResponse(

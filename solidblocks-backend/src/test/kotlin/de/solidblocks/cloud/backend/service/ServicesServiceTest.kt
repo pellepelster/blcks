@@ -2,6 +2,7 @@ package de.solidblocks.cloud.backend.service
 
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
+import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.error.ValidationErrorsException
 import de.solidblocks.cloud.backend.register.TenantProvisioner
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainer
@@ -46,8 +47,10 @@ class ServicesServiceTest
     @Autowired
     constructor(
         private val servicesService: ServicesService,
+        private val deploymentService: DeploymentService,
         private val tenantProvisioner: TenantProvisioner,
         private val tenantsService: TenantsService,
+        private val validatingServiceManager: ValidatingServiceManager,
     ) {
         private fun provisionTenant(): TenantEntity {
             val name = randomName("tenant")
@@ -126,7 +129,7 @@ class ServicesServiceTest
         @Test
         fun `delete soft-deletes a service and removes it from the list`() {
             val tenant = provisionTenant()
-            val a = pagesService(tenant, "svc-a")
+            val a = servicesService.createFromWizard(tenant.id, "validating", "svc-a", emptyMap(), permissions(tenant))
 
             servicesService.delete(a.id, permissions(tenant)) shouldBe true
 
@@ -145,7 +148,7 @@ class ServicesServiceTest
                     publicDefault = false,
                     permissions = adminPermissions(),
                 )
-            modelTestbed.deploymentsRepository.create(service.id, environment.id, adminPermissions())
+            modelTestbed.deploymentsRepository.create(service.id, environment.id, adminPermissions(), version = 1)
 
             val exception =
                 shouldThrow<ValidationErrorsException> { servicesService.delete(service.id, permissions(tenant)) }
@@ -251,6 +254,68 @@ class ServicesServiceTest
         }
 
         @Test
+        fun `createFromWizard invokes the manager's afterCreate hook`() {
+            val tenant = provisionTenant()
+            val configuration = mapOf<String, Any>("image" to "nginx")
+
+            val service =
+                servicesService.createFromWizard(tenant.id, "validating", "hooked", configuration, permissions(tenant))
+
+            val call = validatingServiceManager.afterCreateCalls.single { it.first.id == service.id }
+            call.first.name shouldBe ServiceName("hooked")
+            call.second shouldBe configuration
+        }
+
+        @Test
+        fun `update invokes the manager's afterUpdate hook`() {
+            val tenant = provisionTenant()
+            val service =
+                servicesService.createFromWizard(tenant.id, "validating", "hooked", emptyMap(), permissions(tenant))
+            val configuration = mapOf<String, Any>("image" to "nginx")
+
+            servicesService.update(service.id, configuration, permissions(tenant))
+
+            val call = validatingServiceManager.afterUpdateCalls.single { it.first.id == service.id }
+            call.second shouldBe configuration
+        }
+
+        @Test
+        fun `a rejected create does not invoke afterCreate`() {
+            val tenant = provisionTenant()
+
+            shouldThrow<ValidationErrorsException> {
+                servicesService.createFromWizard(
+                    tenant.id,
+                    "validating",
+                    "rejected-hook",
+                    mapOf("reject" to true),
+                    permissions(tenant),
+                )
+            }
+
+            validatingServiceManager.afterCreateCalls.none { it.first.name == ServiceName("rejected-hook") } shouldBe true
+        }
+
+        @Test
+        fun `creating a page service deploys it into the tenant's default environment`() {
+            val tenant = provisionTenant()
+
+            val service = pagesService(tenant, "deployed-page")
+
+            deploymentService.list(permissions(tenant)).count { it.service.id == service.id } shouldBe 1
+        }
+
+        @Test
+        fun `updating a page service deploys it again`() {
+            val tenant = provisionTenant()
+            val service = pagesService(tenant, "redeployed-page")
+
+            servicesService.update(service.id, emptyMap(), permissions(tenant))
+
+            deploymentService.list(permissions(tenant)).count { it.service.id == service.id } shouldBe 2
+        }
+
+        @Test
         fun `listByType returns only services of the given type`() {
             val tenant = provisionTenant()
             pagesService(tenant, "site-a")
@@ -321,6 +386,25 @@ class ValidatingServiceManager : ServiceManager {
         stepId: String,
         attributes: Map<String, Any>,
     ) = rejectionErrors(attributes)
+
+    override fun afterCreate(
+        service: ServiceEntity,
+        configuration: Map<String, Any>,
+        permissions: ResourcePermissions,
+    ) {
+        afterCreateCalls.add(service to configuration)
+    }
+
+    override fun afterUpdate(
+        service: ServiceEntity,
+        configuration: Map<String, Any>,
+        permissions: ResourcePermissions,
+    ) {
+        afterUpdateCalls.add(service to configuration)
+    }
+
+    val afterCreateCalls = mutableListOf<Pair<ServiceEntity, Map<String, Any>>>()
+    val afterUpdateCalls = mutableListOf<Pair<ServiceEntity, Map<String, Any>>>()
 
     private fun rejectionErrors(attributes: Map<String, Any>) =
         if (attributes.containsKey("reject")) {

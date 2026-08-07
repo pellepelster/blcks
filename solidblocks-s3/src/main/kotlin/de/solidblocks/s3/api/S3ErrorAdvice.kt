@@ -64,9 +64,11 @@ class S3ErrorAdvice {
         code: String,
         message: String,
         request: HttpServletRequest,
-    ): ResponseEntity<String> =
-        ResponseEntity
+    ): ResponseEntity<String> {
+        logger.warn { "${request.method} ${request.requestURI} failed: $status $code ($message)" }
+        return ResponseEntity
             .status(HttpStatus.valueOf(status))
             .contentType(MediaType.APPLICATION_XML)
             .body(S3ErrorXml.body(code, message, request.requestURI))
+    }
 }

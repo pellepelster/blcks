@@ -37,8 +37,22 @@ describe('ServiceListOverview', () => {
   it('lists the services returned by the API', () => {
     const el = render(() =>
       flushList([
-        { id: '1', name: 'alpha', type: 'pages', configuration: {} },
-        { id: '2', name: 'beta', type: 'pages', configuration: {} },
+        {
+          id: '1',
+          name: 'alpha',
+          type: 'pages',
+          status: 'ok',
+          health: 'healthy',
+          configuration: {},
+        },
+        {
+          id: '2',
+          name: 'beta',
+          type: 'pages',
+          status: 'error',
+          health: 'unhealthy',
+          configuration: {},
+        },
       ]),
     );
     expect(el.textContent).toContain('alpha');
@@ -47,7 +61,16 @@ describe('ServiceListOverview', () => {
 
   it('offers no delete action', () => {
     const el = render(() =>
-      flushList([{ id: '1', name: 'alpha', type: 'pages', configuration: {} }]),
+      flushList([
+        {
+          id: '1',
+          name: 'alpha',
+          type: 'pages',
+          status: 'ok',
+          health: 'healthy',
+          configuration: {},
+        },
+      ]),
     );
     expect(el.textContent).not.toContain('Delete');
     expect(el.querySelector('button.btn-outline-danger')).toBeNull();
