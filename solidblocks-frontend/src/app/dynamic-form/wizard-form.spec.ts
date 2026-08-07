@@ -215,10 +215,12 @@ describe('custom options', () => {
 
 const editor: ServiceFrontendConfigurationEditor = {
   title: 'PostgreSQL',
-  tabs: [
+  sections: [
     {
       id: 'general',
       attribute: 'general',
+      type: 'vertical',
+      options: [],
       children: [
         {
           id: 'basic',
@@ -377,26 +379,21 @@ describe('choice options', () => {
 
 const readonlyEditor: ServiceFrontendConfigurationEditor = {
   title: 'PostgreSQL',
-  tabs: [
+  sections: [
     {
       id: 'general',
-      children: [
+      type: 'vertical',
+      options: [
+        { attribute: 'name', type: 'text', required: false, readonly: true },
         {
-          id: 'general',
-          type: 'vertical',
-          options: [
-            { attribute: 'name', type: 'text', required: false, readonly: true },
-            {
-              attribute: 'version',
-              type: 'choice',
-              display: 'dropdown',
-              readonly: true,
-              choices: [{ label: 'PostgreSQL 16', name: '16' }],
-            },
-          ] as never,
-          children: [],
+          attribute: 'version',
+          type: 'choice',
+          display: 'dropdown',
+          readonly: true,
+          choices: [{ label: 'PostgreSQL 16', name: '16' }],
         },
-      ],
+      ] as never,
+      children: [],
     },
   ],
 };

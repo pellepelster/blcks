@@ -131,14 +131,14 @@ export function optionValidators(option: ConfigurationOption): ValidatorFn[] {
 /**
  * The JSON result is decoupled from the ui structure: a component nests its
  * children under its `attribute` only when an `attribute` is set. Containers/
- * steps/tabs without an `attribute` are layout-only and add no level — their
+ * steps/sections without an `attribute` are layout-only and add no level — their
  * options are spread into the enclosing level. Options always carry an
  * `attribute`, so they always contribute a key. There is no fallback to `id`
  * (which only names ui elements).
  */
 
 /**
- * A wizard step and an editor tab are the same thing — an attributed (or
+ * A wizard step and an editor section are the same thing — an attributed (or
  * layout-only) group of containers. Normalizing both to {@link ConfigSection}
  * lets the form build / assemble / populate logic be shared instead of
  * duplicated per surface.
@@ -156,8 +156,16 @@ export const wizardSections = (wizard: ServiceFrontendConfigurationCreateWizard)
     containers: step.children,
   }));
 
+// An editor section is a plain container. Its `attribute` acts at the section
+// level (nests the whole section's content, like a step's attribute), so it is
+// hoisted onto the ConfigSection and stripped from the container to avoid
+// nesting twice.
 export const editorSections = (editor: ServiceFrontendConfigurationEditor): ConfigSection[] =>
-  editor.tabs.map((tab) => ({ id: tab.id, attribute: tab.attribute, containers: tab.children }));
+  editor.sections.map((section) => ({
+    id: section.id,
+    attribute: section.attribute,
+    containers: [{ ...section, attribute: undefined }],
+  }));
 
 /**
  * Applies the nest-or-spread rule for an attributed component: nest `content`

@@ -33,3 +33,6 @@ terraform.tfstate.backup
 
 # Python
 __pycache__/
+
+# Kotlin daemon state / crash logs
+.kotlin/

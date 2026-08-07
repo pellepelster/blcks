@@ -41,6 +41,12 @@ class ServicesService(
         permissions: ResourcePermissions,
     ): List<ServiceEntity> = servicesRepository.list(tenant, permissions)
 
+    fun listByType(
+        tenant: TenantId,
+        type: String,
+        permissions: ResourcePermissions,
+    ): List<ServiceEntity> = list(tenant, permissions).filter { it.type == type }
+
     fun get(
         id: ServiceId,
         permissions: ResourcePermissions,

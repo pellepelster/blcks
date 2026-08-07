@@ -100,8 +100,8 @@ interface Typed<out T>
  * Reads [option]'s value from a [configuration] posted for this create wizard, descending the json
  * nesting an attributed step or the option's direct container introduces (see the nesting rule on
  * [ServiceFrontendConfigurationCreateWizard]). Returns `null` when [option] is not part of this
- * wizard or its value is absent; e.g. `wizard.valueOf(configuration, PostgresService.version)` is a
- * `String?`.
+ * wizard or its value is absent; e.g. `wizard.valueOf(configuration, versionOption)` for a
+ * `ChoiceConfigurationOption` is a `String?`.
  */
 fun <T, O> ServiceFrontendConfigurationCreateWizard.valueOf(
     configuration: Map<String, Any?>,
@@ -135,7 +135,7 @@ fun ServiceFrontendConfigurationCreateWizard.validate(
     return option.validate(descend(configuration, path)?.get(option.attribute))
 }
 
-/** Editor counterpart of [ServiceFrontendConfigurationCreateWizard.validate], resolving against the tabs. */
+/** Editor counterpart of [ServiceFrontendConfigurationCreateWizard.validate], resolving against the sections. */
 fun ServiceFrontendConfigurationEditor.validate(
     configuration: Map<String, Any?>,
     option: ConfigurationOption,
@@ -148,9 +148,19 @@ fun ServiceFrontendConfigurationEditor.validate(
 private fun ServiceFrontendConfigurationCreateWizard.pathOf(option: ConfigurationOption): List<String>? =
     steps.firstNotNullOfOrNull { sectionPath(it.attribute, it.children, option) }
 
-/** The json nesting keys leading to [option] within this editor, or `null` when it is not part of it. */
+/**
+ * The json nesting keys leading to [option] within this editor, or `null` when it is not part of it.
+ * A section container's `attribute` nests the whole section (like a step's attribute); options
+ * directly on the section container add no further key, child containers nest under their own.
+ */
 private fun ServiceFrontendConfigurationEditor.pathOf(option: ConfigurationOption): List<String>? =
-    tabs.firstNotNullOfOrNull { sectionPath(it.attribute, it.children, option) }
+    sections.firstNotNullOfOrNull { section ->
+        if (section.options.any { it === option }) {
+            listOfNotNull(section.attribute)
+        } else {
+            sectionPath(section.attribute, section.children, option)
+        }
+    }
 
 /**
  * The nesting key path `[sectionAttribute?, directContainerAttribute?]` for [option] within a section's
@@ -471,17 +481,6 @@ class ConfigurationOptionContainer(
     val children: List<ConfigurationOptionContainer> = emptyList(),
 )
 
-class ConfigurationOptionTabContainer(
-    val id: String,
-    /** display title; the frontend defaults it to [id] with its first letter uppercased when null */
-    val title: String? = null,
-    /** optional descriptive text the frontend renders under the title */
-    val description: String? = null,
-    val attribute: String? = null,
-    @get:ArraySchema(schema = Schema(ref = "#/components/schemas/ConfigurationOptionContainer"))
-    val children: List<ConfigurationOptionContainer> = emptyList(),
-)
-
 data class ConfigurationWizardStep(
     val id: String,
     /** display title; the frontend defaults it to [id] with its first letter uppercased when null */
@@ -514,9 +513,14 @@ data class ServiceFrontendConfigurationCreateWizard(
     val steps: List<ConfigurationWizardStep>,
 )
 
+/**
+ * configuration for a service editor: each [ConfigurationOptionContainer] in [sections] is
+ * rendered as a stacked section. the json nesting rule matches the create wizard — a section
+ * container nests its content under its `attribute` only when one is set.
+ */
 data class ServiceFrontendConfigurationEditor(
     val title: String,
-    val tabs: List<ConfigurationOptionTabContainer>,
+    val sections: List<ConfigurationOptionContainer>,
 )
 
 data class ServiceFrontendConfiguration(

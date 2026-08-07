@@ -59,6 +59,41 @@ resource "keycloak_openid_client" "frontend" {
   ]
 }
 
+# CLI client: `blcks login` authenticates users via the OAuth 2.0 Device Authorization
+# Grant (RFC 8628) — no redirect URIs, the CLI polls the token endpoint while the user
+# approves the request in the browser.
+resource "keycloak_openid_client" "cli" {
+  realm_id  = keycloak_realm.blcks.id
+  client_id = "blcks-cli"
+  name      = "blcks cli"
+  enabled   = true
+
+  access_type = "PUBLIC"
+
+  login_theme = "blcks-keycloak"
+
+  standard_flow_enabled        = false
+  implicit_flow_enabled        = false
+  direct_access_grants_enabled = false
+
+  oauth2_device_authorization_grant_enabled = true
+}
+
+# Same group membership mapper as the frontend client, so CLI-issued tokens carry the
+# tenant groups the backend derives the caller's tenant from.
+resource "keycloak_openid_group_membership_protocol_mapper" "cli_groups" {
+  realm_id  = keycloak_realm.blcks.id
+  client_id = keycloak_openid_client.cli.id
+
+  name       = "groups"
+  claim_name = "groups"
+  full_path  = true
+
+  add_to_id_token     = true
+  add_to_access_token = true
+  add_to_userinfo     = true
+}
+
 # Surface group membership in the tokens so the app can derive the caller's tenant.
 # `full_path = true` emits the group path (e.g. "/acme"); a single-segment path is a
 # tenant reference, parsed centrally into SolidblocksPrincipal on the backend.

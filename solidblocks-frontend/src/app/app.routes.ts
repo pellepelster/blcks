@@ -17,6 +17,11 @@ export const routes: Routes = [
     loadChildren: () => import('./services/services.routes').then((m) => m.servicesRoutes),
   },
   {
+    path: 'pages',
+    canActivate: [authGuard],
+    loadChildren: () => import('./pages/pages.routes').then((m) => m.pagesRoutes),
+  },
+  {
     path: 'servers',
     canActivate: [authGuard],
     loadChildren: () => import('./servers/servers.routes').then((m) => m.serversRoutes),

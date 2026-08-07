@@ -3,52 +3,32 @@
     <p class="text-muted">Loading…</p>
   } @else if (notFound()) {
     <div class="alert alert-danger" role="alert">Service not found.</div>
-    <a routerLink="/services" class="btn btn-link px-0">Back to services</a>
+    <a routerLink="/home" class="btn btn-link px-0">Back to overview</a>
   } @else {
     <app-page-header [title]="serviceName()" [subtitle]="selected()!.type">
-      <button type="button" routerLink="/services" class="btn btn-link px-0">× Cancel</button>
+      <button type="button" routerLink="/home" class="btn btn-link px-0">× Cancel</button>
     </app-page-header>
 
-    <div class="card">
-      <div class="card-header">
-        <ul class="nav nav-tabs card-header-tabs">
-          @for (tab of tabs(); track tab.id; let i = $index) {
-            <li class="nav-item">
-              <button
-                type="button"
-                class="nav-link"
-                [class.active]="i === tabIndex()"
-                [attr.aria-current]="i === tabIndex()"
-                (click)="goTo(i)"
-              >
-                {{ tabTitle(tab) }}
-              </button>
-            </li>
-          }
-        </ul>
-      </div>
+    <ng-content select="[before-form]" />
 
+    <div class="card">
       <div class="card-body">
         <app-form-errors [errors]="errors()" />
 
-        @if (currentTab(); as tab) {
-          @if (tab.description; as description) {
-            <p class="text-muted mb-3">{{ description }}</p>
+        @for (section of sections(); track section.id; let first = $first) {
+          @if (!first) {
+            <hr class="section-divider" />
           }
-          @for (container of tab.children; track container.id) {
-            <app-config-container
-              [container]="container"
-              [stepGroup]="tabGroup()"
-              [errors]="errors()"
-            />
-          }
+          <app-config-container
+            [container]="section"
+            [stepGroup]="sectionGroup(section.id)"
+            [errors]="errors()"
+          />
         }
       </div>
 
       <div class="card-footer d-flex gap-2">
-        <button type="button" routerLink="/services" class="btn btn-outline-secondary">
-          Cancel
-        </button>
+        <button type="button" routerLink="/home" class="btn btn-outline-secondary">Cancel</button>
         <div class="ms-auto">
           <button
             type="button"
@@ -61,5 +41,7 @@
         </div>
       </div>
     </div>
+
+    <ng-content select="[after-form]" />
   }
 </div>

@@ -1,0 +1,37 @@
+@let skipLink = kcContext.skipLink;
+@let actionUri = kcContext.actionUri;
+@let pageRedirectUri = kcContext.pageRedirectUri;
+@let client = kcContext.client;
+
+<ng-template #headerNode>
+    @let messageHeader = kcContext.messageHeader;
+    @let message = kcContext.message;
+    <span [innerHTML]="messageHeader ?? i18n.advancedMsgStr(message.summary) | kcSanitize: 'html'">
+    </span>
+</ng-template>
+
+<div id="kc-info-message" class="text-center mt-3">
+    <p class="text-muted" [innerHTML]="infoMessage | kcSanitize: 'html'"></p>
+
+    @if (!skipLink) {
+        @if (pageRedirectUri) {
+            <a
+                class="btn btn-primary"
+                [href]="pageRedirectUri"
+                [innerHTML]="i18n.msgStr('backToApplication') | kcSanitize: 'html'"
+            ></a>
+        } @else if (actionUri) {
+            <a
+                class="btn btn-primary"
+                [href]="actionUri"
+                [innerHTML]="i18n.msgStr('proceedWithAction') | kcSanitize: 'html'"
+            ></a>
+        } @else if (client.baseUrl) {
+            <a
+                class="btn btn-primary"
+                [href]="client.baseUrl"
+                [innerHTML]="i18n.msgStr('backToApplication') | kcSanitize: 'html'"
+            ></a>
+        }
+    }
+</div>

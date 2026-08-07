@@ -5,7 +5,6 @@ import { of } from 'rxjs';
 
 import { SideBar } from './side-bar';
 import { Auth } from '../auth/auth';
-import { Theme } from '../theme/theme';
 import { WhoamiControllerService, WhoamiResponse } from '../api';
 
 describe('SideBar', () => {
@@ -31,14 +30,18 @@ describe('SideBar', () => {
 
   beforeEach(() => localStorage.clear());
 
-  it('shows the Services link when authenticated', () => {
+  it('shows the navigation links when authenticated', () => {
     configure(true, { authenticated: true, username: 'dk' });
-    expect(create().textContent).toContain('Services');
+    const el = create();
+    expect(el.textContent).toContain('Home');
+    expect(el.textContent).toContain('Pages');
+    expect(el.textContent).toContain('Deployments');
+    expect(el.textContent).not.toContain('Services');
   });
 
-  it('hides the Services link when not authenticated', () => {
+  it('hides the navigation links when not authenticated', () => {
     configure(false, { authenticated: false });
-    expect(create().textContent).not.toContain('Services');
+    expect(create().textContent).not.toContain('Deployments');
   });
 
   it('shows the user chip and log out when signed in', () => {
@@ -54,21 +57,5 @@ describe('SideBar', () => {
     const el = create();
     expect(el.textContent).not.toContain('Log in');
     expect(el.querySelector('.user-chip')).toBeNull();
-  });
-
-  it('switches the theme via the segmented toggle', () => {
-    configure(true, { authenticated: true, username: 'dk' });
-    const fixture = TestBed.createComponent(SideBar);
-    fixture.detectChanges();
-    const theme = TestBed.inject(Theme);
-
-    const dark = (fixture.nativeElement as HTMLElement).querySelectorAll(
-      '.theme-segment',
-    )[1] as HTMLButtonElement;
-    dark.click();
-    fixture.detectChanges();
-
-    expect(theme.mode()).toBe('dark');
-    expect(document.documentElement.getAttribute('data-bs-theme')).toBe('dark');
   });
 });

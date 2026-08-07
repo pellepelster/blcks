@@ -26,6 +26,7 @@ dependencies {
     implementation(project(":solidblocks-pki"))
     implementation(project(":solidblocks-provider-ansible"))
     implementation(project(":solidblocks-provider-libvirt"))
+    implementation(project(":solidblocks-s3"))
     implementation("org.liquibase:liquibase-core")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
 
@@ -91,5 +92,6 @@ tasks.named("forkedSpringBootRun") {
         ":solidblocks-pki:jar",
         ":solidblocks-provider-ansible:jar",
         ":solidblocks-provider-libvirt:jar",
+        ":solidblocks-s3:jar",
     )
 }

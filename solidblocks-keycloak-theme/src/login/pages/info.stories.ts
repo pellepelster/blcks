@@ -1,0 +1,28 @@
+import { Meta, StoryObj } from '@storybook/angular';
+import { decorators, KcPageStory } from '../KcPageStory';
+
+const meta: Meta<KcPageStory> = {
+    title: 'login/info.ftl',
+    component: KcPageStory,
+    decorators: decorators,
+    globals: {
+        pageId: 'info.ftl'
+    }
+};
+
+export default meta;
+type Story = StoryObj<KcPageStory>;
+export const Default: Story = {};
+
+/** The confirmation shown after the registration email's actions are completed. */
+export const AccountUpdated: Story = {
+    globals: {
+        kcContext: {
+            messageHeader: 'Your account has been updated',
+            message: {
+                type: 'success',
+                summary: 'Your account has been updated.'
+            }
+        }
+    }
+};

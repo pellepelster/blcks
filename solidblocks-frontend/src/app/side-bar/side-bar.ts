@@ -4,13 +4,12 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 
 import { WhoamiControllerService } from '../api';
 import { Auth } from '../auth/auth';
-import { Theme } from '../theme/theme';
 
 /**
  * App navigation rail (infra::provision terminal theme). Holds the brand mark,
- * sectioned nav, and a footer with the theme toggle and the user chip — the
- * latter owns login/logout (there is no top bar). Server-validated identity
- * comes from whoami; the bearer token is attached by the auth interceptor.
+ * sectioned nav, and a footer with the user chip — the latter owns login/logout
+ * (there is no top bar). Server-validated identity comes from whoami; the
+ * bearer token is attached by the auth interceptor.
  */
 @Component({
   selector: 'app-side-bar',
@@ -20,7 +19,6 @@ import { Theme } from '../theme/theme';
 })
 export class SideBar {
   protected readonly auth = inject(Auth);
-  protected readonly theme = inject(Theme);
   private readonly whoamiService = inject(WhoamiControllerService);
 
   protected readonly whoami = toSignal(this.whoamiService.whoami());

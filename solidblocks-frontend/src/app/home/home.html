@@ -3,11 +3,15 @@
   @if (loadError()) {
     <div class="alert alert-danger">Failed to load tenant status.</div>
   } @else if (tenantStatus(); as ts) {
-    <app-entity-status
-      [status]="ts.status"
-      [health]="ts.health"
-      [statusTimestamp]="ts.statusTimestamp"
-      [healthTimestamp]="ts.healthTimestamp"
-    />
+    <div class="status-panel">
+      <app-entity-status
+        [status]="ts.status"
+        [health]="ts.health"
+        [statusTimestamp]="ts.statusTimestamp"
+        [healthTimestamp]="ts.healthTimestamp"
+      />
+    </div>
   }
+
+  <app-service-list-overview />
 </div>

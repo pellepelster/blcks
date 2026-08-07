@@ -1,4 +1,13 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormGroup } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -8,6 +17,7 @@ import { forkJoin } from 'rxjs';
 import {
   ErrorMessageResponse,
   ServiceFrontendConfiguration,
+  ServiceResponse,
   ServicesControllerService,
 } from '../../api';
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
@@ -15,7 +25,6 @@ import { PageHeader } from '../../page-header/page-header';
 import {
   buildForm,
   ConfigContainer,
-  displayTitle,
   DynamicFormModel,
   editorSections,
   formToJson,
@@ -25,9 +34,13 @@ import {
 /**
  * Generic, config-driven service editor. It loads the service together with the
  * matching {@link ServiceFrontendConfiguration}, builds a reactive form from the type's
- * `editor` definition (one tab per `editor.tabs` entry) and pre-fills it from the
- * service's stored configuration. Container and option rendering is shared with
- * the create wizard (see {@link ConfigContainer}).
+ * `editor` definition (one stacked section per `editor.sections` container) and
+ * pre-fills it from the service's stored configuration. Container and option
+ * rendering is shared with the create wizard (see {@link ConfigContainer}).
+ *
+ * Designed to be hosted by type-specific editors (e.g. the pages `PageEditor`):
+ * scope it with [expectedType], listen to (serviceLoaded) for the loaded service,
+ * and project custom components into the `[before-form]` / `[after-form]` slots.
  */
 @Component({
   selector: 'app-service-editor',
@@ -36,12 +49,23 @@ import {
   styleUrl: './service-editor.css',
   providers: [{ provide: DynamicFormModel, useExisting: ServiceEditor }],
 })
-export class ServiceEditor implements DynamicFormModel {
+export class ServiceEditor implements DynamicFormModel, OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly serviceService = inject(ServicesControllerService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
+  private readonly route = inject(ActivatedRoute);
+  private readonly id = this.route.snapshot.paramMap.get('id')!;
+
+  /**
+   * Service type this editor is scoped to (e.g. `pages`); services of any other
+   * type render as not found. Falls back to the route's `serviceType` data when
+   * the editor is routed directly instead of hosted by a type-specific editor.
+   */
+  readonly expectedType = input<string | undefined>(undefined);
+
+  /** Emits the service once it is loaded, for the hosting editor's custom components. */
+  readonly serviceLoaded = output<ServiceResponse>();
 
   /** Full configuration json assembled so far, exposed to custom controls via {@link DynamicFormModel}. */
   readonly model = signal<Record<string, unknown>>({});
@@ -56,25 +80,26 @@ export class ServiceEditor implements DynamicFormModel {
   protected readonly selected = signal<ServiceFrontendConfiguration | null>(null);
   /** The service's (immutable) name, shown in the header since it is not editable. */
   protected readonly serviceName = signal('');
-  protected readonly tabIndex = signal(0);
 
   private readonly form = signal<FormGroup | null>(null);
 
   protected readonly editor = computed(() => this.selected()?.editor ?? null);
-  protected readonly tabs = computed(() => this.editor()?.tabs ?? []);
-  protected readonly currentTab = computed(() => this.tabs()[this.tabIndex()] ?? null);
-  protected readonly tabGroup = computed(
-    () => this.form()?.get(this.currentTab()?.id ?? '') as FormGroup,
-  );
+  protected readonly sections = computed(() => this.editor()?.sections ?? []);
 
-  constructor() {
+  protected sectionGroup(id: string): FormGroup {
+    return this.form()?.get(id) as FormGroup;
+  }
+
+  ngOnInit(): void {
     forkJoin({
       service: this.serviceService.get(this.id),
       configs: this.serviceService.uiConfigurations(),
     }).subscribe({
       next: ({ service, configs }) => {
         const config = configs.find((candidate) => candidate.type === service.type);
-        if (!config) {
+        const expectedType = this.expectedType() ?? this.route.snapshot.data['serviceType'];
+        const typeMismatch = expectedType !== undefined && service.type !== expectedType;
+        if (!config || typeMismatch) {
           this.notFound.set(true);
           this.loading.set(false);
           return;
@@ -82,6 +107,7 @@ export class ServiceEditor implements DynamicFormModel {
 
         this.selected.set(config);
         this.serviceName.set(service.name);
+        this.serviceLoaded.emit(service);
         const sections = editorSections(config.editor);
         const form = buildForm(this.fb, sections);
         populateForm(this.fb, sections, form, service);
@@ -97,13 +123,6 @@ export class ServiceEditor implements DynamicFormModel {
         this.loading.set(false);
       },
     });
-  }
-
-  /** Display title for a tab: its `title` or the capitalized `id` (see {@link displayTitle}). */
-  protected readonly tabTitle = displayTitle;
-
-  protected goTo(index: number): void {
-    this.tabIndex.set(index);
   }
 
   /** The whole form has validation errors — guards the save. */
@@ -125,7 +144,7 @@ export class ServiceEditor implements DynamicFormModel {
     const configuration = formToJson(editorSections(editor), form);
 
     this.serviceService.update(this.id, { ...configuration }).subscribe({
-      next: () => this.router.navigate(['/services']),
+      next: () => this.router.navigate(['/home']),
       error: (error: HttpErrorResponse) => {
         this.errors.set(toErrorMessages(error, 'Could not update service.'));
         this.submitting.set(false);

@@ -42,7 +42,7 @@ class ServicesController(
     private val entityStatusService: EntityStatusService,
 ) {
     @Operation(operationId = "createFromWizard")
-    @PostMapping(value = ["/services"], consumes = [MediaType.APPLICATION_JSON_VALUE])
+    @PostMapping(value = ["/services/wizard"], consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun create(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @RequestBody request: CreateServiceRequest,
@@ -77,7 +77,7 @@ class ServicesController(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
     ): List<ServiceResponse> = servicesService.list(principal.tenant, permissions(principal)).map { it.toResponse() }
 
-    @GetMapping(value = ["/services/ui/configuration"])
+    @GetMapping(value = ["/services/wizard/configuration"])
     fun uiConfigurations(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
     ): List<ServiceFrontendConfiguration> = serviceManagerRegistry.frontendConfigurations()

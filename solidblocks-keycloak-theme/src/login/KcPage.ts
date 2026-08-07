@@ -2,8 +2,12 @@ import { getDefaultPageComponent, type KcPage } from '@keycloakify/angular/login
 import { UserProfileFormFieldsComponent } from '@keycloakify/angular/login/components/user-profile-form-fields';
 import type { ClassKey } from 'keycloakify/login';
 import type { KcContext } from './KcContext';
+import { ErrorComponent } from './pages/error.component';
+import { InfoComponent } from './pages/info.component';
 import { LoginComponent } from './pages/login.component';
 import { LoginResetPasswordComponent } from './pages/login-reset-password.component';
+import { LoginUpdatePasswordComponent } from './pages/login-update-password.component';
+import { LoginVerifyEmailComponent } from './pages/login-verify-email.component';
 import { TemplateComponent } from './Template.component';
 
 export const classes = {} satisfies Partial<Record<ClassKey, string>>;
@@ -26,6 +30,42 @@ export async function getKcPage(pageId: KcContext['pageId']): Promise<KcPage> {
         case 'login-reset-password.ftl':
             return {
                 PageComponent: LoginResetPasswordComponent,
+                TemplateComponent,
+                UserProfileFormFieldsComponent,
+                doMakeUserConfirmPassword,
+                doUseDefaultCss,
+                classes
+            };
+        case 'login-update-password.ftl':
+            return {
+                PageComponent: LoginUpdatePasswordComponent,
+                TemplateComponent,
+                UserProfileFormFieldsComponent,
+                doMakeUserConfirmPassword,
+                doUseDefaultCss,
+                classes
+            };
+        case 'login-verify-email.ftl':
+            return {
+                PageComponent: LoginVerifyEmailComponent,
+                TemplateComponent,
+                UserProfileFormFieldsComponent,
+                doMakeUserConfirmPassword,
+                doUseDefaultCss,
+                classes
+            };
+        case 'info.ftl':
+            return {
+                PageComponent: InfoComponent,
+                TemplateComponent,
+                UserProfileFormFieldsComponent,
+                doMakeUserConfirmPassword,
+                doUseDefaultCss,
+                classes
+            };
+        case 'error.ftl':
+            return {
+                PageComponent: ErrorComponent,
                 TemplateComponent,
                 UserProfileFormFieldsComponent,
                 doMakeUserConfirmPassword,

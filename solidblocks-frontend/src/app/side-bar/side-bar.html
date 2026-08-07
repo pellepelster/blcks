@@ -16,13 +16,9 @@
         <span class="nav-square"></span>
         <span class="nav-text">Home</span>
       </a>
-      <a class="nav-item" routerLink="/services" routerLinkActive="active">
+      <a class="nav-item" routerLink="/pages" routerLinkActive="active">
         <span class="nav-square"></span>
-        <span class="nav-text">Services</span>
-      </a>
-      <a class="nav-item" routerLink="/servers" routerLinkActive="active">
-        <span class="nav-square"></span>
-        <span class="nav-text">Servers</span>
+        <span class="nav-text">Pages</span>
       </a>
       <a class="nav-item" routerLink="/deployments" routerLinkActive="active">
         <span class="nav-square"></span>
@@ -36,25 +32,6 @@
   </nav>
 
   <div class="sidebar-footer">
-    <div class="theme-toggle" role="group" aria-label="Color theme">
-      <button
-        type="button"
-        class="theme-segment"
-        [class.active]="theme.mode() === 'light'"
-        (click)="theme.set('light')"
-      >
-        Light
-      </button>
-      <button
-        type="button"
-        class="theme-segment"
-        [class.active]="theme.mode() === 'dark'"
-        (click)="theme.set('dark')"
-      >
-        Dark
-      </button>
-    </div>
-
     @if (signedIn()) {
       <div class="user-chip">
         <span class="avatar">{{ initials() }}</span>

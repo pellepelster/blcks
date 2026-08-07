@@ -44,7 +44,7 @@ class DeploymentServiceTest
                 servicesRepository.create(
                     fixture.resourceGroup.id,
                     randomName("service"),
-                    "docker",
+                    "pages",
                     adminPermissions(),
                     if (withServiceConfig) mapOf("image" to "nginx") else null,
                 )

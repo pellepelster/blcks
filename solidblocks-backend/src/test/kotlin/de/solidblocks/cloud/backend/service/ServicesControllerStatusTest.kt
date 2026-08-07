@@ -60,15 +60,15 @@ class ServicesControllerStatusTest
                 tenantName = tenant.name,
             )
 
-        private fun dockerService(
+        private fun pagesService(
             tenant: TenantEntity,
             name: String,
-        ) = servicesService.createFromWizard(tenant.id, "docker", name, emptyMap(), permissions(tenant))
+        ) = servicesService.createFromWizard(tenant.id, "pages", name, emptyMap(), permissions(tenant))
 
         @Test
         fun `getServiceStatus returns latest status and health for an owned service`() {
             val tenant = provisionTenant()
-            val service = dockerService(tenant, "my-service")
+            val service = pagesService(tenant, "my-service")
             entityStatusService.updateStatus(service.id, EntityStatus.ok)
             entityHealthService.updateStatus(service.id, HealthStatus.healthy)
 
@@ -82,7 +82,7 @@ class ServicesControllerStatusTest
         @Test
         fun `getServiceStatus defaults to unknown status and health for a fresh service`() {
             val tenant = provisionTenant()
-            val service = dockerService(tenant, "my-service")
+            val service = pagesService(tenant, "my-service")
 
             val response = controller.status(principal(tenant), service.id.uuid)
 
@@ -104,7 +104,7 @@ class ServicesControllerStatusTest
         fun `getServiceStatus returns 404 for another tenant's service`() {
             val tenantA = provisionTenant()
             val tenantB = provisionTenant()
-            val service = dockerService(tenantA, "service-a")
+            val service = pagesService(tenantA, "service-a")
 
             val exception =
                 shouldThrow<ResponseStatusException> { controller.status(principal(tenantB), service.id.uuid) }

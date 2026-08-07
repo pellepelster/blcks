@@ -2,11 +2,12 @@ import { Component, inject, signal } from '@angular/core';
 
 import { TenantsControllerService, TenantStatusResponse } from '../api';
 import { PageHeader } from '../page-header/page-header';
+import { ServiceListOverview } from '../services/service-list-overview/service-list-overview';
 import { EntityStatus, poll } from '../shared';
 
 @Component({
   selector: 'app-home',
-  imports: [PageHeader, EntityStatus],
+  imports: [PageHeader, EntityStatus, ServiceListOverview],
   templateUrl: './home.html',
   styleUrl: './home.css',
 })

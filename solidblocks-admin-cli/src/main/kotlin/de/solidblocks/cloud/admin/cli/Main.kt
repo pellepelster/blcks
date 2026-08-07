@@ -18,8 +18,9 @@ import kotlinx.coroutines.runBlocking
 import java.io.IOException
 
 /**
- * Root command. Resolves the API base URL and the admin token (from `BLCKS_TOKEN`)
- * and exposes a configured [BlcksApiClient] to subcommands via the Clikt context.
+ * Root command. Resolves the API base URL and the admin token (from `BLCKS_TOKEN`) and exposes a
+ * [CliContext] to subcommands. The token is resolved lazily so commands that don't call the admin
+ * API (e.g. `login`) work without one.
  */
 class Blcks : CliktCommand(name = "blcks") {
     private val apiUrl by option(
@@ -32,10 +33,22 @@ class Blcks : CliktCommand(name = "blcks") {
         "--token",
         envvar = "BLCKS_TOKEN",
         help = "Admin API token (defaults to the BLCKS_TOKEN environment variable)",
-    ).required()
+    )
 
     override fun run() {
-        currentContext.obj = BlcksApiClient(apiUrl, token)
+        currentContext.obj = CliContext(apiUrl, token)
+    }
+}
+
+class CliContext(
+    private val apiUrl: String,
+    private val token: String?,
+) {
+    val api: BlcksApiClient by lazy {
+        BlcksApiClient(
+            apiUrl,
+            token ?: throw CliktError("an admin token is required for this command: pass --token or set BLCKS_TOKEN"),
+        )
     }
 }
 
@@ -44,10 +57,10 @@ class AdminCommand : CliktCommand(name = "admin", help = "Admin API commands") {
 }
 
 class AdminWhoamiCommand : CliktCommand(name = "whoami", help = "Show the principal the admin token authenticates as") {
-    private val api by requireObject<BlcksApiClient>()
+    private val context by requireObject<CliContext>()
 
     override fun run() {
-        val response = callApi { api.admin.adminWhoami() }
+        val response = callApi { context.api.admin.adminWhoami() }
         echo(response.principal)
     }
 }
@@ -58,14 +71,14 @@ class TenantCommand : CliktCommand(name = "tenant", help = "Tenant administratio
 
 class TenantRegisterCommand :
     CliktCommand(name = "register", help = "Register a tenant and its initial user (skips the activation flow)") {
-    private val api by requireObject<BlcksApiClient>()
+    private val context by requireObject<CliContext>()
 
     private val name by option("--name", help = "Tenant / organization name").required()
     private val email by option("--email", help = "Login email of the initial user").required()
     private val password by option("--password", help = "Password of the initial user").required()
 
     override fun run() {
-        val response = callApi { api.admin.adminRegister(AdminRegisterRequest(name = name, email = email, password = password)) }
+        val response = callApi { context.api.admin.adminRegister(AdminRegisterRequest(name = name, email = email, password = password)) }
         echo("registered tenant '${response.name}' (${response.email})")
     }
 }
@@ -75,33 +88,33 @@ class ProviderCommand : CliktCommand(name = "provider", help = "Provider adminis
 }
 
 class ProviderCreateCommand : CliktCommand(name = "create", help = "Create a provider") {
-    private val api by requireObject<BlcksApiClient>()
+    private val context by requireObject<CliContext>()
 
     private val name by option("--name", help = "Provider name").required()
     private val type by option("--type", help = "Provider type").required()
 
     override fun run() {
-        val response = callApi { api.admin.adminCreateProvider(AdminCreateProviderRequest(name = name, type = type)) }
+        val response = callApi { context.api.admin.adminCreateProvider(AdminCreateProviderRequest(name = name, type = type)) }
         echo("created provider '${response.name}' (${response.type})")
     }
 }
 
 class ProviderListCommand : CliktCommand(name = "list", help = "List all providers") {
-    private val api by requireObject<BlcksApiClient>()
+    private val context by requireObject<CliContext>()
 
     override fun run() {
-        val response = callApi { api.admin.adminListProviders() }
+        val response = callApi { context.api.admin.adminListProviders() }
         response.forEach { echo("${it.name}  ${it.type}") }
     }
 }
 
 class ProviderGetCommand : CliktCommand(name = "get", help = "Show a provider by name") {
-    private val api by requireObject<BlcksApiClient>()
+    private val context by requireObject<CliContext>()
 
     private val name by option("--name", help = "Provider name").required()
 
     override fun run() {
-        val response = callApi { api.admin.adminGetProvider(name) }
+        val response = callApi { context.api.admin.adminGetProvider(name) }
         echo("${response.name}  ${response.type}")
     }
 }
@@ -111,7 +124,7 @@ class ServerTypeCommand : CliktCommand(name = "server-type", help = "Server type
 }
 
 class ServerTypeCreateCommand : CliktCommand(name = "create", help = "Create a server type") {
-    private val api by requireObject<BlcksApiClient>()
+    private val context by requireObject<CliContext>()
 
     private val name by option("--name", help = "Server type name").required()
     private val provider by option("--provider", help = "Name of the provider this server type belongs to").required()
@@ -123,7 +136,7 @@ class ServerTypeCreateCommand : CliktCommand(name = "create", help = "Create a s
     override fun run() {
         val response =
             callApi {
-                api.admin.adminCreateServerType(
+                context.api.admin.adminCreateServerType(
                     AdminCreateServerTypeRequest(
                         name = name,
                         provider = provider,
@@ -142,21 +155,21 @@ class ServerTypeCreateCommand : CliktCommand(name = "create", help = "Create a s
 }
 
 class ServerTypeListCommand : CliktCommand(name = "list", help = "List all server types") {
-    private val api by requireObject<BlcksApiClient>()
+    private val context by requireObject<CliContext>()
 
     override fun run() {
-        val response = callApi { api.admin.adminListServerTypes() }
+        val response = callApi { context.api.admin.adminListServerTypes() }
         response.forEach { echo("${it.name}  ${it.provider}  ${it.cpus}cpu  ${it.memory}MB  ${it.diskSize}GB ${it.diskType}") }
     }
 }
 
 class ServerTypeGetCommand : CliktCommand(name = "get", help = "Show a server type by name") {
-    private val api by requireObject<BlcksApiClient>()
+    private val context by requireObject<CliContext>()
 
     private val name by option("--name", help = "Server type name").required()
 
     override fun run() {
-        val response = callApi { api.admin.adminGetServerType(name) }
+        val response = callApi { context.api.admin.adminGetServerType(name) }
         echo(
             "${response.name}  ${response.provider}  ${response.cpus}cpu  ${response.memory}MB  ${response.diskSize}GB ${response.diskType}",
         )
@@ -181,6 +194,8 @@ fun <T> callApi(block: suspend () -> T): T =
 fun main(args: Array<String>) =
     Blcks()
         .subcommands(
+            LoginCommand(),
+            LogoutCommand(),
             AdminCommand().subcommands(AdminWhoamiCommand()),
             TenantCommand().subcommands(TenantRegisterCommand()),
             ProviderCommand().subcommands(ProviderCreateCommand(), ProviderListCommand(), ProviderGetCommand()),

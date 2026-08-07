@@ -1,0 +1,20 @@
+@let message = kcContext.message;
+@let skipLink = kcContext.skipLink;
+@let client = kcContext.client;
+
+<ng-template #headerNode>
+    {{ i18n.msgStr('errorTitle') }}
+</ng-template>
+
+<div id="kc-error-message" class="text-center mt-3">
+    <p class="text-muted" [innerHTML]="message.summary | kcSanitize: 'html'"></p>
+
+    @if (!skipLink && !!client?.baseUrl) {
+        <a
+            id="backToApplication"
+            class="btn btn-primary"
+            [href]="client.baseUrl"
+            [innerHTML]="i18n.msgStr('backToApplication') | kcSanitize: 'html'"
+        ></a>
+    }
+</div>

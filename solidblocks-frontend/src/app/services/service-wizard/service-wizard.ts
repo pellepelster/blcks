@@ -187,7 +187,7 @@ export class ServiceWizard implements DynamicFormModel {
     const name = takeServiceName(configuration);
 
     this.serviceService.createFromWizard({ type: config.type, name, ...configuration }).subscribe({
-      next: () => this.router.navigate(['/services']),
+      next: () => this.router.navigate(['/home']),
       error: (error: HttpErrorResponse) => {
         this.errors.set(toErrorMessages(error, 'Could not create service.'));
         this.submitting.set(false);

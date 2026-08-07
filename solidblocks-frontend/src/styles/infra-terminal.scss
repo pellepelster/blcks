@@ -128,44 +128,7 @@ $badge-border-radius: 0.25rem;
   --app-sidebar-bg: #{$paper-sidebar};
 }
 
-// ─── 7. Dark "terminal" mode (Bootstrap 5.3 color modes) ────────────────────
-// Activate with <html data-bs-theme="dark">
-@include color-mode(dark) {
-  --bs-body-bg: #{$term-bg};
-  --bs-body-bg-rgb: 11, 13, 12;
-  --app-sidebar-bg: #{$term-raised};
-  --bs-body-color: #{$term-ink};
-  --bs-body-color-rgb: 227, 232, 228;
-  --bs-emphasis-color: #{$term-ink};
-  --bs-secondary-color: #{$term-muted};
-  --bs-secondary-bg: #{$term-raised};
-  --bs-tertiary-bg: #{$term-raised};
-  --bs-border-color: #{$term-line};
-  --bs-heading-color: #{$term-ink};
-
-  .card {
-    --bs-card-bg: #{$term-surface};
-    --bs-card-border-color: #{$term-line};
-    --bs-card-cap-bg: #{$term-raised};
-  }
-  .form-control,
-  .form-select {
-    background-color: #{$term-raised};
-    border-color: #{$term-line};
-    color: #{$term-ink};
-  }
-  .table {
-    --bs-table-color: #{$term-ink};
-    --bs-table-bg: transparent;
-    --bs-table-border-color: #{$term-line};
-    --bs-table-hover-bg: rgba($term-green, 0.07);
-  }
-  .border {
-    border-color: #{$term-line} !important;
-  }
-}
-
-// ─── 8. Custom components — the terminal character ──────────────────────────
+// ─── 7. Custom components — the terminal character ──────────────────────────
 // Mono everywhere data lives: identifiers, metrics, regions, endpoints.
 .font-mono {
   font-family: $font-family-monospace !important;

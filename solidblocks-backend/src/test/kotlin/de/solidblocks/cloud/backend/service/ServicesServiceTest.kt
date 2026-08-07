@@ -6,7 +6,6 @@ import de.solidblocks.cloud.backend.error.ValidationErrorsException
 import de.solidblocks.cloud.backend.register.TenantProvisioner
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainer
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainerType
-import de.solidblocks.cloud.backend.service.model.ConfigurationOptionTabContainer
 import de.solidblocks.cloud.backend.service.model.ConfigurationWizardStep
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfiguration
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationCreateWizard
@@ -58,32 +57,32 @@ class ServicesServiceTest
 
         private fun permissions(tenant: TenantEntity) = ResourcePermissions.tenantPermissions(tenant.name)
 
-        private fun dockerService(
+        private fun pagesService(
             tenant: TenantEntity,
             name: String,
-        ) = servicesService.createFromWizard(tenant.id, "docker", name, emptyMap(), permissions(tenant))
+        ) = servicesService.createFromWizard(tenant.id, "pages", name, emptyMap(), permissions(tenant))
 
         @Test
         fun `create attaches the service to the tenant's default resource group`() {
             val tenant = provisionTenant()
 
-            val service = dockerService(tenant, "my-service")
+            val service = pagesService(tenant, "my-service")
 
             service.name shouldBe ServiceName("my-service")
-            service.type shouldBe "docker"
+            service.type shouldBe "pages"
             service.resourceGroup.name shouldBe ResourceGroupName(DEFAULT_RESOURCE_GROUP_NAME)
         }
 
         @Test
         fun `createFromWizard creates a service of the given type in the default resource group`() {
             val tenant = provisionTenant()
-            val configuration = mapOf<String, Any>("version" to "16", "networkAccess" to "mtls")
+            val configuration = mapOf<String, Any>("image" to "nginx")
 
             val service =
-                servicesService.createFromWizard(tenant.id, "postgresql", "pg", configuration, permissions(tenant))
+                servicesService.createFromWizard(tenant.id, "validating", "svc", configuration, permissions(tenant))
 
-            service.name shouldBe ServiceName("pg")
-            service.type shouldBe "postgresql"
+            service.name shouldBe ServiceName("svc")
+            service.type shouldBe "validating"
             service.resourceGroup.name shouldBe ResourceGroupName(DEFAULT_RESOURCE_GROUP_NAME)
         }
 
@@ -127,7 +126,7 @@ class ServicesServiceTest
         @Test
         fun `delete soft-deletes a service and removes it from the list`() {
             val tenant = provisionTenant()
-            val a = dockerService(tenant, "svc-a")
+            val a = pagesService(tenant, "svc-a")
 
             servicesService.delete(a.id, permissions(tenant)) shouldBe true
 
@@ -138,7 +137,7 @@ class ServicesServiceTest
         @Test
         fun `delete throws an unbound error when the service still has an active deployment`(modelTestbed: ModelTestbed) {
             val tenant = provisionTenant()
-            val service = dockerService(tenant, "svc-a")
+            val service = pagesService(tenant, "svc-a")
             val environment =
                 modelTestbed.environmentsRepository.create(
                     tenant = tenant.id,
@@ -185,8 +184,8 @@ class ServicesServiceTest
         @Test
         fun `list returns the tenant's services`() {
             val tenant = provisionTenant()
-            dockerService(tenant, "service-a")
-            dockerService(tenant, "service-b")
+            pagesService(tenant, "service-a")
+            pagesService(tenant, "service-b")
 
             servicesService.list(tenant.id, permissions(tenant)) shouldHaveSize 2
         }
@@ -194,7 +193,7 @@ class ServicesServiceTest
         @Test
         fun `get returns the service by id`() {
             val tenant = provisionTenant()
-            val created = dockerService(tenant, "my-service")
+            val created = pagesService(tenant, "my-service")
 
             servicesService.get(created.id, permissions(tenant))?.id shouldBe created.id
             servicesService.get(ServiceId(UUID.randomUUID()), permissions(tenant)).shouldBeNull()
@@ -203,9 +202,9 @@ class ServicesServiceTest
         @Test
         fun `getConfiguration returns the configuration stored by the wizard`() {
             val tenant = provisionTenant()
-            val configuration = mapOf<String, Any>("version" to "16", "networkAccess" to "mtls")
+            val configuration = mapOf<String, Any>("image" to "nginx", "port" to "8080")
             val service =
-                servicesService.createFromWizard(tenant.id, "postgresql", "pg", configuration, permissions(tenant))
+                servicesService.createFromWizard(tenant.id, "validating", "svc", configuration, permissions(tenant))
 
             servicesService.getConfiguration(service.id, permissions(tenant)) shouldBe configuration
             servicesService.getConfiguration(ServiceId(UUID.randomUUID()), permissions(tenant)).shouldBeNull()
@@ -214,7 +213,7 @@ class ServicesServiceTest
         @Test
         fun `update persists the given configuration`() {
             val tenant = provisionTenant()
-            val service = dockerService(tenant, "my-service")
+            val service = pagesService(tenant, "my-service")
             val configuration = mapOf<String, Any>("port" to "5432")
 
             val updated = servicesService.update(service.id, configuration, permissions(tenant))!!
@@ -225,7 +224,7 @@ class ServicesServiceTest
         @Test
         fun `update keeps the service name`() {
             val tenant = provisionTenant()
-            val created = dockerService(tenant, "my-service")
+            val created = pagesService(tenant, "my-service")
 
             val updated = servicesService.update(created.id, emptyMap(), permissions(tenant))
 
@@ -245,18 +244,29 @@ class ServicesServiceTest
         fun `update does not affect another tenant's service`() {
             val tenantA = provisionTenant()
             val tenantB = provisionTenant()
-            val service = dockerService(tenantA, "service-a")
+            val service = pagesService(tenantA, "service-a")
 
             servicesService.update(service.id, mapOf("image" to "hijacked"), permissions(tenantB)).shouldBeNull()
             servicesService.get(service.id, permissions(tenantA))?.name shouldBe ServiceName("service-a")
         }
 
         @Test
+        fun `listByType returns only services of the given type`() {
+            val tenant = provisionTenant()
+            pagesService(tenant, "site-a")
+            servicesService.createFromWizard(tenant.id, "validating", "other", emptyMap(), permissions(tenant))
+
+            val pages = servicesService.listByType(tenant.id, "pages", permissions(tenant))
+
+            pages.map { it.name } shouldBe listOf(ServiceName("site-a"))
+        }
+
+        @Test
         fun `list is scoped to the caller's tenant`() {
             val tenantA = provisionTenant()
             val tenantB = provisionTenant()
-            dockerService(tenantA, "service-a")
-            dockerService(tenantB, "service-b")
+            pagesService(tenantA, "service-a")
+            pagesService(tenantB, "service-b")
 
             servicesService.list(tenantA.id, permissions(tenantA)) shouldHaveSize 1
         }
@@ -288,16 +298,10 @@ class ValidatingServiceManager : ServiceManager {
             ServiceFrontendConfigurationEditor(
                 "Validating",
                 listOf(
-                    ConfigurationOptionTabContainer(
-                        id = "tab",
-                        children =
-                            listOf(
-                                ConfigurationOptionContainer(
-                                    id = "basic",
-                                    type = ConfigurationOptionContainerType.vertical,
-                                    options = listOf(TextConfigurationOption("name")),
-                                ),
-                            ),
+                    ConfigurationOptionContainer(
+                        id = "basic",
+                        type = ConfigurationOptionContainerType.vertical,
+                        options = listOf(TextConfigurationOption("name")),
                     ),
                 ),
             ),

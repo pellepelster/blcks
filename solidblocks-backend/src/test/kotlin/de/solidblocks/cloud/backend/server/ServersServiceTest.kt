@@ -75,7 +75,7 @@ class ServersServiceTest
             val resourceGroup =
                 modelTestbed.resourceGroupsRepository.create(fixture.tenant.id, randomName("resource-group"), adminPermissions())
             val service =
-                modelTestbed.servicesRepository.create(resourceGroup.id, randomName("service"), "docker", adminPermissions())
+                modelTestbed.servicesRepository.create(resourceGroup.id, randomName("service"), "pages", adminPermissions())
             return modelTestbed.deploymentsRepository.create(service.id, environment, adminPermissions())
         }
 
@@ -240,7 +240,7 @@ class ServersServiceTest
             val resourceGroup =
                 modelTestbed.resourceGroupsRepository.create(fixture.tenant.id, randomName("resource-group"), adminPermissions())
             val service =
-                modelTestbed.servicesRepository.create(resourceGroup.id, randomName("service"), "docker", adminPermissions())
+                modelTestbed.servicesRepository.create(resourceGroup.id, randomName("service"), "pages", adminPermissions())
             val superseded = modelTestbed.deploymentsRepository.create(service.id, fixture.environment.id, adminPermissions())
             modelTestbed.deploymentsRepository.create(service.id, fixture.environment.id, adminPermissions())
 

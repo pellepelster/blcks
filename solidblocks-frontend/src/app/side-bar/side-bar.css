@@ -79,28 +79,6 @@
   padding-top: 0.75rem;
 }
 
-.theme-toggle {
-  display: flex;
-  border: 1px solid var(--bs-border-color);
-  border-radius: 6px;
-  overflow: hidden;
-}
-
-.theme-segment {
-  flex: 1;
-  padding: 0.3rem 0;
-  border: 0;
-  background: transparent;
-  color: var(--bs-secondary-color);
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-.theme-segment.active {
-  background: var(--bs-emphasis-color);
-  color: var(--bs-body-bg);
-}
-
 .user-chip {
   display: flex;
   align-items: center;

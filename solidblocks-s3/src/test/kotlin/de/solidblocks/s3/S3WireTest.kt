@@ -1,0 +1,333 @@
+package de.solidblocks.s3
+
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.booleans.shouldBeFalse
+import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.AfterAll
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.springframework.boot.autoconfigure.SpringBootApplication
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.web.server.LocalServerPort
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Import
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider
+import software.amazon.awssdk.core.sync.RequestBody
+import software.amazon.awssdk.regions.Region
+import software.amazon.awssdk.services.s3.S3Client
+import software.amazon.awssdk.services.s3.model.CompletedMultipartUpload
+import software.amazon.awssdk.services.s3.model.CompletedPart
+import software.amazon.awssdk.services.s3.model.S3Exception
+import java.io.File
+import java.net.URI
+import java.nio.file.Files
+
+/**
+ * End to end proof over the real wire format: a booted application serving the S3 API,
+ * exercised with the genuine AWS SDK v2 client (the same client family hugo deploy /
+ * gocloud.dev build on). The SDK's default checksum behavior drives the `aws-chunked`
+ * decoding path on puts.
+ */
+@SpringBootTest(classes = [S3WireTest.TestApplication::class], webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class S3WireTest {
+    @SpringBootApplication
+    @Import(S3Configuration::class)
+    class TestApplication {
+        @Bean
+        fun s3AccessCallback(): S3AccessCallback =
+            object : S3AccessCallback {
+                override fun resolveSecretKey(accessKeyId: String) = if (accessKeyId == ACCESS_KEY_ID) SECRET_KEY else null
+
+                override fun checkAccess(
+                    accessKeyId: String,
+                    bucket: String,
+                    operation: S3Operation,
+                    key: String?,
+                ): S3AccessResult =
+                    when {
+                        bucket == MISSING_BUCKET -> S3AccessResult.NO_SUCH_BUCKET
+                        bucket == FORBIDDEN_BUCKET -> S3AccessResult.DENIED
+                        else -> S3AccessResult.GRANTED
+                    }
+            }
+    }
+
+    @LocalServerPort
+    var port: Int = 0
+
+    // explicit static credentials so the AWS_* env vars injected by the build conventions are never picked up
+    private fun client(
+        accessKeyId: String = ACCESS_KEY_ID,
+        secretKey: String = SECRET_KEY,
+    ): S3Client =
+        S3Client
+            .builder()
+            .endpointOverride(URI.create("http://localhost:$port/s3"))
+            .region(Region.US_EAST_1)
+            .forcePathStyle(true)
+            .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create(accessKeyId, secretKey)))
+            .build()
+
+    @Test
+    fun `putObject stores an object and returns its md5 etag`() {
+        val response =
+            client().putObject(
+                {
+                    it
+                        .bucket("bucket1")
+                        .key("hello.txt")
+                        .contentType("text/plain")
+                        .cacheControl("max-age=60")
+                },
+                RequestBody.fromString("hello wire"),
+            )
+
+        // md5("hello wire")
+        response.eTag() shouldBe "\"3eeebf6b04a9821afe3b68830b7038f9\""
+    }
+
+    @Test
+    fun `getObject roundtrips content and metadata`() {
+        client().putObject(
+            {
+                it
+                    .bucket("bucket1")
+                    .key("roundtrip.css")
+                    .contentType("text/css")
+                    .cacheControl("max-age=630720000")
+            },
+            RequestBody.fromString("body { color: red }"),
+        )
+
+        val response = client().getObject { it.bucket("bucket1").key("roundtrip.css") }
+
+        String(response.readAllBytes()) shouldBe "body { color: red }"
+        response.response().contentType() shouldBe "text/css"
+        response.response().cacheControl() shouldBe "max-age=630720000"
+        response.response().contentLength() shouldBe 19L
+    }
+
+    @Test
+    fun `headObject returns metadata without body`() {
+        client().putObject(
+            { it.bucket("bucket1").key("stat/me.txt").contentType("text/plain") },
+            RequestBody.fromString("stat me"),
+        )
+
+        val response = client().headObject { it.bucket("bucket1").key("stat/me.txt") }
+
+        response.contentLength() shouldBe 7L
+        response.contentType() shouldBe "text/plain"
+        response.eTag().isNotBlank().shouldBeTrue()
+    }
+
+    @Test
+    fun `getObject on a missing key fails with NoSuchKey`() {
+        val exception =
+            shouldThrow<S3Exception> {
+                client().getObject { it.bucket("bucket1").key("does/not/exist.txt") }
+            }
+
+        exception.statusCode() shouldBe 404
+        exception.awsErrorDetails().errorCode() shouldBe "NoSuchKey"
+    }
+
+    @Test
+    fun `listObjectsV2 lists keys with prefixes and paginates`() {
+        val bucket = "listbucket"
+        listOf("index.html", "css/a.css", "css/b.css", "js/app.js", "posts/one/index.html").forEach { key ->
+            client().putObject({ it.bucket(bucket).key(key) }, RequestBody.fromString("content of $key"))
+        }
+
+        val all = client().listObjectsV2 { it.bucket(bucket) }
+        all.contents().map { it.key() } shouldContainExactly
+            listOf("css/a.css", "css/b.css", "index.html", "js/app.js", "posts/one/index.html")
+        all.isTruncated.shouldBeFalse()
+
+        val prefixed = client().listObjectsV2 { it.bucket(bucket).prefix("css/") }
+        prefixed.contents().map { it.key() } shouldContainExactly listOf("css/a.css", "css/b.css")
+
+        val delimited = client().listObjectsV2 { it.bucket(bucket).delimiter("/") }
+        delimited.contents().map { it.key() } shouldContainExactly listOf("index.html")
+        delimited.commonPrefixes().map { it.prefix() } shouldContainExactly listOf("css/", "js/", "posts/")
+
+        val page1 = client().listObjectsV2 { it.bucket(bucket).maxKeys(2) }
+        page1.contents().map { it.key() } shouldContainExactly listOf("css/a.css", "css/b.css")
+        page1.isTruncated.shouldBeTrue()
+
+        val page2 = client().listObjectsV2 { it.bucket(bucket).maxKeys(2).continuationToken(page1.nextContinuationToken()) }
+        page2.contents().map { it.key() } shouldContainExactly listOf("index.html", "js/app.js")
+
+        val page3 = client().listObjectsV2 { it.bucket(bucket).maxKeys(2).continuationToken(page2.nextContinuationToken()) }
+        page3.contents().map { it.key() } shouldContainExactly listOf("posts/one/index.html")
+        page3.isTruncated.shouldBeFalse()
+    }
+
+    @Test
+    fun `listObjects etags match the objects md5`() {
+        client().putObject({ it.bucket("etagbucket").key("data.bin") }, RequestBody.fromString("etag content"))
+
+        val listed = client().listObjectsV2 { it.bucket("etagbucket") }.contents().single()
+        val head = client().headObject { it.bucket("etagbucket").key("data.bin") }
+
+        listed.eTag() shouldBe head.eTag()
+        listed.size() shouldBe 12L
+    }
+
+    @Test
+    fun `deleteObject removes the object and is idempotent`() {
+        client().putObject({ it.bucket("bucket1").key("victim.txt") }, RequestBody.fromString("delete me"))
+
+        client().deleteObject { it.bucket("bucket1").key("victim.txt") }
+        client().deleteObject { it.bucket("bucket1").key("victim.txt") }
+
+        shouldThrow<S3Exception> { client().headObject { it.bucket("bucket1").key("victim.txt") } }
+            .statusCode() shouldBe 404
+    }
+
+    @Test
+    fun `multipart upload assembles parts into the final object`() {
+        val bucket = "multipartbucket"
+        val key = "big/asset.bin"
+        // parts must be at least 5 MiB except the last
+        val part1 = ByteArray(5 * 1024 * 1024) { (it % 251).toByte() }
+        val part2 = "final short part".toByteArray()
+
+        val s3 = client()
+        val uploadId = s3.createMultipartUpload { it.bucket(bucket).key(key).contentType("application/octet-stream") }.uploadId()
+
+        val etag1 =
+            s3
+                .uploadPart({
+                    it
+                        .bucket(bucket)
+                        .key(key)
+                        .uploadId(uploadId)
+                        .partNumber(1)
+                }, RequestBody.fromBytes(part1))
+                .eTag()
+        val etag2 =
+            s3
+                .uploadPart({
+                    it
+                        .bucket(bucket)
+                        .key(key)
+                        .uploadId(uploadId)
+                        .partNumber(2)
+                }, RequestBody.fromBytes(part2))
+                .eTag()
+
+        val completed =
+            s3.completeMultipartUpload {
+                it.bucket(bucket).key(key).uploadId(uploadId).multipartUpload(
+                    CompletedMultipartUpload
+                        .builder()
+                        .parts(
+                            CompletedPart
+                                .builder()
+                                .partNumber(1)
+                                .eTag(etag1)
+                                .build(),
+                            CompletedPart
+                                .builder()
+                                .partNumber(2)
+                                .eTag(etag2)
+                                .build(),
+                        ).build(),
+                )
+            }
+
+        completed.eTag().endsWith("-2\"").shouldBeTrue()
+
+        val stored = client().getObject { it.bucket(bucket).key(key) }.readAllBytes()
+        stored shouldBe part1 + part2
+    }
+
+    @Test
+    fun `aborted multipart upload leaves no object behind`() {
+        val s3 = client()
+        val uploadId = s3.createMultipartUpload { it.bucket("bucket1").key("aborted.bin") }.uploadId()
+        s3.uploadPart({
+            it
+                .bucket("bucket1")
+                .key("aborted.bin")
+                .uploadId(uploadId)
+                .partNumber(1)
+        }, RequestBody.fromString("part"))
+
+        s3.abortMultipartUpload { it.bucket("bucket1").key("aborted.bin").uploadId(uploadId) }
+
+        shouldThrow<S3Exception> { client().headObject { it.bucket("bucket1").key("aborted.bin") } }
+            .statusCode() shouldBe 404
+    }
+
+    @Test
+    fun `wrong credentials are rejected with SignatureDoesNotMatch`() {
+        val exception =
+            shouldThrow<S3Exception> {
+                client(secretKey = "wrong-secret").listObjectsV2 { it.bucket("bucket1") }
+            }
+
+        exception.statusCode() shouldBe 403
+        exception.awsErrorDetails().errorCode() shouldBe "SignatureDoesNotMatch"
+    }
+
+    @Test
+    fun `unknown access keys are rejected with InvalidAccessKeyId`() {
+        val exception =
+            shouldThrow<S3Exception> {
+                client(accessKeyId = "unknown-key").listObjectsV2 { it.bucket("bucket1") }
+            }
+
+        exception.statusCode() shouldBe 403
+        exception.awsErrorDetails().errorCode() shouldBe "InvalidAccessKeyId"
+    }
+
+    @Test
+    fun `callback DENIED is signaled as AccessDenied`() {
+        val exception =
+            shouldThrow<S3Exception> {
+                client().putObject({ it.bucket(FORBIDDEN_BUCKET).key("nope.txt") }, RequestBody.fromString("nope"))
+            }
+
+        exception.statusCode() shouldBe 403
+        exception.awsErrorDetails().errorCode() shouldBe "AccessDenied"
+    }
+
+    @Test
+    fun `callback NO_SUCH_BUCKET is signaled as NoSuchBucket`() {
+        val exception =
+            shouldThrow<S3Exception> {
+                client().listObjectsV2 { it.bucket(MISSING_BUCKET) }
+            }
+
+        exception.statusCode() shouldBe 404
+        exception.awsErrorDetails().errorCode() shouldBe "NoSuchBucket"
+    }
+
+    companion object {
+        private const val ACCESS_KEY_ID = "wire-test-key"
+        private const val SECRET_KEY = "wire-test-secret"
+        private const val FORBIDDEN_BUCKET = "forbiddenbucket"
+        private const val MISSING_BUCKET = "missingbucket"
+
+        private val rootDir: File = Files.createTempDirectory("s3-wire-test").toFile()
+
+        @JvmStatic
+        @DynamicPropertySource
+        fun s3Properties(registry: DynamicPropertyRegistry) {
+            registry.add("s3.root-dir") { rootDir.absolutePath }
+        }
+    }
+
+    @AfterAll
+    fun cleanup() {
+        rootDir.deleteRecursively()
+    }
+}

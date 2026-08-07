@@ -1,0 +1,26 @@
+<app-resource-list-page
+  title="Pages"
+  [subtitle]="subtitle()"
+  [loading]="loading()"
+  [error]="loadError()"
+  [empty]="pages().length === 0"
+  errorText="Could not load pages."
+  emptyText="No pages yet."
+>
+  <thead>
+    <tr>
+      <th scope="col" class="label-mono">Name</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (page of pages(); track page.id) {
+      <tr>
+        <td>
+          <a class="font-mono fw-semibold text-decoration-none" [routerLink]="['/pages', page.id]">
+            {{ page.name }}
+          </a>
+        </td>
+      </tr>
+    }
+  </tbody>
+</app-resource-list-page>

@@ -2,7 +2,6 @@ package de.solidblocks.cloud.backend.service
 
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainer
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainerType
-import de.solidblocks.cloud.backend.service.model.ConfigurationOptionTabContainer
 import de.solidblocks.cloud.backend.service.model.ConfigurationWizardStep
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfiguration
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationCreateWizard
@@ -28,7 +27,7 @@ class ServiceManagerRegistryTest {
         ServiceFrontendConfiguration(
             type,
             ServiceFrontendConfigurationCreateWizard("Example", listOf(serviceStep())),
-            ServiceFrontendConfigurationEditor("Example", listOf(serviceTab())),
+            ServiceFrontendConfigurationEditor("Example", listOf(serviceSection())),
         )
 
     private fun serviceStep() =
@@ -44,17 +43,11 @@ class ServiceManagerRegistryTest {
                 ),
         )
 
-    private fun serviceTab() =
-        ConfigurationOptionTabContainer(
-            id = "tab",
-            children =
-                listOf(
-                    ConfigurationOptionContainer(
-                        id = "basic",
-                        type = ConfigurationOptionContainerType.vertical,
-                        options = listOf(TextConfigurationOption("image")),
-                    ),
-                ),
+    private fun serviceSection() =
+        ConfigurationOptionContainer(
+            id = "basic",
+            type = ConfigurationOptionContainerType.vertical,
+            options = listOf(TextConfigurationOption("image")),
         )
 
     @Test
@@ -75,10 +68,10 @@ class ServiceManagerRegistryTest {
             .single()
             .id shouldBe "step"
 
-        // editor tabs are fully manager-defined; no standard tab is injected
-        configuration.editor.tabs
+        // editor sections are fully manager-defined; no standard section is injected
+        configuration.editor.sections
             .single()
-            .id shouldBe "tab"
+            .id shouldBe "basic"
     }
 
     @Test

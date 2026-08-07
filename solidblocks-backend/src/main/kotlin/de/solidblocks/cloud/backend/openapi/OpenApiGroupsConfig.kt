@@ -27,6 +27,8 @@ class OpenApiGroupsConfig {
             .builder()
             .group("frontend")
             .pathsToMatch("/**")
+            // the S3 wire format is XML and not consumed by generated clients
+            .pathsToExclude("/s3/**")
             .build()
 
     @Bean
@@ -34,6 +36,6 @@ class OpenApiGroupsConfig {
         GroupedOpenApi
             .builder()
             .group("core")
-            .pathsToExclude("/api/v1/services/ui/configuration")
+            .pathsToExclude("/api/v1/services/wizard/configuration", "/s3/**")
             .build()
 }
