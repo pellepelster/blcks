@@ -46,6 +46,10 @@ services:
     # under this name (see CaddyProxyManager)
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    volumes:
+      # the S3 storage root of the backend running on the host; page services are
+      # served from <bucket>/data below it (see CaddyProxyManager.pageRoot)
+      - ../../solidblocks-backend/build/s3-data:/srv/pages:ro
     networks:
       - blcks-local
     healthcheck:

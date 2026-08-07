@@ -1,6 +1,8 @@
 package de.solidblocks.cloud.backend.pages
 
+import de.solidblocks.caddy.CaddyManager
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
+import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.register.TenantProvisioner
 import de.solidblocks.cloud.backend.service.ServicesService
 import de.solidblocks.cloud.backend.tenant.TenantsService
@@ -14,22 +16,35 @@ import io.kotest.assertions.withClue
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.test.web.server.LocalServerPort
+import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
+import org.testcontainers.containers.BindMode
+import org.testcontainers.containers.GenericContainer
+import org.testcontainers.containers.wait.strategy.Wait
+import org.testcontainers.junit.jupiter.Container
+import org.testcontainers.junit.jupiter.Testcontainers
+import java.io.BufferedReader
 import java.net.HttpURLConnection
+import java.net.Socket
 import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+
+/** Where the S3 storage root is mounted inside the caddy container. */
+private const val CONTAINER_PAGES_ROOT = "/srv/pages"
 
 /**
  * End to end: a created page service is published with `hugo deploy` (installed via
@@ -38,6 +53,8 @@ import java.util.concurrent.TimeUnit
  * security chain for the `/s3` path tree) and the application's `S3AccessConfig` callback, so the
  * `<tenant name>-<page service name>` bucket convention is exercised for real.
  */
+@Tag("integration")
+@Testcontainers
 @SpringBootTest(
     classes = [
         BackendServiceTestConfiguration::class,
@@ -45,8 +62,11 @@ import java.util.concurrent.TimeUnit
     ],
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = [
+        "spring.main.allow-bean-definition-overriding=true",
         "solidblocks.s3.access-key=hugo-deploy-key",
         "solidblocks.s3.secret-key=hugo-deploy-secret",
+        "solidblocks.root-domain=pages-test.local",
+        "caddy.pages-root=$CONTAINER_PAGES_ROOT",
     ],
 )
 @ExtendWith(ModelTestbedExtension::class)
@@ -56,13 +76,18 @@ class PagesControllerIntegrationTest
         private val servicesService: ServicesService,
         private val tenantProvisioner: TenantProvisioner,
         private val tenantsService: TenantsService,
+        private val caddyProxyManager: CaddyProxyManager,
     ) {
         // the shared test configuration excludes the security auto configuration, so the
         // S3 security chain needs the web security infrastructure enabled explicitly
         @TestConfiguration
         @EnableWebSecurity
         @Import(S3Configuration::class)
-        class S3TestConfiguration
+        class S3TestConfiguration {
+            // replaces the mocked CaddyManager of the shared test configuration
+            @Bean
+            fun caddyManager(): CaddyManager = CaddyManager("http://${caddy.host}:${caddy.getMappedPort(2019)}")
+        }
 
         @LocalServerPort
         var port: Int = 0
@@ -153,7 +178,25 @@ class PagesControllerIntegrationTest
             // the deployed files were written to disk by the filesystem storage backend
             Files.readString(s3Root.resolve("$bucket/data/index.html")) shouldBe "<h1>hello hugo</h1>"
             Files.readString(s3Root.resolve("$bucket/data/css/main.css")) shouldBe "body { color: green }"
+
+            // and they are served by caddy under <page>.<tenant>.<root-domain>, configured
+            // by the caddy reconciliation the page service create triggered
+            val pageHost = caddyProxyManager.pageHost(tenantName, page.name.name)
+            httpGet(pageHost, "/") shouldContain "<h1>hello hugo</h1>"
+            httpGet(pageHost, "/css/main.css") shouldContain "body { color: green }"
         }
+
+        /** Minimal HTTP/1.1 GET against caddy, so the `Host` header can be set freely. */
+        private fun httpGet(
+            host: String,
+            path: String,
+        ): String =
+            Socket(caddy.host, caddy.getMappedPort(80)).use { socket ->
+                socket.getOutputStream().write(
+                    "GET $path HTTP/1.1\r\nHost: $host\r\nConnection: close\r\n\r\n".toByteArray(),
+                )
+                socket.getInputStream().bufferedReader().use(BufferedReader::readText)
+            }
 
         @Test
         fun `deploying to a bucket without a matching page service is rejected`() {
@@ -169,6 +212,19 @@ class PagesControllerIntegrationTest
             private const val ACCESS_KEY = "hugo-deploy-key"
             private const val SECRET_KEY = "hugo-deploy-secret"
             private val s3Root: Path = Files.createTempDirectory("pages-s3")
+
+            // caddy serves the pages from the very directory the S3 backend writes to
+            @Container
+            @JvmStatic
+            val caddy: GenericContainer<*> =
+                GenericContainer("caddy:latest")
+                    .withCommand(
+                        "sh",
+                        "-c",
+                        """printf "{\n\tadmin 0.0.0.0:2019 {\n\t\torigins localhost 127.0.0.1\n\t}\n}\n" > /etc/caddy/Caddyfile && caddy run --config /etc/caddy/Caddyfile""",
+                    ).withExposedPorts(2019, 80)
+                    .withFileSystemBind(s3Root.toString(), CONTAINER_PAGES_ROOT, BindMode.READ_ONLY)
+                    .waitingFor(Wait.forHttp("/config/").forPort(2019))
 
             @JvmStatic
             @DynamicPropertySource

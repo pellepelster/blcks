@@ -95,6 +95,9 @@ docker compose -f environments/local/docker-compose.base.yml down --volumes --re
 [tasks."env:local:core:start"]
 dir = "{{config_root}}"
 run = """
+# caddy bind-mounts the backend's S3 storage root; create it up front so docker does
+# not create it as root and lock the backend out
+mkdir -p solidblocks-backend/build/s3-data
 docker compose -f environments/local/docker-compose.core.yml up -d --wait
 """
 

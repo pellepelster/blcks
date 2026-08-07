@@ -5,64 +5,125 @@ import de.solidblocks.caddy.CaddyException
 import de.solidblocks.caddy.CaddyManager
 import de.solidblocks.caddy.caddyConfig
 import de.solidblocks.caddy.model.CaddyConfig
+import de.solidblocks.cloud.backend.service.PagesService
+import de.solidblocks.cloud.backend.service.ServicesService
+import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.cloud.model.resources.ResourcePermissions
+import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.core.utils.isOpenApiProfile
 import io.github.oshai.kotlinlogging.KotlinLogging
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.context.event.ApplicationReadyEvent
 import org.springframework.boot.web.context.WebServerApplicationContext
+import org.springframework.context.annotation.Lazy
 import org.springframework.context.event.EventListener
 import org.springframework.core.env.Environment
 import org.springframework.stereotype.Component
 import java.net.URI
 
 /**
- * Keeps the Caddy configuration for the blcks hosts in sync. On startup the API host
- * `api.<root-domain>` is configured to reverse proxy to this application, so the
- * console and the CLI reach the backend through Caddy instead of its port.
+ * Owns the Caddy configuration for the blcks hosts. Caddy serves one config document,
+ * so it is always rebuilt as a whole and pushed with `updateApps`:
  *
- * Caddy being unavailable is logged, not fatal: the backend stays usable on its own
- * port (and local development may run without the Caddy container).
+ * - `api.<root-domain>` reverse proxies to this application, so the console and the
+ *   CLI reach the backend through Caddy instead of its port
+ * - `<page service name>.<tenant name>.<root-domain>` serves each page service from
+ *   its bucket data directory (see [pagesRoot])
+ *
+ * It is reconciled on startup and whenever a page service changes. Caddy being
+ * unavailable is logged, not fatal: the backend stays usable on its own port (and
+ * local development may run without the Caddy container).
  */
 @Component
 class CaddyProxyManager(
     private val caddyManager: CaddyManager,
     private val baseConfiguration: SolidblocksBaseConfiguration,
     private val environment: Environment,
+    // both reach back into the service layer, which collects the service managers
+    @Lazy private val tenantsService: TenantsService,
+    @Lazy private val servicesService: ServicesService,
+    /**
+     * Directory the S3 storage backend's buckets are visible under *inside Caddy*
+     * (the local compose stack mounts the storage root there).
+     */
+    @Value("\${caddy.pages-root:/srv/pages}")
+    private val pagesRoot: String,
 ) {
     private val logger = KotlinLogging.logger {}
 
     val apiHost: String get() = "api.${baseConfiguration.rootDomain}"
 
-    @EventListener(ApplicationReadyEvent::class)
-    fun configureApiProxy(event: ApplicationReadyEvent) {
-        if (environment.isOpenApiProfile()) {
-            return
-        }
+    /** Host name a page service is served under. */
+    fun pageHost(
+        tenantName: String,
+        pageName: String,
+    ) = "$pageName.$tenantName.${baseConfiguration.rootDomain}"
 
-        // nothing to proxy without a web server (e.g. non-web test contexts)
+    /** Directory the page's uploaded files live in, as seen by Caddy. */
+    fun pageRoot(
+        tenantName: String,
+        pageName: String,
+    ) = "$pagesRoot/$tenantName-$pageName/data"
+
+    @EventListener(ApplicationReadyEvent::class)
+    fun reconcileOnStartup(event: ApplicationReadyEvent) {
+        // nothing to serve without a web server (e.g. non-web test contexts)
         if (event.applicationContext !is WebServerApplicationContext) {
             return
         }
 
+        reconcile()
+    }
+
+    /** Rebuilds the whole configuration and pushes it to Caddy. */
+    fun reconcile() {
+        if (environment.isOpenApiProfile()) {
+            return
+        }
+
         try {
-            caddyManager.updateApps(apiProxyConfig())
-            logger.info { "configured caddy to proxy '$apiHost' to '${baseConfiguration.localAddress}'" }
+            caddyManager.updateApps(config())
+            logger.info { "configured caddy for '$apiHost' and ${pages().size} page(s)" }
         } catch (e: CaddyException) {
-            logger.warn(e) { "could not configure caddy for '$apiHost'" }
+            logger.warn(e) { "caddy rejected the configuration" }
         } catch (e: Exception) {
-            logger.warn(e) { "caddy is not reachable, '$apiHost' is not configured" }
+            logger.warn(e) { "caddy is not reachable, its configuration is unchanged" }
         }
     }
 
-    fun apiProxyConfig(): CaddyConfig =
+    fun config(): CaddyConfig = config(pages())
+
+    fun config(pages: List<Page>): CaddyConfig =
         caddyConfig {
             server("blcks") {
                 listen(":80")
+
                 route {
                     host(apiHost)
                     reverseProxy(upstream())
                     terminal()
                 }
+
+                pages.forEach { page ->
+                    route {
+                        host(pageHost(page.tenantName, page.pageName))
+                        fileServer(root = pageRoot(page.tenantName, page.pageName), indexNames = listOf("index.html"))
+                        terminal()
+                    }
+                }
             }
+        }
+
+    data class Page(
+        val tenantName: String,
+        val pageName: String,
+    )
+
+    fun pages(): List<Page> =
+        tenantsService.list(adminPermissions()).flatMap { tenant ->
+            servicesService
+                .listByType(tenant.id, PagesService.TYPE, ResourcePermissions.tenantPermissions(tenant.name))
+                .map { Page(tenant.name.name, it.name.name) }
         }
 
     /** `host:port` of the configured local address, as caddy dials upstreams. */

@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.service
 
+import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainer
@@ -16,8 +17,9 @@ import org.springframework.stereotype.Component
 
 @Component
 class PagesService(
-    // lazy: DeploymentService depends on ServicesService, which collects all managers
+    // lazy: both reach back into the service layer, which collects all managers
     @Lazy private val deploymentService: DeploymentService,
+    @Lazy private val caddyProxyManager: CaddyProxyManager,
     private val environmentService: EnvironmentService,
 ) : ServiceManager {
     private val logger = KotlinLogging.logger {}
@@ -47,13 +49,19 @@ class PagesService(
         service: ServiceEntity,
         configuration: Map<String, Any>,
         permissions: ResourcePermissions,
-    ) = deploy(service, permissions)
+    ) {
+        deploy(service, permissions)
+        caddyProxyManager.reconcile()
+    }
 
     override fun afterUpdate(
         service: ServiceEntity,
         configuration: Map<String, Any>,
         permissions: ResourcePermissions,
-    ) = deploy(service, permissions)
+    ) {
+        deploy(service, permissions)
+        caddyProxyManager.reconcile()
+    }
 
     /**
      * Every created or updated page is rolled out right away: a deployment of the

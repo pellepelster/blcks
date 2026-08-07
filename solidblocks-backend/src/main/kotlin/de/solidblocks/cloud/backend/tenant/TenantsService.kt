@@ -64,6 +64,8 @@ class TenantsService(
         permissions: ResourcePermissions,
     ): TenantEntity? = repository.get(name, permissions)
 
+    fun list(permissions: ResourcePermissions): List<TenantEntity> = repository.list(permissions)
+
     @PostConstruct
     fun createJobs() {
         if (environment.isOpenApiProfile()) {

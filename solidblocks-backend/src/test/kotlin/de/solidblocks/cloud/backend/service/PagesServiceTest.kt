@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.service
 
+import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.service.model.TextConfigurationOption
@@ -12,7 +13,12 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
 
 class PagesServiceTest {
-    private val service = PagesService(mock(DeploymentService::class.java), mock(EnvironmentService::class.java))
+    private val service =
+        PagesService(
+            mock(DeploymentService::class.java),
+            mock(CaddyProxyManager::class.java),
+            mock(EnvironmentService::class.java),
+        )
 
     @Test
     fun `create wizard declares no extra steps`() {
