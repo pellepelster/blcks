@@ -62,7 +62,8 @@ describe('PageView', () => {
 
     const el = harness.fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('my-site');
-    expect(el.textContent).toContain('status: ok');
+    expect(el.querySelector('.status-text-running')?.textContent).toContain('ok');
+    expect(el.querySelectorAll('.status-text-running')).toHaveLength(2); // status + health
     expect(el.querySelectorAll('.tab-nav .nav-link')).toHaveLength(2);
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Configuration');
     expect(el.querySelector('input')).toBeNull();
@@ -79,6 +80,6 @@ describe('PageView', () => {
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Publish');
     expect(el.textContent).toContain('s3://my-site');
     // the summary stays visible above the tabs
-    expect(el.textContent).toContain('status: ok');
+    expect(el.querySelector('.status-text-running')?.textContent).toContain('ok');
   });
 });

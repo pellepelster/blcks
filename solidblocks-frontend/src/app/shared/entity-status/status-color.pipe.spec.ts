@@ -1,0 +1,31 @@
+import { HealthColorPipe, StatusColorPipe } from './status-color.pipe';
+
+describe('StatusColorPipe', () => {
+  const pipe = new StatusColorPipe();
+
+  it('maps every status value to its tone text class', () => {
+    expect(pipe.transform('ok')).toBe('status-text-running');
+    expect(pipe.transform('applyRunning')).toBe('status-text-provisioning');
+    expect(pipe.transform('applyPending')).toBe('status-text-provisioning');
+    expect(pipe.transform('error')).toBe('status-text-failed');
+    expect(pipe.transform('unknown')).toBe('status-text-stopped');
+  });
+
+  it('falls back to stopped for unmapped values', () => {
+    expect(pipe.transform('surprise')).toBe('status-text-stopped');
+  });
+});
+
+describe('HealthColorPipe', () => {
+  const pipe = new HealthColorPipe();
+
+  it('maps every health value to its tone text class', () => {
+    expect(pipe.transform('healthy')).toBe('status-text-running');
+    expect(pipe.transform('unhealthy')).toBe('status-text-failed');
+    expect(pipe.transform('unknown')).toBe('status-text-stopped');
+  });
+
+  it('falls back to stopped for unmapped values', () => {
+    expect(pipe.transform('surprise')).toBe('status-text-stopped');
+  });
+});

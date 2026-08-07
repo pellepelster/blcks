@@ -3,17 +3,25 @@ import { ActivatedRoute, RouterLink, RouterLinkActive, RouterOutlet } from '@ang
 
 import { ServicesControllerService, ServiceStatusResponse } from '../../api';
 import { PageHeader } from '../../page-header/page-header';
-import { EntityStatus } from '../../shared';
+import { HealthColorPipe, StatusColorPipe } from '../../shared';
 
 /**
  * Read-only shell for services of type `pages`, AWS-console style: title with
- * the edit action, the summary card (name and status), then a secondary
- * navigation whose tabs are child routes — `configuration` hosts the generic
- * {@link ServiceView}, `publish` the publishing add-ons (see pages.routes.ts).
+ * the edit action, the summary card (name plus status/health as colored text
+ * via the statusColor/healthColor pipes), then a secondary navigation whose
+ * tabs are child routes — `configuration` hosts the generic {@link ServiceView},
+ * `publish` the publishing add-ons (see pages.routes.ts).
  */
 @Component({
   selector: 'app-page-view',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, PageHeader, EntityStatus],
+  imports: [
+    RouterLink,
+    RouterLinkActive,
+    RouterOutlet,
+    PageHeader,
+    StatusColorPipe,
+    HealthColorPipe,
+  ],
   templateUrl: './page-view.html',
 })
 export class PageView {

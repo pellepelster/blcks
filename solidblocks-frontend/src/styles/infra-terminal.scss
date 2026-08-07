@@ -192,6 +192,13 @@ $status-colors: (
     background: rgba($c, 0.13);
     border-color: rgba($c, 0.34);
   }
+  // Plain colored text variant (see the statusColor/healthColor pipes)
+  .status-text-#{$name} {
+    color: $c;
+  }
+}
+.status-text-stopped {
+  color: $term-gray;
 }
 // Stopped / idle — no glow
 .status-stopped {

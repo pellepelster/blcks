@@ -36,6 +36,20 @@ test.describe('Entity status story', () => {
     await story.screenshot({ path: 'e2e/__screenshots__/entity-status-health.png' });
   });
 
+  test('renders statuses and healths as colored text via the pipes', async ({ page }) => {
+    const story = page.locator('[data-story="text"]');
+
+    await expect(story.locator('span.font-mono')).toHaveCount(10);
+    await expect(story.getByText('ok', { exact: true })).toHaveClass(/status-text-running/);
+    await expect(story.getByText('error', { exact: true })).toHaveClass(/status-text-failed/);
+    await expect(story.getByText('healthy', { exact: true })).toHaveClass(/status-text-running/);
+    await expect(story.getByText('unhealthy', { exact: true })).toHaveClass(/status-text-failed/);
+    // no pills in this section — plain text only
+    await expect(story.locator('.status')).toHaveCount(0);
+
+    await story.screenshot({ path: 'e2e/__screenshots__/entity-status-text.png' });
+  });
+
   test('shows timestamps only when provided', async ({ page }) => {
     const story = page.locator('[data-story="timestamps"]');
     const rows = story.locator('app-entity-status');

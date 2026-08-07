@@ -1,20 +1,7 @@
 import { Component, computed, effect, input, signal, Signal, WritableSignal } from '@angular/core';
 
 import { LocalDateTimePipe } from '../local-date-time.pipe';
-
-const STATUS_CLASSES: Record<string, string> = {
-  ok: 'status-running',
-  applyRunning: 'status-provisioning',
-  applyPending: 'status-provisioning',
-  error: 'status-failed',
-  unknown: 'status-stopped',
-};
-
-const HEALTH_CLASSES: Record<string, string> = {
-  healthy: 'status-running',
-  unhealthy: 'status-failed',
-  unknown: 'status-stopped',
-};
+import { healthTone, statusTone } from './status-tone';
 
 /**
  * Renders an entity's status and health as the theme's LED status pills, with an
@@ -34,12 +21,8 @@ export class EntityStatus {
   readonly statusTimestamp = input<string | undefined>(undefined);
   readonly healthTimestamp = input<string | undefined>(undefined);
 
-  protected readonly statusClass = computed(
-    () => STATUS_CLASSES[this.status()] ?? 'status-stopped',
-  );
-  protected readonly healthClass = computed(
-    () => HEALTH_CLASSES[this.health()] ?? 'status-stopped',
-  );
+  protected readonly statusClass = computed(() => `status-${statusTone(this.status())}`);
+  protected readonly healthClass = computed(() => `status-${healthTone(this.health())}`);
 
   protected readonly statusPulse = signal(false);
   protected readonly healthPulse = signal(false);

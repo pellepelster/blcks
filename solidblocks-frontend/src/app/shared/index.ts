@@ -6,6 +6,8 @@ export { SectionOutlet } from './section-outlet/section-outlet';
 export { ResourceListPage } from './resource-list-page/resource-list-page';
 export { Paginator } from './paginator/paginator';
 export { EntityStatus } from './entity-status/entity-status';
+export { HealthColorPipe, StatusColorPipe } from './entity-status/status-color.pipe';
+export { healthTone, statusTone, type StatusTone } from './entity-status/status-tone';
 export { LocalDateTimePipe } from './local-date-time.pipe';
 export { load, poll, type LoadTarget } from './load';
 export { countSubtitle } from './subtitle';

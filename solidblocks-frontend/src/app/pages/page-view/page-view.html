@@ -12,12 +12,14 @@
         <div class="font-mono fw-semibold">{{ name() }}</div>
       </div>
       @if (status(); as s) {
-        <app-entity-status
-          [status]="s.status"
-          [health]="s.health"
-          [statusTimestamp]="s.statusTimestamp"
-          [healthTimestamp]="s.healthTimestamp"
-        />
+        <div>
+          <div class="label-mono">Status</div>
+          <div class="font-mono fw-semibold" [class]="s.status | statusColor">{{ s.status }}</div>
+        </div>
+        <div>
+          <div class="label-mono">Health</div>
+          <div class="font-mono fw-semibold" [class]="s.health | healthColor">{{ s.health }}</div>
+        </div>
       }
     </div>
   </div>
