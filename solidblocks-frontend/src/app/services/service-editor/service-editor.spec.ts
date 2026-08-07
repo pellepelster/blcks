@@ -61,6 +61,13 @@ describe('ServiceEditor', () => {
     expect(el.textContent).not.toContain('Service not found');
   });
 
+  it('shows no status summary card in edit mode', () => {
+    configure({ serviceType: 'pages' });
+    const el = render({ id: '1', name: 'my-site', type: 'pages' });
+
+    expect(el.textContent).not.toContain('status:');
+  });
+
   it('shows not found when the service type does not match the route scope', () => {
     configure({ serviceType: 'pages' });
     const el = render({ id: '1', name: 'other', type: 'validating' });

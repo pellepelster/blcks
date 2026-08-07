@@ -30,10 +30,12 @@ export {
   formToJson,
   sectionToJson,
   populateForm,
+  sectionOptionValues,
   wizardSections,
   editorSections,
   takeServiceName,
   displayTitle,
   optionTitle,
   type ConfigSection,
+  type OptionValueEntry,
 } from './wizard-form';

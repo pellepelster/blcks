@@ -1,0 +1,84 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, withRouterConfig } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+
+import { pagesRoutes } from '../pages.routes';
+
+const PAGES_CONFIG = {
+  type: 'pages',
+  create: { title: 'Pages', steps: [] },
+  editor: {
+    title: 'Pages',
+    sections: [
+      {
+        id: 'general',
+        type: 'vertical',
+        options: [{ type: 'text', attribute: 'name', readonly: true }],
+      },
+    ],
+  },
+};
+
+describe('PageView', () => {
+  let httpTesting: HttpTestingController;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      providers: [
+        // mirrors the app's router setup: tab children inherit :id from the parent
+        provideRouter(
+          [{ path: 'pages', children: pagesRoutes }],
+          withRouterConfig({ paramsInheritanceStrategy: 'always' }),
+        ),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
+    }).compileComponents();
+    httpTesting = TestBed.inject(HttpTestingController);
+  });
+
+  function flushCommon(): void {
+    // the shell and the active tab child each load the service
+    httpTesting
+      .match((req) => req.method === 'GET' && req.url.endsWith('/services/1'))
+      .forEach((req) => req.flush({ id: '1', name: 'my-site', type: 'pages' }));
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1/status'))
+      .flush({ status: 'ok', health: 'healthy' });
+  }
+
+  it('shows title, summary and tabs, redirecting to the configuration tab', async () => {
+    const harness = await RouterTestingHarness.create('/pages/1');
+
+    flushCommon();
+    httpTesting
+      .expectOne(
+        (req) => req.method === 'GET' && req.url.endsWith('/services/wizard/configuration'),
+      )
+      .flush([PAGES_CONFIG]);
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('my-site');
+    expect(el.textContent).toContain('status: ok');
+    expect(el.querySelectorAll('.tab-nav .nav-link')).toHaveLength(2);
+    expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Configuration');
+    expect(el.querySelector('input')).toBeNull();
+    expect(el.querySelector('.view-actions a')?.getAttribute('href')).toBe('/pages/1/edit');
+  });
+
+  it('renders the publishing add-ons on the publish tab', async () => {
+    const harness = await RouterTestingHarness.create('/pages/1/publish');
+
+    flushCommon();
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Publish');
+    expect(el.textContent).toContain('s3://my-site');
+    // the summary stays visible above the tabs
+    expect(el.textContent).toContain('status: ok');
+  });
+});

@@ -1,0 +1,132 @@
+import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
+import { forkJoin } from 'rxjs';
+
+import {
+  ChoiceConfigurationOption,
+  ServiceFrontendConfiguration,
+  ServiceResponse,
+  ServicesControllerService,
+} from '../../api';
+import { displayTitle, editorSections, optionTitle, sectionOptionValues } from '../../dynamic-form';
+
+interface ViewEntry {
+  label: string;
+  value: string;
+}
+
+interface ViewSection {
+  id: string;
+  title: string;
+  description?: string;
+  entries: ViewEntry[];
+}
+
+/**
+ * Read-only counterpart of the service editor: renders the type's `editor`
+ * sections as plain label/value rows instead of (disabled) input controls.
+ * Deliberately chrome-free — the hosting shell (e.g. the pages view) owns the
+ * page header, summary and navigation.
+ */
+@Component({
+  selector: 'app-service-view',
+  imports: [],
+  templateUrl: './service-view.html',
+  styleUrl: './service-view.css',
+})
+export class ServiceView implements OnInit {
+  private readonly serviceService = inject(ServicesControllerService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly id = this.route.snapshot.paramMap.get('id')!;
+
+  /**
+   * Service type this view is scoped to; other types render as not found.
+   * Falls back to the route's `serviceType` data when the view is routed
+   * directly (e.g. as a tab child) instead of hosted by a type-specific view.
+   */
+  readonly expectedType = input<string | undefined>(undefined);
+
+  /** Emits the service once it is loaded, for the hosting view's custom components. */
+  readonly serviceLoaded = output<ServiceResponse>();
+
+  protected readonly loading = signal(true);
+  protected readonly notFound = signal(false);
+
+  private readonly selected = signal<ServiceFrontendConfiguration | null>(null);
+  private readonly service = signal<ServiceResponse | null>(null);
+
+  protected readonly sections = computed<ViewSection[]>(() => {
+    const config = this.selected();
+    const service = this.service();
+    if (!config || !service) {
+      return [];
+    }
+
+    return editorSections(config.editor).map((section) => {
+      const container = section.containers[0];
+      return {
+        id: section.id,
+        title: displayTitle(container),
+        description: container.description,
+        entries: sectionOptionValues(section, service).map(({ option, value }) => ({
+          label: optionTitle(option),
+          value: this.format(option.type, option, value),
+        })),
+      };
+    });
+  });
+
+  ngOnInit(): void {
+    forkJoin({
+      service: this.serviceService.get(this.id),
+      configs: this.serviceService.uiConfigurations(),
+    }).subscribe({
+      next: ({ service, configs }) => {
+        const config = configs.find((candidate) => candidate.type === service.type);
+        const expectedType = this.expectedType() ?? this.route.snapshot.data['serviceType'];
+        if (!config || (expectedType !== undefined && service.type !== expectedType)) {
+          this.notFound.set(true);
+          this.loading.set(false);
+          return;
+        }
+
+        this.selected.set(config);
+        this.service.set(service);
+        this.serviceLoaded.emit(service);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.notFound.set(true);
+        this.loading.set(false);
+      },
+    });
+  }
+
+  /** Human readable rendering of a stored option value. */
+  private format(type: string, option: unknown, value: unknown): string {
+    if (value === undefined || value === null || value === '') {
+      return '—';
+    }
+    if (type === 'secret') {
+      return '••••••••';
+    }
+    if (type === 'boolean') {
+      return value ? 'yes' : 'no';
+    }
+    if (type === 'choice') {
+      const choices = (option as ChoiceConfigurationOption).choices ?? [];
+      const labelOf = (name: unknown) =>
+        choices.find((choice) => choice.name === name)?.label ?? String(name);
+      return Array.isArray(value) ? value.map(labelOf).join(', ') : labelOf(value);
+    }
+    if (Array.isArray(value)) {
+      return value.map((item) => this.format('', undefined, item)).join(', ');
+    }
+    if (typeof value === 'object') {
+      return Object.entries(value as Record<string, unknown>)
+        .map(([key, entry]) => `${key}=${entry}`)
+        .join(', ');
+    }
+    return String(value);
+  }
+}

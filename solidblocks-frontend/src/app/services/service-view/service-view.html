@@ -1,0 +1,29 @@
+<div class="page">
+  @if (loading()) {
+    <p class="text-muted">Loading…</p>
+  } @else if (notFound()) {
+    <div class="alert alert-danger" role="alert">Service not found.</div>
+  } @else {
+    <div class="card">
+      <div class="card-body">
+        @for (section of sections(); track section.id; let first = $first) {
+          @if (!first) {
+            <hr class="section-divider" />
+          }
+          <div class="mb-1 fs-6 fw-semibold">{{ section.title }}</div>
+          @if (section.description; as description) {
+            <p class="text-muted small mb-2">{{ description }}</p>
+          }
+          <dl class="view-entries mb-0">
+            @for (entry of section.entries; track entry.label) {
+              <div class="view-entry">
+                <dt class="label-mono">{{ entry.label }}</dt>
+                <dd class="font-mono mb-0">{{ entry.value }}</dd>
+              </div>
+            }
+          </dl>
+        }
+      </div>
+    </div>
+  }
+</div>

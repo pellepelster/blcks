@@ -167,6 +167,36 @@ export const editorSections = (editor: ServiceFrontendConfigurationEditor): Conf
     containers: [{ ...section, attribute: undefined }],
   }));
 
+/** An option paired with its stored raw value, for read-only rendering. */
+export interface OptionValueEntry {
+  option: ConfigurationOption;
+  value: unknown;
+}
+
+/**
+ * Resolves each option's stored value within a section, following the same
+ * nesting rules as {@link populateForm} (section attribute, then container
+ * attribute, then the option's own attribute). Read-only counterpart of the
+ * form-based flow.
+ */
+export function sectionOptionValues(
+  section: ConfigSection,
+  configuration: Record<string, unknown> | undefined | null,
+): OptionValueEntry[] {
+  const sectionValue = (section.attribute ? configuration?.[section.attribute] : configuration) as
+    Record<string, unknown> | undefined;
+
+  return flattenContainers(section.containers).flatMap((container) => {
+    const containerValue = ((container.attribute
+      ? sectionValue?.[container.attribute]
+      : sectionValue) ?? {}) as Record<string, unknown>;
+    return container.options.map((option) => ({
+      option,
+      value: containerValue[option.attribute],
+    }));
+  });
+}
+
 /**
  * Applies the nest-or-spread rule for an attributed component: nest `content`
  * under `attribute` when set, otherwise spread it into `target` (layout-only, no

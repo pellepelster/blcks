@@ -1,0 +1,31 @@
+<div class="page pb-0">
+  <app-page-header [title]="name()" subtitle="pages">
+    <div class="view-actions d-flex gap-2">
+      <a routerLink="edit" class="btn btn-sm btn-primary">✎ Edit</a>
+    </div>
+  </app-page-header>
+
+  <div class="card mb-3">
+    <div class="card-body d-flex align-items-center column-gap-5 row-gap-2 flex-wrap">
+      <div>
+        <div class="label-mono">Name</div>
+        <div class="font-mono fw-semibold">{{ name() }}</div>
+      </div>
+      @if (status(); as s) {
+        <app-entity-status
+          [status]="s.status"
+          [health]="s.health"
+          [statusTimestamp]="s.statusTimestamp"
+          [healthTimestamp]="s.healthTimestamp"
+        />
+      }
+    </div>
+  </div>
+
+  <nav class="nav nav-underline tab-nav">
+    <a class="nav-link" routerLink="configuration" routerLinkActive="active">Configuration</a>
+    <a class="nav-link" routerLink="publish" routerLinkActive="active">Publish</a>
+  </nav>
+</div>
+
+<router-outlet />

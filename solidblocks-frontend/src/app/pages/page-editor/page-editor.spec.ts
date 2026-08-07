@@ -54,16 +54,15 @@ describe('PageEditor', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('hosts the generic editor and the pages-specific deployment hint', () => {
+  it('hosts the generic editor without tabs', () => {
     const el = render({ id: '1', name: 'my-site', type: 'pages' });
     expect(el.textContent).toContain('my-site');
-    expect(el.textContent).toContain('Publish');
-    expect(el.textContent).toContain('s3://my-site');
+    expect(el.textContent).toContain('Save');
+    expect(el.querySelector('.tab-nav')).toBeNull();
   });
 
   it('shows not found for a service of a different type', () => {
     const el = render({ id: '1', name: 'other', type: 'validating' });
     expect(el.textContent).toContain('Service not found');
-    expect(el.textContent).not.toContain('Publish');
   });
 });

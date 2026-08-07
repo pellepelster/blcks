@@ -50,6 +50,15 @@ export const routes: Routes = [
           loadComponent: () =>
             import('./stories/config-option-stories').then((m) => m.ConfigOptionStories),
         },
+        {
+          path: 'stories/colors',
+          loadComponent: () => import('./stories/color-stories').then((m) => m.ColorStories),
+        },
+        {
+          path: 'stories/entity-status',
+          loadComponent: () =>
+            import('./stories/entity-status-stories').then((m) => m.EntityStatusStories),
+        },
       ]
     : []),
 ];
