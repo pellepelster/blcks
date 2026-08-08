@@ -18,6 +18,7 @@ run = """
 """
 
 [tasks."dev:backend:run"]
+description = "Run the backend (bootRun, `local` profile) with a watching compile, so code changes restart the app"
 dir = "{{config_root}}"
 run = """
 # detects the updated classes and restarts the running app.
@@ -40,10 +41,12 @@ run = """
 """
 
 [tasks."dev:frontend:install"]
+description = "Install the frontend npm dependencies"
 dir = "{{config_root}}/solidblocks-frontend"
 run = "npm install"
 
 [tasks."dev:frontend:run"]
+description = "Run the frontend dev server (ng serve, port 4200), proxying /api to the backend"
 dir = "{{config_root}}/solidblocks-frontend"
 run = "npm start"
 
@@ -58,6 +61,7 @@ dir = "{{config_root}}/solidblocks-frontend"
 run = "npm run storybook"
 
 [tasks."keycloak:storybook"]
+description = "Run the Keycloak login theme Storybook (Keycloakify pages)"
 dir = "{{config_root}}/solidblocks-keycloak-theme"
 run = "npm run storybook"
 
@@ -70,17 +74,21 @@ env = { INCLUDE_INTEGRATION = "1" }
 run = "./gradlew :solidblocks-e2e:test"
 
 [tasks."keycloak:docker:build"]
+description = "Build the blcks-keycloak docker image with the login theme baked in"
 run = "./gradlew :solidblocks-keycloak-theme:buildKeycloakImage"
 
 [tasks."dev:run"]
+description = "Run backend and frontend dev servers together (requires `env:local:start`)"
 depends = ["dev:backend:run", "dev:frontend:run"]
 
 [tasks."env:local:base:start"]
+description = "Start the base stack: Postgres (port 5432)"
 run = """
 docker compose -f environments/local/docker-compose.base.yml up -d --wait
 """
 
 [tasks."env:local:base:provision"]
+description = "Provision the base stack with terraform: the blcks and keycloak databases"
 dir = "{{config_root}}/environments/local/base"
 run = """
 terraform init -input=false
@@ -88,11 +96,13 @@ terraform apply -input=false -auto-approve
 """
 
 [tasks."env:local:base:clean"]
+description = "Stop the base stack and delete its volumes"
 run = """
 docker compose -f environments/local/docker-compose.base.yml down --volumes --remove-orphans
 """
 
 [tasks."env:local:core:start"]
+description = "Start the core stack: Keycloak (8081), Caddy (8888, admin 2019) and Mailpit (8025)"
 dir = "{{config_root}}"
 run = """
 # caddy bind-mounts the backend's S3 storage root; create it up front so docker does
@@ -102,6 +112,7 @@ docker compose -f environments/local/docker-compose.core.yml up -d --wait
 """
 
 [tasks."env:local:core:provision"]
+description = "Provision the core stack with terraform: the blcks Keycloak realm and its clients"
 dir = "{{config_root}}/environments/local/core"
 run = """
 terraform init -input=false
@@ -109,6 +120,7 @@ terraform apply -input=false -auto-approve
 """
 
 [tasks."env:local:core:clean"]
+description = "Stop the core stack and delete its volumes"
 run = """
 docker compose -f environments/local/docker-compose.core.yml down --volumes --remove-orphans
 """
@@ -126,6 +138,7 @@ run = [
 ]
 
 [tasks."env:local:clean"]
+description = "Stop both local stacks and delete their volumes"
 run = [
   "mise run env:local:base:clean",
   "mise run env:local:core:clean",
