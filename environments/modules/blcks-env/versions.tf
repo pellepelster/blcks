@@ -22,5 +22,9 @@ terraform {
       source  = "hashicorp/local"
       version = "~> 2.5"
     }
+    hetznerdns = {
+      source  = "germanbrew/hetznerdns"
+      version = "~> 3.0"
+    }
   }
 }

@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+{% if docker_quadlet_ecr_role_arn | length > 0 %}
+[profile {{ docker_quadlet_aws_profile }}]
+role_arn = {{ docker_quadlet_ecr_role_arn }}
+source_profile = default
+region = {{ docker_quadlet_ecr_registries | map(attribute='region') | first }}
+{% else %}
+[default]
+region = {{ docker_quadlet_ecr_registries | map(attribute='region') | first }}
+{% endif %}

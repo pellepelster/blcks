@@ -3,6 +3,12 @@
 # initialize beans lazily — the datasource/jOOQ beans are never touched by the
 # spec endpoint, so they are never instantiated and no connection is attempted.
 spring:
+  # Never connected to: the beans below are lazy and nothing in the spec endpoint
+  # touches them. Set so the profile does not require the BLCKS_DB_* variables.
+  datasource:
+    url: jdbc:postgresql://localhost:5432/openapi-unused
+    username: unused
+    password: unused
   main:
     lazy-initialization: true
   liquibase:

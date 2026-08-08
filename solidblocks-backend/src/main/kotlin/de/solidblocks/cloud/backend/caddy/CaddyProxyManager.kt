@@ -11,6 +11,7 @@ import de.solidblocks.cloud.backend.tenant.TenantsService
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.core.utils.isOpenApiProfile
+import de.solidblocks.keycloak.KeycloakProperties
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.context.event.ApplicationReadyEvent
@@ -29,8 +30,13 @@ import java.net.URI
  *   CLI reach the backend through Caddy instead of its port
  * - `s3.<root-domain>` reverse proxies to this application's S3 API, so buckets are
  *   addressed at the root of a dedicated host (`s3://<bucket>` instead of `/s3/<bucket>`)
+ * - `idp.<root-domain>` reverse proxies to Keycloak, so the login flow runs on a
+ *   blcks host name instead of Keycloak's own address
  * - `<page service name>.<tenant name>.<root-domain>` serves each page service from
  *   its bucket data directory (see [pagesRoot])
+ *
+ * Unless `solidblocks.ssl-disable` is set, the hosts are served over https with
+ * certificates obtained automatically from Let's Encrypt.
  *
  * It is reconciled on startup and whenever a page service changes. Caddy being
  * unavailable is logged, not fatal: the backend stays usable on its own port (and
@@ -41,6 +47,7 @@ class CaddyProxyManager(
     private val caddyManager: CaddyManager,
     private val baseConfiguration: SolidblocksBaseConfiguration,
     private val environment: Environment,
+    private val keycloakProperties: KeycloakProperties,
     // both reach back into the service layer, which collects the service managers
     @Lazy private val tenantsService: TenantsService,
     @Lazy private val servicesService: ServicesService,
@@ -56,6 +63,11 @@ class CaddyProxyManager(
     val apiHost: String get() = "api.${baseConfiguration.rootDomain}"
 
     val s3Host: String get() = "s3.${baseConfiguration.rootDomain}"
+
+    val idpHost: String get() = "idp.${baseConfiguration.rootDomain}"
+
+    /** Address the CA registers the certificates under. */
+    val acmeEmail: String get() = "info@${baseConfiguration.rootDomain}"
 
     /** Address S3 clients (e.g. `hugo deploy`) use as their endpoint. */
     val s3Endpoint: String get() = "http://$s3Host"
@@ -90,7 +102,7 @@ class CaddyProxyManager(
 
         try {
             caddyManager.updateApps(config())
-            logger.info { "configured caddy for '$apiHost' and ${pages().size} page(s)" }
+            logger.info { "configured caddy for '$apiHost', '$idpHost' and ${pages().size} page(s)" }
         } catch (e: CaddyException) {
             logger.warn(e) { "caddy rejected the configuration" }
         } catch (e: Exception) {
@@ -102,8 +114,19 @@ class CaddyProxyManager(
 
     fun config(pages: List<Page>): CaddyConfig =
         caddyConfig {
+            if (!baseConfiguration.sslDisable) {
+                automaticTls(acmeEmail)
+            }
+
             server("blcks") {
-                listen(":80")
+                if (baseConfiguration.sslDisable) {
+                    // no certificate can be issued for a domain without public dns, and
+                    // caddy would otherwise redirect every request to https
+                    listen(":80")
+                    disableAutomaticHttps()
+                } else {
+                    listen(":80", ":443")
+                }
 
                 route {
                     host(apiHost)
@@ -117,6 +140,12 @@ class CaddyProxyManager(
                     // address buckets at the root of this host
                     rewrite("$S3_PATH_PREFIX{http.request.uri}")
                     reverseProxy(upstream())
+                    terminal()
+                }
+
+                route {
+                    host(idpHost)
+                    reverseProxy(hostAndPort(keycloakProperties.serverUrl))
                     terminal()
                 }
 
@@ -148,8 +177,11 @@ class CaddyProxyManager(
         }
 
     /** `host:port` of the configured local address, as caddy dials upstreams. */
-    private fun upstream(): String {
-        val address = URI(baseConfiguration.localAddress)
+    private fun upstream(): String = hostAndPort(baseConfiguration.localAddress)
+
+    /** `host:port` of an absolute url, as caddy dials upstreams. */
+    private fun hostAndPort(url: String): String {
+        val address = URI(url)
         val port =
             if (address.port != -1) {
                 address.port

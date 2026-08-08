@@ -6,5 +6,7 @@ module "blcks-dev" {
 
   databases = ["blcks", "keycloak"]
 
+  dns_zone = "blcks-test.de"
+
   output_dir = abspath("${path.root}/../../output/environments/dev")
 }

@@ -77,6 +77,40 @@ run = "./gradlew :solidblocks-e2e:test"
 description = "Build the blcks-keycloak docker image with the login theme baked in"
 run = "./gradlew :solidblocks-keycloak-theme:buildKeycloakImage"
 
+[tasks."keycloak:docker:deploy:dev"]
+description = "Build and push the blcks-keycloak image to the dev environment's ECR repository (requires `env:dev:tf:apply`)"
+dir = "{{config_root}}"
+depends = ["keycloak:docker:build"]
+env = {
+    AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks_dev/admin/access_key') }}",
+    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks_dev/admin/secret_access_key') }}" }
+run = """
+set -eu
+
+repository="$(terraform -chdir=environments/dev output -raw keycloak_repository_url)"
+registry="${repository%%/*}"
+# <account>.dkr.ecr.<region>.amazonaws.com
+region="$(echo "$registry" | cut -d. -f4)"
+revision="$(git rev-parse --short HEAD)"
+
+# An ECR login is valid for 12 hours, so only authenticate when the registry
+# does not answer an authenticated request. On the very first push the tag does
+# not exist yet, which fails the same way and logs in too.
+if ! docker manifest inspect "$repository:latest" > /dev/null 2>&1; then
+  echo "authenticating against $registry"
+  aws ecr get-login-password --region "$region" | docker login --username AWS --password-stdin "$registry"
+fi
+
+# `latest` is what the environment pulls, the revision tag is what makes a
+# deployed image traceable back to a commit.
+docker tag blcks-keycloak:latest "$repository:latest"
+docker tag blcks-keycloak:latest "$repository:$revision"
+docker push "$repository:latest"
+docker push "$repository:$revision"
+
+echo "pushed $repository:latest ($revision)"
+"""
+
 [tasks."dev:local:run"]
 description = "Run backend and frontend dev servers together (requires `env:local:start`)"
 depends = ["dev:backend:run", "dev:frontend:run"]

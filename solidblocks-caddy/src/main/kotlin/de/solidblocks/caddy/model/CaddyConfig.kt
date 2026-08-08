@@ -24,6 +24,32 @@ data class CaddyAdmin(
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class CaddyApps(
     val http: CaddyHttpApp? = null,
+    val tls: CaddyTlsApp? = null,
+)
+
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class CaddyTlsApp(
+    val automation: CaddyTlsAutomation? = null,
+)
+
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class CaddyTlsAutomation(
+    val policies: List<CaddyTlsPolicy> = emptyList(),
+)
+
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class CaddyTlsPolicy(
+    val issuers: List<CaddyIssuer> = emptyList(),
+)
+
+/**
+ * Certificate issuer; caddy discriminates by the `module` property, and the ACME
+ * issuer takes the address it registers with the CA under.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class CaddyIssuer(
+    val module: String = "acme",
+    val email: String? = null,
 )
 
 @JsonInclude(JsonInclude.Include.NON_NULL)

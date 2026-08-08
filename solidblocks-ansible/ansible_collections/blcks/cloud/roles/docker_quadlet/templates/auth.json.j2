@@ -1,0 +1,9 @@
+{# credHelpers is static: the helper mints a token per pull, so this file never
+   changes and re-runs of the role stay unchanged. #}
+{
+  "credHelpers": {
+{% for registry in docker_quadlet_ecr_registries %}
+    "{{ registry.registry }}": "ecr-login"{{ "," if not loop.last }}
+{% endfor %}
+  }
+}

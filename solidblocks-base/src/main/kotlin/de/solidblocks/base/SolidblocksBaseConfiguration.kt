@@ -11,6 +11,12 @@ data class SolidblocksBaseConfiguration(
     val rootDomain: String = "blcks.local",
     /** Address other components (e.g. Caddy) use to reach this application. */
     val localAddress: String = "http://localhost:8080",
+    /**
+     * Serve the environment over plain http: no certificates are requested and
+     * generated urls stay http. Meant for environments without public dns, where
+     * a certificate cannot be issued.
+     */
+    val sslDisable: Boolean = false,
     val debug: Boolean = false,
     val diffCheckInterval: Int = 30,
     val healthCheckInterval: Int = 30,

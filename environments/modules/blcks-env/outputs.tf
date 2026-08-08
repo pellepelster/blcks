@@ -48,3 +48,13 @@ output "database_passwords" {
   value       = { for name, password in random_password.database : name => password.result }
   sensitive   = true
 }
+
+output "keycloak_repository_url" {
+  description = "ECR repository the environment's Keycloak image is pushed to and pulled from."
+  value       = aws_ecr_repository.keycloak.repository_url
+}
+
+output "dns_zone" {
+  description = "DNS zone the environment's records live in, empty when DNS is disabled."
+  value       = var.dns_zone
+}

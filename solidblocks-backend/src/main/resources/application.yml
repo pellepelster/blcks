@@ -2,11 +2,12 @@ spring:
   application:
     name: solidblocks-backend
 
-  # Postgres datasource (local docker compose stack, see environments/local).
+  # Postgres datasource; every environment injects its own. The local and test
+  # profiles carry the values for the docker compose stack.
   datasource:
-    url: jdbc:postgresql://localhost:5432/blcks
-    username: postgres
-    password: postgres
+    url: ${BLCKS_DB_URL}
+    username: ${BLCKS_DB_USER}
+    password: ${BLCKS_DB_PASSWORD}
 
   # Apply the shared solidblocks-model changelog on startup to create/upgrade the schema.
   liquibase:

@@ -12,10 +12,10 @@ class LibVirtVmTestbed {
 
     val libVirtWrapper = LibvirtWrapper()
 
-    fun createVM(): LibvirtWrapper.LibVirtVm {
+    fun createVM(image: String? = null): LibvirtWrapper.LibVirtVm {
         val vmName = "test-${generateTestId(length = 12)}"
         logger.info { "creating vm '$vmName'" }
-        return createVm(vmName).also {
+        return createVm(vmName, image).also {
             logger.info { "created vm '${it.name}' (${it.ip})" }
             this.vms.add(it)
         }
@@ -43,12 +43,16 @@ class LibVirtVmTestbed {
         }
     }
 
-    private fun createVm(name: String): LibvirtWrapper.LibVirtVm {
+    private fun createVm(
+        name: String,
+        image: String? = null,
+    ): LibvirtWrapper.LibVirtVm {
         val sshKey = SSHKeyUtils.RSA.generate()
         return libVirtWrapper.create(
             name,
             sshPrivateKey = SSHKeyUtils.privateKeyToOpenSsh(sshKey.private),
             sshPublicKey = SSHKeyUtils.publicKeyToOpenSSH(sshKey.public),
+            image = image ?: LibvirtWrapper.DEFAULT_IMAGE,
         )
     }
 

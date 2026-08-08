@@ -22,3 +22,7 @@ output "database_passwords" {
   value     = module.blcks-dev.database_passwords
   sensitive = true
 }
+
+output "keycloak_repository_url" {
+  value = module.blcks-dev.keycloak_repository_url
+}

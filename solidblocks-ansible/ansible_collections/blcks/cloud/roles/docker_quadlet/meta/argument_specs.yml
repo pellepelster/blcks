@@ -1,0 +1,76 @@
+---
+argument_specs:
+  main:
+    short_description: Deploy container images as systemd services using podman quadlets.
+    description:
+      - Installs podman and writes one C(.container) quadlet unit per requested
+        container, which podman's systemd generator turns into a regular service
+        that starts on boot.
+      - Requires podman 4.4 or later, so Debian 13 or newer; Debian 12 ships
+        podman 4.3, which has no quadlet generator.
+    options:
+      docker_quadlet_containers:
+        # Declared as "raw" because the role also accepts the JSON encoded form
+        # the Kotlin role wrapper produces; the entries are validated in tasks.
+        type: raw
+        default: []
+        description:
+          - Containers to deploy. Each entry needs C(name) (used for the unit
+            file and the container name) and C(image).
+          - "Optional per entry: C(ports) (list of PublishPort values, e.g.
+            \"8080:80\"), C(environment) (mapping), C(volumes) (list of Volume
+            values), C(command) (overrides the image's entrypoint arguments),
+            C(network), C(podman_args) (list of raw podman arguments) and
+            C(restart) (overrides docker_quadlet_restart for that container)."
+      docker_quadlet_unit_dir:
+        type: path
+        default: /etc/containers/systemd
+        description: Directory the systemd generator reads quadlet units from.
+      docker_quadlet_restart:
+        type: str
+        default: always
+        description: >-
+          Default systemd Restart= policy for the generated services; a
+          container may override it with its own C(restart) key.
+      docker_quadlet_ecr_registries:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - ECR registries images may be pulled from, each an entry with
+            C(registry) (C(<account>.dkr.ecr.<region>.amazonaws.com)) and
+            C(region).
+          - Pulls are authenticated by amazon-ecr-credential-helper, which mints
+            a token per pull, so no credential on the host expires.
+      docker_quadlet_ecr_access_key:
+        type: str
+        default: ""
+        no_log: true
+        description: >-
+          AWS access key id the credential helper authenticates with. Required
+          when docker_quadlet_ecr_registries is set.
+      docker_quadlet_ecr_secret_key:
+        type: str
+        default: ""
+        no_log: true
+        description: >-
+          AWS secret access key for docker_quadlet_ecr_access_key. Required when
+          docker_quadlet_ecr_registries is set.
+      docker_quadlet_ecr_role_arn:
+        type: str
+        default: ""
+        description: >-
+          Role the credentials assume before talking to ECR. When set, the
+          access key itself only needs sts:AssumeRole on this role.
+      docker_quadlet_auth_file:
+        type: path
+        default: /etc/containers/blcks-auth.json
+        description: >-
+          Registry auth file written for the private registries and referenced
+          by every generated unit through AuthFile=.
+      docker_quadlet_aws_dir:
+        type: path
+        default: /etc/containers/aws
+        description: >-
+          Directory holding the AWS credentials and configuration the credential
+          helper is invoked with.

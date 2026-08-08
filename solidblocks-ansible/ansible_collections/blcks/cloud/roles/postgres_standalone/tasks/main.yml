@@ -7,6 +7,21 @@
       the postgres_standalone role only supports Debian-family systems
       (found {{ ansible_facts['os_family'] | default('unknown') }})
 
+# systemd unescapes "-" to "/" in %I, and Debian's postgresql@.service asserts on
+# /etc/postgresql/%I/postgresql.conf, so an instance id containing a dash names a
+# path that can never exist and the instance never starts. "main" is the package's
+# own cluster, whose unit this role masks.
+- name: Ensure the instance id can be used as a systemd instance name
+  ansible.builtin.assert:
+    that:
+      - postgres_standalone_instance_id is match('^[a-zA-Z0-9_]+\Z')
+      - postgres_standalone_instance_id != 'main'
+    fail_msg: >-
+      postgres_standalone_instance_id must match [a-zA-Z0-9_]+ and must not be
+      "main" (found "{{ postgres_standalone_instance_id }}"); a dash would make
+      systemd resolve postgresql@{{ postgres_standalone_version }}-{{ postgres_standalone_instance_id }}.service
+      to a path under /etc/postgresql that does not exist
+
 - name: Ensure the TLS options are consistent
   ansible.builtin.assert:
     that:

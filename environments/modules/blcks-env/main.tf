@@ -1,54 +1,3 @@
-resource "aws_s3_bucket" "backup" {
-  bucket = "blcks-${var.name}-backup"
-  tags   = var.labels
-}
-
-resource "aws_s3_bucket_public_access_block" "backup" {
-  bucket                  = aws_s3_bucket.backup.id
-  block_public_acls       = true
-  block_public_policy     = true
-  ignore_public_acls      = true
-  restrict_public_buckets = true
-}
-
-resource "aws_iam_user" "backup" {
-  name = "blcks-${var.name}-backup"
-  tags = var.labels
-}
-
-resource "aws_iam_user_policy" "backup" {
-  name = "blcks-${var.name}-backup"
-  user = aws_iam_user.backup.name
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Sid      = "ListTheBackupBucket"
-        Effect   = "Allow"
-        Action   = ["s3:ListBucket", "s3:GetBucketLocation", "s3:ListBucketMultipartUploads"]
-        Resource = aws_s3_bucket.backup.arn
-      },
-      {
-        Sid    = "ReadWriteBackupObjects"
-        Effect = "Allow"
-        Action = [
-          "s3:GetObject",
-          "s3:PutObject",
-          "s3:DeleteObject",
-          "s3:AbortMultipartUpload",
-          "s3:ListMultipartUploadParts",
-        ]
-        Resource = "${aws_s3_bucket.backup.arn}/*"
-      },
-    ]
-  })
-}
-
-resource "aws_iam_access_key" "backup" {
-  user = aws_iam_user.backup.name
-}
-
 resource "random_password" "postgres_superuser" {
   length  = 32
   special = false
@@ -60,6 +9,11 @@ resource "random_password" "postgres_superuser" {
 resource "random_password" "database" {
   for_each = var.databases
 
+  length  = 32
+  special = false
+}
+
+resource "random_password" "keycloak_admin" {
   length  = 32
   special = false
 }
@@ -146,8 +100,9 @@ resource "local_file" "ssh_config" {
   file_permission      = "0644"
   directory_permission = "0700"
   content              = <<-EOT
-    # matches the alias (`ssh -F ... ${var.name}`) and the address ansible dials
-    Host ${var.name} ${hcloud_server.blcks.ipv4_address}
+    # matches the server name (`ssh -F ... ${hcloud_server.blcks.name}`) and the
+    # address ansible dials
+    Host ${hcloud_server.blcks.name} ${hcloud_server.blcks.ipv4_address}
       HostName ${hcloud_server.blcks.ipv4_address}
       User root
       IdentityFile ${local.private_key_file}
@@ -178,7 +133,8 @@ resource "local_sensitive_file" "ansible_inventory" {
         storage_device      = hcloud_volume.data.linux_device
         storage_mount_point = var.storage_mount_point
 
-        postgres_standalone_instance_id        = "blcks-${var.name}"
+        # no dash: systemd unescapes it to "/" in the postgresql@ unit instance name
+        postgres_standalone_instance_id        = "blcks_${var.name}"
         postgres_standalone_base_data_dir      = local.postgres_data_dir
         postgres_standalone_superuser_password = random_password.postgres_superuser.result
 
@@ -189,6 +145,15 @@ resource "local_sensitive_file" "ansible_inventory" {
         postgres_standalone_pgbackrest_s3_key        = aws_iam_access_key.backup.id
         postgres_standalone_pgbackrest_s3_key_secret = aws_iam_access_key.backup.secret
         postgres_standalone_pgbackrest_cipher_pass   = random_password.pgbackrest_cipher.result
+
+        docker_quadlet_ecr_registries = [
+          { registry = split("/", aws_ecr_repository.keycloak.repository_url)[0], region = data.aws_region.current.name },
+        ]
+        docker_quadlet_ecr_access_key = aws_iam_access_key.server.id
+        docker_quadlet_ecr_secret_key = aws_iam_access_key.server.secret
+
+        blcks_keycloak_image          = "${aws_ecr_repository.keycloak.repository_url}:latest"
+        blcks_keycloak_admin_password = random_password.keycloak_admin.result
 
         blcks_postgres_databases = [
           for name in sort(var.databases) : { name = name, owner = name }

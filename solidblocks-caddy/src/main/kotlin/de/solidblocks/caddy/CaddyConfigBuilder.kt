@@ -1,7 +1,9 @@
 package de.solidblocks.caddy
 
 import de.solidblocks.caddy.model.CaddyApps
+import de.solidblocks.caddy.model.CaddyAutomaticHttps
 import de.solidblocks.caddy.model.CaddyConfig
+import de.solidblocks.caddy.model.CaddyIssuer
 import de.solidblocks.caddy.model.CaddyFileServer
 import de.solidblocks.caddy.model.CaddyHandler
 import de.solidblocks.caddy.model.CaddyHttpApp
@@ -11,6 +13,9 @@ import de.solidblocks.caddy.model.CaddyRewrite
 import de.solidblocks.caddy.model.CaddyRoute
 import de.solidblocks.caddy.model.CaddyServer
 import de.solidblocks.caddy.model.CaddyStaticResponse
+import de.solidblocks.caddy.model.CaddyTlsApp
+import de.solidblocks.caddy.model.CaddyTlsAutomation
+import de.solidblocks.caddy.model.CaddyTlsPolicy
 import de.solidblocks.caddy.model.CaddyUpstream
 
 /**
@@ -37,6 +42,7 @@ annotation class CaddyDsl
 @CaddyDsl
 class CaddyConfigBuilder {
     private val servers = linkedMapOf<String, CaddyServer>()
+    private var acmeEmail: String? = null
 
     fun server(
         name: String,
@@ -45,13 +51,37 @@ class CaddyConfigBuilder {
         servers[name] = CaddyServerBuilder().apply(block).build()
     }
 
-    fun build(): CaddyConfig = CaddyConfig(apps = CaddyApps(http = CaddyHttpApp(servers.toMap())))
+    /**
+     * Obtain certificates automatically from Let's Encrypt, registering with
+     * [email] so the CA can send expiry notices.
+     */
+    fun automaticTls(email: String) {
+        acmeEmail = email
+    }
+
+    fun build(): CaddyConfig =
+        CaddyConfig(
+            apps =
+                CaddyApps(
+                    http = CaddyHttpApp(servers.toMap()),
+                    tls =
+                        acmeEmail?.let {
+                            CaddyTlsApp(CaddyTlsAutomation(listOf(CaddyTlsPolicy(listOf(CaddyIssuer(email = it))))))
+                        },
+                ),
+        )
 }
 
 @CaddyDsl
 class CaddyServerBuilder {
     private val listen = mutableListOf<String>()
     private val routes = mutableListOf<CaddyRoute>()
+    private var automaticHttps: CaddyAutomaticHttps? = null
+
+    /** Serve plain http only: no certificates are obtained and no https redirects added. */
+    fun disableAutomaticHttps() {
+        automaticHttps = CaddyAutomaticHttps(disable = true)
+    }
 
     fun listen(vararg addresses: String) {
         listen.addAll(addresses)
@@ -63,7 +93,7 @@ class CaddyServerBuilder {
 
     fun build(): CaddyServer {
         require(listen.isNotEmpty()) { "a server must declare at least one listen address" }
-        return CaddyServer(listen = listen.toList(), routes = routes.toList())
+        return CaddyServer(listen = listen.toList(), routes = routes.toList(), automaticHttps = automaticHttps)
     }
 }
 

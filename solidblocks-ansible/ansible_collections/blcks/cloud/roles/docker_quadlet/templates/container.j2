@@ -1,0 +1,42 @@
+# {{ ansible_managed }}
+[Unit]
+Description={{ container.name }} container
+
+[Container]
+ContainerName={{ container.name }}
+Image={{ container.image }}
+{% for port in container.ports | default([]) %}
+PublishPort={{ port }}
+{% endfor %}
+{% for key, value in (container.environment | default({})).items() %}
+Environment={{ key }}={{ value }}
+{% endfor %}
+{% for volume in container.volumes | default([]) %}
+Volume={{ volume }}
+{% endfor %}
+{% if container.command is defined and container.command %}
+Exec={{ container.command }}
+{% endif %}
+{% if container.network is defined and container.network %}
+Network={{ container.network }}
+{% endif %}
+{% for option in container.podman_args | default([]) %}
+PodmanArgs={{ option }}
+{% endfor %}
+
+[Service]
+Restart={{ container.restart | default(docker_quadlet_restart) }}
+{% if docker_quadlet_ecr_registries | length > 0 %}
+{# quadlet has no AuthFile key, and a system service has no HOME, so podman and
+   the credential helper are pointed at the managed files through the
+   environment; without this a pull at boot is unauthenticated #}
+Environment=REGISTRY_AUTH_FILE={{ docker_quadlet_auth_file }}
+Environment=AWS_SHARED_CREDENTIALS_FILE={{ docker_quadlet_aws_dir }}/credentials
+Environment=AWS_CONFIG_FILE={{ docker_quadlet_aws_dir }}/config
+{% if docker_quadlet_ecr_role_arn | length > 0 %}
+Environment=AWS_PROFILE={{ docker_quadlet_aws_profile }}
+{% endif %}
+{% endif %}
+
+[Install]
+WantedBy=multi-user.target

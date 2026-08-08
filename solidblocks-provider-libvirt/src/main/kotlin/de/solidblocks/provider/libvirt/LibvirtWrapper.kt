@@ -417,7 +417,7 @@ class LibvirtWrapper(
     }
 
     companion object {
-        const val DEFAULT_IMAGE = "debian-12"
+        const val DEFAULT_IMAGE = "debian-13"
         const val DEFAULT_USER = "debian"
 
         private const val DEFAULT_SSH_TIMEOUT_SECONDS = 180L

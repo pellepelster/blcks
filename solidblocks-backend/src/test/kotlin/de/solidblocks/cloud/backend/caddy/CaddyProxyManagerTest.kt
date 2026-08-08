@@ -8,6 +8,7 @@ import de.solidblocks.caddy.model.CaddyRewrite
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager.Page
 import de.solidblocks.cloud.backend.service.ServicesService
 import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.keycloak.KeycloakProperties
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -17,15 +18,28 @@ import org.mockito.Mockito.mock
 import org.springframework.mock.env.MockEnvironment
 
 class CaddyProxyManagerTest {
-    private val manager =
+    private fun manager(sslDisable: Boolean = false) =
         CaddyProxyManager(
             mock(CaddyManager::class.java),
-            SolidblocksBaseConfiguration(rootDomain = "example.com", localAddress = "http://backend.example.internal:9090"),
+            SolidblocksBaseConfiguration(
+                rootDomain = "example.com",
+                localAddress = "http://backend.example.internal:9090",
+                sslDisable = sslDisable,
+            ),
             MockEnvironment(),
+            KeycloakProperties(
+                serverUrl = "http://keycloak.example.internal:8081",
+                realm = "blcks",
+                clientId = "blcks-frontend",
+                appRedirectUri = "http://localhost:4200",
+                admin = KeycloakProperties.Admin("master", "admin-cli", "admin", "admin"),
+            ),
             mock(TenantsService::class.java),
             mock(ServicesService::class.java),
             "/srv/pages",
         )
+
+    private val manager = manager()
 
     private fun routes(pages: List<Page>) =
         manager
@@ -43,6 +57,65 @@ class CaddyProxyManagerTest {
     }
 
     @Test
+    fun `the idp host proxies to the configured keycloak server`() {
+        manager.idpHost shouldBe "idp.example.com"
+
+        val route =
+            routes(emptyList()).routes.single { route ->
+                route.match?.single()?.host == listOf("idp.example.com")
+            }
+
+        val proxy = route.handle.single().shouldBeInstanceOf<CaddyReverseProxy>()
+        proxy.upstreams.single().dial shouldBe "keycloak.example.internal:8081"
+    }
+
+    @Test
+    fun `https is served with automatic certificates unless ssl is disabled`() {
+        val config = manager.config(emptyList())
+
+        config.apps
+            .shouldNotBeNull()
+            .tls
+            .shouldNotBeNull()
+            .automation
+            .shouldNotBeNull()
+            .policies
+            .single()
+            .issuers
+            .single()
+            .email shouldBe "info@example.com"
+
+        val server =
+            config.apps
+                .shouldNotBeNull()
+                .http
+                .shouldNotBeNull()
+                .servers
+                .getValue("blcks")
+        server.listen shouldBe listOf(":80", ":443")
+        server.automaticHttps shouldBe null
+    }
+
+    @Test
+    fun `ssl disabled serves plain http only`() {
+        val config = manager(sslDisable = true).config(emptyList())
+
+        config.apps.shouldNotBeNull().tls shouldBe null
+
+        val server =
+            config.apps
+                .shouldNotBeNull()
+                .http
+                .shouldNotBeNull()
+                .servers
+                .getValue("blcks")
+        server.listen shouldBe listOf(":80")
+        server.automaticHttps
+            .shouldNotBeNull()
+            .disable shouldBe true
+    }
+
+    @Test
     fun `a page is served under its name, tenant and root domain from its bucket data directory`() {
         manager.pageHost("acme", "blog") shouldBe "blog.acme.example.com"
         manager.pageRoot("acme", "blog") shouldBe "/srv/pages/acme-blog/data"
@@ -52,7 +125,7 @@ class CaddyProxyManagerTest {
     fun `the config proxies the api host to the configured local address`() {
         val server = routes(emptyList())
 
-        server.listen shouldBe listOf(":80")
+        server.listen shouldBe listOf(":80", ":443")
 
         val route = server.routes.first()
         route.match
@@ -96,10 +169,10 @@ class CaddyProxyManagerTest {
                 listOf(Page("acme", "blog"), Page("acme", "docs"), Page("globex", "www")),
             ).routes
 
-        // the api and s3 routes plus one per page
-        routes shouldHaveSize 5
+        // the api, s3 and idp routes plus one per page
+        routes shouldHaveSize 6
 
-        val pageRoutes = routes.drop(2)
+        val pageRoutes = routes.drop(3)
         pageRoutes.map {
             it.match!!
                 .single()

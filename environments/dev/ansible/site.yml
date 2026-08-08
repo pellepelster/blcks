@@ -2,7 +2,93 @@
 - name: Configure the dev environment
   hosts: blcks
   gather_facts: true
+
+  vars:
+    caddy_dir: "{{ storage_mount_point }}/caddy"
+
+  pre_tasks:
+    # Bind mount sources have to exist before the container starts, and the
+    # certificate/config state belongs on the data volume so a replaced
+    # container (or host) does not re-issue every certificate.
+    - name: Ensure the caddy directories exist
+      become: true
+      ansible.builtin.file:
+        path: "{{ caddy_dir }}/{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      loop:
+        - data
+        - config
+
+    - name: Install the caddy configuration
+      become: true
+      notify: Restart caddy
+      ansible.builtin.copy:
+        dest: "{{ caddy_dir }}/Caddyfile"
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          {
+          	# published to the host on localhost only; the default admin listener
+          	# binds the container's loopback, which the published port cannot reach
+          	admin 0.0.0.0:2019
+          }
+
+          :80 {
+          	respond "blcks caddy" 200
+          }
+
+          # binds 443 with caddy's internal CA until real sites are configured;
+          # without a TLS site nothing listens on 443 inside the container and the
+          # published port refuses connections
+          :443 {
+          	tls internal
+          	respond "blcks caddy" 200
+          }
+
+  handlers:
+    # the quadlet unit does not change when a mounted config file does, so the
+    # container has to be restarted explicitly to pick the new config up
+    - name: Restart caddy
+      become: true
+      ansible.builtin.systemd:
+        name: caddy.service
+        state: restarted
+
   roles:
     - role: blcks.cloud.storage
     - role: blcks.cloud.postgres_standalone
     - role: blcks_postgres_databases
+    - role: blcks.cloud.docker_quadlet
+      docker_quadlet_containers:
+        - name: keycloak
+          image: "{{ blcks_keycloak_image }}"
+          command: start-dev
+          ports:
+            - "8080:8080"
+          environment:
+            KC_DB: postgres
+            # podman resolves this to the host the container runs on
+            KC_DB_URL: "jdbc:postgresql://host.containers.internal:5432/keycloak"
+            KC_DB_USERNAME: keycloak
+            KC_DB_PASSWORD: "{{ blcks_postgres_databases_passwords.keycloak }}"
+            KC_BOOTSTRAP_ADMIN_USERNAME: admin
+            KC_BOOTSTRAP_ADMIN_PASSWORD: "{{ blcks_keycloak_admin_password }}"
+            KC_HEALTH_ENABLED: "true"
+
+        - name: caddy
+          image: docker.io/library/caddy:2.10.2
+          ports:
+            - "80:80"
+            - "443:443"
+            # HTTP/3
+            - "443:443/udp"
+            # the config API stays on the host's loopback
+            - "127.0.0.1:2019:2019"
+          volumes:
+            - "{{ caddy_dir }}/Caddyfile:/etc/caddy/Caddyfile:ro"
+            - "{{ caddy_dir }}/data:/data"
+            - "{{ caddy_dir }}/config:/config"

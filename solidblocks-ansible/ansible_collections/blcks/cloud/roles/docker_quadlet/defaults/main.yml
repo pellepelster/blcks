@@ -1,0 +1,26 @@
+---
+# Containers to deploy, each rendered as a systemd quadlet unit. Every entry
+# needs `name` and `image`; see meta/argument_specs.yml for the optional keys.
+docker_quadlet_containers: []
+# Directory the generator reads system wide quadlet units from.
+docker_quadlet_unit_dir: /etc/containers/systemd
+# Restart policy for the generated services.
+docker_quadlet_restart: always
+
+# --- private registries (ECR) --------------------------------------------------
+# ECR registries to pull from, as a list of
+# {registry: <account>.dkr.ecr.<region>.amazonaws.com, region: <region>}.
+# Pulls are authenticated by amazon-ecr-credential-helper, which mints a fresh
+# token per pull, so nothing on the host expires.
+docker_quadlet_ecr_registries: []
+# Credentials the helper authenticates with. Required when registries are set.
+docker_quadlet_ecr_access_key: ""
+docker_quadlet_ecr_secret_key: ""
+# Optional role the credentials assume before talking to ECR; the access key
+# then only needs sts:AssumeRole on it.
+docker_quadlet_ecr_role_arn: ""
+# Where the registry credentials and the AWS configuration are kept. Explicit
+# paths rather than root's $HOME, because a systemd service has no HOME and
+# would not find the default locations when pulling at boot.
+docker_quadlet_auth_file: /etc/containers/blcks-auth.json
+docker_quadlet_aws_dir: /etc/containers/aws

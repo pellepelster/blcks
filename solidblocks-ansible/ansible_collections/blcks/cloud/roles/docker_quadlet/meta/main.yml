@@ -1,0 +1,17 @@
+---
+galaxy_info:
+  role_name: docker_quadlet
+  author: Solidblocks
+  description: Deploy container images as systemd services using podman quadlets.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - trixie
+  galaxy_tags:
+    - debian
+    - containers
+    - podman
+    - systemd
+dependencies: []

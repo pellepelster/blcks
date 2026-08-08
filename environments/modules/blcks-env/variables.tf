@@ -21,9 +21,9 @@ variable "location" {
 }
 
 variable "image" {
-  description = "Image the server boots from."
+  description = "Image the server boots from. Debian 13 or newer: the containers are deployed as podman quadlets, which need podman 4.4 (Debian 12 ships 4.3)."
   type        = string
-  default     = "debian-12"
+  default     = "debian-13"
 }
 
 variable "ssh_keys" {
@@ -54,4 +54,16 @@ variable "databases" {
   description = "Application databases provisioned on the server; one login role per database, owning it."
   type        = set(string)
   default     = []
+}
+
+variable "dns_zone" {
+  description = "Hetzner DNS zone the environment's records are created in; empty disables DNS."
+  type        = string
+  default     = ""
+}
+
+variable "dns_ttl" {
+  description = "TTL of the environment's DNS records."
+  type        = number
+  default     = 300
 }

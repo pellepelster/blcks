@@ -1,0 +1,11 @@
+---
+# Internal, not meant to be overridden: profile name used when the credentials
+# assume a role, and the environment the ECR credential helper is invoked with.
+docker_quadlet_aws_profile: blcks
+
+docker_quadlet_helper_environment: >-
+  {{ {} if docker_quadlet_ecr_registries | length == 0 else
+     ({'AWS_SHARED_CREDENTIALS_FILE': docker_quadlet_aws_dir ~ '/credentials',
+       'AWS_CONFIG_FILE': docker_quadlet_aws_dir ~ '/config'}
+      | combine({'AWS_PROFILE': docker_quadlet_aws_profile}
+                if docker_quadlet_ecr_role_arn | length > 0 else {})) }}
