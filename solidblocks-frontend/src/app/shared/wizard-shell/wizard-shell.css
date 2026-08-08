@@ -34,8 +34,9 @@
   background: var(--bs-border-color);
 }
 
+/* the segment leading out of a completed step reads as done */
 .stepper-item.done::after {
-  background: #30c070;
+  background: var(--app-accent);
 }
 
 .stepper-marker {
@@ -54,16 +55,16 @@
 }
 
 .stepper-item.done .stepper-marker {
-  background: #30c070;
+  background: var(--app-accent);
   border-color: transparent;
-  color: #08140d;
+  color: var(--app-accent-ink);
 }
 
 .stepper-item.current .stepper-marker {
   background: var(--bs-emphasis-color);
   border-color: transparent;
   color: var(--bs-body-bg);
-  box-shadow: 0 0 0 4px rgba(48, 192, 112, 0.13);
+  box-shadow: 0 0 0 4px var(--app-accent-ring);
 }
 
 .stepper-label {
@@ -79,31 +80,4 @@
 .stepper-item.done .stepper-label {
   color: var(--bs-emphasis-color);
   font-weight: 600;
-}
-
-.option-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.option {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  width: 100%;
-  padding: 0.7rem 0.9rem;
-  border: 1px solid var(--bs-border-color);
-  border-radius: 0.55rem;
-  background: var(--bs-card-bg);
-  text-align: left;
-}
-
-.option:hover {
-  border-color: #30c070;
-}
-
-.option.selected {
-  border-color: #30c070;
-  box-shadow: 0 0 0 3px rgba(48, 192, 112, 0.13);
 }

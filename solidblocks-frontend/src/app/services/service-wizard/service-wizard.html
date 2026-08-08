@@ -1,13 +1,13 @@
-<div class="page" style="max-width: 1180px">
+<div class="page page-wizard">
   @if (loading()) {
     <p class="text-muted">Loading…</p>
   } @else if (error()) {
     <div class="alert alert-danger" role="alert">Could not load service configuration.</div>
   } @else if (!selected()) {
     <app-page-header title="Create service" subtitle="Choose a service type" />
-    <div class="type-grid">
+    <div class="card-grid">
       @for (config of configs(); track config.type) {
-        <button type="button" class="type-card card" (click)="select(config)">
+        <button type="button" class="card-tile type-card card" (click)="select(config)">
           <div class="type-logo">
             @if (logos.has(config.type)) {
               <span class="type-monogram font-mono">{{ monogram(config.type) }}</span>
@@ -29,76 +29,33 @@
       <button type="button" routerLink="/home" class="btn btn-link px-0">× Cancel</button>
     </app-page-header>
 
-    <div class="wizard-grid">
-      <ol class="stepper">
-        @for (step of steps(); track step.id; let i = $index) {
-          <li
-            class="stepper-item"
-            [class.done]="i < stepIndex()"
-            [class.current]="i === stepIndex()"
-            [class.last]="i === steps().length - 1"
-          >
-            <button
-              type="button"
-              class="stepper-marker"
-              (click)="goTo(i)"
-              [disabled]="validating()"
-              [attr.aria-current]="i === stepIndex()"
-            >
-              @if (i < stepIndex()) {
-                ✓
-              } @else {
-                {{ i + 1 }}
-              }
-            </button>
-            <button type="button" class="stepper-label" (click)="goTo(i)" [disabled]="validating()">
-              {{ stepTitle(step) }}
-            </button>
-          </li>
-        }
-      </ol>
+    <app-wizard-shell
+      [steps]="stepTitles()"
+      [stepIndex]="stepIndex()"
+      [isFirst]="isFirst()"
+      [isLast]="isLast()"
+      [canContinue]="!stepInvalid() && !validating()"
+      [busy]="validating()"
+      [continueLabel]="validating() ? 'Checking…' : 'Continue →'"
+      (stepSelected)="goTo($event)"
+      (next)="next()"
+      (previous)="previous()"
+    >
+      <app-form-errors [errors]="errors()" />
 
-      <div class="card">
-        <div class="card-body">
-          <app-form-errors [errors]="errors()" />
+      @if (currentStep(); as step) {
+        <app-wizard-step [step]="step" [stepGroup]="stepGroup()" [errors]="errors()" />
+      }
 
-          @if (currentStep(); as step) {
-            <app-wizard-step [step]="step" [stepGroup]="stepGroup()" [errors]="errors()" />
-          }
-        </div>
-
-        <div class="card-footer d-flex gap-2">
-          <button
-            type="button"
-            class="btn btn-outline-secondary"
-            [disabled]="isFirst()"
-            (click)="previous()"
-          >
-            ← Back
-          </button>
-          <div class="ms-auto">
-            @if (isLast()) {
-              <button
-                type="button"
-                class="btn btn-primary"
-                [disabled]="submitting() || formInvalid()"
-                (click)="submit()"
-              >
-                {{ submitting() ? 'Creating…' : 'Create service' }}
-              </button>
-            } @else {
-              <button
-                type="button"
-                class="btn btn-primary"
-                [disabled]="stepInvalid() || validating()"
-                (click)="next()"
-              >
-                {{ validating() ? 'Checking…' : 'Continue →' }}
-              </button>
-            }
-          </div>
-        </div>
-      </div>
-    </div>
+      <button
+        submit
+        type="button"
+        class="btn btn-primary"
+        [disabled]="submitting() || formInvalid()"
+        (click)="submit()"
+      >
+        {{ submitting() ? 'Creating…' : 'Create service' }}
+      </button>
+    </app-wizard-shell>
   }
 </div>

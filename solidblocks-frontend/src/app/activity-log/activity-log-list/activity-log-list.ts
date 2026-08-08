@@ -13,7 +13,6 @@ const PAGE_SIZE = 50;
   selector: 'app-activity-log-list',
   imports: [ResourceListPage, LocalDateTimePipe, Paginator],
   templateUrl: './activity-log-list.html',
-  styleUrl: './activity-log-list.css',
 })
 export class ActivityLogList {
   private readonly activityLogService = inject(ActivityLogControllerService);

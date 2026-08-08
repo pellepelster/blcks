@@ -124,8 +124,16 @@ $badge-border-radius: 0.25rem;
 // ─── 6b. App surface variables ──────────────────────────────────────────────
 // The navigation rail sits a shade darker than the main canvas, so the content
 // area reads as the lighter working surface (see the side-bar component).
+// The accent variables expose the brand green to component stylesheets, which
+// cannot read the scss variables.
 :root {
   --app-sidebar-bg: #{$paper-sidebar};
+  --app-accent: #{$term-green};
+  // text/icon color on a solid accent fill
+  --app-accent-ink: #08140d;
+  // translucent accent, used as the selection ring and hover fill
+  --app-accent-ring: #{rgba($term-green, 0.13)};
+  --app-accent-glow: #{rgba($term-green, 0.6)};
 }
 
 // ─── 7. Custom components — the terminal character ──────────────────────────

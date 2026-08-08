@@ -11,7 +11,6 @@ import { Input } from '../dynamic-form';
   selector: 'app-register',
   imports: [ReactiveFormsModule, Input, RouterLink, FormErrors],
   templateUrl: './register.html',
-  styleUrl: './register.css',
 })
 export class Register {
   private readonly fb = inject(FormBuilder);

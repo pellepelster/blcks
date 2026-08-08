@@ -1,29 +1,4 @@
-.choice-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 16px;
-}
-
+/* the shared .card-tile with a centered single line label */
 .choice-card {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1.5rem 1rem;
-  cursor: pointer;
-  text-align: center;
   font-weight: 600;
-  background: var(--bs-card-bg);
-}
-
-.choice-card:hover {
-  border-color: #30c070;
-}
-
-.choice-card.selected {
-  border-color: #30c070;
-  box-shadow: 0 0 0 4px rgba(48, 192, 112, 0.13);
-}
-
-.choice-card.is-invalid {
-  border-color: var(--bs-form-invalid-border-color);
 }

@@ -9,7 +9,6 @@ import { FieldControl } from '../field-control';
  */
 @Component({
   selector: 'app-checkbox',
-  imports: [],
   templateUrl: './checkbox.html',
 })
 export class Checkbox extends FieldControl<boolean> {

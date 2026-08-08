@@ -46,7 +46,6 @@ import {
   selector: 'app-service-editor',
   imports: [ConfigContainer, RouterLink, FormErrors, PageHeader],
   templateUrl: './service-editor.html',
-  styleUrl: './service-editor.css',
   providers: [{ provide: DynamicFormModel, useExisting: ServiceEditor }],
 })
 export class ServiceEditor implements DynamicFormModel, OnInit {

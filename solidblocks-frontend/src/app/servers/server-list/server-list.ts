@@ -16,7 +16,6 @@ import { countSubtitle, formatDisk, formatMemory, load, ResourceListPage } from 
   selector: 'app-server-list',
   imports: [RouterLink, ResourceListPage, FormErrors],
   templateUrl: './server-list.html',
-  styleUrl: './server-list.css',
 })
 export class ServerList {
   private readonly serverService = inject(ServersControllerService);

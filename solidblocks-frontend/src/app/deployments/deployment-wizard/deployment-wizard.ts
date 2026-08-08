@@ -13,15 +13,14 @@ import {
 } from '../../api';
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { PageHeader } from '../../page-header/page-header';
-import { LocalDateTimePipe, stepNav } from '../../shared';
+import { LocalDateTimePipe, stepNav, WizardShell } from '../../shared';
 
 const STEPS = ['Service', 'Version', 'Environment'] as const;
 
 @Component({
   selector: 'app-deployment-wizard',
-  imports: [RouterLink, PageHeader, FormErrors, LocalDateTimePipe],
+  imports: [RouterLink, PageHeader, FormErrors, LocalDateTimePipe, WizardShell],
   templateUrl: './deployment-wizard.html',
-  styleUrl: './deployment-wizard.css',
 })
 export class DeploymentWizard {
   private readonly deploymentService = inject(DeploymentsControllerService);
@@ -29,7 +28,7 @@ export class DeploymentWizard {
   private readonly environmentsService = inject(EnvironmentsControllerService);
   private readonly router = inject(Router);
 
-  protected readonly steps = STEPS;
+  protected readonly steps = [...STEPS];
   private readonly nav = stepNav(STEPS.length);
   protected readonly stepIndex = this.nav.index;
 

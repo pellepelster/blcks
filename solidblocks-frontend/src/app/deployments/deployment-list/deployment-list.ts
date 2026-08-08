@@ -8,7 +8,6 @@ import { countSubtitle, load, ResourceListPage } from '../../shared';
   selector: 'app-deployment-list',
   imports: [RouterLink, ResourceListPage],
   templateUrl: './deployment-list.html',
-  styleUrl: './deployment-list.css',
 })
 export class DeploymentList {
   private readonly deploymentService = inject(DeploymentsControllerService);

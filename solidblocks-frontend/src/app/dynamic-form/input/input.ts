@@ -1,6 +1,7 @@
 import { Component, input, signal } from '@angular/core';
 
 import { FieldControl } from '../field-control';
+import { FieldShell } from '../field-shell/field-shell';
 
 /**
  * Generic form input that renders a label, an input control and any backend
@@ -8,10 +9,9 @@ import { FieldControl } from '../field-control';
  * custom-styles validation pattern.
  */
 @Component({
+  imports: [FieldShell],
   selector: 'app-input',
-  imports: [],
   templateUrl: './input.html',
-  styleUrl: './input.css',
 })
 export class Input extends FieldControl<string> {
   readonly type = input('text');

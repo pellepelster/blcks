@@ -14,7 +14,6 @@ import { displayTitle } from '../wizard-form';
   selector: 'app-config-container',
   imports: [ConfigOption],
   templateUrl: './config-container.html',
-  styleUrl: './config-container.css',
 })
 export class ConfigContainer {
   readonly container = input.required<ConfigurationOptionContainer>();

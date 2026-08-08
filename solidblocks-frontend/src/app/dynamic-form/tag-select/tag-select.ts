@@ -1,5 +1,6 @@
 import { Component, ElementRef, HostListener, computed, inject, signal } from '@angular/core';
 
+import { FieldShell } from '../field-shell/field-shell';
 import { MultiChoiceControl } from '../multi-choice-control';
 
 /**
@@ -9,8 +10,8 @@ import { MultiChoiceControl } from '../multi-choice-control';
  * a choice option whose `display` is `tag`.
  */
 @Component({
+  imports: [FieldShell],
   selector: 'app-tag-select',
-  imports: [],
   templateUrl: './tag-select.html',
   styleUrl: './tag-select.css',
 })

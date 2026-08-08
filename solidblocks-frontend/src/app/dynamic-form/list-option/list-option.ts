@@ -1,26 +1,9 @@
-import { Component, inject, input, signal } from '@angular/core';
+import { Component, forwardRef, inject, input, signal } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 
-import {
-  ChoiceConfigurationOption,
-  DropdownChoice,
-  ErrorMessageResponse,
-  ListConfigurationOption,
-  SimpleConfigurationOption,
-} from '../../api';
-import { CardSelect } from '../card-select/card-select';
-import { Checkbox } from '../checkbox/checkbox';
-import { Input } from '../input/input';
-import { MultiSelect } from '../multi-select/multi-select';
-import { Select } from '../select/select';
-import { TagSelect } from '../tag-select/tag-select';
-import {
-  buildListItemGroup,
-  CHOICE_DISPLAY,
-  OPTION_TYPE,
-  optionId,
-  optionTitle,
-} from '../wizard-form';
+import { ErrorMessageResponse, ListConfigurationOption } from '../../api';
+import { ConfigOption } from '../config-option/config-option';
+import { buildListItemGroup, optionId, optionTitle } from '../wizard-form';
 
 /**
  * Renders a list option as a stack of cards. Each card is one item (a group of
@@ -29,9 +12,9 @@ import {
  */
 @Component({
   selector: 'app-list-option',
-  imports: [ReactiveFormsModule, Input, Select, CardSelect, MultiSelect, TagSelect, Checkbox],
+  // forwardRef: ConfigOption renders list options, so the two reference each other
+  imports: [ReactiveFormsModule, forwardRef(() => ConfigOption)],
   templateUrl: './list-option.html',
-  styleUrl: './list-option.css',
 })
 export class ListOption {
   private readonly fb = inject(FormBuilder);
@@ -47,18 +30,7 @@ export class ListOption {
     return this.array().controls as FormGroup[];
   }
 
-  protected readonly fieldId = optionId;
   protected readonly optionTitle = optionTitle;
-  protected readonly optionType = OPTION_TYPE;
-  protected readonly choiceDisplay = CHOICE_DISPLAY;
-
-  protected choices(sub: SimpleConfigurationOption): DropdownChoice[] {
-    return (sub as ChoiceConfigurationOption).choices;
-  }
-
-  protected display(sub: SimpleConfigurationOption): string {
-    return (sub as ChoiceConfigurationOption).display;
-  }
 
   protected summary(item: FormGroup): string {
     return this.option()

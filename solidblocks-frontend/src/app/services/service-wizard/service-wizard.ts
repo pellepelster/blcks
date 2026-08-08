@@ -12,7 +12,7 @@ import {
 } from '../../api';
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { PageHeader } from '../../page-header/page-header';
-import { FailedImages, load, stepNav } from '../../shared';
+import { FailedImages, load, stepNav, WizardShell } from '../../shared';
 import { WizardStep } from './wizard-step/wizard-step';
 import {
   buildForm,
@@ -31,7 +31,7 @@ import {
  */
 @Component({
   selector: 'app-service-wizard',
-  imports: [WizardStep, RouterLink, FormErrors, PageHeader],
+  imports: [WizardStep, RouterLink, FormErrors, PageHeader, WizardShell],
   templateUrl: './service-wizard.html',
   styleUrl: './service-wizard.css',
   providers: [{ provide: DynamicFormModel, useExisting: ServiceWizard }],
@@ -69,6 +69,7 @@ export class ServiceWizard implements DynamicFormModel {
   protected readonly isFirst = this.nav.isFirst;
   protected readonly isLast = this.nav.isLast;
   protected readonly currentStep = computed(() => this.steps()[this.stepIndex()] ?? null);
+  protected readonly stepTitles = computed(() => this.steps().map(displayTitle));
   protected readonly stepGroup = computed(
     () => this.form()?.get(this.currentStep()?.id ?? '') as FormGroup,
   );

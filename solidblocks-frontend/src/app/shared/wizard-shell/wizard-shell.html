@@ -1,0 +1,65 @@
+<div class="wizard-grid">
+  <ol class="stepper">
+    @for (step of steps(); track step; let i = $index) {
+      <li
+        class="stepper-item"
+        [class.done]="i < stepIndex()"
+        [class.current]="i === stepIndex()"
+        [class.last]="i === steps().length - 1"
+      >
+        <button
+          type="button"
+          class="stepper-marker"
+          (click)="stepSelected.emit(i)"
+          [disabled]="busy()"
+          [attr.aria-current]="i === stepIndex()"
+        >
+          @if (i < stepIndex()) {
+            ✓
+          } @else {
+            {{ i + 1 }}
+          }
+        </button>
+        <button
+          type="button"
+          class="stepper-label"
+          (click)="stepSelected.emit(i)"
+          [disabled]="busy()"
+        >
+          {{ step }}
+        </button>
+      </li>
+    }
+  </ol>
+
+  <div class="card">
+    <div class="card-body">
+      <ng-content />
+    </div>
+
+    <div class="card-footer d-flex gap-2">
+      <button
+        type="button"
+        class="btn btn-outline-secondary"
+        [disabled]="isFirst()"
+        (click)="previous.emit()"
+      >
+        ← Back
+      </button>
+      <div class="ms-auto">
+        @if (isLast()) {
+          <ng-content select="[submit]" />
+        } @else {
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="!canContinue()"
+            (click)="next.emit()"
+          >
+            {{ continueLabel() }}
+          </button>
+        }
+      </div>
+    </div>
+  </div>
+</div>

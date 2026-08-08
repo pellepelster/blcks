@@ -20,7 +20,6 @@ export function toErrorMessages(
  */
 @Component({
   selector: 'app-form-errors',
-  imports: [],
   templateUrl: './form-errors.html',
 })
 export class FormErrors {

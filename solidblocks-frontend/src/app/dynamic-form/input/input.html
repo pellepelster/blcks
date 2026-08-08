@@ -1,27 +1,19 @@
-<label [for]="id" class="form-label">
-  {{ label() }}
-  @if (required()) {
-    <span class="text-danger" aria-hidden="true">&nbsp;*</span>
-  }
-</label>
-@if (description()) {
-  <div class="form-text mt-0 mb-1">{{ description() }}</div>
-}
-<input
-  [id]="id"
-  [type]="type()"
-  class="form-control"
-  [class.is-invalid]="fieldErrors().length > 0 || controlError()"
-  [value]="value()"
-  [disabled]="disabled()"
-  (input)="onInput($event)"
-  (blur)="onTouched()"
-/>
-@for (error of fieldErrors(); track error.code) {
-  <div class="invalid-feedback">{{ error.message }}</div>
-}
-@if (fieldErrors().length === 0) {
-  @for (message of controlMessages(); track message) {
-    <div class="invalid-feedback">{{ message }}</div>
-  }
-}
+<app-field-shell
+  [for]="id"
+  [label]="label()"
+  [description]="description()"
+  [required]="required()"
+  [fieldErrors]="fieldErrors()"
+  [controlMessages]="controlMessages()"
+>
+  <input
+    [id]="id"
+    [type]="type()"
+    class="form-control"
+    [class.is-invalid]="fieldErrors().length > 0 || controlError()"
+    [value]="value()"
+    [disabled]="disabled()"
+    (input)="onInput($event)"
+    (blur)="onTouched()"
+  />
+</app-field-shell>

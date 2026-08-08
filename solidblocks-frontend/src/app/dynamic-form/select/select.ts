@@ -2,6 +2,7 @@ import { Component, input, signal } from '@angular/core';
 
 import { DropdownChoice } from '../../api';
 import { FieldControl } from '../field-control';
+import { FieldShell } from '../field-shell/field-shell';
 
 /**
  * Dropdown form control that renders a label, a `<select>` built from
@@ -9,8 +10,8 @@ import { FieldControl } from '../field-control';
  * name. The selected choice's `name` is the stored value; its `label` is shown.
  */
 @Component({
+  imports: [FieldShell],
   selector: 'app-select',
-  imports: [],
   templateUrl: './select.html',
 })
 export class Select extends FieldControl<string> {

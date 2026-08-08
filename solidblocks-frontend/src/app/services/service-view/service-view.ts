@@ -30,7 +30,6 @@ interface ViewSection {
  */
 @Component({
   selector: 'app-service-view',
-  imports: [],
   templateUrl: './service-view.html',
   styleUrl: './service-view.css',
 })

@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 
+import { FieldShell } from '../field-shell/field-shell';
 import { MultiChoiceControl } from '../multi-choice-control';
 
 /**
@@ -8,8 +9,8 @@ import { MultiChoiceControl } from '../multi-choice-control';
  * shows the choice `label`. Used for a choice option whose `display` is `multi`.
  */
 @Component({
+  imports: [FieldShell],
   selector: 'app-multi-select',
-  imports: [],
   templateUrl: './multi-select.html',
 })
 export class MultiSelect extends MultiChoiceControl {

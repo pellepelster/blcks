@@ -60,15 +60,15 @@
 }
 
 .nav-item.active {
-  background: rgba(48, 192, 112, 0.13);
+  background: var(--app-accent-ring);
   color: var(--bs-emphasis-color);
   font-weight: 600;
 }
 
 .nav-item.active .nav-square {
   border-color: transparent;
-  background: #30c070;
-  box-shadow: 0 0 6px rgba(48, 192, 112, 0.6);
+  background: var(--app-accent);
+  box-shadow: 0 0 6px var(--app-accent-glow);
 }
 
 .sidebar-footer {
