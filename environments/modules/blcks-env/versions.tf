@@ -4,7 +4,7 @@ terraform {
   required_providers {
     hcloud = {
       source  = "hetznercloud/hcloud"
-      version = "~> 1.48"
+      version = ">= 1.53"
     }
     aws = {
       source  = "hashicorp/aws"
@@ -22,9 +22,9 @@ terraform {
       source  = "hashicorp/local"
       version = "~> 2.5"
     }
-    hetznerdns = {
-      source  = "germanbrew/hetznerdns"
-      version = "~> 3.0"
+    keycloak = {
+      source  = "keycloak/keycloak"
+      version = "~> 5.0"
     }
   }
 }

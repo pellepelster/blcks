@@ -19,6 +19,10 @@ Exec={{ container.command }}
 {% endif %}
 {% if container.network is defined and container.network %}
 Network={{ container.network }}
+{% elif docker_quadlet_network %}
+{# referencing the .network unit makes systemd order the container after the
+   generated network service, which creates the podman network on demand #}
+Network={{ docker_quadlet_network }}.network
 {% endif %}
 {% for option in container.podman_args | default([]) %}
 PodmanArgs={{ option }}

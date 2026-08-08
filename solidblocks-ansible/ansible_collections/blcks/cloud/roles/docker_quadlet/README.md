@@ -15,7 +15,19 @@ Debian 12 ships podman 4.3, which has no quadlet generator, and the role fails
 with an explicit message rather than writing units nothing will ever read.
 
 Images are pulled by the role rather than on first start, so a registry problem
-surfaces as a failed task instead of a service that never comes up.
+surfaces as a failed task instead of a service that never comes up. With
+`docker_quadlet_pull_always` the role also restarts containers whose image
+changed under an unchanged tag (e.g. a moved `latest`); otherwise the newer
+image sits idle until something else restarts the service.
+
+## Shared network
+
+Set `docker_quadlet_network` and the role writes a `<name>.network` quadlet
+unit and puts every container on that network, so the containers resolve each
+other by container name (podman's default bridge has no DNS, which is why a
+named network is needed). A container's own `network` key overrides this for
+that container. Ports only need to be published for traffic that really enters
+from outside the host.
 
 ## Private images (ECR)
 
@@ -39,6 +51,8 @@ and would otherwise find no credentials when it has to pull at boot.
 | `docker_quadlet_containers` | `[]` | Containers to deploy (see below). |
 | `docker_quadlet_unit_dir` | `/etc/containers/systemd` | Directory the generator reads units from. |
 | `docker_quadlet_restart` | `always` | Default `Restart=` for the generated services. |
+| `docker_quadlet_network` | `""` | Shared podman network all containers join; empty disables it. |
+| `docker_quadlet_pull_always` | `false` | Restart containers whose image changed under an unchanged tag. |
 | `docker_quadlet_ecr_registries` | `[]` | ECR registries to pull from: `{registry, region}` entries. |
 | `docker_quadlet_ecr_access_key` | `""` | Access key id for the credential helper. |
 | `docker_quadlet_ecr_secret_key` | `""` | Secret access key for the credential helper. |
@@ -56,7 +70,7 @@ Each entry of `docker_quadlet_containers` takes:
 | `environment` | no | Mapping of environment variables. |
 | `volumes` | no | List of `Volume` values, e.g. `"/srv/data:/data"`. |
 | `command` | no | Arguments replacing the image's default command. |
-| `network` | no | `Network` value for the container. |
+| `network` | no | Raw `Network` value for the container; overrides `docker_quadlet_network`. |
 | `podman_args` | no | List of raw podman arguments. |
 | `restart` | no | Overrides `docker_quadlet_restart` for this container. |
 

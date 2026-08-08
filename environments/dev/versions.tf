@@ -11,15 +11,11 @@ terraform {
   required_providers {
     hcloud = {
       source  = "hetznercloud/hcloud"
-      version = "~> 1.48"
+      version = ">= 1.53"
     }
     aws = {
       source  = "hashicorp/aws"
       version = "~> 5.0"
-    }
-    hetznerdns = {
-      source  = "germanbrew/hetznerdns"
-      version = "~> 3.0"
     }
   }
 }
@@ -30,6 +26,4 @@ provider "aws" {
   region = "eu-central-1"
 }
 
-# reads the token from HETZNER_DNS_API_TOKEN (injected from pass by the mise task)
-provider "hetznerdns" {}
 

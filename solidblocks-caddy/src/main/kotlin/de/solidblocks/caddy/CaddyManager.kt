@@ -24,7 +24,7 @@ class CaddyManager(
     // HTTP/1.1: the admin endpoint closes connections on the default h2c upgrade attempt
     private val httpClient: HttpClient = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build(),
 ) {
-    private val adminUrl = adminUrl.trimEnd('/')
+    val adminUrl: String = adminUrl.trimEnd('/')
 
     // the model is a typed subset of caddy's schema, so unknown fields must not fail reads
     private val mapper: ObjectMapper =

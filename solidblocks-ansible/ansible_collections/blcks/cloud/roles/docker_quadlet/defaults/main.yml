@@ -6,6 +6,13 @@ docker_quadlet_containers: []
 docker_quadlet_unit_dir: /etc/containers/systemd
 # Restart policy for the generated services.
 docker_quadlet_restart: always
+# Name of a shared podman network all containers join, so they reach each other
+# by container name. Empty disables it; a container's own `network` key wins.
+docker_quadlet_network: ""
+# Restart containers whose image changed under an unchanged tag (e.g. a moved
+# `latest`). Images are pulled on every run either way; without this the newer
+# image only takes effect when something else restarts the service.
+docker_quadlet_pull_always: false
 
 # --- private registries (ECR) --------------------------------------------------
 # ECR registries to pull from, as a list of

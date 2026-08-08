@@ -20,7 +20,8 @@ argument_specs:
           - "Optional per entry: C(ports) (list of PublishPort values, e.g.
             \"8080:80\"), C(environment) (mapping), C(volumes) (list of Volume
             values), C(command) (overrides the image's entrypoint arguments),
-            C(network), C(podman_args) (list of raw podman arguments) and
+            C(network) (raw Network value, overrides docker_quadlet_network),
+            C(podman_args) (list of raw podman arguments) and
             C(restart) (overrides docker_quadlet_restart for that container)."
       docker_quadlet_unit_dir:
         type: path
@@ -32,6 +33,23 @@ argument_specs:
         description: >-
           Default systemd Restart= policy for the generated services; a
           container may override it with its own C(restart) key.
+      docker_quadlet_network:
+        type: str
+        default: ""
+        description:
+          - Name of a shared podman network the role creates (as a quadlet
+            C(.network) unit) and puts every container on, so the containers
+            reach each other by container name. Empty disables it.
+          - A container's own C(network) key takes precedence for that
+            container.
+      docker_quadlet_pull_always:
+        type: bool
+        default: false
+        description:
+          - Restart containers whose image changed under an unchanged tag (for
+            example a moved C(latest)). Images are pulled on every run either
+            way; without this option a newer image only takes effect when
+            something else restarts the service.
       docker_quadlet_ecr_registries:
         type: list
         elements: dict

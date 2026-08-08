@@ -68,10 +68,26 @@ resource "aws_ecr_repository" "keycloak" {
   }
 }
 
+resource "aws_ecr_repository" "controller" {
+  name = "blcks-${var.name}/controller"
+  tags = var.labels
+
+  force_delete = true
+
+  image_scanning_configuration {
+    scan_on_push = true
+  }
+}
+
 # Untagged images are the leftovers of pushing a new :latest; nothing can pull
 # them, so keep only a short grace period for an accidental overwrite.
-resource "aws_ecr_lifecycle_policy" "keycloak" {
-  repository = aws_ecr_repository.keycloak.name
+resource "aws_ecr_lifecycle_policy" "images" {
+  for_each = {
+    keycloak   = aws_ecr_repository.keycloak.name
+    controller = aws_ecr_repository.controller.name
+  }
+
+  repository = each.value
 
   policy = jsonencode({
     rules = [
@@ -124,7 +140,7 @@ resource "aws_iam_user_policy" "server" {
           "ecr:DescribeImages",
           "ecr:ListImages",
         ]
-        Resource = aws_ecr_repository.keycloak.arn
+        Resource = [aws_ecr_repository.keycloak.arn, aws_ecr_repository.controller.arn]
       },
       {
         Sid      = "ListTheBackupBucket"

@@ -2,20 +2,20 @@
 
 Multi-project Gradle build:
 
-- `solidblocks-backend` — Spring Boot (Kotlin) REST API.
+- `solidblocks-controller` — Spring Boot (Kotlin) REST API; `dockerBuildImage` packages it as the `blcks-controller` image (`mise controller:build`).
 - `solidblocks-model` — jOOQ data model/repositories; codegen applies the Liquibase changelog to the local Postgres `jooq` database (localhost:5432, provisioned by `mise env:local:start`).
-- `solidblocks-frontend` — Angular app; API client generated from the backend's OpenAPI spec.
-- `solidblocks-keycloak` — Kotlin library for the Keycloak admin API (`KeycloakManager`, `KeycloakConfig`/`KeycloakProperties`); the backend imports `KeycloakConfig` to get the beans.
-- `solidblocks-keycloak-theme` — Keycloakify (Angular) login theme. `buildKeycloakImage` bakes it into a Keycloak image; `assemble` builds both. Preview via `mise keycloak:storybook`.
+- `solidblocks-frontend` — Angular app; API client generated from the controller's OpenAPI spec.
+- `solidblocks-keycloak` — Kotlin library for the Keycloak admin API (`KeycloakManager`, `KeycloakConfig`/`KeycloakProperties`); the controller imports `KeycloakConfig` to get the beans.
+- `solidblocks-keycloak-theme` — Keycloakify (Angular) login theme. `buildKeycloakImage` bakes it into the `blcks-keycloak` image (`mise keycloak:build`); `assemble` builds both. Preview via `mise keycloak:storybook`.
 
 ## Naming
 
 - **Source code** uses `solidblocks`: module names/dirs `solidblocks-*`, JVM package / Gradle group `de.solidblocks`.
-- **Generated artifacts and runtime/infra identifiers use `blcks`** — Keycloak realm, client ids (`blcks-frontend`), theme name/image (`blcks-keycloak`), database/datasource, compose project/network (`blcks-local`), email domain (`blcks.local`), theme assets. npm/Angular `name` fields stay `blcks-*`. Keep new artifacts on this split.
+- **Generated artifacts and runtime/infra identifiers use `blcks`** — Keycloak realm, client ids (`blcks-frontend`), theme name/image (`blcks-keycloak`), controller image (`blcks-controller`), database/datasource, compose project/network (`blcks-local`), email domain (`blcks.local`), theme assets. npm/Angular `name` fields stay `blcks-*`. Keep new artifacts on this split.
 
 ## Architecture
 
-- Every business entity (`User`, `Group`, `Environment`, `Tenant`, …) is owned by a `<Entity>Service` in `solidblocks-backend`. All business logic and orchestration for that entity lives in its service.
+- Every business entity (`User`, `Group`, `Environment`, `Tenant`, …) is owned by a `<Entity>Service` in `solidblocks-controller`. All business logic and orchestration for that entity lives in its service.
 - A `<Entity>Service` is the **only** code that talks to its own `<Entity>Repository` (the jOOQ repositories in `solidblocks-model`). Controllers, seeders and other callers go through the service, never the repository.
 - A `<Entity>Service` **never** uses another entity's `<Entity>Repository` directly — it depends on that entity's `<Entity>Service` instead (e.g. `EnvironmentService` calls `TenantService`, not `TenantsRepository`). This keeps each entity's invariants in one place and avoids cross-entity coupling at the data layer.
 - Secrets cross the model boundary only as `EncryptedSecret` (encrypted at rest); services own encryption, decryption and key handling — repositories never see key material or plaintext secrets.

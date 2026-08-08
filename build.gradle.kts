@@ -9,5 +9,5 @@ plugins {
 // to also build the backend and frontend.
 tasks.named("build") {
     description = "Builds both the backend and the frontend."
-    dependsOn(":solidblocks-backend:build", ":solidblocks-frontend:build")
+    dependsOn(":solidblocks-controller:build", ":solidblocks-frontend:build")
 }

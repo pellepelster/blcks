@@ -3,10 +3,10 @@ package de.solidblocks.caddy
 import de.solidblocks.caddy.model.CaddyApps
 import de.solidblocks.caddy.model.CaddyAutomaticHttps
 import de.solidblocks.caddy.model.CaddyConfig
-import de.solidblocks.caddy.model.CaddyIssuer
 import de.solidblocks.caddy.model.CaddyFileServer
 import de.solidblocks.caddy.model.CaddyHandler
 import de.solidblocks.caddy.model.CaddyHttpApp
+import de.solidblocks.caddy.model.CaddyIssuer
 import de.solidblocks.caddy.model.CaddyMatch
 import de.solidblocks.caddy.model.CaddyReverseProxy
 import de.solidblocks.caddy.model.CaddyRewrite

@@ -36,7 +36,9 @@ class AnsibleDockerQuadletTest {
 
     val notifyUrl = "http://localhost:${wiremock.port()}/ansible/events"
 
-    // Quadlets need podman 4.4; Debian 12 ships 4.3, so these run on Debian 13.
+    // Quadlets need podman 4.4 and Debian 12 ships 4.3, so these need Debian 13 —
+    // which currently does not boot under libvirt (it loops in GRUB), so every test
+    // in this class fails on VM creation until that is resolved.
     private fun quadletVm(testbed: LibVirtVmTestbed) = testbed.createVM(image = "debian-13")
 
     private val whoami =

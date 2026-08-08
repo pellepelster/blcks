@@ -32,8 +32,9 @@
         mode: "0644"
         content: |
           {
-          	# published to the host on localhost only; the default admin listener
-          	# binds the container's loopback, which the published port cannot reach
+          	# the controller reaches the admin API over the shared container
+          	# network; the default admin listener binds the container's loopback,
+          	# which other containers cannot reach
           	admin 0.0.0.0:2019
           }
 
@@ -63,12 +64,16 @@
     - role: blcks.cloud.postgres_standalone
     - role: blcks_postgres_databases
     - role: blcks.cloud.docker_quadlet
+      # all containers share this network and reach each other by container
+      # name; only caddy publishes ports, everything else stays internal
+      docker_quadlet_network: blcks
+      # dev images are republished under the same tag, so a re-run has to
+      # restart containers onto the freshly pulled image
+      docker_quadlet_pull_always: true
       docker_quadlet_containers:
         - name: keycloak
           image: "{{ blcks_keycloak_image }}"
           command: start-dev
-          ports:
-            - "8080:8080"
           environment:
             KC_DB: postgres
             # podman resolves this to the host the container runs on
@@ -78,16 +83,48 @@
             KC_BOOTSTRAP_ADMIN_USERNAME: admin
             KC_BOOTSTRAP_ADMIN_PASSWORD: "{{ blcks_keycloak_admin_password }}"
             KC_HEALTH_ENABLED: "true"
+            # behind caddy: trust its X-Forwarded-* headers, present the proxied
+            # https host to browsers (and as token issuer), keep serving plain
+            # http to the proxy, and let backchannel callers on the container
+            # network keep using http://keycloak:8080
+            KC_PROXY_HEADERS: xforwarded
+            KC_HOSTNAME: "https://idp.{{ blcks_root_domain }}"
+            KC_HTTP_ENABLED: "true"
+            KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+
+        - name: controller
+          image: "{{ blcks_controller_image }}"
+          # only reachable through caddy, which proxies api.<root domain> here
+          # over the shared network
+          environment:
+            SPRING_PROFILES_ACTIVE: dev
+            # postgres runs on the host, not as a container, so it stays
+            # reachable through podman's host alias
+            BLCKS_DB_URL: "jdbc:postgresql://host.containers.internal:5432/blcks"
+            BLCKS_DB_USER: blcks
+            BLCKS_DB_PASSWORD: "{{ blcks_postgres_databases_passwords.blcks }}"
+            BLCKS_ROOT_DOMAIN: "{{ blcks_root_domain }}"
+            BLCKS_ADMIN_TOKEN: "{{ blcks_controller_admin_token }}"
+            # how caddy dials the controller, and how the controller reaches
+            # caddy and keycloak: all three are containers on the shared blcks
+            # network and address each other by container name
+            SOLIDBLOCKS_LOCALADDRESS: "http://controller:8080"
+            CADDY_ADMINURL: "http://caddy:2019"
+            KEYCLOAK_SERVERURL: "http://keycloak:8080"
+            # what browsers see keycloak as; tokens carry it as issuer
+            KEYCLOAK_PUBLICURL: "https://idp.{{ blcks_root_domain }}"
+            SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWKSETURI: >-
+              http://keycloak:8080/realms/blcks/protocol/openid-connect/certs
 
         - name: caddy
           image: docker.io/library/caddy:2.10.2
+          # only the public entrypoints are published; the admin API is reached
+          # by the controller over the shared network
           ports:
             - "80:80"
             - "443:443"
             # HTTP/3
             - "443:443/udp"
-            # the config API stays on the host's loopback
-            - "127.0.0.1:2019:2019"
           volumes:
             - "{{ caddy_dir }}/Caddyfile:/etc/caddy/Caddyfile:ro"
             - "{{ caddy_dir }}/data:/data"

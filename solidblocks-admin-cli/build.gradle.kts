@@ -4,7 +4,7 @@ plugins {
     id("org.openapi.generator") version "7.14.0"
 }
 
-val openApiSpec = project(":solidblocks-backend").layout.buildDirectory.file("openapi/openapi.json")
+val openApiSpec = project(":solidblocks-controller").layout.buildDirectory.file("openapi/openapi.json")
 val generatedDir = layout.buildDirectory.dir("generated/openapi")
 
 openApiGenerate {

@@ -29,6 +29,16 @@
   loop_control:
     label: "{{ item.name | default('<unnamed>') }}"
 
+- name: Ensure the network has a usable name
+  ansible.builtin.assert:
+    that:
+      # the name becomes both a unit filename and the podman network name
+      - docker_quadlet_network is match('^[a-zA-Z0-9][a-zA-Z0-9_-]*\Z')
+    fail_msg: >-
+      docker_quadlet_network must match [a-zA-Z0-9][a-zA-Z0-9_-]*
+    quiet: true
+  when: docker_quadlet_network | length > 0
+
 - name: Ensure the ECR credentials are complete
   ansible.builtin.assert:
     that:
@@ -46,11 +56,18 @@
 - name: Deploy the containers
   become: true
   block:
+    # aardvark-dns is only a Recommends of Debian's podman, but without it a
+    # named network comes up without DNS and containers cannot resolve each
+    # other; its first installation therefore also restarts the containers
+    # below so the network is set up again with DNS.
     - name: Install podman
       ansible.builtin.apt:
-        name: podman
+        name:
+          - podman
+          - aardvark-dns
         update_cache: true
         cache_valid_time: 3600
+      register: docker_quadlet_packages
 
     - name: Configure access to the private registries
       when: docker_quadlet_ecr_registries | length > 0
@@ -122,6 +139,19 @@
         group: root
         mode: "0755"
 
+    # Containers reference the network as <name>.network, so systemd orders them
+    # after the generated network service and podman creates the network on
+    # demand; no explicit start is needed here.
+    - name: Install the quadlet unit for the shared network
+      ansible.builtin.template:
+        src: network.j2
+        dest: "{{ docker_quadlet_unit_dir }}/{{ docker_quadlet_network }}.network"
+        owner: root
+        group: root
+        mode: "0644"
+      when: docker_quadlet_network | length > 0
+      register: docker_quadlet_network_unit
+
     - name: Install the quadlet unit for each container
       ansible.builtin.template:
         src: container.j2
@@ -141,30 +171,41 @@
     - name: Reload systemd so the generator picks up the units
       ansible.builtin.systemd:
         daemon_reload: true
-      when: docker_quadlet_units is changed
+      when: docker_quadlet_units is changed or docker_quadlet_network_unit is changed
 
     # Pulling here rather than letting the service pull on first start keeps a
     # registry problem out of the unit's start timeout, and reports it as a
-    # failure of this task instead of a service that will not come up. Always
-    # unchanged: podman is idempotent about an image it already has.
+    # failure of this task instead of a service that will not come up. The
+    # image id is compared around the pull so a moved tag surfaces as a change;
+    # without docker_quadlet_pull_always the task is always unchanged and a
+    # newer image only takes effect when something else restarts the service.
     - name: Ensure the container images are present
-      ansible.builtin.command:
-        cmd: >-
-          podman pull
-          {{ ('--authfile ' ~ docker_quadlet_auth_file) if docker_quadlet_ecr_registries | length > 0 else '' }}
-          {{ container.image }}
+      ansible.builtin.shell:
+        cmd: |
+          set -eu
+          before="$(podman image inspect --format '{{ '{{.Id}}' }}' {{ container.image | quote }} 2>/dev/null || true)"
+          podman pull {{ ('--authfile ' ~ docker_quadlet_auth_file) if docker_quadlet_ecr_registries | length > 0 else '' }} {{ container.image | quote }} > /dev/null
+          after="$(podman image inspect --format '{{ '{{.Id}}' }}' {{ container.image | quote }})"
+          if [ "$before" != "$after" ]; then echo "image updated"; fi
       environment: "{{ docker_quadlet_helper_environment }}"
       loop: "{{ docker_quadlet_containers_normalized }}"
       loop_control:
         loop_var: container
         label: "{{ container.image }}"
-      changed_when: false
+      register: docker_quadlet_pulls
+      changed_when: docker_quadlet_pull_always and 'image updated' in docker_quadlet_pulls.stdout
 
     - name: Start the containers
       ansible.builtin.systemd:
         name: "{{ container.name }}.service"
-        state: "{{ 'restarted' if (docker_quadlet_units is changed) else 'started' }}"
+        state: >-
+          {{ 'restarted' if (docker_quadlet_units is changed
+                             or docker_quadlet_network_unit is changed
+                             or docker_quadlet_packages is changed
+                             or docker_quadlet_pulls.results[container_index] is changed)
+             else 'started' }}
       loop: "{{ docker_quadlet_containers_normalized }}"
       loop_control:
         loop_var: container
+        index_var: container_index
         label: "{{ container.name }}"

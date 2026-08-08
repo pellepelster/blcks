@@ -16,16 +16,20 @@ resource "keycloak_realm" "blcks" {
   # login-reset-password page, so the whole flow is branded once this is on.
   reset_password_allowed = true
 
-  # Route all realm mail to the local Mailpit sink (docker-compose.core.yml).
-  # `mailpit` resolves on the shared `blcks-local` network; Mailpit accepts
-  # plain SMTP on 1025 with no auth/TLS.
-  smtp_server {
-    host              = "mailpit"
-    port              = "1025"
-    from              = "no-reply@blcks.local"
-    from_display_name = "Solidblocks"
-    ssl               = false
-    starttls          = false
+  # Realm mail sink; the local stack routes to its Mailpit (which accepts plain
+  # SMTP with no auth/TLS), an environment without a mail host passes "" and the
+  # realm sends no mail.
+  dynamic "smtp_server" {
+    for_each = var.smtp_host == "" ? [] : [var.smtp_host]
+
+    content {
+      host              = smtp_server.value
+      port              = var.smtp_port
+      from              = var.smtp_from
+      from_display_name = "Solidblocks"
+      ssl               = false
+      starttls          = false
+    }
   }
 }
 
@@ -46,17 +50,11 @@ resource "keycloak_openid_client" "frontend" {
 
   pkce_code_challenge_method = "S256"
 
-  valid_redirect_uris = [
-    "http://localhost:4200/*",
-  ]
+  valid_redirect_uris = var.frontend_redirect_uris
 
-  valid_post_logout_redirect_uris = [
-    "http://localhost:4200/*",
-  ]
+  valid_post_logout_redirect_uris = var.frontend_redirect_uris
 
-  web_origins = [
-    "http://localhost:4200",
-  ]
+  web_origins = var.frontend_web_origins
 }
 
 # CLI client: `blcks login` authenticates users via the OAuth 2.0 Device Authorization

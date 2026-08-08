@@ -32,6 +32,8 @@ import java.net.URI
  *   addressed at the root of a dedicated host (`s3://<bucket>` instead of `/s3/<bucket>`)
  * - `idp.<root-domain>` reverse proxies to Keycloak, so the login flow runs on a
  *   blcks host name instead of Keycloak's own address
+ * - `console.<root-domain>` reverse proxies to this application, which serves the
+ *   console (the Angular frontend baked into the jar) statically under /console
  * - `<page service name>.<tenant name>.<root-domain>` serves each page service from
  *   its bucket data directory (see [pagesRoot])
  *
@@ -65,6 +67,8 @@ class CaddyProxyManager(
     val s3Host: String get() = "s3.${baseConfiguration.rootDomain}"
 
     val idpHost: String get() = "idp.${baseConfiguration.rootDomain}"
+
+    val consoleHost: String get() = "console.${baseConfiguration.rootDomain}"
 
     /** Address the CA registers the certificates under. */
     val acmeEmail: String get() = "info@${baseConfiguration.rootDomain}"
@@ -102,11 +106,11 @@ class CaddyProxyManager(
 
         try {
             caddyManager.updateApps(config())
-            logger.info { "configured caddy for '$apiHost', '$idpHost' and ${pages().size} page(s)" }
+            logger.info { "configured caddy at '${caddyManager.adminUrl}' for '$apiHost', '$idpHost' and ${pages().size} page(s)" }
         } catch (e: CaddyException) {
-            logger.warn(e) { "caddy rejected the configuration" }
+            logger.warn(e) { "caddy at '${caddyManager.adminUrl}' rejected the configuration" }
         } catch (e: Exception) {
-            logger.warn(e) { "caddy is not reachable, its configuration is unchanged" }
+            logger.warn(e) { "caddy at '${caddyManager.adminUrl}' is not reachable, its configuration is unchanged" }
         }
     }
 
@@ -149,6 +153,15 @@ class CaddyProxyManager(
                     terminal()
                 }
 
+                route {
+                    host(consoleHost)
+                    // the console is mounted under /console in the application, but
+                    // browsers address it at the root of this host
+                    rewrite("$CONSOLE_PATH{http.request.uri}")
+                    reverseProxy(upstream())
+                    terminal()
+                }
+
                 pages.forEach { page ->
                     route {
                         host(pageHost(page.tenantName, page.pageName))
@@ -162,6 +175,9 @@ class CaddyProxyManager(
     companion object {
         /** Path the S3 API is mounted under in the application. */
         const val S3_PATH_PREFIX = "/s3"
+
+        /** Path the application serves the console under. */
+        const val CONSOLE_PATH = "/console"
     }
 
     data class Page(

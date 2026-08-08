@@ -417,7 +417,10 @@ class LibvirtWrapper(
     }
 
     companion object {
-        const val DEFAULT_IMAGE = "debian-13"
+        // Debian 13 does not boot under libvirt with this domain definition: it
+        // loops in GRUB, while the same image boots fine under plain qemu and
+        // debian-12 boots fine under libvirt (unresolved, see AnsibleDockerQuadletTest).
+        const val DEFAULT_IMAGE = "debian-12"
         const val DEFAULT_USER = "debian"
 
         private const val DEFAULT_SSH_TIMEOUT_SECONDS = 180L

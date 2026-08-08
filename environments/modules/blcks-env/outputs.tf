@@ -5,7 +5,7 @@ output "server_id" {
 
 output "ipv4_address" {
   description = "Public IPv4 address of the environment's server."
-  value       = hcloud_server.blcks.ipv4_address
+  value       = hcloud_primary_ip.ipv4.ip_address
 }
 
 output "volume_id" {
@@ -20,7 +20,7 @@ output "volume_device" {
 
 output "ipv6_address" {
   description = "Public IPv6 address of the environment's server."
-  value       = hcloud_server.blcks.ipv6_address
+  value       = cidrhost(hcloud_primary_ip.ipv6.ip_network, 1)
 }
 
 output "ssh_config_file" {
@@ -52,6 +52,11 @@ output "database_passwords" {
 output "keycloak_repository_url" {
   description = "ECR repository the environment's Keycloak image is pushed to and pulled from."
   value       = aws_ecr_repository.keycloak.repository_url
+}
+
+output "controller_repository_url" {
+  description = "ECR repository the environment's controller image is pushed to and pulled from."
+  value       = aws_ecr_repository.controller.repository_url
 }
 
 output "dns_zone" {

@@ -122,22 +122,63 @@
         path: "/etc/postgresql/{{ postgres_standalone_version }}/{{ postgres_standalone_instance_id }}/postgresql.conf"
       register: postgres_standalone_cluster
 
+    # A replaced host re-attaches the data volume, so the data directory can
+    # already hold a cluster while its configuration (kept in /etc by Debian)
+    # died with the old root disk. Such a cluster is adopted, not re-created or
+    # restored: the volume's data is newer than any backup.
+    - name: Check whether the {{ postgres_standalone_instance_id }} data directory already holds a cluster
+      ansible.builtin.stat:
+        path: "{{ postgres_standalone_base_data_dir }}/{{ postgres_standalone_instance_id }}/{{ postgres_standalone_version }}/PG_VERSION"
+      register: postgres_standalone_existing_data
+
     # "The cluster exists" cannot answer "may this run still restore from a
     # backup": the cluster directory is created below, before anything that can
     # fail, so a run that aborts in between would make the next run treat the
     # empty cluster as authoritative and silently skip the restore. This marker
     # is written while the cluster is being provisioned and removed only once a
     # run has completed, so an aborted run is retried instead of discarded.
+    #
+    # It lives on the data volume so it survives a host replacement together
+    # with the data it describes — an adopted datadir left by a run that never
+    # completed is retried, not trusted. Next to the datadir, not inside it:
+    # a delta restore deletes files in the datadir that are not in the backup,
+    # which would erase the marker mid-provisioning.
     - name: Check whether {{ postgres_standalone_instance_id }} is still being provisioned
       ansible.builtin.stat:
-        path: "/etc/postgresql/{{ postgres_standalone_version }}/{{ postgres_standalone_instance_id }}/.blcks-provisioning"
+        path: "{{ postgres_standalone_base_data_dir }}/{{ postgres_standalone_instance_id }}/.blcks-provisioning"
       register: postgres_standalone_provisioning
 
     - name: Determine whether {{ postgres_standalone_instance_id }} is a freshly provisioned cluster
       ansible.builtin.set_fact:
         postgres_standalone_fresh_cluster: >-
-          {{ not postgres_standalone_cluster.stat.exists
+          {{ (not postgres_standalone_cluster.stat.exists
+              and not postgres_standalone_existing_data.stat.exists)
              or postgres_standalone_provisioning.stat.exists }}
+
+    # pg_createcluster adopts an existing data directory, but insists on moving
+    # its conffiles into /etc — files a Debian-created cluster never had in the
+    # datadir. Empty stubs give it something to move and fill in; the role's
+    # templates below overwrite them with the real configuration anyway.
+    - name: Seed conffile stubs so pg_createcluster can adopt the existing data directory
+      ansible.builtin.copy:
+        content: "{{ item.content }}"
+        dest: "{{ postgres_standalone_base_data_dir }}/{{ postgres_standalone_instance_id }}/{{ postgres_standalone_version }}/{{ item.name }}"
+        force: false
+        owner: postgres
+        group: postgres
+        mode: "0644"
+      loop:
+        - { name: postgresql.conf, content: "" }
+        # postgres refuses to start on a pg_hba without entries, so the stub
+        # carries the minimal local access the role's own tasks need until the
+        # real configuration is rendered
+        - { name: pg_hba.conf, content: "local all postgres peer\n" }
+        - { name: pg_ident.conf, content: "" }
+      loop_control:
+        label: "{{ item.name }}"
+      when:
+        - not postgres_standalone_cluster.stat.exists
+        - postgres_standalone_existing_data.stat.exists
 
     - name: Create the {{ postgres_standalone_instance_id }} cluster
       ansible.builtin.command:
@@ -150,18 +191,13 @@
 
     - name: Mark {{ postgres_standalone_instance_id }} as being provisioned
       ansible.builtin.file:
-        path: "/etc/postgresql/{{ postgres_standalone_version }}/{{ postgres_standalone_instance_id }}/.blcks-provisioning"
+        path: "{{ postgres_standalone_base_data_dir }}/{{ postgres_standalone_instance_id }}/.blcks-provisioning"
         state: touch
         owner: postgres
         group: postgres
         mode: "0644"
       when: postgres_standalone_fresh_cluster | bool
       changed_when: false
-
-    - name: Ensure the {{ postgres_standalone_instance_id }} instance is running
-      ansible.builtin.systemd:
-        name: "postgresql@{{ postgres_standalone_version }}-{{ postgres_standalone_instance_id }}.service"
-        state: started
 
     - name: Install the TLS certificates for {{ postgres_standalone_instance_id }}
       when: postgres_standalone_server_certificate | length > 0
@@ -244,6 +280,14 @@
         state: restarted
       when: postgres_standalone_config_changed | bool
 
+    # After the configuration is in place, so an instance that cannot start on
+    # its current config (e.g. a freshly adopted cluster still carrying the
+    # conffile stubs) is repaired by this run instead of failing it up front.
+    - name: Ensure the {{ postgres_standalone_instance_id }} instance is running
+      ansible.builtin.systemd:
+        name: "postgresql@{{ postgres_standalone_version }}-{{ postgres_standalone_instance_id }}.service"
+        state: started
+
     - name: Set up pgBackRest backups for {{ postgres_standalone_instance_id }}
       ansible.builtin.include_tasks: pgbackrest.yml
       when: postgres_standalone_pgbackrest_enabled | bool
@@ -283,6 +327,6 @@
     # the next one can still restore from the repository.
     - name: Mark {{ postgres_standalone_instance_id }} as provisioned
       ansible.builtin.file:
-        path: "/etc/postgresql/{{ postgres_standalone_version }}/{{ postgres_standalone_instance_id }}/.blcks-provisioning"
+        path: "{{ postgres_standalone_base_data_dir }}/{{ postgres_standalone_instance_id }}/.blcks-provisioning"
         state: absent
       changed_when: false

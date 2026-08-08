@@ -5,6 +5,7 @@ plugins {
     id("org.springframework.boot") version "3.5.6"
     id("io.spring.dependency-management") version "1.1.7"
     id("org.springdoc.openapi-gradle-plugin") version "1.9.0"
+    id("com.bmuschko.docker-spring-boot-application") version "9.4.0"
 }
 
 kotlin {
@@ -77,6 +78,15 @@ openApi {
     }
 }
 
+// The console (built by `mise frontend:build`, which `mise controller:build`
+// depends on) is baked into the jar and served at /console; an absent build
+// output just leaves the jar without a console.
+tasks.processResources {
+    from(rootProject.layout.projectDirectory.dir("solidblocks-frontend/dist/blcks-frontend/browser")) {
+        into("static/console")
+    }
+}
+
 tasks.register("generate") {
     group = "build"
     description = "Generates the OpenAPI specs by booting the application with the `openapi` profile."
@@ -102,4 +112,14 @@ tasks.named("forkedSpringBootRun") {
         ":solidblocks-provider-libvirt:jar",
         ":solidblocks-s3:jar",
     )
+}
+
+// Docker image with the controller; `mise controller:build` wraps this and
+// `mise controller:publish:dev` retags and pushes it to the environment's registry.
+docker {
+    springBootApplication {
+        baseImage.set("eclipse-temurin:21-jre")
+        ports.set(listOf(8080))
+        images.set(setOf("blcks-controller:latest"))
+    }
 }

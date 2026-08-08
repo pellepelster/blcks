@@ -49,6 +49,12 @@ class SecurityConfig(
                     .permitAll()
                     .requestMatchers("/v3/api-docs/**")
                     .permitAll()
+                    // the console is a public static SPA; it authenticates its
+                    // API calls itself with Keycloak tokens. "/console/" is
+                    // listed on its own: path patterns treat the bare trailing
+                    // slash as neither "/console" nor a "/console/**" segment.
+                    .requestMatchers("/console", "/console/", "/console/**")
+                    .permitAll()
                     .requestMatchers("/api/v1/admin/**")
                     .hasRole("ADMIN")
                     .requestMatchers(HttpMethod.POST, AnsibleApiTokenAuthenticationFilter.EVENTS_PATH)
@@ -74,7 +80,9 @@ class SecurityConfig(
         keycloakProperties: KeycloakProperties,
     ): JwtDecoder {
         val decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build()
-        val issuer = "${keycloakProperties.serverUrl}/realms/${keycloakProperties.realm}"
+        // tokens carry the public (proxied) address as issuer, not the
+        // container-network address the backend dials keycloak under
+        val issuer = "${keycloakProperties.publicUrl}/realms/${keycloakProperties.realm}"
         decoder.setJwtValidator(
             DelegatingOAuth2TokenValidator(
                 JwtValidators.createDefault(),

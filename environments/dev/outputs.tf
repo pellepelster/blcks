@@ -26,3 +26,7 @@ output "database_passwords" {
 output "keycloak_repository_url" {
   value = module.blcks-dev.keycloak_repository_url
 }
+
+output "controller_repository_url" {
+  value = module.blcks-dev.controller_repository_url
+}

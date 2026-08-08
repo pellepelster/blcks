@@ -1,0 +1,7 @@
+# {{ ansible_managed }}
+[Unit]
+Description={{ docker_quadlet_network }} network
+
+[Network]
+{# without an explicit name quadlet prefixes the podman network with systemd- #}
+NetworkName={{ docker_quadlet_network }}

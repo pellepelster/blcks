@@ -1,6 +1,6 @@
 spring:
   application:
-    name: solidblocks-backend
+    name: solidblocks-controller
 
   # Postgres datasource; every environment injects its own. The local and test
   # profiles carry the values for the docker compose stack.

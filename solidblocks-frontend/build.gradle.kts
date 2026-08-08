@@ -14,7 +14,7 @@ node {
 
 // The frontend needs the full API surface, including the wizard UI configuration
 // endpoint and its polymorphic ConfigurationOption schemas (see OpenApiGroupsConfig).
-val openApiSpec = project(":solidblocks-backend").layout.buildDirectory.file("openapi/frontend-openapi.json")
+val openApiSpec = project(":solidblocks-controller").layout.buildDirectory.file("openapi/frontend-openapi.json")
 
 openApiGenerate {
   generatorName.set("typescript-angular")
@@ -36,7 +36,7 @@ openApiGenerate {
 }
 
 tasks.named("openApiGenerate") {
-  dependsOn(":solidblocks-backend:generateOpenApiDocs")
+  dependsOn(":solidblocks-controller:generateOpenApiDocs")
 }
 
 // The generated client lives inside spotless' `src/**` scan; order the tasks so

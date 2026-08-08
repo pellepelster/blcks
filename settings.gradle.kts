@@ -5,7 +5,7 @@ plugins {
 
 rootProject.name = "solidblocks"
 
-include("solidblocks-backend")
+include("solidblocks-controller")
 include("solidblocks-admin-cli")
 include("solidblocks-base")
 include("solidblocks-caddy")

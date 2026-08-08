@@ -163,16 +163,34 @@ class CaddyProxyManagerTest {
     }
 
     @Test
+    fun `the console host proxies to the applications console`() {
+        manager.consoleHost shouldBe "console.example.com"
+
+        val route =
+            routes(emptyList()).routes.single { route ->
+                route.match?.single()?.host == listOf("console.example.com")
+            }
+        route.terminal shouldBe true
+
+        // browsers address the console at the root of this host; the path is prefixed on the way in
+        val rewrite = route.handle.first().shouldBeInstanceOf<CaddyRewrite>()
+        rewrite.uri shouldBe "/console{http.request.uri}"
+
+        val proxy = route.handle.last().shouldBeInstanceOf<CaddyReverseProxy>()
+        proxy.upstreams.single().dial shouldBe "backend.example.internal:9090"
+    }
+
+    @Test
     fun `the config serves every page from its bucket data directory`() {
         val routes =
             routes(
                 listOf(Page("acme", "blog"), Page("acme", "docs"), Page("globex", "www")),
             ).routes
 
-        // the api, s3 and idp routes plus one per page
-        routes shouldHaveSize 6
+        // the api, s3, idp and console routes plus one per page
+        routes shouldHaveSize 7
 
-        val pageRoutes = routes.drop(3)
+        val pageRoutes = routes.drop(4)
         pageRoutes.map {
             it.match!!
                 .single()

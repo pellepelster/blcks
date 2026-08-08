@@ -13,6 +13,11 @@ resource "random_password" "database" {
   special = false
 }
 
+resource "random_password" "controller_admin_token" {
+  length  = 48
+  special = false
+}
+
 resource "random_password" "keycloak_admin" {
   length  = 32
   special = false
@@ -41,17 +46,70 @@ resource "tls_private_key" "ssh" {
 }
 
 resource "hcloud_ssh_key" "blcks" {
-  name       = "blcks-${var.name}"
+  name       = "blcks-${var.name}-controller"
   public_key = tls_private_key.ssh.public_key_openssh
   labels     = var.labels
 }
 
-resource "hcloud_server" "blcks" {
-  name        = "blcks-${var.name}"
-  server_type = var.server_type
+# The server's addresses live outside its lifecycle: with auto_delete off a
+# replaced server releases the primary IPs instead of deleting them, so the
+# next server comes up under the same addresses and DNS stays untouched.
+resource "hcloud_primary_ip" "ipv4" {
+  name        = "blcks-${var.name}-controller-ipv4"
   location    = var.location
-  image       = var.image
-  ssh_keys    = concat([hcloud_ssh_key.blcks.name], var.ssh_keys)
+  type        = "ipv4"
+  auto_delete = false
+  labels      = var.labels
+}
+
+resource "hcloud_primary_ip" "ipv6" {
+  name        = "blcks-${var.name}-controller-ipv6"
+  location    = var.location
+  type        = "ipv6"
+  auto_delete = false
+  labels      = var.labels
+}
+
+# Only ssh and the web ports are reachable from the internet; everything else the
+# server runs (postgres, the container ports, caddy's config api) stays local.
+# Outbound is unrestricted, which hcloud does by default when no out rules exist.
+resource "hcloud_firewall" "server" {
+  name   = "blcks-${var.name}-controller"
+  labels = var.labels
+
+  dynamic "rule" {
+    for_each = toset(["22", "80", "443"])
+
+    content {
+      direction  = "in"
+      protocol   = "tcp"
+      port       = rule.value
+      source_ips = ["0.0.0.0/0", "::/0"]
+    }
+  }
+
+  # http/3, which caddy publishes alongside tcp 443
+  rule {
+    direction  = "in"
+    protocol   = "udp"
+    port       = "443"
+    source_ips = ["0.0.0.0/0", "::/0"]
+  }
+
+  rule {
+    direction  = "in"
+    protocol   = "icmp"
+    source_ips = ["0.0.0.0/0", "::/0"]
+  }
+}
+
+resource "hcloud_server" "blcks" {
+  name         = "blcks-${var.name}-controller"
+  server_type  = var.server_type
+  location     = var.location
+  image        = var.image
+  ssh_keys     = concat([hcloud_ssh_key.blcks.name], var.ssh_keys)
+  firewall_ids = [hcloud_firewall.server.id]
 
   labels = merge(var.labels, {
     "blcks-environment" = var.name
@@ -59,12 +117,14 @@ resource "hcloud_server" "blcks" {
 
   public_net {
     ipv4_enabled = true
+    ipv4         = hcloud_primary_ip.ipv4.id
     ipv6_enabled = true
+    ipv6         = hcloud_primary_ip.ipv6.id
   }
 }
 
 resource "hcloud_volume" "data" {
-  name     = "blcks-${var.name}-data"
+  name     = "blcks-${var.name}-controller-data"
   size     = var.volume_size
   location = var.location
   format   = "ext4"
@@ -102,8 +162,8 @@ resource "local_file" "ssh_config" {
   content              = <<-EOT
     # matches the server name (`ssh -F ... ${hcloud_server.blcks.name}`) and the
     # address ansible dials
-    Host ${hcloud_server.blcks.name} ${hcloud_server.blcks.ipv4_address}
-      HostName ${hcloud_server.blcks.ipv4_address}
+    Host ${hcloud_server.blcks.name} ${hcloud_primary_ip.ipv4.ip_address}
+      HostName ${hcloud_primary_ip.ipv4.ip_address}
       User root
       IdentityFile ${local.private_key_file}
       IdentitiesOnly yes
@@ -122,7 +182,7 @@ resource "local_sensitive_file" "ansible_inventory" {
     blcks = {
       hosts = {
         (var.name) = {
-          ansible_host = hcloud_server.blcks.ipv4_address
+          ansible_host = hcloud_primary_ip.ipv4.ip_address
         }
       }
       vars = {
@@ -152,7 +212,11 @@ resource "local_sensitive_file" "ansible_inventory" {
         docker_quadlet_ecr_access_key = aws_iam_access_key.server.id
         docker_quadlet_ecr_secret_key = aws_iam_access_key.server.secret
 
-        blcks_keycloak_image          = "${aws_ecr_repository.keycloak.repository_url}:latest"
+        blcks_keycloak_image   = "${aws_ecr_repository.keycloak.repository_url}:latest"
+        blcks_controller_image = "${aws_ecr_repository.controller.repository_url}:latest"
+
+        blcks_controller_admin_token  = random_password.controller_admin_token.result
+        blcks_root_domain             = var.dns_zone
         blcks_keycloak_admin_password = random_password.keycloak_admin.result
 
         blcks_postgres_databases = [
