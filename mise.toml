@@ -9,7 +9,6 @@ python = "3.12"
 
 [tasks."dev:generate"]
 description = "Run all code generation in order: model (Liquibase/jOOQ), backend OpenAPI spec, then frontend OpenAPI client"
-dir = "{{config_root}}"
 run = """
 ./gradlew \
   :solidblocks-model:generateJooq \
@@ -19,7 +18,6 @@ run = """
 
 [tasks."dev:backend:run"]
 description = "Run the backend (bootRun, `local` profile) with a watching compile, so code changes restart the app"
-dir = "{{config_root}}"
 run = """
 # detects the updated classes and restarts the running app.
 ./gradlew -t :solidblocks-controller:classes &
@@ -30,7 +28,6 @@ trap 'kill $watcher 2>/dev/null' EXIT INT TERM
 
 [tasks."dev:local:seed"]
 description = "Seed a local tenant/user (tenant1 / password1), a libvirt provider and two server types via the CLI admin endpoints; requires the backend to be running"
-dir = "{{config_root}}"
 # The admin token matches the bootRun default (BLCKS_ADMIN_TOKEN in solidblocks-controller/build.gradle.kts).
 env = { BLCKS_TOKEN = "aaaa-bbbb-cccc" }
 run = """
@@ -67,7 +64,6 @@ run = "npm run storybook"
 
 [tasks."dev:local:test:e2e"]
 description = "Run the Playwright e2e suite (requires `env:local:start` + `dev:local:run` to be up)"
-dir = "{{config_root}}"
 # The suite is @Tag("integration"); INCLUDE_INTEGRATION lifts the default exclusion
 # in the kotlin-conventions test task.
 env = { INCLUDE_INTEGRATION = "1" }
@@ -77,17 +73,20 @@ run = "./gradlew :solidblocks-e2e:test"
 description = "Build the blcks-keycloak docker image with the login theme baked in"
 run = "./gradlew :solidblocks-keycloak-theme:buildKeycloakImage"
 
-[tasks."keycloak:publish:dev"]
-description = "Build and push the blcks-keycloak image to the dev environment's ECR repository (requires `env:dev:tf:apply`)"
-dir = "{{config_root}}"
-depends = ["keycloak:build"]
+# Shared push logic for the dev environment's ECR repositories; the named
+# publish tasks below pass the local image and the terraform output holding
+# their repository url.
+[tasks."publish:ecr:dev"]
+hide = true
+description = "Push a local image to a dev ECR repository (args: <image> <repository url terraform output>)"
 env = {
     AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks_dev/admin/access_key') }}",
     AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks_dev/admin/secret_access_key') }}" }
 run = """
 set -eu
 
-repository="$(terraform -chdir=environments/dev output -raw keycloak_repository_url)"
+image="{{arg(name="image")}}"
+repository="$(terraform -chdir=environments/dev output -raw '{{arg(name="repository_output")}}')"
 registry="${repository%%/*}"
 # <account>.dkr.ecr.<region>.amazonaws.com
 region="$(echo "$registry" | cut -d. -f4)"
@@ -103,13 +102,18 @@ fi
 
 # `latest` is what the environment pulls, the revision tag is what makes a
 # deployed image traceable back to a commit.
-docker tag blcks-keycloak:latest "$repository:latest"
-docker tag blcks-keycloak:latest "$repository:$revision"
+docker tag "$image:latest" "$repository:latest"
+docker tag "$image:latest" "$repository:$revision"
 docker push "$repository:latest"
 docker push "$repository:$revision"
 
 echo "pushed $repository:latest ($revision)"
 """
+
+[tasks."keycloak:publish:dev"]
+description = "Build and push the blcks-keycloak image to the dev environment's ECR repository (requires `env:dev:tf:apply`)"
+depends = ["keycloak:build"]
+run = "mise run publish:ecr:dev -- blcks-keycloak keycloak_repository_url"
 
 # Root base href: caddy serves the console at the root of console.<root domain>
 # and prefixes /console on the way to the controller, so the app must address
@@ -122,40 +126,13 @@ run = "npm run build -- --configuration production,dev"
 
 [tasks."controller:build"]
 description = "Build the blcks-controller docker image from the Spring Boot application (includes the console frontend)"
-dir = "{{config_root}}"
 depends = ["frontend:build"]
 run = "./gradlew :solidblocks-controller:dockerBuildImage"
 
 [tasks."controller:publish:dev"]
 description = "Build and push the blcks-controller image to the dev environment's ECR repository (requires `env:dev:tf:apply`)"
-dir = "{{config_root}}"
 depends = ["controller:build"]
-env = {
-    AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks_dev/admin/access_key') }}",
-    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks_dev/admin/secret_access_key') }}" }
-run = """
-set -eu
-
-repository="$(terraform -chdir=environments/dev output -raw controller_repository_url)"
-registry="${repository%%/*}"
-# <account>.dkr.ecr.<region>.amazonaws.com
-region="$(echo "$registry" | cut -d. -f4)"
-revision="$(git rev-parse --short HEAD)"
-
-# An ECR login is valid for 12 hours, so only authenticate when the registry does
-# not answer an authenticated request; the first push fails the same way and logs in.
-if ! docker manifest inspect "$repository:latest" > /dev/null 2>&1; then
-  echo "authenticating against $registry"
-  aws ecr get-login-password --region "$region" | docker login --username AWS --password-stdin "$registry"
-fi
-
-docker tag blcks-controller:latest "$repository:latest"
-docker tag blcks-controller:latest "$repository:$revision"
-docker push "$repository:latest"
-docker push "$repository:$revision"
-
-echo "pushed $repository:latest ($revision)"
-"""
+run = "mise run publish:ecr:dev -- blcks-controller controller_repository_url"
 
 [tasks."dev:local:run"]
 description = "Run backend and frontend dev servers together (requires `env:local:start`)"
@@ -163,9 +140,7 @@ depends = ["dev:backend:run", "dev:frontend:run"]
 
 [tasks."env:local:base:start"]
 description = "Start the base stack: Postgres (port 5432)"
-run = """
-docker compose -f environments/local/docker-compose.base.yml up -d --wait
-"""
+run = "docker compose -f environments/local/docker-compose.base.yml up -d --wait"
 
 [tasks."env:local:base:provision"]
 description = "Provision the base stack with terraform: the blcks and keycloak databases"
@@ -177,13 +152,10 @@ terraform apply -input=false -auto-approve
 
 [tasks."env:local:base:clean"]
 description = "Stop the base stack and delete its volumes"
-run = """
-docker compose -f environments/local/docker-compose.base.yml down --volumes --remove-orphans
-"""
+run = "docker compose -f environments/local/docker-compose.base.yml down --volumes --remove-orphans"
 
 [tasks."env:local:core:start"]
 description = "Start the core stack: Keycloak (8081), Caddy (8888, admin 2019) and Mailpit (8025)"
-dir = "{{config_root}}"
 run = """
 # caddy bind-mounts the backend's S3 storage root; create it up front so docker does
 # not create it as root and lock the backend out
@@ -201,12 +173,10 @@ terraform apply -input=false -auto-approve
 
 [tasks."env:local:core:clean"]
 description = "Stop the core stack and delete its volumes"
-run = """
-docker compose -f environments/local/docker-compose.core.yml down --volumes --remove-orphans
-"""
+run = "docker compose -f environments/local/docker-compose.core.yml down --volumes --remove-orphans"
 
 [tasks."env:local:start"]
-description = "Start the full local environment: base, provision, then core (in order)"
+description = "Reset and start the full local environment: clean, then base, provision and core (in order)"
 run = [
   "mise run env:local:clean",
   "mise run env:local:base:start",
@@ -217,75 +187,56 @@ run = [
   "mise run env:local:core:provision",
 ]
 
-[tasks."env:dev:tf:init"]
-description = "Initialize terraform for the dev environment (providers and the S3 state backend)"
+# Shared terraform runner for the dev environment: the only place holding the
+# state/registry credentials and the hcloud token. The named tasks below are
+# thin wrappers around it.
+[tasks."env:dev:tf"]
+description = "Run terraform in the dev environment with credentials from pass (e.g. `mise run env:dev:tf -- plan`)"
 dir = "{{config_root}}/environments/dev"
+# the hcloud provider picks its token up from HCLOUD_TOKEN
 env = {
     AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks_dev/admin/access_key') }}",
-    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks_dev/admin/secret_access_key') }}" }
-run = "terraform init -input=false -reconfigure"
+    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks_dev/admin/secret_access_key') }}",
+    HCLOUD_TOKEN = "{{ exec(command='pass solidblocks/hetzner/test/hcloud_api_token') }}" }
+run = """
+args='{{arg(name="args", var=true)}}'
+# `init` is implied for every other command, so a fresh checkout just works
+case "$args" in
+  init*) ;;
+  *) terraform init -input=false ;;
+esac
+terraform $args
+"""
+
+[tasks."env:dev:tf:init"]
+description = "Initialize terraform for the dev environment (providers and the S3 state backend)"
+run = "mise run env:dev:tf -- init -input=false -reconfigure"
 
 [tasks."env:dev:tf:apply"]
 description = "Provision the dev environment on Hetzner with terraform (server from environments/modules/blcks-env)"
-dir = "{{config_root}}/environments/dev"
-env = {
-    AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks_dev/admin/access_key') }}",
-    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks_dev/admin/secret_access_key') }}" }
-run = """
-# the hcloud provider picks the token up from this variable
-export HCLOUD_TOKEN="$(pass solidblocks/hetzner/test/hcloud_api_token)"
-terraform init -input=false
-terraform apply -input=false -auto-approve
-"""
+run = "mise run env:dev:tf -- apply -input=false -auto-approve"
 
 [tasks."env:dev:tf:taint"]
 description = "Taint the dev server so the next `env:dev:tf:apply` replaces it, to test re-deploying from scratch"
-dir = "{{config_root}}/environments/dev"
-env = {
-    AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks_dev/admin/access_key') }}",
-    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks_dev/admin/secret_access_key') }}" }
-run = """
-terraform init -input=false
-terraform taint module.blcks-dev.hcloud_server.blcks
-"""
+run = "mise run env:dev:tf -- taint module.blcks-dev.hcloud_server.blcks"
 
+# no -auto-approve on the destroy tasks: they delete the server (and for the
+# full destroy also the volume and the backups), so terraform asks first
 [tasks."env:dev:tf:destroy:server"]
 description = "Destroy only the dev server (volume, backups and primary IPs survive; asks for confirmation); `env:dev:tf:apply` re-creates it"
-dir = "{{config_root}}/environments/dev"
-env = {
-    AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks_dev/admin/access_key') }}",
-    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks_dev/admin/secret_access_key') }}" }
-run = """
-# the hcloud provider picks the token up from this variable
-export HCLOUD_TOKEN="$(pass solidblocks/hetzner/test/hcloud_api_token)"
-terraform init -input=false
-# no -auto-approve: this deletes the server (volume and its data survive)
-terraform destroy -target=module.blcks-dev.hcloud_server.blcks
-"""
+run = "mise run env:dev:tf -- destroy -target=module.blcks-dev.hcloud_server.blcks"
 
 [tasks."env:dev:tf:destroy"]
 description = "Destroy the dev environment: server, volume, backup bucket and its user (asks for confirmation)"
-dir = "{{config_root}}/environments/dev"
-env = {
-    AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks_dev/admin/access_key') }}",
-    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks_dev/admin/secret_access_key') }}" }
-run = """
-# the hcloud provider picks the token up from this variable
-export HCLOUD_TOKEN="$(pass solidblocks/hetzner/test/hcloud_api_token)"
-terraform init -input=false
-# no -auto-approve: this deletes the server and the backups it holds
-terraform destroy
-"""
+run = "mise run env:dev:tf -- destroy"
 
 [tasks."env:dev:ssh"]
 description = "Open an ssh session on the dev environment's server (requires `env:dev:tf:apply`)"
-dir = "{{config_root}}"
 # `mise run env:dev:ssh -- <command>` runs a command instead of a login shell
 run = "ssh -F output/environments/dev/ssh/config blcks-dev-controller"
 
 [tasks."env:dev:ansible:run"]
 description = "Apply the dev environment's ansible playbook to the provisioned server (requires `env:dev:tf:apply`)"
-dir = "{{config_root}}"
 env = { ANSIBLE_COLLECTIONS_PATH = "{{config_root}}/solidblocks-ansible", ANSIBLE_ROLES_PATH = "{{config_root}}/environments/modules/ansible" }
 run = """
 ansible-playbook \
@@ -302,7 +253,6 @@ run = [
 
 [tasks."format"]
 description = "Run all formatters: Spotless (Kotlin/Gradle) and Prettier (Angular/TS)"
-dir = "{{config_root}}"
 run = [
   "./gradlew spotlessApply",
   "npm --prefix solidblocks-frontend run format",
