@@ -1,0 +1,19 @@
+output "ipv4_address" {
+  value = module.blcks-dev.ipv4_address
+}
+
+output "volume_device" {
+  value = module.blcks-dev.volume_device
+}
+
+output "backup_bucket" {
+  value = module.blcks-dev.backup_bucket
+}
+
+output "ssh_config_file" {
+  value = module.blcks-dev.ssh_config_file
+}
+
+output "ansible_inventory_file" {
+  value = module.blcks-dev.ansible_inventory_file
+}

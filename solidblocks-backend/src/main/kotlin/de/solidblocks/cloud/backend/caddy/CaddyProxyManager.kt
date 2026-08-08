@@ -27,6 +27,8 @@ import java.net.URI
  *
  * - `api.<root-domain>` reverse proxies to this application, so the console and the
  *   CLI reach the backend through Caddy instead of its port
+ * - `s3.<root-domain>` reverse proxies to this application's S3 API, so buckets are
+ *   addressed at the root of a dedicated host (`s3://<bucket>` instead of `/s3/<bucket>`)
  * - `<page service name>.<tenant name>.<root-domain>` serves each page service from
  *   its bucket data directory (see [pagesRoot])
  *
@@ -52,6 +54,11 @@ class CaddyProxyManager(
     private val logger = KotlinLogging.logger {}
 
     val apiHost: String get() = "api.${baseConfiguration.rootDomain}"
+
+    val s3Host: String get() = "s3.${baseConfiguration.rootDomain}"
+
+    /** Address S3 clients (e.g. `hugo deploy`) use as their endpoint. */
+    val s3Endpoint: String get() = "http://$s3Host"
 
     /** Host name a page service is served under. */
     fun pageHost(
@@ -104,6 +111,15 @@ class CaddyProxyManager(
                     terminal()
                 }
 
+                route {
+                    host(s3Host)
+                    // the S3 API is mounted under /s3 in the application, but clients
+                    // address buckets at the root of this host
+                    rewrite("$S3_PATH_PREFIX{http.request.uri}")
+                    reverseProxy(upstream())
+                    terminal()
+                }
+
                 pages.forEach { page ->
                     route {
                         host(pageHost(page.tenantName, page.pageName))
@@ -113,6 +129,11 @@ class CaddyProxyManager(
                 }
             }
         }
+
+    companion object {
+        /** Path the S3 API is mounted under in the application. */
+        const val S3_PATH_PREFIX = "/s3"
+    }
 
     data class Page(
         val tenantName: String,

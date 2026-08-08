@@ -7,6 +7,7 @@ import de.solidblocks.caddy.model.CaddyHandler
 import de.solidblocks.caddy.model.CaddyHttpApp
 import de.solidblocks.caddy.model.CaddyMatch
 import de.solidblocks.caddy.model.CaddyReverseProxy
+import de.solidblocks.caddy.model.CaddyRewrite
 import de.solidblocks.caddy.model.CaddyRoute
 import de.solidblocks.caddy.model.CaddyServer
 import de.solidblocks.caddy.model.CaddyStaticResponse
@@ -93,6 +94,11 @@ class CaddyRouteBuilder {
         indexNames: List<String>? = null,
     ) {
         handlers.add(CaddyFileServer(root = root, indexNames = indexNames))
+    }
+
+    /** Rewrites the request uri before the following handlers, e.g. `/s3{http.request.uri}`. */
+    fun rewrite(uri: String) {
+        handlers.add(CaddyRewrite(uri = uri))
     }
 
     fun reverseProxy(vararg upstreams: String) {

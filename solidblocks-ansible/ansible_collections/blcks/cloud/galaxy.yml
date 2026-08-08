@@ -13,5 +13,7 @@ tags:
   - system
 dependencies:
   community.postgresql: "*"
+  community.general: "*"
+  ansible.posix: "*"
 build_ignore:
   - "*.tar.gz"

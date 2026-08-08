@@ -28,7 +28,7 @@ trap 'kill $watcher 2>/dev/null' EXIT INT TERM
 ./gradlew :solidblocks-backend:bootRun
 """
 
-[tasks."dev:seed"]
+[tasks."dev:local:seed"]
 description = "Seed a local tenant/user (tenant1 / password1), a libvirt provider and two server types via the CLI admin endpoints; requires the backend to be running"
 dir = "{{config_root}}"
 # The admin token matches the bootRun default (BLCKS_ADMIN_TOKEN in solidblocks-backend/build.gradle.kts).
@@ -65,8 +65,8 @@ description = "Run the Keycloak login theme Storybook (Keycloakify pages)"
 dir = "{{config_root}}/solidblocks-keycloak-theme"
 run = "npm run storybook"
 
-[tasks."dev:test:e2e"]
-description = "Run the Playwright e2e suite (requires `env:local:start` + `dev run` to be up)"
+[tasks."dev:local:test:e2e"]
+description = "Run the Playwright e2e suite (requires `env:local:start` + `dev:local:run` to be up)"
 dir = "{{config_root}}"
 # The suite is @Tag("integration"); INCLUDE_INTEGRATION lifts the default exclusion
 # in the kotlin-conventions test task.
@@ -77,7 +77,7 @@ run = "./gradlew :solidblocks-e2e:test"
 description = "Build the blcks-keycloak docker image with the login theme baked in"
 run = "./gradlew :solidblocks-keycloak-theme:buildKeycloakImage"
 
-[tasks."dev:run"]
+[tasks."dev:local:run"]
 description = "Run backend and frontend dev servers together (requires `env:local:start`)"
 depends = ["dev:backend:run", "dev:frontend:run"]
 
@@ -136,6 +136,49 @@ run = [
   "mise run env:local:core:start",
   "mise run env:local:core:provision",
 ]
+
+[tasks."env:dev:tf:apply"]
+description = "Provision the dev environment on Hetzner with terraform (server from environments/modules/blcks-env)"
+dir = "{{config_root}}/environments/dev"
+env = {
+    AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks_dev/admin/access_key') }}",
+    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks_dev/admin/secret_access_key') }}" }
+run = """
+# the hcloud provider picks the token up from this variable
+export HCLOUD_TOKEN="$(pass solidblocks/hetzner/test/hcloud_api_token)"
+terraform init -input=false
+terraform apply -input=false -auto-approve
+"""
+
+[tasks."env:dev:tf:destroy"]
+description = "Destroy the dev environment: server, volume, backup bucket and its user (asks for confirmation)"
+dir = "{{config_root}}/environments/dev"
+env = {
+    AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks_dev/admin/access_key') }}",
+    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks_dev/admin/secret_access_key') }}" }
+run = """
+# the hcloud provider picks the token up from this variable
+export HCLOUD_TOKEN="$(pass solidblocks/hetzner/test/hcloud_api_token)"
+terraform init -input=false
+# no -auto-approve: this deletes the server and the backups it holds
+terraform destroy
+"""
+
+[tasks."env:dev:ssh"]
+description = "Open an ssh session on the dev environment's server (requires `env:dev:tf:apply`)"
+dir = "{{config_root}}"
+# `mise run env:dev:ssh -- <command>` runs a command instead of a login shell
+run = "ssh -F output/environments/dev/ssh/config blcks-dev"
+
+[tasks."env:dev:ansible:run"]
+description = "Apply the dev environment's ansible playbook to the provisioned server (requires `env:dev:tf:apply`)"
+dir = "{{config_root}}"
+env = { ANSIBLE_COLLECTIONS_PATH = "{{config_root}}/solidblocks-ansible" }
+run = """
+ansible-playbook \
+  -i output/environments/dev/ansible/inventory.yml \
+  environments/dev/ansible/site.yml
+"""
 
 [tasks."env:local:clean"]
 description = "Stop both local stacks and delete their volumes"

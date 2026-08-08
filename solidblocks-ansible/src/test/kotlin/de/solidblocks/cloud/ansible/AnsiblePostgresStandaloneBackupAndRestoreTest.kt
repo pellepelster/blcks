@@ -26,7 +26,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 @ExtendWith(SolidblocksTest::class)
 @ExtendWith(LibVirtVmExtension::class)
 @Tag("integration")
-public class BackupAndRestoreTest {
+public class AnsiblePostgresStandaloneBackupAndRestoreTest {
     val wiremock = WireMockServer(options().dynamicPort())
 
     init {
@@ -57,6 +57,7 @@ public class BackupAndRestoreTest {
                         bucket = bucket,
                         key = System.getenv("AWS_ACCESS_KEY_ID"),
                         keySecret = System.getenv("AWS_SECRET_ACCESS_KEY"),
+                        cipherPass = "backup-cipher-secret",
                         region = System.getenv("AWS_REGION"),
                     ),
             )

@@ -1,0 +1,13 @@
+---
+# Directory the device is mounted at.
+storage_mount_point: /mount/storage
+# Filesystem created on the device when it does not have one yet.
+storage_filesystem: ext4
+# Mount options written to /etc/fstab.
+storage_mount_options: defaults,noatime
+# Ownership and permissions of the mount point.
+storage_owner: root
+storage_group: root
+storage_mode: "0755"
+# Required, no default (see meta/argument_specs.yml):
+#   storage_device   block device to mount

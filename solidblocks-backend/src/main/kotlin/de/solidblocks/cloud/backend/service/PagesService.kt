@@ -85,5 +85,11 @@ class PagesService(
 
     companion object {
         const val TYPE = "pages"
+
+        /** The S3 bucket a page service's files are uploaded to. */
+        fun bucket(
+            tenantName: String,
+            pageName: String,
+        ) = "$tenantName-$pageName"
     }
 }

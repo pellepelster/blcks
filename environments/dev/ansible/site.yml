@@ -1,0 +1,7 @@
+---
+- name: Configure the dev environment
+  hosts: blcks
+  gather_facts: true
+  roles:
+    - role: blcks.cloud.storage
+    - role: blcks.cloud.postgres_standalone

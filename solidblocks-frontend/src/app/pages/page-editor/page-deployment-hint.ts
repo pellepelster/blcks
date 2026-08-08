@@ -1,31 +1,62 @@
-import { Component, input } from '@angular/core';
+import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
+
+import { PageResponse } from '../../api';
 
 /**
- * Pages-specific editor add-on: shows the hugo deploy target for publishing the
- * page against the blcks S3 endpoint. First example of a custom component hosted
- * by the {@link PageEditor} slots.
+ * Pages-specific add-on: the `hugo deploy` target that publishes a page through
+ * the blcks S3 endpoint, and the address it is served under. The snippet is built
+ * in {@link snippet} so the rendered and the copied text cannot drift apart.
  */
 @Component({
   selector: 'app-page-deployment-hint',
-  template: `
-    @if (name()) {
-      <div class="card mt-3">
-        <div class="card-header label-mono">Publish</div>
-        <div class="card-body">
-          <p class="text-muted mb-2">
-            Publish this page with <span class="font-mono">hugo deploy</span> using the blcks S3
-            endpoint (<span class="font-mono">&lt;backend&gt;/s3</span>) as deployment target:
-          </p>
-          <pre class="font-mono mb-0">
-[deployment]
-[[deployment.targets]]
-name = "blcks"
-URL = "s3://{{ name() }}?endpoint=&lt;backend&gt;/s3&region=local&use_path_style=true"</pre>
-        </div>
-      </div>
-    }
-  `,
+  templateUrl: './page-deployment-hint.html',
+  styleUrl: './page-deployment-hint.css',
 })
 export class PageDeploymentHint {
-  readonly name = input.required<string>();
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly page = input.required<PageResponse | null>();
+
+  protected readonly snippet = computed(() => {
+    const page = this.page();
+    if (!page) {
+      return '';
+    }
+    return [
+      '[deployment]',
+      '[[deployment.targets]]',
+      'name = "blcks"',
+      `URL = "s3://${page.bucket}?endpoint=${page.s3Endpoint}&region=local&use_path_style=true"`,
+    ].join('\n');
+  });
+
+  /**
+   * The clipboard api only exists in secure contexts, and the console is reached
+   * over plain http — without it the snippet is selected instead, leaving the
+   * user one ctrl-c.
+   */
+  protected readonly canCopy = typeof navigator !== 'undefined' && !!navigator.clipboard;
+  protected readonly copied = signal(false);
+
+  protected copy(snippet: HTMLElement): void {
+    if (!this.canCopy) {
+      selectContents(snippet);
+      return;
+    }
+
+    navigator.clipboard.writeText(this.snippet()).then(() => {
+      this.copied.set(true);
+      const timer = setTimeout(() => this.copied.set(false), 2000);
+      this.destroyRef.onDestroy(() => clearTimeout(timer));
+    });
+  }
+}
+
+/** Selects an element's text, so the user can copy it without the clipboard api. */
+function selectContents(element: HTMLElement): void {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  const selection = window.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
 }

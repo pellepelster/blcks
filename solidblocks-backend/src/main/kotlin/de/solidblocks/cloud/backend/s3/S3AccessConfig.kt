@@ -84,6 +84,6 @@ class PageBucketAccessCallback(
 
             servicesService
                 .listByType(tenant.id, PagesService.TYPE, ResourcePermissions.tenantPermissions(tenant.name))
-                .any { it.name.name == pageName }
+                .any { PagesService.bucket(tenantName, it.name.name) == bucket }
         }
 }

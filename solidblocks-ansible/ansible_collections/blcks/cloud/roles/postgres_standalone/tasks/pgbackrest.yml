@@ -5,9 +5,11 @@
       - postgres_standalone_pgbackrest_s3_bucket | default('') | length > 0
       - postgres_standalone_pgbackrest_s3_key | default('') | length > 0
       - postgres_standalone_pgbackrest_s3_key_secret | default('') | length > 0
+      - postgres_standalone_pgbackrest_cipher_pass | default('') | length > 0
     fail_msg: >-
       postgres_standalone_pgbackrest_enabled requires
-      postgres_standalone_pgbackrest_s3_bucket, _s3_key and _s3_key_secret to be set
+      postgres_standalone_pgbackrest_s3_bucket, _s3_key, _s3_key_secret and
+      _cipher_pass (the repository is always encrypted) to be set
 
 - name: Install pgBackRest
   ansible.builtin.apt:
@@ -60,16 +62,41 @@
   become_user: postgres
   register: postgres_standalone_pgbackrest_info
   changed_when: false
+  # info exits 0 even when the repository cannot be read at all (an unreachable
+  # endpoint or a rejected key is reported as status code 99 in the JSON), so the
+  # exit code proves nothing on its own; the status is asserted below.
   failed_when: false
+
+- name: Determine the pgBackRest repository status for {{ postgres_standalone_instance_id }}
+  ansible.builtin.set_fact:
+    postgres_standalone_pgbackrest_status: >-
+      {{ postgres_standalone_pgbackrest_info.stdout | default('[]', true) | from_json
+         | selectattr('name', 'equalto', postgres_standalone_instance_id)
+         | map(attribute='status') | first
+         | default({'code': 99, 'message': 'pgbackrest info returned no data'}, true) }}
+
+# Codes: 0 ok, 1 stanza not created yet (first run), 2 stanza exists but holds no
+# backup, 3 backup/expire running, 4 missing stanza data, 99 error. Only the
+# first three are states this role can safely continue from.
+- name: Ensure the pgBackRest repository for {{ postgres_standalone_instance_id }} is readable
+  ansible.builtin.assert:
+    that:
+      - postgres_standalone_pgbackrest_info.rc == 0
+      - postgres_standalone_pgbackrest_status.code | int in [0, 1, 2]
+    fail_msg: >-
+      the pgBackRest repository for {{ postgres_standalone_instance_id }} is not
+      readable ({{ postgres_standalone_pgbackrest_status.message
+                   | default(postgres_standalone_pgbackrest_info.stderr, true) }}).
+      Refusing to continue: treating an unreadable repository as "no backup yet"
+      would start an empty cluster and discard the prior instance's data.
 
 - name: Decide whether to restore {{ postgres_standalone_instance_id }} from backup
   ansible.builtin.set_fact:
     postgres_standalone_pgbackrest_restore: >-
       {{ not postgres_standalone_cluster.stat.exists
-         and postgres_standalone_pgbackrest_info.rc == 0
          and (postgres_standalone_pgbackrest_info.stdout | from_json
               | selectattr('name', 'equalto', postgres_standalone_instance_id)
-              | map(attribute='backup') | first | default([]) | length > 0) }}
+              | map(attribute='backup') | first | default([], true) | length > 0) }}
 
 # The restart main.yml deferred: now that pgBackRest and its stanza config are
 # installed, activate the rendered config (listen_addresses + archiving) without
@@ -103,6 +130,24 @@
       ansible.builtin.systemd:
         name: "postgresql@{{ postgres_standalone_version }}-{{ postgres_standalone_instance_id }}.service"
         state: started
+
+    # systemd reports the unit as started once postmaster is up, but the instance
+    # then replays WAL read-only until it promotes. The role's remaining write
+    # tasks (the superuser) must wait for that, or they fail the play.
+    - name: Wait for {{ postgres_standalone_instance_id }} to finish recovery
+      community.postgresql.postgresql_query:
+        query: SELECT pg_is_in_recovery() AS in_recovery
+        login_unix_socket: /var/run/postgresql
+        port: "{{ postgres_standalone_port }}"
+        db: postgres
+      become_user: postgres
+      register: postgres_standalone_recovery
+      until: >-
+        not (postgres_standalone_recovery.query_result
+             | default([{'in_recovery': true}], true) | first).in_recovery
+      retries: 60
+      delay: 5
+      changed_when: false
 
 # stanza-create is idempotent: it initialises the repository on first run and is
 # a no-op afterwards, so reporting it as unchanged keeps the play idempotent.

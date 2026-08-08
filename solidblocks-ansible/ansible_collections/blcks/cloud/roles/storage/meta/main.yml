@@ -1,0 +1,17 @@
+---
+galaxy_info:
+  role_name: storage
+  author: Solidblocks
+  description: Format and mount a block device as the host's storage volume.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - bookworm
+        - trixie
+  galaxy_tags:
+    - debian
+    - storage
+    - filesystem
+dependencies: []

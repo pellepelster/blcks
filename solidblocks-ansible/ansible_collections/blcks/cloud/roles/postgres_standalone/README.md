@@ -57,8 +57,15 @@ S3 bucket with [pgBackRest](https://pgbackrest.org/):
   `/etc/pgbackrest/conf.d/<instance_id>.conf`. The S3 repository options are
   scoped to the instance's stanza section, so several instances on one host each
   get their own repository (and credentials) without clashing — they may share a
-  single bucket because the stanza name (`<instance_id>`) is nested under
-  `repo_path`. The stanza file is `root:postgres 0640` as it holds the S3 secret.
+  single bucket because `repo_path` defaults to
+  `/pgbackrest/<instance_id>/<version>`. The major version is part of the path
+  because a backup can only be restored into a cluster of its own major version.
+  The stanza file is `root:postgres 0640` as it holds the S3 secret.
+- Encrypts the repository, always: backups and WAL are AES-256-CBC encrypted
+  client side with `postgres_standalone_pgbackrest_cipher_pass`, so the bucket
+  never holds readable data. The passphrase belongs to the repository, not the
+  host — a replacement host must be given the same one to restore, and changing
+  it makes the existing backups unreadable.
 - Runs `stanza-create` to initialise the repository.
 - Restores automatically on a replacement host: if the instance's local cluster
   does not yet exist but the repository already holds a backup for its stanza,
@@ -71,8 +78,9 @@ S3 bucket with [pgBackRest](https://pgbackrest.org/):
   with the daily full's repository lock.
 
 When enabled, `postgres_standalone_pgbackrest_s3_bucket`,
-`postgres_standalone_pgbackrest_s3_key` and
-`postgres_standalone_pgbackrest_s3_key_secret` are required. For S3-compatible
+`postgres_standalone_pgbackrest_s3_key`,
+`postgres_standalone_pgbackrest_s3_key_secret` and
+`postgres_standalone_pgbackrest_cipher_pass` are required. For S3-compatible
 stores (MinIO, localstack) override `…_s3_endpoint` and set `…_s3_uri_style: path`.
 
 ## Role variables
@@ -93,10 +101,11 @@ stores (MinIO, localstack) override `…_s3_endpoint` and set `…_s3_uri_style:
 | `postgres_standalone_pgbackrest_s3_bucket` | _(required if enabled)_ | Target S3 bucket. |
 | `postgres_standalone_pgbackrest_s3_key` | _(required if enabled)_ | S3 access key id. |
 | `postgres_standalone_pgbackrest_s3_key_secret` | _(required if enabled)_ | S3 secret access key. |
-| `postgres_standalone_pgbackrest_s3_region` | `us-east-1` | S3 region. |
+| `postgres_standalone_pgbackrest_cipher_pass` | _(required if enabled)_ | Passphrase for the repository encryption; fixed for the repository's lifetime. |
+| `postgres_standalone_pgbackrest_s3_region` | `eu-central-1` | S3 region. |
 | `postgres_standalone_pgbackrest_s3_endpoint` | `s3.<region>.amazonaws.com` | S3 endpoint host. |
 | `postgres_standalone_pgbackrest_s3_uri_style` | `host` | S3 addressing; `path` for most S3-compatible stores. |
-| `postgres_standalone_pgbackrest_repo_path` | `/pgbackrest` | Path prefix inside the bucket. |
+| `postgres_standalone_pgbackrest_repo_path` | `/pgbackrest/<instance_id>/<version>` | Path prefix inside the bucket. |
 | `postgres_standalone_pgbackrest_retention_full` | `2` | Number of full backups to retain. |
 | `postgres_standalone_pgbackrest_full_on_calendar` | `*-*-* 02:00:00` | OnCalendar for the daily full backup. |
 | `postgres_standalone_pgbackrest_incr_on_calendar` | `*-*-* *:30:00` | OnCalendar for the hourly incremental backup. |

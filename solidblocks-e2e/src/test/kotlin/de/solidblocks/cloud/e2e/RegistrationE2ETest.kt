@@ -15,10 +15,10 @@ import org.junit.jupiter.api.Test
 
 /**
  * Full registration journey against the running local stack. Assumes the env is
- * up via `mise env:local:start` and the apps via `mise dev run` (frontend on
+ * up via `mise env:local:start` and the apps via `mise dev:local:run` (frontend on
  * :4200, Keycloak on :8081, Mailpit on :8025).
  *
- * Run with `mise e2e`.
+ * Run with `mise dev:local:test:e2e`.
  */
 @Tag("integration")
 class RegistrationE2ETest {

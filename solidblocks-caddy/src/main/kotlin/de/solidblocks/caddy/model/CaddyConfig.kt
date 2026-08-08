@@ -67,6 +67,7 @@ data class CaddyMatch(
     JsonSubTypes.Type(CaddyFileServer::class, name = "file_server"),
     JsonSubTypes.Type(CaddyReverseProxy::class, name = "reverse_proxy"),
     JsonSubTypes.Type(CaddySubroute::class, name = "subroute"),
+    JsonSubTypes.Type(CaddyRewrite::class, name = "rewrite"),
 )
 sealed class CaddyHandler
 
@@ -93,6 +94,17 @@ data class CaddyReverseProxy(
 data class CaddyUpstream(
     val dial: String,
 )
+
+/**
+ * Rewrites the request before it reaches the following handlers; [uri] may use
+ * caddy placeholders, e.g. `/s3{http.request.uri}` to prefix the original uri.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class CaddyRewrite(
+    val uri: String? = null,
+    @JsonProperty("strip_path_prefix")
+    val stripPathPrefix: String? = null,
+) : CaddyHandler()
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class CaddySubroute(

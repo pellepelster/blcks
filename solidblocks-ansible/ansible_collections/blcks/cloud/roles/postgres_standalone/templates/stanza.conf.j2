@@ -9,6 +9,10 @@ pg1-socket-path=/var/run/postgresql
 
 repo1-type=s3
 repo1-path={{ postgres_standalone_pgbackrest_repo_path }}
+# Encryption is mandatory: backups and WAL are encrypted client side, so the
+# repository never holds readable data. Losing the passphrase loses the backups.
+repo1-cipher-type=aes-256-cbc
+repo1-cipher-pass={{ postgres_standalone_pgbackrest_cipher_pass }}
 repo1-retention-full={{ postgres_standalone_pgbackrest_retention_full }}
 repo1-s3-bucket={{ postgres_standalone_pgbackrest_s3_bucket }}
 repo1-s3-endpoint={{ postgres_standalone_pgbackrest_s3_endpoint }}

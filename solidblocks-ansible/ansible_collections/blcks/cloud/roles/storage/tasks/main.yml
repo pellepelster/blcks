@@ -1,0 +1,47 @@
+---
+- name: Ensure the target is a Debian-family system
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == 'Debian'
+    fail_msg: >-
+      the storage role only supports Debian-family systems
+      (found {{ ansible_facts['os_family'] | default('unknown') }})
+
+- name: Mount {{ storage_device }} at {{ storage_mount_point }}
+  become: true
+  block:
+    - name: Ensure the device exists
+      ansible.builtin.stat:
+        path: "{{ storage_device }}"
+        follow: true
+      register: storage_device_stat
+
+    - name: Fail when the device is missing
+      ansible.builtin.assert:
+        that:
+          - storage_device_stat.stat.exists
+          - storage_device_stat.stat.isblk
+        fail_msg: "'{{ storage_device }}' is not a block device on this host"
+
+    # never reformat: a volume that already carries a filesystem holds data
+    - name: Create a {{ storage_filesystem }} filesystem when the device has none
+      community.general.filesystem:
+        fstype: "{{ storage_filesystem }}"
+        dev: "{{ storage_device }}"
+        force: false
+
+    - name: Mount the device and persist it in /etc/fstab
+      ansible.posix.mount:
+        path: "{{ storage_mount_point }}"
+        src: "{{ storage_device }}"
+        fstype: "{{ storage_filesystem }}"
+        opts: "{{ storage_mount_options }}"
+        state: mounted
+
+    - name: Set ownership and permissions of the mount point
+      ansible.builtin.file:
+        path: "{{ storage_mount_point }}"
+        owner: "{{ storage_owner }}"
+        group: "{{ storage_group }}"
+        mode: "{{ storage_mode }}"
+        state: directory

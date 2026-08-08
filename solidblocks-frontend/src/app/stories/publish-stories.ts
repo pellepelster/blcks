@@ -1,0 +1,28 @@
+import { Component } from '@angular/core';
+
+import { PageResponse } from '../api';
+import { PageDeploymentHint } from '../pages/page-editor/page-deployment-hint';
+
+/** Visual story for the publish snippet panel, exercised by the Playwright spec. */
+@Component({
+  selector: 'app-publish-stories',
+  imports: [PageDeploymentHint],
+  template: `
+    <div class="container py-4" style="max-width: 48rem">
+      <section data-story="publish">
+        <app-page-deployment-hint [page]="page" />
+      </section>
+    </div>
+  `,
+})
+export class PublishStories {
+  protected readonly page: PageResponse = {
+    id: '1',
+    name: 'blog',
+    status: 'ok',
+    health: 'healthy',
+    bucket: 'tenant1-blog',
+    s3Endpoint: 'http://s3.blcks.local',
+    url: 'http://blog.tenant1.blcks.local',
+  };
+}

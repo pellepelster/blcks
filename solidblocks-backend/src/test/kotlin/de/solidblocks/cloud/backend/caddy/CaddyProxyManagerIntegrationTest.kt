@@ -2,6 +2,7 @@ package de.solidblocks.cloud.backend.caddy
 
 import de.solidblocks.caddy.CaddyManager
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
+import de.solidblocks.s3.S3Configuration
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -11,11 +12,19 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Import
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity
 import org.testcontainers.Testcontainers
 import org.testcontainers.containers.BindMode
 import org.testcontainers.containers.GenericContainer
 import org.testcontainers.containers.wait.strategy.Wait
 import org.testcontainers.junit.jupiter.Container
+import software.amazon.awssdk.http.ContentStreamProvider
+import software.amazon.awssdk.http.SdkHttpMethod
+import software.amazon.awssdk.http.SdkHttpRequest
+import software.amazon.awssdk.http.auth.aws.signer.AwsV4FamilyHttpSigner
+import software.amazon.awssdk.http.auth.aws.signer.AwsV4HttpSigner
+import software.amazon.awssdk.identity.spi.AwsCredentialsIdentity
 import java.io.BufferedReader
 import java.net.Socket
 import java.nio.file.Files
@@ -54,6 +63,9 @@ private const val CONTAINER_PAGES_ROOT = "/srv/pages"
         // under this alias (see exposeHostPorts below)
         "solidblocks.local-address=http://host.testcontainers.internal:$APPLICATION_PORT",
         "caddy.pages-root=$CONTAINER_PAGES_ROOT",
+        "solidblocks.s3.access-key=s3-key",
+        "solidblocks.s3.secret-key=s3-secret",
+        "s3.root-dir=${'$'}{java.io.tmpdir}/caddy-proxy-test-s3",
     ],
 )
 class CaddyProxyManagerIntegrationTest
@@ -63,13 +75,15 @@ class CaddyProxyManagerIntegrationTest
         private val caddyProxyManager: CaddyProxyManager,
     ) {
         @TestConfiguration
+        @EnableWebSecurity
+        @Import(S3Configuration::class)
         class CaddyTestConfiguration {
             @Bean
             fun caddyManager(): CaddyManager = CaddyManager("http://${caddy.host}:${caddy.getMappedPort(2019)}")
         }
 
         @Test
-        fun `the api host is registered in caddy on startup`() {
+        fun `the api and s3 hosts are registered in caddy on startup`() {
             // the startup hook ran with the context, so the route is already configured
             val servers =
                 caddyManager
@@ -81,11 +95,18 @@ class CaddyProxyManagerIntegrationTest
                     .shouldNotBeNull()
                     .servers
 
-            val route = servers.getValue("blcks").routes.single()
-            route.match
-                .shouldNotBeNull()
-                .single()
-                .host shouldBe listOf("api.proxy-test.local")
+            // the api and s3 routes come first; page routes (pushed by other tests) follow
+            servers
+                .getValue("blcks")
+                .routes
+                .take(2)
+                .map {
+                    it.match!!
+                        .single()
+                        .host!!
+                        .single()
+                } shouldBe
+                listOf("api.proxy-test.local", "s3.proxy-test.local")
         }
 
         @Test
@@ -98,6 +119,39 @@ class CaddyProxyManagerIntegrationTest
             // proxied by caddy, answered by the application
             response shouldContain "Via: 1.1 Caddy"
             response shouldContain "hello world"
+        }
+
+        @Test
+        fun `unsigned requests for the s3 host reach the s3 api`() {
+            Testcontainers.exposeHostPorts(APPLICATION_PORT)
+
+            // a bucket at the root of the s3 host, not under the application's /s3 mount path
+            val response = get(caddy.host, caddy.getMappedPort(80), host = caddyProxyManager.s3Host, path = "/bucket1")
+
+            // the s3 api answered (its xml error), so the host matched and the path was prefixed
+            response shouldContain "403"
+            response shouldContain "<Code>AccessDenied</Code>"
+            response shouldContain "missing Authorization header"
+        }
+
+        @Test
+        fun `signed requests for the s3 host are authenticated through the proxy`() {
+            Testcontainers.exposeHostPorts(APPLICATION_PORT)
+
+            val headers = signedS3Headers(caddyProxyManager.s3Host, "/bucket1")
+            val response =
+                get(
+                    caddy.host,
+                    caddy.getMappedPort(80),
+                    host = caddyProxyManager.s3Host,
+                    path = "/bucket1?list-type=2",
+                    headers = headers,
+                )
+
+            // the signature verified (no 403), and the bucket check reached the access callback
+            response shouldNotContain "SignatureDoesNotMatch"
+            response shouldNotContain "InvalidAccessKeyId"
+            response shouldContain "<Code>NoSuchBucket</Code>"
         }
 
         @Test
@@ -132,13 +186,50 @@ class CaddyProxyManagerIntegrationTest
             port: Int,
             host: String,
             path: String,
+            headers: Map<String, String> = emptyMap(),
         ): String =
             Socket(address, port).use { socket ->
-                socket.getOutputStream().write(
-                    "GET $path HTTP/1.1\r\nHost: $host\r\nConnection: close\r\n\r\n".toByteArray(),
-                )
+                val head =
+                    buildString {
+                        append("GET $path HTTP/1.1\r\n")
+                        append("Host: $host\r\n")
+                        headers
+                            .filterKeys { !it.equals("host", ignoreCase = true) }
+                            .forEach { (name, value) -> append("$name: $value\r\n") }
+                        append("Connection: close\r\n\r\n")
+                    }
+                socket.getOutputStream().write(head.toByteArray())
                 socket.getInputStream().bufferedReader().use(BufferedReader::readText)
             }
+
+        /** Signs a bucket listing the way an S3 client does when [host] is its endpoint. */
+        private fun signedS3Headers(
+            host: String,
+            path: String,
+        ): Map<String, String> =
+            AwsV4HttpSigner
+                .create()
+                .sign {
+                    it
+                        .identity(AwsCredentialsIdentity.create("s3-key", "s3-secret"))
+                        .request(
+                            SdkHttpRequest
+                                .builder()
+                                .method(SdkHttpMethod.GET)
+                                .protocol("http")
+                                .host(host)
+                                .encodedPath(path)
+                                .appendRawQueryParameter("list-type", "2")
+                                .build(),
+                        ).payload(ContentStreamProvider { ByteArray(0).inputStream() })
+                        .putProperty(AwsV4HttpSigner.SERVICE_SIGNING_NAME, "s3")
+                        .putProperty(AwsV4HttpSigner.REGION_NAME, "local")
+                        .putProperty(AwsV4FamilyHttpSigner.PAYLOAD_SIGNING_ENABLED, false)
+                        .putProperty(AwsV4HttpSigner.DOUBLE_URL_ENCODE, false)
+                        .putProperty(AwsV4HttpSigner.NORMALIZE_PATH, false)
+                }.request()
+                .headers()
+                .mapValues { it.value.joinToString(",") }
 
         companion object {
             /** S3 storage root on the host, mounted into the caddy container. */

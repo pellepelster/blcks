@@ -1,4 +1,4 @@
-name: blcks-keycloak
+name: blcks-core
 
 services:
   keycloak:

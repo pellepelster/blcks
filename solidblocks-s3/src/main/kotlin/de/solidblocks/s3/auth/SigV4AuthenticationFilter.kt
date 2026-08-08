@@ -16,9 +16,16 @@ import org.springframework.web.filter.OncePerRequestFilter
  * filters this one is the only authentication mechanism on its filter chain, so it
  * writes the S3 XML error itself and stops the chain on failure. For the `STREAMING-*`
  * payload modes the request is wrapped so downstream code reads the de-chunked body.
+ *
+ * [proxiedPathPrefix] is the path the API is mounted under. A proxy may publish it at
+ * the root of a dedicated host (`s3.example.com/<bucket>`) and prefix the path when
+ * forwarding; the client then signed the path without the prefix, so it is stripped
+ * before the signature is verified. Since the prefix is fixed, that mapping is
+ * one-to-one: a signature over `/<bucket>` authorizes exactly `<prefix>/<bucket>`.
  */
 class SigV4AuthenticationFilter(
     private val verifier: SigV4Verifier,
+    private val proxiedPathPrefix: String? = null,
 ) : OncePerRequestFilter() {
     private val logger = KotlinLogging.logger {}
 
@@ -30,7 +37,7 @@ class SigV4AuthenticationFilter(
         val sigV4Request =
             SigV4Request(
                 method = request.method,
-                rawUri = request.requestURI,
+                rawUri = signedUri(request),
                 rawQuery = request.queryString,
                 headers =
                     request
@@ -57,6 +64,15 @@ class SigV4AuthenticationFilter(
                 filterChain.doFilter(effectiveRequest, response)
             }
         }
+    }
+
+    /** The uri the client signed: without the prefix a proxy added on the way in. */
+    private fun signedUri(request: HttpServletRequest): String {
+        val prefix = proxiedPathPrefix ?: return request.requestURI
+        if (request.getHeader("x-forwarded-host") == null || !request.requestURI.startsWith(prefix)) {
+            return request.requestURI
+        }
+        return request.requestURI.removePrefix(prefix).ifEmpty { "/" }
     }
 
     /**

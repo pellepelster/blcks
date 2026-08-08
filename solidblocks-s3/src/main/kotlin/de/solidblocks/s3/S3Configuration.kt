@@ -51,10 +51,14 @@ class S3Configuration {
         properties: S3Properties,
         accessCallback: S3AccessCallback,
     ): SecurityFilterChain {
-        val filter = SigV4AuthenticationFilter(SigV4Verifier(accessCallback, properties.maxClockSkew))
+        val filter =
+            SigV4AuthenticationFilter(
+                SigV4Verifier(accessCallback, properties.maxClockSkew),
+                proxiedPathPrefix = PATH_PREFIX,
+            )
 
         return http
-            .securityMatcher("/s3/**")
+            .securityMatcher("$PATH_PREFIX/**")
             .csrf { it.disable() }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .addFilterBefore(filter, AnonymousAuthenticationFilter::class.java)
@@ -64,5 +68,10 @@ class S3Configuration {
                     S3ErrorXml.write(response, 403, "AccessDenied", "access denied", request.requestURI)
                 }
             }.build()
+    }
+
+    companion object {
+        /** Path the S3 API is mounted under. */
+        const val PATH_PREFIX = "/s3"
     }
 }

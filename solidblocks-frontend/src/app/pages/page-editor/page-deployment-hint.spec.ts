@@ -1,0 +1,77 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
+
+import { PageDeploymentHint } from './page-deployment-hint';
+import { PageResponse } from '../../api';
+
+const PAGE: PageResponse = {
+  id: '1',
+  name: 'my-site',
+  status: 'ok',
+  health: 'healthy',
+  bucket: 'tenant1-my-site',
+  s3Endpoint: 'http://s3.blcks.local',
+  url: 'http://my-site.tenant1.blcks.local',
+};
+
+describe('PageDeploymentHint', () => {
+  let fixture: ComponentFixture<PageDeploymentHint>;
+  let writeText: ReturnType<typeof vi.fn>;
+
+  beforeEach(async () => {
+    writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    await TestBed.configureTestingModule({ imports: [PageDeploymentHint] }).compileComponents();
+    fixture = TestBed.createComponent(PageDeploymentHint);
+    fixture.componentRef.setInput('page', PAGE);
+    fixture.detectChanges();
+  });
+
+  function element(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('renders the deployment target with the page bucket and endpoint', () => {
+    const snippet = element().querySelector('.terminal__body pre')!.textContent!;
+
+    expect(snippet).toContain('s3://tenant1-my-site');
+    expect(snippet).toContain('endpoint=http://s3.blcks.local');
+    expect(element().textContent).toContain('http://my-site.tenant1.blcks.local');
+  });
+
+  it('copies the rendered snippet to the clipboard', async () => {
+    const button = element().querySelector('.terminal__action') as HTMLButtonElement;
+    button.click();
+
+    expect(writeText).toHaveBeenCalledTimes(1);
+    // the copied text is the text on screen, not a second rendering of it
+    expect(writeText.mock.calls[0][0]).toBe(
+      element().querySelector('.terminal__body pre')!.textContent,
+    );
+
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(button.textContent).toContain('Copied');
+  });
+
+  it('offers to select the snippet when the clipboard api is unavailable', () => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+
+    const rerendered = TestBed.createComponent(PageDeploymentHint);
+    rerendered.componentRef.setInput('page', PAGE);
+    rerendered.detectChanges();
+    const el = rerendered.nativeElement as HTMLElement;
+    const button = el.querySelector('.terminal__action') as HTMLButtonElement;
+
+    expect(button.textContent).toContain('Select');
+
+    button.click();
+
+    expect(window.getSelection()?.toString()).toContain('s3://tenant1-my-site');
+    expect(writeText).not.toHaveBeenCalled();
+  });
+});

@@ -1,0 +1,51 @@
+variable "name" {
+  description = "Name of the environment; the server is named after it."
+  type        = string
+}
+
+variable "output_dir" {
+  description = "Directory the generated ssh key/config and ansible inventory are written to."
+  type        = string
+}
+
+variable "server_type" {
+  description = "Hetzner server type."
+  type        = string
+  default     = "cpx12"
+}
+
+variable "location" {
+  description = "Hetzner location the server is created in."
+  type        = string
+  default     = "nbg1"
+}
+
+variable "image" {
+  description = "Image the server boots from."
+  type        = string
+  default     = "debian-12"
+}
+
+variable "ssh_keys" {
+  description = "Names of existing Hetzner SSH keys to authorize in addition to the generated one."
+  type        = list(string)
+  default     = []
+}
+
+variable "volume_size" {
+  description = "Size of the data volume attached to the server, in GB."
+  type        = number
+  default     = 16
+}
+
+variable "storage_mount_point" {
+  description = "Directory the data volume is mounted at on the server."
+  type        = string
+  default     = "/storage/data"
+}
+
+variable "labels" {
+  description = "Labels applied to every resource of the environment."
+  type        = map(string)
+  default     = {}
+}

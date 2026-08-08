@@ -50,6 +50,8 @@ dependencies {
     testImplementation(testFixtures(project(":solidblocks-provider-libvirt")))
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.awaitility:awaitility-kotlin:4.2.2")
+    testImplementation(platform("software.amazon.awssdk:bom:2.46.7"))
+    testImplementation("software.amazon.awssdk:s3")
     testImplementation("org.testcontainers:testcontainers")
     testImplementation("org.testcontainers:junit-jupiter")
 }

@@ -31,18 +31,18 @@ This cleans, regenerates, builds the Keycloak image, and brings up the base + co
 
 ## 3. Run the app
 
-`mise dev:run` runs the backend (`bootRun`) and frontend (`npm start`) dev servers — both long-running. **Start it in the background** so the session stays free, then wait until the backend and frontend are healthy before proceeding.
+`mise dev:local:run` runs the backend (`bootRun`) and frontend (`npm start`) dev servers — both long-running. **Start it in the background** so the session stays free, then wait until the backend and frontend are healthy before proceeding.
 
 ```bash
-mise dev:run   # run in background; wait for backend + frontend to be up
+mise dev:local:run   # run in background; wait for backend + frontend to be up
 ```
 
-If the test or feature needs seed data (the `libvirt` provider + `cx11`/`cx21` server types and the `tenant1` user), run `mise dev:seed` once the backend is healthy.
+If the test or feature needs seed data (the `libvirt` provider + `cx11`/`cx21` server types and the `tenant1` user), run `mise dev:local:seed` once the backend is healthy.
 
 ## 4. Run the e2e tests
 
 ```bash
-mise e2e
+mise dev:local:test:e2e
 ```
 
 Report the outcome faithfully: if e2e fails, surface the failing output; if a step was skipped, say so.

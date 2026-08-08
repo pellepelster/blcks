@@ -74,11 +74,25 @@ describe('PageView', () => {
     const harness = await RouterTestingHarness.create('/pages/1/publish');
 
     flushCommon();
+    // the publish tab loads the page's bucket and endpoint
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/pages/1'))
+      .flush({
+        id: '1',
+        name: 'my-site',
+        status: 'ok',
+        health: 'healthy',
+        bucket: 'tenant1-my-site',
+        s3Endpoint: 'http://s3.blcks.local',
+        url: 'http://my-site.tenant1.blcks.local',
+      });
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Publish');
-    expect(el.textContent).toContain('s3://my-site');
+    expect(el.textContent).toContain('s3://tenant1-my-site');
+    expect(el.textContent).toContain('endpoint=http://s3.blcks.local');
+    expect(el.textContent).toContain('http://my-site.tenant1.blcks.local');
     // the summary stays visible above the tabs
     expect(el.querySelector('.status-text-running')?.textContent).toContain('ok');
   });

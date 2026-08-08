@@ -6,12 +6,18 @@ data class PgbackrestS3Config(
     val bucket: String,
     val key: String,
     val keySecret: String,
-    val region: String = "us-east-1",
+    // The repository is always encrypted. The passphrase belongs to the
+    // repository, not the host: restoring on a replacement host needs the same
+    // one, and changing it makes the existing backups unreadable.
+    val cipherPass: String,
+    val region: String = "eu-central-1",
     // AWS rejects the global s3.amazonaws.com endpoint for buckets outside
     // us-east-1 with a 307 redirect, so default to the region's endpoint.
     val endpoint: String = "s3.$region.amazonaws.com",
     val uriStyle: String = "host",
-    val repoPath: String = "/pgbackrest",
+    // Left unset the role derives /pgbackrest/<instance id>/<version>, which
+    // keeps instances sharing a bucket from writing into the same repository.
+    val repoPath: String? = null,
     val retentionFull: Int = 2,
     val fullOnCalendar: String = "*-*-* 02:00:00",
     val incrOnCalendar: String = "*-*-* *:30:00",
@@ -56,10 +62,13 @@ data class PostgresStandaloneRole(
                 put("postgres_standalone_pgbackrest_s3_bucket", it.bucket)
                 put("postgres_standalone_pgbackrest_s3_key", it.key)
                 put("postgres_standalone_pgbackrest_s3_key_secret", it.keySecret)
+                put("postgres_standalone_pgbackrest_cipher_pass", it.cipherPass)
                 put("postgres_standalone_pgbackrest_s3_region", it.region)
                 put("postgres_standalone_pgbackrest_s3_endpoint", it.endpoint)
                 put("postgres_standalone_pgbackrest_s3_uri_style", it.uriStyle)
-                put("postgres_standalone_pgbackrest_repo_path", it.repoPath)
+                it.repoPath?.let { repoPath ->
+                    put("postgres_standalone_pgbackrest_repo_path", repoPath)
+                }
                 put("postgres_standalone_pgbackrest_retention_full", "${it.retentionFull}")
                 put("postgres_standalone_pgbackrest_full_on_calendar", it.fullOnCalendar)
                 put("postgres_standalone_pgbackrest_incr_on_calendar", it.incrOnCalendar)

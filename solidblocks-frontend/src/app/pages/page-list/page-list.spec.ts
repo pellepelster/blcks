@@ -6,6 +6,15 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { PageList } from './page-list';
 import { PageResponse } from '../../api';
 
+/** The publish coordinates every page response carries. */
+function publish(name: string) {
+  return {
+    bucket: `tenant1-${name}`,
+    s3Endpoint: 'http://s3.blcks.local',
+    url: `http://${name}.tenant1.blcks.local`,
+  };
+}
+
 describe('PageList', () => {
   let httpTesting: HttpTestingController;
 
@@ -31,8 +40,8 @@ describe('PageList', () => {
   it('lists the pages returned by the API with their colored status', () => {
     const el = render(() =>
       flushList([
-        { id: '1', name: 'blog', status: 'ok', health: 'healthy' },
-        { id: '2', name: 'docs', status: 'error', health: 'unhealthy' },
+        { id: '1', name: 'blog', status: 'ok', health: 'healthy', ...publish('blog') },
+        { id: '2', name: 'docs', status: 'error', health: 'unhealthy', ...publish('docs') },
       ]),
     );
     expect(el.textContent).toContain('blog');

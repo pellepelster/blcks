@@ -1,12 +1,12 @@
 import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
-import { ServicesControllerService } from '../../api';
+import { PageResponse, PagesControllerService } from '../../api';
 import { PageDeploymentHint } from '../page-editor/page-deployment-hint';
 
 /**
  * "Publish" tab of the pages view: everything about publishing the page,
- * currently the hugo deploy target.
+ * currently the hugo deploy target and the address it is served under.
  */
 @Component({
   selector: 'app-page-publish',
@@ -16,21 +16,21 @@ import { PageDeploymentHint } from '../page-editor/page-deployment-hint';
       @if (loadError()) {
         <div class="alert alert-danger" role="alert">Could not load the page.</div>
       } @else {
-        <app-page-deployment-hint [name]="name()" />
+        <app-page-deployment-hint [page]="page()" />
       }
     </div>
   `,
 })
 export class PagePublish {
-  private readonly serviceService = inject(ServicesControllerService);
+  private readonly pagesService = inject(PagesControllerService);
   private readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
 
-  protected readonly name = signal('');
+  protected readonly page = signal<PageResponse | null>(null);
   protected readonly loadError = signal(false);
 
   constructor() {
-    this.serviceService.get(this.id).subscribe({
-      next: (service) => this.name.set(service.name),
+    this.pagesService.getPage(this.id).subscribe({
+      next: (page) => this.page.set(page),
       error: () => this.loadError.set(true),
     });
   }

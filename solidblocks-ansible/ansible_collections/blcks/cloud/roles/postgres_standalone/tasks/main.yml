@@ -185,16 +185,6 @@
              or postgres_standalone_server_certificate_key_file is changed
              or postgres_standalone_client_ca_certificate_file is changed }}
 
-    - name: Create the {{ postgres_standalone_superuser_name }} superuser
-      community.postgresql.postgresql_user:
-        name: "{{ postgres_standalone_superuser_name }}"
-        password: "{{ postgres_standalone_superuser_password }}"
-        role_attr_flags: SUPERUSER,LOGIN
-        login_unix_socket: /var/run/postgresql
-        port: "{{ postgres_standalone_port }}"
-      become_user: postgres
-      no_log: true
-
     # A restart is needed to pick up postgresql.conf changes (listen_addresses
     # and archiving are restart-only) and also applies any pg_hba changes. No
     # handlers: with allow_duplicates the role runs once per instance, and
@@ -214,3 +204,16 @@
     - name: Set up pgBackRest backups for {{ postgres_standalone_instance_id }}
       ansible.builtin.include_tasks: pgbackrest.yml
       when: postgres_standalone_pgbackrest_enabled | bool
+
+    # Last, because a pgBackRest restore replaces the whole cluster including
+    # pg_authid: creating the superuser earlier would be undone by the restore,
+    # leaving the instance without the credentials this role promises.
+    - name: Create the {{ postgres_standalone_superuser_name }} superuser
+      community.postgresql.postgresql_user:
+        name: "{{ postgres_standalone_superuser_name }}"
+        password: "{{ postgres_standalone_superuser_password }}"
+        role_attr_flags: SUPERUSER,LOGIN
+        login_unix_socket: /var/run/postgresql
+        port: "{{ postgres_standalone_port }}"
+      become_user: postgres
+      no_log: true

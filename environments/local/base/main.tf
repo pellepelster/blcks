@@ -17,8 +17,8 @@ provider "postgresql" {
   sslmode  = "disable"
 }
 
-module "blcks-db" {
-  source = "../../modules/blcks-db"
+module "local-db" {
+  source = "../../modules/local-db"
 }
 
 resource "postgresql_database" "generate" {

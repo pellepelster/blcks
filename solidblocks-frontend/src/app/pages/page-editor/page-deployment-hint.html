@@ -1,0 +1,44 @@
+@if (page(); as page) {
+  <div class="card mt-3">
+    <div class="card-header label-mono">Publish</div>
+    <div class="card-body">
+      <p class="text-muted mb-2">
+        Publish this page with <span class="font-mono">hugo deploy</span> by adding this deployment
+        target to your site configuration:
+      </p>
+
+      <div class="terminal mb-3">
+        <div class="terminal__bar">
+          <span class="dot dot--g"></span>
+          <span class="dot dot--y"></span>
+          <span class="dot dot--a"></span>
+          <span>hugo.toml</span>
+          <button
+            type="button"
+            class="terminal__action ms-auto"
+            [attr.aria-label]="
+              canCopy ? 'Copy the deployment target' : 'Select the deployment target'
+            "
+            (click)="copy(snippetText)"
+          >
+            <span aria-live="polite">
+              @if (!canCopy) {
+                ⧉ Select
+              } @else if (copied()) {
+                ✓ Copied
+              } @else {
+                ⧉ Copy
+              }
+            </span>
+          </button>
+        </div>
+        <div class="terminal__body">
+          <pre class="mb-0" #snippetText>{{ snippet() }}</pre>
+        </div>
+      </div>
+
+      <div class="label-mono">Served at</div>
+      <a class="font-mono" [href]="page.url">{{ page.url }}</a>
+    </div>
+  </div>
+}
