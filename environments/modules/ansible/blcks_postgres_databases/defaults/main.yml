@@ -1,0 +1,11 @@
+---
+# TCP port of the PostgreSQL instance the databases are created in; connections
+# are made over the local unix socket, the port only selects the instance.
+blcks_postgres_databases_port: 5432
+# Databases to provision, each owned by a dedicated login role of the same
+# lifecycle: [{ name: blcks, owner: blcks }, ...]. Removing an entry never
+# drops anything — deletion stays a manual operation.
+blcks_postgres_databases: []
+# Passwords for the owner roles, keyed by role name. Every owner in
+# blcks_postgres_databases must have an entry.
+blcks_postgres_databases_passwords: {}

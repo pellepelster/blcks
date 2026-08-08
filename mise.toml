@@ -173,7 +173,7 @@ run = "ssh -F output/environments/dev/ssh/config blcks-dev"
 [tasks."env:dev:ansible:run"]
 description = "Apply the dev environment's ansible playbook to the provisioned server (requires `env:dev:tf:apply`)"
 dir = "{{config_root}}"
-env = { ANSIBLE_COLLECTIONS_PATH = "{{config_root}}/solidblocks-ansible" }
+env = { ANSIBLE_COLLECTIONS_PATH = "{{config_root}}/solidblocks-ansible", ANSIBLE_ROLES_PATH = "{{config_root}}/environments/modules/ansible" }
 run = """
 ansible-playbook \
   -i output/environments/dev/ansible/inventory.yml \

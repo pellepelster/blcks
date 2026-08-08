@@ -17,6 +17,9 @@ dependencies {
     // pgjdbc needs client keys as PKCS#8 DER; used to convert the PEM keys from solidblocks-pki.
     testImplementation("org.bouncycastle:bcpkix-jdk18on:1.81")
     testImplementation("de.solidblocks:infra-test:0.0.0")
+    // infra-test pulls the S3 client in at runtime only; tests that inspect
+    // bucket contents themselves need it on the compile classpath.
+    testImplementation("com.amazonaws:aws-java-sdk-s3:1.12.455")
     testImplementation("de.solidblocks:ssh:0.0.0")
 }
 

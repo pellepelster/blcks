@@ -1,0 +1,17 @@
+---
+galaxy_info:
+  role_name: blcks_postgres_databases
+  author: Solidblocks
+  description: Provision application databases and owner roles in a PostgreSQL instance.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - bookworm
+        - trixie
+  galaxy_tags:
+    - debian
+    - postgresql
+    - database
+dependencies: []

@@ -3,8 +3,11 @@ package de.solidblocks.cloud.ansible
 import com.github.tomakehurst.wiremock.WireMockServer
 import com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import com.github.tomakehurst.wiremock.client.WireMock.post
+import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlMatching
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration.options
+import de.solidblocks.cloud.ansible.events.AnsibleEvent
+import de.solidblocks.cloud.ansible.events.AnsibleEventParser
 import de.solidblocks.cloud.ansible.extension.LibVirtVmExtension
 import de.solidblocks.cloud.ansible.extension.LibVirtVmTestbed
 import de.solidblocks.cloud.ansible.kotest.acceptSuperuserLogin
@@ -18,7 +21,9 @@ import de.solidblocks.cloud.ansible.roles.PostgresStandaloneRole
 import de.solidblocks.pki.CaUtils
 import de.solidblocks.pki.CertificateWithKey
 import de.solidblocks.provider.libvirt.LibvirtWrapper
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.should
+import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNot
 import org.bouncycastle.openssl.PEMKeyPair
 import org.bouncycastle.openssl.PEMParser
@@ -193,6 +198,28 @@ class AnsiblePostgresStandaloneTest {
         val pemKeyPair = PEMParser(StringReader(privateKeyPem)).use { it.readObject() } as PEMKeyPair
         val privateKey = JcaPEMKeyConverter().getKeyPair(pemKeyPair).private
         return dir.resolve(name).apply { writeBytes(privateKey.encoded) }
+    }
+
+    @Test
+    fun `re-applying the role changes nothing`(vm: LibvirtWrapper.LibVirtVm) {
+        val host = Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile)
+        val role = PostgresStandaloneRole(generateTestId(), "/data", "idempotent-secret")
+
+        Ansible().applyRoles(host, listOf(role), notifyUrl)
+
+        wiremock.resetRequests()
+        Ansible().applyRoles(host, listOf(role), notifyUrl)
+
+        val stats =
+            wiremock
+                .findAll(postRequestedFor(urlMatching(".*")))
+                .map { AnsibleEventParser.parse(it.bodyAsString).event }
+                .filterIsInstance<AnsibleEvent.Stats>()
+                .single()
+
+        val hostStats = stats.hosts[vm.ip].shouldNotBeNull()
+        hostStats.failures shouldBe 0
+        hostStats.changed shouldBe 0
     }
 
     @Test

@@ -107,6 +107,23 @@
         path: "/etc/postgresql/{{ postgres_standalone_version }}/{{ postgres_standalone_instance_id }}/postgresql.conf"
       register: postgres_standalone_cluster
 
+    # "The cluster exists" cannot answer "may this run still restore from a
+    # backup": the cluster directory is created below, before anything that can
+    # fail, so a run that aborts in between would make the next run treat the
+    # empty cluster as authoritative and silently skip the restore. This marker
+    # is written while the cluster is being provisioned and removed only once a
+    # run has completed, so an aborted run is retried instead of discarded.
+    - name: Check whether {{ postgres_standalone_instance_id }} is still being provisioned
+      ansible.builtin.stat:
+        path: "/etc/postgresql/{{ postgres_standalone_version }}/{{ postgres_standalone_instance_id }}/.blcks-provisioning"
+      register: postgres_standalone_provisioning
+
+    - name: Determine whether {{ postgres_standalone_instance_id }} is a freshly provisioned cluster
+      ansible.builtin.set_fact:
+        postgres_standalone_fresh_cluster: >-
+          {{ not postgres_standalone_cluster.stat.exists
+             or postgres_standalone_provisioning.stat.exists }}
+
     - name: Create the {{ postgres_standalone_instance_id }} cluster
       ansible.builtin.command:
         cmd: >-
@@ -116,7 +133,17 @@
           --start-conf auto
       when: not postgres_standalone_cluster.stat.exists
 
-    - name: Ensure the {{ postgres_standalone_instance_id }} instance is running and starts on boot
+    - name: Mark {{ postgres_standalone_instance_id }} as being provisioned
+      ansible.builtin.file:
+        path: "/etc/postgresql/{{ postgres_standalone_version }}/{{ postgres_standalone_instance_id }}/.blcks-provisioning"
+        state: touch
+        owner: postgres
+        group: postgres
+        mode: "0644"
+      when: postgres_standalone_fresh_cluster | bool
+      changed_when: false
+
+    - name: Ensure the {{ postgres_standalone_instance_id }} instance is running
       ansible.builtin.systemd:
         name: "postgresql@{{ postgres_standalone_version }}-{{ postgres_standalone_instance_id }}.service"
         state: started
@@ -190,24 +217,25 @@
     # handlers: with allow_duplicates the role runs once per instance, and
     # handler name-coalescing would restart the wrong one.
     #
-    # When pgBackRest is enabled the rendered config turns archiving on, so the
-    # restart is deferred into pgbackrest.yml until the pgbackrest binary and
-    # stanza config exist — otherwise archive_command would fail until then.
+    # Deliberately not deferred until after pgBackRest is set up: this condition
+    # only sees whether the config files changed in *this* run, so a run that
+    # rendered the config and then failed further down would never restart the
+    # instance on any later run, leaving it running without archiving forever.
+    # Turning archiving on before pgbackrest exists only costs a few failing
+    # archive_command attempts, which PostgreSQL retries without losing WAL.
     - name: Restart the {{ postgres_standalone_instance_id }} instance to apply config/pg_hba changes
       ansible.builtin.systemd:
         name: "postgresql@{{ postgres_standalone_version }}-{{ postgres_standalone_instance_id }}.service"
         state: restarted
-      when: >-
-        (postgres_standalone_config_changed | bool)
-        and not (postgres_standalone_pgbackrest_enabled | bool)
+      when: postgres_standalone_config_changed | bool
 
     - name: Set up pgBackRest backups for {{ postgres_standalone_instance_id }}
       ansible.builtin.include_tasks: pgbackrest.yml
       when: postgres_standalone_pgbackrest_enabled | bool
 
-    # Last, because a pgBackRest restore replaces the whole cluster including
-    # pg_authid: creating the superuser earlier would be undone by the restore,
-    # leaving the instance without the credentials this role promises.
+    # After the pgBackRest include, because a restore replaces the whole cluster
+    # including pg_authid: creating the superuser earlier would be undone by the
+    # restore, leaving the instance without the credentials this role promises.
     - name: Create the {{ postgres_standalone_superuser_name }} superuser
       community.postgresql.postgresql_user:
         name: "{{ postgres_standalone_superuser_name }}"
@@ -217,3 +245,29 @@
         port: "{{ postgres_standalone_port }}"
       become_user: postgres
       no_log: true
+
+    # A repository holding only WAL and no base backup is unrecoverable, and the
+    # restore check reads it as "no backup yet", so a new repository gets its
+    # first full backup here instead of waiting for the scheduled one. Last of
+    # all: it is the only task whose failure must not cost the instance its
+    # configuration, its timers or its superuser, and taking it here means the
+    # first backup already contains the superuser.
+    - name: Take the initial full backup for {{ postgres_standalone_instance_id }}
+      ansible.builtin.command:
+        cmd: "pgbackrest --stanza={{ postgres_standalone_instance_id }} --type=full backup"
+      become_user: postgres
+      changed_when: true
+      when:
+        - postgres_standalone_pgbackrest_enabled | bool
+        - not (postgres_standalone_pgbackrest_restore | bool)
+        - postgres_standalone_pgbackrest_readable | bool
+        - postgres_standalone_pgbackrest_status.code | int in [1, 2]
+
+    # Only now is the instance fully provisioned: everything above either
+    # completed or aborted the run, and an aborted run must keep the marker so
+    # the next one can still restore from the repository.
+    - name: Mark {{ postgres_standalone_instance_id }} as provisioned
+      ansible.builtin.file:
+        path: "/etc/postgresql/{{ postgres_standalone_version }}/{{ postgres_standalone_instance_id }}/.blcks-provisioning"
+        state: absent
+      changed_when: false

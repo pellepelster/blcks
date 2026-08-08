@@ -5,3 +5,4 @@
   roles:
     - role: blcks.cloud.storage
     - role: blcks.cloud.postgres_standalone
+    - role: blcks_postgres_databases

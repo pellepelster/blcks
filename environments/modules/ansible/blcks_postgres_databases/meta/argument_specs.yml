@@ -1,0 +1,44 @@
+---
+argument_specs:
+  main:
+    short_description: Provision application databases and their owner roles.
+    description:
+      - Creates one login role and one database per entry, with the role owning
+        the database, connecting as the C(postgres) OS user over the local unix
+        socket (no superuser password or TCP access needed).
+      - Revokes all database privileges from C(PUBLIC), so roles can only reach
+        their own database even though pg_hba allows any user/database pair.
+      - The role only creates and alters; entries removed from the list are
+        never dropped, so removing a database from the list leaves its data
+        untouched.
+    options:
+      blcks_postgres_databases_port:
+        type: int
+        default: 5432
+        description: >-
+          TCP port of the PostgreSQL instance the databases are created in.
+          Connections are made over the local unix socket; the port only
+          selects the instance.
+      blcks_postgres_databases:
+        type: list
+        elements: dict
+        default: []
+        description: Databases to provision, each owned by a dedicated login role.
+        options:
+          name:
+            type: str
+            required: true
+            description: Name of the database.
+          owner:
+            type: str
+            required: true
+            description: >-
+              Login role that owns the database; created with LOGIN only (no
+              SUPERUSER, CREATEDB or CREATEROLE).
+      blcks_postgres_databases_passwords:
+        type: dict
+        default: {}
+        no_log: true
+        description: >-
+          Passwords for the owner roles, keyed by role name. Every owner in
+          blcks_postgres_databases must have an entry.

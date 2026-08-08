@@ -17,3 +17,8 @@ output "ssh_config_file" {
 output "ansible_inventory_file" {
   value = module.blcks-dev.ansible_inventory_file
 }
+
+output "database_passwords" {
+  value     = module.blcks-dev.database_passwords
+  sensitive = true
+}

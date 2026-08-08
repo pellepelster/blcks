@@ -49,3 +49,9 @@ variable "labels" {
   type        = map(string)
   default     = {}
 }
+
+variable "databases" {
+  description = "Application databases provisioned on the server; one login role per database, owning it."
+  type        = set(string)
+  default     = []
+}

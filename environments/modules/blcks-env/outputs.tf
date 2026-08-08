@@ -42,3 +42,9 @@ output "ansible_inventory_file" {
   description = "Ansible inventory for the environment."
   value       = local_sensitive_file.ansible_inventory.filename
 }
+
+output "database_passwords" {
+  description = "Passwords of the application database owner roles, keyed by role name."
+  value       = { for name, password in random_password.database : name => password.result }
+  sensitive   = true
+}

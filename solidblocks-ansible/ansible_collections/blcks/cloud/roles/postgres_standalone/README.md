@@ -67,22 +67,25 @@ S3 bucket with [pgBackRest](https://pgbackrest.org/):
   never holds readable data. The passphrase belongs to the repository, not the
   host — a replacement host must be given the same one to restore, and changing
   it makes the existing backups unreadable.
-- Runs `stanza-create` to initialise the repository and, on a repository that
-  holds no backup yet, immediately takes the first full backup — otherwise the
-  repository would hold archived WAL with no base backup to apply it to until
-  the first scheduled full run, and a host replacement in that window would come
-  up empty.
+- Runs `stanza-create` to initialise the repository, and on a repository that
+  holds no backup yet takes the first full backup as the role's final step —
+  otherwise the repository would hold archived WAL with no base backup to apply
+  it to until the first scheduled full run, and a host replacement in that
+  window would come up empty. It runs last so that a failing backup cannot cost
+  the instance its configuration, its timers or its superuser.
 - Refuses to continue when the repository cannot be read at all (unreachable
   endpoint, rejected key, wrong passphrase) **and** no local cluster exists,
   because an unreadable repository is indistinguishable from "no backup yet" and
   the role would otherwise start an empty cluster. With a cluster already on
   disk it only warns and keeps converging the instance's configuration.
-- Restores automatically on a replacement host: if the instance's local cluster
-  does not yet exist but the repository already holds a backup for its stanza,
+- Restores automatically on a replacement host: if the instance is still being
+  provisioned but the repository already holds a backup for its stanza,
   the role stops the freshly created cluster, runs a `--delta restore`, starts it
   so it recovers the prior data, and waits for it to leave recovery. An
-  already-existing local cluster is never touched, so re-runs against a live
-  instance stay idempotent.
+  already-provisioned cluster is never touched, so re-runs against a live
+  instance stay idempotent. "Still being provisioned" is tracked with a marker
+  file that only a completed run removes, so a run that aborts after creating
+  the cluster is retried rather than leaving an empty instance behind.
 - Installs two systemd timers per instance — `pgbackrest-<instance_id>-full.timer`
   (daily full) and `pgbackrest-<instance_id>-incr.timer` (hourly incremental).
   The incremental schedule defaults to `:30` past each hour so it never collides

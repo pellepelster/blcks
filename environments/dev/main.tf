@@ -4,5 +4,7 @@ module "blcks-dev" {
   name   = "dev"
   labels = { "environment" = "dev" }
 
+  databases = ["blcks", "keycloak"]
+
   output_dir = abspath("${path.root}/../../output/environments/dev")
 }

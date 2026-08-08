@@ -54,6 +54,16 @@ resource "random_password" "postgres_superuser" {
   special = false
 }
 
+# One password per application database's owner role; kept in state (like the
+# superuser password) so it survives server replacement and stays the single
+# source every consumer (ansible, app configs, terraform output) reads from.
+resource "random_password" "database" {
+  for_each = var.databases
+
+  length  = 32
+  special = false
+}
+
 # Passphrase for the pgBackRest repository encryption. It belongs to the
 # repository, not the server: it is kept in state so a replaced server can still
 # restore, and changing it makes the existing backups unreadable.
@@ -179,6 +189,13 @@ resource "local_sensitive_file" "ansible_inventory" {
         postgres_standalone_pgbackrest_s3_key        = aws_iam_access_key.backup.id
         postgres_standalone_pgbackrest_s3_key_secret = aws_iam_access_key.backup.secret
         postgres_standalone_pgbackrest_cipher_pass   = random_password.pgbackrest_cipher.result
+
+        blcks_postgres_databases = [
+          for name in sort(var.databases) : { name = name, owner = name }
+        ]
+        blcks_postgres_databases_passwords = {
+          for name, password in random_password.database : name => password.result
+        }
       }
     }
   })

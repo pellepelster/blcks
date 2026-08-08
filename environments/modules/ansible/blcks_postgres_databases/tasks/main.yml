@@ -1,0 +1,47 @@
+---
+- name: Ensure every database owner has a password
+  ansible.builtin.assert:
+    that:
+      - >-
+        blcks_postgres_databases | map(attribute='owner') | unique
+        | difference(blcks_postgres_databases_passwords.keys() | list)
+        | length == 0
+    fail_msg: >-
+      blcks_postgres_databases_passwords is missing an entry for:
+      {{ blcks_postgres_databases | map(attribute='owner') | unique
+         | difference(blcks_postgres_databases_passwords.keys() | list) | join(', ') }}
+
+- name: Provision the application databases
+  become: true
+  become_user: postgres
+  block:
+    - name: Create the owner roles
+      community.postgresql.postgresql_user:
+        name: "{{ item.owner }}"
+        password: "{{ blcks_postgres_databases_passwords[item.owner] }}"
+        role_attr_flags: LOGIN,NOSUPERUSER,NOCREATEDB,NOCREATEROLE
+        login_unix_socket: /var/run/postgresql
+        port: "{{ blcks_postgres_databases_port }}"
+      loop: "{{ blcks_postgres_databases }}"
+      no_log: true
+
+    - name: Create the databases
+      community.postgresql.postgresql_db:
+        name: "{{ item.name }}"
+        owner: "{{ item.owner }}"
+        login_unix_socket: /var/run/postgresql
+        port: "{{ blcks_postgres_databases_port }}"
+      loop: "{{ blcks_postgres_databases }}"
+
+    # pg_hba is deliberately static (all/all); privileges are the isolation
+    # layer, so an owner role cannot even connect to another entry's database.
+    - name: Revoke all database privileges from PUBLIC
+      community.postgresql.postgresql_privs:
+        database: "{{ item.name }}"
+        type: database
+        roles: PUBLIC
+        privs: ALL
+        state: absent
+        login_unix_socket: /var/run/postgresql
+        port: "{{ blcks_postgres_databases_port }}"
+      loop: "{{ blcks_postgres_databases }}"

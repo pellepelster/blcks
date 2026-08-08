@@ -6,10 +6,15 @@
       - postgres_standalone_pgbackrest_s3_key | default('') | length > 0
       - postgres_standalone_pgbackrest_s3_key_secret | default('') | length > 0
       - postgres_standalone_pgbackrest_cipher_pass | default('') | length > 0
-      # both end up as bare INI values, where a newline splits the line and a
-      # leading "#" turns the setting into a comment
-      - postgres_standalone_pgbackrest_cipher_pass is match('^[^\s#][^\n\r]*$')
-      - postgres_standalone_pgbackrest_s3_key_secret is match('^[^\s#][^\n\r]*$')
+      # these all end up as bare INI values, where a newline splits the line and
+      # a leading "#" turns the setting into a comment. \Z rather than $, which
+      # would still accept a trailing newline.
+      - postgres_standalone_pgbackrest_cipher_pass is match('^[^\s#][^\n\r]*\Z')
+      - postgres_standalone_pgbackrest_s3_key_secret is match('^[^\s#][^\n\r]*\Z')
+      - postgres_standalone_pgbackrest_s3_key is match('^[^\s#][^\n\r]*\Z')
+      - postgres_standalone_pgbackrest_s3_bucket is match('^[^\s#][^\n\r]*\Z')
+      - postgres_standalone_pgbackrest_s3_endpoint is match('^[^\s#][^\n\r]*\Z')
+      - postgres_standalone_pgbackrest_repo_path is match('^[^\s#][^\n\r]*\Z')
     fail_msg: >-
       postgres_standalone_pgbackrest_enabled requires
       postgres_standalone_pgbackrest_s3_bucket, _s3_key, _s3_key_secret and
@@ -93,9 +98,9 @@
       {{ postgres_standalone_pgbackrest_info.rc == 0
          and postgres_standalone_pgbackrest_status.code | int in [0, 1, 2] }}
 
-# Only fatal without a local cluster: that is the only case where continuing
-# would silently discard data, because an unreadable repository is
-# indistinguishable from "no backup yet" and the role would start empty.
+# Only fatal while the cluster is still being provisioned: that is the only case
+# where continuing would silently discard data, because an unreadable repository
+# is indistinguishable from "no backup yet" and the role would start empty.
 - name: Ensure the pgBackRest repository for {{ postgres_standalone_instance_id }} is readable
   ansible.builtin.assert:
     that:
@@ -106,7 +111,7 @@
                    | default(postgres_standalone_pgbackrest_info.stderr, true) }}).
       Refusing to continue: treating an unreadable repository as "no backup yet"
       would start an empty cluster and discard the prior instance's data.
-  when: not postgres_standalone_cluster.stat.exists
+  when: postgres_standalone_fresh_cluster | bool
 
 # With a cluster already on disk there is nothing to lose, so the run keeps
 # converging the instance's configuration instead of aborting before the restart
@@ -123,22 +128,10 @@
 - name: Decide whether to restore {{ postgres_standalone_instance_id }} from backup
   ansible.builtin.set_fact:
     postgres_standalone_pgbackrest_restore: >-
-      {{ not postgres_standalone_cluster.stat.exists
+      {{ postgres_standalone_fresh_cluster | bool
          and (postgres_standalone_pgbackrest_info.stdout | default('[]', true) | from_json
               | selectattr('name', 'equalto', postgres_standalone_instance_id)
               | map(attribute='backup') | first | default([], true) | length > 0) }}
-
-# The restart main.yml deferred: now that pgBackRest and its stanza config are
-# installed, activate the rendered config (listen_addresses + archiving) without
-# archive_command failing against a missing binary. Skipped on the restore path,
-# where the restore's own stop/start already starts the cluster on this config.
-- name: Restart {{ postgres_standalone_instance_id }} to apply config now that pgBackRest is installed
-  ansible.builtin.systemd:
-    name: "postgresql@{{ postgres_standalone_version }}-{{ postgres_standalone_instance_id }}.service"
-    state: restarted
-  when: >-
-    (postgres_standalone_config_changed | bool)
-    and not (postgres_standalone_pgbackrest_restore | bool)
 
 - name: Restore {{ postgres_standalone_instance_id }} from the existing pgBackRest backup
   when: postgres_standalone_pgbackrest_restore | bool
@@ -190,21 +183,6 @@
   when:
     - not (postgres_standalone_pgbackrest_restore | bool)
     - postgres_standalone_pgbackrest_readable | bool
-
-# A repository holding only WAL and no base backup is unrecoverable, and the
-# restore check above reads it as "no backup yet". Without this every new
-# instance has a gap until the first scheduled full backup in which a host
-# replacement silently starts an empty cluster. Gated on the status read before
-# stanza-create, so it happens exactly once per repository.
-- name: Take the initial full backup for {{ postgres_standalone_instance_id }}
-  ansible.builtin.command:
-    cmd: "pgbackrest --stanza={{ postgres_standalone_instance_id }} --type=full backup"
-  become_user: postgres
-  changed_when: true
-  when:
-    - not (postgres_standalone_pgbackrest_restore | bool)
-    - postgres_standalone_pgbackrest_readable | bool
-    - postgres_standalone_pgbackrest_status.code | int in [1, 2]
 
 - name: Install the pgBackRest backup services for {{ postgres_standalone_instance_id }}
   ansible.builtin.template:
