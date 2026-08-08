@@ -24,8 +24,8 @@ postgres_standalone_client_ca_certificate: ""
 # --- pgBackRest backup to S3 ---------------------------------------------------
 # Whether to set up pgBackRest backups (WAL archiving + S3 repository + timers).
 postgres_standalone_pgbackrest_enabled: false
-# S3 region/endpoint/addressing. Defaults target AWS S3; override endpoint and
-# uri_style ("path") for S3-compatible stores (MinIO, localstack).
+# S3 region/endpoint/addressing. Override endpoint and uri_style ("path") for
+# S3-compatible stores (MinIO, localstack).
 postgres_standalone_pgbackrest_s3_region: eu-central-1
 # Region-specific endpoint: AWS rejects the global s3.amazonaws.com host for
 # buckets outside us-east-1 with a 307 redirect. Override for S3-compatible stores.

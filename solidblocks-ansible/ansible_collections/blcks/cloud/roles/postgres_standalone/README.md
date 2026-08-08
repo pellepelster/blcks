@@ -60,18 +60,29 @@ S3 bucket with [pgBackRest](https://pgbackrest.org/):
   single bucket because `repo_path` defaults to
   `/pgbackrest/<instance_id>/<version>`. The major version is part of the path
   because a backup can only be restored into a cluster of its own major version.
-  The stanza file is `root:postgres 0640` as it holds the S3 secret.
+  The stanza file is `root:postgres 0640` as it holds the S3 secret and the
+  repository passphrase.
 - Encrypts the repository, always: backups and WAL are AES-256-CBC encrypted
   client side with `postgres_standalone_pgbackrest_cipher_pass`, so the bucket
   never holds readable data. The passphrase belongs to the repository, not the
   host — a replacement host must be given the same one to restore, and changing
   it makes the existing backups unreadable.
-- Runs `stanza-create` to initialise the repository.
+- Runs `stanza-create` to initialise the repository and, on a repository that
+  holds no backup yet, immediately takes the first full backup — otherwise the
+  repository would hold archived WAL with no base backup to apply it to until
+  the first scheduled full run, and a host replacement in that window would come
+  up empty.
+- Refuses to continue when the repository cannot be read at all (unreachable
+  endpoint, rejected key, wrong passphrase) **and** no local cluster exists,
+  because an unreadable repository is indistinguishable from "no backup yet" and
+  the role would otherwise start an empty cluster. With a cluster already on
+  disk it only warns and keeps converging the instance's configuration.
 - Restores automatically on a replacement host: if the instance's local cluster
   does not yet exist but the repository already holds a backup for its stanza,
-  the role stops the freshly created cluster, runs a `--delta restore` and starts
-  it so it recovers the prior data. An already-existing local cluster is never
-  touched, so re-runs against a live instance stay idempotent.
+  the role stops the freshly created cluster, runs a `--delta restore`, starts it
+  so it recovers the prior data, and waits for it to leave recovery. An
+  already-existing local cluster is never touched, so re-runs against a live
+  instance stay idempotent.
 - Installs two systemd timers per instance — `pgbackrest-<instance_id>-full.timer`
   (daily full) and `pgbackrest-<instance_id>-incr.timer` (hourly incremental).
   The incremental schedule defaults to `:30` past each hour so it never collides
@@ -148,4 +159,8 @@ A single instance with daily/hourly pgBackRest backups to S3:
         postgres_standalone_pgbackrest_s3_region: eu-central-1
         postgres_standalone_pgbackrest_s3_key: "{{ vault_s3_key }}"
         postgres_standalone_pgbackrest_s3_key_secret: "{{ vault_s3_key_secret }}"
+        postgres_standalone_pgbackrest_cipher_pass: "{{ vault_alpha_cipher_pass }}"
 ```
+
+The superuser is created as the very last step, after any restore: a restore
+replaces the whole cluster, including its roles.

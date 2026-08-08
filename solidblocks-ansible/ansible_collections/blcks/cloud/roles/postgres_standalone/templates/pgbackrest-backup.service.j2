@@ -1,8 +1,9 @@
 # {{ ansible_managed }}
 [Unit]
 Description=pgBackRest {{ item.type }} backup of the {{ postgres_standalone_instance_id }} PostgreSQL instance
+# Ordering only: a Requires= would make the timer start an instance that was
+# deliberately stopped. A backup of a stopped instance fails on its own.
 After=postgresql@{{ postgres_standalone_version }}-{{ postgres_standalone_instance_id }}.service
-Requires=postgresql@{{ postgres_standalone_version }}-{{ postgres_standalone_instance_id }}.service
 
 [Service]
 Type=oneshot

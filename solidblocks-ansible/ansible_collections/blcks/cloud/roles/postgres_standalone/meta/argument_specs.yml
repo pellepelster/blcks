@@ -86,6 +86,8 @@ argument_specs:
         type: str
         default: eu-central-1
         description: S3 region of the pgBackRest repository bucket.
+      # no static default here: the value is derived from another role variable,
+      # which an argument spec default cannot reference (see defaults/main.yml)
       postgres_standalone_pgbackrest_s3_endpoint:
         type: str
         description: >-
@@ -125,6 +127,8 @@ argument_specs:
           when postgres_standalone_pgbackrest_enabled is true — the repository is
           always encrypted. Fixed for the lifetime of a repository: changing it
           makes the existing backups unreadable.
+      # no static default here: the value is derived from other role variables,
+      # which an argument spec default cannot reference (see defaults/main.yml)
       postgres_standalone_pgbackrest_repo_path:
         type: str
         description: >-
