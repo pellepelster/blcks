@@ -42,7 +42,7 @@ description = "Install the frontend npm dependencies"
 dir = "{{config_root}}/solidblocks-frontend"
 run = "npm install"
 
-[tasks."dev:frontend:run"]
+[tasks."dev:local:frontend:run"]
 description = "Run the frontend dev server (ng serve, port 4200), proxying /api to the backend"
 dir = "{{config_root}}/solidblocks-frontend"
 run = "npm start"
@@ -136,7 +136,7 @@ run = "mise run publish:ecr:dev -- blcks-controller controller_repository_url"
 
 [tasks."dev:local:run"]
 description = "Run backend and frontend dev servers together (requires `env:local:start`)"
-depends = ["dev:backend:run", "dev:frontend:run"]
+depends = ["dev:backend:run", "dev:local:frontend:run"]
 
 [tasks."env:local:base:start"]
 description = "Start the base stack: Postgres (port 5432)"
