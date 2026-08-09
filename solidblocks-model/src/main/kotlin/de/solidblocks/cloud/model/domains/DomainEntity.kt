@@ -5,20 +5,33 @@ import de.solidblocks.cloud.model.entities.DomainId
 import de.solidblocks.cloud.model.entities.DomainName
 import de.solidblocks.cloud.model.entities.NamedEntity
 import de.solidblocks.cloud.model.entities.TenantId
+import de.solidblocks.cloud.model.status.EntityHealthRepository
+import de.solidblocks.cloud.model.status.EntityStatusRepository
+import de.solidblocks.cloud.model.status.HealthEntity
+import de.solidblocks.cloud.model.status.StatusEntity
 import java.time.Instant
 
 data class DomainEntity(
     override val id: DomainId,
     override val name: DomainName,
     val tenant: TenantId,
+    val health: HealthEntity,
+    val status: StatusEntity,
     val created: Instant,
+    val updated: Instant?,
 ) : NamedEntity<DomainId, DomainName>
 
 /** Maps the [DOMAINS] columns of a record to a [DomainEntity]. */
-fun org.jooq.Record.toDomainEntity(): DomainEntity =
+fun org.jooq.Record.toDomainEntity(
+    entityHealthRepository: EntityHealthRepository,
+    entityStatusRepository: EntityStatusRepository,
+): DomainEntity =
     DomainEntity(
         id = DomainId(get(DOMAINS.ID)!!),
         name = DomainName(get(DOMAINS.NAME)!!),
         tenant = TenantId(get(DOMAINS.TENANT)!!),
+        health = entityHealthRepository.toHealthOrDefault(this, get(DOMAINS.ID)!!),
+        status = entityStatusRepository.toStatusOrDefault(this, get(DOMAINS.ID)!!),
         created = get(DOMAINS.CREATED)!!.toInstant(),
+        updated = get(DOMAINS.UPDATED)?.toInstant(),
     )

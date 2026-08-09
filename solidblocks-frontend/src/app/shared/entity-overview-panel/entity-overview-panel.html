@@ -1,0 +1,36 @@
+<div class="card mb-3">
+  <div class="card-body">
+    <div class="d-flex align-items-center column-gap-5 row-gap-2 flex-wrap">
+      <div>
+        <div class="label-mono">Name</div>
+        <div class="font-mono fw-semibold">{{ name() }}</div>
+      </div>
+      @if (status(); as s) {
+        <div>
+          <div class="label-mono">Status</div>
+          <div class="font-mono fw-semibold" [class]="s | statusColor">{{ s }}</div>
+        </div>
+      }
+      @if (health(); as h) {
+        <div>
+          <div class="label-mono">Health</div>
+          <div class="font-mono fw-semibold" [class]="h | healthColor">{{ h }}</div>
+        </div>
+      }
+    </div>
+    @if (created(); as c) {
+      <div class="d-flex align-items-center column-gap-5 row-gap-2 flex-wrap mt-3">
+        <div>
+          <div class="label-mono">Created</div>
+          <div class="font-mono fw-semibold">{{ c | localDateTime }}</div>
+        </div>
+        <div>
+          <div class="label-mono">Updated</div>
+          <div class="font-mono fw-semibold">
+            {{ updated() ? (updated() | localDateTime) : '—' }}
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+</div>

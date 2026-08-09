@@ -1,0 +1,53 @@
+import { TestBed } from '@angular/core/testing';
+
+import { EntityOverviewPanel } from './entity-overview-panel';
+
+describe('EntityOverviewPanel', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [EntityOverviewPanel],
+    }).compileComponents();
+  });
+
+  function render(inputs: Record<string, unknown>): HTMLElement {
+    const fixture = TestBed.createComponent(EntityOverviewPanel);
+    for (const [name, value] of Object.entries(inputs)) {
+      fixture.componentRef.setInput(name, value);
+    }
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('renders all fields with status/health colored and metadata on a second line', () => {
+    const el = render({
+      name: 'example.com',
+      created: '2026-08-09T10:00:00Z',
+      updated: '2026-08-09T11:00:00Z',
+      status: 'ok',
+      health: 'healthy',
+    });
+
+    expect(el.textContent).toContain('example.com');
+    expect(el.textContent).toContain('Created');
+    expect(el.textContent).toContain('Updated');
+    expect(el.querySelector('.status-text-running')?.textContent).toContain('ok');
+    expect(el.textContent).toContain('healthy');
+    // name/status/health on the first line, created/updated on the second
+    const lines = el.querySelectorAll('.card-body > div');
+    expect(lines).toHaveLength(2);
+    expect(lines[0].textContent).toContain('Status');
+    expect(lines[1].textContent).toContain('Created');
+  });
+
+  it('shows an em dash for a never-updated entity', () => {
+    const el = render({ name: 'example.com', created: '2026-08-09T10:00:00Z' });
+    expect(el.textContent).toContain('—');
+  });
+
+  it('hides metadata and status/health while not loaded', () => {
+    const el = render({ name: 'example.com' });
+    expect(el.textContent).not.toContain('Created');
+    expect(el.textContent).not.toContain('Status');
+    expect(el.textContent).not.toContain('Health');
+  });
+});

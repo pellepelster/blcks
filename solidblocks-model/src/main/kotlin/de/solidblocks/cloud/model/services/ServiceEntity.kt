@@ -16,6 +16,7 @@ import de.solidblocks.cloud.model.status.EntityStatusRepository
 import de.solidblocks.cloud.model.status.HealthEntity
 import de.solidblocks.cloud.model.status.StatusEntity
 import de.solidblocks.cloud.model.tenants.toTenantEntityReference
+import java.time.Instant
 
 data class ServiceEntity(
     override val id: ServiceId,
@@ -24,6 +25,8 @@ data class ServiceEntity(
     val health: HealthEntity,
     val status: StatusEntity,
     val type: String,
+    val created: Instant,
+    val updated: Instant?,
     val resourceGroup: ResourceGroupEntityReference,
 ) : NamedResourceEntity<ServiceId, ServiceResourceId, ServiceName>
 
@@ -45,6 +48,8 @@ fun org.jooq.Record.toServiceEntity(
     health = entityHealthRepository.toHealthOrDefault(this, this.get(SERVICES.ID)!!),
     status = entityStatusRepository.toStatusOrDefault(this, this.get(SERVICES.ID)!!),
     type = this.get(SERVICES.TYPE)!!,
+    created = this.get(SERVICES.CREATED)!!.toInstant(),
+    updated = this.get(SERVICES.UPDATED)?.toInstant(),
     resourceGroup =
         ResourceGroupEntityReference(
             ResourceGroupId(this.get(RESOURCE_GROUPS.ID)!!),

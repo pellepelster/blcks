@@ -33,13 +33,27 @@ describe('DomainList', () => {
   it('lists the domains returned by the API', () => {
     const el = render(() =>
       flushList([
-        { id: '1', name: 'example.com', created: '2026-08-09T10:00:00Z' },
-        { id: '2', name: 'other.example.org', created: '2026-08-09T11:00:00Z' },
+        {
+          id: '1',
+          name: 'example.com',
+          status: 'ok',
+          health: 'healthy',
+          created: '2026-08-09T10:00:00Z',
+        },
+        {
+          id: '2',
+          name: 'other.example.org',
+          status: 'unknown',
+          health: 'unknown',
+          created: '2026-08-09T11:00:00Z',
+        },
       ]),
     );
     expect(el.textContent).toContain('example.com');
     expect(el.textContent).toContain('other.example.org');
     expect(el.textContent).toContain('2 domains');
+    expect(el.querySelector('.status-text-running')?.textContent).toContain('ok');
+    expect(el.textContent).toContain('healthy');
   });
 
   it('shows an empty state when there are no domains', () => {

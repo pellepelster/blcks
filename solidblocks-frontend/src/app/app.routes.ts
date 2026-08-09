@@ -68,6 +68,13 @@ export const routes: Routes = [
           loadComponent: () =>
             import('./stories/entity-status-stories').then((m) => m.EntityStatusStories),
         },
+        {
+          path: 'stories/entity-overview-panel',
+          loadComponent: () =>
+            import('./stories/entity-overview-panel-stories').then(
+              (m) => m.EntityOverviewPanelStories,
+            ),
+        },
       ]
     : []),
 ];

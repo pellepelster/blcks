@@ -11,7 +11,8 @@
   <thead>
     <tr>
       <th scope="col" class="label-mono">Name</th>
-      <th scope="col" class="label-mono">Created</th>
+      <th scope="col" class="label-mono">Status</th>
+      <th scope="col" class="label-mono">Health</th>
     </tr>
   </thead>
   <tbody>
@@ -25,7 +26,8 @@
             {{ domain.name }}
           </a>
         </td>
-        <td class="font-mono">{{ domain.created | localDateTime }}</td>
+        <td class="font-mono" [class]="domain.status | statusColor">{{ domain.status }}</td>
+        <td class="font-mono" [class]="domain.health | healthColor">{{ domain.health }}</td>
       </tr>
     }
   </tbody>

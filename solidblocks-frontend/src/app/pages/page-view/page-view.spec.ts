@@ -43,7 +43,17 @@ describe('PageView', () => {
     // the shell and the active tab child each load the service
     httpTesting
       .match((req) => req.method === 'GET' && req.url.endsWith('/services/1'))
-      .forEach((req) => req.flush({ id: '1', name: 'my-site', type: 'pages' }));
+      .forEach((req) =>
+        req.flush({
+          id: '1',
+          name: 'my-site',
+          type: 'pages',
+          status: 'ok',
+          health: 'healthy',
+          created: '2026-08-09T10:00:00Z',
+          updated: '2026-08-09T11:00:00Z',
+        }),
+      );
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1/status'))
       .flush({ status: 'ok', health: 'healthy' });
@@ -62,6 +72,8 @@ describe('PageView', () => {
 
     const el = harness.fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('my-site');
+    expect(el.textContent).toContain('Created');
+    expect(el.textContent).toContain('Updated');
     expect(el.querySelector('.status-text-running')?.textContent).toContain('ok');
     expect(el.querySelectorAll('.status-text-running')).toHaveLength(2); // status + health
     expect(el.querySelectorAll('.tab-nav .nav-link')).toHaveLength(2);

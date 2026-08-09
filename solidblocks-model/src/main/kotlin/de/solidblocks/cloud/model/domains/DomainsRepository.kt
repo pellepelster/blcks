@@ -9,6 +9,8 @@ import de.solidblocks.cloud.model.entities.DomainId
 import de.solidblocks.cloud.model.entities.DomainName
 import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.resources.ResourcePermissions
+import de.solidblocks.cloud.model.status.EntityHealthRepository
+import de.solidblocks.cloud.model.status.EntityStatusRepository
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
@@ -23,6 +25,8 @@ import org.springframework.transaction.annotation.Transactional
 @Repository
 class DomainsRepository(
     dsl: DSLContext,
+    val entityHealthRepository: EntityHealthRepository,
+    val entityStatusRepository: EntityStatusRepository,
 ) : BaseNamedRepository<DomainEntity, DomainId, DomainName>(dsl) {
     @Transactional
     fun create(
@@ -57,7 +61,11 @@ class DomainsRepository(
         .selectFrom(
             DOMAINS
                 .leftJoin(TENANTS)
-                .on(DOMAINS.TENANT.eq(TENANTS.ID)),
+                .on(DOMAINS.TENANT.eq(TENANTS.ID))
+                .leftJoin(entityHealthRepository.latestHealth)
+                .on(DOMAINS.ID.eq(entityHealthRepository.latestHealthEntity()))
+                .leftJoin(entityStatusRepository.latestStatus)
+                .on(DOMAINS.ID.eq(entityStatusRepository.latestStatusEntity())),
         ).where(
             DSL
                 .noCondition()
@@ -66,7 +74,7 @@ class DomainsRepository(
         ).orderBy(DOMAINS.NAME.asc())
         .apply { limit?.let { this.limit(it) } }
         .fetch()
-        .map { it.toDomainEntity() }
+        .map { it.toDomainEntity(entityHealthRepository, entityStatusRepository) }
 
     fun list(
         tenant: TenantId,

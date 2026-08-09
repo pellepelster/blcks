@@ -43,6 +43,7 @@ describe('ServiceListOverview', () => {
           type: 'pages',
           status: 'ok',
           health: 'healthy',
+          created: '2026-08-09T10:00:00Z',
           configuration: {},
         },
         {
@@ -51,6 +52,7 @@ describe('ServiceListOverview', () => {
           type: 'pages',
           status: 'error',
           health: 'unhealthy',
+          created: '2026-08-09T10:00:00Z',
           configuration: {},
         },
       ]),
@@ -68,6 +70,7 @@ describe('ServiceListOverview', () => {
           type: 'pages',
           status: 'ok',
           health: 'healthy',
+          created: '2026-08-09T10:00:00Z',
           configuration: {},
         },
       ]),

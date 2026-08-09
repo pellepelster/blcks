@@ -160,5 +160,7 @@ class ServicesController(
             type = type,
             status = entityStatusService.latest(id)?.status?.name ?: EntityStatus.unknown.name,
             health = health.status.name,
+            created = created,
+            updated = updated,
         ).apply { this.configuration.putAll(configuration) }
 }

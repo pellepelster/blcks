@@ -6,17 +6,12 @@
   } @else if (domain(); as d) {
     <app-page-header [title]="d.name" subtitle="domain" />
 
-    <div class="card mb-3">
-      <div class="card-body d-flex align-items-center column-gap-5 row-gap-2 flex-wrap">
-        <div>
-          <div class="label-mono">Name</div>
-          <div class="font-mono fw-semibold">{{ d.name }}</div>
-        </div>
-        <div>
-          <div class="label-mono">Created</div>
-          <div class="font-mono fw-semibold">{{ d.created | localDateTime }}</div>
-        </div>
-      </div>
-    </div>
+    <app-entity-overview-panel
+      [name]="d.name"
+      [created]="d.created"
+      [updated]="d.updated"
+      [status]="d.status"
+      [health]="d.health"
+    />
   }
 </div>

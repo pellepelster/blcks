@@ -5,6 +5,7 @@
 export { SectionOutlet } from './section-outlet/section-outlet';
 export { ResourceListPage } from './resource-list-page/resource-list-page';
 export { Paginator } from './paginator/paginator';
+export { EntityOverviewPanel } from './entity-overview-panel/entity-overview-panel';
 export { EntityStatus } from './entity-status/entity-status';
 export { WizardShell } from './wizard-shell/wizard-shell';
 export { HealthColorPipe, StatusColorPipe } from './entity-status/status-color.pipe';

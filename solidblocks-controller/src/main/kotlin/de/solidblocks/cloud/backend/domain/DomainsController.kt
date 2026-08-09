@@ -62,6 +62,9 @@ class DomainsController(
         DomainResponse(
             id = id.uuid.toString(),
             name = name.name,
+            status = status.status.name,
+            health = health.status.name,
             created = created,
+            updated = updated,
         )
 }

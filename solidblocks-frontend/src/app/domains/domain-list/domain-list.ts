@@ -2,11 +2,17 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { DomainResponse, DomainsControllerService } from '../../api';
-import { countSubtitle, load, LocalDateTimePipe, ResourceListPage } from '../../shared';
+import {
+  countSubtitle,
+  HealthColorPipe,
+  load,
+  ResourceListPage,
+  StatusColorPipe,
+} from '../../shared';
 
 @Component({
   selector: 'app-domain-list',
-  imports: [RouterLink, ResourceListPage, LocalDateTimePipe],
+  imports: [RouterLink, ResourceListPage, StatusColorPipe, HealthColorPipe],
   templateUrl: './domain-list.html',
 })
 export class DomainList {

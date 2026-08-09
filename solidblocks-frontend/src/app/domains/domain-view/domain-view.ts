@@ -3,11 +3,11 @@ import { ActivatedRoute } from '@angular/router';
 
 import { DomainResponse, DomainsControllerService } from '../../api';
 import { PageHeader } from '../../page-header/page-header';
-import { LocalDateTimePipe } from '../../shared';
+import { EntityOverviewPanel } from '../../shared';
 
 @Component({
   selector: 'app-domain-view',
-  imports: [PageHeader, LocalDateTimePipe],
+  imports: [PageHeader, EntityOverviewPanel],
   templateUrl: './domain-view.html',
 })
 export class DomainView {

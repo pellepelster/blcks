@@ -27,6 +27,7 @@ describe('DeploymentWizard', () => {
     type: 'docker',
     status: 'ok',
     health: 'healthy',
+    created: '2026-08-09T10:00:00Z',
     configuration: {},
   };
 

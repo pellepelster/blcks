@@ -25,6 +25,11 @@ Multi-project Gradle build:
 - These `<Type>Request` / `<Type>Response` classes must **never** be referenced by an `<Entity>Service`, a `<System>Manager`, or the model. Controllers translate between DTOs and plain service inputs/outputs, so internal fields can't accidentally leak out through the API and domain logic stays decoupled from the wire format.
 - In `<Type>Request` classes, attributes that are required must be declared **non-optional** (non-nullable Kotlin types); only genuinely optional inputs are nullable.
 
+### Frontend patterns
+
+- Reusable UI shells live in `solidblocks-frontend/src/app/shared` and are imported via its index; each gets a dev-only story page under `/stories/*` (see `app.routes.ts`) with a Playwright spec in `e2e/`.
+- Entity view pages open with the shared overview panel (`app-entity-overview-panel`): name plus status/health as colored text (`statusColor`/`healthColor` pipes) on the first line, created/updated metadata on a second line (`—` when never updated). List pages use `app-resource-list-page`; their status/health columns use the same pipes.
+
 ## Code style
 
 - Don't add comments to generated code, and keep comments sparse in hand-written code — only where intent isn't obvious.
