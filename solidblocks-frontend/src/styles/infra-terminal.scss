@@ -200,13 +200,15 @@ $status-colors: (
     background: rgba($c, 0.13);
     border-color: rgba($c, 0.34);
   }
-  // Plain colored text variant (see the statusColor/healthColor pipes)
+  // Plain colored text variant (see the statusColor/healthColor pipes).
+  // !important like bootstrap's own text utilities, so the color also wins
+  // inside table cells against `.table > :not(caption) > * > *`.
   .status-text-#{$name} {
-    color: $c;
+    color: $c !important;
   }
 }
 .status-text-stopped {
-  color: $term-gray;
+  color: $term-gray !important;
 }
 // Stopped / idle — no glow
 .status-stopped {
