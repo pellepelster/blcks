@@ -1,4 +1,4 @@
-<div class="page">
+<div class="page pb-0">
   @if (loading()) {
     <p class="text-muted">Loading…</p>
   } @else if (loadError()) {
@@ -13,5 +13,12 @@
       [status]="d.status"
       [health]="d.health"
     />
+
+    <nav class="nav nav-underline tab-nav">
+      <a class="nav-link" routerLink="configuration" routerLinkActive="active">Configuration</a>
+      <a class="nav-link" routerLink="verify" routerLinkActive="active">Verify</a>
+    </nav>
   }
 </div>
+
+<router-outlet />

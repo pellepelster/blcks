@@ -1,7 +1,9 @@
 package de.solidblocks.cloud.backend.domain
 
+import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.cloud.backend.domain.model.CreateDomainRequest
 import de.solidblocks.cloud.backend.domain.model.DomainResponse
+import de.solidblocks.cloud.backend.domain.model.DomainVerifyResponse
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.model.domains.DomainEntity
@@ -27,6 +29,7 @@ import java.util.UUID
 @RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
 class DomainsController(
     private val domainsService: DomainsService,
+    private val baseConfiguration: SolidblocksBaseConfiguration,
 ) {
     @Operation(operationId = "createDomain")
     @PostMapping(value = ["/domains"], consumes = [MediaType.APPLICATION_JSON_VALUE])
@@ -57,6 +60,21 @@ class DomainsController(
     ): DomainResponse =
         domainsService.get(DomainId(id), principal.permissions())?.toResponse()
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+    @Operation(operationId = "getDomainVerification")
+    @GetMapping(value = ["/domains/{id}/verify"])
+    fun verify(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+    ): DomainVerifyResponse {
+        val domain =
+            domainsService.get(DomainId(id), principal.permissions())
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        return DomainVerifyResponse(
+            ipAddresses = baseConfiguration.effectiveIpAddresses,
+            health = domain.health.status.name,
+        )
+    }
 
     private fun DomainEntity.toResponse() =
         DomainResponse(

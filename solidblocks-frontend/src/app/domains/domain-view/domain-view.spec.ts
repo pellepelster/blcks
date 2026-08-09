@@ -1,40 +1,35 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { provideRouter, withRouterConfig } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
-import { DomainView } from './domain-view';
+import { domainsRoutes } from '../domains.routes';
 
 describe('DomainView', () => {
   let httpTesting: HttpTestingController;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [DomainView],
       providers: [
+        // mirrors the app's router setup: tab children inherit :id from the parent
+        provideRouter(
+          [{ path: 'domains', children: domainsRoutes }],
+          withRouterConfig({ paramsInheritanceStrategy: 'always' }),
+        ),
         provideHttpClient(),
         provideHttpClientTesting(),
-        {
-          provide: ActivatedRoute,
-          useValue: { snapshot: { paramMap: convertToParamMap({ id: '1' }) } },
-        },
       ],
     }).compileComponents();
     httpTesting = TestBed.inject(HttpTestingController);
   });
 
-  function render(respond: () => void): HTMLElement {
-    const fixture = TestBed.createComponent(DomainView);
-    respond();
-    fixture.detectChanges();
-    return fixture.nativeElement as HTMLElement;
-  }
-
-  it('renders the loaded domain', () => {
-    const el = render(() =>
-      httpTesting
-        .expectOne((req) => req.method === 'GET' && req.url.endsWith('/domains/1'))
-        .flush({
+  function flushDomain(): void {
+    // the shell and the configuration tab child each load the domain
+    httpTesting
+      .match((req) => req.method === 'GET' && req.url.endsWith('/domains/1'))
+      .forEach((req) =>
+        req.flush({
           id: '1',
           name: 'example.com',
           status: 'ok',
@@ -42,20 +37,56 @@ describe('DomainView', () => {
           created: '2026-08-09T10:00:00Z',
           updated: '2026-08-09T11:00:00Z',
         }),
-    );
+      );
+  }
+
+  it('shows title, summary and tabs, redirecting to the configuration tab', async () => {
+    const harness = await RouterTestingHarness.create('/domains/1');
+
+    flushDomain();
+    harness.detectChanges();
+    // the tab nav only renders once the domain is loaded, so routerLinkActive
+    // marks the active tab in a later change detection round
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('example.com');
     expect(el.textContent).toContain('Created');
     expect(el.textContent).toContain('Updated');
     expect(el.querySelector('.status-text-running')?.textContent).toContain('ok');
-    expect(el.textContent).toContain('healthy');
+    expect(el.querySelectorAll('.tab-nav .nav-link')).toHaveLength(2);
+    expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Configuration');
+    expect(el.textContent).toContain('The domain name is immutable');
   });
 
-  it('shows an error state when the request fails', () => {
-    const el = render(() =>
-      httpTesting
-        .expectOne((req) => req.url.endsWith('/domains/1'))
-        .flush('nope', { status: 404, statusText: 'Not Found' }),
-    );
+  it('renders the DNS verification on the verify tab', async () => {
+    const harness = await RouterTestingHarness.create('/domains/1/verify');
+
+    flushDomain();
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/domains/1/verify'))
+      .flush({ ipAddresses: ['192.0.2.1', '192.0.2.2'], health: 'unhealthy' });
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Verify');
+    expect(el.textContent).toContain('192.0.2.1');
+    expect(el.textContent).toContain('192.0.2.2');
+    expect(el.querySelector('.status-text-failed')?.textContent).toContain('unhealthy');
+  });
+
+  it('shows an error state when the domain request fails', async () => {
+    const harness = await RouterTestingHarness.create('/domains/1');
+
+    httpTesting
+      .match((req) => req.url.endsWith('/domains/1'))
+      .forEach((req) => req.flush('nope', { status: 404, statusText: 'Not Found' }));
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Could not load the domain');
   });
 });
