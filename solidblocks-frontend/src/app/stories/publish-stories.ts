@@ -19,8 +19,11 @@ export class PublishStories {
   protected readonly page: PageResponse = {
     id: '1',
     name: 'blog',
+    type: 'pages',
     status: 'ok',
     health: 'healthy',
+    created: '2026-08-09T10:00:00Z',
+    domains: [],
     bucket: 'tenant1-blog',
     s3Endpoint: 'http://s3.blcks.local',
     accessKey: 'blog-access-key',

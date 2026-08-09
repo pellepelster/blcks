@@ -1,15 +1,31 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
+import { map } from 'rxjs';
 
+import { PagesControllerService } from '../../api';
 import { ServiceEditor } from '../../services/service-editor/service-editor';
+import { ServiceLoader, ServiceSaver } from '../../services/editable-service';
 
 /**
  * Editor for services of type `pages`: hosts the generic {@link ServiceEditor}
- * scoped to the type. Pages-specific components go through its
- * `[before-form]` / `[after-form]` slots when needed.
+ * scoped to the type, reading and saving through the pages endpoints so the
+ * response can carry pages-specific attributes. The typed domain references are
+ * flattened to their ids — the value the domains picker works on and the update
+ * posts back. Pages-specific components go through its `[before-form]` /
+ * `[after-form]` slots when needed.
  */
 @Component({
   selector: 'app-page-editor',
   imports: [ServiceEditor],
   templateUrl: './page-editor.html',
 })
-export class PageEditor {}
+export class PageEditor {
+  private readonly pagesService = inject(PagesControllerService);
+
+  protected readonly loadPage: ServiceLoader = (id) =>
+    this.pagesService
+      .getPage(id)
+      .pipe(map((page) => ({ ...page, domains: page.domains.map((domain) => domain.id) })));
+
+  protected readonly savePage: ServiceSaver = (id, configuration) =>
+    this.pagesService.updatePage(id, configuration);
+}

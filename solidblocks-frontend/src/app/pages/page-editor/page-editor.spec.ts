@@ -27,7 +27,8 @@ describe('PageEditor', () => {
     await TestBed.configureTestingModule({
       imports: [PageEditor],
       providers: [
-        provideRouter([]),
+        // a real /home route so the post-save navigation has a target
+        provideRouter([{ path: 'home', children: [] }]),
         provideHttpClient(),
         provideHttpClientTesting(),
         {
@@ -42,9 +43,10 @@ describe('PageEditor', () => {
   function render(service: { id: string; name: string; type: string }): HTMLElement {
     const fixture = TestBed.createComponent(PageEditor);
     fixture.detectChanges();
+    // the editor reads through the dedicated pages endpoint
     httpTesting
-      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1'))
-      .flush(service);
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/pages/1'))
+      .flush({ ...service, domains: [] });
     httpTesting
       .expectOne(
         (req) => req.method === 'GET' && req.url.endsWith('/services/wizard/configuration'),
@@ -64,5 +66,18 @@ describe('PageEditor', () => {
   it('shows not found for a service of a different type', () => {
     const el = render({ id: '1', name: 'other', type: 'validating' });
     expect(el.textContent).toContain('Service not found');
+  });
+
+  it('saves through the pages endpoint', () => {
+    const el = render({ id: '1', name: 'my-site', type: 'pages' });
+
+    const save = Array.from(el.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Save'),
+    )!;
+    save.click();
+
+    httpTesting
+      .expectOne((req) => req.method === 'PUT' && req.url.endsWith('/pages/1'))
+      .flush({ id: '1', name: 'my-site', type: 'pages', domains: [] });
   });
 });

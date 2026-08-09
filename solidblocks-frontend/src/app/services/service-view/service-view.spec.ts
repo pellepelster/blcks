@@ -18,6 +18,7 @@ const PAGES_CONFIG = {
         options: [
           { type: 'text', attribute: 'name', readonly: true },
           { type: 'secret', attribute: 'token' },
+          { type: 'entitylist', attribute: 'domains', entity: 'domains', title: 'Domains' },
         ],
       },
     ],
@@ -67,6 +68,13 @@ describe('ServiceView', () => {
     expect(el.textContent).toContain('my-site');
     expect(el.querySelector('input')).toBeNull();
     expect(el.querySelector('select')).toBeNull();
+  });
+
+  it('renders an empty entity list selection as a dash', () => {
+    const el = render({ id: '1', name: 'my-site', type: 'pages', token: 'hunter2', domains: [] });
+
+    expect(el.textContent).toContain('Domains');
+    expect(el.textContent).toContain('-');
   });
 
   it('masks secret values', () => {

@@ -6,9 +6,12 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { PageList } from './page-list';
 import { PageResponse } from '../../api';
 
-/** The publish coordinates every page response carries. */
+/** The publish coordinates and service attributes every page response carries. */
 function publish(name: string) {
   return {
+    type: 'pages',
+    created: '2026-08-09T10:00:00Z',
+    domains: [],
     bucket: `tenant1-${name}`,
     s3Endpoint: 'http://s3.blcks.local',
     accessKey: `${name}-access-key`,

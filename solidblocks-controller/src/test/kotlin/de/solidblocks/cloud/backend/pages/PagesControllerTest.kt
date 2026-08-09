@@ -3,6 +3,7 @@ package de.solidblocks.cloud.backend.pages
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
+import de.solidblocks.cloud.backend.domain.DomainsService
 import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.jobs.DisableJobs
 import de.solidblocks.cloud.backend.register.TenantProvisioner
@@ -42,8 +43,10 @@ class PagesControllerTest
         private val tenantProvisioner: TenantProvisioner,
         private val tenantsService: TenantsService,
         private val pagesService: PagesService,
+        private val domainsService: DomainsService,
     ) {
-        private val controller = PagesController(servicesService, entityStatusService, caddyProxyManager, pagesService)
+        private val controller =
+            PagesController(servicesService, entityStatusService, caddyProxyManager, pagesService, domainsService)
 
         private fun provisionTenant(): TenantEntity {
             val name = randomName("tenant")

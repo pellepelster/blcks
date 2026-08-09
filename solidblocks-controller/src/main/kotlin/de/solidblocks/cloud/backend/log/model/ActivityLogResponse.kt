@@ -1,5 +1,7 @@
 package de.solidblocks.cloud.backend.log.model
 
+import de.solidblocks.cloud.backend.model.ResourceReferenceResponse
+
 data class ActivityLogPageResponse(
     val entries: List<ActivityLogResponse>,
     val total: Long,
@@ -19,10 +21,4 @@ data class ActivityLogResponse(
     val deployment: ResourceReferenceResponse?,
     val server: ResourceReferenceResponse?,
     val actor: String?,
-)
-
-data class ResourceReferenceResponse(
-    val id: String,
-    val resourceId: String,
-    val name: String?,
 )

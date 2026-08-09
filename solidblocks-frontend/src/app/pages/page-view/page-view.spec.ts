@@ -15,7 +15,10 @@ const PAGES_CONFIG = {
       {
         id: 'general',
         type: 'vertical',
-        options: [{ type: 'text', attribute: 'name', readonly: true }],
+        options: [
+          { type: 'text', attribute: 'name', readonly: true },
+          { type: 'entitylist', attribute: 'domains', entity: 'domains', title: 'Domains' },
+        ],
       },
     ],
   },
@@ -39,21 +42,27 @@ describe('PageView', () => {
     httpTesting = TestBed.inject(HttpTestingController);
   });
 
+  const PAGE = {
+    id: '1',
+    name: 'my-site',
+    type: 'pages',
+    status: 'ok',
+    health: 'healthy',
+    created: '2026-08-09T10:00:00Z',
+    updated: '2026-08-09T11:00:00Z',
+    domains: [{ id: 'domain-1', resourceId: null, name: 'example.com' }],
+    bucket: 'tenant1-my-site',
+    s3Endpoint: 'http://s3.blcks.local',
+    accessKey: 'the-access-key',
+    secretKey: 'the-secret-key',
+    url: 'http://my-site.tenant1.blcks.local',
+  };
+
   function flushCommon(): void {
-    // the shell and the active tab child each load the service
+    // the shell and the active tab child each load the page
     httpTesting
-      .match((req) => req.method === 'GET' && req.url.endsWith('/services/1'))
-      .forEach((req) =>
-        req.flush({
-          id: '1',
-          name: 'my-site',
-          type: 'pages',
-          status: 'ok',
-          health: 'healthy',
-          created: '2026-08-09T10:00:00Z',
-          updated: '2026-08-09T11:00:00Z',
-        }),
-      );
+      .match((req) => req.method === 'GET' && req.url.endsWith('/pages/1'))
+      .forEach((req) => req.flush(PAGE));
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1/status'))
       .flush({ status: 'ok', health: 'healthy' });
@@ -74,9 +83,12 @@ describe('PageView', () => {
     expect(el.textContent).toContain('my-site');
     expect(el.textContent).toContain('Created');
     expect(el.textContent).toContain('Updated');
+    // the connected domain shows by name, not id
+    expect(el.textContent).toContain('example.com');
+    expect(el.textContent).not.toContain('domain-1');
     expect(el.querySelector('.status-text-running')?.textContent).toContain('ok');
     expect(el.querySelectorAll('.status-text-running')).toHaveLength(2); // status + health
-    expect(el.querySelectorAll('.tab-nav .nav-link')).toHaveLength(2);
+    expect(el.querySelectorAll('.tab-nav .nav-link')).toHaveLength(3);
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Configuration');
     expect(el.querySelector('input')).toBeNull();
     expect(el.querySelector('.view-actions a')?.getAttribute('href')).toBe('/pages/1/edit');
@@ -86,20 +98,6 @@ describe('PageView', () => {
     const harness = await RouterTestingHarness.create('/pages/1/publish');
 
     flushCommon();
-    // the publish tab loads the page's bucket and endpoint
-    httpTesting
-      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/pages/1'))
-      .flush({
-        id: '1',
-        name: 'my-site',
-        status: 'ok',
-        health: 'healthy',
-        bucket: 'tenant1-my-site',
-        s3Endpoint: 'http://s3.blcks.local',
-        accessKey: 'the-access-key',
-        secretKey: 'the-secret-key',
-        url: 'http://my-site.tenant1.blcks.local',
-      });
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;
@@ -108,8 +106,19 @@ describe('PageView', () => {
     expect(el.querySelector('button.nav-link.active')?.textContent).toContain('Hugo');
     expect(el.textContent).toContain('s3://tenant1-my-site');
     expect(el.textContent).toContain('endpoint=http://s3.blcks.local');
-    expect(el.textContent).toContain('http://my-site.tenant1.blcks.local');
     // the summary stays visible above the tabs
     expect(el.querySelector('.status-text-running')?.textContent).toContain('ok');
+  });
+
+  it('renders the served-at address on the endpoints tab', async () => {
+    const harness = await RouterTestingHarness.create('/pages/1/endpoints');
+
+    flushCommon();
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Endpoints');
+    expect(el.textContent).toContain('Served at');
+    expect(el.querySelector('a[href="http://my-site.tenant1.blcks.local"]')).not.toBeNull();
   });
 });

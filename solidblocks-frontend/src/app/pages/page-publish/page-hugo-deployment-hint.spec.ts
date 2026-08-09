@@ -7,8 +7,11 @@ import { PageResponse } from '../../api';
 const PAGE: PageResponse = {
   id: '1',
   name: 'my-site',
+  type: 'pages',
   status: 'ok',
   health: 'healthy',
+  created: '2026-08-09T10:00:00Z',
+  domains: [],
   bucket: 'tenant1-my-site',
   s3Endpoint: 'http://s3.blcks.local',
   accessKey: 'the-access-key',
@@ -42,7 +45,8 @@ describe('PageHugoDeploymentHint', () => {
 
     expect(snippet).toContain('s3://tenant1-my-site');
     expect(snippet).toContain('endpoint=http://s3.blcks.local');
-    expect(element().textContent).toContain('http://my-site.tenant1.blcks.local');
+    // the served-at address lives on the endpoints tab, not in the publish hint
+    expect(element().textContent).not.toContain('Served at');
   });
 
   it('renders the deploy command with the page credentials', () => {

@@ -5,9 +5,9 @@ import { forkJoin } from 'rxjs';
 import {
   ChoiceConfigurationOption,
   ServiceFrontendConfiguration,
-  ServiceResponse,
   ServicesControllerService,
 } from '../../api';
+import { EditableService, ServiceLoader } from '../editable-service';
 import { displayTitle, editorSections, optionTitle, sectionOptionValues } from '../../dynamic-form';
 
 interface ViewEntry {
@@ -45,14 +45,20 @@ export class ServiceView implements OnInit {
    */
   readonly expectedType = input<string | undefined>(undefined);
 
+  /**
+   * Where the service is read from; defaults to the generic /services endpoint.
+   * Type-specific hosts supply their own endpoint (e.g. the pages view).
+   */
+  readonly load = input<ServiceLoader | undefined>(undefined);
+
   /** Emits the service once it is loaded, for the hosting view's custom components. */
-  readonly serviceLoaded = output<ServiceResponse>();
+  readonly serviceLoaded = output<EditableService>();
 
   protected readonly loading = signal(true);
   protected readonly notFound = signal(false);
 
   private readonly selected = signal<ServiceFrontendConfiguration | null>(null);
-  private readonly service = signal<ServiceResponse | null>(null);
+  private readonly service = signal<EditableService | null>(null);
 
   protected readonly sections = computed<ViewSection[]>(() => {
     const config = this.selected();
@@ -76,8 +82,9 @@ export class ServiceView implements OnInit {
   });
 
   ngOnInit(): void {
+    const load = this.load() ?? ((id: string) => this.serviceService.get(id));
     forkJoin({
-      service: this.serviceService.get(this.id),
+      service: load(this.id),
       configs: this.serviceService.uiConfigurations(),
     }).subscribe({
       next: ({ service, configs }) => {
@@ -103,8 +110,13 @@ export class ServiceView implements OnInit {
 
   /** Human readable rendering of a stored option value. */
   private format(type: string, option: unknown, value: unknown): string {
-    if (value === undefined || value === null || value === '') {
-      return '—';
+    if (
+      value === undefined ||
+      value === null ||
+      value === '' ||
+      (Array.isArray(value) && value.length === 0)
+    ) {
+      return '-';
     }
     if (type === 'secret') {
       return '••••••••';

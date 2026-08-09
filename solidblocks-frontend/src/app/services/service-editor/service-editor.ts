@@ -17,9 +17,9 @@ import { forkJoin } from 'rxjs';
 import {
   ErrorMessageResponse,
   ServiceFrontendConfiguration,
-  ServiceResponse,
   ServicesControllerService,
 } from '../../api';
+import { EditableService, ServiceLoader, ServiceSaver } from '../editable-service';
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { PageHeader } from '../../page-header/page-header';
 import {
@@ -63,8 +63,16 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
    */
   readonly expectedType = input<string | undefined>(undefined);
 
+  /**
+   * Where the service is read from and written to; both default to the generic
+   * /services endpoint. Type-specific hosts (e.g. the pages editor) supply their
+   * own endpoints, whose responses carry the type's custom attributes.
+   */
+  readonly load = input<ServiceLoader | undefined>(undefined);
+  readonly save = input<ServiceSaver | undefined>(undefined);
+
   /** Emits the service once it is loaded, for the hosting editor's custom components. */
-  readonly serviceLoaded = output<ServiceResponse>();
+  readonly serviceLoaded = output<EditableService>();
 
   /** Full configuration json assembled so far, exposed to custom controls via {@link DynamicFormModel}. */
   readonly model = signal<Record<string, unknown>>({});
@@ -90,8 +98,9 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
   }
 
   ngOnInit(): void {
+    const load = this.load() ?? ((id: string) => this.serviceService.get(id));
     forkJoin({
-      service: this.serviceService.get(this.id),
+      service: load(this.id),
       configs: this.serviceService.uiConfigurations(),
     }).subscribe({
       next: ({ service, configs }) => {
@@ -141,8 +150,11 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
     this.errors.set([]);
 
     const configuration = formToJson(editorSections(editor), form);
+    const save =
+      this.save() ??
+      ((id: string, body: Record<string, unknown>) => this.serviceService.update(id, body));
 
-    this.serviceService.update(this.id, { ...configuration }).subscribe({
+    save(this.id, { ...configuration }).subscribe({
       next: () => this.router.navigate(['/home']),
       error: (error: HttpErrorResponse) => {
         this.errors.set(toErrorMessages(error, 'Could not update service.'));
