@@ -4,6 +4,7 @@ import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.health.EntityHealthService
+import de.solidblocks.cloud.backend.jobs.DisableJobs
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
@@ -21,6 +22,7 @@ import java.util.UUID
         BackendServiceTestConfiguration::class,
     ],
 )
+@DisableJobs
 @ExtendWith(ModelTestbedExtension::class)
 class DomainsControllerVerifyTest
     @Autowired

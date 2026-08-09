@@ -4,6 +4,7 @@ import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.health.EntityHealthService
+import de.solidblocks.cloud.backend.jobs.DisableJobs
 import de.solidblocks.cloud.backend.register.TenantProvisioner
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.service.PagesService
@@ -29,6 +30,7 @@ import java.util.UUID
         BackendServiceTestConfiguration::class,
     ],
 )
+@DisableJobs
 @ExtendWith(ModelTestbedExtension::class)
 class PagesControllerTest
     @Autowired
