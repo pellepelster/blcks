@@ -36,8 +36,8 @@ export class ListOption {
     return this.option()
       .options.map((sub) => {
         const value = item.get(optionId(sub.attribute))?.value;
-        // booleans render as true/false; a bare `value || '—'` would swallow `false`
-        const rendered = typeof value === 'boolean' ? String(value) : value || '—';
+        // booleans render as true/false; a bare `value || '-'` would swallow `false`
+        const rendered = typeof value === 'boolean' ? String(value) : value || '-';
         return `${sub.attribute}: ${rendered}`;
       })
       .join(', ');

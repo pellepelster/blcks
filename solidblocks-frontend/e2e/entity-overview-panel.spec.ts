@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 /**
- * Story for the entity overview panel: the fully loaded card, the em-dash
+ * Story for the entity overview panel: the fully loaded card, the dash
  * fallback for a never-updated entity and the partial states while metadata
  * or status/health are still loading. Each state is asserted and captured as
  * a screenshot.
@@ -26,10 +26,10 @@ test.describe('Entity overview panel story', () => {
     await story.screenshot({ path: 'e2e/__screenshots__/entity-overview-panel-full.png' });
   });
 
-  test('shows an em dash for a never-updated entity', async ({ page }) => {
+  test('shows a dash for a never-updated entity', async ({ page }) => {
     const story = page.locator('[data-story="never-updated"]');
 
-    await expect(story.getByText('—')).toBeVisible();
+    await expect(story.getByText('-')).toBeVisible();
     await expect(story.getByText('error', { exact: true })).toHaveClass(/status-text-failed/);
 
     await story.screenshot({ path: 'e2e/__screenshots__/entity-overview-panel-never-updated.png' });

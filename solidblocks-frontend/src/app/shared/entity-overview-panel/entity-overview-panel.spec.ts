@@ -39,9 +39,9 @@ describe('EntityOverviewPanel', () => {
     expect(lines[1].textContent).toContain('Created');
   });
 
-  it('shows an em dash for a never-updated entity', () => {
+  it('shows a dash for a never-updated entity', () => {
     const el = render({ name: 'example.com', created: '2026-08-09T10:00:00Z' });
-    expect(el.textContent).toContain('—');
+    expect(el.textContent).toContain('-');
   });
 
   it('hides metadata and status/health while not loaded', () => {

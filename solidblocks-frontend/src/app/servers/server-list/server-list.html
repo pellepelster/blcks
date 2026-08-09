@@ -29,7 +29,7 @@
         <td class="font-mono text-end">{{ server.cpus }}</td>
         <td class="font-mono text-end">{{ formatMemory(server.memory) }}</td>
         <td class="font-mono text-end">{{ formatDisk(server) }}</td>
-        <td class="font-mono text-secondary">{{ server.deployment?.resourceId ?? '—' }}</td>
+        <td class="font-mono text-secondary">{{ server.deployment?.resourceId ?? '-' }}</td>
         <td class="text-end">
           @if (server.environmentId) {
             @if (server.deployment) {

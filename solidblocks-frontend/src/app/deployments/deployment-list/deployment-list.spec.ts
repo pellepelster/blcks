@@ -55,7 +55,7 @@ describe('DeploymentList', () => {
 
   it('renders a placeholder for a deployment without assigned servers', () => {
     const el = render(() => flushList([deployment({ servers: [] })]));
-    expect(el.textContent).toContain('—');
+    expect(el.textContent).toContain('-');
   });
 
   it('hides superseded deployments, showing only the active one', () => {

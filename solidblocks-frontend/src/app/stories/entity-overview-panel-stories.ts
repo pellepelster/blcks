@@ -28,7 +28,7 @@ import { EntityOverviewPanel } from '../shared';
 
       <section data-story="never-updated" class="mb-5">
         <h2 class="h5 mb-1">Never updated</h2>
-        <p class="text-muted small mb-3">A missing updated timestamp renders as an em dash.</p>
+        <p class="text-muted small mb-3">A missing updated timestamp renders as a dash.</p>
         <app-entity-overview-panel
           name="example.com"
           created="2026-08-07T12:04:31Z"

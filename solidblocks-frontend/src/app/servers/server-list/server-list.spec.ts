@@ -75,7 +75,7 @@ describe('ServerList', () => {
     ).nativeElement as HTMLElement;
 
     expect(el.textContent).toContain('depres1');
-    expect(el.textContent).toContain('—');
+    expect(el.textContent).toContain('-');
   });
 
   it('assigns a deployment via the modal, offering only active same-environment deployments', () => {
@@ -146,7 +146,7 @@ describe('ServerList', () => {
       .flush([deployment()]);
     fixture.detectChanges();
 
-    expect(el.textContent).toContain('—');
+    expect(el.textContent).toContain('-');
   });
 
   it('offers no assign action for servers without an environment', () => {

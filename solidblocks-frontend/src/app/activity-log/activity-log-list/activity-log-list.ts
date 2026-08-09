@@ -73,6 +73,6 @@ export class ActivityLogList {
       entry.environment ??
       entry.resourceGroup ??
       entry.tenant;
-    return reference?.name ?? reference?.resourceId ?? '—';
+    return reference?.name ?? reference?.resourceId ?? '-';
   }
 }

@@ -8,7 +8,7 @@ import { LocalDateTimePipe } from '../local-date-time.pipe';
  * and status/health as colored text (via the statusColor/healthColor pipes) on
  * the first line, and the created/updated metadata on a second line. The
  * metadata line renders once `created` is set — a missing `updated` then shows
- * as an em dash (never updated) — and status/health render once loaded, so
+ * as a dash (never updated) — and status/health render once loaded, so
  * consumers that load them from a separate endpoint can bind them
  * independently.
  */

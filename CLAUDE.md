@@ -28,7 +28,7 @@ Multi-project Gradle build:
 ### Frontend patterns
 
 - Reusable UI shells live in `solidblocks-frontend/src/app/shared` and are imported via its index; each gets a dev-only story page under `/stories/*` (see `app.routes.ts`) with a Playwright spec in `e2e/`.
-- Entity view pages open with the shared overview panel (`app-entity-overview-panel`): name plus status/health as colored text (`statusColor`/`healthColor` pipes) on the first line, created/updated metadata on a second line (`—` when never updated). List pages use `app-resource-list-page`; their status/health columns use the same pipes.
+- Entity view pages open with the shared overview panel (`app-entity-overview-panel`): name plus status/health as colored text (`statusColor`/`healthColor` pipes) on the first line, created/updated metadata on a second line (`-` when never updated; empty values render as `-` throughout the frontend). List pages use `app-resource-list-page`; their status/health columns use the same pipes.
 
 ## Code style
 
