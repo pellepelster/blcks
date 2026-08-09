@@ -73,7 +73,7 @@ class SigV4AuthenticationFilterTest {
                             .build(),
                     ).payload(ContentStreamProvider { ByteArray(0).inputStream() })
                     .putProperty(AwsV4HttpSigner.SERVICE_SIGNING_NAME, "s3")
-                    .putProperty(AwsV4HttpSigner.REGION_NAME, "local")
+                    .putProperty(AwsV4HttpSigner.REGION_NAME, "blcks")
                     .putProperty(AwsV4FamilyHttpSigner.PAYLOAD_SIGNING_ENABLED, false)
                     .putProperty(AwsV4HttpSigner.DOUBLE_URL_ENCODE, false)
                     .putProperty(AwsV4HttpSigner.NORMALIZE_PATH, false)

@@ -129,7 +129,7 @@ class PagesControllerIntegrationTest
                 [deployment]
                 [[deployment.targets]]
                 name = "blcks"
-                URL = "s3://$bucket?endpoint=http://localhost:$port/s3&region=local&use_path_style=true"
+                URL = "s3://$bucket?endpoint=http://localhost:$port/s3&region=blcks&use_path_style=true"
                 """.trimIndent(),
             )
             files.forEach { (path, content) ->

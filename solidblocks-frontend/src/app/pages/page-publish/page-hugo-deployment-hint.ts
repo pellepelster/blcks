@@ -27,7 +27,7 @@ export class PageHugoDeploymentHint {
       '[deployment]',
       '[[deployment.targets]]',
       'name = "blcks"',
-      `URL = "s3://${page.bucket}?endpoint=${page.s3Endpoint}&region=local&use_path_style=true"`,
+      `URL = "s3://${page.bucket}?endpoint=${page.s3Endpoint}&region=blcks&use_path_style=true"`,
     ].join('\n');
   });
 
@@ -40,7 +40,7 @@ export class PageHugoDeploymentHint {
     return [
       `AWS_ACCESS_KEY_ID=${page.accessKey} \\`,
       `AWS_SECRET_ACCESS_KEY=${page.secretKey} \\`,
-      'AWS_REGION=local \\',
+      'AWS_REGION=blcks \\',
       'hugo deploy --target blcks',
     ].join('\n');
   });
