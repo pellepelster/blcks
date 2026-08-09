@@ -1014,3 +1014,33 @@ databaseChangeLog:
               ALTER TABLE secrets
               ADD CONSTRAINT check_secrets_single_scope
               CHECK (num_nonnulls(environment, server, provider, service) = 1)
+
+  - changeSet:
+      id: 2-domains-service
+      author: blcks
+      changes:
+        # A domain optionally serves exactly one service (e.g. a pages site); the
+        # connection lives here on the domain so it can never point to two services.
+        - addColumn:
+            tableName: domains
+            columns:
+              - column:
+                  name: service
+                  type: uuid
+                  constraints:
+                    nullable: true
+        # SET NULL: a hard-deleted service disconnects its domains; the domain
+        # outlives the service.
+        - addForeignKeyConstraint:
+            baseTableName: domains
+            baseColumnNames: service
+            referencedTableName: services
+            referencedColumnNames: id
+            constraintName: fk_domains_service
+            onDelete: SET NULL
+        - createIndex:
+            columns:
+              - column:
+                  name: service
+            indexName: idx_domains_service
+            tableName: domains

@@ -9,6 +9,7 @@ import de.solidblocks.cloud.model.domains.DomainEntity
 import de.solidblocks.cloud.model.domains.DomainsRepository
 import de.solidblocks.cloud.model.entities.DomainId
 import de.solidblocks.cloud.model.entities.DomainName
+import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.entities.logText
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -86,4 +87,23 @@ class DomainsService(
         id: DomainId,
         permissions: ResourcePermissions,
     ): DomainEntity? = repository.get(id, permissions)
+
+    /** The domains connected to [service]. */
+    fun listForService(
+        service: ServiceId,
+        permissions: ResourcePermissions,
+    ): List<DomainEntity> = repository.list(service, permissions)
+
+    /**
+     * Points the domain at [service], or disconnects it when null. Callers own the
+     * cross-entity validation (the service exists, the domain is free to connect);
+     * this only guards the single-service invariant, which the model's one
+     * `service` column enforces by construction.
+     */
+    @Transactional
+    fun assignService(
+        id: DomainId,
+        service: ServiceId?,
+        permissions: ResourcePermissions,
+    ): DomainEntity? = repository.assignService(id, service, permissions)
 }

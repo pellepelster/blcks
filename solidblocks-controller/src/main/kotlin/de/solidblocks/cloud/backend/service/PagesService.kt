@@ -1,15 +1,20 @@
 package de.solidblocks.cloud.backend.service
 
+import de.solidblocks.base.ErrorMessage
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.deployment.DeploymentService
+import de.solidblocks.cloud.backend.domain.DomainsService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainer
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainerType
+import de.solidblocks.cloud.backend.service.model.EntityListConfigurationOption
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfiguration
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationCreateWizard
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationEditor
 import de.solidblocks.cloud.backend.service.model.TextConfigurationOption
+import de.solidblocks.cloud.backend.service.model.valueOf
 import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.cloud.model.entities.DomainId
 import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -21,6 +26,7 @@ import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Component
 import java.security.SecureRandom
 import java.util.Base64
+import java.util.UUID
 
 /** Decrypted S3 credentials of a page service. */
 data class PageCredentials(
@@ -37,10 +43,23 @@ class PagesService(
     private val environmentService: EnvironmentService,
     private val tenantsService: TenantsService,
     private val secretService: SecretService,
+    private val domainsService: DomainsService,
 ) : ServiceManager {
     private val logger = KotlinLogging.logger {}
 
     override val type = TYPE
+
+    // One shared instance: the valueOf/validate helpers resolve an option's json
+    // path by identity, so the editor definition and the hooks must use the same
+    // object. Its value is not part of the stored configuration — the connection
+    // lives on the domain side (domains.service) and is overlaid on read.
+    private val domainsOption =
+        EntityListConfigurationOption(
+            attribute = "domains",
+            entity = "domains",
+            title = "Domains",
+            description = "Custom domains serving this page.",
+        )
 
     override fun frontendConfiguration() =
         ServiceFrontendConfiguration(
@@ -55,11 +74,63 @@ class PagesService(
                         id = "general",
                         type = ConfigurationOptionContainerType.vertical,
                         title = "General",
-                        options = listOf(TextConfigurationOption("name", title = "Name", readonly = true)),
+                        options =
+                            listOf(
+                                TextConfigurationOption("name", title = "Name", readonly = true),
+                                domainsOption,
+                            ),
                     ),
                 ),
             ),
         )
+
+    /**
+     * Every selected id must be a domain of the page's tenant that is not already
+     * connected to another service.
+     */
+    override fun validateOnUpdate(
+        existing: ServiceEntity,
+        configuration: Map<String, Any>,
+    ): List<ErrorMessage> {
+        val ids = frontendConfiguration().editor.valueOf(configuration, domainsOption) ?: return emptyList()
+        val permissions = ResourcePermissions.tenantPermissions(existing.resourceGroup.tenant.name)
+
+        return ids.flatMap { raw ->
+            val uuid =
+                runCatching { UUID.fromString(raw) }.getOrNull()
+                    ?: return@flatMap listOf(
+                        ErrorMessage("INVALID_DOMAIN", domainsOption.attribute, "'$raw' is not a valid domain id"),
+                    )
+            val domain =
+                domainsService.get(DomainId(uuid), permissions)
+                    ?: return@flatMap listOf(
+                        ErrorMessage("UNKNOWN_DOMAIN", domainsOption.attribute, "'$raw' is not one of the tenant's domains"),
+                    )
+            if (domain.service != null && domain.service != existing.id) {
+                listOf(
+                    ErrorMessage(
+                        "DOMAIN_IN_USE",
+                        domainsOption.attribute,
+                        "'${domain.name.name}' is already connected to another service",
+                    ),
+                )
+            } else {
+                emptyList()
+            }
+        }
+    }
+
+    /** Overlays the connected domains, whose truth lives on the domain side. */
+    override fun configuration(
+        service: ServiceEntity,
+        configuration: Map<String, Any>,
+        permissions: ResourcePermissions,
+    ): Map<String, Any> =
+        configuration +
+            (
+                domainsOption.attribute to
+                    domainsService.listForService(service.id, permissions).map { it.id.uuid.toString() }
+            )
 
     override fun afterCreate(
         service: ServiceEntity,
@@ -78,8 +149,31 @@ class PagesService(
         configuration: Map<String, Any>,
         permissions: ResourcePermissions,
     ) {
+        reconcileDomains(service, configuration, permissions)
         deploy(service, permissions)
         caddyProxyManager.reconcile()
+    }
+
+    /**
+     * Brings the domain-side connections in line with the posted selection:
+     * newly picked domains are pointed at the service, dropped ones are
+     * disconnected. A configuration without the attribute leaves them untouched.
+     */
+    private fun reconcileDomains(
+        service: ServiceEntity,
+        configuration: Map<String, Any>,
+        permissions: ResourcePermissions,
+    ) {
+        val ids = frontendConfiguration().editor.valueOf(configuration, domainsOption) ?: return
+        val selected =
+            ids
+                .mapNotNull { runCatching { UUID.fromString(it) }.getOrNull() }
+                .map { DomainId(it) }
+                .toSet()
+        val current = domainsService.listForService(service.id, permissions).map { it.id }.toSet()
+
+        (current - selected).forEach { domainsService.assignService(it, null, permissions) }
+        (selected - current).forEach { domainsService.assignService(it, service.id, permissions) }
     }
 
     /**

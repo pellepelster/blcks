@@ -1,5 +1,7 @@
+import { Injectable } from '@angular/core';
 import { FormBuilder, FormGroup } from '@angular/forms';
-import { componentWrapperDecorator, Meta, StoryObj } from '@storybook/angular';
+import { applicationConfig, componentWrapperDecorator, Meta, StoryObj } from '@storybook/angular';
+import { Observable, of } from 'rxjs';
 
 import {
   ConfigurationOptionContainer,
@@ -7,8 +9,21 @@ import {
   DropdownChoice,
   ErrorMessageResponse,
 } from '../../api';
+import { EntitySource, provideEntitySource } from '../entity-source/entity-source';
 import { buildForm, populateForm, type ConfigSection } from '../wizard-form';
 import { ConfigContainer } from './config-container';
+
+/** Stubbed entity source so the entitylist control renders without a backend. */
+@Injectable()
+class StoryDomainsSource implements EntitySource {
+  choices(): Observable<DropdownChoice[]> {
+    return of([
+      { label: 'example.com', name: 'domain-1' },
+      { label: 'other.example.org', name: 'domain-2' },
+      { label: 'blog.example.net', name: 'domain-3' },
+    ]);
+  }
+}
 
 /**
  * The generic editor's kitchen sink: one section holding every input element,
@@ -22,6 +37,9 @@ const meta: Meta<ConfigContainer> = {
   title: 'dynamic-form/GenericEditor',
   component: ConfigContainer,
   decorators: [
+    applicationConfig({
+      providers: [StoryDomainsSource, provideEntitySource('domains', StoryDomainsSource)],
+    }),
     componentWrapperDecorator(
       (story) => `<div class="container py-4" style="max-width: 40rem">${story}</div>`,
     ),
@@ -136,6 +154,15 @@ const ALL_OPTIONS: ConfigurationOptionContainerOptionsInner[] = [
     readonly: false,
   },
   {
+    type: 'entitylist',
+    attribute: 'domains',
+    entity: 'domains',
+    title: 'Domains',
+    description: 'Multi-select over another entity kind, choices from a registered entity source.',
+    required: false,
+    readonly: false,
+  },
+  {
     type: 'keyvalue',
     attribute: 'environment',
     title: 'Environment variables',
@@ -190,6 +217,7 @@ const ALL_VALUES: Record<string, unknown> = {
   features: ['backups', 'metrics'],
   regions: ['eu-central', 'us-east'],
   tlsEnabled: true,
+  domains: ['domain-1', 'domain-3'],
   volumes: [{ name: 'data', size: '10' }],
   environment: { JAVA_OPTS: '-Xmx512m', LOG_LEVEL: 'info' },
   settings: { debug: true, logLevel: 'info' },

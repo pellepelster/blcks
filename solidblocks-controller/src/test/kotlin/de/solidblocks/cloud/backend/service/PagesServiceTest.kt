@@ -2,6 +2,7 @@ package de.solidblocks.cloud.backend.service
 
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.deployment.DeploymentService
+import de.solidblocks.cloud.backend.domain.DomainsService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.service.model.TextConfigurationOption
 import de.solidblocks.cloud.backend.tenant.TenantsService
@@ -23,6 +24,7 @@ class PagesServiceTest {
             mock(EnvironmentService::class.java),
             mock(TenantsService::class.java),
             mock(SecretService::class.java),
+            mock(DomainsService::class.java),
         )
 
     @Test

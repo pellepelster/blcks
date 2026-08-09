@@ -4,6 +4,7 @@ import { FormArray, FormControl, FormGroup, ReactiveFormsModule } from '@angular
 import {
   ChoiceConfigurationOption,
   ConfigurationOption,
+  EntityListConfigurationOption,
   ErrorMessageResponse,
   KeyValueConfigurationOption,
   ListConfigurationOption,
@@ -11,6 +12,7 @@ import {
 } from '../../api';
 import { CardSelect } from '../card-select/card-select';
 import { Checkbox } from '../checkbox/checkbox';
+import { EntityListSelect } from '../entity-list-select/entity-list-select';
 import { Input } from '../input/input';
 import { MultiSelect } from '../multi-select/multi-select';
 import { Select } from '../select/select';
@@ -35,6 +37,7 @@ import { CHOICE_DISPLAY, isBuiltInType, OPTION_TYPE, optionId, optionTitle } fro
     CardSelect,
     MultiSelect,
     TagSelect,
+    EntityListSelect,
     Checkbox,
     ListOption,
     KeyValueEditor,
@@ -66,6 +69,9 @@ export class ConfigOption {
     () => this.option() as TypedKeyValueConfigurationOption,
   );
   protected readonly choiceOption = computed(() => this.option() as ChoiceConfigurationOption);
+  protected readonly entityListOption = computed(
+    () => this.option() as EntityListConfigurationOption,
+  );
 
   /** HTML input type for the reused {@link Input} control. */
   protected readonly inputType = computed(() => {

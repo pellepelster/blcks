@@ -45,4 +45,15 @@ interface ServiceManager {
         stepId: String,
         attributes: Map<String, Any>,
     ): List<ErrorMessage> = emptyList()
+
+    /**
+     * The configuration handed out for [service]: managers can overlay attributes whose
+     * truth lives outside the stored configuration json (e.g. connections kept on the
+     * other entity's side), so editor reads always reflect the current state.
+     */
+    fun configuration(
+        service: ServiceEntity,
+        configuration: Map<String, Any>,
+        permissions: ResourcePermissions,
+    ): Map<String, Any> = configuration
 }

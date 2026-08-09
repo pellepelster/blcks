@@ -12,6 +12,8 @@ import { routes } from './app.routes';
 import { BASE_PATH } from './api';
 import { Auth } from './auth/auth';
 import { authInterceptor } from './auth/auth-interceptor';
+import { DomainsEntitySource } from './domains/domains-entity-source';
+import { provideEntitySource } from './dynamic-form';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -26,5 +28,7 @@ export const appConfig: ApplicationConfig = {
     // Empty base path => requests are relative (/api/...), served via the dev
     // proxy in development and same-origin in production.
     { provide: BASE_PATH, useValue: '' },
+    // Entity sources feeding the generic editor's entitylist pickers.
+    provideEntitySource('domains', DomainsEntitySource),
   ],
 };

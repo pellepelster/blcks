@@ -92,7 +92,12 @@ class ServicesService(
     fun getConfiguration(
         id: ServiceId,
         permissions: ResourcePermissions,
-    ): Map<String, Any>? = servicesRepository.getConfiguration(id, permissions)
+    ): Map<String, Any>? {
+        val service = servicesRepository.get(id, permissions) ?: return null
+        val configuration = servicesRepository.getConfiguration(id, permissions) ?: return null
+        val manager = serviceManagerRegistry.byType(service.type) ?: return configuration
+        return manager.configuration(service, configuration, permissions)
+    }
 
     /** The stored configuration versions of the service, oldest first, or null when it does not exist. */
     fun listConfigurationVersions(

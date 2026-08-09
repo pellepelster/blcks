@@ -7,6 +7,7 @@ import de.solidblocks.cloud.model.db.tables.references.DOMAINS
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.entities.DomainId
 import de.solidblocks.cloud.model.entities.DomainName
+import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.status.EntityHealthRepository
@@ -80,6 +81,35 @@ class DomainsRepository(
         tenant: TenantId,
         permissions: ResourcePermissions,
     ) = list(permissions, TENANTS.ID.eq(tenant.uuid))
+
+    /** The domains connected to [service]. */
+    fun list(
+        service: ServiceId,
+        permissions: ResourcePermissions,
+    ) = list(permissions, DOMAINS.SERVICE.eq(service.uuid))
+
+    /**
+     * Points the domain at [service] (or disconnects it when null). The single
+     * `service` column is what guarantees a domain never serves two services.
+     * Returns the updated domain, or null when [id] is not visible.
+     */
+    @Transactional
+    fun assignService(
+        id: DomainId,
+        service: ServiceId?,
+        permissions: ResourcePermissions,
+    ): DomainEntity? {
+        get(id, permissions) ?: return null
+
+        dsl
+            .update(DOMAINS)
+            .set(DOMAINS.SERVICE, service?.uuid)
+            .set(DOMAINS.UPDATED, modelNow())
+            .where(DOMAINS.ID.eq(id.uuid))
+            .execute()
+
+        return get(id, permissions)
+    }
 
     // Domain names are globally unique (idx_domains_name), so singleOrNull never
     // sees ambiguity.

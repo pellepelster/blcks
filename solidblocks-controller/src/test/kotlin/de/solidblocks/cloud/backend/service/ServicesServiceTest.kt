@@ -244,7 +244,9 @@ class ServicesServiceTest
 
             val updated = servicesService.update(service.id, configuration, permissions(tenant))!!
 
-            servicesService.getConfiguration(updated.id, permissions(tenant)) shouldBe configuration
+            // the pages manager overlays its (empty) domain connections on every read
+            servicesService.getConfiguration(updated.id, permissions(tenant)) shouldBe
+                configuration + ("domains" to emptyList<String>())
         }
 
         @Test

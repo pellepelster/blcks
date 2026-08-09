@@ -27,6 +27,7 @@ import io.swagger.v3.oas.annotations.media.Schema
     JsonSubTypes.Type(value = ListConfigurationOption::class, name = "list"),
     JsonSubTypes.Type(value = KeyValueConfigurationOption::class, name = "keyvalue"),
     JsonSubTypes.Type(value = TypedKeyValueConfigurationOption::class, name = "typedkeyvalue"),
+    JsonSubTypes.Type(value = EntityListConfigurationOption::class, name = "entitylist"),
 )
 @Schema(
     discriminatorProperty = "type",
@@ -39,6 +40,7 @@ import io.swagger.v3.oas.annotations.media.Schema
         DiscriminatorMapping(value = "list", schema = ListConfigurationOption::class),
         DiscriminatorMapping(value = "keyvalue", schema = KeyValueConfigurationOption::class),
         DiscriminatorMapping(value = "typedkeyvalue", schema = TypedKeyValueConfigurationOption::class),
+        DiscriminatorMapping(value = "entitylist", schema = EntityListConfigurationOption::class),
     ],
 )
 sealed class ConfigurationOption(
@@ -442,6 +444,25 @@ class TypedKeyValueConfigurationOption(
                 ?: listOf(ErrorMessage("UNKNOWN_KEY", attribute, "'$key' is not a valid key for '$attribute'"))
         }
     }
+}
+
+/**
+ * multi-select over another entity kind: the frontend renders a tag/chip selector whose choices
+ * come from the entity source registered under [entity] (e.g. "domains"); its value is the list
+ * of selected entity ids. the generic option only knows the ids — validating them (existence,
+ * visibility) is the owning service manager's concern
+ */
+class EntityListConfigurationOption(
+    attribute: String,
+    /** key of the frontend entity source supplying the pickable entities */
+    val entity: String,
+    required: Boolean = false,
+    title: String? = null,
+    description: String? = null,
+    readonly: Boolean = false,
+) : ConfigurationOption(attribute, required, title, description, readonly = readonly),
+    Typed<List<String>> {
+    override val type = "entitylist"
 }
 
 /**

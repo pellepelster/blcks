@@ -23,6 +23,14 @@ export {
   type CustomControlInputs,
   type CustomControlRegistration,
 } from './custom-control/custom-control';
+export {
+  ENTITY_SOURCE,
+  provideEntitySource,
+  type EntitySource,
+  type EntitySourceRegistration,
+} from './entity-source/entity-source';
+export { EntitySourceRegistry } from './entity-source/entity-source-registry';
+export { EntityListSelect } from './entity-list-select/entity-list-select';
 // Only the helpers the form hosts (wizard/editor) drive; the rest of wizard-form
 // is internal to this folder and imported by its components via relative path.
 export {

@@ -56,6 +56,7 @@ export const OPTION_TYPE = {
   list: 'list',
   keyValue: 'keyvalue',
   typedKeyValue: 'typedkeyvalue',
+  entityList: 'entitylist',
 } as const;
 
 /** The set of `type`s the dynamic form renders with a built-in control. */
@@ -90,6 +91,11 @@ export function isMultiValueChoice(option: ConfigurationOption): boolean {
   );
 }
 
+/** Whether an option's control holds a `string[]`: multi-select choices and entity lists. */
+export function isArrayValueOption(option: ConfigurationOption): boolean {
+  return isMultiValueChoice(option) || option.type === OPTION_TYPE.entityList;
+}
+
 /**
  * Empty value a control falls back to when no stored value is present. Custom
  * options default to `null` so object- or array-valued custom controls start
@@ -98,7 +104,7 @@ export function isMultiValueChoice(option: ConfigurationOption): boolean {
 export function defaultOptionValue(
   option: ConfigurationOption,
 ): string | string[] | boolean | null {
-  if (isMultiValueChoice(option)) {
+  if (isArrayValueOption(option)) {
     return [];
   }
   if (option.type === OPTION_TYPE.boolean) {
@@ -250,7 +256,7 @@ export function buildSectionGroup(
         option.type === OPTION_TYPE.typedKeyValue
       ) {
         containerGroup.addControl(optionId(option.attribute), fb.array([], validators));
-      } else if (isMultiValueChoice(option)) {
+      } else if (isArrayValueOption(option)) {
         containerGroup.addControl(
           optionId(option.attribute),
           fb.control<string[]>([], { validators }),
