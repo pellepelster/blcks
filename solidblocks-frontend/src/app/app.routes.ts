@@ -32,6 +32,11 @@ export const routes: Routes = [
     loadChildren: () => import('./deployments/deployments.routes').then((m) => m.deploymentsRoutes),
   },
   {
+    path: 'domains',
+    canActivate: [authGuard],
+    loadChildren: () => import('./domains/domains.routes').then((m) => m.domainsRoutes),
+  },
+  {
     path: 'activity-log',
     canActivate: [authGuard],
     loadChildren: () =>

@@ -34,6 +34,10 @@ class ProviderId(
     uuid: UUID,
 ) : EntityId(uuid)
 
+class DomainId(
+    uuid: UUID,
+) : EntityId(uuid)
+
 class DeploymentId(
     uuid: UUID,
 ) : EntityId(uuid)

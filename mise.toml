@@ -26,7 +26,7 @@ trap 'kill $watcher 2>/dev/null' EXIT INT TERM
 ./gradlew :solidblocks-controller:bootRun
 """
 
-[tasks."dev:local:seed"]
+[tasks."dev:seed"]
 description = "Seed a local tenant/user (tenant1 / password1), a libvirt provider and two server types via the CLI admin endpoints; requires the backend to be running"
 # The admin token matches the bootRun default (BLCKS_ADMIN_TOKEN in solidblocks-controller/build.gradle.kts).
 env = { BLCKS_TOKEN = "aaaa-bbbb-cccc" }
@@ -62,8 +62,8 @@ description = "Run the Keycloak login theme Storybook (Keycloakify pages)"
 dir = "{{config_root}}/solidblocks-keycloak-theme"
 run = "npm run storybook"
 
-[tasks."dev:local:test:e2e"]
-description = "Run the Playwright e2e suite (requires `env:local:start` + `dev:local:run` to be up)"
+[tasks."dev:test:e2e"]
+description = "Run the Playwright e2e suite (requires `env:local:start` + `dev:run` to be up)"
 # The suite is @Tag("integration"); INCLUDE_INTEGRATION lifts the default exclusion
 # in the kotlin-conventions test task.
 env = { INCLUDE_INTEGRATION = "1" }
@@ -134,7 +134,7 @@ description = "Build and push the blcks-controller image to the dev environment'
 depends = ["controller:build"]
 run = "mise run publish:ecr:dev -- blcks-controller controller_repository_url"
 
-[tasks."dev:local:run"]
+[tasks."dev:run"]
 description = "Run backend and frontend dev servers together (requires `env:local:start`)"
 depends = ["dev:backend:run", "dev:frontend:run"]
 

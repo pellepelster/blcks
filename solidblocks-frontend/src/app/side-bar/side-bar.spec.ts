@@ -35,13 +35,14 @@ describe('SideBar', () => {
     const el = create();
     expect(el.textContent).toContain('Home');
     expect(el.textContent).toContain('Pages');
-    expect(el.textContent).toContain('Deployments');
+    expect(el.textContent).toContain('Domains');
+    expect(el.textContent).not.toContain('Deployments');
     expect(el.textContent).not.toContain('Services');
   });
 
   it('hides the navigation links when not authenticated', () => {
     configure(false, { authenticated: false });
-    expect(create().textContent).not.toContain('Deployments');
+    expect(create().textContent).not.toContain('Domains');
   });
 
   it('shows the user chip and log out when signed in', () => {
