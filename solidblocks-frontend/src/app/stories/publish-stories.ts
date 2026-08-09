@@ -23,6 +23,8 @@ export class PublishStories {
     health: 'healthy',
     bucket: 'tenant1-blog',
     s3Endpoint: 'http://s3.blcks.local',
+    accessKey: 'blog-access-key',
+    secretKey: 'blog-secret-key',
     url: 'http://blog.tenant1.blcks.local',
   };
 }
