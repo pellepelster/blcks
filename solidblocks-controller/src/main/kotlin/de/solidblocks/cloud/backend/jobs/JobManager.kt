@@ -22,7 +22,9 @@ import org.quartz.JobDataMap
 import org.quartz.JobDetail
 import org.quartz.Scheduler
 import org.quartz.SimpleScheduleBuilder.simpleSchedule
+import org.quartz.SimpleTrigger
 import org.quartz.TriggerBuilder
+import org.quartz.TriggerKey
 import org.quartz.impl.matchers.GroupMatcher
 import org.springframework.core.env.Environment
 import org.springframework.stereotype.Component
@@ -30,6 +32,7 @@ import org.springframework.transaction.support.TransactionSynchronization
 import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.Duration
 import java.time.Instant
+import java.util.Date
 
 @Component
 class JobManager(
@@ -93,6 +96,35 @@ class JobManager(
 
             scheduler.scheduleJobs(mapOf(ensureJob(jobClazz, entity) to setOf(trigger.build())), true)
         }
+    }
+
+    /**
+     * Points the repeating trigger of [jobClazz] for [entity] at a new [interval],
+     * with the next fire one new interval away. A no-op when there is no such
+     * trigger or it already runs at that cadence, so callers can invoke this after
+     * every run without resetting the fire time.
+     */
+    fun <T : Entity<ID>, ID : EntityId> rescheduleJob(
+        entity: T,
+        jobClazz: Class<out BaseEntityJob<T, ID>>,
+        interval: Int,
+    ) {
+        val triggerKey = TriggerKey.triggerKey(jobName(jobClazz), jobGroupName(entity))
+        val current = scheduler.getTrigger(triggerKey) as? SimpleTrigger ?: return
+        if (current.repeatInterval == interval * 1000L) {
+            return
+        }
+
+        logger.info { "rescheduling ${jobClazz.name} for ${entity.logText()} to a $interval second interval" }
+        scheduler.rescheduleJob(
+            triggerKey,
+            TriggerBuilder
+                .newTrigger()
+                .withIdentity(triggerKey)
+                .startAt(Date.from(Instant.now().plusSeconds(interval.toLong())))
+                .withSchedule(simpleSchedule().repeatForever().withIntervalInSeconds(interval))
+                .build(),
+        )
     }
 
     fun <T : Entity<ID>, ID : EntityId> deleteAllJobsForEntity(entity: T) {

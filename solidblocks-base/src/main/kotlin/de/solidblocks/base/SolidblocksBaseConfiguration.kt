@@ -27,7 +27,10 @@ data class SolidblocksBaseConfiguration(
     val sslDisable: Boolean = false,
     val debug: Boolean = false,
     val diffCheckInterval: Int = 30,
+    /** Health check cadence (seconds) while an entity is healthy. */
     val healthCheckInterval: Int = 30,
+    /** Health check cadence (seconds) while an entity is not healthy, for faster recovery detection. */
+    val healthCheckFailedInterval: Int = 15,
     val ansibleEventsUrl: String = "http://localhost:8080/api/v1/ansible/events",
 ) {
     /** The configured [ipAddresses], or the primary interface address when none are configured. */

@@ -4,6 +4,8 @@ import de.solidblocks.base.SolidblocksBaseConfiguration.Companion.INSECURE_DEFAU
 import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.ints.shouldBeGreaterThan
+import io.kotest.matchers.ints.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotBeBlank
@@ -60,6 +62,14 @@ class SolidblocksBaseConfigurationTest {
 
         configuration.activeKeyVersion shouldBe 2
         configuration.activeKey shouldBe "new-key"
+    }
+
+    @Test
+    fun `the failed health check interval defaults to a faster cadence than the healthy one`() {
+        val configuration = SolidblocksBaseConfiguration()
+
+        configuration.healthCheckFailedInterval shouldBeLessThan configuration.healthCheckInterval
+        configuration.healthCheckFailedInterval shouldBeGreaterThan 0
     }
 
     @Test
