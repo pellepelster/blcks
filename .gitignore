@@ -24,7 +24,6 @@ solidblocks-frontend/src/app/api/
 # OS
 .DS_Store
 
-.storybook
 
 .terraform
 .terraform.lock.hcl
