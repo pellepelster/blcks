@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
-import { PageDeploymentHint } from './page-deployment-hint';
+import { PageHugoDeploymentHint } from './page-hugo-deployment-hint';
 import { PageResponse } from '../../api';
 
 const PAGE: PageResponse = {
@@ -16,8 +16,8 @@ const PAGE: PageResponse = {
   url: 'http://my-site.tenant1.blcks.local',
 };
 
-describe('PageDeploymentHint', () => {
-  let fixture: ComponentFixture<PageDeploymentHint>;
+describe('PageHugoDeploymentHint', () => {
+  let fixture: ComponentFixture<PageHugoDeploymentHint>;
   let writeText: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
@@ -27,8 +27,8 @@ describe('PageDeploymentHint', () => {
       configurable: true,
     });
 
-    await TestBed.configureTestingModule({ imports: [PageDeploymentHint] }).compileComponents();
-    fixture = TestBed.createComponent(PageDeploymentHint);
+    await TestBed.configureTestingModule({ imports: [PageHugoDeploymentHint] }).compileComponents();
+    fixture = TestBed.createComponent(PageHugoDeploymentHint);
     fixture.componentRef.setInput('page', PAGE);
     fixture.detectChanges();
   });
@@ -72,7 +72,7 @@ describe('PageDeploymentHint', () => {
   it('offers to select the snippet when the clipboard api is unavailable', () => {
     Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
 
-    const rerendered = TestBed.createComponent(PageDeploymentHint);
+    const rerendered = TestBed.createComponent(PageHugoDeploymentHint);
     rerendered.componentRef.setInput('page', PAGE);
     rerendered.detectChanges();
     const el = rerendered.nativeElement as HTMLElement;

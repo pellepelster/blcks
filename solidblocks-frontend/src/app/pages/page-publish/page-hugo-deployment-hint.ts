@@ -9,11 +9,11 @@ import { PageResponse } from '../../api';
  * and {@link deploySnippet} so the rendered and the copied text cannot drift apart.
  */
 @Component({
-  selector: 'app-page-deployment-hint',
-  templateUrl: './page-deployment-hint.html',
-  styleUrl: './page-deployment-hint.css',
+  selector: 'app-page-hugo-deployment-hint',
+  templateUrl: './page-hugo-deployment-hint.html',
+  styleUrl: './page-hugo-deployment-hint.css',
 })
-export class PageDeploymentHint {
+export class PageHugoDeploymentHint {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly page = input.required<PageResponse | null>();

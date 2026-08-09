@@ -104,6 +104,8 @@ describe('PageView', () => {
 
     const el = harness.fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Publish');
+    // the publish variants are local sub tabs, not router children
+    expect(el.querySelector('button.nav-link.active')?.textContent).toContain('Hugo');
     expect(el.textContent).toContain('s3://tenant1-my-site');
     expect(el.textContent).toContain('endpoint=http://s3.blcks.local');
     expect(el.textContent).toContain('http://my-site.tenant1.blcks.local');

@@ -1,16 +1,16 @@
 import { Component } from '@angular/core';
 
 import { PageResponse } from '../api';
-import { PageDeploymentHint } from '../pages/page-editor/page-deployment-hint';
+import { PageHugoDeploymentHint } from '../pages/page-publish/page-hugo-deployment-hint';
 
 /** Visual story for the publish snippet panel, exercised by the Playwright spec. */
 @Component({
   selector: 'app-publish-stories',
-  imports: [PageDeploymentHint],
+  imports: [PageHugoDeploymentHint],
   template: `
     <div class="container py-4" style="max-width: 48rem">
       <section data-story="publish">
-        <app-page-deployment-hint [page]="page" />
+        <app-page-hugo-deployment-hint [page]="page" />
       </section>
     </div>
   `,
