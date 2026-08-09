@@ -3,8 +3,10 @@ package de.solidblocks.base
 import de.solidblocks.base.SolidblocksBaseConfiguration.Companion.INSECURE_DEFAULT_SECRET_KEY
 import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotBeBlank
 import org.junit.jupiter.api.Test
 
 class SolidblocksBaseConfigurationTest {
@@ -58,6 +60,22 @@ class SolidblocksBaseConfigurationTest {
 
         configuration.activeKeyVersion shouldBe 2
         configuration.activeKey shouldBe "new-key"
+    }
+
+    @Test
+    fun `effective ip addresses are the configured addresses, trimmed and without blanks`() {
+        val configuration =
+            SolidblocksBaseConfiguration(ipAddresses = listOf(" 192.0.2.1 ", "", "192.0.2.2"))
+
+        configuration.effectiveIpAddresses shouldBe listOf("192.0.2.1", "192.0.2.2")
+    }
+
+    @Test
+    fun `effective ip addresses fall back to the primary interface address when none are configured`() {
+        val configuration = SolidblocksBaseConfiguration()
+
+        configuration.effectiveIpAddresses shouldHaveSize 1
+        configuration.effectiveIpAddresses.single().shouldNotBeBlank()
     }
 
     @Test

@@ -1,6 +1,8 @@
 package de.solidblocks.base
 
 import org.springframework.boot.context.properties.ConfigurationProperties
+import java.net.DatagramSocket
+import java.net.InetAddress
 import java.net.URI
 
 @ConfigurationProperties(prefix = "solidblocks")
@@ -9,6 +11,12 @@ data class SolidblocksBaseConfiguration(
     val prod: Boolean = false,
     val secretKeys: Map<Int, String> = mapOf(1 to INSECURE_DEFAULT_SECRET_KEY),
     val rootDomain: String = "blcks.local",
+    /**
+     * IP addresses this controller is reachable at (e.g. what customer domains
+     * must point to), comma separated. When empty, [effectiveIpAddresses] falls
+     * back to the address of the system's primary network interface.
+     */
+    val ipAddresses: List<String> = emptyList(),
     /** Address other components (e.g. Caddy) use to reach this application. */
     val localAddress: String = "http://localhost:8080",
     /**
@@ -22,6 +30,11 @@ data class SolidblocksBaseConfiguration(
     val healthCheckInterval: Int = 30,
     val ansibleEventsUrl: String = "http://localhost:8080/api/v1/ansible/events",
 ) {
+    /** The configured [ipAddresses], or the primary interface address when none are configured. */
+    val effectiveIpAddresses: List<String> by lazy {
+        ipAddresses.map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf(primaryIpAddress()) }
+    }
+
     val activeKeyVersion: Int get() = secretKeys.keys.max()
 
     val activeKey: String get() = secretKeys.getValue(activeKeyVersion)
@@ -47,3 +60,16 @@ data class SolidblocksBaseConfiguration(
         const val INSECURE_DEFAULT_SECRET_KEY = "insecure-default-secret-key"
     }
 }
+
+/**
+ * The address of the system's primary network interface: connecting a UDP socket
+ * sends no packets but selects the interface the default route would use. Falls
+ * back to the local host address when there is no route at all.
+ */
+private fun primaryIpAddress(): String =
+    runCatching {
+        DatagramSocket().use { socket ->
+            socket.connect(InetAddress.getByName("8.8.8.8"), 53)
+            socket.localAddress.hostAddress
+        }
+    }.getOrElse { InetAddress.getLocalHost().hostAddress }

@@ -31,6 +31,9 @@ solidblocks:
   # Where the http_notify ansible callback plugin posts its events; localhost is
   # correct as long as ansible-playbook runs inside the backend process.
   ansible-events-url: ${BLCKS_ANSIBLE_EVENTS_URL:http://localhost:8080/api/v1/ansible/events}
+  # IP addresses customer domains must point to (comma separated); when unset the
+  # address of the system's primary network interface is used.
+  ip-addresses: ${BLCKS_CONTROLLER_IP_ADDRESSES:}
 
 # Filesystem backed S3 compatible API (served under /s3).
 s3:
