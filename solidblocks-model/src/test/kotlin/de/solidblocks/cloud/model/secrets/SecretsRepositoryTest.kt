@@ -183,6 +183,24 @@ class SecretsRepositoryTest
         }
 
         @Test
+        fun `service scoped secrets round-trip and rotate`(modelTestbed: ModelTestbed) {
+            val service = modelTestbed.serviceFixture().service
+
+            val created = repository.create(SecretType.ServiceAccessKey, service.id, encryptedWithDefaultKey("the-access-key"))
+            created.type shouldBe SecretType.ServiceAccessKey
+            created.scope shouldBe service.id
+
+            repository
+                .get(SecretType.ServiceAccessKey, service.id)!!
+                .secret
+                .decrypt(INSECURE_DEFAULT_SECRET_KEY) shouldBe "the-access-key"
+
+            val rotated = repository.rotate(SecretType.ServiceAccessKey, service.id, encryptedWithDefaultKey("new-access-key"))
+            rotated.generation shouldBe 2
+            repository.listGenerations(SecretType.ServiceAccessKey, service.id) shouldHaveSize 1
+        }
+
+        @Test
         fun `get returns null when no secret exists for the scope`(modelTestbed: ModelTestbed) {
             val environment = modelTestbed.tenantFixture().environment
 

@@ -6,6 +6,7 @@ import de.solidblocks.cloud.model.entities.EntityId
 import de.solidblocks.cloud.model.entities.EnvironmentId
 import de.solidblocks.cloud.model.entities.ProviderId
 import de.solidblocks.cloud.model.entities.ServerId
+import de.solidblocks.cloud.model.entities.ServiceId
 import org.jooq.Record
 import org.jooq.TableField
 import java.util.UUID
@@ -45,6 +46,10 @@ sealed class SecretType<ID : EntityId>(
 
     data object ServerApiSecret : SecretType<ServerId>("api-secret", false, SECRETS.SERVER, ::ServerId)
 
+    data object ServiceAccessKey : SecretType<ServiceId>("access-key", false, SECRETS.SERVICE, ::ServiceId)
+
+    data object ServiceSecretKey : SecretType<ServiceId>("secret-key", false, SECRETS.SERVICE, ::ServiceId)
+
     companion object {
         // Lazy so initializing a data object (which runs this class's static init) can't
         // capture a not-yet-constructed sibling as null.
@@ -61,6 +66,8 @@ sealed class SecretType<ID : EntityId>(
                 ServerSshPublicKey,
                 ProviderApiKey,
                 ServerApiSecret,
+                ServiceAccessKey,
+                ServiceSecretKey,
             )
         }
 

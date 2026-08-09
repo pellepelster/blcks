@@ -9,6 +9,10 @@ data class PageResponse(
     val bucket: String,
     /** S3 endpoint to upload them through. */
     val s3Endpoint: String,
+    /** SigV4 access key id for uploads to [bucket]. */
+    val accessKey: String,
+    /** SigV4 secret key for uploads to [bucket]. */
+    val secretKey: String,
     /** Address the page is served under. */
     val url: String,
 )

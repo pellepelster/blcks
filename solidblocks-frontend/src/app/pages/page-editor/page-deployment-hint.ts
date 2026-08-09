@@ -4,8 +4,9 @@ import { PageResponse } from '../../api';
 
 /**
  * Pages-specific add-on: the `hugo deploy` target that publishes a page through
- * the blcks S3 endpoint, and the address it is served under. The snippet is built
- * in {@link snippet} so the rendered and the copied text cannot drift apart.
+ * the blcks S3 endpoint, the deploy command carrying the page's S3 credentials,
+ * and the address it is served under. The snippets are built in {@link snippet}
+ * and {@link deploySnippet} so the rendered and the copied text cannot drift apart.
  */
 @Component({
   selector: 'app-page-deployment-hint',
@@ -30,23 +31,37 @@ export class PageDeploymentHint {
     ].join('\n');
   });
 
+  // hugo takes the S3 credentials from the AWS environment variables
+  protected readonly deploySnippet = computed(() => {
+    const page = this.page();
+    if (!page) {
+      return '';
+    }
+    return [
+      `AWS_ACCESS_KEY_ID=${page.accessKey} \\`,
+      `AWS_SECRET_ACCESS_KEY=${page.secretKey} \\`,
+      'AWS_REGION=local \\',
+      'hugo deploy --target blcks',
+    ].join('\n');
+  });
+
   /**
    * The clipboard api only exists in secure contexts, and the console is reached
    * over plain http — without it the snippet is selected instead, leaving the
    * user one ctrl-c.
    */
   protected readonly canCopy = typeof navigator !== 'undefined' && !!navigator.clipboard;
-  protected readonly copied = signal(false);
+  protected readonly copied = signal<HTMLElement | null>(null);
 
-  protected copy(snippet: HTMLElement): void {
+  protected copy(snippet: HTMLElement, text: string): void {
     if (!this.canCopy) {
       selectContents(snippet);
       return;
     }
 
-    navigator.clipboard.writeText(this.snippet()).then(() => {
-      this.copied.set(true);
-      const timer = setTimeout(() => this.copied.set(false), 2000);
+    navigator.clipboard.writeText(text).then(() => {
+      this.copied.set(snippet);
+      const timer = setTimeout(() => this.copied.set(null), 2000);
       this.destroyRef.onDestroy(() => clearTimeout(timer));
     });
   }

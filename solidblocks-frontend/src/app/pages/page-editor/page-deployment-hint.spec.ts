@@ -11,6 +11,8 @@ const PAGE: PageResponse = {
   health: 'healthy',
   bucket: 'tenant1-my-site',
   s3Endpoint: 'http://s3.blcks.local',
+  accessKey: 'the-access-key',
+  secretKey: 'the-secret-key',
   url: 'http://my-site.tenant1.blcks.local',
 };
 
@@ -41,6 +43,15 @@ describe('PageDeploymentHint', () => {
     expect(snippet).toContain('s3://tenant1-my-site');
     expect(snippet).toContain('endpoint=http://s3.blcks.local');
     expect(element().textContent).toContain('http://my-site.tenant1.blcks.local');
+  });
+
+  it('renders the deploy command with the page credentials', () => {
+    const snippets = element().querySelectorAll('.terminal__body pre');
+    const deploySnippet = snippets[1].textContent!;
+
+    expect(deploySnippet).toContain('AWS_ACCESS_KEY_ID=the-access-key');
+    expect(deploySnippet).toContain('AWS_SECRET_ACCESS_KEY=the-secret-key');
+    expect(deploySnippet).toContain('hugo deploy --target blcks');
   });
 
   it('copies the rendered snippet to the clipboard', async () => {

@@ -4,6 +4,8 @@ import de.solidblocks.caddy.CaddyManager
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.register.TenantProvisioner
+import de.solidblocks.cloud.backend.service.PageCredentials
+import de.solidblocks.cloud.backend.service.PagesService
 import de.solidblocks.cloud.backend.service.ServicesService
 import de.solidblocks.cloud.backend.tenant.TenantsService
 import de.solidblocks.cloud.model.entities.TenantName
@@ -50,8 +52,9 @@ private const val CONTAINER_PAGES_ROOT = "/srv/pages"
  * End to end: a created page service is published with `hugo deploy` (installed via
  * mise, see mise.toml) through the S3 compatible API, landing in the filesystem
  * storage backend. Uses the production S3 wiring ([S3Configuration], including its
- * security chain for the `/s3` path tree) and the application's `S3AccessConfig` callback, so the
- * `<tenant name>-<page service name>` bucket convention is exercised for real.
+ * security chain for the `/s3` path tree) and the application's `PageBucketAccessCallback`,
+ * so the `<tenant name>-<page service name>` bucket convention and the per-page
+ * credentials created with the service are exercised for real.
  */
 @Tag("integration")
 @Testcontainers
@@ -63,8 +66,6 @@ private const val CONTAINER_PAGES_ROOT = "/srv/pages"
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = [
         "spring.main.allow-bean-definition-overriding=true",
-        "solidblocks.s3.access-key=hugo-deploy-key",
-        "solidblocks.s3.secret-key=hugo-deploy-secret",
         "solidblocks.root-domain=pages-test.local",
         "caddy.pages-root=$CONTAINER_PAGES_ROOT",
     ],
@@ -77,6 +78,7 @@ class PagesControllerIntegrationTest
         private val tenantProvisioner: TenantProvisioner,
         private val tenantsService: TenantsService,
         private val caddyProxyManager: CaddyProxyManager,
+        private val pagesService: PagesService,
     ) {
         // the shared test configuration excludes the security auto configuration, so the
         // S3 security chain needs the web security infrastructure enabled explicitly
@@ -94,6 +96,7 @@ class PagesControllerIntegrationTest
 
         private fun deploy(
             site: Path,
+            credentials: PageCredentials,
             timeoutSeconds: Long = 120,
         ): Pair<Int, String> {
             val process =
@@ -102,8 +105,8 @@ class PagesControllerIntegrationTest
                     .redirectErrorStream(true)
                     .apply {
                         // override the AWS_* environment the build conventions inject
-                        environment()["AWS_ACCESS_KEY_ID"] = ACCESS_KEY
-                        environment()["AWS_SECRET_ACCESS_KEY"] = SECRET_KEY
+                        environment()["AWS_ACCESS_KEY_ID"] = credentials.accessKey
+                        environment()["AWS_SECRET_ACCESS_KEY"] = credentials.secretKey
                         environment()["AWS_REGION"] = "local"
                     }.start()
             val output = process.inputStream.readBytes().toString(Charsets.UTF_8)
@@ -172,7 +175,7 @@ class PagesControllerIntegrationTest
                     ),
                 )
 
-            val (exitCode, output) = deploy(site)
+            val (exitCode, output) = deploy(site, pagesService.credentials(page.id)!!)
             withClue(output) { exitCode shouldBe 0 }
 
             // the deployed files were written to disk by the filesystem storage backend
@@ -202,15 +205,13 @@ class PagesControllerIntegrationTest
         fun `deploying to a bucket without a matching page service is rejected`() {
             val site = hugoSite("unknown-tenant-unknown-page", mapOf("index.html" to "<h1>nope</h1>"))
 
-            val (exitCode, _) = deploy(site)
+            val (exitCode, _) = deploy(site, PageCredentials("made-up-key", "made-up-secret"))
 
             exitCode shouldBe 1
             Files.exists(s3Root.resolve("unknown-tenant-unknown-page")).shouldBeFalse()
         }
 
         companion object {
-            private const val ACCESS_KEY = "hugo-deploy-key"
-            private const val SECRET_KEY = "hugo-deploy-secret"
             private val s3Root: Path = Files.createTempDirectory("pages-s3")
 
             // caddy serves the pages from the very directory the S3 backend writes to

@@ -888,6 +888,13 @@ databaseChangeLog:
                     foreignKeyName: fk_secrets_provider
                     references: providers(id)
               - column:
+                  name: service
+                  type: uuid
+                  constraints:
+                    nullable: true
+                    foreignKeyName: fk_secrets_service
+                    references: services(id)
+              - column:
                   name: generation
                   type: int
                   constraints:
@@ -940,25 +947,31 @@ databaseChangeLog:
                   name: provider
             indexName: idx_secrets_provider
             tableName: secrets
+        - createIndex:
+            columns:
+              - column:
+                  name: service
+            indexName: idx_secrets_service
+            tableName: secrets
         # Partial unique index: at most one active (not retired) generation per
         # secret name and scope. NULLS NOT DISTINCT makes the unused scope
         # columns (always NULL for a given secret type) part of the key.
         - sql:
             sql: >-
               CREATE UNIQUE INDEX idx_secrets_scope_active
-              ON secrets (name, environment, server, provider)
+              ON secrets (name, environment, server, provider, service)
               NULLS NOT DISTINCT
               WHERE retired IS NULL
         # Backstop against two concurrent rotations allocating the same generation.
         - sql:
             sql: >-
               CREATE UNIQUE INDEX idx_secrets_scope_generation
-              ON secrets (name, environment, server, provider, generation)
+              ON secrets (name, environment, server, provider, service, generation)
               NULLS NOT DISTINCT
         # A secret is scoped to exactly one owning entity; multi-scope rows are
         # never legitimate (unlike activity_log).
         - sql:
             sql: >-
               ALTER TABLE secrets
-              ADD CONSTRAINT check_secrets_single_scope 
-              CHECK (num_nonnulls(environment, server, provider) = 1)
+              ADD CONSTRAINT check_secrets_single_scope
+              CHECK (num_nonnulls(environment, server, provider, service) = 1)

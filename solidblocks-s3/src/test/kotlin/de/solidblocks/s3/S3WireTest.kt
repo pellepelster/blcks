@@ -42,7 +42,10 @@ class S3WireTest {
         @Bean
         fun s3AccessCallback(): S3AccessCallback =
             object : S3AccessCallback {
-                override fun resolveSecretKey(accessKeyId: String) = if (accessKeyId == ACCESS_KEY_ID) SECRET_KEY else null
+                override fun resolveSecretKey(
+                    accessKeyId: String,
+                    bucket: String?,
+                ) = if (accessKeyId == ACCESS_KEY_ID) SECRET_KEY else null
 
                 override fun checkAccess(
                     accessKeyId: String,

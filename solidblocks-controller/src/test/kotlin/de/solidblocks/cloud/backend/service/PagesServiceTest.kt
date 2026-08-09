@@ -4,6 +4,8 @@ import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.service.model.TextConfigurationOption
+import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.core.secret.SecretService
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
@@ -17,7 +19,10 @@ class PagesServiceTest {
         PagesService(
             mock(DeploymentService::class.java),
             mock(CaddyProxyManager::class.java),
+            mock(ServicesService::class.java),
             mock(EnvironmentService::class.java),
+            mock(TenantsService::class.java),
+            mock(SecretService::class.java),
         )
 
     @Test

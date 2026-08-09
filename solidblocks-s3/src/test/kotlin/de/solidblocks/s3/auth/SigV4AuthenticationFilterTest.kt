@@ -25,9 +25,17 @@ import java.time.Duration
  * root of a dedicated host (`s3.example.com/<bucket>`, signed without the prefix).
  */
 class SigV4AuthenticationFilterTest {
+    private val resolvedBuckets = mutableListOf<String?>()
+
     private val callback =
         object : S3AccessCallback {
-            override fun resolveSecretKey(accessKeyId: String) = if (accessKeyId == ACCESS_KEY) SECRET_KEY else null
+            override fun resolveSecretKey(
+                accessKeyId: String,
+                bucket: String?,
+            ): String? {
+                resolvedBuckets.add(bucket)
+                return if (accessKeyId == ACCESS_KEY) SECRET_KEY else null
+            }
 
             override fun checkAccess(
                 accessKeyId: String,
@@ -93,6 +101,7 @@ class SigV4AuthenticationFilterTest {
 
         chain.request shouldBe request
         (SecurityContextHolder.getContext().authentication as S3AuthenticationToken).accessKeyId shouldBe ACCESS_KEY
+        resolvedBuckets shouldBe listOf("bucket1")
     }
 
     @Test
@@ -106,6 +115,14 @@ class SigV4AuthenticationFilterTest {
 
         chain.request shouldBe request
         (SecurityContextHolder.getContext().authentication as S3AuthenticationToken).accessKeyId shouldBe ACCESS_KEY
+        resolvedBuckets shouldBe listOf("bucket1")
+    }
+
+    @Test
+    fun `a request addressing no bucket resolves a null bucket`() {
+        filter.doFilter(request("/s3/", sign("localhost:8080", "/s3/")), MockHttpServletResponse(), MockFilterChain())
+
+        resolvedBuckets shouldBe listOf(null)
     }
 
     @Test

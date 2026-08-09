@@ -6,6 +6,7 @@ import de.solidblocks.cloud.backend.jobs.JobsContextConfiguration
 import de.solidblocks.cloud.model.ModelConfiguration
 import de.solidblocks.core.CoreConfiguration
 import de.solidblocks.keycloak.KeycloakManager
+import de.solidblocks.keycloak.KeycloakProperties
 import de.solidblocks.provider.ansible.AnsibleProviderConfiguration
 import de.solidblocks.provider.libvirt.LibvirtConfiguration
 import org.mockito.Mockito.mock
@@ -68,4 +69,15 @@ class BackendServiceTestConfiguration {
     // external systems are mocked by default; tests that need a real one override this bean
     @Bean
     fun caddyManager(): CaddyManager = mock()
+
+    // static stand-in for the KeycloakConfig-bound properties the tests never connect to
+    @Bean
+    fun keycloakProperties(): KeycloakProperties =
+        KeycloakProperties(
+            serverUrl = "http://localhost:8081",
+            realm = "blcks",
+            clientId = "blcks-frontend",
+            appRedirectUri = "http://localhost:4200",
+            admin = KeycloakProperties.Admin("master", "admin-cli", "admin", "admin"),
+        )
 }

@@ -11,6 +11,8 @@ function publish(name: string) {
   return {
     bucket: `tenant1-${name}`,
     s3Endpoint: 'http://s3.blcks.local',
+    accessKey: `${name}-access-key`,
+    secretKey: `${name}-secret-key`,
     url: `http://${name}.tenant1.blcks.local`,
   };
 }

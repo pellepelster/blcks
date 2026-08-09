@@ -84,6 +84,8 @@ describe('PageView', () => {
         health: 'healthy',
         bucket: 'tenant1-my-site',
         s3Endpoint: 'http://s3.blcks.local',
+        accessKey: 'the-access-key',
+        secretKey: 'the-secret-key',
         url: 'http://my-site.tenant1.blcks.local',
       });
     harness.detectChanges();

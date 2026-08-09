@@ -26,6 +26,7 @@ class PagesController(
     private val servicesService: ServicesService,
     private val entityStatusService: EntityStatusService,
     private val caddyProxyManager: CaddyProxyManager,
+    private val pagesService: PagesService,
 ) {
     @Operation(operationId = "listPages")
     @GetMapping(value = ["/pages"])
@@ -54,13 +55,21 @@ class PagesController(
     private fun toResponse(
         page: ServiceEntity,
         tenantName: String,
-    ) = PageResponse(
-        id = page.id.uuid.toString(),
-        name = page.name.name,
-        status = entityStatusService.latest(page.id)?.status?.name ?: EntityStatus.unknown.name,
-        health = page.health.status.name,
-        bucket = PagesService.bucket(tenantName, page.name.name),
-        s3Endpoint = caddyProxyManager.s3Endpoint,
-        url = "http://${caddyProxyManager.pageHost(tenantName, page.name.name)}",
-    )
+    ): PageResponse {
+        val credentials =
+            pagesService.credentials(page.id)
+                ?: throw IllegalStateException("page ${page.id.uuid} has no s3 credentials")
+
+        return PageResponse(
+            id = page.id.uuid.toString(),
+            name = page.name.name,
+            status = entityStatusService.latest(page.id)?.status?.name ?: EntityStatus.unknown.name,
+            health = page.health.status.name,
+            bucket = PagesService.bucket(tenantName, page.name.name),
+            s3Endpoint = caddyProxyManager.s3Endpoint,
+            accessKey = credentials.accessKey,
+            secretKey = credentials.secretKey,
+            url = "http://${caddyProxyManager.pageHost(tenantName, page.name.name)}",
+        )
+    }
 }

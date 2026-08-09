@@ -19,12 +19,12 @@
             [attr.aria-label]="
               canCopy ? 'Copy the deployment target' : 'Select the deployment target'
             "
-            (click)="copy(snippetText)"
+            (click)="copy(snippetText, snippet())"
           >
             <span aria-live="polite">
               @if (!canCopy) {
                 ⧉ Select
-              } @else if (copied()) {
+              } @else if (copied() === snippetText) {
                 ✓ Copied
               } @else {
                 ⧉ Copy
@@ -34,6 +34,36 @@
         </div>
         <div class="terminal__body">
           <pre class="mb-0" #snippetText>{{ snippet() }}</pre>
+        </div>
+      </div>
+
+      <p class="text-muted mb-2">then publish with the page's S3 credentials:</p>
+
+      <div class="terminal mb-3">
+        <div class="terminal__bar">
+          <span class="dot dot--g"></span>
+          <span class="dot dot--y"></span>
+          <span class="dot dot--a"></span>
+          <span>hugo deploy</span>
+          <button
+            type="button"
+            class="terminal__action ms-auto"
+            [attr.aria-label]="canCopy ? 'Copy the deploy command' : 'Select the deploy command'"
+            (click)="copy(deployText, deploySnippet())"
+          >
+            <span aria-live="polite">
+              @if (!canCopy) {
+                ⧉ Select
+              } @else if (copied() === deployText) {
+                ✓ Copied
+              } @else {
+                ⧉ Copy
+              }
+            </span>
+          </button>
+        </div>
+        <div class="terminal__body">
+          <pre class="mb-0" #deployText>{{ deploySnippet() }}</pre>
         </div>
       </div>
 

@@ -172,8 +172,8 @@ class DeploymentsRepositoryTest
                     permissions = adminPermissions(),
                 )
 
-            val deploymentA = repository.create(serviceA.id, environment.id, adminPermissions())
-            repository.create(serviceB.id, environment.id, adminPermissions())
+            val deploymentA = repository.create(serviceA.id, environment.id, adminPermissions(), version = 1)
+            repository.create(serviceB.id, environment.id, adminPermissions(), version = 1)
 
             repository.list(adminPermissions()) shouldHaveSize 2
             repository

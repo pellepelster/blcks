@@ -21,7 +21,10 @@ import java.time.ZoneOffset
 class SigV4VerifierTest {
     private val callback =
         object : S3AccessCallback {
-            override fun resolveSecretKey(accessKeyId: String) = if (accessKeyId == ACCESS_KEY_ID) SECRET_KEY else null
+            override fun resolveSecretKey(
+                accessKeyId: String,
+                bucket: String?,
+            ) = if (accessKeyId == ACCESS_KEY_ID) SECRET_KEY else null
 
             override fun checkAccess(
                 accessKeyId: String,
@@ -116,8 +119,10 @@ class SigV4VerifierTest {
     fun `verifies the aws sig v4 test suite get-vanilla vector`() {
         val testSuiteCallback =
             object : S3AccessCallback {
-                override fun resolveSecretKey(accessKeyId: String) =
-                    if (accessKeyId == "AKIDEXAMPLE") "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY" else null
+                override fun resolveSecretKey(
+                    accessKeyId: String,
+                    bucket: String?,
+                ) = if (accessKeyId == "AKIDEXAMPLE") "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY" else null
 
                 override fun checkAccess(
                     accessKeyId: String,
@@ -200,6 +205,34 @@ class SigV4VerifierTest {
 
         result.code shouldBe "NotImplemented"
         result.status shouldBe 501
+    }
+
+    @Test
+    fun `passes the request bucket to the access callback`() {
+        val buckets = mutableListOf<String?>()
+        val capturingCallback =
+            object : S3AccessCallback {
+                override fun resolveSecretKey(
+                    accessKeyId: String,
+                    bucket: String?,
+                ): String? {
+                    buckets.add(bucket)
+                    return SECRET_KEY
+                }
+
+                override fun checkAccess(
+                    accessKeyId: String,
+                    bucket: String,
+                    operation: S3Operation,
+                    key: String?,
+                ) = S3AccessResult.GRANTED
+            }
+        val capturingVerifier = SigV4Verifier(capturingCallback, Duration.ofMinutes(15))
+
+        capturingVerifier.verify(toSigV4Request(sign(SdkHttpMethod.GET, "/s3/bucket1")).copy(bucket = "bucket1"))
+        capturingVerifier.verify(toSigV4Request(sign(SdkHttpMethod.GET, "/s3/bucket1")))
+
+        buckets shouldBe listOf("bucket1", null)
     }
 
     @Test

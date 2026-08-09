@@ -2,6 +2,15 @@ package de.solidblocks.cloud.backend.caddy
 
 import de.solidblocks.caddy.CaddyManager
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
+import de.solidblocks.cloud.backend.register.TenantProvisioner
+import de.solidblocks.cloud.backend.service.PageCredentials
+import de.solidblocks.cloud.backend.service.PagesService
+import de.solidblocks.cloud.backend.service.ServicesService
+import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.cloud.model.entities.TenantName
+import de.solidblocks.cloud.model.randomName
+import de.solidblocks.cloud.model.resources.ResourcePermissions
+import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.s3.S3Configuration
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -29,6 +38,7 @@ import java.io.BufferedReader
 import java.net.Socket
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.UUID
 import org.testcontainers.junit.jupiter.Testcontainers as TestcontainersExtension
 
 /** Fixed application port, so the configured local address can name it up front. */
@@ -63,8 +73,6 @@ private const val CONTAINER_PAGES_ROOT = "/srv/pages"
         // under this alias (see exposeHostPorts below)
         "solidblocks.local-address=http://host.testcontainers.internal:$APPLICATION_PORT",
         "caddy.pages-root=$CONTAINER_PAGES_ROOT",
-        "solidblocks.s3.access-key=s3-key",
-        "solidblocks.s3.secret-key=s3-secret",
         "s3.root-dir=${'$'}{java.io.tmpdir}/caddy-proxy-test-s3",
     ],
 )
@@ -73,6 +81,10 @@ class CaddyProxyManagerIntegrationTest
     constructor(
         private val caddyManager: CaddyManager,
         private val caddyProxyManager: CaddyProxyManager,
+        private val servicesService: ServicesService,
+        private val tenantProvisioner: TenantProvisioner,
+        private val tenantsService: TenantsService,
+        private val pagesService: PagesService,
     ) {
         @TestConfiguration
         @EnableWebSecurity
@@ -138,20 +150,35 @@ class CaddyProxyManagerIntegrationTest
         fun `signed requests for the s3 host are authenticated through the proxy`() {
             Testcontainers.exposeHostPorts(APPLICATION_PORT)
 
-            val headers = signedS3Headers(caddyProxyManager.s3Host, "/bucket1")
+            // a real page service, so its per-page credentials sign for its bucket
+            val tenantName = randomName("tenant")
+            tenantProvisioner.provision(tenantName, UUID.randomUUID().toString())
+            val tenant = tenantsService.getByName(TenantName(tenantName), adminPermissions())!!
+            val page =
+                servicesService.createFromWizard(
+                    tenant.id,
+                    PagesService.TYPE,
+                    "proxied",
+                    emptyMap(),
+                    ResourcePermissions.tenantPermissions(tenant.name),
+                )
+            val credentials = pagesService.credentials(page.id)!!
+            val bucket = PagesService.bucket(tenantName, page.name.name)
+
+            val headers = signedS3Headers(caddyProxyManager.s3Host, "/$bucket", credentials)
             val response =
                 get(
                     caddy.host,
                     caddy.getMappedPort(80),
                     host = caddyProxyManager.s3Host,
-                    path = "/bucket1?list-type=2",
+                    path = "/$bucket?list-type=2",
                     headers = headers,
                 )
 
-            // the signature verified (no 403), and the bucket check reached the access callback
+            // the signature verified and the access callback granted the page's own bucket
             response shouldNotContain "SignatureDoesNotMatch"
             response shouldNotContain "InvalidAccessKeyId"
-            response shouldContain "<Code>NoSuchBucket</Code>"
+            response shouldContain "<ListBucketResult"
         }
 
         @Test
@@ -206,12 +233,13 @@ class CaddyProxyManagerIntegrationTest
         private fun signedS3Headers(
             host: String,
             path: String,
+            credentials: PageCredentials,
         ): Map<String, String> =
             AwsV4HttpSigner
                 .create()
                 .sign {
                     it
-                        .identity(AwsCredentialsIdentity.create("s3-key", "s3-secret"))
+                        .identity(AwsCredentialsIdentity.create(credentials.accessKey, credentials.secretKey))
                         .request(
                             SdkHttpRequest
                                 .builder()

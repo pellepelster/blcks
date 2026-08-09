@@ -39,16 +39,17 @@ class KeycloakManagerIntegrationTest {
 
         val properties =
             KeycloakProperties(
-                KEYCLOAK.authServerUrl,
-                REALM,
-                "blcks-frontend",
-                "http://localhost:4200",
-                KeycloakProperties.Admin(
-                    "master",
-                    "admin-cli",
-                    KEYCLOAK.adminUsername,
-                    KEYCLOAK.adminPassword,
-                ),
+                serverUrl = KEYCLOAK.authServerUrl,
+                realm = REALM,
+                clientId = "blcks-frontend",
+                appRedirectUri = "http://localhost:4200",
+                admin =
+                    KeycloakProperties.Admin(
+                        "master",
+                        "admin-cli",
+                        KEYCLOAK.adminUsername,
+                        KEYCLOAK.adminPassword,
+                    ),
             )
 
         service = KeycloakManager(adminClient, properties)

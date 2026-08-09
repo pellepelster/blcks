@@ -6,6 +6,7 @@ import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.register.TenantProvisioner
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
+import de.solidblocks.cloud.backend.service.PagesService
 import de.solidblocks.cloud.backend.service.ServicesService
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.backend.tenant.TenantsService
@@ -38,8 +39,9 @@ class PagesControllerTest
         private val entityHealthService: EntityHealthService,
         private val tenantProvisioner: TenantProvisioner,
         private val tenantsService: TenantsService,
+        private val pagesService: PagesService,
     ) {
-        private val controller = PagesController(servicesService, entityStatusService, caddyProxyManager)
+        private val controller = PagesController(servicesService, entityStatusService, caddyProxyManager, pagesService)
 
         private fun provisionTenant(): TenantEntity {
             val name = randomName("tenant")
@@ -73,6 +75,9 @@ class PagesControllerTest
             // the publish coordinates a client needs
             pages["with-status"]!!.bucket shouldBe "${tenant.name.name}-with-status"
             pages["with-status"]!!.s3Endpoint shouldBe caddyProxyManager.s3Endpoint
+            val credentials = pagesService.credentials(page.id)!!
+            pages["with-status"]!!.accessKey shouldBe credentials.accessKey
+            pages["with-status"]!!.secretKey shouldBe credentials.secretKey
             pages["with-status"]!!.health shouldBe "healthy"
             pages["without-status"]!!.status shouldBe "unknown"
             pages["without-status"]!!.health shouldBe "unknown"

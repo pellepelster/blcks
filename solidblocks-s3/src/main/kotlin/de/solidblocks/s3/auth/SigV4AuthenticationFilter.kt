@@ -10,6 +10,7 @@ import jakarta.servlet.http.HttpServletRequestWrapper
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.web.filter.OncePerRequestFilter
+import java.net.URLDecoder
 
 /**
  * Authenticates S3 API requests via [SigV4Verifier]. Unlike the fall-through token
@@ -44,6 +45,7 @@ class SigV4AuthenticationFilter(
                         .headerNames
                         .asSequence()
                         .associate { name -> name.lowercase() to request.getHeaders(name).toList() },
+                bucket = bucket(request),
             )
 
         when (val result = verifier.verify(sigV4Request)) {
@@ -65,6 +67,19 @@ class SigV4AuthenticationFilter(
             }
         }
     }
+
+    /**
+     * The bucket the request addresses: the first path segment below the mount point.
+     * Derived from the servlet uri (not [signedUri]) — the mount prefix is always
+     * present there, whether the request was proxied or not.
+     */
+    private fun bucket(request: HttpServletRequest): String? =
+        request.requestURI
+            .let { uri -> proxiedPathPrefix?.let { uri.removePrefix(it) } ?: uri }
+            .trimStart('/')
+            .substringBefore('/')
+            .takeIf { it.isNotEmpty() }
+            ?.let { URLDecoder.decode(it, Charsets.UTF_8) }
 
     /** The uri the client signed: without the prefix a proxy added on the way in. */
     private fun signedUri(request: HttpServletRequest): String {

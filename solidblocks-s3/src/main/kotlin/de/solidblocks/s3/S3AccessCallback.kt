@@ -30,10 +30,14 @@ enum class S3AccessResult {
  */
 interface S3AccessCallback {
     /**
-     * Secret key for a SigV4 access key id, or `null` when the access key is unknown
-     * (the request is rejected with `InvalidAccessKeyId`).
+     * Secret key for a SigV4 access key id on [bucket], or `null` when the access key is
+     * unknown or does not belong to the bucket (the request is rejected with
+     * `InvalidAccessKeyId`). [bucket] is `null` for requests not addressing a bucket.
      */
-    fun resolveSecretKey(accessKeyId: String): String?
+    fun resolveSecretKey(
+        accessKeyId: String,
+        bucket: String?,
+    ): String?
 
     /**
      * Called for every request after its signature was verified. Buckets only exist as

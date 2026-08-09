@@ -23,6 +23,12 @@ data class SigV4Request(
     val rawUri: String,
     val rawQuery: String?,
     val headers: Map<String, List<String>>,
+    /**
+     * The bucket the request addresses, derived by the embedder from the request path
+     * relative to the API's mount point. Passed through to
+     * [S3AccessCallback.resolveSecretKey], not part of the signature.
+     */
+    val bucket: String? = null,
 ) {
     fun header(name: String) = headers[name]?.joinToString(",")
 }
@@ -74,7 +80,7 @@ class SigV4Verifier(
                 ?: return SigV4Result.Rejected(400, "InvalidRequest", "malformed Authorization header")
 
         val secretKey =
-            accessCallback.resolveSecretKey(parsed.accessKeyId)
+            accessCallback.resolveSecretKey(parsed.accessKeyId, request.bucket)
                 ?: return SigV4Result.Rejected(403, "InvalidAccessKeyId", "unknown access key id")
 
         val amzDate =
