@@ -1,14 +1,22 @@
 package de.solidblocks.cloud.backend.domain
 
 import de.solidblocks.base.ErrorMessage
+import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.cloud.backend.error.ValidationErrorsException
+import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.validation.validateDomainName
 import de.solidblocks.cloud.model.domains.DomainEntity
 import de.solidblocks.cloud.model.domains.DomainsRepository
 import de.solidblocks.cloud.model.entities.DomainId
 import de.solidblocks.cloud.model.entities.DomainName
 import de.solidblocks.cloud.model.entities.TenantId
+import de.solidblocks.cloud.model.entities.logText
 import de.solidblocks.cloud.model.resources.ResourcePermissions
+import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.core.utils.isOpenApiProfile
+import io.github.oshai.kotlinlogging.KotlinLogging
+import jakarta.annotation.PostConstruct
+import org.springframework.core.env.Environment
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -16,7 +24,12 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class DomainsService(
     private val repository: DomainsRepository,
+    private val jobManager: JobManager,
+    private val baseConfiguration: SolidblocksBaseConfiguration,
+    private val environment: Environment,
 ) {
+    private val logger = KotlinLogging.logger {}
+
     fun validate(name: String) = validateDomainName(name)
 
     @Transactional
@@ -40,7 +53,28 @@ class DomainsService(
             )
         }
 
-        return repository.create(tenant, canonicalName, permissions)
+        return repository.create(tenant, canonicalName, permissions).also { createJobs(it) }
+    }
+
+    @PostConstruct
+    fun createJobs() {
+        if (environment.isOpenApiProfile()) {
+            return
+        }
+
+        logger.info { "creating domain jobs" }
+        repository.list(adminPermissions()).forEach {
+            createJobs(it)
+        }
+    }
+
+    private fun createJobs(domain: DomainEntity) {
+        logger.info { "creating jobs for ${domain.logText()}" }
+        jobManager.createAndScheduleJob(
+            domain,
+            DomainHealthCheckJob::class.java,
+            baseConfiguration.healthCheckInterval,
+        )
     }
 
     fun list(

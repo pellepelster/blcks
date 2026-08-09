@@ -32,6 +32,8 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.quartz.JobKey
+import org.quartz.Scheduler
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import java.util.UUID
@@ -51,6 +53,7 @@ class ServicesServiceTest
         private val tenantProvisioner: TenantProvisioner,
         private val tenantsService: TenantsService,
         private val validatingServiceManager: ValidatingServiceManager,
+        private val scheduler: Scheduler,
     ) {
         private fun provisionTenant(): TenantEntity {
             val name = randomName("tenant")
@@ -135,6 +138,26 @@ class ServicesServiceTest
 
             servicesService.get(a.id, permissions(tenant)).shouldBeNull()
             servicesService.list(tenant.id, permissions(tenant)).map { it.id } shouldBe emptyList()
+        }
+
+        @Test
+        fun `create schedules the recurring service health check job`() {
+            val tenant = provisionTenant()
+
+            val service = pagesService(tenant, "health-checked")
+
+            scheduler.checkExists(JobKey.jobKey("ServiceHealthCheckJob", service.id.toString())) shouldBe true
+        }
+
+        @Test
+        fun `delete removes the service's scheduled jobs`() {
+            val tenant = provisionTenant()
+            val service =
+                servicesService.createFromWizard(tenant.id, "validating", "svc-jobs", emptyMap(), permissions(tenant))
+
+            servicesService.delete(service.id, permissions(tenant)) shouldBe true
+
+            scheduler.checkExists(JobKey.jobKey("ServiceHealthCheckJob", service.id.toString())) shouldBe false
         }
 
         @Test

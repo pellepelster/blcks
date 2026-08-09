@@ -11,6 +11,8 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.quartz.JobKey
+import org.quartz.Scheduler
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 
@@ -24,6 +26,7 @@ class DomainsServiceTest
     @Autowired
     constructor(
         private val domainsService: DomainsService,
+        private val scheduler: Scheduler,
     ) {
         @Test
         fun `create persists the canonical lowercase domain`(modelTestbed: ModelTestbed) {
@@ -37,6 +40,15 @@ class DomainsServiceTest
             val listed = domainsService.list(tenant.id, adminPermissions())
             listed shouldHaveSize 1
             domainsService.get(listed.single().id, adminPermissions())?.name shouldBe DomainName("example.com")
+        }
+
+        @Test
+        fun `create schedules the recurring domain health check job`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+
+            val domain = domainsService.create(tenant.id, "health-checked.example.com", adminPermissions())
+
+            scheduler.checkExists(JobKey.jobKey("DomainHealthCheckJob", domain.id.toString())) shouldBe true
         }
 
         @Test

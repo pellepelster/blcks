@@ -1,14 +1,22 @@
 package de.solidblocks.cloud.backend.service
 
 import de.solidblocks.base.ErrorMessage
+import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.cloud.backend.error.ValidationErrorsException
+import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
 import de.solidblocks.cloud.model.configuration.ConfigurationRepository
 import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.entities.TenantId
+import de.solidblocks.cloud.model.entities.logText
 import de.solidblocks.cloud.model.resources.ResourcePermissions
+import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.services.ServicesRepository
+import de.solidblocks.core.utils.isOpenApiProfile
+import io.github.oshai.kotlinlogging.KotlinLogging
+import jakarta.annotation.PostConstruct
+import org.springframework.core.env.Environment
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -18,7 +26,12 @@ class ServicesService(
     private val servicesRepository: ServicesRepository,
     private val resourceGroupService: ResourceGroupService,
     private val serviceManagerRegistry: ServiceManagerRegistry,
+    private val jobManager: JobManager,
+    private val baseConfiguration: SolidblocksBaseConfiguration,
+    private val environment: Environment,
 ) {
+    private val logger = KotlinLogging.logger {}
+
     @Transactional
     fun createFromWizard(
         tenant: TenantId,
@@ -36,6 +49,28 @@ class ServicesService(
         return servicesRepository
             .create(resourceGroup.id, name, type, permissions, configuration)
             .also { manager.afterCreate(it, configuration, permissions) }
+            .also { createJobs(it) }
+    }
+
+    @PostConstruct
+    fun createJobs() {
+        if (environment.isOpenApiProfile()) {
+            return
+        }
+
+        logger.info { "creating service jobs" }
+        servicesRepository.list(adminPermissions()).forEach {
+            createJobs(it)
+        }
+    }
+
+    private fun createJobs(service: ServiceEntity) {
+        logger.info { "creating jobs for ${service.logText()}" }
+        jobManager.createAndScheduleJob(
+            service,
+            ServiceHealthCheckJob::class.java,
+            baseConfiguration.healthCheckInterval,
+        )
     }
 
     fun list(
@@ -93,7 +128,13 @@ class ServicesService(
         // The repository guard is the source of truth (DeploymentService depends on this service,
         // so asking it would be circular); translate its failure into the wire-error convention.
         try {
-            return servicesRepository.markDeleted(id, permissions)
+            return servicesRepository.markDeleted(id, permissions).also { deleted ->
+                // a deleted service is invisible to the job's repository lookup, so its
+                // recurring jobs would only log errors from here on
+                if (deleted) {
+                    jobManager.deleteAllJobsForEntity(service)
+                }
+            }
         } catch (_: IllegalStateException) {
             throw ValidationErrorsException(
                 listOf(
