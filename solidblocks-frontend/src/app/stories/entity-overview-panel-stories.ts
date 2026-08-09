@@ -42,7 +42,7 @@ import { EntityOverviewPanel } from '../shared';
         <p class="text-muted small mb-3">
           Status/health and metadata can load independently; missing parts stay hidden.
         </p>
-        <app-entity-overview-panel name="example.com" status="applyRunning" health="unknown" />
+        <app-entity-overview-panel name="example.com" status="working" health="unknown" />
       </section>
     </div>
   `,

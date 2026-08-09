@@ -107,7 +107,7 @@ class FullIntegrationTest
             await withPollInterval (ofSeconds(1)) atMost (ofMinutes(1)) until {
                 val status = statusService.latest(server.server.id)?.status
                 println("${server.server.logText()}: $status")
-                status == EntityStatus.applyPending
+                status == EntityStatus.pending
             }
 
             await withPollInterval (ofSeconds(5)) atMost (ofMinutes(4)) until {

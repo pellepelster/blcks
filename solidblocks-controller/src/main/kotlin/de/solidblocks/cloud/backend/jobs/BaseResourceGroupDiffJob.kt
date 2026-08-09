@@ -60,7 +60,7 @@ abstract class BaseResourceGroupDiffJob<
             logger.info { "diff for ${entity.logText()} has changes" }
             val currentStatus = entityStatusService.latest(entity)?.status ?: EntityStatus.unknown
             onDiff(entity, currentStatus)
-            EntityStatus.applyPending
+            EntityStatus.pending
         } else {
             logger.info { "diff for ${entity.logText()} has no changes" }
             EntityStatus.ok

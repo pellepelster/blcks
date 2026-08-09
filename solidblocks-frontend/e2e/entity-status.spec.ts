@@ -15,8 +15,8 @@ test.describe('Entity status story', () => {
 
     await expect(story.locator('app-entity-status')).toHaveCount(6);
     await expect(story.getByText('status: ok')).toHaveClass(/status-running/);
-    await expect(story.getByText('status: applyRunning')).toHaveClass(/status-provisioning/);
-    await expect(story.getByText('status: applyPending')).toHaveClass(/status-provisioning/);
+    await expect(story.getByText('status: working')).toHaveClass(/status-provisioning/);
+    await expect(story.getByText('status: pending')).toHaveClass(/status-provisioning/);
     await expect(story.getByText('status: error')).toHaveClass(/status-failed/);
     await expect(story.getByText('status: unknown')).toHaveClass(/status-stopped/);
     await expect(story.getByText('status: unexpected')).toHaveClass(/status-stopped/);

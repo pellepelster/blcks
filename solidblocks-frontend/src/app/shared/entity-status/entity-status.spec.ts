@@ -41,11 +41,11 @@ describe('EntityStatus', () => {
   });
 
   it('maps apply states to provisioning and error/unhealthy to failed', () => {
-    const applying = pills(createEntityStatus({ status: 'applyRunning', health: 'unhealthy' }));
+    const applying = pills(createEntityStatus({ status: 'working', health: 'unhealthy' }));
     expect(applying[0].classList.contains('status-provisioning')).toBe(true);
     expect(applying[1].classList.contains('status-failed')).toBe(true);
 
-    const pending = pills(createEntityStatus({ status: 'applyPending', health: 'unhealthy' }));
+    const pending = pills(createEntityStatus({ status: 'pending', health: 'unhealthy' }));
     expect(pending[0].classList.contains('status-provisioning')).toBe(true);
 
     const failed = pills(createEntityStatus({ status: 'error', health: 'unhealthy' }));

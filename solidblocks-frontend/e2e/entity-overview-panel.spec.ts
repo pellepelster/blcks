@@ -38,7 +38,7 @@ test.describe('Entity overview panel story', () => {
   test('hides missing metadata and keeps status/health independent', async ({ page }) => {
     const story = page.locator('[data-story="partial"]');
 
-    await expect(story.getByText('applyRunning')).toHaveClass(/status-text-provisioning/);
+    await expect(story.getByText('working')).toHaveClass(/status-text-provisioning/);
     await expect(story.locator('.card-body')).not.toContainText('Created');
 
     await story.screenshot({ path: 'e2e/__screenshots__/entity-overview-panel-partial.png' });

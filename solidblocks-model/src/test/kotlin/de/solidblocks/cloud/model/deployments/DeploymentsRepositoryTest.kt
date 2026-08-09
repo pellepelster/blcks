@@ -204,9 +204,9 @@ class DeploymentsRepositoryTest
             repository.get(deployment.id, adminPermissions())!!.status.status shouldBe EntityStatus.unknown
             repository.runningDeployments(fixture.service.id, fixture.environment.id, adminPermissions()) shouldBe 0
 
-            statusRepository.updateStatus(deployment.id, EntityStatus.applyRunning)
+            statusRepository.updateStatus(deployment.id, EntityStatus.working)
 
-            repository.get(deployment.id, adminPermissions())!!.status.status shouldBe EntityStatus.applyRunning
+            repository.get(deployment.id, adminPermissions())!!.status.status shouldBe EntityStatus.working
             repository.runningDeployments(fixture.service.id, fixture.environment.id, adminPermissions()) shouldBe 1
             repository.runningDeployments(fixture.service.id, fixture.environment.id, ResourcePermissions()) shouldBe 0
         }

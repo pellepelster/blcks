@@ -52,11 +52,11 @@ class EnvironmentsRepositoryTest
             }
 
             entityHealthRepository.updateStatus(environment.id, HealthStatus.healthy)
-            entityStatusRepository.updateStatus(environment.id, EntityStatus.applyRunning)
+            entityStatusRepository.updateStatus(environment.id, EntityStatus.working)
 
             repository.get(environment.id, adminPermissions())!!.let {
                 it.health.status shouldBe HealthStatus.healthy
-                it.status.status shouldBe EntityStatus.applyRunning
+                it.status.status shouldBe EntityStatus.working
             }
         }
 

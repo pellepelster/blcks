@@ -40,7 +40,7 @@ abstract class BaseEntityStatusJob<T : Entity<ID>, ID : EntityId>(
 
             updateEntityStatus(entity, status, jobData)
 
-            return status == EntityStatus.ok || status == EntityStatus.applyPending
+            return status == EntityStatus.ok || status == EntityStatus.pending
         }
 
         return true

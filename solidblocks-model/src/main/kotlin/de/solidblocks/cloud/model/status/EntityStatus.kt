@@ -6,6 +6,6 @@ enum class EntityStatus {
     ok,
     unknown,
     error,
-    applyRunning,
-    applyPending,
+    working,
+    pending,
 }

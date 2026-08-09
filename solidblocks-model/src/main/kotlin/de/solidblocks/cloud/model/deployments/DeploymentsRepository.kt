@@ -260,7 +260,7 @@ class DeploymentsRepository(
                     .and(
                         statusRepository.latestStatus
                             .field(ENTITY_STATUS.STATUS)!!
-                            .`in`(EntityStatus.applyPending.name, EntityStatus.applyRunning.name),
+                            .`in`(EntityStatus.pending.name, EntityStatus.working.name),
                     ).and(
                         createPermissionConditions(
                             permissions.permissions,

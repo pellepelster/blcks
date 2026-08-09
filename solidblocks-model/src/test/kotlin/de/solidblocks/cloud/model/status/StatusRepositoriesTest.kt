@@ -53,7 +53,7 @@ class StatusRepositoriesTest
 
             statusRepository.latest(id.uuid).shouldBeNull()
 
-            statusRepository.updateStatus(id, EntityStatus.applyPending)
+            statusRepository.updateStatus(id, EntityStatus.pending)
             statusRepository.updateStatus(id, EntityStatus.ok)
 
             statusRepository.latest(id.uuid).let {
@@ -65,11 +65,11 @@ class StatusRepositoriesTest
         @Test
         fun `latest status honours the condition filter`() {
             val id = EntityId(UUID.randomUUID())
-            statusRepository.updateStatus(id, EntityStatus.applyRunning)
+            statusRepository.updateStatus(id, EntityStatus.working)
             statusRepository.updateStatus(id, EntityStatus.ok)
 
-            statusRepository.latest(id.uuid, ENTITY_STATUS.STATUS.eq(EntityStatus.applyRunning.name))?.status shouldBe
-                EntityStatus.applyRunning
+            statusRepository.latest(id.uuid, ENTITY_STATUS.STATUS.eq(EntityStatus.working.name))?.status shouldBe
+                EntityStatus.working
             statusRepository.latest(id.uuid, ENTITY_STATUS.STATUS.eq(EntityStatus.error.name)).shouldBeNull()
         }
 

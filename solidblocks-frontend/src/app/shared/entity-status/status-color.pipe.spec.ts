@@ -5,8 +5,8 @@ describe('StatusColorPipe', () => {
 
   it('maps every status value to its tone text class', () => {
     expect(pipe.transform('ok')).toBe('status-text-running');
-    expect(pipe.transform('applyRunning')).toBe('status-text-provisioning');
-    expect(pipe.transform('applyPending')).toBe('status-text-provisioning');
+    expect(pipe.transform('working')).toBe('status-text-provisioning');
+    expect(pipe.transform('pending')).toBe('status-text-provisioning');
     expect(pipe.transform('error')).toBe('status-text-failed');
     expect(pipe.transform('unknown')).toBe('status-text-stopped');
   });

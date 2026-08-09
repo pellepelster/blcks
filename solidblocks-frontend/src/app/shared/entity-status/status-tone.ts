@@ -7,8 +7,8 @@ export type StatusTone = 'running' | 'provisioning' | 'failed' | 'stopped';
 
 const STATUS_TONES: Record<string, StatusTone> = {
   ok: 'running',
-  applyRunning: 'provisioning',
-  applyPending: 'provisioning',
+  working: 'provisioning',
+  pending: 'provisioning',
   error: 'failed',
   unknown: 'stopped',
 };

@@ -187,7 +187,7 @@ class TenantsRepositoryTest
         fun `list surfaces each tenant's latest status via the join`() {
             val acme = repository.create(randomName("tenant"), adminPermissions())
             val globex = repository.create(randomName("tenant"), adminPermissions())
-            entityStatusRepository.updateStatus(acme.id, EntityStatus.applyPending)
+            entityStatusRepository.updateStatus(acme.id, EntityStatus.pending)
             entityStatusRepository.updateStatus(acme.id, EntityStatus.ok)
             entityStatusRepository.updateStatus(globex.id, EntityStatus.error)
 
@@ -211,7 +211,7 @@ class TenantsRepositoryTest
             val tenant = repository.create(randomName("tenant"), adminPermissions())
 
             // Written in the same tick; the UUIDv7 id tie-breaks by insertion order.
-            entityStatusRepository.updateStatus(tenant.id, EntityStatus.applyPending)
+            entityStatusRepository.updateStatus(tenant.id, EntityStatus.pending)
             entityStatusRepository.updateStatus(tenant.id, EntityStatus.ok)
 
             repository.get(tenant.id, adminPermissions())!!.status.status shouldBe EntityStatus.ok

@@ -77,14 +77,7 @@ import { EntityStatus, HealthColorPipe, StatusColorPipe } from '../shared';
   `,
 })
 export class EntityStatusStories {
-  protected readonly statuses = [
-    'ok',
-    'applyRunning',
-    'applyPending',
-    'error',
-    'unknown',
-    'unexpected',
-  ];
+  protected readonly statuses = ['ok', 'working', 'pending', 'error', 'unknown', 'unexpected'];
   protected readonly healths = ['healthy', 'unhealthy', 'unknown', 'unexpected'];
   protected readonly timestamp = '2026-08-07T12:04:31Z';
 }
