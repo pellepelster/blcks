@@ -66,3 +66,25 @@ class ServerTypeName(
 class ProviderName(
     name: String,
 ) : EntityName(name)
+
+class DomainName(
+    name: String,
+) : EntityName(name) {
+    init {
+        requireValidDomain(name)
+    }
+
+    companion object {
+        // RFC 1035/1123 domain name syntax: labels of 1-63 lowercase letters, digits and
+        // hyphens (no leading/trailing hyphen), at least two labels, 253 chars total. The
+        // last label is deliberately not checked against a TLD list. A strict subset of
+        // [EntityName.VALID_NAME], so the base-class validation always passes too.
+        val VALID_DOMAIN =
+            Regex("^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
+
+        fun requireValidDomain(name: String) =
+            require(VALID_DOMAIN.matches(name)) {
+                "invalid domain name '$name': must be a fully qualified domain name of lowercase letters, digits and hyphens, e.g. 'example.com'"
+            }
+    }
+}

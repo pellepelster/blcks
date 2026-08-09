@@ -1,0 +1,58 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+
+import { DomainList } from './domain-list';
+import { DomainResponse } from '../../api';
+
+describe('DomainList', () => {
+  let httpTesting: HttpTestingController;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [DomainList],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    httpTesting = TestBed.inject(HttpTestingController);
+  });
+
+  function render(respond: () => void): HTMLElement {
+    const fixture = TestBed.createComponent(DomainList);
+    respond();
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function flushList(domains: DomainResponse[]): void {
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/domains'))
+      .flush(domains);
+  }
+
+  it('lists the domains returned by the API', () => {
+    const el = render(() =>
+      flushList([
+        { id: '1', name: 'example.com', created: '2026-08-09T10:00:00Z' },
+        { id: '2', name: 'other.example.org', created: '2026-08-09T11:00:00Z' },
+      ]),
+    );
+    expect(el.textContent).toContain('example.com');
+    expect(el.textContent).toContain('other.example.org');
+    expect(el.textContent).toContain('2 domains');
+  });
+
+  it('shows an empty state when there are no domains', () => {
+    const el = render(() => flushList([]));
+    expect(el.textContent).toContain('No domains yet');
+  });
+
+  it('shows an error state when the request fails', () => {
+    const el = render(() =>
+      httpTesting
+        .expectOne((req) => req.url.endsWith('/domains'))
+        .flush('nope', { status: 500, statusText: 'Server Error' }),
+    );
+    expect(el.textContent).toContain('Could not load domains');
+  });
+});

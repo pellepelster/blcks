@@ -1,0 +1,32 @@
+<app-resource-list-page
+  title="Domains"
+  [subtitle]="subtitle()"
+  [loading]="loading()"
+  [error]="loadError()"
+  [empty]="domains().length === 0"
+  errorText="Could not load domains."
+  emptyText="No domains yet. Add your first one."
+>
+  <a pageAction routerLink="add" class="btn btn-primary">+ Add domain</a>
+  <thead>
+    <tr>
+      <th scope="col" class="label-mono">Name</th>
+      <th scope="col" class="label-mono">Created</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (domain of domains(); track domain.id) {
+      <tr>
+        <td>
+          <a
+            class="font-mono fw-semibold text-decoration-none"
+            [routerLink]="['/domains', domain.id]"
+          >
+            {{ domain.name }}
+          </a>
+        </td>
+        <td class="font-mono">{{ domain.created | localDateTime }}</td>
+      </tr>
+    }
+  </tbody>
+</app-resource-list-page>

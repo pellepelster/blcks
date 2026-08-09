@@ -4,6 +4,7 @@ import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
 import de.solidblocks.cloud.model.db.tables.references.CONFIGURATION_VALUES
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
+import de.solidblocks.cloud.model.db.tables.references.DOMAINS
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_HEALTH
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_STATUS
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
@@ -17,6 +18,7 @@ import de.solidblocks.cloud.model.db.tables.references.SHEDLOCK
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.db.tables.references.USERS
 import de.solidblocks.cloud.model.deployments.DeploymentsRepository
+import de.solidblocks.cloud.model.domains.DomainsRepository
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentsRepository
 import de.solidblocks.cloud.model.providers.ProviderEntity
@@ -54,6 +56,7 @@ class ModelTestbed(
     val serverTypesRepository = applicationContext.getBean(ServerTypesRepository::class.java)
     val providersRepository = applicationContext.getBean(ProvidersRepository::class.java)
     val secretsRepository = applicationContext.getBean(SecretsRepository::class.java)
+    val domainsRepository = applicationContext.getBean(DomainsRepository::class.java)
 
     fun cleanAllTables() {
         TABLES_IN_DELETION_ORDER.forEach { dsl.deleteFrom(it).execute() }
@@ -181,6 +184,7 @@ class ModelTestbed(
                 ENTITY_HEALTH,
                 CONFIGURATION_VALUES,
                 PROVIDERS,
+                DOMAINS,
                 TENANTS,
                 SHEDLOCK,
             )
