@@ -1,0 +1,44 @@
+<section>
+  <div class="section-head">
+    <span class="label-mono section-title">Domains</span>
+    <span class="label-mono">{{ subtitle() }}</span>
+    <span class="section-rule"></span>
+    <a routerLink="/domains/add" class="btn btn-sm btn-primary">+ Add domain</a>
+  </div>
+
+  @if (loading()) {
+    <p class="text-muted">Loading…</p>
+  } @else if (loadError()) {
+    <div class="alert alert-danger" role="alert">Could not load domains.</div>
+  } @else if (domains().length === 0) {
+    <p class="text-muted">No domains yet. Add your first one.</p>
+  } @else {
+    <div class="card overflow-hidden">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th scope="col" class="label-mono">Name</th>
+            <th scope="col" class="label-mono">Status</th>
+            <th scope="col" class="label-mono">Health</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (domain of domains(); track domain.id) {
+            <tr>
+              <td>
+                <a
+                  class="font-mono fw-semibold text-decoration-none"
+                  [routerLink]="['/domains', domain.id]"
+                >
+                  {{ domain.name }}
+                </a>
+              </td>
+              <td class="font-mono" [class]="domain.status | statusColor">{{ domain.status }}</td>
+              <td class="font-mono" [class]="domain.health | healthColor">{{ domain.health }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

@@ -1,0 +1,16 @@
+/* Terminal-style section head: label · count, a hairline rule, the action. */
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+
+.section-title {
+  color: var(--bs-emphasis-color);
+}
+
+.section-rule {
+  flex: 1;
+  border-top: 1px solid var(--bs-border-color);
+}

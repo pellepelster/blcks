@@ -16,7 +16,7 @@ describe('Home', () => {
     httpTesting = TestBed.inject(HttpTestingController);
   });
 
-  it('embeds the services list without a status panel', () => {
+  it('embeds the services and domains lists without a status panel', () => {
     const fixture = TestBed.createComponent(Home);
 
     httpTesting
@@ -31,12 +31,25 @@ describe('Home', () => {
           configuration: {},
         },
       ]);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/domains'))
+      .flush([
+        {
+          id: '2',
+          name: 'example.com',
+          status: 'ok',
+          health: 'healthy',
+          created: '2026-08-09T10:00:00Z',
+        },
+      ]);
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Tenant');
     expect(el.textContent).toContain('Services');
     expect(el.textContent).toContain('my-site');
+    expect(el.textContent).toContain('Domains');
+    expect(el.textContent).toContain('example.com');
     expect(el.querySelector('.status-panel')).toBeNull();
     expect(el.querySelector('app-entity-status')).toBeNull();
 
