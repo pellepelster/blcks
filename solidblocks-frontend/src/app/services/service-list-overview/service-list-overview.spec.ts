@@ -44,7 +44,6 @@ describe('ServiceListOverview', () => {
           status: 'ok',
           health: 'healthy',
           created: '2026-08-09T10:00:00Z',
-          configuration: {},
         },
         {
           id: '2',
@@ -53,7 +52,6 @@ describe('ServiceListOverview', () => {
           status: 'error',
           health: 'unhealthy',
           created: '2026-08-09T10:00:00Z',
-          configuration: {},
         },
       ]),
     );
@@ -71,7 +69,6 @@ describe('ServiceListOverview', () => {
           status: 'ok',
           health: 'healthy',
           created: '2026-08-09T10:00:00Z',
-          configuration: {},
         },
       ]),
     );

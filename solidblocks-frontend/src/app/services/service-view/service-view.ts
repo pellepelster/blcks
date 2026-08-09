@@ -46,10 +46,10 @@ export class ServiceView implements OnInit {
   readonly expectedType = input<string | undefined>(undefined);
 
   /**
-   * Where the service is read from; defaults to the generic /services endpoint.
-   * Type-specific hosts supply their own endpoint (e.g. the pages view).
+   * Where the service is read from. There is no generic single service endpoint —
+   * every type-specific host supplies its own (e.g. the pages view).
    */
-  readonly load = input<ServiceLoader | undefined>(undefined);
+  readonly load = input.required<ServiceLoader>();
 
   /** Emits the service once it is loaded, for the hosting view's custom components. */
   readonly serviceLoaded = output<EditableService>();
@@ -82,9 +82,8 @@ export class ServiceView implements OnInit {
   });
 
   ngOnInit(): void {
-    const load = this.load() ?? ((id: string) => this.serviceService.get(id));
     forkJoin({
-      service: load(this.id),
+      service: this.load()(this.id),
       configs: this.serviceService.uiConfigurations(),
     }).subscribe({
       next: ({ service, configs }) => {

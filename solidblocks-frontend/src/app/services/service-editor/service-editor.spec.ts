@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { of } from 'rxjs';
 
 import { ServiceEditor } from './service-editor';
 
@@ -41,10 +42,10 @@ describe('ServiceEditor', () => {
 
   function render(service: { id: string; name: string; type: string }): HTMLElement {
     const fixture = TestBed.createComponent(ServiceEditor);
+    // load/save are required: hosts supply their type's endpoints
+    fixture.componentRef.setInput('load', () => of(service));
+    fixture.componentRef.setInput('save', () => of(service));
     fixture.detectChanges();
-    httpTesting
-      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1'))
-      .flush(service);
     httpTesting
       .expectOne(
         (req) => req.method === 'GET' && req.url.endsWith('/services/wizard/configuration'),

@@ -64,12 +64,12 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
   readonly expectedType = input<string | undefined>(undefined);
 
   /**
-   * Where the service is read from and written to; both default to the generic
-   * /services endpoint. Type-specific hosts (e.g. the pages editor) supply their
-   * own endpoints, whose responses carry the type's custom attributes.
+   * Where the service is read from and written to. There is no generic single
+   * service endpoint — every type-specific host (e.g. the pages editor) supplies
+   * its own endpoints, whose responses carry the type's custom attributes.
    */
-  readonly load = input<ServiceLoader | undefined>(undefined);
-  readonly save = input<ServiceSaver | undefined>(undefined);
+  readonly load = input.required<ServiceLoader>();
+  readonly save = input.required<ServiceSaver>();
 
   /** Emits the service once it is loaded, for the hosting editor's custom components. */
   readonly serviceLoaded = output<EditableService>();
@@ -98,9 +98,8 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
   }
 
   ngOnInit(): void {
-    const load = this.load() ?? ((id: string) => this.serviceService.get(id));
     forkJoin({
-      service: load(this.id),
+      service: this.load()(this.id),
       configs: this.serviceService.uiConfigurations(),
     }).subscribe({
       next: ({ service, configs }) => {
@@ -150,11 +149,8 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
     this.errors.set([]);
 
     const configuration = formToJson(editorSections(editor), form);
-    const save =
-      this.save() ??
-      ((id: string, body: Record<string, unknown>) => this.serviceService.update(id, body));
 
-    save(this.id, { ...configuration }).subscribe({
+    this.save()(this.id, { ...configuration }).subscribe({
       next: () => this.router.navigate(['/home']),
       error: (error: HttpErrorResponse) => {
         this.errors.set(toErrorMessages(error, 'Could not update service.'));

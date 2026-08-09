@@ -7,7 +7,6 @@ import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfiguration
 import de.solidblocks.cloud.backend.service.model.ServiceResponse
 import de.solidblocks.cloud.backend.service.model.ServiceStatusResponse
 import de.solidblocks.cloud.backend.service.model.ServiceVersionResponse
-import de.solidblocks.cloud.backend.service.model.UpdateServiceRequest
 import de.solidblocks.cloud.backend.service.model.ValidateWizardStepRequest
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.model.entities.ServiceId
@@ -25,7 +24,6 @@ import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
-import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
@@ -81,17 +79,6 @@ class ServicesController(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
     ): List<ServiceFrontendConfiguration> = serviceManagerRegistry.frontendConfigurations()
 
-    @GetMapping(value = ["/services/{id}"])
-    fun get(
-        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
-        @PathVariable id: UUID,
-    ): ServiceResponse {
-        val permissions = principal.permissions()
-        val service =
-            servicesService.get(ServiceId(id), permissions) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        return service.toResponse(servicesService.getConfiguration(ServiceId(id), permissions) ?: emptyMap())
-    }
-
     @Operation(operationId = "getServiceStatus")
     @GetMapping(value = ["/services/{id}/status"])
     fun status(
@@ -121,19 +108,6 @@ class ServicesController(
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         ).map { ServiceVersionResponse(it.version, it.timestamp) }
 
-    @PutMapping(value = ["/services/{id}"], consumes = [MediaType.APPLICATION_JSON_VALUE])
-    fun update(
-        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
-        @PathVariable id: UUID,
-        @RequestBody request: UpdateServiceRequest,
-    ): ServiceResponse {
-        val permissions = principal.permissions()
-        val service =
-            servicesService.update(ServiceId(id), request.configuration, permissions)
-                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        return service.toResponse(servicesService.getConfiguration(ServiceId(id), permissions) ?: emptyMap())
-    }
-
     @DeleteMapping(value = ["/services/{id}"])
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @ApiResponses(
@@ -153,7 +127,7 @@ class ServicesController(
         }
     }
 
-    private fun ServiceEntity.toResponse(configuration: Map<String, Any> = emptyMap()) =
+    private fun ServiceEntity.toResponse() =
         ServiceResponse(
             id = id.uuid.toString(),
             name = name.name,
@@ -162,5 +136,5 @@ class ServicesController(
             health = health.status.name,
             created = created,
             updated = updated,
-        ).apply { this.configuration.putAll(configuration) }
+        )
 }

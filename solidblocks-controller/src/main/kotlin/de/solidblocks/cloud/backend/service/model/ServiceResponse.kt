@@ -1,15 +1,12 @@
 package de.solidblocks.cloud.backend.service.model
 
-import com.fasterxml.jackson.annotation.JsonAnyGetter
-import com.fasterxml.jackson.annotation.JsonAnySetter
-import io.swagger.v3.oas.annotations.media.Schema
 import java.time.Instant
 
 /**
- * The response body is the flat configuration of a service: [id], [name], [type], [status] and
- * [health] are promoted attributes, all remaining attributes are the stored [configuration].
+ * Generic service representation with the promoted attributes: [id], [name], [type], [status] and
+ * [health]. Configuration attributes travel through the type-specific responses (e.g. the pages
+ * `PageResponse`), which are also what the editors read and write.
  */
-@Schema(additionalProperties = Schema.AdditionalPropertiesValue.TRUE)
 data class ServiceResponse(
     val id: String,
     val name: String,
@@ -18,16 +15,4 @@ data class ServiceResponse(
     val health: String,
     val created: Instant,
     val updated: Instant?,
-) {
-    @get:JsonAnyGetter
-    @get:Schema(hidden = true)
-    val configuration: MutableMap<String, Any> = mutableMapOf()
-
-    @JsonAnySetter
-    fun set(
-        key: String,
-        value: Any,
-    ) {
-        configuration[key] = value
-    }
-}
+)

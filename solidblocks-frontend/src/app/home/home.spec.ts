@@ -28,7 +28,6 @@ describe('Home', () => {
           type: 'pages',
           status: 'ok',
           health: 'healthy',
-          configuration: {},
         },
       ]);
     httpTesting

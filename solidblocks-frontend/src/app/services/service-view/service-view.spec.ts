@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { of } from 'rxjs';
 
 import { ServiceView } from './service-view';
 
@@ -47,10 +48,9 @@ describe('ServiceView', () => {
   function render(service: Record<string, unknown>): HTMLElement {
     const fixture = TestBed.createComponent(ServiceView);
     fixture.componentRef.setInput('expectedType', 'pages');
+    // load is required: hosts supply their type's endpoint
+    fixture.componentRef.setInput('load', () => of(service));
     fixture.detectChanges();
-    httpTesting
-      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1'))
-      .flush(service);
     httpTesting
       .expectOne(
         (req) => req.method === 'GET' && req.url.endsWith('/services/wizard/configuration'),
