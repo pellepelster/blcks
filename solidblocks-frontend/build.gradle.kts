@@ -55,6 +55,8 @@ tasks.register<NpmTask>("ngBuild") {
   dependsOn("npmInstall", "openApiGenerate")
   args.set(listOf("run", "build"))
   inputs.dir("src")
+  // Shared design system consumed via the blcks-theme npm package (file: dependency).
+  inputs.dir(rootProject.layout.projectDirectory.dir("solidblocks-theme/scss"))
   inputs.files("package.json", "angular.json", "tsconfig.json", "tsconfig.app.json")
   outputs.dir(layout.buildDirectory.dir("dist"))
 }

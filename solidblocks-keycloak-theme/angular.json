@@ -21,7 +21,17 @@
                         "loader": {
                             ".png": "file"
                         },
-                        "styles": ["src/styles.css"],
+                        "styles": [
+                            "node_modules/@fontsource/ibm-plex-sans/400.css",
+                            "node_modules/@fontsource/ibm-plex-sans/500.css",
+                            "node_modules/@fontsource/ibm-plex-sans/600.css",
+                            "node_modules/@fontsource/ibm-plex-sans/700.css",
+                            "node_modules/@fontsource/ibm-plex-mono/400.css",
+                            "node_modules/@fontsource/ibm-plex-mono/500.css",
+                            "node_modules/@fontsource/ibm-plex-mono/600.css",
+                            "node_modules/@fontsource/ibm-plex-mono/700.css",
+                            "src/styles.scss"
+                        ],
                         "assets": [
                             {
                                 "glob": "**/*",

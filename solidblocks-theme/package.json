@@ -1,0 +1,25 @@
+{
+  "name": "blcks-theme",
+  "version": "0.0.0",
+  "description": "infra::provision terminal design tokens, Bootstrap theme and components shared by the blcks frontends",
+  "private": true,
+  "packageManager": "npm@10.9.8",
+  "files": [
+    "assets",
+    "scss",
+    "dist"
+  ],
+  "scripts": {
+    "build": "sass --no-source-map --load-path=node_modules scss/standalone.scss dist/blcks-theme.css",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "peerDependencies": {
+    "bootstrap": "^5.3.0"
+  },
+  "devDependencies": {
+    "bootstrap": "^5.3.8",
+    "prettier": "^3.8.1",
+    "sass": "^1.83.4"
+  }
+}

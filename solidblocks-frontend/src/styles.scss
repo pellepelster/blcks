@@ -1,7 +1,10 @@
-// Global stylesheet. The infra::provision "terminal" theme already imports
-// Bootstrap, so it must not be imported separately here. IBM Plex fonts are
-// self-hosted via @fontsource and wired in through angular.json's styles array.
-@import 'styles/infra-terminal';
+// Global stylesheet. The infra::provision "terminal" theme comes from the
+// shared blcks-theme package (solidblocks-theme): Bootstrap variable overrides
+// before Bootstrap, custom components after. IBM Plex fonts are self-hosted
+// via @fontsource and wired in through angular.json's styles array.
+@import 'blcks-theme/scss/theme';
+@import 'bootstrap/scss/bootstrap';
+@import 'blcks-theme/scss/components';
 
 // App-level layout helpers shared across screens.
 .page {

@@ -15,7 +15,8 @@ interface SwatchGroup {
 
 /**
  * Visual story page showcasing the full infra::provision color palette as
- * defined in `src/styles/infra-terminal.scss`, grouped the same way: the
+ * defined in the blcks-theme package (`solidblocks-theme/scss/_tokens.scss`),
+ * grouped the same way: the
  * rack-LED brand colors, the light "paper" surface and the always-dark
  * "terminal" surface. The hex values are intentionally duplicated here — the
  * story documents the palette, it does not drive it.
@@ -26,8 +27,8 @@ interface SwatchGroup {
     <div class="container py-4" style="max-width: 64rem">
       <h1 class="h4 mb-1">infra::provision palette</h1>
       <p class="text-muted mb-4">
-        Defined in <span class="font-mono">src/styles/infra-terminal.scss</span> — derived from the
-        rack-LED icon (green / yellow / amber on black).
+        Defined in <span class="font-mono">solidblocks-theme/scss/_tokens.scss</span> — derived from
+        the rack-LED icon (green / yellow / amber on black).
       </p>
 
       @for (group of groups; track group.id) {

@@ -41,6 +41,8 @@ tasks.register<NpmTask>("buildKeycloakTheme") {
     environment.put("JAVA_HOME", System.getProperty("java.home"))
 
     inputs.dir("src")
+    // Shared design system consumed via the blcks-theme npm package (file: dependency).
+    inputs.dir(rootProject.layout.projectDirectory.dir("solidblocks-theme/scss"))
     inputs.files("package.json", "package-lock.json", "angular.json", "tsconfig.json", "tsconfig.app.json")
     inputs.file("gradle/mvn-shim/mvn")
     outputs.dir(layout.projectDirectory.dir("build_keycloak"))

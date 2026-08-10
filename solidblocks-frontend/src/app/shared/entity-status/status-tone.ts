@@ -1,6 +1,6 @@
 /**
- * The theme's semantic status tones (see `$status-colors` in
- * infra-terminal.scss): each tone has a pill class (`status-<tone>`) and a
+ * The theme's semantic status tones (see `$status-colors` in the blcks-theme
+ * package's components.scss): each tone has a pill class (`status-<tone>`) and a
  * text color class (`status-text-<tone>`).
  */
 export type StatusTone = 'running' | 'provisioning' | 'failed' | 'stopped';

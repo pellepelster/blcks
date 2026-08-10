@@ -1,0 +1,5 @@
+node_modules/
+dist/
+
+# self-contained static pages: inlined base64 fonts, keep byte-stable
+error-pages/

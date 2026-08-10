@@ -1,0 +1,206 @@
+// ============================================================================
+//  infra::provision — custom components (the terminal character)
+//  Import AFTER Bootstrap; references Bootstrap only through --bs-* custom
+//  properties, so it works with any themed Bootstrap 5.3 build.
+// ============================================================================
+
+@import 'tokens';
+
+// ─── App surface variables ──────────────────────────────────────────────────
+// The navigation rail sits a shade darker than the main canvas, so the content
+// area reads as the lighter working surface (see the side-bar component).
+// The accent variables expose the brand green to component stylesheets, which
+// cannot read the scss variables.
+:root {
+  --app-sidebar-bg: #{$paper-sidebar};
+  --app-accent: #{$term-green};
+  // text/icon color on a solid accent fill
+  --app-accent-ink: #{$accent-ink};
+  // translucent accent, used as the selection ring and hover fill
+  --app-accent-ring: #{rgba($term-green, 0.13)};
+  --app-accent-glow: #{rgba($term-green, 0.6)};
+}
+
+// Mono everywhere data lives: identifiers, metrics, regions, endpoints.
+.font-mono {
+  font-family: $font-mono !important;
+}
+
+// Tiny uppercase field/section label (mono, tracked-out)
+.label-mono {
+  font-family: $font-mono;
+  font-size: 0.625rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--bs-secondary-color);
+}
+
+// Brand dot — the rack-LED square logo
+.brand-dot {
+  display: inline-block;
+  width: 0.95rem;
+  height: 0.95rem;
+  background: $term-green;
+  border-radius: 0.2rem;
+  box-shadow: 0 0 8px rgba($term-green, 0.55);
+}
+
+// Status pill with LED square (replaces rounded Bootstrap badges for state)
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: $font-mono;
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  padding: 0.18rem 0.55rem 0.18rem 0.45rem;
+  border: 1px solid transparent;
+  border-radius: 0.25rem;
+
+  &::before {
+    content: '';
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 1px;
+    background: currentColor;
+    box-shadow: 0 0 5px currentColor;
+  }
+}
+
+$status-colors: (
+  'running': $term-green,
+  'provisioning': $term-amber,
+  'degraded': $term-yellow,
+  'failed': $term-red,
+);
+@each $name, $c in $status-colors {
+  .status-#{$name} {
+    color: $c;
+    background: rgba($c, 0.13);
+    border-color: rgba($c, 0.34);
+  }
+  // Plain colored text variant (see the statusColor/healthColor pipes).
+  // !important like bootstrap's own text utilities, so the color also wins
+  // inside table cells against `.table > :not(caption) > * > *`.
+  .status-text-#{$name} {
+    color: $c !important;
+  }
+}
+.status-text-stopped {
+  color: $term-gray !important;
+}
+// Stopped / idle — no glow
+.status-stopped {
+  color: $term-gray;
+  background: rgba($term-gray, 0.13);
+  border-color: rgba($term-gray, 0.34);
+  &::before {
+    box-shadow: none;
+  }
+}
+// One-shot attention pulse, fired when a status value changes
+.status-pulse {
+  animation: status-pulse 0.9s ease-out;
+}
+@keyframes status-pulse {
+  0% {
+    box-shadow: 0 0 0 0 currentColor;
+  }
+  100% {
+    box-shadow: 0 0 0 0.7rem transparent;
+  }
+}
+
+// Terminal / log panel — always dark, regardless of theme
+.terminal {
+  background: #0a0c0b;
+  color: #cdd6d0;
+  font-family: $font-mono;
+  font-size: 0.78rem;
+  line-height: 1.9;
+  border: 1px solid var(--bs-border-color);
+  border-radius: $radius-lg;
+  overflow: hidden;
+
+  &__bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 0.9rem;
+    border-bottom: 1px solid #1c2320;
+    color: #7d8881;
+    font-size: 0.72rem;
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 1px;
+    }
+    .dot--g {
+      background: $term-green;
+    }
+    .dot--y {
+      background: $term-yellow;
+    }
+    .dot--a {
+      background: $term-amber;
+    }
+  }
+  &__body {
+    padding: 0.9rem;
+  }
+
+  .log-time {
+    color: #5c655f;
+  }
+  .log-info {
+    color: $term-green;
+  }
+  .log-warn {
+    color: $term-yellow;
+  }
+  .log-error {
+    color: $term-red;
+  }
+  .cursor {
+    display: inline-block;
+    width: 8px;
+    height: 0.85em;
+    background: $term-green;
+    vertical-align: -2px;
+    animation: term-blink 1s steps(1) infinite;
+  }
+}
+@keyframes term-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+// Primary buttons: keep dark ink on the bright green
+.btn-primary,
+.btn-success {
+  --bs-btn-color: #{$accent-ink};
+  --bs-btn-hover-color: #{$accent-ink};
+  --bs-btn-active-color: #{$accent-ink};
+}
+
+// Headings: tighten tracking for the technical feel
+h1,
+h2,
+h3,
+.h1,
+.h2,
+.h3 {
+  letter-spacing: -0.01em;
+}
