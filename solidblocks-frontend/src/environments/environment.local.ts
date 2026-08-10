@@ -6,6 +6,7 @@ import { Environment } from './environment.type';
  * `blcks` realm / `blcks-frontend` client provisioned via Terraform.
  */
 export const environment: Environment = {
+  apiBaseUrl: '',
   keycloak: {
     url: 'http://localhost:8081',
     realm: 'blcks',

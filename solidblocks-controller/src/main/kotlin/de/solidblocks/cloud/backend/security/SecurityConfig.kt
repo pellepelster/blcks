@@ -1,6 +1,8 @@
 package de.solidblocks.cloud.backend.security
 
+import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.keycloak.KeycloakProperties
+import jakarta.servlet.DispatcherType
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -19,6 +21,9 @@ import org.springframework.security.oauth2.jwt.JwtValidators
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter
 import org.springframework.security.web.SecurityFilterChain
+import org.springframework.web.cors.CorsConfiguration
+import org.springframework.web.cors.CorsConfigurationSource
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource
 
 /**
  * Stateless OAuth2 resource server. The public endpoints (service info, the
@@ -35,19 +40,29 @@ class SecurityConfig(
     private val jwtAuthenticationConverter: SolidblocksJwtAuthenticationConverter,
     private val adminApiTokenAuthenticationFilter: AdminApiTokenAuthenticationFilter,
     private val ansibleApiTokenAuthenticationFilter: AnsibleApiTokenAuthenticationFilter,
+    private val baseConfiguration: SolidblocksBaseConfiguration,
 ) {
     @Bean
     fun securityFilterChain(http: HttpSecurity): SecurityFilterChain {
         http
             .csrf { it.disable() }
+            .cors {}
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .authorizeHttpRequests {
                 it
+                    // an unauthenticated request producing an error (e.g. a 404) forwards
+                    // to /error; without this the error dispatch turns it into a 401
+                    .dispatcherTypeMatchers(DispatcherType.ERROR)
+                    .permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/v1/info", "/api/v1/whoami")
                     .permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/v1/register")
                     .permitAll()
                     .requestMatchers("/v3/api-docs/**")
+                    .permitAll()
+                    // health is unauthenticated for caddy's upstream probes; it is only
+                    // served on the management port, which is never proxied nor published
+                    .requestMatchers("/actuator/health", "/actuator/health/**")
                     .permitAll()
                     // the console is a public static SPA; it authenticates its
                     // API calls itself with Keycloak tokens. "/console/" is
@@ -66,6 +81,29 @@ class SecurityConfig(
             }.addFilterBefore(adminApiTokenAuthenticationFilter, BearerTokenAuthenticationFilter::class.java)
             .addFilterBefore(ansibleApiTokenAuthenticationFilter, BearerTokenAuthenticationFilter::class.java)
         return http.build()
+    }
+
+    /**
+     * The deployed console is a pure static host calling `api.<root-domain>` cross-origin,
+     * so the console origin (either scheme, for ssl-disabled environments) is allowed on
+     * the API. Auth is bearer tokens in the Authorization header — no cookies, so no
+     * credentialed CORS. Local development stays same-origin through the dev proxy.
+     */
+    @Bean
+    fun corsConfigurationSource(): CorsConfigurationSource {
+        val configuration =
+            CorsConfiguration().apply {
+                allowedOrigins =
+                    listOf(
+                        "https://console.${baseConfiguration.rootDomain}",
+                        "http://console.${baseConfiguration.rootDomain}",
+                    )
+                allowedMethods = listOf("GET", "POST", "PUT", "DELETE", "OPTIONS")
+                allowedHeaders = listOf("Authorization", "Content-Type")
+            }
+        return UrlBasedCorsConfigurationSource().apply {
+            registerCorsConfiguration("/**", configuration)
+        }
     }
 
     /**

@@ -6,6 +6,7 @@ import { Environment } from './environment.type';
  * environment exists for now.
  */
 export const environment: Environment = {
+  apiBaseUrl: '',
   keycloak: {
     url: 'http://localhost:8081',
     realm: 'blcks',

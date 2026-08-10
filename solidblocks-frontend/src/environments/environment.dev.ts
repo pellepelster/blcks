@@ -7,6 +7,7 @@ import { Environment } from './environment.type';
  * `mise env:dev:keycloak:apply`).
  */
 export const environment: Environment = {
+  apiBaseUrl: 'https://api.blcks-test.de',
   keycloak: {
     url: 'https://idp.blcks-test.de',
     realm: 'blcks',
