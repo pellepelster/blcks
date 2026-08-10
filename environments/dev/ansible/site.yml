@@ -31,8 +31,8 @@
         - config
         - error-pages
 
-    # Page/bucket data on the data volume: the controller writes it (mounted at
-    # /s3-data), caddy serves it read-only under the same host path.
+    # Page/bucket data on the data volume: mounted into the controller
+    # (read-write) and caddy (read-only), both at /storage/s3-data.
     - name: Ensure the s3 data directory exists
       become: true
       ansible.builtin.file:
@@ -170,6 +170,10 @@
               BLCKS_DB_PASSWORD: "{{ blcks_postgres_databases_passwords.blcks }}"
               BLCKS_ROOT_DOMAIN: "{{ blcks_root_domain }}"
               BLCKS_ADMIN_TOKEN: "{{ blcks_controller_admin_token }}"
+              # the server's public ip (terraform writes it into the inventory as
+              # ansible_host): customer domains must point here, and the fallback
+              # (primary interface) would pick the container network's address
+              BLCKS_CONTROLLER_IP_ADDRESSES: "{{ ansible_host }}"
               # how caddy dials the controller, and how the controller reaches
               # caddy and keycloak: all three are containers on the shared blcks
               # network and address each other by container name
@@ -182,15 +186,13 @@
               # redirect uris (config stack), or executeActionsEmail 400s
               KEYCLOAK_APPREDIRECTURI: "https://console.{{ blcks_root_domain }}"
               KEYCLOAK_ADMIN_PASSWORD: "{{ blcks_keycloak_admin_password }}"
-              # page/bucket data lives on the data volume; caddy mounts the same
-              # host directory at its host path, so the file_server roots the
-              # controller pushes match where caddy actually sees the files
-              BLCKS_S3_ROOT: /s3-data
-              BLCKS_S3_DATA_DIR_WEB: "{{ storage_mount_point }}/s3-data"
               SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWKSETURI: >-
                 http://keycloak:8080/realms/blcks/protocol/openid-connect/certs
+            # page/bucket data on the data volume, mounted at the application's
+            # default /storage/s3-data; caddy mounts the same directory at the
+            # same path, so the pushed file_server roots need no remapping
             volumes:
-              - "{{ storage_mount_point }}/s3-data:/s3-data"
+              - "{{ storage_mount_point }}/s3-data:/storage/s3-data"
 
           - name: caddy
             image: docker.io/library/caddy:2.10.2
@@ -212,4 +214,4 @@
               - "{{ caddy_dir }}/data:/data"
               - "{{ caddy_dir }}/config:/config"
               - "{{ caddy_dir }}/error-pages:/srv/error-pages:ro"
-              - "{{ storage_mount_point }}/s3-data:{{ storage_mount_point }}/s3-data:ro"
+              - "{{ storage_mount_point }}/s3-data:/storage/s3-data:ro"

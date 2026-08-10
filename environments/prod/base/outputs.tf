@@ -1,0 +1,59 @@
+output "ipv4_address" {
+  value = module.blcks_prod.ipv4_address
+}
+
+output "volume_device" {
+  value = module.blcks_prod.volume_device
+}
+
+output "backup_bucket" {
+  value = module.blcks_prod.backup_bucket
+}
+
+output "ssh_config_file" {
+  value = module.blcks_prod.ssh_config_file
+}
+
+output "ansible_inventory_file" {
+  value = module.blcks_prod.ansible_inventory_file
+}
+
+output "database_passwords" {
+  value     = module.blcks_prod.database_passwords
+  sensitive = true
+}
+
+output "keycloak_repository_url" {
+  value = module.blcks_prod.keycloak_repository_url
+}
+
+output "controller_repository_url" {
+  value = module.blcks_prod.controller_repository_url
+}
+
+output "keycloak_admin_password" {
+  value     = module.blcks_prod.keycloak_admin_password
+  sensitive = true
+}
+
+output "smtp_host" {
+  value = module.blcks_prod_mail.smtp_host
+}
+
+output "smtp_port" {
+  value = module.blcks_prod_mail.smtp_port
+}
+
+output "smtp_user" {
+  value = module.blcks_prod_mail.smtp_user
+}
+
+output "smtp_password" {
+  value     = module.blcks_prod_mail.smtp_password
+  sensitive = true
+}
+
+output "controller_admin_token" {
+  value     = module.blcks_prod.controller_admin_token
+  sensitive = true
+}

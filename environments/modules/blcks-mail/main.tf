@@ -1,3 +1,7 @@
+locals {
+  name = "blcks-${var.environment}"
+}
+
 resource "scaleway_tem_domain" "tem" {
   project_id = var.scaleway_project_id
   accept_tos = true
@@ -5,11 +9,11 @@ resource "scaleway_tem_domain" "tem" {
 }
 
 resource "scaleway_iam_application" "tem" {
-  name = "blcks-dev"
+  name = local.name
 }
 
 resource "scaleway_iam_policy" "tem" {
-  name           = "blcks-dev"
+  name           = local.name
   application_id = scaleway_iam_application.tem.id
 
   rule {
@@ -19,7 +23,7 @@ resource "scaleway_iam_policy" "tem" {
 }
 
 resource "scaleway_iam_api_key" "tem" {
-  description    = "blcks-dev"
+  description    = local.name
   application_id = scaleway_iam_application.tem.id
 }
 

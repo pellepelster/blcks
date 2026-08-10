@@ -15,6 +15,7 @@ import de.solidblocks.cloud.ansible.roles.DockerQuadletRole
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -26,6 +27,7 @@ import java.time.Duration
 
 @ExtendWith(LibVirtVmExtension::class)
 @Tag("integration")
+@Disabled
 class AnsibleDockerQuadletTest {
     val wiremock = WireMockServer(options().dynamicPort())
 

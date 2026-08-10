@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test
  *
  * Run with `mise dev:test:e2e`.
  */
-@Tag("integration")
+@Tag("e2e")
 class RegistrationE2ETest {
     private val mailpit = Mailpit()
 

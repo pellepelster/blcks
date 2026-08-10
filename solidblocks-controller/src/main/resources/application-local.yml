@@ -12,3 +12,8 @@ solidblocks:
   local-address: http://host.docker.internal:8080
   # No public dns for *.blcks.local, so no certificate can be issued for it.
   ssl-disable: true
+  # The backend writes into its build directory; the compose stack mounts that
+  # into caddy at /srv/pages (see environments/local/docker-compose.core.yml).
+  s3:
+    data-dir: build/s3-data
+    data-dir-web: /srv/pages

@@ -1,7 +1,7 @@
 databaseChangeLog:
   - changeSet:
-      id: 1-create-schema
-      author: blcks
+      id: initial-blcks-schema
+      author: pelle
       changes:
         # Primary key on name only: shedlock's JdbcLockProvider acquires a lock by
         # inserting the row and treating a duplicate-key failure as "already locked",
@@ -128,6 +128,11 @@ databaseChangeLog:
                   type: uuid
                   constraints:
                     primaryKey: true
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: varchar(12)
+                  constraints:
                     nullable: false
               - column:
                   name: name
@@ -1014,11 +1019,6 @@ databaseChangeLog:
               ALTER TABLE secrets
               ADD CONSTRAINT check_secrets_single_scope
               CHECK (num_nonnulls(environment, server, provider, service) = 1)
-
-  - changeSet:
-      id: 2-domains-service
-      author: blcks
-      changes:
         # A domain optionally serves exactly one service (e.g. a pages site); the
         # connection lives here on the domain so it can never point to two services.
         - addColumn:
@@ -1044,24 +1044,3 @@ databaseChangeLog:
                   name: service
             indexName: idx_domains_service
             tableName: domains
-
-  - changeSet:
-      id: 3-users-resource-id
-      author: blcks
-      changes:
-        # Users get a resource id like every other resource; it is also stamped as
-        # metadata on the keycloak user. Existing rows receive a random one.
-        - addColumn:
-            tableName: users
-            columns:
-              - column:
-                  name: resource_id
-                  type: varchar(12)
-        - sql:
-            sql: >-
-              UPDATE users SET resource_id = substr(md5(random()::text), 1, 12)
-              WHERE resource_id IS NULL
-        - addNotNullConstraint:
-            tableName: users
-            columnName: resource_id
-            columnDataType: varchar(12)

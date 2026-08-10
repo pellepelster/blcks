@@ -9,3 +9,7 @@ solidblocks:
   diff-check-interval: 5
   health-check-interval: 5
   ssl-disable: true
+  # same local compose stack as the local profile
+  s3:
+    data-dir: build/s3-data
+    data-dir-web: /srv/pages

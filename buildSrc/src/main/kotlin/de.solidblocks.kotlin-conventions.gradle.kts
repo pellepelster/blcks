@@ -50,10 +50,11 @@ tasks.test {
 	}
 
 	useJUnitPlatform {
-		// Integration tests (e2e, qemu/libvirt) need real infrastructure and only
-		// run when explicitly requested via -PincludeIntegration.
-		if (!project.hasProperty("includeIntegration") && System.getenv("INCLUDE_INTEGRATION") == null) {
+		if (!project.hasProperty("includeIntegration") && System.getenv("TEST_INCLUDE_INTEGRATION") == null) {
 			excludeTags("integration")
+		}
+		if (!project.hasProperty("includeE2E") && System.getenv("TEST_INCLUDE_E2E") == null) {
+			excludeTags("e2e")
 		}
 	}
 

@@ -1,9 +1,8 @@
 plugins {
-    // Auto-provisions JDK toolchains (e.g. Java 21) when not installed locally.
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
-rootProject.name = "solidblocks"
+rootProject.name = "blcks"
 
 include("solidblocks-controller")
 include("solidblocks-admin-cli")

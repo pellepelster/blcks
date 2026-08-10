@@ -39,7 +39,7 @@ solidblocks:
   # (bind mounts differ per environment), used for the page file_server roots.
   s3:
     data-dir: ${BLCKS_S3_ROOT:/storage/s3-data}
-    data-dir-web: ${BLCKS_S3_DATA_DIR_WEB:/srv/pages}
+    data-dir-web: ${BLCKS_S3_DATA_DIR_WEB:/storage/s3-data}
 
 # Actuator on its own port (binds all interfaces): never proxied nor published,
 # so /actuator/health is reachable for caddy's upstream health checks over the

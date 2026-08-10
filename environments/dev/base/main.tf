@@ -14,4 +14,5 @@ module "blcks_dev_mail" {
   source              = "../../modules/blcks-mail"
   root_domain         = "blcks-test.de"
   scaleway_project_id = var.scaleway_project_id
+  environment         = "dev"
 }
