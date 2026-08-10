@@ -69,3 +69,9 @@ output "keycloak_admin_password" {
   value       = random_password.keycloak_admin.result
   sensitive   = true
 }
+
+output "controller_admin_token" {
+  description = "Admin API token of the deployed controller, for the admin CLI"
+  value       = random_password.controller_admin_token.result
+  sensitive   = true
+}

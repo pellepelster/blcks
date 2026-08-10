@@ -37,6 +37,7 @@ run = """
 ./gradlew -q :solidblocks-admin-cli:run --args="server-type create --name cx21 --provider libvirt --cpus 2 --memory 4096 --disk-size 40 --disk-type ssd"
 """
 
+
 [tasks."dev:frontend:install"]
 description = "Install the frontend npm dependencies"
 dir = "{{config_root}}/solidblocks-frontend"
@@ -112,7 +113,6 @@ echo "pushed $repository:latest ($revision)"
 
 [tasks."keycloak:publish:dev"]
 description = "Build and push the blcks-keycloak image to the dev environment's ECR repository (requires `env:dev:tf:base:apply`)"
-depends = ["keycloak:build"]
 run = "mise run publish:ecr:dev -- blcks-keycloak keycloak_repository_url"
 
 # Root base href: caddy serves the console at the root of console.<root domain>
@@ -126,17 +126,17 @@ run = "npm run build -- --configuration production,dev"
 
 [tasks."controller:build"]
 description = "Build the blcks-controller docker image from the Spring Boot application (includes the console frontend)"
-depends = ["frontend:build"]
 run = "./gradlew :solidblocks-controller:dockerBuildImage"
 
 [tasks."controller:publish:dev"]
 description = "Build and push the blcks-controller image to the dev environment's ECR repository (requires `env:dev:tf:base:apply`)"
-depends = ["controller:build"]
 run = "mise run publish:ecr:dev -- blcks-controller controller_repository_url"
 
 [tasks."dev:publish"]
 description = "Build and push all dev images: blcks-keycloak and blcks-controller (each publish task depends on its build)"
 run = [
+  "mise run controller:build",
+  "mise run keycloak:build",
   "mise run keycloak:publish:dev",
   "mise run controller:publish:dev",
 ]
@@ -299,6 +299,33 @@ docker run --rm \
   ghcr.io/ekristen/aws-nuke:v3.29.3 run \
   --config /nuke.yml --no-alias-check --no-dry-run --no-prompt --prompt-delay 3
 """
+
+[tasks."admin-cli"]
+hide = true
+description = "Run the admin CLI via gradle (args: <cli args>); API url and token come from BLCKS_API_URL/BLCKS_TOKEN"
+# no usage spec: mise appends the task args (properly quoted) to the run_cli
+# call, which — unlike a usage var arg — also lets --help through to the CLI;
+# the function re-quotes them into the single string gradle's --args expects
+run = '''
+run_cli() { ./gradlew -q :solidblocks-admin-cli:run --args="$(printf "'%s' " "$@")"; }
+run_cli
+'''
+
+[tasks."env:dev:admin-cli"]
+description = "Run the admin CLI against the deployed dev environment, e.g. `mise run env:dev:admin-cli -- tenant delete --name tenant1` (requires `env:dev:tf:base:apply`)"
+# aws credentials for the terraform S3 state backend, to read the admin token output
+env = {
+    AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks-dev/admin/access_key') }}",
+    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks-dev/admin/secret_access_key') }}" }
+# mise appends the task args to the run_cli call (see the admin-cli wrapper)
+run = '''
+run_cli() {
+  export BLCKS_API_URL="https://api.blcks-test.de"
+  export BLCKS_TOKEN="$(terraform -chdir=environments/dev/base output -raw controller_admin_token)"
+  mise run admin-cli -- "$@"
+}
+run_cli
+'''
 
 [tasks."env:dev:ssh"]
 description = "Open an ssh session on the dev environment's server (requires `env:dev:tf:base:apply`)"

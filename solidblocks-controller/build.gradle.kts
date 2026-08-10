@@ -124,3 +124,6 @@ docker {
         images.set(setOf("blcks-controller:latest"))
     }
 }
+
+
+tasks.getByName("dockerBuildImage").dependsOn("assemble")

@@ -52,3 +52,8 @@ output "smtp_password" {
   value     = module.blcks_dev_mail.smtp_password
   sensitive = true
 }
+
+output "controller_admin_token" {
+  value     = module.blcks-dev.controller_admin_token
+  sensitive = true
+}
