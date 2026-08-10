@@ -4,6 +4,7 @@ import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.caddy.CaddyException
 import de.solidblocks.caddy.CaddyManager
 import de.solidblocks.caddy.caddyConfig
+import de.solidblocks.caddy.model.CaddyActiveHealthCheck
 import de.solidblocks.caddy.model.CaddyConfig
 import de.solidblocks.cloud.backend.service.PagesService
 import de.solidblocks.cloud.backend.service.ServicesService
@@ -19,8 +20,10 @@ import org.springframework.boot.web.context.WebServerApplicationContext
 import org.springframework.context.annotation.Lazy
 import org.springframework.context.event.EventListener
 import org.springframework.core.env.Environment
+import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 import java.net.URI
+import java.util.concurrent.TimeUnit
 
 /**
  * Owns the Caddy configuration for the blcks hosts. Caddy serves one config document,
@@ -40,7 +43,9 @@ import java.net.URI
  * Unless `solidblocks.ssl-disable` is set, the hosts are served over https with
  * certificates obtained automatically from Let's Encrypt.
  *
- * It is reconciled on startup and whenever a page service changes. Caddy being
+ * It is reconciled on startup, whenever a page service changes, and periodically
+ * (see [reconcilePeriodically]) — the periodic push heals a caddy that was not up
+ * yet at startup or was restarted (losing every pushed site). Caddy being
  * unavailable is logged, not fatal: the backend stays usable on its own port (and
  * local development may run without the Caddy container).
  */
@@ -59,6 +64,9 @@ class CaddyProxyManager(
      */
     @Value("\${caddy.pages-root:/srv/pages}")
     private val pagesRoot: String,
+    /** Directory the maintenance page is visible under *inside Caddy*. */
+    @Value("\${caddy.error-pages-root:/srv/error-pages}")
+    private val errorPagesRoot: String,
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -98,19 +106,48 @@ class CaddyProxyManager(
         reconcile()
     }
 
+    /**
+     * Periodic self-healing push: covers the startup race (caddy not yet up when
+     * the [reconcileOnStartup] push ran) and a restarted caddy, which boots from
+     * its default Caddyfile and has lost every pushed site. The push is
+     * idempotent, so repeating it is cheap; logging only reports changes.
+     */
+    @Scheduled(
+        initialDelayString = "\${caddy.reconcile-interval-seconds:30}",
+        fixedDelayString = "\${caddy.reconcile-interval-seconds:30}",
+        timeUnit = TimeUnit.SECONDS,
+    )
+    fun reconcilePeriodically() = reconcile()
+
+    /** The last successfully pushed config; keeps the periodic success logging to changes. */
+    private var lastPushed: CaddyConfig? = null
+    private var lastAttemptFailed = false
+
     /** Rebuilds the whole configuration and pushes it to Caddy. */
+    @Synchronized
     fun reconcile() {
         if (environment.isOpenApiProfile()) {
             return
         }
 
+        val pages = pages()
+        val config = config(pages)
         try {
-            caddyManager.updateApps(config())
-            logger.info { "configured caddy at '${caddyManager.adminUrl}' for '$apiHost', '$idpHost' and ${pages().size} page(s)" }
+            caddyManager.updateApps(config)
+            if (lastAttemptFailed || config != lastPushed) {
+                logger.info { "configured caddy at '${caddyManager.adminUrl}' for '$apiHost', '$idpHost' and ${pages.size} page(s)" }
+            }
+            lastPushed = config
+            lastAttemptFailed = false
         } catch (e: CaddyException) {
             logger.warn(e) { "caddy at '${caddyManager.adminUrl}' rejected the configuration" }
+            lastAttemptFailed = true
         } catch (e: Exception) {
-            logger.warn(e) { "caddy at '${caddyManager.adminUrl}' is not reachable, its configuration is unchanged" }
+            // expected while caddy is still starting; only the first failure warns,
+            // the periodic reconcile keeps retrying quietly
+            val message = { "caddy at '${caddyManager.adminUrl}' is not reachable (${e.message}), retrying periodically" }
+            if (lastAttemptFailed) logger.debug(message) else logger.warn(message)
+            lastAttemptFailed = true
         }
     }
 
@@ -132,6 +169,9 @@ class CaddyProxyManager(
                     listen(":80", ":443")
                 }
 
+                // no active health checks on the routes proxying to this application:
+                // it pushes this config, so it is up, and a dial failure still routes
+                // into the maintenance error page below
                 route {
                     host(apiHost)
                     reverseProxy(upstream())
@@ -149,7 +189,7 @@ class CaddyProxyManager(
 
                 route {
                     host(idpHost)
-                    reverseProxy(hostAndPort(keycloakProperties.serverUrl))
+                    reverseProxy(hostAndPort(keycloakProperties.serverUrl), healthCheck = keycloakHealthCheck())
                     terminal()
                 }
 
@@ -169,10 +209,39 @@ class CaddyProxyManager(
                         terminal()
                     }
                 }
+
+                // an unhealthy or unreachable upstream surfaces as a proxy error;
+                // serve the maintenance page instead of a bare error. Other error
+                // statuses (e.g. a page's 404) keep caddy's default handling.
+                errors {
+                    route {
+                        expression("{http.error.status_code} in [502, 503, 504]")
+                        rewrite("/maintenance.html")
+                        fileServer(root = errorPagesRoot, statusCode = 503)
+                        terminal()
+                    }
+                }
             }
         }
 
+    /**
+     * Probe for the keycloak route: with KC_HEALTH_ENABLED, keycloak serves
+     * readiness on its management port. An unready keycloak is marked unhealthy,
+     * so idp requests fail fast into the maintenance error route.
+     */
+    private fun keycloakHealthCheck() =
+        CaddyActiveHealthCheck(
+            uri = "/health/ready",
+            port = KEYCLOAK_MANAGEMENT_PORT,
+            interval = "10s",
+            timeout = "3s",
+            expectStatus = 200,
+        )
+
     companion object {
+        /** Keycloak's fixed management port, serving the health endpoints when KC_HEALTH_ENABLED is set. */
+        const val KEYCLOAK_MANAGEMENT_PORT = 9000
+
         /** Path the S3 API is mounted under in the application. */
         const val S3_PATH_PREFIX = "/s3"
 

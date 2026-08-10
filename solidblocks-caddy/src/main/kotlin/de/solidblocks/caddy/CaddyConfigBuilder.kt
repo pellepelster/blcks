@@ -1,10 +1,13 @@
 package de.solidblocks.caddy
 
+import de.solidblocks.caddy.model.CaddyActiveHealthCheck
 import de.solidblocks.caddy.model.CaddyApps
 import de.solidblocks.caddy.model.CaddyAutomaticHttps
 import de.solidblocks.caddy.model.CaddyConfig
+import de.solidblocks.caddy.model.CaddyErrorRoutes
 import de.solidblocks.caddy.model.CaddyFileServer
 import de.solidblocks.caddy.model.CaddyHandler
+import de.solidblocks.caddy.model.CaddyHealthChecks
 import de.solidblocks.caddy.model.CaddyHttpApp
 import de.solidblocks.caddy.model.CaddyIssuer
 import de.solidblocks.caddy.model.CaddyMatch
@@ -91,16 +94,40 @@ class CaddyServerBuilder {
         routes.add(CaddyRouteBuilder().apply(block).build())
     }
 
+    /** Routes handling errors raised by the regular routes (e.g. proxy failures). */
+    fun errors(block: CaddyErrorsBuilder.() -> Unit) {
+        errorRoutes.addAll(CaddyErrorsBuilder().apply(block).build())
+    }
+
+    private val errorRoutes = mutableListOf<CaddyRoute>()
+
     fun build(): CaddyServer {
         require(listen.isNotEmpty()) { "a server must declare at least one listen address" }
-        return CaddyServer(listen = listen.toList(), routes = routes.toList(), automaticHttps = automaticHttps)
+        return CaddyServer(
+            listen = listen.toList(),
+            routes = routes.toList(),
+            automaticHttps = automaticHttps,
+            errors = errorRoutes.toList().ifEmpty { null }?.let { CaddyErrorRoutes(it) },
+        )
     }
+}
+
+@CaddyDsl
+class CaddyErrorsBuilder {
+    private val routes = mutableListOf<CaddyRoute>()
+
+    fun route(block: CaddyRouteBuilder.() -> Unit) {
+        routes.add(CaddyRouteBuilder().apply(block).build())
+    }
+
+    fun build(): List<CaddyRoute> = routes.toList()
 }
 
 @CaddyDsl
 class CaddyRouteBuilder {
     private val hosts = mutableListOf<String>()
     private val paths = mutableListOf<String>()
+    private var expression: String? = null
     private val handlers = mutableListOf<CaddyHandler>()
     private var terminal: Boolean? = null
 
@@ -110,6 +137,11 @@ class CaddyRouteBuilder {
 
     fun path(vararg paths: String) {
         this.paths.addAll(paths)
+    }
+
+    /** CEL expression matcher, e.g. `{http.error.status_code} in [502, 503, 504]` in error routes. */
+    fun expression(expression: String) {
+        this.expression = expression
     }
 
     fun respond(
@@ -122,8 +154,9 @@ class CaddyRouteBuilder {
     fun fileServer(
         root: String,
         indexNames: List<String>? = null,
+        statusCode: Int? = null,
     ) {
-        handlers.add(CaddyFileServer(root = root, indexNames = indexNames))
+        handlers.add(CaddyFileServer(root = root, indexNames = indexNames, statusCode = statusCode))
     }
 
     /** Rewrites the request uri before the following handlers, e.g. `/s3{http.request.uri}`. */
@@ -131,8 +164,17 @@ class CaddyRouteBuilder {
         handlers.add(CaddyRewrite(uri = uri))
     }
 
-    fun reverseProxy(vararg upstreams: String) {
-        handlers.add(CaddyReverseProxy(upstreams = upstreams.map { CaddyUpstream(it) }))
+    /** Proxies to [upstreams], optionally probing [healthCheck] to fail fast on a dead backend. */
+    fun reverseProxy(
+        vararg upstreams: String,
+        healthCheck: CaddyActiveHealthCheck? = null,
+    ) {
+        handlers.add(
+            CaddyReverseProxy(
+                upstreams = upstreams.map { CaddyUpstream(it) },
+                healthChecks = healthCheck?.let { CaddyHealthChecks(active = it) },
+            ),
+        )
     }
 
     fun handler(handler: CaddyHandler) {
@@ -149,7 +191,8 @@ class CaddyRouteBuilder {
             CaddyMatch(
                 host = hosts.toList().ifEmpty { null },
                 path = paths.toList().ifEmpty { null },
-            ).takeIf { it.host != null || it.path != null }
+                expression = expression,
+            ).takeIf { it.host != null || it.path != null || it.expression != null }
         return CaddyRoute(
             match = match?.let { listOf(it) },
             handle = handlers.toList(),

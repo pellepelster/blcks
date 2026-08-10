@@ -35,6 +35,14 @@ solidblocks:
   # address of the system's primary network interface is used.
   ip-addresses: ${BLCKS_CONTROLLER_IP_ADDRESSES:}
 
+# Actuator on its own port (binds all interfaces): never proxied nor published,
+# so /actuator/health is reachable for caddy's upstream health checks over the
+# container network but not from the outside. 8090 avoids the local stack's
+# ports (8080 backend, 8081 keycloak, 8888 caddy).
+management:
+  server:
+    port: ${BLCKS_MANAGEMENT_PORT:8090}
+
 # Filesystem backed S3 compatible API (served under /s3).
 s3:
   root-dir: ${BLCKS_S3_ROOT:build/s3-data}
@@ -53,5 +61,5 @@ keycloak:
   admin:
     realm: master
     client-id: admin-cli
-    username: admin
-    password: admin
+    username: ${KEYCLOAK_ADMIN_USERNAME:admin}
+    password: ${KEYCLOAK_ADMIN_PASSWORD}

@@ -14,30 +14,48 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
+import org.mockito.ArgumentMatchers
+import org.mockito.Mockito.doThrow
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.reset
+import org.mockito.Mockito.times
+import org.mockito.Mockito.verify
 import org.springframework.mock.env.MockEnvironment
 
+/**
+ * Mockito's `any()` returns null, which Kotlin's call-site intrinsics reject for
+ * non-null parameters; routing it through a Kotlin-typed helper skips the check.
+ */
+@Suppress("UNCHECKED_CAST")
+private fun <T> anyArg(): T {
+    ArgumentMatchers.any<T>()
+    return null as T
+}
+
 class CaddyProxyManagerTest {
-    private fun manager(sslDisable: Boolean = false) =
-        CaddyProxyManager(
-            mock(CaddyManager::class.java),
-            SolidblocksBaseConfiguration(
-                rootDomain = "example.com",
-                localAddress = "http://backend.example.internal:9090",
-                sslDisable = sslDisable,
-            ),
-            MockEnvironment(),
-            KeycloakProperties(
-                serverUrl = "http://keycloak.example.internal:8081",
-                realm = "blcks",
-                clientId = "blcks-frontend",
-                appRedirectUri = "http://localhost:4200",
-                admin = KeycloakProperties.Admin("master", "admin-cli", "admin", "admin"),
-            ),
-            mock(TenantsService::class.java),
-            mock(ServicesService::class.java),
-            "/srv/pages",
-        )
+    private fun manager(
+        sslDisable: Boolean = false,
+        caddyManager: CaddyManager = mock(CaddyManager::class.java),
+    ) = CaddyProxyManager(
+        caddyManager,
+        SolidblocksBaseConfiguration(
+            rootDomain = "example.com",
+            localAddress = "http://backend.example.internal:9090",
+            sslDisable = sslDisable,
+        ),
+        MockEnvironment(),
+        KeycloakProperties(
+            serverUrl = "http://keycloak.example.internal:8081",
+            realm = "blcks",
+            clientId = "blcks-frontend",
+            appRedirectUri = "http://localhost:4200",
+            admin = KeycloakProperties.Admin("master", "admin-cli", "admin", "admin"),
+        ),
+        mock(TenantsService::class.java),
+        mock(ServicesService::class.java),
+        "/srv/pages",
+        "/srv/error-pages",
+    )
 
     private val manager = manager()
 
@@ -113,6 +131,83 @@ class CaddyProxyManagerTest {
         server.automaticHttps
             .shouldNotBeNull()
             .disable shouldBe true
+    }
+
+    @Test
+    fun `reconcile pushes the configuration on every call`() {
+        val caddyManager = mock(CaddyManager::class.java)
+        val manager = manager(caddyManager = caddyManager)
+
+        manager.reconcile()
+        manager.reconcile()
+
+        verify(caddyManager, times(2)).updateApps(anyArg())
+    }
+
+    @Test
+    fun `reconcile tolerates an unreachable caddy and pushes again on the next run`() {
+        val caddyManager = mock(CaddyManager::class.java)
+        doThrow(RuntimeException("connection refused")).`when`(caddyManager).updateApps(anyArg())
+        val manager = manager(caddyManager = caddyManager)
+
+        manager.reconcile()
+
+        reset(caddyManager)
+        manager.reconcile()
+
+        verify(caddyManager, times(1)).updateApps(anyArg())
+    }
+
+    @Test
+    fun `only the keycloak route probes a health endpoint`() {
+        val server = routes(emptyList())
+
+        // the application pushes this config, so its own routes carry no probe;
+        // dial failures still route into the maintenance error page
+        val controllerHosts = listOf("api.example.com", "s3.example.com", "console.example.com")
+        controllerHosts.forEach { host ->
+            val route = server.routes.single { it.match?.single()?.host == listOf(host) }
+            route.handle
+                .filterIsInstance<CaddyReverseProxy>()
+                .single()
+                .healthChecks shouldBe null
+        }
+
+        val idp = server.routes.single { it.match?.single()?.host == listOf("idp.example.com") }
+        val check =
+            idp.handle
+                .filterIsInstance<CaddyReverseProxy>()
+                .single()
+                .healthChecks
+                .shouldNotBeNull()
+                .active
+                .shouldNotBeNull()
+        check.uri shouldBe "/health/ready"
+        check.port shouldBe CaddyProxyManager.KEYCLOAK_MANAGEMENT_PORT
+        check.expectStatus shouldBe 200
+    }
+
+    @Test
+    fun `proxy errors serve the maintenance page with a 503`() {
+        val server = routes(emptyList())
+
+        val errorRoute =
+            server.errors
+                .shouldNotBeNull()
+                .routes
+                .single()
+        errorRoute.match
+            .shouldNotBeNull()
+            .single()
+            .expression shouldBe "{http.error.status_code} in [502, 503, 504]"
+
+        errorRoute.handle
+            .filterIsInstance<CaddyRewrite>()
+            .single()
+            .uri shouldBe "/maintenance.html"
+        val fileServer = errorRoute.handle.filterIsInstance<CaddyFileServer>().single()
+        fileServer.root shouldBe "/srv/error-pages"
+        fileServer.statusCode shouldBe 503
     }
 
     @Test

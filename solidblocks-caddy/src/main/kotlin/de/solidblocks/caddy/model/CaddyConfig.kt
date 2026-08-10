@@ -63,6 +63,13 @@ data class CaddyServer(
     val routes: List<CaddyRoute> = emptyList(),
     @JsonProperty("automatic_https")
     val automaticHttps: CaddyAutomaticHttps? = null,
+    /** Routes handling errors raised by [routes], e.g. proxy failures. */
+    val errors: CaddyErrorRoutes? = null,
+)
+
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class CaddyErrorRoutes(
+    val routes: List<CaddyRoute> = emptyList(),
 )
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -81,6 +88,8 @@ data class CaddyRoute(
 data class CaddyMatch(
     val host: List<String>? = null,
     val path: List<String>? = null,
+    /** CEL expression, e.g. `{http.error.status_code} in [502, 503, 504]` in error routes. */
+    val expression: String? = null,
 )
 
 /**
@@ -109,12 +118,38 @@ data class CaddyFileServer(
     val root: String? = null,
     @JsonProperty("index_names")
     val indexNames: List<String>? = null,
+    /** Response status override, e.g. 503 for a maintenance page served from an error route. */
+    @JsonProperty("status_code")
+    val statusCode: Int? = null,
 ) : CaddyHandler()
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class CaddyReverseProxy(
     val upstreams: List<CaddyUpstream> = emptyList(),
+    @JsonProperty("health_checks")
+    val healthChecks: CaddyHealthChecks? = null,
 ) : CaddyHandler()
+
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class CaddyHealthChecks(
+    val active: CaddyActiveHealthCheck? = null,
+)
+
+/**
+ * Out-of-band upstream probe: an upstream failing the check is marked unhealthy
+ * and requests fail fast (502) instead of dialing a dead backend.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class CaddyActiveHealthCheck(
+    val uri: String? = null,
+    /** Probe port when the health endpoint is not on the upstream's dial port. */
+    val port: Int? = null,
+    /** Duration strings, e.g. `10s`. */
+    val interval: String? = null,
+    val timeout: String? = null,
+    @JsonProperty("expect_status")
+    val expectStatus: Int? = null,
+)
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class CaddyUpstream(

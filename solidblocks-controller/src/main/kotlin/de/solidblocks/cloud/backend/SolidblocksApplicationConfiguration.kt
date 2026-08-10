@@ -11,8 +11,12 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Import
+import org.springframework.scheduling.annotation.EnableScheduling
 
+// scheduling drives the periodic caddy reconcile (quartz jobs are separate); only
+// the real application enables it, so tests never run the scheduled methods
 @Configuration
+@EnableScheduling
 @Import(
     LibvirtConfiguration::class,
     AnsibleProviderConfiguration::class,

@@ -11,6 +11,7 @@ import de.solidblocks.provider.ansible.AnsibleProviderConfiguration
 import de.solidblocks.provider.libvirt.LibvirtConfiguration
 import org.mockito.Mockito.mock
 import org.springframework.boot.SpringBootConfiguration
+import org.springframework.boot.actuate.autoconfigure.security.servlet.ManagementWebSecurityAutoConfiguration
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration
 import org.springframework.boot.autoconfigure.security.oauth2.resource.servlet.OAuth2ResourceServerAutoConfiguration
 import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration
@@ -25,6 +26,8 @@ import org.springframework.context.annotation.Import
 @SpringBootConfiguration
 @EnableAutoConfiguration(
     exclude = [
+        // needs an HttpSecurity bean, which the excluded security package would provide
+        ManagementWebSecurityAutoConfiguration::class,
         SecurityAutoConfiguration::class,
         SecurityFilterAutoConfiguration::class,
         UserDetailsServiceAutoConfiguration::class,

@@ -44,6 +44,9 @@ import org.testcontainers.junit.jupiter.Testcontainers as TestcontainersExtensio
 /** Fixed application port, so the configured local address can name it up front. */
 private const val APPLICATION_PORT = 18099
 
+/** Fixed management port, so parallel test JVMs do not collide on the default. */
+private const val MANAGEMENT_PORT = 18098
+
 /** Where the S3 storage root is mounted inside the caddy container. */
 private const val CONTAINER_PAGES_ROOT = "/srv/pages"
 
@@ -72,6 +75,7 @@ private const val CONTAINER_PAGES_ROOT = "/srv/pages"
         // the application runs on the host; testcontainers exposes it to the container
         // under this alias (see exposeHostPorts below)
         "solidblocks.local-address=http://host.testcontainers.internal:$APPLICATION_PORT",
+        "management.server.port=$MANAGEMENT_PORT",
         "caddy.pages-root=$CONTAINER_PAGES_ROOT",
         "s3.root-dir=${'$'}{java.io.tmpdir}/caddy-proxy-test-s3",
     ],
@@ -262,6 +266,12 @@ class CaddyProxyManagerIntegrationTest
         companion object {
             /** S3 storage root on the host, mounted into the caddy container. */
             private val pagesRoot: Path = Files.createTempDirectory("caddy-pages")
+
+            init {
+                // exposed before the caddy container (and the application) start, so
+                // proxied requests reach the host application from the very first push
+                Testcontainers.exposeHostPorts(APPLICATION_PORT)
+            }
 
             @Container
             @JvmStatic

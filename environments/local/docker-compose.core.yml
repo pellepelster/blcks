@@ -37,8 +37,9 @@ services:
     # Bind the admin endpoint to all interfaces so it is reachable via the
     # published port (the default listens on localhost inside the container only).
     # Default site on :80 so the published port answers before any config is
-    # pushed via the admin API.
-    command: sh -c 'printf "{\n\tadmin 0.0.0.0:2019\n}\n:80 {\n\trespond \"blcks caddy\" 200\n}\n" > /etc/caddy/Caddyfile && caddy run --config /etc/caddy/Caddyfile'
+    # pushed via the admin API; --resume reloads the last pushed config (caddy
+    # auto-persists every admin push) when the container restarts in place.
+    command: sh -c 'printf "{\n\tadmin 0.0.0.0:2019\n}\n:80 {\n\trespond \"blcks caddy\" 200\n}\n" > /etc/caddy/Caddyfile && caddy run --config /etc/caddy/Caddyfile --resume'
     ports:
       - "8888:80" # http
       - "2019:2019" # config/admin API
@@ -50,6 +51,9 @@ services:
       # the S3 storage root of the backend running on the host; page services are
       # served from <bucket>/data below it (see CaddyProxyManager.pageRoot)
       - ../../solidblocks-controller/build/s3-data:/srv/pages:ro
+      # the maintenance page served by the error routes the backend configures
+      # (see CaddyProxyManager)
+      - ../../solidblocks-theme/error-pages:/srv/error-pages:ro
     networks:
       - blcks-local
     healthcheck:
