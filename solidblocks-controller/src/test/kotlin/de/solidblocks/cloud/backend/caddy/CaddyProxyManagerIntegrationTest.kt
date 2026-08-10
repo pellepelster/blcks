@@ -76,8 +76,8 @@ private const val CONTAINER_PAGES_ROOT = "/srv/pages"
         // under this alias (see exposeHostPorts below)
         "solidblocks.local-address=http://host.testcontainers.internal:$APPLICATION_PORT",
         "management.server.port=$MANAGEMENT_PORT",
-        "caddy.pages-root=$CONTAINER_PAGES_ROOT",
-        "s3.root-dir=${'$'}{java.io.tmpdir}/caddy-proxy-test-s3",
+        "solidblocks.s3.data-dir-web=$CONTAINER_PAGES_ROOT",
+        "solidblocks.s3.data-dir=${'$'}{java.io.tmpdir}/caddy-proxy-test-s3",
     ],
 )
 class CaddyProxyManagerIntegrationTest

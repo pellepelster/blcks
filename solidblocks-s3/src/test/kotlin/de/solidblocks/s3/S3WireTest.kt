@@ -325,7 +325,7 @@ class S3WireTest {
         @JvmStatic
         @DynamicPropertySource
         fun s3Properties(registry: DynamicPropertyRegistry) {
-            registry.add("s3.root-dir") { rootDir.absolutePath }
+            registry.add("solidblocks.s3.data-dir") { rootDir.absolutePath }
         }
     }
 

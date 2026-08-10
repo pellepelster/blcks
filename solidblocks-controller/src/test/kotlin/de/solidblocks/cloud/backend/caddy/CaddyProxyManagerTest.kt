@@ -9,6 +9,7 @@ import de.solidblocks.cloud.backend.caddy.CaddyProxyManager.Page
 import de.solidblocks.cloud.backend.service.ServicesService
 import de.solidblocks.cloud.backend.tenant.TenantsService
 import de.solidblocks.keycloak.KeycloakProperties
+import de.solidblocks.s3.S3Properties
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -53,7 +54,7 @@ class CaddyProxyManagerTest {
         ),
         mock(TenantsService::class.java),
         mock(ServicesService::class.java),
-        "/srv/pages",
+        S3Properties(dataDir = "/srv/pages"),
         "/srv/error-pages",
     )
 

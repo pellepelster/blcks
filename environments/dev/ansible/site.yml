@@ -31,6 +31,17 @@
         - config
         - error-pages
 
+    # Page/bucket data on the data volume: the controller writes it (mounted at
+    # /s3-data), caddy serves it read-only under the same host path.
+    - name: Ensure the s3 data directory exists
+      become: true
+      ansible.builtin.file:
+        path: "{{ storage_mount_point }}/s3-data"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
     # Self-contained page (styles and fonts inlined) from the theme module,
     # served for everything until the controller pushes real sites.
     - name: Install the maintenance page
@@ -171,8 +182,15 @@
               # redirect uris (config stack), or executeActionsEmail 400s
               KEYCLOAK_APPREDIRECTURI: "https://console.{{ blcks_root_domain }}"
               KEYCLOAK_ADMIN_PASSWORD: "{{ blcks_keycloak_admin_password }}"
+              # page/bucket data lives on the data volume; caddy mounts the same
+              # host directory at its host path, so the file_server roots the
+              # controller pushes match where caddy actually sees the files
+              BLCKS_S3_ROOT: /s3-data
+              BLCKS_S3_DATA_DIR_WEB: "{{ storage_mount_point }}/s3-data"
               SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWKSETURI: >-
                 http://keycloak:8080/realms/blcks/protocol/openid-connect/certs
+            volumes:
+              - "{{ storage_mount_point }}/s3-data:/s3-data"
 
           - name: caddy
             image: docker.io/library/caddy:2.10.2
@@ -194,3 +212,4 @@
               - "{{ caddy_dir }}/data:/data"
               - "{{ caddy_dir }}/config:/config"
               - "{{ caddy_dir }}/error-pages:/srv/error-pages:ro"
+              - "{{ storage_mount_point }}/s3-data:{{ storage_mount_point }}/s3-data:ro"

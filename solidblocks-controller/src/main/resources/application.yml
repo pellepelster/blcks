@@ -34,6 +34,12 @@ solidblocks:
   # IP addresses customer domains must point to (comma separated); when unset the
   # address of the system's primary network interface is used.
   ip-addresses: ${BLCKS_CONTROLLER_IP_ADDRESSES:}
+  # Filesystem backed S3 compatible API (served under /s3). data-dir is where this
+  # application stores the objects; data-dir-web is where caddy sees the same files
+  # (bind mounts differ per environment), used for the page file_server roots.
+  s3:
+    data-dir: ${BLCKS_S3_ROOT:/storage/s3-data}
+    data-dir-web: ${BLCKS_S3_DATA_DIR_WEB:/srv/pages}
 
 # Actuator on its own port (binds all interfaces): never proxied nor published,
 # so /actuator/health is reachable for caddy's upstream health checks over the
@@ -42,10 +48,6 @@ solidblocks:
 management:
   server:
     port: ${BLCKS_MANAGEMENT_PORT:8090}
-
-# Filesystem backed S3 compatible API (served under /s3).
-s3:
-  root-dir: ${BLCKS_S3_ROOT:/storage/s3-data}
 
 # Caddy admin API used to configure the local page server (see
 # environments/local/docker-compose.core.yml).

@@ -9,6 +9,7 @@ import de.solidblocks.keycloak.KeycloakManager
 import de.solidblocks.keycloak.KeycloakProperties
 import de.solidblocks.provider.ansible.AnsibleProviderConfiguration
 import de.solidblocks.provider.libvirt.LibvirtConfiguration
+import de.solidblocks.s3.S3Properties
 import de.solidblocks.s3.storage.S3StorageBackend
 import org.mockito.Mockito.mock
 import org.springframework.boot.SpringBootConfiguration
@@ -18,6 +19,7 @@ import org.springframework.boot.autoconfigure.security.oauth2.resource.servlet.O
 import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration
 import org.springframework.boot.autoconfigure.security.servlet.SecurityFilterAutoConfiguration
 import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.ComponentScan
@@ -25,6 +27,9 @@ import org.springframework.context.annotation.FilterType
 import org.springframework.context.annotation.Import
 
 @SpringBootConfiguration
+// bound (not a manual @Bean) so contexts that additionally import S3Configuration
+// (which enables the same binding) end up with a single S3Properties bean
+@EnableConfigurationProperties(S3Properties::class)
 @EnableAutoConfiguration(
     exclude = [
         // needs an HttpSecurity bean, which the excluded security package would provide

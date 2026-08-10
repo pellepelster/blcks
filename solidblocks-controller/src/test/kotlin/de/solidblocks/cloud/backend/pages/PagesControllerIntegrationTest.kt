@@ -67,7 +67,7 @@ private const val CONTAINER_PAGES_ROOT = "/srv/pages"
     properties = [
         "spring.main.allow-bean-definition-overriding=true",
         "solidblocks.root-domain=pages-test.local",
-        "caddy.pages-root=$CONTAINER_PAGES_ROOT",
+        "solidblocks.s3.data-dir-web=$CONTAINER_PAGES_ROOT",
     ],
 )
 @ExtendWith(ModelTestbedExtension::class)
@@ -230,7 +230,7 @@ class PagesControllerIntegrationTest
             @JvmStatic
             @DynamicPropertySource
             fun s3Properties(registry: DynamicPropertyRegistry) {
-                registry.add("s3.root-dir") { s3Root.toString() }
+                registry.add("solidblocks.s3.data-dir") { s3Root.toString() }
             }
         }
     }

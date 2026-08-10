@@ -26,7 +26,7 @@ import java.nio.file.Path
 @EnableConfigurationProperties(S3Properties::class)
 class S3Configuration {
     @Bean
-    fun s3StorageBackend(properties: S3Properties): S3StorageBackend = FilesystemStorageBackend(Path.of(properties.rootDir))
+    fun s3StorageBackend(properties: S3Properties): S3StorageBackend = FilesystemStorageBackend(Path.of(properties.dataDir))
 
     @Bean
     fun s3Controller(

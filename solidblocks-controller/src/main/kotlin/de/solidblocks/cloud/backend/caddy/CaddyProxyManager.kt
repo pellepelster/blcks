@@ -13,6 +13,7 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.core.utils.isOpenApiProfile
 import de.solidblocks.keycloak.KeycloakProperties
+import de.solidblocks.s3.S3Properties
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.context.event.ApplicationReadyEvent
@@ -38,7 +39,7 @@ import java.util.concurrent.TimeUnit
  * - `console.<root-domain>` reverse proxies to this application, which serves the
  *   console (the Angular frontend baked into the jar) statically under /console
  * - `<page service name>.<tenant name>.<root-domain>` serves each page service from
- *   its bucket data directory (see [pagesRoot])
+ *   its bucket data directory (see [S3Properties.dataDirWeb])
  *
  * Unless `solidblocks.ssl-disable` is set, the hosts are served over https with
  * certificates obtained automatically from Let's Encrypt.
@@ -58,12 +59,7 @@ class CaddyProxyManager(
     // both reach back into the service layer, which collects the service managers
     @Lazy private val tenantsService: TenantsService,
     @Lazy private val servicesService: ServicesService,
-    /**
-     * Directory the S3 storage backend's buckets are visible under *inside Caddy*
-     * (the local compose stack mounts the storage root there).
-     */
-    @Value("\${caddy.pages-root:/srv/pages}")
-    private val pagesRoot: String,
+    private val s3Properties: S3Properties,
     /** Directory the maintenance page is visible under *inside Caddy*. */
     @Value("\${caddy.error-pages-root:/srv/error-pages}")
     private val errorPagesRoot: String,
@@ -94,7 +90,7 @@ class CaddyProxyManager(
     fun pageRoot(
         tenantName: String,
         pageName: String,
-    ) = "$pagesRoot/$tenantName-$pageName/data"
+    ) = "${s3Properties.dataDirWeb}/$tenantName-$pageName/data"
 
     @EventListener(ApplicationReadyEvent::class)
     fun reconcileOnStartup(event: ApplicationReadyEvent) {
