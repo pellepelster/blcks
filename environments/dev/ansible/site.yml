@@ -5,6 +5,9 @@
 
   vars:
     caddy_dir: "{{ storage_mount_point }}/caddy"
+    # BLCKS_DEBUG=1 mise run env:dev:ansible:run — evaluated on the machine
+    # running ansible, not on the server; any non-empty value enables it
+    blcks_debug: "{{ lookup('env', 'BLCKS_DEBUG') | length > 0 }}"
 
   # The caddy files live on the data volume, which the storage role mounts —
   # so they are provisioned in `tasks` (after `roles`), not in `pre_tasks`:
@@ -139,6 +142,9 @@
               KC_HOSTNAME: "https://idp.{{ blcks_root_domain }}"
               KC_HTTP_ENABLED: "true"
               KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+              # scoped to the keycloak categories: global debug drowns the log
+              # in Hibernate/Infinispan noise
+              KC_LOG_LEVEL: "{{ 'info,org.keycloak:debug' if blcks_debug else 'info' }}"
 
           - name: controller
             image: "{{ blcks_controller_image }}"
@@ -160,6 +166,10 @@
               CADDY_ADMINURL: "http://caddy:2019"
               KEYCLOAK_SERVERURL: "http://keycloak:8080"
               KEYCLOAK_PUBLICURL: "https://idp.{{ blcks_root_domain }}"
+              # where the registration email's action link drops the user
+              # afterwards; must match the blcks-frontend client's valid
+              # redirect uris (config stack), or executeActionsEmail 400s
+              KEYCLOAK_APPREDIRECTURI: "https://console.{{ blcks_root_domain }}"
               KEYCLOAK_ADMIN_PASSWORD: "{{ blcks_keycloak_admin_password }}"
               SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWKSETURI: >-
                 http://keycloak:8080/realms/blcks/protocol/openid-connect/certs
