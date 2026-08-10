@@ -27,3 +27,22 @@ variable "smtp_from" {
   type        = string
   default     = "no-reply@blcks.local"
 }
+
+variable "smtp_user" {
+  description = "SMTP auth username; empty sends without authentication (e.g. the local Mailpit)."
+  type        = string
+  default     = ""
+}
+
+variable "smtp_password" {
+  description = "SMTP auth password."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "smtp_ssl" {
+  description = "Whether smtp_host speaks implicit TLS (e.g. an smtps port)."
+  type        = bool
+  default     = false
+}

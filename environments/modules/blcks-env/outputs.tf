@@ -63,3 +63,9 @@ output "dns_zone" {
   description = "DNS zone the environment's records live in, empty when DNS is disabled."
   value       = var.dns_zone
 }
+
+output "keycloak_admin_password" {
+  description = "Keycloak bootstrap admin password, consumed by the config stack's keycloak provider"
+  value       = random_password.keycloak_admin.result
+  sensitive   = true
+}

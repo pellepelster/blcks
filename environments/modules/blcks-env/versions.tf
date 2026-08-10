@@ -22,9 +22,5 @@ terraform {
       source  = "hashicorp/local"
       version = "~> 2.5"
     }
-    keycloak = {
-      source  = "keycloak/keycloak"
-      version = "~> 5.0"
-    }
   }
 }

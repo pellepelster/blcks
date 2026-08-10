@@ -1,70 +1,66 @@
-resource "scaleway_account_project" "solidblocks" {
-  name = "solidblocks"
-}
-
-resource "scaleway_tem_domain" "solidblocks" {
-  project_id = scaleway_account_project.solidblocks.id
+resource "scaleway_tem_domain" "tem" {
+  project_id = var.scaleway_project_id
   accept_tos = true
-  name       = "tem.solidblocks.de"
+  name       = "mail.${var.root_domain}"
 }
 
-resource "scaleway_iam_application" "solidblocks_de" {
-  name = "solidblocks.de"
+resource "scaleway_iam_application" "tem" {
+  name = "blcks-dev"
 }
 
-resource "scaleway_iam_policy" "solidblocks_de_tem" {
-  name           = "solidblocks.de-tem"
-  application_id = scaleway_iam_application.solidblocks_de.id
+resource "scaleway_iam_policy" "tem" {
+  name           = "blcks-dev"
+  application_id = scaleway_iam_application.tem.id
 
   rule {
-    project_ids          = [scaleway_account_project.solidblocks.id]
+    project_ids          = [var.scaleway_project_id]
     permission_set_names = ["TransactionalEmailEmailSmtpCreate"]
   }
 }
 
-resource "scaleway_iam_api_key" "solidblocks_de" {
-  application_id = scaleway_iam_application.solidblocks_de.id
-  description    = "solidblocks.de"
+resource "scaleway_iam_api_key" "tem" {
+  description    = "blcks-dev"
+  application_id = scaleway_iam_application.tem.id
 }
 
 resource "hcloud_zone_rrset" "tem" {
-  zone = "solidblocks.de"
-  name = "tem"
+  zone = var.root_domain
+  name = "mail"
   type = "TXT"
   ttl  = 60
   records = [
-    { value = "\"v=spf1 ${scaleway_tem_domain.solidblocks.spf_config} -all\"" },
+    { value = "\"v=spf1 ${scaleway_tem_domain.tem.spf_config} -all\"" },
   ]
 }
 
 resource "hcloud_zone_rrset" "dkim" {
-  zone = "solidblocks.de"
-  name = trimsuffix(scaleway_tem_domain.solidblocks.dkim_name, ".solidblocks.de.")
+  zone = var.root_domain
+  name = trimsuffix(scaleway_tem_domain.tem.dkim_name, ".${var.root_domain}.")
   type = "TXT"
   ttl  = 60
   records = [
     {
-      value = provider::hcloud::txt_record(scaleway_tem_domain.solidblocks.dkim_config)
+      value = provider::hcloud::txt_record(scaleway_tem_domain.tem.dkim_config)
     },
   ]
 }
 
 resource "hcloud_zone_rrset" "dmarc" {
-  zone = "solidblocks.de"
-  name = "_dmarc.tem"
+  zone = var.root_domain
+  name = "_dmarc.mail"
   type = "TXT"
   ttl  = 60
   records = [
-    { value = "\"${scaleway_tem_domain.solidblocks.dmarc_config}\"" },
+    { value = "\"${scaleway_tem_domain.tem.dmarc_config}\"" },
   ]
 }
 
 resource "hcloud_zone_rrset" "mx" {
-  zone = "solidblocks.de"
-  name = "tem"
+  zone = var.root_domain
+  name = "mail"
   type = "MX"
   ttl  = 60
   records = [
-    { value = scaleway_tem_domain.solidblocks.mx_config },
+    { value = scaleway_tem_domain.tem.mx_config },
   ]
 }

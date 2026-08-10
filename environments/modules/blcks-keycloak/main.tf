@@ -27,8 +27,19 @@ resource "keycloak_realm" "blcks" {
       port              = var.smtp_port
       from              = var.smtp_from
       from_display_name = "Solidblocks"
-      ssl               = false
+      ssl               = var.smtp_ssl
       starttls          = false
+
+      # authenticated smtp (e.g. scaleway transactional email); mailpit stays
+      # auth-less with the empty default
+      dynamic "auth" {
+        for_each = var.smtp_user == "" ? [] : [var.smtp_user]
+
+        content {
+          username = auth.value
+          password = var.smtp_password
+        }
+      }
     }
   }
 }

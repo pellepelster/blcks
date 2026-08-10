@@ -1,0 +1,38 @@
+# Empties the blcks-dev-backup bucket (objects and stale multipart uploads)
+# while leaving the bucket itself intact; run via `mise run env:aws:clean`.
+#
+# Only the two object-level resource types are included, and the inverted
+# filters exclude everything outside the backup bucket — most importantly the
+# terraform state bucket's objects.
+
+blocklist:
+  # aws-nuke refuses to run without a blocklist; no production account exists
+  # yet, so a placeholder id keeps the safety mechanism armed
+  - "999999999999"
+
+# the dev account has no iam alias; bypassing the check needs this entry plus
+# the --no-alias-check flag
+bypass-alias-check-accounts:
+  - "182309360102"
+
+regions:
+  - eu-central-1
+
+resource-types:
+  includes:
+    - S3Object
+    - S3MultipartUpload
+
+accounts:
+  "182309360102":
+    filters:
+      S3Object:
+        - property: Bucket
+          type: exact
+          value: blcks-dev-backup
+          invert: true
+      S3MultipartUpload:
+        - property: Bucket
+          type: exact
+          value: blcks-dev-backup
+          invert: true

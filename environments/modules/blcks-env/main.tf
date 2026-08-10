@@ -45,6 +45,18 @@ resource "tls_private_key" "ssh" {
   algorithm = "ED25519"
 }
 
+# Pre-generated host keys pin the server's ssh identity in state: a replaced
+# server (taint/rebuild) comes back with the same identity, so the pinned
+# known_hosts below stays valid and clients never see a host key change.
+resource "tls_private_key" "host_ed25519" {
+  algorithm = "ED25519"
+}
+
+resource "tls_private_key" "host_rsa" {
+  algorithm = "RSA"
+  rsa_bits  = 4096
+}
+
 resource "hcloud_ssh_key" "blcks" {
   name       = "blcks-${var.name}-controller"
   public_key = tls_private_key.ssh.public_key_openssh
@@ -111,6 +123,20 @@ resource "hcloud_server" "blcks" {
   ssh_keys     = concat([hcloud_ssh_key.blcks.name], var.ssh_keys)
   firewall_ids = [hcloud_firewall.server.id]
 
+  # cloud-init installs the pinned host keys before sshd first starts, and only
+  # those: the image's pre-baked keys are deleted and nothing else is generated.
+  # (a changed user_data replaces the server)
+  user_data = join("\n", ["#cloud-config", yamlencode({
+    ssh_deletekeys  = true
+    ssh_genkeytypes = []
+    ssh_keys = {
+      ed25519_private = tls_private_key.host_ed25519.private_key_openssh
+      ed25519_public  = tls_private_key.host_ed25519.public_key_openssh
+      rsa_private     = tls_private_key.host_rsa.private_key_openssh
+      rsa_public      = tls_private_key.host_rsa.public_key_openssh
+    }
+  })])
+
   labels = merge(var.labels, {
     "blcks-environment" = var.name
   })
@@ -154,6 +180,25 @@ resource "local_file" "public_key" {
   directory_permission = "0700"
 }
 
+# The server's identity for every address it is reached under, written from the
+# pre-generated host keys: ssh verifies against this instead of learning keys on
+# first use.
+resource "local_file" "known_hosts" {
+  filename             = local.known_hosts_file
+  file_permission      = "0644"
+  directory_permission = "0700"
+  content = join("\n", [
+    for key in [
+      tls_private_key.host_ed25519.public_key_openssh,
+      tls_private_key.host_rsa.public_key_openssh,
+      ] : "${join(",", compact([
+        hcloud_primary_ip.ipv4.ip_address,
+        cidrhost(hcloud_primary_ip.ipv6.ip_network, 1),
+        var.dns_zone,
+    ]))} ${chomp(key)}"
+  ])
+}
+
 # `ssh -F <output>/ssh/config <name>` connects without touching the user's ssh setup.
 resource "local_file" "ssh_config" {
   filename             = local.ssh_config_file
@@ -167,9 +212,10 @@ resource "local_file" "ssh_config" {
       User root
       IdentityFile ${local.private_key_file}
       IdentitiesOnly yes
-      # the environment is disposable, so its host keys are kept out of ~/.ssh
+      # the host keys are pinned (pre-generated and installed via cloud-init),
+      # so the identity is asserted up front instead of learned on first use
       UserKnownHostsFile ${local.known_hosts_file}
-      StrictHostKeyChecking accept-new
+      StrictHostKeyChecking yes
   EOT
 }
 
