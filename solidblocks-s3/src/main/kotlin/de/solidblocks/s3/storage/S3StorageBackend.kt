@@ -104,6 +104,9 @@ interface S3StorageBackend {
         key: String,
     )
 
+    /** Deletes the bucket with all its objects; idempotent, a missing bucket is not an error. */
+    fun deleteBucket(bucket: String)
+
     fun listObjects(
         bucket: String,
         prefix: String?,

@@ -2,9 +2,11 @@ package de.solidblocks.cloud.backend.user
 
 import de.solidblocks.base.throwIfHasErrors
 import de.solidblocks.cloud.backend.validation.validateName
+import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.User
 import de.solidblocks.cloud.model.UserRepository
 import de.solidblocks.cloud.model.entities.TenantId
+import de.solidblocks.cloud.model.entities.UserResourceId
 import org.springframework.stereotype.Service
 
 @Service
@@ -17,9 +19,10 @@ class UserService(
         name: String,
         keycloakSub: String,
         tenant: TenantId,
+        resourceId: UserResourceId = UserResourceId(ModelConstants.newResourceId()),
     ): User {
         validate(name).throwIfHasErrors()
-        return userRepository.create(name, keycloakSub, tenant)
+        return userRepository.create(name, keycloakSub, tenant, resourceId)
     }
 
     fun hasUser(

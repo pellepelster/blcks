@@ -2,12 +2,14 @@ package de.solidblocks.cloud.model
 
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
+import de.solidblocks.cloud.model.ModelConstants.newResourceId
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.db.tables.references.USERS
 import de.solidblocks.cloud.model.entities.EntityName
 import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.entities.UserId
 import de.solidblocks.cloud.model.entities.UserName
+import de.solidblocks.cloud.model.entities.UserResourceId
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import org.jooq.Condition
 import org.jooq.DSLContext
@@ -25,6 +27,7 @@ class UserRepository(
         name: String,
         keycloakSub: String,
         tenant: TenantId,
+        resourceId: UserResourceId = UserResourceId(newResourceId()),
     ): User {
         EntityName.requireValid(name)
 
@@ -33,11 +36,11 @@ class UserRepository(
 
         dsl
             .insertInto(USERS)
-            .columns(USERS.ID, USERS.NAME, USERS.KEYCLOAK_SUB, USERS.CREATED, USERS.TENANT)
-            .values(id.uuid, name, keycloakSub, now, tenant.uuid)
+            .columns(USERS.ID, USERS.RESOURCE_ID, USERS.NAME, USERS.KEYCLOAK_SUB, USERS.CREATED, USERS.TENANT)
+            .values(id.uuid, resourceId.id, name, keycloakSub, now, tenant.uuid)
             .execute()
 
-        return User(id, UserName(name), keycloakSub, tenant, now.toInstant())
+        return User(id, UserName(name), resourceId, keycloakSub, tenant, now.toInstant())
     }
 
     /**
@@ -75,7 +78,7 @@ class UserRepository(
         limit: Int?,
     ): List<User> =
         dsl
-            .select(USERS.ID, USERS.NAME, USERS.KEYCLOAK_SUB, USERS.CREATED, USERS.TENANT)
+            .select(USERS.ID, USERS.RESOURCE_ID, USERS.NAME, USERS.KEYCLOAK_SUB, USERS.CREATED, USERS.TENANT)
             .from(USERS)
             .join(TENANTS)
             .on(USERS.TENANT.eq(TENANTS.ID))
@@ -103,6 +106,7 @@ class UserRepository(
         User(
             id = UserId(get(USERS.ID)!!),
             name = UserName(get(USERS.NAME)!!),
+            resourceId = UserResourceId(get(USERS.RESOURCE_ID)!!),
             keycloakSub = get(USERS.KEYCLOAK_SUB)!!,
             tenant = TenantId(get(USERS.TENANT)!!),
             created = get(USERS.CREATED)!!.toInstant(),

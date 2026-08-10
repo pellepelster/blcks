@@ -329,6 +329,17 @@ class FilesystemStorageBackend(
         return mapper.readValue(file.toFile())
     }
 
+    override fun deleteBucket(bucket: String) {
+        if (!bucket.matches(BUCKET_NAME_REGEX)) {
+            return
+        }
+        // resolve without requireBucket, which would create the directories
+        val bucketRoot = root.resolve(bucket)
+        if (Files.exists(bucketRoot)) {
+            bucketRoot.toFile().deleteRecursively()
+        }
+    }
+
     private fun requireBucket(bucket: String): Path {
         if (!bucket.matches(BUCKET_NAME_REGEX)) throw NoSuchBucketException(bucket)
         val bucketRoot = root.resolve(bucket)

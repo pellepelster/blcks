@@ -83,6 +83,30 @@ class TenantRegisterCommand :
     }
 }
 
+class TenantListCommand : CliktCommand(name = "list", help = "List all tenants") {
+    private val context by requireObject<CliContext>()
+
+    override fun run() {
+        val response = callApi { context.api.admin.adminListTenants() }
+        response.forEach { echo("${it.name}  ${it.resourceId}  ${it.status}  ${it.health}") }
+    }
+}
+
+class TenantDeleteCommand :
+    CliktCommand(
+        name = "delete",
+        help = "Delete a tenant and all its data, including the Keycloak users and group",
+    ) {
+    private val context by requireObject<CliContext>()
+
+    private val name by option("--name", help = "Tenant / organization name").required()
+
+    override fun run() {
+        callApi { context.api.admin.adminDeleteTenant(name) }
+        echo("deleted tenant '$name'")
+    }
+}
+
 class ProviderCommand : CliktCommand(name = "provider", help = "Provider administration commands") {
     override fun run() = Unit
 }
@@ -197,7 +221,7 @@ fun main(args: Array<String>) =
             LoginCommand(),
             LogoutCommand(),
             AdminCommand().subcommands(AdminWhoamiCommand()),
-            TenantCommand().subcommands(TenantRegisterCommand()),
+            TenantCommand().subcommands(TenantRegisterCommand(), TenantListCommand(), TenantDeleteCommand()),
             ProviderCommand().subcommands(ProviderCreateCommand(), ProviderListCommand(), ProviderGetCommand()),
             ServerTypeCommand().subcommands(ServerTypeCreateCommand(), ServerTypeListCommand(), ServerTypeGetCommand()),
         ).main(args)

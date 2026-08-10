@@ -21,6 +21,10 @@ class TenantResourceId(
     id: String,
 ) : EntityResourceId(id)
 
+class UserResourceId(
+    id: String,
+) : EntityResourceId(id)
+
 class ResourceGroupResourceId(
     id: String,
 ) : EntityResourceId(id)

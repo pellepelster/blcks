@@ -33,6 +33,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.Duration
 import java.time.Instant
 import java.util.Date
+import java.util.UUID
 
 @Component
 class JobManager(
@@ -128,7 +129,12 @@ class JobManager(
     }
 
     fun <T : Entity<ID>, ID : EntityId> deleteAllJobsForEntity(entity: T) {
-        scheduler.getJobKeys(GroupMatcher.jobGroupEquals(jobGroupName(entity))).forEach {
+        deleteAllJobsFor(entity.id.uuid)
+    }
+
+    /** Deletes every job scheduled for the entity with [id]; the tenant wipe only has raw ids. */
+    fun deleteAllJobsFor(id: UUID) {
+        scheduler.getJobKeys(GroupMatcher.jobGroupEquals(id.toString())).forEach {
             scheduler.deleteJob(it)
         }
     }

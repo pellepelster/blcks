@@ -53,6 +53,7 @@ class KeycloakManager(
     fun createUser(
         name: String,
         email: String,
+        attributes: Map<String, String> = emptyMap(),
     ): String {
         val user =
             UserRepresentation().apply {
@@ -63,6 +64,7 @@ class KeycloakManager(
                 isEnabled = true
                 isEmailVerified = false
                 requiredActions = REQUIRED_ACTIONS
+                this.attributes = attributes.mapValues { listOf(it.value) }
             }
 
         keycloak.realm(properties.realm).users().create(user).use { response ->
@@ -90,6 +92,7 @@ class KeycloakManager(
         name: String,
         email: String,
         password: String,
+        attributes: Map<String, String> = emptyMap(),
     ): String {
         val user =
             UserRepresentation().apply {
@@ -100,6 +103,7 @@ class KeycloakManager(
                 isEnabled = true
                 isEmailVerified = true
                 requiredActions = emptyList()
+                this.attributes = attributes.mapValues { listOf(it.value) }
                 credentials =
                     listOf(
                         CredentialRepresentation().apply {
@@ -137,8 +141,15 @@ class KeycloakManager(
      *
      * @return the created group id.
      */
-    fun createGroup(name: String): String {
-        val group = GroupRepresentation().apply { this.name = name }
+    fun createGroup(
+        name: String,
+        attributes: Map<String, String> = emptyMap(),
+    ): String {
+        val group =
+            GroupRepresentation().apply {
+                this.name = name
+                this.attributes = attributes.mapValues { listOf(it.value) }
+            }
 
         keycloak.realm(properties.realm).groups().add(group).use { response ->
             return when (response.status) {
@@ -188,6 +199,46 @@ class KeycloakManager(
         }
     }
 
+    /**
+     * Deletes the group [name] and every user that is a member of it, for the
+     * admin tenant wipe. Best-effort and idempotent: a missing group is not an
+     * error, and member/group deletion failures are logged, not thrown, so the
+     * database side of the wipe stands and a re-run can finish the cleanup.
+     */
+    fun deleteGroupWithMembers(name: String) {
+        val groupId = findGroupId(name)
+        if (groupId == null) {
+            log.info { "no Keycloak group '$name' to delete" }
+            return
+        }
+
+        val group = keycloak.realm(properties.realm).groups().group(groupId)
+        val members =
+            runCatching {
+                generateSequence(0) { it + MEMBER_PAGE_SIZE }
+                    .map { offset -> group.members(offset, MEMBER_PAGE_SIZE) }
+                    .takeWhile { it.isNotEmpty() }
+                    .flatten()
+                    .toList()
+            }.getOrElse {
+                log.warn(it) { "failed to list members of Keycloak group '$name'" }
+                emptyList()
+            }
+
+        members.forEach { member ->
+            runCatching {
+                keycloak
+                    .realm(properties.realm)
+                    .users()
+                    .delete(member.id)
+                    .close()
+            }.onFailure { log.warn(it) { "failed to delete Keycloak user '${member.id}' of group '$name'" } }
+        }
+
+        runCatching { group.remove() }
+            .onFailure { log.warn(it) { "failed to delete Keycloak group '$name'" } }
+    }
+
     /** Adds the user [userId] to the group [groupId]. */
     fun addUserToGroup(
         userId: String,
@@ -216,5 +267,6 @@ class KeycloakManager(
     companion object {
         private val REQUIRED_ACTIONS = listOf("UPDATE_PASSWORD", "VERIFY_EMAIL")
         private val EMAIL_PATTERN = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+        private const val MEMBER_PAGE_SIZE = 100
     }
 }

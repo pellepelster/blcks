@@ -37,6 +37,7 @@ class TenantsRepository(
     fun create(
         name: String,
         permissions: ResourcePermissions,
+        resourceId: TenantResourceId = TenantResourceId(newResourceId()),
     ): TenantEntity {
         EntityName.requireValid(name)
 
@@ -49,7 +50,7 @@ class TenantsRepository(
                 TENANTS.RESOURCE_ID,
                 TENANTS.NAME,
                 TENANTS.CREATED,
-            ).values(id.uuid, newResourceId(), name, modelNow())
+            ).values(id.uuid, resourceId.id, name, modelNow())
             .execute()
 
         return checkNotNull(get(id, permissions)) {

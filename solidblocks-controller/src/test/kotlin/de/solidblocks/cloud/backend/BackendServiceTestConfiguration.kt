@@ -9,6 +9,7 @@ import de.solidblocks.keycloak.KeycloakManager
 import de.solidblocks.keycloak.KeycloakProperties
 import de.solidblocks.provider.ansible.AnsibleProviderConfiguration
 import de.solidblocks.provider.libvirt.LibvirtConfiguration
+import de.solidblocks.s3.storage.S3StorageBackend
 import org.mockito.Mockito.mock
 import org.springframework.boot.SpringBootConfiguration
 import org.springframework.boot.actuate.autoconfigure.security.servlet.ManagementWebSecurityAutoConfiguration
@@ -72,6 +73,10 @@ class BackendServiceTestConfiguration {
     // external systems are mocked by default; tests that need a real one override this bean
     @Bean
     fun caddyManager(): CaddyManager = mock()
+
+    // page bucket data lives on disk behind this backend; the wipe tests only verify the calls
+    @Bean
+    fun s3StorageBackend(): S3StorageBackend = mock()
 
     // static stand-in for the KeycloakConfig-bound properties the tests never connect to
     @Bean

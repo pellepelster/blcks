@@ -1,9 +1,13 @@
 package de.solidblocks.cloud.backend.register
 
+import de.solidblocks.base.BaseConstants
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.cloud.backend.error.ValidationErrorsException
 import de.solidblocks.cloud.backend.tenant.TenantsService
 import de.solidblocks.cloud.backend.user.UserService
+import de.solidblocks.cloud.model.ModelConstants.newResourceId
+import de.solidblocks.cloud.model.entities.TenantResourceId
+import de.solidblocks.cloud.model.entities.UserResourceId
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.keycloak.KeycloakManager
 import org.springframework.stereotype.Component
@@ -35,12 +39,17 @@ class RegistrationService(
         // Keycloak user/group must be removed by hand — otherwise they are orphaned and the
         // email/name stay permanently "taken". Compensate on any failure up to (and including) the
         // DB commit; the email is sent afterwards, where a send failure no longer orphans anything.
-        val sub = keycloakManager.createUser(name, email)
+        // pre-generated so the keycloak objects carry them as metadata from the
+        // start; the db rows created by the provisioner use the same ids
+        val tenantResourceId = TenantResourceId(newResourceId())
+        val userResourceId = UserResourceId(newResourceId())
+
+        val sub = keycloakManager.createUser(name, email, userAttributes(name, userResourceId))
         var groupId: String? = null
         try {
-            groupId = keycloakManager.createGroup(name)
+            groupId = keycloakManager.createGroup(name, tenantAttributes(name, tenantResourceId))
             keycloakManager.addUserToGroup(sub, groupId)
-            tenantProvisioner.provision(name, sub)
+            tenantProvisioner.provision(name, sub, tenantResourceId, userResourceId)
         } catch (exception: Exception) {
             keycloakManager.deleteUserAndGroup(sub, groupId)
             throw exception
@@ -75,12 +84,15 @@ class RegistrationService(
             throw ValidationErrorsException(availabilityErrors)
         }
 
-        val sub = keycloakManager.createActiveUser(name, email, password)
+        val tenantResourceId = TenantResourceId(newResourceId())
+        val userResourceId = UserResourceId(newResourceId())
+
+        val sub = keycloakManager.createActiveUser(name, email, password, userAttributes(name, userResourceId))
         var groupId: String? = null
         try {
-            groupId = keycloakManager.createGroup(name)
+            groupId = keycloakManager.createGroup(name, tenantAttributes(name, tenantResourceId))
             keycloakManager.addUserToGroup(sub, groupId)
-            tenantProvisioner.provision(name, sub)
+            tenantProvisioner.provision(name, sub, tenantResourceId, userResourceId)
         } catch (exception: Exception) {
             keycloakManager.deleteUserAndGroup(sub, groupId)
             throw exception
@@ -88,6 +100,22 @@ class RegistrationService(
 
         return RegisteredUser(name, email)
     }
+
+    private fun tenantAttributes(
+        name: String,
+        resourceId: TenantResourceId,
+    ) = mapOf(
+        BaseConstants.tenantNameLabel to name,
+        BaseConstants.tenantResourceIdLabel to resourceId.id,
+    )
+
+    private fun userAttributes(
+        name: String,
+        resourceId: UserResourceId,
+    ) = mapOf(
+        BaseConstants.userNameLabel to name,
+        BaseConstants.userResourceIdLabel to resourceId.id,
+    )
 
     private fun validatePassword(password: String): List<ErrorMessage> =
         if (password.isBlank()) {
@@ -106,8 +134,10 @@ class TenantProvisioner(
     fun provision(
         name: String,
         sub: String,
+        tenantResourceId: TenantResourceId = TenantResourceId(newResourceId()),
+        userResourceId: UserResourceId = UserResourceId(newResourceId()),
     ) {
-        val tenant = tenantsService.create(name, adminPermissions())
-        userService.addUser(name, sub, tenant.id)
+        val tenant = tenantsService.create(name, adminPermissions(), tenantResourceId)
+        userService.addUser(name, sub, tenant.id, userResourceId)
     }
 }

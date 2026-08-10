@@ -6,25 +6,31 @@ import de.solidblocks.cloud.backend.admin.model.AdminProviderResponse
 import de.solidblocks.cloud.backend.admin.model.AdminRegisterRequest
 import de.solidblocks.cloud.backend.admin.model.AdminRegisterResponse
 import de.solidblocks.cloud.backend.admin.model.AdminServerTypeResponse
+import de.solidblocks.cloud.backend.admin.model.AdminTenantResponse
 import de.solidblocks.cloud.backend.admin.model.AdminWhoamiResponse
 import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.backend.register.RegistrationService
 import de.solidblocks.cloud.backend.security.SolidblocksAdminPrincipal
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
+import de.solidblocks.cloud.backend.tenant.TenantsService
 import de.solidblocks.cloud.model.entities.ProviderName
 import de.solidblocks.cloud.model.entities.ServerTypeName
+import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.providers.ProviderEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
+import de.solidblocks.cloud.model.tenants.TenantEntity
 import io.swagger.v3.oas.annotations.Operation
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.security.core.annotation.AuthenticationPrincipal
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 
@@ -41,6 +47,7 @@ class AdminController(
     private val registrationService: RegistrationService,
     private val providerService: ProviderService,
     private val serverTypeService: ServerTypeService,
+    private val tenantsService: TenantsService,
 ) {
     @Operation(operationId = "adminWhoami")
     @GetMapping(value = ["/whoami"], produces = [MediaType.APPLICATION_JSON_VALUE])
@@ -64,6 +71,30 @@ class AdminController(
     ): AdminRegisterResponse {
         val registered = registrationService.registerActive(request.name, request.email, request.password)
         return AdminRegisterResponse(registered.name, registered.email)
+    }
+
+    @Operation(operationId = "adminListTenants")
+    @GetMapping(value = ["/tenants"], produces = [MediaType.APPLICATION_JSON_VALUE])
+    fun listTenants(
+        @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
+    ): List<AdminTenantResponse> = tenantsService.list(adminPermissions()).map { it.toResponse() }
+
+    /**
+     * Removes a tenant and all its data: the whole database graph, scheduled
+     * jobs, page bucket data, and the Keycloak group with its members. On an
+     * unknown tenant the Keycloak cleanup still runs before the 404, so a
+     * partially failed wipe can be completed by re-running.
+     */
+    @Operation(operationId = "adminDeleteTenant")
+    @DeleteMapping(value = ["/tenants/{name}"])
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun deleteTenant(
+        @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
+        @PathVariable name: String,
+    ) {
+        if (!tenantsService.delete(TenantName(name))) {
+            throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        }
     }
 
     @Operation(operationId = "adminCreateProvider")
@@ -134,6 +165,14 @@ class AdminController(
 }
 
 private fun ProviderEntity.toResponse() = AdminProviderResponse(name = name.name, type = type)
+
+private fun TenantEntity.toResponse() =
+    AdminTenantResponse(
+        name = name.name,
+        resourceId = resourceId.id,
+        status = status.status.name,
+        health = health.status.name,
+    )
 
 private fun ServerTypeEntity.toResponse() =
     AdminServerTypeResponse(
