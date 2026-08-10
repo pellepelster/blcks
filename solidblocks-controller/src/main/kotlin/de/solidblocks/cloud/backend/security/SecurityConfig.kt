@@ -47,6 +47,10 @@ class SecurityConfig(
         http
             .csrf { it.disable() }
             .cors {}
+            // keycloak-js checks the session by loading the console's
+            // silent-check-sso.html in a hidden same-origin iframe; the default
+            // DENY blocks that and breaks the login flow
+            .headers { headers -> headers.frameOptions { it.sameOrigin() } }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .authorizeHttpRequests {
                 it

@@ -348,6 +348,13 @@ run = [
   "mise run env:local:core:clean",
 ]
 
+[tasks."contrib:pages:hugo"]
+description = "Run hugo in the contrib hello-world site, e.g. `mise run contrib:pages:hugo -- server`"
+dir = "{{config_root}}/contrib/pages/hugo"
+# mise appends everything after `--` to the command, so all args (including
+# flags like --minify) go straight to the hugo binary
+run = "hugo"
+
 [tasks."format"]
 description = "Run all formatters: Spotless (Kotlin/Gradle) and Prettier (Angular/TS)"
 run = [

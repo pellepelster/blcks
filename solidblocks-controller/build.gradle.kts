@@ -125,5 +125,4 @@ docker {
     }
 }
 
-
 tasks.getByName("dockerBuildImage").dependsOn("assemble")

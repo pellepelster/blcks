@@ -45,7 +45,7 @@ management:
 
 # Filesystem backed S3 compatible API (served under /s3).
 s3:
-  root-dir: ${BLCKS_S3_ROOT:build/s3-data}
+  root-dir: ${BLCKS_S3_ROOT:/storage/s3-data}
 
 # Caddy admin API used to configure the local page server (see
 # environments/local/docker-compose.core.yml).

@@ -11,7 +11,17 @@
 </ng-template>
 
 <div id="kc-info-message" class="text-center mt-3">
-    <p class="text-muted" [innerHTML]="infoMessage | kcSanitize: 'html'"></p>
+    @if (summaryMessage) {
+        <p class="text-muted" [innerHTML]="summaryMessage | kcSanitize: 'html'"></p>
+    }
+
+    @if (requiredActionLabels.length > 0) {
+        <ul class="list-group mb-4">
+            @for (label of requiredActionLabels; track label) {
+                <li class="list-group-item" [innerHTML]="label | kcSanitize: 'html'"></li>
+            }
+        </ul>
+    }
 
     @if (!skipLink) {
         @if (pageRedirectUri) {

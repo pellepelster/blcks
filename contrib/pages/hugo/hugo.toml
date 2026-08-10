@@ -1,0 +1,9 @@
+baseURL = '/'
+languageCode = 'en-us'
+title = 'Hello World'
+
+
+[deployment]
+[[deployment.targets]]
+name = "blcks"
+URL = "s3://mailtest1-test1?endpoint=http://s3.blcks-test.de&region=blcks&use_path_style=true"

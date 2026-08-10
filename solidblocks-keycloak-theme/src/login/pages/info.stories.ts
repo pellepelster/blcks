@@ -14,6 +14,20 @@ export default meta;
 type Story = StoryObj<KcPageStory>;
 export const Default: Story = {};
 
+/** The finish-registration page from the email link: pending actions as a list. */
+export const RequiredActions: Story = {
+    globals: {
+        kcContext: {
+            message: {
+                type: 'info',
+                summary: 'Perform the following action(s)'
+            },
+            requiredActions: ['UPDATE_PASSWORD', 'VERIFY_EMAIL'],
+            actionUri: '#'
+        }
+    }
+};
+
 /** The confirmation shown after the registration email's actions are completed. */
 export const AccountUpdated: Story = {
     globals: {

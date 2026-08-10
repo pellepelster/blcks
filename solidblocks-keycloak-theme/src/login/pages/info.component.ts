@@ -48,17 +48,14 @@ export class InfoComponent extends ComponentReference {
     infoNode = viewChild<TemplateRef<HTMLElement>>('infoNode');
     socialProvidersNode = viewChild<TemplateRef<HTMLElement>>('socialProvidersNode');
 
-    get infoMessage(): string {
-        let html = this.kcContext.message.summary;
-        if (this.kcContext.requiredActions) {
-            html += '<b>';
-            html += this.kcContext.requiredActions
-                .map((requiredAction) =>
-                    this.i18n.advancedMsgStr(`requiredAction.${requiredAction}`)
-                )
-                .join(', ');
-            html += '</b>';
-        }
-        return html;
+    /** The header already shows the summary when there is no messageHeader — don't repeat it. */
+    get summaryMessage(): string | undefined {
+        return this.kcContext.messageHeader ? this.kcContext.message.summary : undefined;
+    }
+
+    get requiredActionLabels(): string[] {
+        return (this.kcContext.requiredActions ?? []).map((requiredAction) =>
+            this.i18n.advancedMsgStr(`requiredAction.${requiredAction}`)
+        );
     }
 }
