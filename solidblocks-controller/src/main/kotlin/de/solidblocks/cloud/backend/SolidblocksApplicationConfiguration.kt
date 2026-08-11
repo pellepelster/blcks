@@ -7,6 +7,7 @@ import de.solidblocks.keycloak.KeycloakConfig
 import de.solidblocks.provider.ansible.AnsibleProviderConfiguration
 import de.solidblocks.provider.libvirt.LibvirtConfiguration
 import de.solidblocks.s3.S3Configuration
+import de.solidblocks.victorialogs.VictoriaLogsConfiguration
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Configuration
@@ -25,6 +26,7 @@ import org.springframework.scheduling.annotation.EnableScheduling
     KeycloakConfig::class,
     S3Configuration::class,
     CaddyConfiguration::class,
+    VictoriaLogsConfiguration::class,
 )
 @EnableConfigurationProperties
 @ConfigurationPropertiesScan(basePackageClasses = [SolidblocksApplicationConfiguration::class])

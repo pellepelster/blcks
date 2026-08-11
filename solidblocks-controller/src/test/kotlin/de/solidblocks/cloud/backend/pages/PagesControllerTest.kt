@@ -19,11 +19,16 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.status.EntityStatus
 import de.solidblocks.cloud.model.tenants.TenantEntity
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.http.HttpStatus
+import org.springframework.web.server.ResponseStatusException
 import java.util.UUID
 
 @SpringBootTest(
@@ -44,9 +49,17 @@ class PagesControllerTest
         private val tenantsService: TenantsService,
         private val pagesService: PagesService,
         private val domainsService: DomainsService,
+        private val pageMetricsService: PageMetricsService,
     ) {
         private val controller =
-            PagesController(servicesService, entityStatusService, caddyProxyManager, pagesService, domainsService)
+            PagesController(
+                servicesService,
+                entityStatusService,
+                caddyProxyManager,
+                pagesService,
+                domainsService,
+                pageMetricsService,
+            )
 
         private fun provisionTenant(): TenantEntity {
             val name = randomName("tenant")
@@ -86,5 +99,77 @@ class PagesControllerTest
             pages["with-status"]!!.health shouldBe "healthy"
             pages["without-status"]!!.status shouldBe "unknown"
             pages["without-status"]!!.health shouldBe "unknown"
+        }
+
+        // the log store is mocked in BackendServiceTestConfiguration and answers with no
+        // series, which is exactly a page that has never served a request
+        @Test
+        fun `metrics answers a page without traffic with an all zero window`() {
+            val tenant = provisionTenant()
+            val page = servicesService.createFromWizard(tenant.id, "pages", "quiet", emptyMap(), permissions(tenant))
+
+            val metrics = controller.metrics(principal(tenant), page.id.uuid, null)
+
+            metrics.range shouldBe "24h"
+            metrics.buckets shouldHaveSize 24
+            metrics.series.map { it.statusClass } shouldBe listOf("2xx", "3xx", "4xx", "5xx")
+            metrics.series.forEach { it.values shouldHaveSize 24 }
+            metrics.totalRequests shouldBe 0
+            metrics.errorRate shouldBe 0.0
+            metrics.statusCodes.shouldBeEmpty()
+            metrics.bytes shouldHaveSize 24
+            metrics.totalBytes shouldBe 0
+        }
+
+        @Test
+        fun `metrics widens the bucket instead of the column count for the longer ranges`() {
+            val tenant = provisionTenant()
+            val page = servicesService.createFromWizard(tenant.id, "pages", "ranges", emptyMap(), permissions(tenant))
+
+            controller.metrics(principal(tenant), page.id.uuid, "7d").let {
+                it.buckets shouldHaveSize 28
+                it.stepSeconds shouldBe 21600
+            }
+            controller.metrics(principal(tenant), page.id.uuid, "30d").let {
+                it.buckets shouldHaveSize 30
+                it.stepSeconds shouldBe 86400
+            }
+        }
+
+        @Test
+        fun `metrics rejects an unknown range`() {
+            val tenant = provisionTenant()
+            val page = servicesService.createFromWizard(tenant.id, "pages", "bad-range", emptyMap(), permissions(tenant))
+
+            val exception =
+                shouldThrow<ResponseStatusException> { controller.metrics(principal(tenant), page.id.uuid, "1y") }
+
+            exception.statusCode shouldBe HttpStatus.BAD_REQUEST
+        }
+
+        // the same lookup also rejects a service that is not of type pages, but `pages` is
+        // the only type the wizard registry knows, so there is nothing else to create here
+        @Test
+        fun `metrics answers not found for a page that does not exist`() {
+            val tenant = provisionTenant()
+
+            val exception =
+                shouldThrow<ResponseStatusException> { controller.metrics(principal(tenant), UUID.randomUUID(), null) }
+
+            exception.statusCode shouldBe HttpStatus.NOT_FOUND
+        }
+
+        // there is no @PreAuthorize to assert on: the permissions filter in the repository
+        // is the authorization, so a foreign page is simply never returned to be queried
+        @Test
+        fun `metrics answers not found for a page of another tenant`() {
+            val owner = provisionTenant()
+            val other = provisionTenant()
+            val page = servicesService.createFromWizard(owner.id, "pages", "private", emptyMap(), permissions(owner))
+
+            val exception =
+                shouldThrow<ResponseStatusException> { controller.metrics(principal(other), page.id.uuid, null) }
+
+            exception.statusCode shouldBe HttpStatus.NOT_FOUND
         }
     }

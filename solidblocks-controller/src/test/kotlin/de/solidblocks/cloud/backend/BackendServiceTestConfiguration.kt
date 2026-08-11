@@ -11,6 +11,7 @@ import de.solidblocks.provider.ansible.AnsibleProviderConfiguration
 import de.solidblocks.provider.libvirt.LibvirtConfiguration
 import de.solidblocks.s3.S3Properties
 import de.solidblocks.s3.storage.S3StorageBackend
+import de.solidblocks.victorialogs.VictoriaLogsManager
 import org.mockito.Mockito.mock
 import org.springframework.boot.SpringBootConfiguration
 import org.springframework.boot.actuate.autoconfigure.security.servlet.ManagementWebSecurityAutoConfiguration
@@ -78,6 +79,13 @@ class BackendServiceTestConfiguration {
     // external systems are mocked by default; tests that need a real one override this bean
     @Bean
     fun caddyManager(): CaddyManager = mock()
+
+    // the log store is an external system like the others. Mockito answers the stats
+    // query with an empty list, which is exactly a page that has served nothing, so the
+    // metrics tests need no stubbing for that case; PageMetricsServiceTest drives the
+    // real manager against a local http server instead
+    @Bean
+    fun victoriaLogsManager(): VictoriaLogsManager = mock()
 
     // page bucket data lives on disk behind this backend; the wipe tests only verify the calls
     @Bean

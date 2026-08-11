@@ -45,6 +45,14 @@ management:
 caddy:
   admin-url: ${BLCKS_CADDY_URL:http://localhost:2019}
 
+# The log store holding the caddy access logs the page metrics are computed from,
+# reached through vmauth with the account scoped to the /select/ paths. The default is
+# the local stack's instance, which runs without vmauth and ignores the credentials.
+victorialogs:
+  url: ${VICTORIALOGS_URL:http://localhost:9428}
+  username: ${VICTORIALOGS_USERNAME:controller}
+  password: ${VICTORIALOGS_PASSWORD:}
+
 # Keycloak connection used to provision users from the register endpoint.
 keycloak:
   server-url: http://localhost:8081
