@@ -65,7 +65,7 @@ class DeploymentService(
         activityLogService.log(
             deployment,
             ActivityLogSeverity.info,
-            "deployment of service '${deployment.service.name.name}' (${deployment.resourceId.id}) created",
+            "created deployment for service '${deployment.service.name.name}' (${deployment.resourceId.id})",
         )
         return deployment
     }
