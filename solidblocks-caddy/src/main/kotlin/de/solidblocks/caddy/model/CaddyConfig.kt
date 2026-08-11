@@ -12,6 +12,8 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class CaddyConfig(
     val admin: CaddyAdmin? = null,
+    /** Sibling of [apps], not part of it: it is pushed to `/config/logging`, not `/config/apps`. */
+    val logging: CaddyLogging? = null,
     val apps: CaddyApps? = null,
 )
 
@@ -65,6 +67,28 @@ data class CaddyServer(
     val automaticHttps: CaddyAutomaticHttps? = null,
     /** Routes handling errors raised by [routes], e.g. proxy failures. */
     val errors: CaddyErrorRoutes? = null,
+    /**
+     * Presence of this object is what enables access logging for the server; an empty
+     * one is enough, and is what the caddyfile `log` directive adapts to.
+     */
+    val logs: CaddyServerLogs? = null,
+)
+
+/**
+ * Per-server access log settings. All fields are optional: an empty object only turns
+ * access logging on, leaving every request on the default `http.log.access` logger.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class CaddyServerLogs(
+    @JsonProperty("default_logger_name")
+    val defaultLoggerName: String? = null,
+    /** Host name to logger names; caddy takes an array per host since 2.9. */
+    @JsonProperty("logger_names")
+    val loggerNames: Map<String, List<String>>? = null,
+    @JsonProperty("skip_hosts")
+    val skipHosts: List<String>? = null,
+    @JsonProperty("skip_unmapped_hosts")
+    val skipUnmappedHosts: Boolean? = null,
 )
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -103,8 +127,20 @@ data class CaddyMatch(
     JsonSubTypes.Type(CaddyReverseProxy::class, name = "reverse_proxy"),
     JsonSubTypes.Type(CaddySubroute::class, name = "subroute"),
     JsonSubTypes.Type(CaddyRewrite::class, name = "rewrite"),
+    JsonSubTypes.Type(CaddyLogAppend::class, name = "log_append"),
 )
 sealed class CaddyHandler
+
+/**
+ * Adds one field to the access log record of the request passing through it. It is a
+ * passthrough, so it belongs in front of the handler actually answering the request,
+ * and one instance is needed per field.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class CaddyLogAppend(
+    val key: String,
+    val value: String,
+) : CaddyHandler()
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class CaddyStaticResponse(
@@ -171,3 +207,74 @@ data class CaddyRewrite(
 data class CaddySubroute(
     val routes: List<CaddyRoute> = emptyList(),
 ) : CaddyHandler()
+
+/**
+ * Top-level `logging` config (https://caddyserver.com/docs/json/logging/). Caddy always
+ * has a log named `default`; naming it here customizes it.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class CaddyLogging(
+    val logs: Map<String, CaddyLog> = emptyMap(),
+)
+
+/**
+ * One log sink. [include] and [exclude] select by logger namespace, e.g. `http.log.access`
+ * for all access logs — a message reaching two logs is written twice, so the log taking
+ * the access records and the `default` log have to agree on who takes them.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class CaddyLog(
+    val writer: CaddyLogWriter? = null,
+    val encoder: CaddyLogEncoder? = null,
+    val level: String? = null,
+    val include: List<String>? = null,
+    val exclude: List<String>? = null,
+)
+
+/**
+ * Log output, discriminated by [output] (`file`, `stdout`, `stderr`, …). The roll settings
+ * only apply to `file`, which is the only output this build emits.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class CaddyLogWriter(
+    val output: String,
+    val filename: String? = null,
+    val roll: Boolean? = null,
+    @JsonProperty("roll_size_mb")
+    val rollSizeMb: Int? = null,
+    @JsonProperty("roll_keep")
+    val rollKeep: Int? = null,
+    @JsonProperty("roll_keep_days")
+    val rollKeepDays: Int? = null,
+)
+
+/**
+ * Log format, discriminated by [format]. The `filter` format rewrites individual fields
+ * before handing the record to the encoder it [wrap]s.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class CaddyLogEncoder(
+    val format: String,
+    val wrap: CaddyLogEncoder? = null,
+    /** Field path (e.g. `request>remote_ip`) to the filter applied to it. */
+    val fields: Map<String, CaddyLogFieldFilter>? = null,
+)
+
+/** A single field filter, discriminated by [filter] (`ip_mask`, `query`, `delete`, …). */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class CaddyLogFieldFilter(
+    val filter: String,
+    @JsonProperty("ipv4_cidr")
+    val ipv4Cidr: Int? = null,
+    @JsonProperty("ipv6_cidr")
+    val ipv6Cidr: Int? = null,
+    val actions: List<CaddyLogFilterAction>? = null,
+)
+
+/** An operation of the `query` and `cookie` filters on one parameter. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class CaddyLogFilterAction(
+    val type: String,
+    val parameter: String? = null,
+    val value: String? = null,
+)

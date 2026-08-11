@@ -2,8 +2,11 @@ package de.solidblocks.caddy
 
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import de.solidblocks.caddy.model.CaddyConfig
+import de.solidblocks.caddy.model.CaddyFileServer
+import de.solidblocks.caddy.model.CaddyLogAppend
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
 
 class CaddyConfigBuilderTest {
@@ -79,6 +82,142 @@ class CaddyConfigBuilderTest {
                         fileServer(root = "/srv/pages/a")
                     }
                     route { respond(404, "not found") }
+                }
+            }
+
+        val json = mapper.writeValueAsString(config)
+
+        mapper.readValue(json, CaddyConfig::class.java) shouldBe config
+    }
+
+    @Test
+    fun `builds the access log with a rolling file and the filtering encoder`() {
+        val config =
+            caddyConfig {
+                accessLog {
+                    file("/var/log/caddy/access.log", rollSizeMb = 100, rollKeep = 10, rollKeepDays = 7)
+                    maskIpAddresses(ipv4Cidr = 24, ipv6Cidr = 56)
+                    deleteQueryParameters("X-Amz-Signature")
+                }
+                server("pages") {
+                    listen(":80")
+                    enableAccessLog()
+                    route { respond(200, "ok") }
+                }
+            }
+
+        val expected =
+            """
+            {
+              "logs": {
+                "access": {
+                  "writer": {
+                    "output": "file",
+                    "filename": "/var/log/caddy/access.log",
+                    "roll": true,
+                    "roll_size_mb": 100,
+                    "roll_keep": 10,
+                    "roll_keep_days": 7
+                  },
+                  "encoder": {
+                    "format": "filter",
+                    "wrap": { "format": "json" },
+                    "fields": {
+                      "request>remote_ip": { "filter": "ip_mask", "ipv4_cidr": 24, "ipv6_cidr": 56 },
+                      "request>client_ip": { "filter": "ip_mask", "ipv4_cidr": 24, "ipv6_cidr": 56 },
+                      "request>uri": {
+                        "filter": "query",
+                        "actions": [{ "type": "delete", "parameter": "X-Amz-Signature" }]
+                      }
+                    }
+                  },
+                  "include": ["http.log.access"]
+                },
+                "default": { "exclude": ["http.log.access"] }
+              }
+            }
+            """.trimIndent()
+
+        mapper.readTree(mapper.writeValueAsString(config.logging)) shouldBe mapper.readTree(expected)
+    }
+
+    @Test
+    fun `enabling the access log emits the server log settings caddy keys access logging off`() {
+        val config =
+            caddyConfig {
+                server("pages") {
+                    listen(":80")
+                    enableAccessLog()
+                    route { respond(200, "ok") }
+                }
+            }
+
+        mapper.writeValueAsString(config) shouldContain """"logs":{}"""
+    }
+
+    @Test
+    fun `a server without an access log has no log settings`() {
+        val config =
+            caddyConfig {
+                server("pages") {
+                    listen(":80")
+                    route { respond(200, "ok") }
+                }
+            }
+
+        config.apps!!
+            .http!!
+            .servers["pages"]!!
+            .logs shouldBe null
+    }
+
+    @Test
+    fun `log fields are handled before the handler answering the request`() {
+        val config =
+            caddyConfig {
+                server("pages") {
+                    listen(":80")
+                    route {
+                        host("blog.blcks.local")
+                        // declared after the file server on purpose: the appended fields
+                        // are useless once the response has been written
+                        fileServer(root = "/srv/pages/blog")
+                        logField("tenant_resource_id", "tenant-1")
+                        logField("service_resource_id", "service-1")
+                    }
+                }
+            }
+
+        config.apps!!
+            .http!!
+            .servers["pages"]!!
+            .routes
+            .single()
+            .handle shouldBe
+            listOf(
+                CaddyLogAppend("tenant_resource_id", "tenant-1"),
+                CaddyLogAppend("service_resource_id", "service-1"),
+                CaddyFileServer(root = "/srv/pages/blog"),
+            )
+    }
+
+    @Test
+    fun `a config with an access log round-trips through deserialization`() {
+        val config =
+            caddyConfig {
+                accessLog {
+                    file("/var/log/caddy/access.log", rollSizeMb = 100, rollKeep = 10, rollKeepDays = 7)
+                    maskIpAddresses(ipv4Cidr = 24, ipv6Cidr = 56)
+                    deleteQueryParameters("token")
+                }
+                server("pages") {
+                    listen(":80")
+                    enableAccessLog()
+                    route {
+                        host("a.blcks.local")
+                        logField("tenant_resource_id", "tenant-1")
+                        fileServer(root = "/srv/pages/a")
+                    }
                 }
             }
 

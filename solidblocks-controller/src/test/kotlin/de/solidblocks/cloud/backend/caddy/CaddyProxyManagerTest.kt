@@ -3,14 +3,17 @@ package de.solidblocks.cloud.backend.caddy
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.caddy.CaddyManager
 import de.solidblocks.caddy.model.CaddyFileServer
+import de.solidblocks.caddy.model.CaddyLogAppend
 import de.solidblocks.caddy.model.CaddyReverseProxy
 import de.solidblocks.caddy.model.CaddyRewrite
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager.Page
+import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.domain.DomainsService
 import de.solidblocks.cloud.backend.service.ServicesService
 import de.solidblocks.cloud.backend.tenant.TenantsService
 import de.solidblocks.keycloak.KeycloakProperties
 import de.solidblocks.s3.S3Properties
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -56,8 +59,10 @@ class CaddyProxyManagerTest {
         mock(TenantsService::class.java),
         mock(ServicesService::class.java),
         mock(DomainsService::class.java),
+        mock(DeploymentService::class.java),
         S3Properties(dataDir = "/srv/pages"),
         "/srv/error-pages",
+        "/var/log/caddy/access.log",
     )
 
     private val manager = manager()
@@ -86,7 +91,7 @@ class CaddyProxyManagerTest {
                 route.match?.single()?.host == listOf("idp.example.com")
             }
 
-        val proxy = route.handle.single().shouldBeInstanceOf<CaddyReverseProxy>()
+        val proxy = route.handle.filterIsInstance<CaddyReverseProxy>().single()
         proxy.upstreams.single().dial shouldBe "keycloak.example.internal:8081"
     }
 
@@ -232,7 +237,7 @@ class CaddyProxyManagerTest {
             .host shouldBe listOf("api.example.com")
         route.terminal shouldBe true
 
-        val proxy = route.handle.single().shouldBeInstanceOf<CaddyReverseProxy>()
+        val proxy = route.handle.filterIsInstance<CaddyReverseProxy>().single()
         proxy.upstreams.single().dial shouldBe "backend.example.internal:9090"
     }
 
@@ -247,10 +252,10 @@ class CaddyProxyManagerTest {
         route.terminal shouldBe true
 
         // clients address buckets at the root of the s3 host; the path is prefixed on the way in
-        val rewrite = route.handle.first().shouldBeInstanceOf<CaddyRewrite>()
+        val rewrite = route.handle.filterIsInstance<CaddyRewrite>().single()
         rewrite.uri shouldBe "/s3{http.request.uri}"
 
-        val proxy = route.handle.last().shouldBeInstanceOf<CaddyReverseProxy>()
+        val proxy = route.handle.filterIsInstance<CaddyReverseProxy>().single()
         proxy.upstreams.single().dial shouldBe "backend.example.internal:9090"
     }
 
@@ -271,10 +276,10 @@ class CaddyProxyManagerTest {
         route.terminal shouldBe true
 
         // browsers address the console at the root of this host; the path is prefixed on the way in
-        val rewrite = route.handle.first().shouldBeInstanceOf<CaddyRewrite>()
+        val rewrite = route.handle.filterIsInstance<CaddyRewrite>().single()
         rewrite.uri shouldBe "/console{http.request.uri}"
 
-        val proxy = route.handle.last().shouldBeInstanceOf<CaddyReverseProxy>()
+        val proxy = route.handle.filterIsInstance<CaddyReverseProxy>().single()
         proxy.upstreams.single().dial shouldBe "backend.example.internal:9090"
     }
 
@@ -305,5 +310,103 @@ class CaddyProxyManagerTest {
                 .shouldBeInstanceOf<CaddyFileServer>()
         fileServer.root shouldBe "/srv/pages/acme-blog/data"
         fileServer.indexNames shouldBe listOf("index.html")
+    }
+
+    @Test
+    fun `reconcile pushes the logging configuration, which the apps push does not carry`() {
+        val caddyManager = mock(CaddyManager::class.java)
+        val manager = manager(caddyManager = caddyManager)
+
+        manager.reconcile()
+
+        verify(caddyManager, times(1)).updateApps(anyArg())
+        verify(caddyManager, times(1)).updateLogging(anyArg())
+    }
+
+    @Test
+    fun `the server enables access logging`() {
+        routes(emptyList()).logs.shouldNotBeNull()
+    }
+
+    @Test
+    fun `the access log masks client addresses and drops credential query parameters`() {
+        val log =
+            manager
+                .config(emptyList())
+                .logging
+                .shouldNotBeNull()
+                .logs
+                .getValue("access")
+
+        log.writer.shouldNotBeNull().filename shouldBe "/var/log/caddy/access.log"
+
+        val fields =
+            log.encoder
+                .shouldNotBeNull()
+                .fields
+                .shouldNotBeNull()
+        fields.getValue("request>remote_ip").ipv4Cidr shouldBe 24
+        fields.getValue("request>client_ip").ipv6Cidr shouldBe 56
+
+        // presigned s3 urls carry their credentials in the query string
+        fields
+            .getValue("request>uri")
+            .actions
+            .shouldNotBeNull()
+            .mapNotNull { it.parameter } shouldContain "X-Amz-Signature"
+    }
+
+    @Test
+    fun `a page route carries the resource fields identifying its page`() {
+        val page =
+            Page(
+                "acme",
+                "blog",
+                emptyList(),
+                mapOf("tenant_resource_id" to "tenant-1", "service_resource_id" to "service-1"),
+            )
+
+        val route =
+            routes(listOf(page)).routes.single {
+                it.match?.single()?.host == listOf("blog.acme.example.com")
+            }
+
+        route.handle.filterIsInstance<CaddyLogAppend>() shouldBe
+            listOf(
+                CaddyLogAppend("tenant_resource_id", "tenant-1"),
+                CaddyLogAppend("service_resource_id", "service-1"),
+            )
+        // the fields never reach the record unless they run before the response is written
+        route.handle.first().shouldBeInstanceOf<CaddyLogAppend>()
+    }
+
+    @Test
+    fun `a custom domain carries the same fields as the page it serves`() {
+        val page =
+            Page(
+                "acme",
+                "blog",
+                listOf("www.acme.test"),
+                mapOf("service_resource_id" to "service-1"),
+            )
+
+        val server = routes(listOf(page))
+        val pageRoute = server.routes.single { it.match?.single()?.host == listOf("blog.acme.example.com") }
+        val domainRoute = server.routes.single { it.match?.single()?.host == listOf("www.acme.test") }
+
+        domainRoute.handle.filterIsInstance<CaddyLogAppend>() shouldBe
+            pageRoute.handle.filterIsInstance<CaddyLogAppend>()
+    }
+
+    @Test
+    fun `the platform hosts are marked as platform traffic`() {
+        val server = routes(emptyList())
+
+        listOf("api.example.com", "s3.example.com", "idp.example.com", "console.example.com").forEach { host ->
+            val route = server.routes.single { it.match?.single()?.host == listOf(host) }
+
+            route.handle.filterIsInstance<CaddyLogAppend>().single() shouldBe
+                CaddyLogAppend(CaddyProxyManager.SCOPE_FIELD, CaddyProxyManager.PLATFORM_SCOPE)
+        }
     }
 }

@@ -5,6 +5,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -79,6 +80,43 @@ class CaddyManagerTest {
         lastPath shouldBe "/config/apps"
         lastBody.shouldNotBeNull() shouldContain "\"http\""
         lastBody.shouldNotBeNull() shouldContain "\"pages\""
+    }
+
+    @Test
+    fun `updateLogging posts only the logging subtree to the config endpoint`() {
+        val config =
+            caddyConfig {
+                accessLog {
+                    file("/var/log/caddy/access.log")
+                }
+                server("pages") {
+                    listen(":80")
+                    enableAccessLog()
+                    route { respond(200, "ok") }
+                }
+            }
+
+        manager.updateLogging(config)
+
+        lastMethod shouldBe "POST"
+        lastPath shouldBe "/config/logging"
+        lastContentType shouldBe "application/json"
+        // the apps subtree must not ride along: it would land under logging
+        lastBody.shouldNotBeNull() shouldContain "\"logs\""
+        lastBody.shouldNotBeNull() shouldNotContain "\"static_response\""
+    }
+
+    @Test
+    fun `updateLogging rejects a config that has no logging`() {
+        val config =
+            caddyConfig {
+                server("pages") {
+                    listen(":80")
+                    route { respond(200, "ok") }
+                }
+            }
+
+        shouldThrow<IllegalArgumentException> { manager.updateLogging(config) }
     }
 
     @Test

@@ -52,6 +52,16 @@ class CaddyManager(
         post("/config/apps", mapper.writeValueAsString(apps))
     }
 
+    /**
+     * Replaces only the `logging` subtree (`POST /config/logging`). Logging sits next to
+     * `apps`, not inside it, so [updateApps] does not carry it — both have to be pushed
+     * for a config built with an access log to take effect.
+     */
+    fun updateLogging(config: CaddyConfig) {
+        val logging = requireNotNull(config.logging) { "config has no logging to update" }
+        post("/config/logging", mapper.writeValueAsString(logging))
+    }
+
     private fun post(
         path: String,
         body: String,

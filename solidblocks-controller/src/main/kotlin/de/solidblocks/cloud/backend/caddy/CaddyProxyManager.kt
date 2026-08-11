@@ -6,12 +6,15 @@ import de.solidblocks.caddy.CaddyManager
 import de.solidblocks.caddy.caddyConfig
 import de.solidblocks.caddy.model.CaddyActiveHealthCheck
 import de.solidblocks.caddy.model.CaddyConfig
+import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.domain.DomainsService
 import de.solidblocks.cloud.backend.service.PagesService
 import de.solidblocks.cloud.backend.service.ServicesService
 import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.core.utils.isOpenApiProfile
 import de.solidblocks.keycloak.KeycloakProperties
 import de.solidblocks.s3.S3Properties
@@ -57,14 +60,18 @@ class CaddyProxyManager(
     private val baseConfiguration: SolidblocksBaseConfiguration,
     private val environment: Environment,
     private val keycloakProperties: KeycloakProperties,
-    // both reach back into the service layer, which collects the service managers
+    // these reach back into the service layer, which collects the service managers
     @Lazy private val tenantsService: TenantsService,
     @Lazy private val servicesService: ServicesService,
     @Lazy private val domainsService: DomainsService,
+    @Lazy private val deploymentService: DeploymentService,
     private val s3Properties: S3Properties,
     /** Directory the maintenance page is visible under *inside Caddy*. */
     @Value("\${caddy.error-pages-root:/srv/error-pages}")
     private val errorPagesRoot: String,
+    /** File the access log is written to *inside Caddy*. */
+    @Value("\${caddy.access-log-file:/var/log/caddy/access.log}")
+    private val accessLogFile: String,
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -132,6 +139,9 @@ class CaddyProxyManager(
         val config = config(pages)
         try {
             caddyManager.updateApps(config)
+            // logging sits next to apps rather than inside it, so updateApps does not
+            // carry it and the access log would silently never be configured
+            caddyManager.updateLogging(config)
             if (lastAttemptFailed || config != lastPushed) {
                 logger.info { "configured caddy at '${caddyManager.adminUrl}' for '$apiHost', '$idpHost' and ${pages.size} page(s)" }
             }
@@ -158,7 +168,24 @@ class CaddyProxyManager(
                 automaticTls(acmeEmail)
             }
 
+            accessLog {
+                file(
+                    accessLogFile,
+                    rollSizeMb = ACCESS_LOG_ROLL_SIZE_MB,
+                    rollKeep = ACCESS_LOG_ROLL_KEEP,
+                    rollKeepDays = ACCESS_LOG_ROLL_KEEP_DAYS,
+                )
+                // client addresses are personal data: truncating them as they are encoded
+                // keeps full addresses off disk entirely, rather than scrubbing them later
+                maskIpAddresses(ipv4Cidr = IP_LOG_MASK_V4, ipv6Cidr = IP_LOG_MASK_V6)
+                // the s3 host answers presigned urls, which carry their credentials in the
+                // query string — logging those verbatim would write working keys to disk
+                deleteQueryParameters(*REDACTED_QUERY_PARAMETERS)
+            }
+
             server("blcks") {
+                enableAccessLog()
+
                 if (baseConfiguration.sslDisable) {
                     // no certificate can be issued for a domain without public dns, and
                     // caddy would otherwise redirect every request to https
@@ -173,12 +200,14 @@ class CaddyProxyManager(
                 // into the maintenance error page below
                 route {
                     host(apiHost)
+                    logField(SCOPE_FIELD, PLATFORM_SCOPE)
                     reverseProxy(upstream())
                     terminal()
                 }
 
                 route {
                     host(s3Host)
+                    logField(SCOPE_FIELD, PLATFORM_SCOPE)
                     // the S3 API is mounted under /s3 in the application, but clients
                     // address buckets at the root of this host
                     rewrite("$S3_PATH_PREFIX{http.request.uri}")
@@ -188,12 +217,14 @@ class CaddyProxyManager(
 
                 route {
                     host(idpHost)
+                    logField(SCOPE_FIELD, PLATFORM_SCOPE)
                     reverseProxy(hostAndPort(keycloakProperties.serverUrl), healthCheck = keycloakHealthCheck())
                     terminal()
                 }
 
                 route {
                     host(consoleHost)
+                    logField(SCOPE_FIELD, PLATFORM_SCOPE)
                     // the console is mounted under /console in the application, but
                     // browsers address it at the root of this host
                     rewrite("$CONSOLE_PATH{http.request.uri}")
@@ -204,13 +235,17 @@ class CaddyProxyManager(
                 pages.forEach { page ->
                     route {
                         host(pageHost(page.tenantName, page.pageName))
+                        page.logFields.forEach { (key, value) -> logField(key, value) }
                         fileServer(root = pageRoot(page.tenantName, page.pageName), indexNames = listOf("index.html"))
                         terminal()
                     }
 
+                    // custom domains reach the same page, so they carry the same fields:
+                    // the host name alone does not identify the resource behind them
                     page.domains.forEach { domain ->
                         route {
                             host(domain)
+                            page.logFields.forEach { (key, value) -> logField(key, value) }
                             fileServer(
                                 root = pageRoot(page.tenantName, page.pageName),
                                 indexNames = listOf("index.html"),
@@ -257,27 +292,87 @@ class CaddyProxyManager(
 
         /** Path the application serves the console under. */
         const val CONSOLE_PATH = "/console"
+
+        /** Marks the records of the platform's own hosts, which belong to no tenant. */
+        const val SCOPE_FIELD = "scope"
+
+        const val PLATFORM_SCOPE = "platform"
+
+        /**
+         * Network parts kept of a client address: the rest is zeroed, which is enough to
+         * tell requests apart geographically without identifying the visitor.
+         */
+        const val IP_LOG_MASK_V4 = 24
+        const val IP_LOG_MASK_V6 = 56
+
+        const val ACCESS_LOG_ROLL_SIZE_MB = 100
+        const val ACCESS_LOG_ROLL_KEEP = 10
+        const val ACCESS_LOG_ROLL_KEEP_DAYS = 7
+
+        /** Query parameters carrying credentials, dropped before the uri is written. */
+        val REDACTED_QUERY_PARAMETERS =
+            arrayOf(
+                "X-Amz-Signature",
+                "X-Amz-Credential",
+                "X-Amz-Security-Token",
+                "token",
+                "key",
+                "sig",
+            )
     }
 
     data class Page(
         val tenantName: String,
         val pageName: String,
         val domains: List<String>,
+        /** Identifies the page's records in the access log; see [logFields]. */
+        val logFields: Map<String, String> = emptyMap(),
     )
 
-    fun pages(): List<Page> =
-        tenantsService.list(adminPermissions()).flatMap { tenant ->
-            servicesService
-                .listByType(tenant.id, PagesService.TYPE, ResourcePermissions.tenantPermissions(tenant.name))
-                .map {
-                    Page(
-                        tenant.name.name,
-                        it.name.name,
-                        domainsService
-                            .listForService(it.id, ResourcePermissions.tenantPermissions(tenant.name))
-                            .map { it.name.name },
-                    )
-                }
+    fun pages(): List<Page> {
+        // one query for all of them: pages() runs on every reconcile, so a lookup per
+        // page would scale the reconcile with the number of hosted pages
+        val activeDeployments = deploymentService.listActive(adminPermissions()).associateBy { it.service.id }
+
+        return tenantsService.list(adminPermissions()).flatMap { tenant ->
+            val permissions = ResourcePermissions.tenantPermissions(tenant.name)
+
+            servicesService.listByType(tenant.id, PagesService.TYPE, permissions).map { service ->
+                Page(
+                    tenant.name.name,
+                    service.name.name,
+                    domainsService.listForService(service.id, permissions).map { it.name.name },
+                    logFields(service, activeDeployments[service.id]),
+                )
+            }
+        }
+    }
+
+    /**
+     * Resource ids and names locating a page in the hierarchy, stamped onto every access
+     * log record it produces so they can be attributed without resolving the host name.
+     *
+     * Tenant and service come from the service itself. Environment and deployment only
+     * exist once the page has been rolled out — a page whose tenant has no default
+     * environment is still served, and simply carries neither. The deployment is the one
+     * active when the configuration was built, so it can trail a fresh rollout by up to
+     * one reconcile interval.
+     */
+    private fun logFields(
+        service: ServiceEntity,
+        deployment: DeploymentEntity?,
+    ): Map<String, String> =
+        buildMap {
+            put("tenant_resource_id", service.resourceGroup.tenant.resourceId.id)
+            put("tenant_name", service.resourceGroup.tenant.name.name)
+            put("service_resource_id", service.resourceId.id)
+            put("service_name", service.name.name)
+
+            deployment?.let {
+                put("environment_resource_id", it.environment.resourceId.id)
+                put("environment_name", it.environment.name.name)
+                put("deployment_resource_id", it.resourceId.id)
+            }
         }
 
     /** `host:port` of the configured local address, as caddy dials upstreams. */
