@@ -1,0 +1,123 @@
+package de.solidblocks.cloud.backend.status
+
+import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
+import de.solidblocks.cloud.backend.log.ActivityLogService
+import de.solidblocks.cloud.model.entities.logText
+import de.solidblocks.cloud.model.extension.ModelTestbed
+import de.solidblocks.cloud.model.extension.ModelTestbedExtension
+import de.solidblocks.cloud.model.log.ActivityLogSeverity
+import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.status.EntityStatus
+import de.solidblocks.cloud.model.tenants.TenantEntity
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+
+@SpringBootTest(
+    classes = [
+        BackendServiceTestConfiguration::class,
+    ],
+)
+@ExtendWith(ModelTestbedExtension::class)
+class EntityStatusServiceTest
+    @Autowired
+    constructor(
+        private val entityStatusService: EntityStatusService,
+        private val activityLogService: ActivityLogService,
+    ) {
+        private fun statusChanges(entity: TenantEntity) =
+            activityLogService
+                .logs(adminPermissions(), entity.id)
+                .entries
+                .filter { it.line.contains("status changed") }
+
+        @Test
+        fun `logs a status change with the previous and the new status`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+
+            entityStatusService.updateStatus(tenant, EntityStatus.ok)
+            entityStatusService.updateStatus(tenant, EntityStatus.error)
+
+            val entries = statusChanges(tenant)
+            entries shouldHaveSize 1
+            entries.first().line shouldBe "${tenant.logText()} status changed from ok to error"
+        }
+
+        @Test
+        fun `does not log the first status of an entity`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+
+            entityStatusService.updateStatus(tenant, EntityStatus.ok)
+
+            statusChanges(tenant).shouldBeEmpty()
+            entityStatusService.latest(tenant).shouldNotBeNull().status shouldBe EntityStatus.ok
+        }
+
+        @Test
+        fun `does not log a transition out of unknown`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+
+            entityStatusService.updateStatus(tenant, EntityStatus.unknown)
+            entityStatusService.updateStatus(tenant, EntityStatus.ok)
+
+            statusChanges(tenant).shouldBeEmpty()
+        }
+
+        @Test
+        fun `does not log when the status is unchanged`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+
+            entityStatusService.updateStatus(tenant, EntityStatus.ok)
+            entityStatusService.updateStatus(tenant, EntityStatus.ok)
+            entityStatusService.updateStatus(tenant, EntityStatus.ok)
+
+            statusChanges(tenant).shouldBeEmpty()
+        }
+
+        @Test
+        fun `records a transition into error with error severity`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+
+            entityStatusService.updateStatus(tenant, EntityStatus.pending)
+            entityStatusService.updateStatus(tenant, EntityStatus.error)
+
+            statusChanges(tenant).first().severity shouldBe ActivityLogSeverity.error
+        }
+
+        @Test
+        fun `records a recovery as an informational entry`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+
+            entityStatusService.updateStatus(tenant, EntityStatus.error)
+            entityStatusService.updateStatus(tenant, EntityStatus.ok)
+
+            val entry = statusChanges(tenant).first()
+            entry.severity shouldBe ActivityLogSeverity.info
+            entry.line shouldBe "${tenant.logText()} status changed from error to ok"
+        }
+
+        @Test
+        fun `attaches the entry to every resource level of the entity`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val server = fixture.server
+
+            entityStatusService.updateStatus(server, EntityStatus.pending)
+            entityStatusService.updateStatus(server, EntityStatus.ok)
+
+            val entry =
+                activityLogService
+                    .logs(adminPermissions(), server.id)
+                    .entries
+                    .first { it.line.contains("status changed") }
+
+            entry.line shouldBe "${server.logText()} status changed from pending to ok"
+            entry.server?.id shouldBe server.id
+            entry.environment?.id shouldBe fixture.environment.id
+            entry.tenant?.id shouldBe fixture.tenant.id
+        }
+    }

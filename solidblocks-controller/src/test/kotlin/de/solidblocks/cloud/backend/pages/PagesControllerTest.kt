@@ -70,7 +70,7 @@ class PagesControllerTest
             val tenant = provisionTenant()
             val page = servicesService.createFromWizard(tenant.id, "pages", "with-status", emptyMap(), permissions(tenant))
             servicesService.createFromWizard(tenant.id, "pages", "without-status", emptyMap(), permissions(tenant))
-            entityStatusService.updateStatus(page.id, EntityStatus.ok)
+            entityStatusService.updateStatus(page, EntityStatus.ok)
             entityHealthService.updateStatus(page.id, HealthStatus.healthy)
 
             val pages = controller.list(principal(tenant)).associateBy { it.name }

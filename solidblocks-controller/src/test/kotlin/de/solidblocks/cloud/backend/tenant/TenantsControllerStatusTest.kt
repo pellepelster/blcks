@@ -56,7 +56,7 @@ class TenantsControllerStatusTest
         @Test
         fun `getTenantStatus returns latest status and health for the current tenant`() {
             val tenant = provisionTenant()
-            entityStatusService.updateStatus(tenant.id, EntityStatus.ok)
+            entityStatusService.updateStatus(tenant, EntityStatus.ok)
             entityHealthService.updateStatus(tenant.id, HealthStatus.healthy)
 
             val response = controller.status(principal(tenant))
@@ -81,7 +81,7 @@ class TenantsControllerStatusTest
         fun `getTenantStatus is scoped to the principal's tenant`() {
             val tenantA = provisionTenant()
             val tenantB = provisionTenant()
-            entityStatusService.updateStatus(tenantB.id, EntityStatus.ok)
+            entityStatusService.updateStatus(tenantB, EntityStatus.ok)
             entityHealthService.updateStatus(tenantB.id, HealthStatus.healthy)
 
             val response = controller.status(principal(tenantA))

@@ -71,7 +71,7 @@ class ServicesControllerStatusTest
         fun `getServiceStatus returns latest status and health for an owned service`() {
             val tenant = provisionTenant()
             val service = pagesService(tenant, "my-service")
-            entityStatusService.updateStatus(service.id, EntityStatus.ok)
+            entityStatusService.updateStatus(service, EntityStatus.ok)
             entityHealthService.updateStatus(service.id, HealthStatus.healthy)
 
             val response = controller.status(principal(tenant), service.id.uuid)
