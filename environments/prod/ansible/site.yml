@@ -1,0 +1,204 @@
+---
+- name: Configure prod environment
+  hosts: blcks-controller
+  gather_facts: true
+
+  vars:
+    caddy_dir: "{{ storage_mount_point }}/caddy"
+    blcks_debug: "{{ lookup('env', 'BLCKS_DEBUG') | length > 0 }}"
+
+  tasks:
+    - name: Ensure the caddy directories exist
+      become: true
+      ansible.builtin.file:
+        path: "{{ caddy_dir }}/{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      loop:
+        - data
+        - config
+        - error-pages
+
+    - name: Ensure the s3 data directory exists
+      become: true
+      ansible.builtin.file:
+        path: "{{ storage_mount_point }}/s3-data"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    # Self-contained page (styles and fonts inlined) from the theme module,
+    # served for everything until the controller pushes real sites.
+    - name: Install the maintenance page
+      become: true
+      notify: Restart caddy
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../../solidblocks-theme/error-pages/maintenance.html"
+        dest: "{{ caddy_dir }}/error-pages/maintenance.html"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Install the caddy configuration
+      become: true
+      notify: Restart caddy
+      ansible.builtin.copy:
+        dest: "{{ caddy_dir }}/Caddyfile"
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          {
+          	# the controller reaches the admin API over the shared container
+          	# network; the default admin listener binds the container's loopback,
+          	# which other containers cannot reach
+          	admin 0.0.0.0:2019
+          }
+
+          # keycloak is reachable before the controller has pushed any config, so
+          # the config stack's keycloak provider (and logins) work on a freshly
+          # provisioned environment
+          idp.{{ blcks_root_domain }} {
+          	reverse_proxy keycloak:8080
+          }
+
+          # deny everything by default: until real sites are pushed through the
+          # admin API, every request answers 503 with the maintenance page
+          :80 {
+          	root * /srv/error-pages
+          	rewrite * /maintenance.html
+          	file_server {
+          		status 503
+          	}
+          }
+
+          # binds 443 with caddy's internal CA until real sites are configured;
+          # without a TLS site nothing listens on 443 inside the container and the
+          # published port refuses connections
+          :443 {
+          	tls internal
+          	root * /srv/error-pages
+          	rewrite * /maintenance.html
+          	file_server {
+          		status 503
+          	}
+          }
+
+  handlers:
+    # the quadlet unit does not change when a mounted config file does, so the
+    # container has to be restarted explicitly to pick the new config up
+    - name: Restart caddy
+      become: true
+      ansible.builtin.systemd:
+        name: caddy.service
+        state: restarted
+      register: caddy_restart
+      # on the first provision the unit does not exist yet; the quadlet role
+      # (post_tasks) starts the container with the fresh files anyway
+      failed_when:
+        - caddy_restart is failed
+        - "'Could not find the requested service' not in (caddy_restart.msg | default(''))"
+
+  roles:
+    - role: blcks.cloud.storage
+    - role: blcks.cloud.postgres_standalone
+    - role: blcks_postgres_databases
+
+  # Deploys the container stack after the caddy files above exist (post_tasks
+  # run after tasks); the role parameters become vars on the import.
+  post_tasks:
+    - name: Deploy the container stack
+      ansible.builtin.import_role:
+        name: blcks.cloud.docker_quadlet
+      vars:
+        # all containers share this network and reach each other by container
+        # name; only caddy publishes ports, everything else stays internal
+        docker_quadlet_network: blcks
+        docker_quadlet_pull_always: true
+        docker_quadlet_containers:
+          - name: keycloak
+            image: "{{ blcks_keycloak_image }}"
+            command: start-dev
+            environment:
+              KC_DB: postgres
+              # podman resolves this to the host the container runs on
+              KC_DB_URL: "jdbc:postgresql://host.containers.internal:5432/keycloak"
+              KC_DB_USERNAME: keycloak
+              KC_DB_PASSWORD: "{{ blcks_postgres_databases_passwords.keycloak }}"
+              KC_BOOTSTRAP_ADMIN_USERNAME: admin
+              KC_BOOTSTRAP_ADMIN_PASSWORD: "{{ blcks_keycloak_admin_password }}"
+              KC_HEALTH_ENABLED: "true"
+              # behind caddy: trust its X-Forwarded-* headers, present the proxied
+              # https host to browsers (and as token issuer), keep serving plain
+              # http to the proxy, and let backchannel callers on the container
+              # network keep using http://keycloak:8080
+              KC_PROXY_HEADERS: xforwarded
+              KC_HOSTNAME: "https://idp.{{ blcks_root_domain }}"
+              KC_HTTP_ENABLED: "true"
+              KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+              # scoped to the keycloak categories: global debug drowns the log
+              # in Hibernate/Infinispan noise
+              KC_LOG_LEVEL: "{{ 'info,org.keycloak:debug' if blcks_debug else 'info' }}"
+
+          - name: controller
+            image: "{{ blcks_controller_image }}"
+            # only reachable through caddy, which proxies api.<root domain> here
+            # over the shared network
+            environment:
+              SPRING_PROFILES_ACTIVE: prod
+              # postgres runs on the host, not as a container, so it stays
+              # reachable through podman's host alias
+              BLCKS_DB_URL: "jdbc:postgresql://host.containers.internal:5432/blcks"
+              BLCKS_DB_USER: blcks
+              BLCKS_DB_PASSWORD: "{{ blcks_postgres_databases_passwords.blcks }}"
+              BLCKS_ROOT_DOMAIN: "{{ blcks_root_domain }}"
+              BLCKS_ADMIN_TOKEN: "{{ blcks_controller_admin_token }}"
+              # the server's public ips (terraform writes them into the inventory):
+              # customer domains must point here, and the fallback (primary
+              # interface) would pick the container network's address
+              BLCKS_CONTROLLER_IP_ADDRESSES_V4: "{{ blcks_controller_ipv4 }}"
+              BLCKS_CONTROLLER_IP_ADDRESSES_V6: "{{ blcks_controller_ipv6 }}"
+              # how caddy dials the controller, and how the controller reaches
+              # caddy and keycloak: all three are containers on the shared blcks
+              # network and address each other by container name
+              SOLIDBLOCKS_LOCALADDRESS: "http://controller:8080"
+              CADDY_ADMINURL: "http://caddy:2019"
+              KEYCLOAK_SERVERURL: "http://keycloak:8080"
+              KEYCLOAK_PUBLICURL: "https://idp.{{ blcks_root_domain }}"
+              # where the registration email's action link drops the user
+              # afterwards; must match the blcks-frontend client's valid
+              # redirect uris (config stack), or executeActionsEmail 400s
+              KEYCLOAK_APPREDIRECTURI: "https://console.{{ blcks_root_domain }}"
+              KEYCLOAK_ADMIN_PASSWORD: "{{ blcks_keycloak_admin_password }}"
+              SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWKSETURI: >-
+                http://keycloak:8080/realms/blcks/protocol/openid-connect/certs
+            # page/bucket data on the data volume, mounted at the application's
+            # default /storage/s3-data; caddy mounts the same directory at the
+            # same path, so the pushed file_server roots need no remapping
+            volumes:
+              - "{{ storage_mount_point }}/s3-data:/storage/s3-data"
+
+          - name: caddy
+            image: docker.io/library/caddy:2.10.2
+            # every config pushed through the admin API is auto-persisted to
+            # /config/caddy/autosave.json (on the data volume); --resume loads it
+            # on start, so a restarted caddy keeps its pushed sites instead of
+            # falling back to the maintenance-only Caddyfile. The Caddyfile only
+            # applies until the controller's first successful reconcile ever.
+            command: caddy run --config /etc/caddy/Caddyfile --adapter caddyfile --resume
+            # only the public entrypoints are published; the admin API is reached
+            # by the controller over the shared network
+            ports:
+              - "80:80"
+              - "443:443"
+              # HTTP/3
+              - "443:443/udp"
+            volumes:
+              - "{{ caddy_dir }}/Caddyfile:/etc/caddy/Caddyfile:ro"
+              - "{{ caddy_dir }}/data:/data"
+              - "{{ caddy_dir }}/config:/config"
+              - "{{ caddy_dir }}/error-pages:/srv/error-pages:ro"
+              - "{{ storage_mount_point }}/s3-data:/storage/s3-data:ro"

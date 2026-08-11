@@ -1,0 +1,51 @@
+import { Component, DestroyRef, inject, input, signal } from '@angular/core';
+
+/**
+ * Copy-to-clipboard action: quiet text button that copies `text` and flips to
+ * "Copied" for a moment. The clipboard api only exists in secure contexts, and
+ * the console is reached over plain http — without it the `selectTarget`
+ * element is selected instead, leaving the user one ctrl-c.
+ */
+@Component({
+  selector: 'app-copy-button',
+  templateUrl: './copy-button.html',
+  styleUrl: './copy-button.css',
+})
+export class CopyButton {
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** The text written to the clipboard. */
+  readonly text = input.required<string>();
+  /** The copied thing, for the aria-label ("the deploy command"). */
+  readonly label = input.required<string>();
+  /** On-screen element selected as fallback when the clipboard api is unavailable. */
+  readonly selectTarget = input<HTMLElement | null>(null);
+
+  protected readonly canCopy = typeof navigator !== 'undefined' && !!navigator.clipboard;
+  protected readonly copied = signal(false);
+
+  protected copy(): void {
+    if (!this.canCopy) {
+      const target = this.selectTarget();
+      if (target) {
+        selectContents(target);
+      }
+      return;
+    }
+
+    navigator.clipboard.writeText(this.text()).then(() => {
+      this.copied.set(true);
+      const timer = setTimeout(() => this.copied.set(false), 2000);
+      this.destroyRef.onDestroy(() => clearTimeout(timer));
+    });
+  }
+}
+
+/** Selects an element's text, so the user can copy it without the clipboard api. */
+function selectContents(element: HTMLElement): void {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  const selection = window.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+}

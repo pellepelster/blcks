@@ -17,6 +17,10 @@ const HEALTH_TONES: Record<string, StatusTone> = {
   healthy: 'running',
   unhealthy: 'failed',
   unknown: 'stopped',
+  // per-DNS-entry health on the domain verify tab
+  OK: 'running',
+  MISSING: 'failed',
+  MISMATCH: 'failed',
 };
 
 /** Tone for an entity status value; unmapped values fall back to `stopped`. */

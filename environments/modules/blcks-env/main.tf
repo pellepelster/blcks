@@ -225,10 +225,12 @@ resource "local_sensitive_file" "ansible_inventory" {
   file_permission      = "0600"
   directory_permission = "0700"
   content = yamlencode({
-    blcks = {
+    blcks-controller = {
       hosts = {
         (var.name) = {
           ansible_host = hcloud_primary_ip.ipv4.ip_address
+          blcks_controller_ipv6 = cidrhost(hcloud_primary_ip.ipv6.ip_network, 1)
+          blcks_controller_ipv4 =hcloud_primary_ip.ipv4.ip_address
         }
       }
       vars = {

@@ -29,7 +29,12 @@ class DomainHealthCheckJob(
         entity: DomainEntity,
         jobData: JobDataMap,
     ): HealthStatus =
-        if (dnsValidator.pointsTo(entity.name.name, baseConfiguration.effectiveIpAddresses)) {
+        if (dnsValidator.pointsTo(
+                entity.name.name,
+                baseConfiguration.effectiveIpAddressesV4,
+                baseConfiguration.effectiveIpAddressesV6,
+            )
+        ) {
             HealthStatus.healthy
         } else {
             HealthStatus.unhealthy

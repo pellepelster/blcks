@@ -1,8 +1,17 @@
 package de.solidblocks.cloud.backend.domain.model
 
+enum class DnsEntryType { A, AAAA }
+
+enum class DnsEntryHealth { OK, MISSING, MISMATCH }
+
+data class DnsEntryResponse(
+    val type: DnsEntryType,
+    val expectedValue: String,
+    val health: DnsEntryHealth,
+    /** The values the domain currently resolves to for this type, empty when it has no such record. */
+    val actualValues: List<String>,
+)
+
 data class DomainVerifyResponse(
-    /** IP addresses the domain's DNS records must point to. */
-    val ipAddresses: List<String>,
-    /** Latest DNS verification result (the domain's health). */
-    val health: String,
+    val entries: List<DnsEntryResponse>,
 )

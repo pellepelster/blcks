@@ -2,16 +2,16 @@ import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
 import { DomainsControllerService, DomainVerifyResponse } from '../../api';
-import { HealthColorPipe } from '../../shared';
+import { CopyButton, HealthColorPipe } from '../../shared';
 
 /**
  * "Verify" tab of the domain view: the DNS records the domain must point to
- * and the latest verification result (the domain's health, re-checked
- * periodically by the backend).
+ * and the latest per-record verification state (re-checked periodically by
+ * the backend).
  */
 @Component({
   selector: 'app-domain-verify',
-  imports: [HealthColorPipe],
+  imports: [CopyButton, HealthColorPipe],
   template: `
     <div class="page">
       @if (loadError()) {
@@ -20,18 +20,44 @@ import { HealthColorPipe } from '../../shared';
         <div class="card">
           <div class="card-body">
             <div class="label-mono">Verification</div>
-            <div class="font-mono fw-semibold" [class]="v.health | healthColor">{{ v.health }}</div>
 
             <p class="text-muted small mt-3 mb-2">
-              Create an A record for the domain pointing to
-              {{ v.ipAddresses.length === 1 ? 'this address' : 'these addresses' }}. The DNS is
-              re-checked periodically.
+              Create these DNS records for the domain. The DNS is re-checked periodically.
             </p>
-            <ul class="list-unstyled mb-0">
-              @for (address of v.ipAddresses; track address) {
-                <li class="font-mono fw-semibold">{{ address }}</li>
-              }
-            </ul>
+            <table class="table align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>Type</th>
+                  <th>Value</th>
+                  <th>Found</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (entry of v.entries; track entry.type + entry.expectedValue) {
+                  <tr>
+                    <td class="font-mono">{{ entry.type }}</td>
+                    <td>
+                      <span class="font-mono fw-semibold" #value>{{ entry.expectedValue }}</span>
+                      <app-copy-button
+                        class="ms-2"
+                        [text]="entry.expectedValue"
+                        [selectTarget]="value"
+                        [label]="'the ' + entry.type + ' record value'"
+                      />
+                    </td>
+                    <td class="font-mono">
+                      {{ entry.actualValues.length ? entry.actualValues.join(', ') : '-' }}
+                    </td>
+                    <td>
+                      <span class="font-mono fw-semibold" [class]="entry.health | healthColor">{{
+                        entry.health
+                      }}</span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
           </div>
         </div>
       }

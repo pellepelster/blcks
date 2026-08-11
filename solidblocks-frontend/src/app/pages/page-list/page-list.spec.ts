@@ -55,6 +55,13 @@ describe('PageList', () => {
     expect(el.querySelector('.status-text-failed')?.textContent).toContain('error');
   });
 
+  it('offers to add a page through the preselected service wizard', () => {
+    const el = render(() => flushList([]));
+
+    const action = el.querySelector('a[href="/services/create?type=pages"]');
+    expect(action?.textContent).toContain('+ Add page');
+  });
+
   it('shows an empty state when there are no pages', () => {
     const el = render(() => flushList([]));
     expect(el.textContent).toContain('No pages yet');

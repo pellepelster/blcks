@@ -1,15 +1,9 @@
 import { Environment } from './environment.type';
 
-/**
- * Dev environment config. The console is served at console.<root domain>
- * behind caddy; Keycloak is reached through its proxied public address (the
- * `blcks` realm and `blcks-frontend` client are provisioned via
- * `mise env:dev:keycloak:apply`).
- */
 export const environment: Environment = {
-  apiBaseUrl: 'https://api.blcks-test.de',
+  apiBaseUrl: 'https://api.blcks.de',
   keycloak: {
-    url: 'https://idp.blcks-test.de',
+    url: 'https://idp.blcks.de',
     realm: 'blcks',
     clientId: 'blcks-frontend',
   },

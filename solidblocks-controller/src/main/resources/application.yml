@@ -24,19 +24,10 @@ spring:
 
 solidblocks:
   core:
-  # Base domain every blcks host name is derived from (api.<root-domain>, pages, ...).
   root-domain: ${BLCKS_ROOT_DOMAIN:blcks.local}
-  admin:
-    token: ${BLCKS_ADMIN_TOKEN:}
-  # Where the http_notify ansible callback plugin posts its events; localhost is
-  # correct as long as ansible-playbook runs inside the backend process.
   ansible-events-url: ${BLCKS_ANSIBLE_EVENTS_URL:http://localhost:8080/api/v1/ansible/events}
-  # IP addresses customer domains must point to (comma separated); when unset the
-  # address of the system's primary network interface is used.
-  ip-addresses: ${BLCKS_CONTROLLER_IP_ADDRESSES:}
-  # Filesystem backed S3 compatible API (served under /s3). data-dir is where this
-  # application stores the objects; data-dir-web is where caddy sees the same files
-  # (bind mounts differ per environment), used for the page file_server roots.
+  ip-addresses-v4: ${BLCKS_CONTROLLER_IP_ADDRESSES_V4:}
+  ip-addresses-v6: ${BLCKS_CONTROLLER_IP_ADDRESSES_V6:}
   s3:
     data-dir: ${BLCKS_S3_ROOT:/storage/s3-data}
     data-dir-web: ${BLCKS_S3_DATA_DIR_WEB:/storage/s3-data}

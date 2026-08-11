@@ -2,7 +2,7 @@ import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormGroup } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 
 import {
@@ -74,12 +74,24 @@ export class ServiceWizard implements DynamicFormModel {
     () => this.form()?.get(this.currentStep()?.id ?? '') as FormGroup,
   );
 
+  /** Type to preselect (`?type=pages`), so callers can skip the type chooser. */
+  private readonly requestedType = inject(ActivatedRoute).snapshot.queryParamMap.get('type');
+
   constructor() {
-    load(this.serviceService.uiConfigurations(), {
-      loading: this.loading,
-      error: this.error,
-      value: this.configs,
-    });
+    load(
+      this.serviceService.uiConfigurations(),
+      {
+        loading: this.loading,
+        error: this.error,
+        value: this.configs,
+      },
+      (configs) => {
+        const requested = configs.find((config) => config.type === this.requestedType);
+        if (requested) {
+          this.select(requested);
+        }
+      },
+    );
   }
 
   /** Display title for a step: its `title` or the capitalized `id` (see {@link displayTitle}). */

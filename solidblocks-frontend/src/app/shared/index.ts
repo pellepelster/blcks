@@ -7,6 +7,7 @@ export { ResourceListPage } from './resource-list-page/resource-list-page';
 export { Paginator } from './paginator/paginator';
 export { EntityOverviewPanel } from './entity-overview-panel/entity-overview-panel';
 export { EntityStatus } from './entity-status/entity-status';
+export { CopyButton } from './copy-button/copy-button';
 export { WizardShell } from './wizard-shell/wizard-shell';
 export { HealthColorPipe, StatusColorPipe } from './entity-status/status-color.pipe';
 export { healthTone, statusTone, type StatusTone } from './entity-status/status-tone';

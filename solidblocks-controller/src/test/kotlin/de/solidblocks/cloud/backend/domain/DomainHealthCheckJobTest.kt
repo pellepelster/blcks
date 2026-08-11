@@ -51,7 +51,7 @@ class DomainHealthCheckJobTest
             domain: DomainEntity,
             pointsTo: Boolean,
         ) {
-            `when`(dnsValidator.pointsTo(anyString(), anyList())).thenReturn(pointsTo)
+            `when`(dnsValidator.pointsTo(anyString(), anyList(), anyList())).thenReturn(pointsTo)
             job.executeForEntity(domain, JobDataMap())
         }
 

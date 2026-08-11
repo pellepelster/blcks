@@ -1,23 +1,13 @@
 ---
 - name: Configure the dev environment
-  hosts: blcks
+  hosts: blcks-controller
   gather_facts: true
 
   vars:
     caddy_dir: "{{ storage_mount_point }}/caddy"
-    # BLCKS_DEBUG=1 mise run env:dev:ansible:run — evaluated on the machine
-    # running ansible, not on the server; any non-empty value enables it
     blcks_debug: "{{ lookup('env', 'BLCKS_DEBUG') | length > 0 }}"
 
-  # The caddy files live on the data volume, which the storage role mounts —
-  # so they are provisioned in `tasks` (after `roles`), not in `pre_tasks`:
-  # anything written to {{ caddy_dir }} before the mount lands on the root
-  # filesystem and is shadowed once the volume is mounted. The container stack
-  # itself deploys in `post_tasks`, after these files exist.
   tasks:
-    # Bind mount sources have to exist before the container starts, and the
-    # certificate/config state belongs on the data volume so a replaced
-    # container (or host) does not re-issue every certificate.
     - name: Ensure the caddy directories exist
       become: true
       ansible.builtin.file:
@@ -170,10 +160,11 @@
               BLCKS_DB_PASSWORD: "{{ blcks_postgres_databases_passwords.blcks }}"
               BLCKS_ROOT_DOMAIN: "{{ blcks_root_domain }}"
               BLCKS_ADMIN_TOKEN: "{{ blcks_controller_admin_token }}"
-              # the server's public ip (terraform writes it into the inventory as
-              # ansible_host): customer domains must point here, and the fallback
-              # (primary interface) would pick the container network's address
-              BLCKS_CONTROLLER_IP_ADDRESSES: "{{ ansible_host }}"
+              # the server's public ips (terraform writes them into the inventory):
+              # customer domains must point here, and the fallback (primary
+              # interface) would pick the container network's address
+              BLCKS_CONTROLLER_IP_ADDRESSES_V4: "{{ blcks_controller_ipv4 }}"
+              BLCKS_CONTROLLER_IP_ADDRESSES_V6: "{{ blcks_controller_ipv6 }}"
               # how caddy dials the controller, and how the controller reaches
               # caddy and keycloak: all three are containers on the shared blcks
               # network and address each other by container name

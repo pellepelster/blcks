@@ -1,5 +1,7 @@
 package de.solidblocks.cloud.backend.dns
 
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.net.InetAddress
@@ -8,46 +10,114 @@ import java.net.UnknownHostException
 class DnsValidatorTest {
     private fun resolvingTo(vararg addresses: String) = DnsValidator({ addresses.map { InetAddress.getByName(it) } })
 
-    @Test
-    fun `pointsTo is true when all resolved addresses are in the list`() {
-        val validator = resolvingTo("192.0.2.1", "192.0.2.2")
+    private val v4 = listOf("192.0.2.1")
+    private val v6 = listOf("2001:db8::1")
 
-        validator.pointsTo("example.com", listOf("192.0.2.1", "192.0.2.2", "192.0.2.3")) shouldBe true
+    @Test
+    fun `pointsTo is true when all resolved addresses are in the lists`() {
+        val validator = resolvingTo("192.0.2.1", "2001:db8::1")
+
+        validator.pointsTo("example.com", listOf("192.0.2.1", "192.0.2.2"), v6) shouldBe true
     }
 
     @Test
-    fun `pointsTo is false when the domain resolves to an address outside the list`() {
+    fun `pointsTo is false when the domain resolves to an address outside the lists`() {
         val validator = resolvingTo("192.0.2.1", "198.51.100.1")
 
-        validator.pointsTo("example.com", listOf("192.0.2.1")) shouldBe false
+        validator.pointsTo("example.com", v4, emptyList()) shouldBe false
     }
 
     @Test
     fun `pointsTo is false when the domain does not resolve`() {
         val validator = DnsValidator({ throw UnknownHostException(it) })
 
-        validator.pointsTo("does-not-exist.example.com", listOf("192.0.2.1")) shouldBe false
+        validator.pointsTo("does-not-exist.example.com", v4, v6) shouldBe false
     }
 
     @Test
     fun `pointsTo is false when the domain resolves to no addresses`() {
         val validator = DnsValidator({ emptyList() })
 
-        validator.pointsTo("example.com", listOf("192.0.2.1")) shouldBe false
+        validator.pointsTo("example.com", v4, emptyList()) shouldBe false
     }
 
     @Test
     fun `pointsTo is false when no expected addresses are given`() {
         val validator = resolvingTo("192.0.2.1")
 
-        validator.pointsTo("example.com", emptyList()) shouldBe false
-        validator.pointsTo("example.com", listOf(" ")) shouldBe false
+        validator.pointsTo("example.com", emptyList(), emptyList()) shouldBe false
+        validator.pointsTo("example.com", listOf(" "), emptyList()) shouldBe false
     }
 
     @Test
     fun `pointsTo tolerates whitespace around expected addresses`() {
         val validator = resolvingTo("192.0.2.1")
 
-        validator.pointsTo("example.com", listOf(" 192.0.2.1 ")) shouldBe true
+        validator.pointsTo("example.com", listOf(" 192.0.2.1 "), emptyList()) shouldBe true
+    }
+
+    @Test
+    fun `check reports one entry per expected address, A for ipv4 and AAAA for ipv6`() {
+        val validator = resolvingTo("192.0.2.1", "2001:db8::1")
+
+        val checks = validator.check("example.com", v4, v6)
+
+        checks shouldContainExactly
+            listOf(
+                DnsRecordCheck(DnsRecordType.A, "192.0.2.1", DnsCheckStatus.OK, listOf("192.0.2.1")),
+                DnsRecordCheck(DnsRecordType.AAAA, "2001:db8::1", DnsCheckStatus.OK, listOf("2001:db8:0:0:0:0:0:1")),
+            )
+    }
+
+    @Test
+    fun `check compares ipv6 addresses by value, not by notation`() {
+        val validator = resolvingTo("2001:0db8:0000:0000:0000:0000:0000:0001")
+
+        validator.check("example.com", emptyList(), v6).single().status shouldBe DnsCheckStatus.OK
+    }
+
+    @Test
+    fun `check reports a missing AAAA record while the A record is fine`() {
+        val validator = resolvingTo("192.0.2.1")
+
+        val checks = validator.check("example.com", v4, v6)
+
+        checks.map { it.status } shouldContainExactly listOf(DnsCheckStatus.OK, DnsCheckStatus.MISSING)
+        checks.last().actualValues.shouldBeEmpty()
+    }
+
+    @Test
+    fun `check reports a mismatch with the found addresses of that record type`() {
+        val validator = resolvingTo("198.51.100.1", "2001:db8::1")
+
+        val checks = validator.check("example.com", v4, v6)
+
+        checks.first() shouldBe
+            DnsRecordCheck(DnsRecordType.A, "192.0.2.1", DnsCheckStatus.MISMATCH, listOf("198.51.100.1"))
+        // the AAAA record is untouched by the wrong A record
+        checks.last().status shouldBe DnsCheckStatus.OK
+    }
+
+    @Test
+    fun `check reports everything missing when the domain does not resolve`() {
+        val validator = DnsValidator({ throw UnknownHostException(it) })
+
+        validator.check("does-not-exist.example.com", v4, v6).map { it.status } shouldContainExactly
+            listOf(DnsCheckStatus.MISSING, DnsCheckStatus.MISSING)
+    }
+
+    @Test
+    fun `check reports no entries for a record type without expected addresses`() {
+        val validator = resolvingTo("192.0.2.1")
+
+        validator.check("example.com", v4, emptyList()).map { it.type } shouldContainExactly listOf(DnsRecordType.A)
+    }
+
+    @Test
+    fun `check reports a mismatch for an expected value that is not an ip address`() {
+        val validator = resolvingTo("192.0.2.1")
+
+        validator.check("example.com", listOf("not-an-ip"), emptyList()).single().status shouldBe
+            DnsCheckStatus.MISMATCH
     }
 }

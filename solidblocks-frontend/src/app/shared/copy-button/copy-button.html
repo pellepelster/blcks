@@ -1,0 +1,16 @@
+<button
+  type="button"
+  class="copy-button"
+  [attr.aria-label]="(canCopy ? 'Copy ' : 'Select ') + label()"
+  (click)="copy()"
+>
+  <span aria-live="polite">
+    @if (!canCopy) {
+      ⧉ Select
+    } @else if (copied()) {
+      ✓ Copied
+    } @else {
+      ⧉ Copy
+    }
+  </span>
+</button>

@@ -1,19 +1,19 @@
-# Local development against the docker compose stack (see environments/local).
 spring:
-  # Postgres from the local docker compose stack (see environments/local).
   datasource:
     url: jdbc:postgresql://localhost:5432/blcks
     username: postgres
     password: postgres
 
 solidblocks:
-  # The backend runs on the host while Caddy runs in a container, so Caddy reaches
-  # it through the docker host gateway alias (mapped in docker-compose.core.yml).
   local-address: http://host.docker.internal:8080
-  # No public dns for *.blcks.local, so no certificate can be issued for it.
   ssl-disable: true
-  # The backend writes into its build directory; the compose stack mounts that
-  # into caddy at /srv/pages (see environments/local/docker-compose.core.yml).
+  admin:
+    token: aaaa-bbbb-cccc
   s3:
     data-dir: build/s3-data
     data-dir-web: /srv/pages
+
+# The local stack's keycloak bootstrap admin (see environments/local/docker-compose.core.yml).
+keycloak:
+  admin:
+    password: admin

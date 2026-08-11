@@ -3,8 +3,6 @@ java = "temurin-21"
 node = "22.22.3"
 terraform = "1.9"
 python = "3.12"
-# for the hugo deploy integration test (PagesControllerIntegrationTest); the
-# standard binaries dropped `hugo deploy`, so pick the withdeploy release variant
 "ubi:gohugoio/hugo" = { version = "0.164.0", matching = "extended_withdeploy" }
 
 [tasks."dev:generate"]
@@ -27,14 +25,9 @@ trap 'kill $watcher 2>/dev/null' EXIT INT TERM
 """
 
 [tasks."dev:seed"]
-description = "Seed a local tenant/user (tenant1 / password1), a libvirt provider and two server types via the CLI admin endpoints; requires the backend to be running"
-# The admin token matches the bootRun default (BLCKS_ADMIN_TOKEN in solidblocks-controller/build.gradle.kts).
 env = { BLCKS_TOKEN = "aaaa-bbbb-cccc" }
 run = """
 ./gradlew -q :solidblocks-admin-cli:run --args="tenant register --name tenant1 --email tenant1@blcks.local --password password1"
-./gradlew -q :solidblocks-admin-cli:run --args="provider create --name libvirt --type libvirt"
-./gradlew -q :solidblocks-admin-cli:run --args="server-type create --name cx11 --provider libvirt --cpus 1 --memory 2048 --disk-size 25 --disk-type ssd"
-./gradlew -q :solidblocks-admin-cli:run --args="server-type create --name cx21 --provider libvirt --cpus 2 --memory 4096 --disk-size 40 --disk-type ssd"
 """
 
 
@@ -58,24 +51,26 @@ description = "Run the frontend Storybook (component stories, port 6007)"
 dir = "{{config_root}}/solidblocks-frontend"
 run = "npm run storybook"
 
-[tasks."keycloak:storybook"]
+[tasks."dev:keycloak:storybook"]
 description = "Run the Keycloak login theme Storybook (Keycloakify pages)"
 dir = "{{config_root}}/solidblocks-keycloak-theme"
 run = "npm run storybook"
 
 [tasks."dev:test:e2e"]
-description = "Run the Playwright e2e suite (requires `env:local:start` + `dev:run` to be up)"
+description = "Run the Playwright e2e suite (requires `env:local:clean-start` + `dev:run` to be up)"
 env = { TEST_INCLUDE_E2E = "1" }
 run = "./gradlew :solidblocks-e2e:test"
 
 [tasks."dev:test:unit"]
+description = "Run the unit/service test suites of all modules"
 run = "./gradlew test"
 
 [tasks."dev:test:integration"]
+description = "Run all test suites including the integration-tagged tests (requires `env:local:clean-start`)"
 env = { TEST_INCLUDE_INTEGRATION = "1" }
 run = "./gradlew test"
 
-[tasks."keycloak:build"]
+[tasks."dev:keycloak:build"]
 description = "Build the blcks-keycloak docker image with the login theme baked in"
 run = "./gradlew :solidblocks-keycloak-theme:buildKeycloakImage"
 
@@ -110,6 +105,7 @@ echo "pushed $repository:latest ($revision)"
 
 [tasks."publish:ecr:prod"]
 hide = true
+description = "Push a local image to a prod ECR repository (args: <image> <repository url terraform output>)"
 env = {
     AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks-prod/admin/access_key') }}",
     AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks-prod/admin/secret_access_key') }}" }
@@ -136,42 +132,57 @@ docker push "$repository:$revision"
 echo "pushed $repository:latest ($revision)"
 """
 
-[tasks."keycloak:publish:dev"]
+[tasks."dev:keycloak:publish:dev"]
+description = "Push the blcks-keycloak image to the dev environment's ECR repository (requires `env:dev:tf:base:apply`)"
 run = "mise run publish:ecr:dev -- blcks-keycloak keycloak_repository_url"
 
-[tasks."keycloak:publish:prod"]
+[tasks."dev:keycloak:publish:prod"]
+description = "Push the blcks-keycloak image to the prod environment's ECR repository (requires the prod base stack)"
 run = "mise run publish:ecr:prod -- blcks-keycloak keycloak_repository_url"
 
 # Root base href: caddy serves the console at the root of console.<root domain>
 # and prefixes /console on the way to the controller, so the app must address
 # its assets from the host root. The dev configuration only swaps in the dev
 # environment file; production settings still apply.
-[tasks."frontend:build"]
+[tasks."dev:frontend:build"]
 description = "Production build of the Angular frontend, baked into the controller image and served at console.<root domain>"
 dir = "{{config_root}}/solidblocks-frontend"
 run = "npm run build -- --configuration production,dev"
 
-[tasks."controller:build"]
+[tasks."dev:controller:build"]
 description = "Build the blcks-controller docker image from the Spring Boot application (includes the console frontend)"
 run = "./gradlew :solidblocks-controller:dockerBuildImage"
 
-[tasks."controller:publish:dev"]
+[tasks."dev:controller:publish:dev"]
+description = "Push the blcks-controller image to the dev environment's ECR repository (requires `env:dev:tf:base:apply`)"
 run = "mise run publish:ecr:dev -- blcks-controller controller_repository_url"
 
-[tasks."controller:publish:prod"]
+[tasks."dev:controller:publish:prod"]
+description = "Push the blcks-controller image to the prod environment's ECR repository (requires the prod base stack)"
 run = "mise run publish:ecr:prod -- blcks-controller controller_repository_url"
 
-[tasks."dev:publish"]
-description = "Build and push all dev images: blcks-keycloak and blcks-controller (each publish task depends on its build)"
+[tasks."dev:publish:dev"]
+description = "Build and push all images to the dev environment: console frontend, blcks-controller and blcks-keycloak"
 run = [
-  "mise run controller:build",
-  "mise run keycloak:build",
-  "mise run keycloak:publish:dev",
-  "mise run controller:publish:dev",
+  "mise run dev:frontend:build",
+  "mise run dev:controller:build",
+  "mise run dev:keycloak:build",
+  "mise run dev:keycloak:publish:dev",
+  "mise run dev:controller:publish:dev",
+]
+
+[tasks."dev:publish:prod"]
+description = "Build and push all images to the prod environment: console frontend, blcks-controller and blcks-keycloak"
+run = [
+  "mise run dev:frontend:build",
+  "mise run dev:controller:build",
+  "mise run dev:keycloak:build",
+  "mise run dev:keycloak:publish:prod",
+  "mise run dev:controller:publish:prod",
 ]
 
 [tasks."dev:run"]
-description = "Run backend and frontend dev servers together (requires `env:local:start`)"
+description = "Run backend and frontend dev servers together (requires `env:local:clean-start`)"
 depends = ["dev:backend:run", "dev:frontend:run"]
 
 [tasks."env:local:base:start"]
@@ -218,12 +229,13 @@ run = [
   "mise run env:local:base:start",
   "mise run env:local:base:provision",
   "mise run dev:generate",
-  "mise run keycloak:build",
+  "mise run dev:keycloak:build",
   "mise run env:local:core:start",
   "mise run env:local:core:provision",
 ]
 
 [tasks."dev:preflight-check"]
+description = "Full pre-commit check: reset the local environment and run all code generation"
 run = [
   "mise run env:local:clean-start",
   "mise run dev:generate",
@@ -313,7 +325,6 @@ description = "Destroy the dev base infrastructure: server, volume, backup bucke
 run = "mise run env:dev:tf -- base destroy"
 
 [tasks."env:dev:tf:config"]
-description = "Run terraform in the dev config stack (e.g. `mise run env:dev:tf:config -- plan`)"
 usage = '''
 arg "<args>" var=#true help="arguments passed to terraform"
 '''
@@ -323,15 +334,29 @@ mise run env:dev:tf -- config "$@"
 '''
 
 [tasks."env:dev:tf:config:init"]
-description = "Initialize terraform for the dev config stack (providers and the S3 state backend)"
 run = "mise run env:dev:tf -- config init -input=false -reconfigure"
 
 [tasks."env:dev:tf:config:apply"]
-description = "Provision the blcks Keycloak realm on the dev environment (requires the stack deployed via `env:dev:ansible:run`)"
 run = "mise run env:dev:tf -- config apply -input=false -auto-approve"
 
+[tasks."env:prod:tf:config"]
+usage = '''
+arg "<args>" var=#true help="arguments passed to terraform"
+'''
+run = '''
+eval "set -- ${usage_args}"
+mise run env:prod:tf -- config "$@"
+'''
+
+[tasks."env:prod:tf:config:init"]
+run = "mise run env:prod:tf -- config init -input=false -reconfigure"
+
+[tasks."env:prod:tf:config:apply"]
+run = "mise run env:prod:tf -- config apply -input=false -auto-approve"
+
+
+
 [tasks."env:dev:tf:config:destroy"]
-description = "Destroy the dev Keycloak realm configuration (asks for confirmation)"
 run = "mise run env:dev:tf -- config destroy"
 
 [tasks."env:dev:provision"]
@@ -387,9 +412,10 @@ run_cli
 '''
 
 [tasks."env:dev:ssh"]
-description = "Open an ssh session on the dev environment's server (requires `env:dev:tf:base:apply`)"
-# `mise run env:dev:ssh -- <command>` runs a command instead of a login shell
 run = "ssh -F output/environments/dev/ssh/config blcks-dev-controller"
+
+[tasks."env:prod:ssh"]
+run = "ssh -F output/environments/prod/ssh/config blcks-prod-controller"
 
 [tasks."env:dev:ansible:run"]
 env = { ANSIBLE_COLLECTIONS_PATH = "{{config_root}}/solidblocks-ansible", ANSIBLE_ROLES_PATH = "{{config_root}}/environments/modules/ansible" }
@@ -397,6 +423,14 @@ run = """
 ansible-playbook \
   -i output/environments/dev/ansible/inventory.yml \
   environments/dev/ansible/site.yml
+"""
+
+[tasks."env:prod:ansible:run"]
+env = { ANSIBLE_COLLECTIONS_PATH = "{{config_root}}/solidblocks-ansible", ANSIBLE_ROLES_PATH = "{{config_root}}/environments/modules/ansible" }
+run = """
+ansible-playbook \
+  -i output/environments/prod/ansible/inventory.yml \
+  environments/prod/ansible/site.yml
 """
 
 [tasks."env:local:clean"]

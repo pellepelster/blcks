@@ -59,7 +59,7 @@ describe('PageHugoDeploymentHint', () => {
   });
 
   it('copies the rendered snippet to the clipboard', async () => {
-    const button = element().querySelector('.terminal__action') as HTMLButtonElement;
+    const button = element().querySelector('.copy-button') as HTMLButtonElement;
     button.click();
 
     expect(writeText).toHaveBeenCalledTimes(1);
@@ -80,7 +80,7 @@ describe('PageHugoDeploymentHint', () => {
     rerendered.componentRef.setInput('page', PAGE);
     rerendered.detectChanges();
     const el = rerendered.nativeElement as HTMLElement;
-    const button = el.querySelector('.terminal__action') as HTMLButtonElement;
+    const button = el.querySelector('.copy-button') as HTMLButtonElement;
 
     expect(button.textContent).toContain('Select');
 

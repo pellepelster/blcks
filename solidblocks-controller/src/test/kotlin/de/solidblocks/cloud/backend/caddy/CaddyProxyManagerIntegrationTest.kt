@@ -203,7 +203,7 @@ class CaddyProxyManagerIntegrationTest
             Files.createDirectories(pageData)
             Files.writeString(pageData.resolve("index.html"), "<h1>acme blog</h1>")
 
-            caddyManager.updateApps(caddyProxyManager.config(listOf(CaddyProxyManager.Page("acme", "blog"))))
+            caddyManager.updateApps(caddyProxyManager.config(listOf(CaddyProxyManager.Page("acme", "blog", emptyList()))))
 
             val response = get(caddy.host, caddy.getMappedPort(80), host = "blog.acme.proxy-test.local", path = "/")
 

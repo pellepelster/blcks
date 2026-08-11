@@ -12,11 +12,17 @@ data class SolidblocksBaseConfiguration(
     val secretKeys: Map<Int, String> = mapOf(1 to INSECURE_DEFAULT_SECRET_KEY),
     val rootDomain: String = "blcks.local",
     /**
-     * IP addresses this controller is reachable at (e.g. what customer domains
-     * must point to), comma separated. When empty, [effectiveIpAddresses] falls
-     * back to the address of the system's primary network interface.
+     * IPv4 addresses this controller is reachable at (what customer domains must
+     * point to with an A record), comma separated. When empty,
+     * [effectiveIpAddressesV4] falls back to the address of the system's primary
+     * network interface.
      */
-    val ipAddresses: List<String> = emptyList(),
+    val ipAddressesV4: List<String> = emptyList(),
+    /**
+     * IPv6 addresses this controller is reachable at (AAAA records), comma
+     * separated. Optional: when empty no AAAA record is expected of a domain.
+     */
+    val ipAddressesV6: List<String> = emptyList(),
     /** Address other components (e.g. Caddy) use to reach this application. */
     val localAddress: String = "http://localhost:8080",
     /**
@@ -33,10 +39,13 @@ data class SolidblocksBaseConfiguration(
     val healthCheckFailedInterval: Int = 15,
     val ansibleEventsUrl: String = "http://localhost:8080/api/v1/ansible/events",
 ) {
-    /** The configured [ipAddresses], or the primary interface address when none are configured. */
-    val effectiveIpAddresses: List<String> by lazy {
-        ipAddresses.map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf(primaryIpAddress()) }
+    /** The configured [ipAddressesV4], or the primary interface address when none are configured. */
+    val effectiveIpAddressesV4: List<String> by lazy {
+        ipAddressesV4.cleaned().ifEmpty { listOf(primaryIpAddress()) }
     }
+
+    /** The configured [ipAddressesV6]; empty when none are configured — there is no meaningful fallback. */
+    val effectiveIpAddressesV6: List<String> by lazy { ipAddressesV6.cleaned() }
 
     val activeKeyVersion: Int get() = secretKeys.keys.max()
 
@@ -63,6 +72,8 @@ data class SolidblocksBaseConfiguration(
         const val INSECURE_DEFAULT_SECRET_KEY = "insecure-default-secret-key"
     }
 }
+
+private fun List<String>.cleaned() = map { it.trim() }.filter { it.isNotEmpty() }
 
 /**
  * The address of the system's primary network interface: connecting a UDP socket

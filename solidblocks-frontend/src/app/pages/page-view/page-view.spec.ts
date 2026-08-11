@@ -110,7 +110,7 @@ describe('PageView', () => {
     expect(el.querySelector('.status-text-running')?.textContent).toContain('ok');
   });
 
-  it('renders the served-at address on the endpoints tab', async () => {
+  it('renders the served-at address and the connected domains on the endpoints tab', async () => {
     const harness = await RouterTestingHarness.create('/pages/1/endpoints');
 
     flushCommon();
@@ -120,5 +120,34 @@ describe('PageView', () => {
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Endpoints');
     expect(el.textContent).toContain('Served at');
     expect(el.querySelector('a[href="http://my-site.tenant1.blcks.local"]')).not.toBeNull();
+
+    // the connected domain is linked under the same scheme as the page address
+    const domain = el.querySelector('a[href="http://example.com"]');
+    expect(domain?.textContent).toContain('example.com');
+
+    // every address opens in a new tab, so the console stays put (the tab nav
+    // above is router navigation and stays in place)
+    const links = Array.from(el.querySelectorAll('.card-body a[href]'));
+    expect(links.length).toBeGreaterThan(0);
+    links.forEach((link) => {
+      expect(link.getAttribute('target')).toBe('_blank');
+      expect(link.getAttribute('rel')).toBe('noopener');
+    });
+  });
+
+  it('shows a placeholder when no domain is connected to the page', async () => {
+    const harness = await RouterTestingHarness.create('/pages/1/endpoints');
+
+    httpTesting
+      .match((req) => req.method === 'GET' && req.url.endsWith('/pages/1'))
+      .forEach((req) => req.flush({ ...PAGE, domains: [] }));
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1/status'))
+      .flush({ status: 'ok', health: 'healthy' });
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Domains');
+    expect(el.querySelector('a[href="http://example.com"]')).toBeNull();
   });
 });

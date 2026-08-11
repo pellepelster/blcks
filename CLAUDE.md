@@ -2,12 +2,12 @@
 
 Multi-project Gradle build:
 
-- `solidblocks-controller` — Spring Boot (Kotlin) REST API; `dockerBuildImage` packages it as the `blcks-controller` image (`mise controller:build`).
-- `solidblocks-model` — jOOQ data model/repositories; codegen applies the Liquibase changelog to the local Postgres `jooq` database (localhost:5432, provisioned by `mise env:local:start`).
+- `solidblocks-controller` — Spring Boot (Kotlin) REST API; `dockerBuildImage` packages it as the `blcks-controller` image (`mise dev:controller:build`).
+- `solidblocks-model` — jOOQ data model/repositories; codegen applies the Liquibase changelog to the local Postgres `jooq` database (localhost:5432, provisioned by `mise env:local:clean-start`).
 - `solidblocks-frontend` — Angular app; API client generated from the controller's OpenAPI spec.
 - `solidblocks-theme` — shared infra::provision design system (npm package `blcks-theme`): design tokens, Bootstrap variable overrides and custom components, consumed by the frontend and the Keycloak theme as a `file:` dependency; `npm run build` compiles a standalone CSS bundle for static pages.
 - `solidblocks-keycloak` — Kotlin library for the Keycloak admin API (`KeycloakManager`, `KeycloakConfig`/`KeycloakProperties`); the controller imports `KeycloakConfig` to get the beans.
-- `solidblocks-keycloak-theme` — Keycloakify (Angular) login theme. `buildKeycloakImage` bakes it into the `blcks-keycloak` image (`mise keycloak:build`); `assemble` builds both. Preview via `mise keycloak:storybook`.
+- `solidblocks-keycloak-theme` — Keycloakify (Angular) login theme. `buildKeycloakImage` bakes it into the `blcks-keycloak` image (`mise dev:keycloak:build`); `assemble` builds both. Preview via `mise dev:keycloak:storybook`.
 
 ## Naming
 
@@ -45,4 +45,4 @@ Multi-project Gradle build:
 
 ## Build & environment
 
-Tooling (JDK, Node, …) is managed by [mise](https://mise.jdx.dev/); activate with `eval "$(mise activate zsh)"` before running builds. Start/stop the local stack with `mise env:local:start` / `mise env:local:clean` — prefer these over `docker compose` directly.
+Tooling (JDK, Node, …) is managed by [mise](https://mise.jdx.dev/); activate with `eval "$(mise activate zsh)"` before running builds. Start/stop the local stack with `mise env:local:clean-start` / `mise env:local:clean` — prefer these over `docker compose` directly.

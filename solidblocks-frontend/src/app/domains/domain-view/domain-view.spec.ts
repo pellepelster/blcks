@@ -66,7 +66,12 @@ describe('DomainView', () => {
     flushDomain();
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/domains/1/verify'))
-      .flush({ ipAddresses: ['192.0.2.1', '192.0.2.2'], health: 'unhealthy' });
+      .flush({
+        entries: [
+          { type: 'A', expectedValue: '192.0.2.1', health: 'MISSING', actualValues: [] },
+          { type: 'AAAA', expectedValue: '2001:db8::1', health: 'MISSING', actualValues: [] },
+        ],
+      });
     harness.detectChanges();
     await harness.fixture.whenStable();
     harness.detectChanges();
@@ -74,8 +79,8 @@ describe('DomainView', () => {
     const el = harness.fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Verify');
     expect(el.textContent).toContain('192.0.2.1');
-    expect(el.textContent).toContain('192.0.2.2');
-    expect(el.querySelector('.status-text-failed')?.textContent).toContain('unhealthy');
+    expect(el.textContent).toContain('2001:db8::1');
+    expect(el.querySelector('.status-text-failed')?.textContent).toContain('MISSING');
   });
 
   it('shows an error state when the domain request fails', async () => {

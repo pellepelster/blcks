@@ -64,6 +64,11 @@ export const routes: Routes = [
           loadComponent: () => import('./stories/publish-stories').then((m) => m.PublishStories),
         },
         {
+          path: 'stories/copy-button',
+          loadComponent: () =>
+            import('./stories/copy-button-stories').then((m) => m.CopyButtonStories),
+        },
+        {
           path: 'stories/entity-status',
           loadComponent: () =>
             import('./stories/entity-status-stories').then((m) => m.EntityStatusStories),

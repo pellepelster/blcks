@@ -6,6 +6,7 @@ import de.solidblocks.caddy.model.CaddyFileServer
 import de.solidblocks.caddy.model.CaddyReverseProxy
 import de.solidblocks.caddy.model.CaddyRewrite
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager.Page
+import de.solidblocks.cloud.backend.domain.DomainsService
 import de.solidblocks.cloud.backend.service.ServicesService
 import de.solidblocks.cloud.backend.tenant.TenantsService
 import de.solidblocks.keycloak.KeycloakProperties
@@ -54,6 +55,7 @@ class CaddyProxyManagerTest {
         ),
         mock(TenantsService::class.java),
         mock(ServicesService::class.java),
+        mock(DomainsService::class.java),
         S3Properties(dataDir = "/srv/pages"),
         "/srv/error-pages",
     )
@@ -280,7 +282,7 @@ class CaddyProxyManagerTest {
     fun `the config serves every page from its bucket data directory`() {
         val routes =
             routes(
-                listOf(Page("acme", "blog"), Page("acme", "docs"), Page("globex", "www")),
+                listOf(Page("acme", "blog", emptyList()), Page("acme", "docs", emptyList()), Page("globex", "www", emptyList())),
             ).routes
 
         // the api, s3, idp and console routes plus one per page

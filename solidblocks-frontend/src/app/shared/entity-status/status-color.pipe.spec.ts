@@ -23,6 +23,9 @@ describe('HealthColorPipe', () => {
     expect(pipe.transform('healthy')).toBe('status-text-running');
     expect(pipe.transform('unhealthy')).toBe('status-text-failed');
     expect(pipe.transform('unknown')).toBe('status-text-stopped');
+    expect(pipe.transform('OK')).toBe('status-text-running');
+    expect(pipe.transform('MISSING')).toBe('status-text-failed');
+    expect(pipe.transform('MISMATCH')).toBe('status-text-failed');
   });
 
   it('falls back to stopped for unmapped values', () => {

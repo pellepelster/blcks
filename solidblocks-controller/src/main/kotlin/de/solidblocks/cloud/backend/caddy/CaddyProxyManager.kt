@@ -6,6 +6,7 @@ import de.solidblocks.caddy.CaddyManager
 import de.solidblocks.caddy.caddyConfig
 import de.solidblocks.caddy.model.CaddyActiveHealthCheck
 import de.solidblocks.caddy.model.CaddyConfig
+import de.solidblocks.cloud.backend.domain.DomainsService
 import de.solidblocks.cloud.backend.service.PagesService
 import de.solidblocks.cloud.backend.service.ServicesService
 import de.solidblocks.cloud.backend.tenant.TenantsService
@@ -59,6 +60,7 @@ class CaddyProxyManager(
     // both reach back into the service layer, which collects the service managers
     @Lazy private val tenantsService: TenantsService,
     @Lazy private val servicesService: ServicesService,
+    @Lazy private val domainsService: DomainsService,
     private val s3Properties: S3Properties,
     /** Directory the maintenance page is visible under *inside Caddy*. */
     @Value("\${caddy.error-pages-root:/srv/error-pages}")
@@ -141,7 +143,8 @@ class CaddyProxyManager(
         } catch (e: Exception) {
             // expected while caddy is still starting; only the first failure warns,
             // the periodic reconcile keeps retrying quietly
-            val message = { "caddy at '${caddyManager.adminUrl}' is not reachable (${e.message}), retrying periodically" }
+            val message =
+                { "caddy at '${caddyManager.adminUrl}' is not reachable (${e.message}), retrying periodically" }
             if (lastAttemptFailed) logger.debug(message) else logger.warn(message)
             lastAttemptFailed = true
         }
@@ -204,6 +207,17 @@ class CaddyProxyManager(
                         fileServer(root = pageRoot(page.tenantName, page.pageName), indexNames = listOf("index.html"))
                         terminal()
                     }
+
+                    page.domains.forEach { domain ->
+                        route {
+                            host(domain)
+                            fileServer(
+                                root = pageRoot(page.tenantName, page.pageName),
+                                indexNames = listOf("index.html"),
+                            )
+                            terminal()
+                        }
+                    }
                 }
 
                 // an unhealthy or unreachable upstream surfaces as a proxy error;
@@ -248,13 +262,22 @@ class CaddyProxyManager(
     data class Page(
         val tenantName: String,
         val pageName: String,
+        val domains: List<String>,
     )
 
     fun pages(): List<Page> =
         tenantsService.list(adminPermissions()).flatMap { tenant ->
             servicesService
                 .listByType(tenant.id, PagesService.TYPE, ResourcePermissions.tenantPermissions(tenant.name))
-                .map { Page(tenant.name.name, it.name.name) }
+                .map {
+                    Page(
+                        tenant.name.name,
+                        it.name.name,
+                        domainsService
+                            .listForService(it.id, ResourcePermissions.tenantPermissions(tenant.name))
+                            .map { it.name.name },
+                    )
+                }
         }
 
     /** `host:port` of the configured local address, as caddy dials upstreams. */

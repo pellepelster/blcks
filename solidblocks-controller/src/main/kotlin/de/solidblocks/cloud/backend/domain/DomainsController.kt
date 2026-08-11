@@ -1,7 +1,14 @@
 package de.solidblocks.cloud.backend.domain
 
 import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.cloud.backend.dns.DnsCheckStatus
+import de.solidblocks.cloud.backend.dns.DnsRecordCheck
+import de.solidblocks.cloud.backend.dns.DnsRecordType
+import de.solidblocks.cloud.backend.dns.DnsValidator
 import de.solidblocks.cloud.backend.domain.model.CreateDomainRequest
+import de.solidblocks.cloud.backend.domain.model.DnsEntryHealth
+import de.solidblocks.cloud.backend.domain.model.DnsEntryResponse
+import de.solidblocks.cloud.backend.domain.model.DnsEntryType
 import de.solidblocks.cloud.backend.domain.model.DomainResponse
 import de.solidblocks.cloud.backend.domain.model.DomainVerifyResponse
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
@@ -30,6 +37,7 @@ import java.util.UUID
 class DomainsController(
     private val domainsService: DomainsService,
     private val baseConfiguration: SolidblocksBaseConfiguration,
+    private val dnsValidator: DnsValidator,
 ) {
     @Operation(operationId = "createDomain")
     @PostMapping(value = ["/domains"], consumes = [MediaType.APPLICATION_JSON_VALUE])
@@ -70,11 +78,33 @@ class DomainsController(
         val domain =
             domainsService.get(DomainId(id), principal.permissions())
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        return DomainVerifyResponse(
-            ipAddresses = baseConfiguration.effectiveIpAddresses,
-            health = domain.health.status.name,
-        )
+
+        val checks =
+            dnsValidator.check(
+                domain.name.name,
+                baseConfiguration.effectiveIpAddressesV4,
+                baseConfiguration.effectiveIpAddressesV6,
+            )
+
+        return DomainVerifyResponse(entries = checks.map { it.toResponse() })
     }
+
+    private fun DnsRecordCheck.toResponse() =
+        DnsEntryResponse(
+            type =
+                when (type) {
+                    DnsRecordType.A -> DnsEntryType.A
+                    DnsRecordType.AAAA -> DnsEntryType.AAAA
+                },
+            expectedValue = expectedValue,
+            health =
+                when (status) {
+                    DnsCheckStatus.OK -> DnsEntryHealth.OK
+                    DnsCheckStatus.MISSING -> DnsEntryHealth.MISSING
+                    DnsCheckStatus.MISMATCH -> DnsEntryHealth.MISMATCH
+                },
+            actualValues = actualValues,
+        )
 
     private fun DomainEntity.toResponse() =
         DomainResponse(

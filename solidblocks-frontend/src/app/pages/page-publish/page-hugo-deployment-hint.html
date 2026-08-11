@@ -12,24 +12,12 @@
           <span class="dot dot--y"></span>
           <span class="dot dot--a"></span>
           <span>hugo.toml</span>
-          <button
-            type="button"
-            class="terminal__action ms-auto"
-            [attr.aria-label]="
-              canCopy ? 'Copy the deployment target' : 'Select the deployment target'
-            "
-            (click)="copy(snippetText, snippet())"
-          >
-            <span aria-live="polite">
-              @if (!canCopy) {
-                ⧉ Select
-              } @else if (copied() === snippetText) {
-                ✓ Copied
-              } @else {
-                ⧉ Copy
-              }
-            </span>
-          </button>
+          <app-copy-button
+            class="ms-auto"
+            [text]="snippet()"
+            [selectTarget]="snippetText"
+            label="the deployment target"
+          />
         </div>
         <div class="terminal__body">
           <pre class="mb-0" #snippetText>{{ snippet() }}</pre>
@@ -44,22 +32,12 @@
           <span class="dot dot--y"></span>
           <span class="dot dot--a"></span>
           <span>hugo deploy</span>
-          <button
-            type="button"
-            class="terminal__action ms-auto"
-            [attr.aria-label]="canCopy ? 'Copy the deploy command' : 'Select the deploy command'"
-            (click)="copy(deployText, deploySnippet())"
-          >
-            <span aria-live="polite">
-              @if (!canCopy) {
-                ⧉ Select
-              } @else if (copied() === deployText) {
-                ✓ Copied
-              } @else {
-                ⧉ Copy
-              }
-            </span>
-          </button>
+          <app-copy-button
+            class="ms-auto"
+            [text]="deploySnippet()"
+            [selectTarget]="deployText"
+            label="the deploy command"
+          />
         </div>
         <div class="terminal__body">
           <pre class="mb-0" #deployText>{{ deploySnippet() }}</pre>

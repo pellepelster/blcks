@@ -1,11 +1,11 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
 import { PageResponse, PagesControllerService } from '../../api';
 
 /**
- * "Endpoints" tab of the pages view: the addresses the page is reachable at,
- * currently the address it is served under.
+ * "Endpoints" tab of the pages view: the addresses the page is reachable at —
+ * the address it is served under and the domains connected to it.
  */
 @Component({
   selector: 'app-page-endpoints',
@@ -17,7 +17,26 @@ import { PageResponse, PagesControllerService } from '../../api';
         <div class="card">
           <div class="card-body">
             <div class="label-mono">Served at</div>
-            <a class="font-mono" [href]="p.url">{{ p.url }}</a>
+            <a class="font-mono" [href]="p.url" target="_blank" rel="noopener">{{ p.url }}</a>
+
+            <div class="label-mono mt-3">Domains</div>
+            @if (p.domains.length) {
+              <ul class="list-unstyled mb-0">
+                @for (domain of p.domains; track domain.id) {
+                  <li>
+                    <a
+                      class="font-mono"
+                      [href]="domainUrl(domain.name)"
+                      target="_blank"
+                      rel="noopener"
+                      >{{ domain.name }}</a
+                    >
+                  </li>
+                }
+              </ul>
+            } @else {
+              <div class="font-mono">-</div>
+            }
           </div>
         </div>
       }
@@ -31,10 +50,17 @@ export class PageEndpoints {
   protected readonly page = signal<PageResponse | null>(null);
   protected readonly loadError = signal(false);
 
+  /** Connected domains are served the same way as the page's own address. */
+  private readonly scheme = computed(() => this.page()?.url.split('://')[0] ?? 'http');
+
   constructor() {
     this.pagesService.getPage(this.id).subscribe({
       next: (page) => this.page.set(page),
       error: () => this.loadError.set(true),
     });
+  }
+
+  protected domainUrl(name: string | undefined): string {
+    return `${this.scheme()}://${name}`;
   }
 }

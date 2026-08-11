@@ -13,7 +13,7 @@ import de.solidblocks.cloud.admin.cli.api.infrastructure.ClientException
 import de.solidblocks.cloud.admin.cli.api.infrastructure.ServerException
 import de.solidblocks.cloud.admin.cli.api.model.AdminCreateProviderRequest
 import de.solidblocks.cloud.admin.cli.api.model.AdminCreateServerTypeRequest
-import de.solidblocks.cloud.admin.cli.api.model.AdminRegisterRequest
+import de.solidblocks.cloud.admin.cli.tenant.TenantRegisterCommand
 import kotlinx.coroutines.runBlocking
 import java.io.IOException
 
@@ -69,20 +69,6 @@ class TenantCommand : CliktCommand(name = "tenant", help = "Tenant administratio
     override fun run() = Unit
 }
 
-class TenantRegisterCommand :
-    CliktCommand(name = "register", help = "Register a tenant and its initial user (skips the activation flow)") {
-    private val context by requireObject<CliContext>()
-
-    private val name by option("--name", help = "Tenant / organization name").required()
-    private val email by option("--email", help = "Login email of the initial user").required()
-    private val password by option("--password", help = "Password of the initial user").required()
-
-    override fun run() {
-        val response = callApi { context.api.admin.adminRegister(AdminRegisterRequest(name = name, email = email, password = password)) }
-        echo("registered tenant '${response.name}' (${response.email})")
-    }
-}
-
 class TenantListCommand : CliktCommand(name = "list", help = "List all tenants") {
     private val context by requireObject<CliContext>()
 
@@ -118,7 +104,8 @@ class ProviderCreateCommand : CliktCommand(name = "create", help = "Create a pro
     private val type by option("--type", help = "Provider type").required()
 
     override fun run() {
-        val response = callApi { context.api.admin.adminCreateProvider(AdminCreateProviderRequest(name = name, type = type)) }
+        val response =
+            callApi { context.api.admin.adminCreateProvider(AdminCreateProviderRequest(name = name, type = type)) }
         echo("created provider '${response.name}' (${response.type})")
     }
 }
@@ -200,10 +187,6 @@ class ServerTypeGetCommand : CliktCommand(name = "get", help = "Show a server ty
     }
 }
 
-/**
- * Runs a generated API call, translating transport and HTTP error responses into a
- * [CliktError] so the CLI exits with a clean message instead of a raw stack trace.
- */
 fun <T> callApi(block: suspend () -> T): T =
     try {
         runBlocking { block() }

@@ -19,12 +19,12 @@ pkill -f "ng serve" || true          # frontend dev server
 pkill -f "npm start" || true
 ```
 
-Also stop any leftover app containers from a previous run (`mise env:local:start` begins with `env:local:clean`, which tears down the compose stacks, so this is mostly about stray host processes).
+Also stop any leftover app containers from a previous run (`mise env:local:clean-start` begins with `env:local:clean`, which tears down the compose stacks, so this is mostly about stray host processes).
 
 ## 2. Start the local environment
 
 ```bash
-mise env:local:start
+mise env:local:clean-start
 ```
 
 This cleans, regenerates, builds the Keycloak image, and brings up the base + core docker stacks (`--wait` for health).

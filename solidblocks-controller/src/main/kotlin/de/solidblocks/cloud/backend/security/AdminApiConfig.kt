@@ -19,6 +19,7 @@ class AdminApiConfig {
             configured ?: generateToken().also {
                 log.warn("no admin api token configured, generated a random one: {}", it)
             }
+
         return AdminApiToken(token)
     }
 

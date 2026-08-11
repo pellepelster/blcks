@@ -3,6 +3,7 @@ package de.solidblocks.base
 import de.solidblocks.base.SolidblocksBaseConfiguration.Companion.INSECURE_DEFAULT_SECRET_KEY
 import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.ints.shouldBeLessThan
@@ -75,17 +76,26 @@ class SolidblocksBaseConfigurationTest {
     @Test
     fun `effective ip addresses are the configured addresses, trimmed and without blanks`() {
         val configuration =
-            SolidblocksBaseConfiguration(ipAddresses = listOf(" 192.0.2.1 ", "", "192.0.2.2"))
+            SolidblocksBaseConfiguration(
+                ipAddressesV4 = listOf(" 192.0.2.1 ", "", "192.0.2.2"),
+                ipAddressesV6 = listOf(" 2001:db8::1 ", ""),
+            )
 
-        configuration.effectiveIpAddresses shouldBe listOf("192.0.2.1", "192.0.2.2")
+        configuration.effectiveIpAddressesV4 shouldBe listOf("192.0.2.1", "192.0.2.2")
+        configuration.effectiveIpAddressesV6 shouldBe listOf("2001:db8::1")
     }
 
     @Test
-    fun `effective ip addresses fall back to the primary interface address when none are configured`() {
+    fun `effective ipv4 addresses fall back to the primary interface address when none are configured`() {
         val configuration = SolidblocksBaseConfiguration()
 
-        configuration.effectiveIpAddresses shouldHaveSize 1
-        configuration.effectiveIpAddresses.single().shouldNotBeBlank()
+        configuration.effectiveIpAddressesV4 shouldHaveSize 1
+        configuration.effectiveIpAddressesV4.single().shouldNotBeBlank()
+    }
+
+    @Test
+    fun `effective ipv6 addresses stay empty when none are configured`() {
+        SolidblocksBaseConfiguration().effectiveIpAddressesV6.shouldBeEmpty()
     }
 
     @Test

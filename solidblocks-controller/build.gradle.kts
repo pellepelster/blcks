@@ -79,7 +79,7 @@ openApi {
     }
 }
 
-// The console (built by `mise frontend:build`, which `mise controller:build`
+// The console (built by `mise dev:frontend:build`, which `mise dev:controller:build`
 // depends on) is baked into the jar and served at /console; an absent build
 // output just leaves the jar without a console.
 tasks.processResources {
@@ -95,8 +95,6 @@ tasks.register("generate") {
 }
 
 tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
-    environment("BLCKS_ADMIN_TOKEN", providers.environmentVariable("BLCKS_ADMIN_TOKEN").getOrElse("aaaa-bbbb-cccc"))
-    // local development runs against the docker compose stack (see environments/local)
     systemProperty("spring.profiles.active", "local")
 }
 
@@ -115,8 +113,6 @@ tasks.named("forkedSpringBootRun") {
     )
 }
 
-// Docker image with the controller; `mise controller:build` wraps this and
-// `mise controller:publish:dev` retags and pushes it to the environment's registry.
 docker {
     springBootApplication {
         baseImage.set("eclipse-temurin:21-jre")

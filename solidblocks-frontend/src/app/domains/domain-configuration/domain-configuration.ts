@@ -19,9 +19,7 @@ import { DomainResponse, DomainsControllerService } from '../../api';
           <div class="card-body">
             <div class="label-mono">Name</div>
             <div class="font-mono fw-semibold">{{ d.name }}</div>
-            <p class="text-muted small mb-0 mt-3">
-              The domain name is immutable; there is no further configuration.
-            </p>
+            <p class="text-muted small mb-0 mt-3">The domain name is immutable.</p>
           </div>
         </div>
       }

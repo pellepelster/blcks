@@ -5,8 +5,16 @@
   [error]="loadError()"
   [empty]="pages().length === 0"
   errorText="Could not load pages."
-  emptyText="No pages yet."
+  emptyText="No pages yet. Add your first one."
 >
+  <a
+    pageAction
+    routerLink="/services/create"
+    [queryParams]="{ type: 'pages' }"
+    class="btn btn-primary"
+  >
+    + Add page
+  </a>
   <thead>
     <tr>
       <th scope="col" class="label-mono">Name</th>
