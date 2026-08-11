@@ -90,7 +90,7 @@ describe('ActivityLogList', () => {
     configure(() => of(page([entry('log-1', 'server created')], 137)));
     const el = create().nativeElement as HTMLElement;
     expect(el.querySelector('.page-subtitle')?.textContent).toContain(
-      'What changed in this workspace',
+      'Follow what changed in this workspace',
     );
     expect(el.querySelector('.page-subtitle')?.textContent).not.toContain('137');
   });
@@ -100,7 +100,7 @@ describe('ActivityLogList', () => {
     TestBed.inject(Translations).setLocale('de');
     expect(
       (create().nativeElement as HTMLElement).querySelector('.page-subtitle')?.textContent,
-    ).toContain('Was sich in diesem Workspace geändert hat');
+    ).toContain('Verfolgen Sie, was sich in diesem Workspace');
   });
 
   it('translates the page title and the column headers', () => {

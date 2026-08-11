@@ -113,7 +113,7 @@ export const en = {
   activityLog: {
     list: {
       title: 'Activity log',
-      subtitle: 'What changed in this workspace, newest first.',
+      subtitle: 'Follow what changed in this workspace, newest first.',
       errorText: 'Could not load the activity log.',
       emptyText: 'No activity yet.',
       column: {
@@ -127,7 +127,7 @@ export const en = {
   deployments: {
     list: {
       title: 'Deployments',
-      subtitle: 'A service configuration released to an environment.',
+      subtitle: 'Roll out a service configuration to an environment to put it into operation.',
       errorText: 'Could not load deployments.',
       emptyText: 'No deployments yet. Create your first one.',
       action: 'New deployment',
@@ -204,7 +204,7 @@ export const en = {
   pages: {
     list: {
       title: 'Pages',
-      subtitle: 'Static websites served from blcks object storage.',
+      subtitle: 'Add pages to publish static websites and let blcks serve them.',
       errorText: 'Could not load pages.',
       emptyText: 'No pages yet. Add your first one.',
       action: 'Add page',
@@ -235,7 +235,7 @@ export const en = {
   servers: {
     list: {
       title: 'Servers',
-      subtitle: 'Machines provisioned at a cloud provider to run your deployments.',
+      subtitle: 'Add servers to run your deployments on machines at a cloud provider.',
       errorText: 'Could not load servers.',
       emptyText: 'No servers yet. Add your first one.',
       action: 'Add server',

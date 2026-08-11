@@ -94,7 +94,7 @@ export const de: Messages = {
   activityLog: {
     list: {
       title: 'Protokoll',
-      subtitle: 'Was sich in diesem Workspace geändert hat, neueste zuerst.',
+      subtitle: 'Verfolgen Sie, was sich in diesem Workspace geändert hat, neueste zuerst.',
       errorText: 'Das Protokoll konnte nicht geladen werden.',
       emptyText: 'Noch keine Aktivitäten.',
       column: {
@@ -108,7 +108,8 @@ export const de: Messages = {
   deployments: {
     list: {
       title: 'Deployments',
-      subtitle: 'Eine Service-Konfiguration, die in einer Umgebung ausgerollt ist.',
+      subtitle:
+        'Rollen Sie eine Service-Konfiguration in einer Umgebung aus, um sie in Betrieb zu nehmen.',
       errorText: 'Deployments konnten nicht geladen werden.',
       emptyText: 'Noch keine Deployments. Erstellen Sie Ihr erstes.',
       action: 'Neues Deployment',
@@ -187,7 +188,8 @@ export const de: Messages = {
   pages: {
     list: {
       title: 'Pages',
-      subtitle: 'Statische Websites, ausgeliefert aus dem blcks-Objektspeicher.',
+      subtitle:
+        'Fügen Sie Pages hinzu, um statische Websites zu veröffentlichen und von blcks ausliefern zu lassen.',
       errorText: 'Pages konnten nicht geladen werden.',
       emptyText: 'Noch keine Pages. Fügen Sie Ihre erste hinzu.',
       action: 'Page hinzufügen',
@@ -218,7 +220,8 @@ export const de: Messages = {
   servers: {
     list: {
       title: 'Server',
-      subtitle: 'Maschinen bei einem Cloud-Anbieter, auf denen Ihre Deployments laufen.',
+      subtitle:
+        'Fügen Sie Server hinzu, um Ihre Deployments auf Maschinen bei einem Cloud-Anbieter auszuführen.',
       errorText: 'Server konnten nicht geladen werden.',
       emptyText: 'Noch keine Server. Fügen Sie Ihren ersten hinzu.',
       action: 'Server hinzufügen',
