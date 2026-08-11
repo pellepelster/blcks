@@ -77,7 +77,9 @@ export const en = {
     login: 'Log in',
   },
   home: {
+    // Fallback only — the page is titled after the workspace once whoami answers.
     title: 'Workspace',
+    subtitle: 'Your workspace at a glance: the services you run and the domains they answer on.',
   },
   register: {
     title: 'Register',

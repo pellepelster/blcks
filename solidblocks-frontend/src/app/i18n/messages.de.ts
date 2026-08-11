@@ -60,6 +60,8 @@ export const de: Messages = {
   },
   home: {
     title: 'Workspace',
+    subtitle:
+      'Ihr Workspace auf einen Blick: die Services, die Sie betreiben, und die Domains, unter denen sie erreichbar sind.',
   },
   register: {
     title: 'Registrieren',
