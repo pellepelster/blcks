@@ -71,6 +71,11 @@ class ServicesService(
             ServiceHealthCheckJob::class.java,
             baseConfiguration.healthCheckInterval,
         )
+        jobManager.createAndScheduleJob(
+            service,
+            ServiceDiffJob::class.java,
+            baseConfiguration.diffCheckInterval,
+        )
     }
 
     fun list(

@@ -76,6 +76,11 @@ class DomainsService(
             DomainHealthCheckJob::class.java,
             baseConfiguration.healthCheckInterval,
         )
+        jobManager.createAndScheduleJob(
+            domain,
+            DomainDiffJob::class.java,
+            baseConfiguration.diffCheckInterval,
+        )
     }
 
     fun list(

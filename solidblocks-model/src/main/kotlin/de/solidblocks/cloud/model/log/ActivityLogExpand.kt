@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.model.log
 
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
+import de.solidblocks.cloud.model.domains.DomainEntity
 import de.solidblocks.cloud.model.entities.DeploymentId
 import de.solidblocks.cloud.model.entities.Entity
 import de.solidblocks.cloud.model.entities.EnvironmentId
@@ -33,6 +34,9 @@ data class ExpandedEntity(
 fun Entity<*>.expand(): ExpandedEntity =
     when (this) {
         is TenantEntity -> ExpandedEntity(tenant = id)
+        // activity_log has no domain column, so a domain's entries hang off its tenant.
+        // They are still findable by the domain's own id only through the tenant's log.
+        is DomainEntity -> ExpandedEntity(tenant = tenant)
         is ResourceGroupEntity -> ExpandedEntity(tenant = tenant.id, resourceGroup = id)
         is EnvironmentEntity -> ExpandedEntity(tenant = tenant.id, environment = id)
         is ServiceEntity ->
