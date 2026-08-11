@@ -11,7 +11,7 @@ import { FieldShell } from '../field-shell/field-shell';
  */
 @Component({
   imports: [FieldShell],
-  selector: 'app-select',
+  selector: 'blcks-select',
   templateUrl: './select.html',
 })
 export class Select extends FieldControl<string> {

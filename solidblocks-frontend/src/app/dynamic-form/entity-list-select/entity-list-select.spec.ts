@@ -50,7 +50,7 @@ describe('EntityListSelect', () => {
   it('renders the source choices as a tag select with the selected entities', () => {
     const el = render('domains');
 
-    expect(el.querySelector('app-tag-select')).not.toBeNull();
+    expect(el.querySelector('blcks-tag-select')).not.toBeNull();
     expect(el.textContent).toContain('Domains');
     expect(el.textContent).toContain('example.com');
   });
@@ -59,7 +59,7 @@ describe('EntityListSelect', () => {
     const el = render('unregistered');
 
     expect(el.textContent).toContain("No entity source registered for 'unregistered'");
-    expect(el.querySelector('app-tag-select')).toBeNull();
+    expect(el.querySelector('blcks-tag-select')).toBeNull();
   });
 
   it('shows an error state when the source fails', () => {

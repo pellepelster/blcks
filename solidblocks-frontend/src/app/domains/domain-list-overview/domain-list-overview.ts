@@ -10,7 +10,7 @@ import { countSubtitle, HealthColorPipe, load, StatusColorPipe } from '../../sha
  * can host it; management lives in the domain view.
  */
 @Component({
-  selector: 'app-domain-list-overview',
+  selector: 'blcks-domain-list-overview',
   imports: [RouterLink, StatusColorPipe, HealthColorPipe],
   templateUrl: './domain-list-overview.html',
   styleUrl: './domain-list-overview.css',

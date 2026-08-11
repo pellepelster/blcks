@@ -75,7 +75,7 @@ describe('Input', () => {
   it('surfaces a required error only once the bound control is invalid and touched', () => {
     @Component({
       imports: [Input, ReactiveFormsModule],
-      template: `<app-input field="name" [formControl]="control" />`,
+      template: `<blcks-input field="name" [formControl]="control" />`,
     })
     class Host {
       readonly control = new FormControl('', Validators.required);

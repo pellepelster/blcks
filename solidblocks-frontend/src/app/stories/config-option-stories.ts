@@ -192,7 +192,7 @@ const VALUES: Record<string, unknown> = {
 };
 
 @Component({
-  selector: 'app-config-option-stories',
+  selector: 'blcks-config-option-stories',
   imports: [ConfigOption],
   template: `
     <div class="container py-4" style="max-width: 40rem">
@@ -200,7 +200,7 @@ const VALUES: Record<string, unknown> = {
       @for (entry of stories; track entry.story) {
         <section [attr.data-story]="entry.story" class="mb-5">
           <h2 class="h6 text-muted mb-3">{{ entry.heading }}</h2>
-          <app-config-option [option]="entry.option" [group]="group" />
+          <blcks-config-option [option]="entry.option" [group]="group" />
         </section>
       }
     </div>

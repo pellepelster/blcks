@@ -13,7 +13,7 @@ import { PageHeader } from '../../page-header/page-header';
  * - default — the `<thead>`/`<tbody>` rendered inside the shared `.card > table`
  */
 @Component({
-  selector: 'app-resource-list-page',
+  selector: 'blcks-resource-list-page',
   imports: [PageHeader],
   templateUrl: './resource-list-page.html',
 })

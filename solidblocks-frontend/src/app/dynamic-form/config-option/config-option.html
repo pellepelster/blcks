@@ -1,5 +1,5 @@
 @if (isCustom()) {
-  <app-custom-control-host
+  <blcks-custom-control-host
     [option]="option()"
     [control]="control()"
     [field]="field()"
@@ -8,20 +8,20 @@
 } @else {
   @switch (option().type) {
     @case (optionType.list) {
-      <app-list-option [option]="listOption()" [array]="array()" [errors]="errors()" />
+      <blcks-list-option [option]="listOption()" [array]="array()" [errors]="errors()" />
     }
     @case (optionType.keyValue) {
-      <app-key-value-editor [option]="keyValueOption()" [array]="array()" [errors]="errors()" />
+      <blcks-key-value-editor [option]="keyValueOption()" [array]="array()" [errors]="errors()" />
     }
     @case (optionType.typedKeyValue) {
-      <app-typed-key-value-editor
+      <blcks-typed-key-value-editor
         [option]="typedKeyValueOption()"
         [array]="array()"
         [errors]="errors()"
       />
     }
     @case (optionType.entityList) {
-      <app-entity-list-select
+      <blcks-entity-list-select
         [label]="title()"
         [description]="option().description ?? ''"
         [field]="field()"
@@ -32,7 +32,7 @@
       />
     }
     @case (optionType.boolean) {
-      <app-checkbox
+      <blcks-checkbox
         [label]="title()"
         [description]="option().description ?? ''"
         [field]="field()"
@@ -44,7 +44,7 @@
     @case (optionType.choice) {
       @switch (choiceOption().display) {
         @case (choiceDisplay.multi) {
-          <app-multi-select
+          <blcks-multi-select
             [label]="title()"
             [description]="option().description ?? ''"
             [field]="field()"
@@ -55,7 +55,7 @@
           />
         }
         @case (choiceDisplay.tag) {
-          <app-tag-select
+          <blcks-tag-select
             [label]="title()"
             [description]="option().description ?? ''"
             [field]="field()"
@@ -66,7 +66,7 @@
           />
         }
         @case (choiceDisplay.card) {
-          <app-card-select
+          <blcks-card-select
             [label]="title()"
             [description]="option().description ?? ''"
             [field]="field()"
@@ -77,7 +77,7 @@
           />
         }
         @default {
-          <app-select
+          <blcks-select
             [label]="title()"
             [description]="option().description ?? ''"
             [field]="field()"
@@ -90,7 +90,7 @@
       }
     }
     @default {
-      <app-input
+      <blcks-input
         [label]="title()"
         [description]="option().description ?? ''"
         [field]="field()"

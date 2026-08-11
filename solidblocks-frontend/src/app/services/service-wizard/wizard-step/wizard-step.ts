@@ -6,7 +6,7 @@ import { ConfigContainer, displayTitle } from '../../../dynamic-form';
 
 /** Renders a single wizard step: its title and top-level containers. */
 @Component({
-  selector: 'app-wizard-step',
+  selector: 'blcks-wizard-step',
   imports: [ConfigContainer],
   templateUrl: './wizard-step.html',
 })

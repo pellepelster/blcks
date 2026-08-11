@@ -8,7 +8,7 @@ import { FieldControl } from '../field-control';
  * is a real boolean; an unset value reads as `false`.
  */
 @Component({
-  selector: 'app-checkbox',
+  selector: 'blcks-checkbox',
   templateUrl: './checkbox.html',
 })
 export class Checkbox extends FieldControl<boolean> {

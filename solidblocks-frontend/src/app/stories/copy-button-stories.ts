@@ -4,14 +4,14 @@ import { CopyButton } from '../shared';
 
 /** Visual story for the shared copy button, exercised by the Playwright spec. */
 @Component({
-  selector: 'app-copy-button-stories',
+  selector: 'blcks-copy-button-stories',
   imports: [CopyButton],
   template: `
     <div class="container py-4" style="max-width: 48rem">
       <section data-story="copy-button">
         <p class="mb-3">
           <span class="font-mono fw-semibold" #value>192.0.2.1</span>
-          <app-copy-button
+          <blcks-copy-button
             class="ms-2"
             [text]="'192.0.2.1'"
             [selectTarget]="value"
@@ -25,7 +25,7 @@ import { CopyButton } from '../shared';
             <span class="dot dot--y"></span>
             <span class="dot dot--a"></span>
             <span>terminal context</span>
-            <app-copy-button
+            <blcks-copy-button
               class="ms-auto"
               [text]="'echo hello'"
               [selectTarget]="command"

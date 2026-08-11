@@ -30,7 +30,7 @@
           @if (keyOption(row); as key) {
             @switch (key.type) {
               @case (optionType.boolean) {
-                <app-checkbox
+                <blcks-checkbox
                   [label]="i === 0 ? option().valueLabel : ''"
                   [description]="key.description ?? ''"
                   [field]="key.attribute"
@@ -39,7 +39,7 @@
                 />
               }
               @case (optionType.choice) {
-                <app-select
+                <blcks-select
                   [label]="i === 0 ? option().valueLabel : ''"
                   [description]="key.description ?? ''"
                   [field]="key.attribute"
@@ -49,7 +49,7 @@
                 />
               }
               @default {
-                <app-input
+                <blcks-input
                   [label]="i === 0 ? option().valueLabel : ''"
                   [description]="key.description ?? ''"
                   [field]="key.attribute"

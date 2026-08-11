@@ -19,7 +19,7 @@ import { EntityOverviewPanel } from '../../shared';
  * carries the pages-specific attributes.
  */
 @Component({
-  selector: 'app-page-view',
+  selector: 'blcks-page-view',
   imports: [RouterLink, RouterLinkActive, RouterOutlet, PageHeader, EntityOverviewPanel],
   templateUrl: './page-view.html',
 })

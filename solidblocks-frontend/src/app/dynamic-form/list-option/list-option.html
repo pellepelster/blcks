@@ -44,7 +44,7 @@
         <div class="modal-body">
           @for (sub of option().options; track sub.attribute) {
             <div class="mb-3">
-              <app-config-option [option]="sub" [group]="draftGroup" [errors]="errors()" />
+              <blcks-config-option [option]="sub" [group]="draftGroup" [errors]="errors()" />
             </div>
           }
         </div>

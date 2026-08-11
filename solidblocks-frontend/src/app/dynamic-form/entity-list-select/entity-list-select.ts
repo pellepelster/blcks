@@ -21,7 +21,7 @@ interface EntityChoicesState {
  * missing registration renders a visible hint instead of an empty control.
  */
 @Component({
-  selector: 'app-entity-list-select',
+  selector: 'blcks-entity-list-select',
   imports: [ReactiveFormsModule, TagSelect],
   template: `
     @if (state()?.missing) {
@@ -31,7 +31,7 @@ interface EntityChoicesState {
     } @else if (state()?.error) {
       <div class="alert alert-danger mb-0" role="alert">Could not load {{ label() }}.</div>
     } @else if (state()?.choices; as choices) {
-      <app-tag-select
+      <blcks-tag-select
         [label]="label()"
         [description]="description()"
         [field]="field()"

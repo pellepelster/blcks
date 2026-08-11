@@ -31,7 +31,7 @@ function domainNameValidator(control: AbstractControl): ValidationErrors | null 
 }
 
 @Component({
-  selector: 'app-domain-add',
+  selector: 'blcks-domain-add',
   imports: [ReactiveFormsModule, Input, RouterLink, FormErrors],
   templateUrl: './domain-add.html',
 })

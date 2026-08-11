@@ -5,7 +5,7 @@ import { PageHeader } from '../page-header/page-header';
 import { ServiceListOverview } from '../services/service-list-overview/service-list-overview';
 
 @Component({
-  selector: 'app-home',
+  selector: 'blcks-home',
   imports: [PageHeader, ServiceListOverview, DomainListOverview],
   templateUrl: './home.html',
 })

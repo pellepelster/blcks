@@ -8,7 +8,7 @@ import { CopyButton } from './copy-button';
   imports: [CopyButton],
   template: `
     <span #value>192.0.2.1</span>
-    <app-copy-button [text]="'192.0.2.1'" [selectTarget]="value" label="the A record value" />
+    <blcks-copy-button [text]="'192.0.2.1'" [selectTarget]="value" label="the A record value" />
   `,
 })
 class Host {}

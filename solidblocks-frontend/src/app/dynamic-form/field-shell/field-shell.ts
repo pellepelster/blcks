@@ -5,16 +5,16 @@ import { Component, input } from '@angular/core';
  * the chrome every {@link FieldControl} repeats. The control itself is projected:
  *
  * ```html
- * <app-field-shell [for]="id" [label]="label()" ... >
+ * <blcks-field-shell [for]="id" [label]="label()" ... >
  *   <input [id]="id" class="form-control" ... />
- * </app-field-shell>
+ * </blcks-field-shell>
  * ```
  *
  * Bootstrap only reveals `.invalid-feedback` next to a sibling `.form-control`,
  * so controls that are not one (selects of cards, tag pickers) set [blockFeedback].
  */
 @Component({
-  selector: 'app-field-shell',
+  selector: 'blcks-field-shell',
   templateUrl: './field-shell.html',
 })
 export class FieldShell {

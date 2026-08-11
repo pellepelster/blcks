@@ -9,7 +9,7 @@ import { provideRouter, withRouterConfig } from '@angular/router';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 
 import { environment } from '../environments/environment';
-import { routes } from './app.routes';
+import { routes } from './blcks.routes';
 import { BASE_PATH } from './api';
 import { Auth } from './auth/auth';
 import { authInterceptor } from './auth/auth-interceptor';

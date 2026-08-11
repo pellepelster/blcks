@@ -9,7 +9,7 @@ import { DomainResponse, DomainsControllerService } from '../../api';
  * read-only card.
  */
 @Component({
-  selector: 'app-domain-configuration',
+  selector: 'blcks-domain-configuration',
   template: `
     <div class="page">
       @if (loadError()) {

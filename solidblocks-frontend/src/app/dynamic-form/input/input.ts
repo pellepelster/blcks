@@ -10,7 +10,7 @@ import { FieldShell } from '../field-shell/field-shell';
  */
 @Component({
   imports: [FieldShell],
-  selector: 'app-input',
+  selector: 'blcks-input',
   templateUrl: './input.html',
 })
 export class Input extends FieldControl<string> {

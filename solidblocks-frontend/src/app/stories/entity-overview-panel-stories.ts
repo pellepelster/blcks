@@ -8,7 +8,7 @@ import { EntityOverviewPanel } from '../shared';
  * the partial states while metadata or status/health are still loading.
  */
 @Component({
-  selector: 'app-entity-overview-panel-stories',
+  selector: 'blcks-entity-overview-panel-stories',
   imports: [EntityOverviewPanel],
   template: `
     <div class="container py-4" style="max-width: 48rem">
@@ -17,7 +17,7 @@ import { EntityOverviewPanel } from '../shared';
         <p class="text-muted small mb-3">
           Name, status and health on the first line, the created/updated metadata on the second.
         </p>
-        <app-entity-overview-panel
+        <blcks-entity-overview-panel
           name="example.com"
           created="2026-08-07T12:04:31Z"
           updated="2026-08-08T09:15:00Z"
@@ -29,7 +29,7 @@ import { EntityOverviewPanel } from '../shared';
       <section data-story="never-updated" class="mb-5">
         <h2 class="h5 mb-1">Never updated</h2>
         <p class="text-muted small mb-3">A missing updated timestamp renders as a dash.</p>
-        <app-entity-overview-panel
+        <blcks-entity-overview-panel
           name="example.com"
           created="2026-08-07T12:04:31Z"
           status="error"
@@ -42,7 +42,7 @@ import { EntityOverviewPanel } from '../shared';
         <p class="text-muted small mb-3">
           Status/health and metadata can load independently; missing parts stay hidden.
         </p>
-        <app-entity-overview-panel name="example.com" status="working" health="unknown" />
+        <blcks-entity-overview-panel name="example.com" status="working" health="unknown" />
       </section>
     </div>
   `,

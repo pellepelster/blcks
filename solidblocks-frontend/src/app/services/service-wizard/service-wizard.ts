@@ -30,7 +30,7 @@ import {
  * type's `create` wizard and walks the user through its steps.
  */
 @Component({
-  selector: 'app-service-wizard',
+  selector: 'blcks-service-wizard',
   imports: [WizardStep, RouterLink, FormErrors, PageHeader, WizardShell],
   templateUrl: './service-wizard.html',
   styleUrl: './service-wizard.css',

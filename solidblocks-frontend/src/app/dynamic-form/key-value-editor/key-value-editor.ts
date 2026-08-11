@@ -12,7 +12,7 @@ import { buildKeyValuePairGroup, optionId, optionTitle } from '../wizard-form';
  * mapping each key to its value (see {@link sectionToJson}).
  */
 @Component({
-  selector: 'app-key-value-editor',
+  selector: 'blcks-key-value-editor',
   imports: [ReactiveFormsModule, Input],
   templateUrl: './key-value-editor.html',
 })

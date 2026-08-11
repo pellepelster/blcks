@@ -5,7 +5,7 @@ import { Component, input } from '@angular/core';
  * slot (projected via `<ng-content>`), e.g. a primary button or a cancel link.
  */
 @Component({
-  selector: 'app-page-header',
+  selector: 'blcks-page-header',
   templateUrl: './page-header.html',
 })
 export class PageHeader {

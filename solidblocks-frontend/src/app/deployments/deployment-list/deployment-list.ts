@@ -5,7 +5,7 @@ import { DeploymentResponse, DeploymentsControllerService } from '../../api';
 import { countSubtitle, load, ResourceListPage } from '../../shared';
 
 @Component({
-  selector: 'app-deployment-list',
+  selector: 'blcks-deployment-list',
   imports: [RouterLink, ResourceListPage],
   templateUrl: './deployment-list.html',
 })

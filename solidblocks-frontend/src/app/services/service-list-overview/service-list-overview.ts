@@ -10,7 +10,7 @@ import { countSubtitle, HealthColorPipe, load, StatusColorPipe } from '../../sha
  * can host it; management actions live in the service editor.
  */
 @Component({
-  selector: 'app-service-list-overview',
+  selector: 'blcks-service-list-overview',
   imports: [RouterLink, StatusColorPipe, HealthColorPipe],
   templateUrl: './service-list-overview.html',
   styleUrl: './service-list-overview.css',

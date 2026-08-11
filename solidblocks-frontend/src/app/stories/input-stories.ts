@@ -8,18 +8,18 @@ import { Input } from '../dynamic-form';
  * spec. Renders the input both without and with a backend validation error.
  */
 @Component({
-  selector: 'app-input-stories',
+  selector: 'blcks-input-stories',
   imports: [Input],
   template: `
     <div class="container py-4" style="max-width: 32rem">
       <section data-story="default" class="mb-5">
         <h2 class="h5 mb-3">Without error</h2>
-        <app-input label="Name" field="name" [errors]="[]" />
+        <blcks-input label="Name" field="name" [errors]="[]" />
       </section>
 
       <section data-story="error">
         <h2 class="h5 mb-3">With error</h2>
-        <app-input label="Name" field="name" [errors]="errors" />
+        <blcks-input label="Name" field="name" [errors]="errors" />
       </section>
     </div>
   `,

@@ -43,7 +43,7 @@ import {
  * and project custom components into the `[before-form]` / `[after-form]` slots.
  */
 @Component({
-  selector: 'app-service-editor',
+  selector: 'blcks-service-editor',
   imports: [ConfigContainer, RouterLink, FormErrors, PageHeader],
   templateUrl: './service-editor.html',
   providers: [{ provide: DynamicFormModel, useExisting: ServiceEditor }],

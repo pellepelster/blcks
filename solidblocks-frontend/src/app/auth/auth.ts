@@ -20,7 +20,7 @@ export class Auth {
   /** The authenticated user's preferred username, if available. */
   readonly username = signal<string | undefined>(undefined);
 
-  /** Runs once on startup (see app.config.ts app initializer). */
+  /** Runs once on startup (see blcks.config.ts app initializer). */
   async init(): Promise<void> {
     try {
       const authenticated = await this.keycloak.init({

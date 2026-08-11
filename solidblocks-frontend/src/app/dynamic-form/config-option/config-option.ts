@@ -29,7 +29,7 @@ import { CHOICE_DISPLAY, isBuiltInType, OPTION_TYPE, optionId, optionTitle } fro
  * options delegate to {@link ListOption}.
  */
 @Component({
-  selector: 'app-config-option',
+  selector: 'blcks-config-option',
   imports: [
     ReactiveFormsModule,
     Input,

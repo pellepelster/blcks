@@ -9,7 +9,7 @@
     <div class="d-flex gap-3" [class.flex-row]="horizontal()" [class.flex-column]="!horizontal()">
       @for (option of container().options; track option.attribute) {
         <div class="flex-fill">
-          <app-config-option [option]="option" [group]="group()" [errors]="errors()" />
+          <blcks-config-option [option]="option" [group]="group()" [errors]="errors()" />
         </div>
       }
     </div>
@@ -17,5 +17,5 @@
 }
 
 @for (child of container().children; track child.id) {
-  <app-config-container [container]="child" [stepGroup]="stepGroup()" [errors]="errors()" />
+  <blcks-config-container [container]="child" [stepGroup]="stepGroup()" [errors]="errors()" />
 }

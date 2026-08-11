@@ -7,7 +7,7 @@ import { EntitySource } from '../dynamic-form';
 /**
  * Entity source backing `entitylist` options with `entity: "domains"` (e.g. the
  * pages editor's domain picker): the tenant's domains, ids as values and names
- * as labels. Registered in app.config.ts via `provideEntitySource`.
+ * as labels. Registered in blcks.config.ts via `provideEntitySource`.
  */
 @Injectable({ providedIn: 'root' })
 export class DomainsEntitySource implements EntitySource {

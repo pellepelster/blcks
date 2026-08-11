@@ -8,7 +8,7 @@ import { PageResponse, PagesControllerService } from '../../api';
  * the address it is served under and the domains connected to it.
  */
 @Component({
-  selector: 'app-page-endpoints',
+  selector: 'blcks-page-endpoints',
   template: `
     <div class="page">
       @if (loadError()) {

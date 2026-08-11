@@ -12,7 +12,7 @@ import { Auth } from '../auth/auth';
  * bearer token is attached by the auth interceptor.
  */
 @Component({
-  selector: 'app-side-bar',
+  selector: 'blcks-side-bar',
   imports: [RouterLink, RouterLinkActive],
   templateUrl: './side-bar.html',
   styleUrl: './side-bar.css',

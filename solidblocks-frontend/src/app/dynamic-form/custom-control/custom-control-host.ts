@@ -14,7 +14,7 @@ import { CustomControlRegistry } from './custom-control-registry';
  * {@link DynamicFormModel}). When nothing is registered, a placeholder is shown.
  */
 @Component({
-  selector: 'app-custom-control-host',
+  selector: 'blcks-custom-control-host',
   imports: [NgComponentOutlet],
   templateUrl: './custom-control-host.html',
 })

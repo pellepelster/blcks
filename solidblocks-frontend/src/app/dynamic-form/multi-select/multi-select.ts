@@ -10,7 +10,7 @@ import { MultiChoiceControl } from '../multi-choice-control';
  */
 @Component({
   imports: [FieldShell],
-  selector: 'app-multi-select',
+  selector: 'blcks-multi-select',
   templateUrl: './multi-select.html',
 })
 export class MultiSelect extends MultiChoiceControl {

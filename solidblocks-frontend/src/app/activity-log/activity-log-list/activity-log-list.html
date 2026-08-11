@@ -1,4 +1,4 @@
-<app-resource-list-page
+<blcks-resource-list-page
   title="Activity log"
   [subtitle]="subtitle()"
   [loading]="loading()"
@@ -29,11 +29,11 @@
       </tr>
     }
   </tbody>
-  <app-paginator
+  <blcks-paginator
     footer
     [page]="page()"
     [pageSize]="pageData().pageSize"
     [total]="total()"
     (pageChange)="onPageChange($event)"
   />
-</app-resource-list-page>
+</blcks-resource-list-page>

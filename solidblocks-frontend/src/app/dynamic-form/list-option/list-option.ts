@@ -11,7 +11,7 @@ import { buildListItemGroup, optionId, optionTitle } from '../wizard-form';
  * removed via a per-card delete button.
  */
 @Component({
-  selector: 'app-list-option',
+  selector: 'blcks-list-option',
   // forwardRef: ConfigOption renders list options, so the two reference each other
   imports: [ReactiveFormsModule, forwardRef(() => ConfigOption)],
   templateUrl: './list-option.html',

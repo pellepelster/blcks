@@ -8,7 +8,7 @@ const WINDOW_SIZE = 5;
  * on a single page it renders with Previous/Next disabled and page 1 active.
  */
 @Component({
-  selector: 'app-paginator',
+  selector: 'blcks-paginator',
   templateUrl: './paginator.html',
 })
 export class Paginator {

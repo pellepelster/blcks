@@ -13,7 +13,7 @@ test.describe('Entity status story', () => {
   test('renders every status value with its pill class', async ({ page }) => {
     const story = page.locator('[data-story="status"]');
 
-    await expect(story.locator('app-entity-status')).toHaveCount(6);
+    await expect(story.locator('blcks-entity-status')).toHaveCount(6);
     await expect(story.getByText('status: ok')).toHaveClass(/status-running/);
     await expect(story.getByText('status: working')).toHaveClass(/status-provisioning/);
     await expect(story.getByText('status: pending')).toHaveClass(/status-provisioning/);
@@ -27,7 +27,7 @@ test.describe('Entity status story', () => {
   test('renders every health value with its pill class', async ({ page }) => {
     const story = page.locator('[data-story="health"]');
 
-    await expect(story.locator('app-entity-status')).toHaveCount(4);
+    await expect(story.locator('blcks-entity-status')).toHaveCount(4);
     await expect(story.getByText('health: healthy')).toHaveClass(/status-running/);
     await expect(story.getByText('health: unhealthy')).toHaveClass(/status-failed/);
     await expect(story.getByText('health: unknown')).toHaveClass(/status-stopped/);
@@ -52,7 +52,7 @@ test.describe('Entity status story', () => {
 
   test('shows timestamps only when provided', async ({ page }) => {
     const story = page.locator('[data-story="timestamps"]');
-    const rows = story.locator('app-entity-status');
+    const rows = story.locator('blcks-entity-status');
 
     await expect(rows.nth(0).locator('small')).toHaveCount(2);
     await expect(rows.nth(1).locator('small')).toHaveCount(1);

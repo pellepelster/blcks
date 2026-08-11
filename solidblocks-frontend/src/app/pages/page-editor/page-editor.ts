@@ -14,7 +14,7 @@ import { ServiceLoader, ServiceSaver } from '../../services/editable-service';
  * `[after-form]` slots when needed.
  */
 @Component({
-  selector: 'app-page-editor',
+  selector: 'blcks-page-editor',
   imports: [ServiceEditor],
   templateUrl: './page-editor.html',
 })

@@ -13,7 +13,7 @@ import { Component, input, output } from '@angular/core';
  * and reports navigation through [stepSelected] / [next] / [previous].
  */
 @Component({
-  selector: 'app-wizard-shell',
+  selector: 'blcks-wizard-shell',
   templateUrl: './wizard-shell.html',
   styleUrl: './wizard-shell.css',
 })

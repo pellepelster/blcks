@@ -1,9 +1,9 @@
 <div class="page">
-  <app-page-header title="Add server" subtitle="choose a server type to provision">
+  <blcks-page-header title="Add server" subtitle="choose a server type to provision">
     <button type="button" routerLink=".." class="btn btn-outline-secondary">Cancel</button>
-  </app-page-header>
+  </blcks-page-header>
 
-  <app-form-errors [errors]="errors()" />
+  <blcks-form-errors [errors]="errors()" />
 
   @if (loading()) {
     <p class="text-muted">Loading…</p>
@@ -58,7 +58,7 @@
         <div class="modal-body">
           <form [formGroup]="form" novalidate>
             <div class="mb-3">
-              <app-input label="Name" field="name" formControlName="name" [errors]="errors()" />
+              <blcks-input label="Name" field="name" formControlName="name" [errors]="errors()" />
             </div>
           </form>
           <p>A new server will be created from this server type:</p>

@@ -1,4 +1,4 @@
-<app-resource-list-page
+<blcks-resource-list-page
   title="Servers"
   [subtitle]="subtitle()"
   [loading]="loading()"
@@ -56,7 +56,7 @@
       </tr>
     }
   </tbody>
-</app-resource-list-page>
+</blcks-resource-list-page>
 
 @if (assigning(); as server) {
   <div class="modal d-block" tabindex="-1" role="dialog">
@@ -72,7 +72,7 @@
           ></button>
         </div>
         <div class="modal-body">
-          <app-form-errors [errors]="errors()" />
+          <blcks-form-errors [errors]="errors()" />
           @if (candidateDeployments().length === 0) {
             <p class="text-muted mb-0">
               No active deployments available in the environment of server

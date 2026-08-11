@@ -13,7 +13,7 @@ import { LocalDateTimePipe } from '../local-date-time.pipe';
  * independently.
  */
 @Component({
-  selector: 'app-entity-overview-panel',
+  selector: 'blcks-entity-overview-panel',
   imports: [LocalDateTimePipe, StatusColorPipe, HealthColorPipe],
   templateUrl: './entity-overview-panel.html',
 })

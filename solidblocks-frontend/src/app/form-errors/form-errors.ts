@@ -19,7 +19,7 @@ export function toErrorMessages(
  * errors are surfaced inline by {@link Input}; everything else lands here.
  */
 @Component({
-  selector: 'app-form-errors',
+  selector: 'blcks-form-errors',
   templateUrl: './form-errors.html',
 })
 export class FormErrors {

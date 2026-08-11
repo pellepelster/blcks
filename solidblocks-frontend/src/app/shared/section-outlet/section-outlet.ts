@@ -7,7 +7,7 @@ import { RouterOutlet } from '@angular/router';
  * components that were byte-identical bar their selector.
  */
 @Component({
-  selector: 'app-section-outlet',
+  selector: 'blcks-section-outlet',
   imports: [RouterOutlet],
   template: `<div class="container py-4"><router-outlet /></div>`,
 })

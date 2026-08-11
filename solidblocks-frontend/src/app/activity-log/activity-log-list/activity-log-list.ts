@@ -10,7 +10,7 @@ import { countSubtitle, load, LocalDateTimePipe, Paginator, ResourceListPage } f
 const PAGE_SIZE = 50;
 
 @Component({
-  selector: 'app-activity-log-list',
+  selector: 'blcks-activity-log-list',
   imports: [ResourceListPage, LocalDateTimePipe, Paginator],
   templateUrl: './activity-log-list.html',
 })

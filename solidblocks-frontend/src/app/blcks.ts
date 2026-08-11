@@ -5,10 +5,10 @@ import { Auth } from './auth/auth';
 import { SideBar } from './side-bar/side-bar';
 
 @Component({
-  selector: 'app-root',
+  selector: 'blcks-root',
   imports: [RouterOutlet, SideBar],
-  templateUrl: './app.html',
-  styleUrl: './app.css',
+  templateUrl: './blcks.html',
+  styleUrl: './blcks.css',
 })
 export class App {
   protected readonly auth = inject(Auth);

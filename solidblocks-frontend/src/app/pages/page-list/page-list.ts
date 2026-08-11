@@ -11,7 +11,7 @@ import {
 } from '../../shared';
 
 @Component({
-  selector: 'app-page-list',
+  selector: 'blcks-page-list',
   imports: [RouterLink, ResourceListPage, StatusColorPipe, HealthColorPipe],
   templateUrl: './page-list.html',
 })

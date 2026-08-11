@@ -10,7 +10,7 @@ import { CopyButton, HealthColorPipe } from '../../shared';
  * the backend).
  */
 @Component({
-  selector: 'app-domain-verify',
+  selector: 'blcks-domain-verify',
   imports: [CopyButton, HealthColorPipe],
   template: `
     <div class="page">
@@ -39,7 +39,7 @@ import { CopyButton, HealthColorPipe } from '../../shared';
                     <td class="font-mono">{{ entry.type }}</td>
                     <td>
                       <span class="font-mono fw-semibold" #value>{{ entry.expectedValue }}</span>
-                      <app-copy-button
+                      <blcks-copy-button
                         class="ms-2"
                         [text]="entry.expectedValue"
                         [selectTarget]="value"

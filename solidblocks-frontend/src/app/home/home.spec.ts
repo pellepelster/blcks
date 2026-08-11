@@ -50,7 +50,7 @@ describe('Home', () => {
     expect(el.textContent).toContain('Domains');
     expect(el.textContent).toContain('example.com');
     expect(el.querySelector('.status-panel')).toBeNull();
-    expect(el.querySelector('app-entity-status')).toBeNull();
+    expect(el.querySelector('blcks-entity-status')).toBeNull();
 
     httpTesting.verify();
   });

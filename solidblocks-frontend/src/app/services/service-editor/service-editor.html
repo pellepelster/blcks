@@ -5,21 +5,21 @@
     <div class="alert alert-danger" role="alert">Service not found.</div>
     <a routerLink="/home" class="btn btn-link px-0">Back to overview</a>
   } @else {
-    <app-page-header [title]="serviceName()" [subtitle]="selected()!.type">
+    <blcks-page-header [title]="serviceName()" [subtitle]="selected()!.type">
       <button type="button" routerLink="/home" class="btn btn-link px-0">× Cancel</button>
-    </app-page-header>
+    </blcks-page-header>
 
     <ng-content select="[before-form]" />
 
     <div class="card">
       <div class="card-body">
-        <app-form-errors [errors]="errors()" />
+        <blcks-form-errors [errors]="errors()" />
 
         @for (section of sections(); track section.id; let first = $first) {
           @if (!first) {
             <hr class="section-divider" />
           }
-          <app-config-container
+          <blcks-config-container
             [container]="section"
             [stepGroup]="sectionGroup(section.id)"
             [errors]="errors()"

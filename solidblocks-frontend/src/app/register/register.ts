@@ -8,7 +8,7 @@ import { FormErrors, toErrorMessages } from '../form-errors/form-errors';
 import { Input } from '../dynamic-form';
 
 @Component({
-  selector: 'app-register',
+  selector: 'blcks-register',
   imports: [ReactiveFormsModule, Input, RouterLink, FormErrors],
   templateUrl: './register.html',
 })

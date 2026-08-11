@@ -15,7 +15,7 @@ interface ProviderGroup {
 }
 
 @Component({
-  selector: 'app-server-add',
+  selector: 'blcks-server-add',
   imports: [RouterLink, ReactiveFormsModule, PageHeader, FormErrors, Input],
   templateUrl: './server-add.html',
   styleUrl: './server-add.css',

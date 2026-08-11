@@ -11,7 +11,7 @@ import { MultiChoiceControl } from '../multi-choice-control';
  */
 @Component({
   imports: [FieldShell],
-  selector: 'app-tag-select',
+  selector: 'blcks-tag-select',
   templateUrl: './tag-select.html',
   styleUrl: './tag-select.css',
 })

@@ -11,7 +11,7 @@ import { FieldShell } from '../field-shell/field-shell';
  */
 @Component({
   imports: [FieldShell],
-  selector: 'app-card-select',
+  selector: 'blcks-card-select',
   templateUrl: './card-select.html',
   styleUrl: './card-select.css',
 })

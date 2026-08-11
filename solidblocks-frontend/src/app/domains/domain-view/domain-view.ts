@@ -12,7 +12,7 @@ import { EntityOverviewPanel } from '../../shared';
  * `verify` the DNS verification (see domains.routes.ts).
  */
 @Component({
-  selector: 'app-domain-view',
+  selector: 'blcks-domain-view',
   imports: [RouterLink, RouterLinkActive, RouterOutlet, PageHeader, EntityOverviewPanel],
   templateUrl: './domain-view.html',
 })

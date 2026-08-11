@@ -4,9 +4,9 @@
   } @else if (loadError()) {
     <div class="alert alert-danger" role="alert">Could not load the domain.</div>
   } @else if (domain(); as d) {
-    <app-page-header [title]="d.name" subtitle="domain" />
+    <blcks-page-header [title]="d.name" subtitle="domain" />
 
-    <app-entity-overview-panel
+    <blcks-entity-overview-panel
       [name]="d.name"
       [created]="d.created"
       [updated]="d.updated"

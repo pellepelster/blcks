@@ -29,7 +29,7 @@ interface ViewSection {
  * page header, summary and navigation.
  */
 @Component({
-  selector: 'app-service-view',
+  selector: 'blcks-service-view',
   templateUrl: './service-view.html',
   styleUrl: './service-view.css',
 })

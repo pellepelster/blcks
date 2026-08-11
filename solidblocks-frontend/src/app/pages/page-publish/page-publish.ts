@@ -17,7 +17,7 @@ interface PublishVariant {
  * stays /pages/:id/publish.
  */
 @Component({
-  selector: 'app-page-publish',
+  selector: 'blcks-page-publish',
   imports: [PageHugoDeploymentHint],
   template: `
     <div class="page">
@@ -39,7 +39,7 @@ interface PublishVariant {
 
         @switch (activeVariant()) {
           @case ('hugo') {
-            <app-page-hugo-deployment-hint [page]="page()" />
+            <blcks-page-hugo-deployment-hint [page]="page()" />
           }
         }
       }

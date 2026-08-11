@@ -8,7 +8,7 @@ import { Auth } from '../auth/auth';
  * users never reach it — {@link landingGuard} redirects them to `/home`.
  */
 @Component({
-  selector: 'app-landing',
+  selector: 'blcks-landing',
   imports: [RouterLink],
   templateUrl: './landing.html',
 })

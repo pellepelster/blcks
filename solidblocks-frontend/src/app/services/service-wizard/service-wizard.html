@@ -4,7 +4,7 @@
   } @else if (error()) {
     <div class="alert alert-danger" role="alert">Could not load service configuration.</div>
   } @else if (!selected()) {
-    <app-page-header title="Create service" subtitle="Choose a service type" />
+    <blcks-page-header title="Create service" subtitle="Choose a service type" />
     <div class="card-grid">
       @for (config of configs(); track config.type) {
         <button type="button" class="card-tile type-card card" (click)="select(config)">
@@ -25,11 +25,11 @@
     </div>
     <button type="button" routerLink="/home" class="btn btn-link mt-3 px-0">× Cancel</button>
   } @else {
-    <app-page-header [title]="wizard()!.title" [subtitle]="selected()!.type">
+    <blcks-page-header [title]="wizard()!.title" [subtitle]="selected()!.type">
       <button type="button" routerLink="/home" class="btn btn-link px-0">× Cancel</button>
-    </app-page-header>
+    </blcks-page-header>
 
-    <app-wizard-shell
+    <blcks-wizard-shell
       [steps]="stepTitles()"
       [stepIndex]="stepIndex()"
       [isFirst]="isFirst()"
@@ -41,10 +41,10 @@
       (next)="next()"
       (previous)="previous()"
     >
-      <app-form-errors [errors]="errors()" />
+      <blcks-form-errors [errors]="errors()" />
 
       @if (currentStep(); as step) {
-        <app-wizard-step [step]="step" [stepGroup]="stepGroup()" [errors]="errors()" />
+        <blcks-wizard-step [step]="step" [stepGroup]="stepGroup()" [errors]="errors()" />
       }
 
       <button
@@ -56,6 +56,6 @@
       >
         {{ submitting() ? 'Creating…' : 'Create service' }}
       </button>
-    </app-wizard-shell>
+    </blcks-wizard-shell>
   }
 </div>

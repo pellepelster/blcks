@@ -5,12 +5,12 @@ import { PageHugoDeploymentHint } from '../pages/page-publish/page-hugo-deployme
 
 /** Visual story for the publish snippet panel, exercised by the Playwright spec. */
 @Component({
-  selector: 'app-publish-stories',
+  selector: 'blcks-publish-stories',
   imports: [PageHugoDeploymentHint],
   template: `
     <div class="container py-4" style="max-width: 48rem">
       <section data-story="publish">
-        <app-page-hugo-deployment-hint [page]="page" />
+        <blcks-page-hugo-deployment-hint [page]="page" />
       </section>
     </div>
   `,

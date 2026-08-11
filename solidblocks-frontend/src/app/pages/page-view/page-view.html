@@ -1,11 +1,11 @@
 <div class="page pb-0">
-  <app-page-header [title]="service()?.name ?? ''" subtitle="pages">
+  <blcks-page-header [title]="service()?.name ?? ''" subtitle="pages">
     <div class="view-actions d-flex gap-2">
       <a routerLink="edit" class="btn btn-sm btn-primary">✎ Edit</a>
     </div>
-  </app-page-header>
+  </blcks-page-header>
 
-  <app-entity-overview-panel
+  <blcks-entity-overview-panel
     [name]="service()?.name ?? ''"
     [created]="service()?.created"
     [updated]="service()?.updated"

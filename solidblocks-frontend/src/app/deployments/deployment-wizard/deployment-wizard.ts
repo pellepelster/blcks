@@ -18,7 +18,7 @@ import { LocalDateTimePipe, stepNav, WizardShell } from '../../shared';
 const STEPS = ['Service', 'Version', 'Environment'] as const;
 
 @Component({
-  selector: 'app-deployment-wizard',
+  selector: 'blcks-deployment-wizard',
   imports: [RouterLink, PageHeader, FormErrors, LocalDateTimePipe, WizardShell],
   templateUrl: './deployment-wizard.html',
 })

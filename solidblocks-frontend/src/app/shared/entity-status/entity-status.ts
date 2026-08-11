@@ -11,7 +11,7 @@ import { healthTone, statusTone } from './status-tone';
  * glow pulse.
  */
 @Component({
-  selector: 'app-entity-status',
+  selector: 'blcks-entity-status',
   imports: [LocalDateTimePipe],
   templateUrl: './entity-status.html',
 })

@@ -7,7 +7,7 @@ import { Component, DestroyRef, inject, input, signal } from '@angular/core';
  * element is selected instead, leaving the user one ctrl-c.
  */
 @Component({
-  selector: 'app-copy-button',
+  selector: 'blcks-copy-button',
   templateUrl: './copy-button.html',
   styleUrl: './copy-button.css',
 })

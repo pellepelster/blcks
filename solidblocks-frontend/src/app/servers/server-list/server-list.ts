@@ -13,7 +13,7 @@ import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { countSubtitle, formatDisk, formatMemory, load, ResourceListPage } from '../../shared';
 
 @Component({
-  selector: 'app-server-list',
+  selector: 'blcks-server-list',
   imports: [RouterLink, ResourceListPage, FormErrors],
   templateUrl: './server-list.html',
 })

@@ -9,7 +9,7 @@ import { EntityStatus, HealthColorPipe, StatusColorPipe } from '../shared';
  * the timestamp variants.
  */
 @Component({
-  selector: 'app-entity-status-stories',
+  selector: 'blcks-entity-status-stories',
   imports: [EntityStatus, StatusColorPipe, HealthColorPipe],
   template: `
     <div class="container py-4" style="max-width: 48rem">
@@ -21,7 +21,7 @@ import { EntityStatus, HealthColorPipe, StatusColorPipe } from '../shared';
         </p>
         <div class="d-flex flex-column gap-2">
           @for (status of statuses; track status) {
-            <app-entity-status [status]="status" health="healthy" />
+            <blcks-entity-status [status]="status" health="healthy" />
           }
         </div>
       </section>
@@ -33,7 +33,7 @@ import { EntityStatus, HealthColorPipe, StatusColorPipe } from '../shared';
         </p>
         <div class="d-flex flex-column gap-2">
           @for (health of healths; track health) {
-            <app-entity-status status="ok" [health]="health" />
+            <blcks-entity-status status="ok" [health]="health" />
           }
         </div>
       </section>
@@ -63,14 +63,14 @@ import { EntityStatus, HealthColorPipe, StatusColorPipe } from '../shared';
           A "last updated" timestamp renders next to a pill only when provided.
         </p>
         <div class="d-flex flex-column gap-2">
-          <app-entity-status
+          <blcks-entity-status
             status="ok"
             health="healthy"
             [statusTimestamp]="timestamp"
             [healthTimestamp]="timestamp"
           />
-          <app-entity-status status="ok" health="healthy" [statusTimestamp]="timestamp" />
-          <app-entity-status status="ok" health="healthy" />
+          <blcks-entity-status status="ok" health="healthy" [statusTimestamp]="timestamp" />
+          <blcks-entity-status status="ok" health="healthy" />
         </div>
       </section>
     </div>

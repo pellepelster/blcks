@@ -29,7 +29,7 @@ import {
  * (see {@link sectionToJson}).
  */
 @Component({
-  selector: 'app-typed-key-value-editor',
+  selector: 'blcks-typed-key-value-editor',
   imports: [ReactiveFormsModule, Input, Select, Checkbox],
   templateUrl: './typed-key-value-editor.html',
 })

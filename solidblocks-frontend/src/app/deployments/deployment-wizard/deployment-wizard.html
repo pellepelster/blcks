@@ -4,11 +4,11 @@
   } @else if (loadError()) {
     <div class="alert alert-danger" role="alert">Could not load services or environments.</div>
   } @else {
-    <app-page-header title="New deployment" subtitle="Deploy a service to an environment">
+    <blcks-page-header title="New deployment" subtitle="Deploy a service to an environment">
       <button type="button" routerLink="/deployments" class="btn btn-link px-0">× Cancel</button>
-    </app-page-header>
+    </blcks-page-header>
 
-    <app-wizard-shell
+    <blcks-wizard-shell
       [steps]="steps"
       [stepIndex]="stepIndex()"
       [isFirst]="isFirst()"
@@ -18,7 +18,7 @@
       (next)="next()"
       (previous)="previous()"
     >
-      <app-form-errors [errors]="errors()" />
+      <blcks-form-errors [errors]="errors()" />
 
       @switch (stepIndex()) {
         @case (0) {
@@ -100,6 +100,6 @@
       >
         {{ submitting() ? 'Creating…' : 'Create deployment' }}
       </button>
-    </app-wizard-shell>
+    </blcks-wizard-shell>
   }
 </div>

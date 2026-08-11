@@ -11,7 +11,7 @@ import { displayTitle } from '../wizard-form';
  * to its own group within the section (see {@link buildForm}).
  */
 @Component({
-  selector: 'app-config-container',
+  selector: 'blcks-config-container',
   imports: [ConfigOption],
   templateUrl: './config-container.html',
 })

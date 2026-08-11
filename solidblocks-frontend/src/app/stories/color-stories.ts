@@ -22,7 +22,7 @@ interface SwatchGroup {
  * story documents the palette, it does not drive it.
  */
 @Component({
-  selector: 'app-color-stories',
+  selector: 'blcks-color-stories',
   template: `
     <div class="container py-4" style="max-width: 64rem">
       <h1 class="h4 mb-1">infra::provision palette</h1>

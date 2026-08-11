@@ -7,7 +7,7 @@ import { provideCustomControl } from './custom-control';
 import { CustomControlHost } from './custom-control-host';
 
 @Component({
-  selector: 'app-demo-control',
+  selector: 'blcks-demo-control',
   template: `<span class="demo">{{ option().attribute }}|{{ field() }}|{{ serviceType() }}</span>`,
 })
 class DemoControl {

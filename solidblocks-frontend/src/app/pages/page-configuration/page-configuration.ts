@@ -12,9 +12,9 @@ import { ServiceView } from '../../services/service-view/service-view';
  * their names, which is what the read-only rows display.
  */
 @Component({
-  selector: 'app-page-configuration',
+  selector: 'blcks-page-configuration',
   imports: [ServiceView],
-  template: ` <app-service-view expectedType="pages" [load]="loadPage" /> `,
+  template: ` <blcks-service-view expectedType="pages" [load]="loadPage" /> `,
 })
 export class PageConfiguration {
   private readonly pagesService = inject(PagesControllerService);

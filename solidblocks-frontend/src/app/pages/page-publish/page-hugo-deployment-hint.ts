@@ -10,7 +10,7 @@ import { CopyButton } from '../../shared';
  * and {@link deploySnippet} so the rendered and the copied text cannot drift apart.
  */
 @Component({
-  selector: 'app-page-hugo-deployment-hint',
+  selector: 'blcks-page-hugo-deployment-hint',
   imports: [CopyButton],
   templateUrl: './page-hugo-deployment-hint.html',
 })
