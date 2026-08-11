@@ -1,8 +1,9 @@
 import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+import { catchError, of } from 'rxjs';
 
-import { WhoamiControllerService } from '../api';
+import { WhoamiControllerService, WhoamiResponse } from '../api';
 import { Auth } from '../auth/auth';
 import { LocaleSwitcher, Translations } from '../i18n';
 
@@ -23,7 +24,13 @@ export class SideBar {
   protected readonly auth = inject(Auth);
   private readonly whoamiService = inject(WhoamiControllerService);
 
-  protected readonly whoami = toSignal(this.whoamiService.whoami());
+  // toSignal rethrows an errored source, so the failure has to be mapped here — a
+  // rejected token would otherwise surface as an uncaught error instead of "signed out".
+  protected readonly whoami = toSignal(
+    this.whoamiService
+      .whoami()
+      .pipe(catchError(() => of<WhoamiResponse>({ authenticated: false }))),
+  );
 
   protected readonly signedIn = computed(() => this.whoami()?.authenticated ?? false);
   protected readonly username = computed(() => this.whoami()?.username);

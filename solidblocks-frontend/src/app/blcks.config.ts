@@ -13,6 +13,7 @@ import { routes } from './blcks.routes';
 import { BASE_PATH } from './api';
 import { Auth } from './auth/auth';
 import { authInterceptor } from './auth/auth-interceptor';
+import { unauthorizedInterceptor } from './auth/unauthorized-interceptor';
 import { DomainsEntitySource } from './domains/domains-entity-source';
 import { provideEntitySource } from './dynamic-form';
 import { Translations } from './i18n';
@@ -24,7 +25,7 @@ export const appConfig: ApplicationConfig = {
     // Params inherit into child routes, so tab children (e.g. /pages/:id/edit/…)
     // read :id from their own ActivatedRoute.
     provideRouter(routes, withRouterConfig({ paramsInheritanceStrategy: 'always' })),
-    provideHttpClient(withInterceptors([authInterceptor])),
+    provideHttpClient(withInterceptors([authInterceptor, unauthorizedInterceptor])),
     // Initialize Keycloak (check-sso), then resolve the locale from its token claim,
     // before the app renders. Both belong in one initializer: Angular invokes every
     // initializer up front and only awaits them together, so a separate i18n

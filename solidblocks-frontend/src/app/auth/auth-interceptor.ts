@@ -11,7 +11,7 @@ import { Auth } from './auth';
  * proxy) and the deployed builds' absolute `apiBaseUrl`. Other requests pass
  * through untouched.
  */
-const isApiRequest = (url: string): boolean =>
+export const isApiRequest = (url: string): boolean =>
   url.startsWith('/api') ||
   (environment.apiBaseUrl !== '' && url.startsWith(`${environment.apiBaseUrl}/api`));
 
