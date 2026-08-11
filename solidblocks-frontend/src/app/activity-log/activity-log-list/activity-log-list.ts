@@ -18,6 +18,7 @@ const PAGE_SIZE = 50;
 export class ActivityLogList {
   private readonly activityLogService = inject(ActivityLogControllerService);
   private readonly translations = inject(Translations);
+  protected readonly t = this.translations.messages;
 
   protected readonly loading = signal(true);
   protected readonly loadError = signal(false);

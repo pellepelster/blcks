@@ -1,22 +1,22 @@
 <blcks-resource-list-page
-  title="Deployments"
+  [title]="t().deployments.list.title"
   [subtitle]="subtitle()"
   [loading]="loading()"
   [error]="loadError()"
   [empty]="active().length === 0"
-  errorText="Could not load deployments."
-  emptyText="No deployments yet. Create your first one."
+  [errorText]="t().deployments.list.errorText"
+  [emptyText]="t().deployments.list.emptyText"
 >
-  <a pageAction routerLink="add" class="btn btn-primary">+ New deployment</a>
+  <a pageAction routerLink="add" class="btn btn-primary">{{ t().deployments.list.action }}</a>
   <thead>
     <tr>
-      <th scope="col" class="label-mono">Service</th>
-      <th scope="col" class="label-mono">Type</th>
-      <th scope="col" class="label-mono">Version</th>
-      <th scope="col" class="label-mono">Servers</th>
-      <th scope="col" class="label-mono">Environment</th>
-      <th scope="col" class="label-mono">Status</th>
-      <th scope="col" class="label-mono">Health</th>
+      <th scope="col" class="label-mono">{{ t().deployments.list.column.service }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.type }}</th>
+      <th scope="col" class="label-mono">{{ t().deployments.list.column.version }}</th>
+      <th scope="col" class="label-mono">{{ t().deployments.list.column.servers }}</th>
+      <th scope="col" class="label-mono">{{ t().deployments.list.column.environment }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.status }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.health }}</th>
     </tr>
   </thead>
   <tbody>

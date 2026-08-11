@@ -85,6 +85,24 @@ describe('ActivityLogList', () => {
     expect((create().nativeElement as HTMLElement).textContent).toContain('137 Einträge');
   });
 
+  it('translates the page title and the column headers', () => {
+    configure(() => of(page([entry('log-1', 'server created')])));
+    TestBed.inject(Translations).setLocale('de');
+
+    const el = create().nativeElement as HTMLElement;
+    expect(el.querySelector('h1')?.textContent).toContain('Aktivitätsprotokoll');
+    const headers = Array.from(el.querySelectorAll('th')).map((th) => th.textContent?.trim());
+    expect(headers).toEqual(['Zeit', 'Schweregrad', 'Bereich', 'Meldung']);
+  });
+
+  it('translates the empty state', () => {
+    configure(() => of(page([])));
+    TestBed.inject(Translations).setLocale('de');
+    expect((create().nativeElement as HTMLElement).textContent).toContain(
+      'Noch keine Aktivitäten.',
+    );
+  });
+
   it('shows the paginator even when everything fits on one page', () => {
     configure(() => of(page([entry('log-1', 'server created')], 3)));
     const el = create().nativeElement as HTMLElement;

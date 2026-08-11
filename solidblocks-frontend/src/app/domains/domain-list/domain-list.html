@@ -1,18 +1,18 @@
 <blcks-resource-list-page
-  title="Domains"
+  [title]="t().domains.list.title"
   [subtitle]="subtitle()"
   [loading]="loading()"
   [error]="loadError()"
   [empty]="domains().length === 0"
-  errorText="Could not load domains."
-  emptyText="No domains yet. Add your first one."
+  [errorText]="t().domains.list.errorText"
+  [emptyText]="t().domains.list.emptyText"
 >
-  <a pageAction routerLink="add" class="btn btn-primary">+ Add domain</a>
+  <a pageAction routerLink="add" class="btn btn-primary">{{ t().domains.list.action }}</a>
   <thead>
     <tr>
-      <th scope="col" class="label-mono">Name</th>
-      <th scope="col" class="label-mono">Status</th>
-      <th scope="col" class="label-mono">Health</th>
+      <th scope="col" class="label-mono">{{ t().common.column.name }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.status }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.health }}</th>
     </tr>
   </thead>
   <tbody>

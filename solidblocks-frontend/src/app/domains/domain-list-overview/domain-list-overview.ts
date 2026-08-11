@@ -19,6 +19,7 @@ import { HealthColorPipe, load, StatusColorPipe } from '../../shared';
 export class DomainListOverview {
   private readonly domainsService = inject(DomainsControllerService);
   private readonly translations = inject(Translations);
+  protected readonly t = this.translations.messages;
 
   protected readonly loading = signal(true);
   protected readonly loadError = signal(false);

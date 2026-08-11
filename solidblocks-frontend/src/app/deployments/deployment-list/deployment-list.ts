@@ -13,6 +13,7 @@ import { load, ResourceListPage } from '../../shared';
 export class DeploymentList {
   private readonly deploymentService = inject(DeploymentsControllerService);
   private readonly translations = inject(Translations);
+  protected readonly t = this.translations.messages;
 
   protected readonly loading = signal(true);
   protected readonly loadError = signal(false);

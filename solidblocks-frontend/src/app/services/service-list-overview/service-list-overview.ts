@@ -19,6 +19,7 @@ import { HealthColorPipe, load, StatusColorPipe } from '../../shared';
 export class ServiceListOverview {
   private readonly serviceService = inject(ServicesControllerService);
   private readonly translations = inject(Translations);
+  protected readonly t = this.translations.messages;
 
   protected readonly loading = signal(true);
   protected readonly loadError = signal(false);

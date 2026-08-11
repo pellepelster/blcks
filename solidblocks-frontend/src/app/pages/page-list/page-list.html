@@ -1,11 +1,11 @@
 <blcks-resource-list-page
-  title="Pages"
+  [title]="t().pages.list.title"
   [subtitle]="subtitle()"
   [loading]="loading()"
   [error]="loadError()"
   [empty]="pages().length === 0"
-  errorText="Could not load pages."
-  emptyText="No pages yet. Add your first one."
+  [errorText]="t().pages.list.errorText"
+  [emptyText]="t().pages.list.emptyText"
 >
   <a
     pageAction
@@ -13,13 +13,13 @@
     [queryParams]="{ type: 'pages' }"
     class="btn btn-primary"
   >
-    + Add page
+    {{ t().pages.list.action }}
   </a>
   <thead>
     <tr>
-      <th scope="col" class="label-mono">Name</th>
-      <th scope="col" class="label-mono">Status</th>
-      <th scope="col" class="label-mono">Health</th>
+      <th scope="col" class="label-mono">{{ t().common.column.name }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.status }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.health }}</th>
     </tr>
   </thead>
   <tbody>

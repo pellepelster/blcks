@@ -22,6 +22,7 @@ export class ServerList {
   private readonly serverService = inject(ServersControllerService);
   private readonly deploymentService = inject(DeploymentsControllerService);
   private readonly translations = inject(Translations);
+  protected readonly t = this.translations.messages;
 
   protected readonly loading = signal(true);
   protected readonly loadError = signal(false);
@@ -130,6 +131,13 @@ export class ServerList {
   }
 
   protected versionLabel(deployment: DeploymentResponse): string {
-    return deployment.version === undefined ? 'current' : `v${deployment.version}`;
+    return deployment.version === undefined
+      ? this.t().servers.list.assign.currentVersion
+      : `v${deployment.version}`;
+  }
+
+  /** Fills the `{name}` placeholder of a message that names a server. */
+  protected withServer(message: string, name: string): string {
+    return this.translations.format(message, { name });
   }
 }

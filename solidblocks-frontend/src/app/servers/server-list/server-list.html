@@ -1,23 +1,25 @@
 <blcks-resource-list-page
-  title="Servers"
+  [title]="t().servers.list.title"
   [subtitle]="subtitle()"
   [loading]="loading()"
   [error]="loadError()"
   [empty]="servers().length === 0"
-  errorText="Could not load servers."
-  emptyText="No servers yet. Add your first one."
+  [errorText]="t().servers.list.errorText"
+  [emptyText]="t().servers.list.emptyText"
 >
-  <a pageAction routerLink="add" class="btn btn-primary">+ Add server</a>
+  <a pageAction routerLink="add" class="btn btn-primary">{{ t().servers.list.action }}</a>
   <thead>
     <tr>
-      <th scope="col" class="label-mono">Name</th>
-      <th scope="col" class="label-mono">Provider type</th>
-      <th scope="col" class="label-mono">Server type</th>
-      <th scope="col" class="label-mono text-end">CPU</th>
-      <th scope="col" class="label-mono text-end">Memory</th>
-      <th scope="col" class="label-mono text-end">Disk</th>
-      <th scope="col" class="label-mono">Deployment</th>
-      <th scope="col" class="label-mono"><span class="visually-hidden">Actions</span></th>
+      <th scope="col" class="label-mono">{{ t().common.column.name }}</th>
+      <th scope="col" class="label-mono">{{ t().servers.list.column.providerType }}</th>
+      <th scope="col" class="label-mono">{{ t().servers.list.column.serverType }}</th>
+      <th scope="col" class="label-mono text-end">{{ t().servers.list.column.cpu }}</th>
+      <th scope="col" class="label-mono text-end">{{ t().servers.list.column.memory }}</th>
+      <th scope="col" class="label-mono text-end">{{ t().servers.list.column.disk }}</th>
+      <th scope="col" class="label-mono">{{ t().servers.list.column.deployment }}</th>
+      <th scope="col" class="label-mono">
+        <span class="visually-hidden">{{ t().common.actions }}</span>
+      </th>
     </tr>
   </thead>
   <tbody>
@@ -39,7 +41,7 @@
                 [disabled]="submitting()"
                 (click)="unassign(server)"
               >
-                Unassign
+                {{ t().servers.list.assign.unassign }}
               </button>
             } @else {
               <button
@@ -48,7 +50,7 @@
                 [disabled]="submitting()"
                 (click)="openAssign(server)"
               >
-                Assign
+                {{ t().servers.list.assign.action }}
               </button>
             }
           }
@@ -63,28 +65,22 @@
     <div class="modal-dialog" role="document">
       <div class="modal-content">
         <div class="modal-header">
-          <h5 class="modal-title">Assign deployment</h5>
+          <h5 class="modal-title">{{ t().servers.list.assign.title }}</h5>
           <button
             type="button"
             class="btn-close"
             (click)="cancelAssign()"
-            aria-label="Close"
+            [attr.aria-label]="t().common.close"
           ></button>
         </div>
         <div class="modal-body">
           <blcks-form-errors [errors]="errors()" />
           @if (candidateDeployments().length === 0) {
             <p class="text-muted mb-0">
-              No active deployments available in the environment of server
-              <span class="font-mono">{{ server.name }}</span
-              >.
+              {{ withServer(t().servers.list.assign.noneAvailable, server.name) }}
             </p>
           } @else {
-            <p>
-              Select a deployment for server
-              <span class="font-mono">{{ server.name }}</span
-              >:
-            </p>
+            <p>{{ withServer(t().servers.list.assign.prompt, server.name) }}</p>
             <div class="option-list">
               @for (deployment of candidateDeployments(); track deployment.id) {
                 <button
@@ -108,7 +104,7 @@
             [disabled]="submitting()"
             (click)="cancelAssign()"
           >
-            Cancel
+            {{ t().common.cancel }}
           </button>
           <button
             type="button"
@@ -116,7 +112,7 @@
             [disabled]="submitting() || !selectedDeployment()"
             (click)="confirmAssign()"
           >
-            {{ submitting() ? 'Assigning…' : 'Assign deployment' }}
+            {{ submitting() ? t().servers.list.assign.submitting : t().servers.list.assign.title }}
           </button>
         </div>
       </div>

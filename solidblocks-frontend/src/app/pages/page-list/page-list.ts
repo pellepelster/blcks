@@ -13,6 +13,7 @@ import { HealthColorPipe, load, ResourceListPage, StatusColorPipe } from '../../
 export class PageList {
   private readonly pagesService = inject(PagesControllerService);
   private readonly translations = inject(Translations);
+  protected readonly t = this.translations.messages;
 
   protected readonly loading = signal(true);
   protected readonly loadError = signal(false);

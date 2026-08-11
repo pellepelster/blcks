@@ -1,18 +1,18 @@
 <blcks-resource-list-page
-  title="Activity log"
+  [title]="t().activityLog.list.title"
   [subtitle]="subtitle()"
   [loading]="loading()"
   [error]="loadError()"
   [empty]="entries().length === 0"
-  errorText="Could not load the activity log."
-  emptyText="No activity yet."
+  [errorText]="t().activityLog.list.errorText"
+  [emptyText]="t().activityLog.list.emptyText"
 >
   <thead>
     <tr>
-      <th scope="col" class="label-mono">Time</th>
-      <th scope="col" class="label-mono">Severity</th>
-      <th scope="col" class="label-mono">Scope</th>
-      <th scope="col" class="label-mono">Message</th>
+      <th scope="col" class="label-mono">{{ t().activityLog.list.column.time }}</th>
+      <th scope="col" class="label-mono">{{ t().activityLog.list.column.severity }}</th>
+      <th scope="col" class="label-mono">{{ t().activityLog.list.column.scope }}</th>
+      <th scope="col" class="label-mono">{{ t().activityLog.list.column.message }}</th>
     </tr>
   </thead>
   <tbody>
