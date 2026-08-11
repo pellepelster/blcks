@@ -1,6 +1,12 @@
-import { computed, DOCUMENT, inject, Injectable, isDevMode, signal } from '@angular/core';
+import { computed, DOCUMENT, inject, Injectable, signal } from '@angular/core';
 
-import { DEFAULT_LOCALE, type Locale, readStoredLocale, resolveLocale } from './locale';
+import {
+  DEFAULT_LOCALE,
+  type Locale,
+  readStoredLocale,
+  resolveLocale,
+  storeLocale,
+} from './locale';
 import { formatPlural, interpolate, type MessageParams, type PluralForms } from './message-format';
 import { de } from './messages.de';
 import { en, type Messages } from './messages.en';
@@ -26,21 +32,25 @@ export class Translations {
 
   /**
    * Resolves the startup locale before the first render (see the app initializer in
-   * blcks.config.ts). Detection stays off in production builds while the catalog is
-   * incomplete, so no deployed user gets a half-translated UI; drop the check once
-   * every string is translated.
+   * blcks.config.ts).
    */
   initialize(localeClaim: string | undefined): void {
-    this.setLocale(
-      isDevMode()
-        ? resolveLocale(localeClaim, readStoredLocale(), navigator.languages)
-        : DEFAULT_LOCALE,
-    );
+    this.setLocale(resolveLocale(localeClaim, readStoredLocale(), navigator.languages));
   }
 
+  /** Applies a locale. Does not persist — see {@link choose} for a user's pick. */
   setLocale(locale: Locale): void {
     this.current.set(locale);
     this.document.documentElement.lang = locale;
+  }
+
+  /**
+   * Applies a locale the user picked and remembers it, so the choice survives a
+   * reload and outranks the Keycloak account language on the next visit.
+   */
+  choose(locale: Locale): void {
+    this.setLocale(locale);
+    storeLocale(locale);
   }
 
   /** Picks the plural form for `count` in the active locale and fills `{count}`. */

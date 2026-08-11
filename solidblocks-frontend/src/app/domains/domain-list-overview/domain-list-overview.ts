@@ -27,7 +27,7 @@ export class DomainListOverview {
 
   // Same noun and same feature as the domain list, so it reuses those keys.
   protected readonly subtitle = computed(() => {
-    const messages = this.translations.messages().domains.list;
+    const messages = this.translations.messages().domains.listOverview;
     return this.loading() || this.loadError()
       ? messages.subtitle
       : this.translations.plural(messages.count, this.domains().length);

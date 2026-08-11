@@ -33,6 +33,7 @@ export const en = {
     add: 'Add',
     remove: 'Remove',
     delete: 'Delete',
+    language: 'Language',
     save: 'Save',
     saving: 'Saving…',
     creating: 'Creating…',
@@ -76,7 +77,7 @@ export const en = {
     login: 'Log in',
   },
   home: {
-    title: 'Tenant',
+    title: 'Workspace',
   },
   register: {
     title: 'Register',
@@ -91,8 +92,7 @@ export const en = {
   activityLog: {
     list: {
       title: 'Activity log',
-      subtitle: 'activity for the current tenant',
-      count: plural({ one: '{count} entry', other: '{count} entries' }),
+      subtitle: 'What changed in this workspace, newest first.',
       errorText: 'Could not load the activity log.',
       emptyText: 'No activity yet.',
       column: {
@@ -106,8 +106,7 @@ export const en = {
   deployments: {
     list: {
       title: 'Deployments',
-      subtitle: 'service deployments',
-      count: plural({ one: '{count} deployment', other: '{count} deployments' }),
+      subtitle: 'A service configuration released to an environment.',
       errorText: 'Could not load deployments.',
       emptyText: 'No deployments yet. Create your first one.',
       action: 'New deployment',
@@ -143,11 +142,14 @@ export const en = {
   domains: {
     list: {
       title: 'Domains',
-      subtitle: 'domains',
-      count: plural({ one: '{count} domain', other: '{count} domains' }),
+      subtitle: 'Add your own domains to make managed services available on your own address.',
       errorText: 'Could not load domains.',
       emptyText: 'No domains yet. Add your first one.',
       action: 'Add domain',
+    },
+    listOverview: {
+      subtitle: 'domains',
+      count: plural({ one: '{count} domain', other: '{count} domains' }),
     },
     view: {
       subtitle: 'domain',
@@ -181,8 +183,7 @@ export const en = {
   pages: {
     list: {
       title: 'Pages',
-      subtitle: 'page services',
-      count: plural({ one: '{count} page service', other: '{count} page services' }),
+      subtitle: 'Static websites served from blcks object storage.',
       errorText: 'Could not load pages.',
       emptyText: 'No pages yet. Add your first one.',
       action: 'Add page',
@@ -213,8 +214,7 @@ export const en = {
   servers: {
     list: {
       title: 'Servers',
-      subtitle: 'provisioned servers',
-      count: plural({ one: '{count} server', other: '{count} servers' }),
+      subtitle: 'Machines provisioned at a cloud provider to run your deployments.',
       errorText: 'Could not load servers.',
       emptyText: 'No servers yet. Add your first one.',
       action: 'Add server',

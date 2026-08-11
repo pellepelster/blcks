@@ -1,0 +1,15 @@
+<div class="locale-switcher" role="group" [attr.aria-label]="t().common.language">
+  @for (locale of locales; track locale) {
+    <button
+      type="button"
+      class="locale-option label-mono"
+      [class.active]="active() === locale"
+      [attr.aria-pressed]="active() === locale"
+      [attr.aria-label]="name(locale)"
+      [attr.data-locale]="locale"
+      (click)="choose(locale)"
+    >
+      {{ locale }}
+    </button>
+  }
+</div>

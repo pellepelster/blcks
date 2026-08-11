@@ -41,10 +41,14 @@ describe('Home', () => {
           created: '2026-08-09T10:00:00Z',
         },
       ]);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/whoami'))
+      .flush({ authenticated: true, username: 'pelle', tenant: 'tenant1' });
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('Tenant');
+    // The page is titled after the workspace, not a generic label.
+    expect(el.querySelector('h1')?.textContent).toContain('tenant1');
     expect(el.textContent).toContain('Services');
     expect(el.textContent).toContain('my-site');
     expect(el.textContent).toContain('Domains');

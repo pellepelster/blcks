@@ -4,7 +4,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 
 import { WhoamiControllerService } from '../api';
 import { Auth } from '../auth/auth';
-import { Translations } from '../i18n';
+import { LocaleSwitcher, Translations } from '../i18n';
 
 /**
  * App navigation rail (infra::provision terminal theme). Holds the brand mark,
@@ -14,7 +14,7 @@ import { Translations } from '../i18n';
  */
 @Component({
   selector: 'blcks-side-bar',
-  imports: [RouterLink, RouterLinkActive],
+  imports: [RouterLink, RouterLinkActive, LocaleSwitcher],
   templateUrl: './side-bar.html',
   styleUrl: './side-bar.css',
 })

@@ -15,6 +15,7 @@ export const de: Messages = {
     add: 'Hinzufügen',
     remove: 'Entfernen',
     delete: 'Löschen',
+    language: 'Sprache',
     save: 'Speichern',
     saving: 'Wird gespeichert…',
     creating: 'Wird erstellt…',
@@ -50,7 +51,7 @@ export const de: Messages = {
     home: 'Start',
     pages: 'Pages',
     domains: 'Domains',
-    activityLog: 'Aktivitätsprotokoll',
+    activityLog: 'Logbuch',
     logout: 'Abmelden',
   },
   landing: {
@@ -58,7 +59,7 @@ export const de: Messages = {
     login: 'Anmelden',
   },
   home: {
-    title: 'Mandant',
+    title: 'Workspace',
   },
   register: {
     title: 'Registrieren',
@@ -72,10 +73,9 @@ export const de: Messages = {
   },
   activityLog: {
     list: {
-      title: 'Aktivitätsprotokoll',
-      subtitle: 'Aktivitäten des aktuellen Mandanten',
-      count: plural({ one: '{count} Eintrag', other: '{count} Einträge' }),
-      errorText: 'Das Aktivitätsprotokoll konnte nicht geladen werden.',
+      title: 'Logbuch',
+      subtitle: 'Was sich in diesem Workspace geändert hat, neueste zuerst.',
+      errorText: 'Das Logbuch konnte nicht geladen werden.',
       emptyText: 'Noch keine Aktivitäten.',
       column: {
         time: 'Zeit',
@@ -88,8 +88,7 @@ export const de: Messages = {
   deployments: {
     list: {
       title: 'Deployments',
-      subtitle: 'Service-Deployments',
-      count: plural({ one: '{count} Deployment', other: '{count} Deployments' }),
+      subtitle: 'Eine Service-Konfiguration, die in einer Umgebung ausgerollt ist.',
       errorText: 'Deployments konnten nicht geladen werden.',
       emptyText: 'Noch keine Deployments. Erstellen Sie Ihr erstes.',
       action: 'Neues Deployment',
@@ -125,11 +124,15 @@ export const de: Messages = {
   domains: {
     list: {
       title: 'Domains',
-      subtitle: 'Domains',
-      count: plural({ one: '{count} Domain', other: '{count} Domains' }),
+      subtitle:
+        'Fügen Sie eigene Domains hinzu, um verwaltete Services unter Ihrer eigenen Adresse verfügbar zu machen.',
       errorText: 'Domains konnten nicht geladen werden.',
       emptyText: 'Noch keine Domains. Fügen Sie Ihre erste hinzu.',
       action: 'Domain hinzufügen',
+    },
+    listOverview: {
+      subtitle: 'Domains',
+      count: plural({ one: '{count} Domain', other: '{count} Domains' }),
     },
     view: {
       subtitle: 'Domain',
@@ -164,8 +167,7 @@ export const de: Messages = {
   pages: {
     list: {
       title: 'Pages',
-      subtitle: 'Page-Services',
-      count: plural({ one: '{count} Page-Service', other: '{count} Page-Services' }),
+      subtitle: 'Statische Websites, ausgeliefert aus dem blcks-Objektspeicher.',
       errorText: 'Pages konnten nicht geladen werden.',
       emptyText: 'Noch keine Pages. Fügen Sie Ihre erste hinzu.',
       action: 'Page hinzufügen',
@@ -196,8 +198,7 @@ export const de: Messages = {
   servers: {
     list: {
       title: 'Server',
-      subtitle: 'bereitgestellte Server',
-      count: plural({ one: '{count} Server', other: '{count} Server' }),
+      subtitle: 'Maschinen bei einem Cloud-Anbieter, auf denen Ihre Deployments laufen.',
       errorText: 'Server konnten nicht geladen werden.',
       emptyText: 'Noch keine Server. Fügen Sie Ihren ersten hinzu.',
       action: 'Server hinzufügen',

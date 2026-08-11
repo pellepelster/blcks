@@ -34,13 +34,6 @@ export class ServerList {
   protected readonly submitting = signal(false);
   protected readonly errors = signal<ErrorMessageResponse[]>([]);
 
-  protected readonly subtitle = computed(() => {
-    const messages = this.translations.messages().servers.list;
-    return this.loading() || this.loadError()
-      ? messages.subtitle
-      : this.translations.plural(messages.count, this.servers().length);
-  });
-
   // Active deployments in the environment of the server being assigned.
   protected readonly candidateDeployments = computed(() => {
     const server = this.assigning();

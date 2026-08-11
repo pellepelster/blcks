@@ -51,7 +51,8 @@ describe('DomainList', () => {
     );
     expect(el.textContent).toContain('example.com');
     expect(el.textContent).toContain('other.example.org');
-    expect(el.textContent).toContain('2 domains');
+    // The subtitle explains what domains are for; it does not count the rows.
+    expect(el.querySelector('.page-subtitle')?.textContent).toContain('Add your own domains');
     expect(el.querySelector('.status-text-running')?.textContent).toContain('ok');
     expect(el.textContent).toContain('healthy');
   });

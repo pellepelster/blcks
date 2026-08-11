@@ -14,12 +14,14 @@ describe('toLocale', () => {
 });
 
 describe('resolveLocale', () => {
-  it('prefers the Keycloak locale claim over the stored override and the browser', () => {
-    expect(resolveLocale('de', 'en', ['en-US'])).toBe('de');
+  // The stored choice outranks the account language: it is the more recent
+  // deliberate act, and the switcher would otherwise be undone on the next reload.
+  it('prefers a locale picked here over the Keycloak claim and the browser', () => {
+    expect(resolveLocale('en', 'de', ['en-US'])).toBe('de');
   });
 
-  it('falls back to the stored override when the token carries no locale', () => {
-    expect(resolveLocale(undefined, 'de', ['en-US'])).toBe('de');
+  it('falls back to the Keycloak locale claim when nothing was picked here', () => {
+    expect(resolveLocale('de', null, ['en-US'])).toBe('de');
   });
 
   it('falls back to the first supported browser language', () => {

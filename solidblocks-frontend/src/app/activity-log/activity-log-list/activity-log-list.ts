@@ -33,13 +33,6 @@ export class ActivityLogList {
   protected readonly entries = computed(() => this.pageData().entries);
   protected readonly total = computed(() => this.pageData().total);
 
-  protected readonly subtitle = computed(() => {
-    const messages = this.translations.messages().activityLog.list;
-    return this.loading() || this.loadError()
-      ? messages.subtitle
-      : this.translations.plural(messages.count, this.total());
-  });
-
   constructor() {
     this.fetch();
   }

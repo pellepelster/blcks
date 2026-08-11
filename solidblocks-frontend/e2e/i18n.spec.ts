@@ -44,15 +44,10 @@ test.describe('I18n story', () => {
     await page.locator('[data-locale="de"]').click();
 
     const story = page.locator('[data-story="plurals"]');
-    const entries = story.locator('[data-plural="activityLog.list.count"] td');
-    await expect(entries.nth(1)).toHaveText('0 Einträge');
-    await expect(entries.nth(2)).toHaveText('1 Eintrag');
-    await expect(entries.nth(5)).toHaveText('1.337 Einträge');
-
-    // German "Server" is invariant in the plural.
-    const servers = story.locator('[data-plural="servers.list.count"] td');
-    await expect(servers.nth(2)).toHaveText('1 Server');
-    await expect(servers.nth(3)).toHaveText('2 Server');
+    const domains = story.locator('[data-plural="domains.listOverview.count"] td');
+    await expect(domains.nth(1)).toHaveText('0 Domains');
+    await expect(domains.nth(2)).toHaveText('1 Domain');
+    await expect(domains.nth(5)).toHaveText('1.337 Domains');
 
     // The adjective declines with the noun.
     const services = story.locator('[data-plural="services.listOverview.count"] td');

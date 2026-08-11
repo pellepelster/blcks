@@ -19,13 +19,6 @@ export class PageList {
   protected readonly loadError = signal(false);
   protected readonly pages = signal<PageResponse[]>([]);
 
-  protected readonly subtitle = computed(() => {
-    const messages = this.translations.messages().pages.list;
-    return this.loading() || this.loadError()
-      ? messages.subtitle
-      : this.translations.plural(messages.count, this.pages().length);
-  });
-
   constructor() {
     load(this.pagesService.listPages(), {
       loading: this.loading,

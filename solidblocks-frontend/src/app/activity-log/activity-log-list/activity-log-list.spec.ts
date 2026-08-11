@@ -74,15 +74,33 @@ describe('ActivityLogList', () => {
     expect((create().nativeElement as HTMLElement).querySelector('.alert-danger')).not.toBeNull();
   });
 
-  it('shows the total count in the subtitle, not the page size', () => {
+  // The subtitle describes what the page shows, so the total only surfaces through
+  // the paginator — 137 entries at 50 per page is three pages, one page if the page
+  // size were mistaken for the total.
+  it('paginates over the total count, not the page size', () => {
     configure(() => of(page([entry('log-1', 'server created')], 137)));
-    expect((create().nativeElement as HTMLElement).textContent).toContain('137 entries');
+    const el = create().nativeElement as HTMLElement;
+    const numbered = Array.from(el.querySelectorAll('.page-link'))
+      .map((link) => link.textContent?.trim())
+      .filter((label) => /^\d+$/.test(label ?? ''));
+    expect(numbered).toEqual(['1', '2', '3']);
   });
 
-  it('shows the German plural in the subtitle when the locale is German', () => {
+  it('describes what the page shows rather than counting its rows', () => {
     configure(() => of(page([entry('log-1', 'server created')], 137)));
+    const el = create().nativeElement as HTMLElement;
+    expect(el.querySelector('.page-subtitle')?.textContent).toContain(
+      'What changed in this workspace',
+    );
+    expect(el.querySelector('.page-subtitle')?.textContent).not.toContain('137');
+  });
+
+  it('translates the description', () => {
+    configure(() => of(page([entry('log-1', 'server created')])));
     TestBed.inject(Translations).setLocale('de');
-    expect((create().nativeElement as HTMLElement).textContent).toContain('137 Einträge');
+    expect(
+      (create().nativeElement as HTMLElement).querySelector('.page-subtitle')?.textContent,
+    ).toContain('Was sich in diesem Workspace geändert hat');
   });
 
   it('translates the page title and the column headers', () => {
@@ -90,7 +108,7 @@ describe('ActivityLogList', () => {
     TestBed.inject(Translations).setLocale('de');
 
     const el = create().nativeElement as HTMLElement;
-    expect(el.querySelector('h1')?.textContent).toContain('Aktivitätsprotokoll');
+    expect(el.querySelector('h1')?.textContent).toContain('Logbuch');
     const headers = Array.from(el.querySelectorAll('th')).map((th) => th.textContent?.trim());
     expect(headers).toEqual(['Zeit', 'Schweregrad', 'Bereich', 'Meldung']);
   });

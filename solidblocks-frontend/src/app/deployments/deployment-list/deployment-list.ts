@@ -26,13 +26,6 @@ export class DeploymentList {
       .sort((a, b) => b.created.localeCompare(a.created)),
   );
 
-  protected readonly subtitle = computed(() => {
-    const messages = this.translations.messages().deployments.list;
-    return this.loading() || this.loadError()
-      ? messages.subtitle
-      : this.translations.plural(messages.count, this.active().length);
-  });
-
   constructor() {
     load(this.deploymentService.listDeployments(), {
       loading: this.loading,

@@ -13,9 +13,11 @@ export function toLocale(tag: string | null | undefined): Locale | undefined {
 }
 
 /**
- * First match wins: the Keycloak `locale` claim (the user's account language), then a
- * local override, then the browser's languages, else English. Takes all three inputs
- * so the precedence chain is testable without stubbing globals.
+ * First match wins: a locale the user picked here, then the Keycloak `locale` claim
+ * (their account language), then the browser's languages, else English. The stored
+ * choice outranks the claim because it is the more recent deliberate act — otherwise
+ * the language switcher would be undone on the next reload. Takes all three inputs so
+ * the precedence chain is testable without stubbing globals.
  */
 export function resolveLocale(
   claim: string | undefined,
@@ -23,8 +25,8 @@ export function resolveLocale(
   browser: readonly string[],
 ): Locale {
   return (
-    toLocale(claim) ??
     toLocale(stored) ??
+    toLocale(claim) ??
     browser.map(toLocale).find((locale) => locale !== undefined) ??
     DEFAULT_LOCALE
   );
@@ -36,5 +38,14 @@ export function readStoredLocale(): string | null {
     return localStorage.getItem(LOCALE_STORAGE_KEY);
   } catch {
     return null;
+  }
+}
+
+/** Remembers a locale the user picked. Storage failures are not worth breaking over. */
+export function storeLocale(locale: Locale): void {
+  try {
+    localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+  } catch {
+    // Private mode or blocked cookies — the choice just will not survive a reload.
   }
 }

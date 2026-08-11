@@ -3,12 +3,14 @@
  * files inside the folder import their siblings by relative path.
  */
 export { Translations } from './translations';
+export { LocaleSwitcher } from './locale-switcher/locale-switcher';
 export {
   DEFAULT_LOCALE,
   LOCALE_STORAGE_KEY,
   LOCALES,
   readStoredLocale,
   resolveLocale,
+  storeLocale,
   toLocale,
   type Locale,
 } from './locale';

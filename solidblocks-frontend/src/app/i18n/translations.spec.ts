@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { LOCALE_STORAGE_KEY } from './locale';
 import { Translations } from './translations';
 
 @Component({
@@ -36,14 +37,23 @@ describe('Translations', () => {
 
   it('formats plurals in the active locale', () => {
     const service = translations();
-    expect(service.plural(service.messages().activityLog.list.count, 2)).toBe('2 entries');
+    expect(service.plural(service.messages().domains.listOverview.count, 2)).toBe('2 domains');
     service.setLocale('de');
-    expect(service.plural(service.messages().activityLog.list.count, 2)).toBe('2 Einträge');
+    expect(service.plural(service.messages().domains.listOverview.count, 2)).toBe('2 Domains');
   });
 
   it('resolves the startup locale from the Keycloak locale claim', () => {
     translations().initialize('de-AT');
     expect(translations().locale()).toBe('de');
+  });
+
+  it('remembers a chosen locale but not one merely applied', () => {
+    translations().setLocale('de');
+    expect(localStorage.getItem(LOCALE_STORAGE_KEY)).toBeNull();
+
+    translations().choose('de');
+    expect(localStorage.getItem(LOCALE_STORAGE_KEY)).toBe('de');
+    localStorage.removeItem(LOCALE_STORAGE_KEY);
   });
 
   // The regression this whole design exists to avoid: a pure pipe would memoize on

@@ -19,13 +19,6 @@ export class DomainList {
   protected readonly loadError = signal(false);
   protected readonly domains = signal<DomainResponse[]>([]);
 
-  protected readonly subtitle = computed(() => {
-    const messages = this.translations.messages().domains.list;
-    return this.loading() || this.loadError()
-      ? messages.subtitle
-      : this.translations.plural(messages.count, this.domains().length);
-  });
-
   constructor() {
     load(this.domainsService.listDomains(), {
       loading: this.loading,

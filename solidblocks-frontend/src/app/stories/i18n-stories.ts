@@ -1,6 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 
-import { LOCALES, type Locale, type PluralForms, Translations } from '../i18n';
+import { LocaleSwitcher, type PluralForms, Translations } from '../i18n';
 import { PageHeader } from '../page-header/page-header';
 
 interface PluralRow {
@@ -18,7 +18,7 @@ const COUNTS = [0, 1, 2, 5, 1337];
  */
 @Component({
   selector: 'blcks-i18n-stories',
-  imports: [PageHeader],
+  imports: [PageHeader, LocaleSwitcher],
   template: `
     <div class="container py-4" style="max-width: 64rem">
       <h1 class="h4 mb-1">Translations</h1>
@@ -30,18 +30,7 @@ const COUNTS = [0, 1, 2, 5, 1337];
       <section data-story="switch" class="mb-5">
         <h2 class="h5 mb-3">Locale</h2>
         <div class="d-flex align-items-center gap-2">
-          @for (locale of locales; track locale) {
-            <button
-              type="button"
-              class="btn btn-sm"
-              [class.btn-primary]="active() === locale"
-              [class.btn-outline-secondary]="active() !== locale"
-              [attr.data-locale]="locale"
-              (click)="switchTo(locale)"
-            >
-              {{ locale }}
-            </button>
-          }
+          <blcks-locale-switcher />
           <span class="label-mono ms-2"
             >active: <code data-active-locale>{{ active() }}</code></span
           >
@@ -89,7 +78,6 @@ const COUNTS = [0, 1, 2, 5, 1337];
 export class I18nStories {
   private readonly translations = inject(Translations);
 
-  protected readonly locales = LOCALES;
   protected readonly counts = COUNTS;
   protected readonly active = this.translations.locale;
 
@@ -115,18 +103,10 @@ export class I18nStories {
   protected readonly plurals = computed<PluralRow[]>(() => {
     const messages = this.translations.messages();
     return [
-      { key: 'activityLog.list.count', forms: messages.activityLog.list.count },
-      { key: 'deployments.list.count', forms: messages.deployments.list.count },
-      { key: 'domains.list.count', forms: messages.domains.list.count },
-      { key: 'pages.list.count', forms: messages.pages.list.count },
-      { key: 'servers.list.count', forms: messages.servers.list.count },
+      { key: 'domains.listOverview.count', forms: messages.domains.listOverview.count },
       { key: 'services.listOverview.count', forms: messages.services.listOverview.count },
     ];
   });
-
-  protected switchTo(locale: Locale): void {
-    this.translations.setLocale(locale);
-  }
 
   protected format(forms: PluralForms, count: number): string {
     return this.translations.plural(forms, count);
