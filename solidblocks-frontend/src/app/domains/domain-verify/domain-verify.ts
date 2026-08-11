@@ -3,7 +3,7 @@ import { ActivatedRoute } from '@angular/router';
 
 import { DomainsControllerService, DomainVerifyResponse } from '../../api';
 import { Translations } from '../../i18n';
-import { CopyButton, HealthColorPipe } from '../../shared';
+import { CopyButton, HealthColorPipe, HealthLabelPipe } from '../../shared';
 
 /**
  * "Verify" tab of the domain view: the DNS records the domain must point to
@@ -12,7 +12,7 @@ import { CopyButton, HealthColorPipe } from '../../shared';
  */
 @Component({
   selector: 'blcks-domain-verify',
-  imports: [CopyButton, HealthColorPipe],
+  imports: [CopyButton, HealthColorPipe, HealthLabelPipe],
   template: `
     <div class="page">
       @if (loadError()) {
@@ -50,7 +50,7 @@ import { CopyButton, HealthColorPipe } from '../../shared';
                     </td>
                     <td>
                       <span class="font-mono fw-semibold" [class]="entry.health | healthColor">{{
-                        entry.health
+                        entry.health | healthLabel
                       }}</span>
                     </td>
                   </tr>

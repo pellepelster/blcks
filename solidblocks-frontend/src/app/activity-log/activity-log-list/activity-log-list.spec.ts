@@ -108,7 +108,7 @@ describe('ActivityLogList', () => {
     TestBed.inject(Translations).setLocale('de');
 
     const el = create().nativeElement as HTMLElement;
-    expect(el.querySelector('h1')?.textContent).toContain('Logbuch');
+    expect(el.querySelector('h1')?.textContent).toContain('Protokoll');
     const headers = Array.from(el.querySelectorAll('th')).map((th) => th.textContent?.trim());
     expect(headers).toEqual(['Zeit', 'Schweregrad', 'Bereich', 'Meldung']);
   });

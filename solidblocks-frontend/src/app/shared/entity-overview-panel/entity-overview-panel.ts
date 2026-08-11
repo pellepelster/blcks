@@ -2,6 +2,7 @@ import { Component, inject, input } from '@angular/core';
 
 import { Translations } from '../../i18n';
 import { HealthColorPipe, StatusColorPipe } from '../entity-status/status-color.pipe';
+import { HealthLabelPipe, StatusLabelPipe } from '../entity-status/status-label.pipe';
 import { LocalDateTimePipe } from '../local-date-time.pipe';
 
 /**
@@ -15,7 +16,7 @@ import { LocalDateTimePipe } from '../local-date-time.pipe';
  */
 @Component({
   selector: 'blcks-entity-overview-panel',
-  imports: [LocalDateTimePipe, StatusColorPipe, HealthColorPipe],
+  imports: [LocalDateTimePipe, StatusColorPipe, HealthColorPipe, StatusLabelPipe, HealthLabelPipe],
   templateUrl: './entity-overview-panel.html',
 })
 export class EntityOverviewPanel {

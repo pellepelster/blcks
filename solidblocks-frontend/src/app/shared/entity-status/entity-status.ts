@@ -1,6 +1,7 @@
 import { Component, computed, effect, input, signal, Signal, WritableSignal } from '@angular/core';
 
 import { LocalDateTimePipe } from '../local-date-time.pipe';
+import { HealthLabelPipe, StatusLabelPipe } from './status-label.pipe';
 import { healthTone, statusTone } from './status-tone';
 
 /**
@@ -12,7 +13,7 @@ import { healthTone, statusTone } from './status-tone';
  */
 @Component({
   selector: 'blcks-entity-status',
-  imports: [LocalDateTimePipe],
+  imports: [LocalDateTimePipe, StatusLabelPipe, HealthLabelPipe],
   templateUrl: './entity-status.html',
 })
 export class EntityStatus {

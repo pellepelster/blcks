@@ -8,13 +8,13 @@
       @if (status(); as s) {
         <div>
           <div class="label-mono">{{ t().common.column.status }}</div>
-          <div class="font-mono fw-semibold" [class]="s | statusColor">{{ s }}</div>
+          <div class="font-mono fw-semibold" [class]="s | statusColor">{{ s | statusLabel }}</div>
         </div>
       }
       @if (health(); as h) {
         <div>
           <div class="label-mono">{{ t().common.column.health }}</div>
-          <div class="font-mono fw-semibold" [class]="h | healthColor">{{ h }}</div>
+          <div class="font-mono fw-semibold" [class]="h | healthColor">{{ h | healthLabel }}</div>
         </div>
       }
     </div>

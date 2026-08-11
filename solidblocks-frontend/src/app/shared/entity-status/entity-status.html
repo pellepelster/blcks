@@ -5,7 +5,7 @@
       [class]="statusClass()"
       [class.status-pulse]="statusPulse()"
       (animationend)="statusPulse.set(false)"
-      >status: {{ status() }}</span
+      >status: {{ status() | statusLabel }}</span
     >
     @if (statusTimestamp()) {
       <small class="font-mono text-secondary">{{ statusTimestamp() | localDateTime }}</small>
@@ -17,7 +17,7 @@
       [class]="healthClass()"
       [class.status-pulse]="healthPulse()"
       (animationend)="healthPulse.set(false)"
-      >health: {{ health() }}</span
+      >health: {{ health() | healthLabel }}</span
     >
     @if (healthTimestamp()) {
       <small class="font-mono text-secondary">{{ healthTimestamp() | localDateTime }}</small>

@@ -63,6 +63,25 @@ export const en = {
       required: 'This field is required.',
       invalid: 'Invalid value.',
     },
+    // Server-sent status and health values, rendered through the status/health label
+    // pipes. English is deliberately identity — the wire values already read as
+    // English words. An unmapped value falls through to the raw string.
+    statusValue: {
+      ok: 'ok',
+      working: 'working',
+      pending: 'pending',
+      error: 'error',
+      unknown: 'unknown',
+    },
+    healthValue: {
+      healthy: 'healthy',
+      unhealthy: 'unhealthy',
+      unknown: 'unknown',
+      // per-DNS-record health on the domain verify tab
+      OK: 'OK',
+      MISSING: 'MISSING',
+      MISMATCH: 'MISMATCH',
+    },
   },
   sideBar: {
     section: 'Manage',

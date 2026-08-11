@@ -3,11 +3,25 @@ import { RouterLink } from '@angular/router';
 
 import { PagesControllerService, PageResponse } from '../../api';
 import { Translations } from '../../i18n';
-import { HealthColorPipe, load, ResourceListPage, StatusColorPipe } from '../../shared';
+import {
+  HealthColorPipe,
+  HealthLabelPipe,
+  load,
+  ResourceListPage,
+  StatusColorPipe,
+  StatusLabelPipe,
+} from '../../shared';
 
 @Component({
   selector: 'blcks-page-list',
-  imports: [RouterLink, ResourceListPage, StatusColorPipe, HealthColorPipe],
+  imports: [
+    RouterLink,
+    ResourceListPage,
+    StatusColorPipe,
+    HealthColorPipe,
+    StatusLabelPipe,
+    HealthLabelPipe,
+  ],
   templateUrl: './page-list.html',
 })
 export class PageList {

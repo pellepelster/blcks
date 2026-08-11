@@ -3,7 +3,13 @@ import { RouterLink } from '@angular/router';
 
 import { DomainResponse, DomainsControllerService } from '../../api';
 import { Translations } from '../../i18n';
-import { HealthColorPipe, load, StatusColorPipe } from '../../shared';
+import {
+  HealthColorPipe,
+  HealthLabelPipe,
+  load,
+  StatusColorPipe,
+  StatusLabelPipe,
+} from '../../shared';
 
 /**
  * Embeddable read-only domains overview: a labeled hairline rule with count and
@@ -12,7 +18,7 @@ import { HealthColorPipe, load, StatusColorPipe } from '../../shared';
  */
 @Component({
   selector: 'blcks-domain-list-overview',
-  imports: [RouterLink, StatusColorPipe, HealthColorPipe],
+  imports: [RouterLink, StatusColorPipe, HealthColorPipe, StatusLabelPipe, HealthLabelPipe],
   templateUrl: './domain-list-overview.html',
   styleUrl: './domain-list-overview.css',
 })

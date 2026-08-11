@@ -47,13 +47,29 @@ export const de: Messages = {
       required: 'Dieses Feld ist erforderlich.',
       invalid: 'Ungültiger Wert.',
     },
+    statusValue: {
+      ok: 'ok',
+      working: 'in Arbeit',
+      pending: 'ausstehend',
+      error: 'Fehler',
+      unknown: 'unbekannt',
+    },
+    // Phrased as availability, to match the Verfügbarkeit column heading.
+    healthValue: {
+      healthy: 'verfügbar',
+      unhealthy: 'nicht verfügbar',
+      unknown: 'unbekannt',
+      OK: 'OK',
+      MISSING: 'fehlt',
+      MISMATCH: 'abweichend',
+    },
   },
   sideBar: {
     section: 'Verwalten',
     home: 'Start',
     pages: 'Pages',
     domains: 'Domains',
-    activityLog: 'Logbuch',
+    activityLog: 'Protokoll',
     logout: 'Abmelden',
   },
   landing: {
@@ -77,9 +93,9 @@ export const de: Messages = {
   },
   activityLog: {
     list: {
-      title: 'Logbuch',
+      title: 'Protokoll',
       subtitle: 'Was sich in diesem Workspace geändert hat, neueste zuerst.',
-      errorText: 'Das Logbuch konnte nicht geladen werden.',
+      errorText: 'Das Protokoll konnte nicht geladen werden.',
       emptyText: 'Noch keine Aktivitäten.',
       column: {
         time: 'Zeit',

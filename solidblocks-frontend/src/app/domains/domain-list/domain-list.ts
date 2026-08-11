@@ -3,11 +3,25 @@ import { RouterLink } from '@angular/router';
 
 import { DomainResponse, DomainsControllerService } from '../../api';
 import { Translations } from '../../i18n';
-import { HealthColorPipe, load, ResourceListPage, StatusColorPipe } from '../../shared';
+import {
+  HealthColorPipe,
+  HealthLabelPipe,
+  load,
+  ResourceListPage,
+  StatusColorPipe,
+  StatusLabelPipe,
+} from '../../shared';
 
 @Component({
   selector: 'blcks-domain-list',
-  imports: [RouterLink, ResourceListPage, StatusColorPipe, HealthColorPipe],
+  imports: [
+    RouterLink,
+    ResourceListPage,
+    StatusColorPipe,
+    HealthColorPipe,
+    StatusLabelPipe,
+    HealthLabelPipe,
+  ],
   templateUrl: './domain-list.html',
 })
 export class DomainList {

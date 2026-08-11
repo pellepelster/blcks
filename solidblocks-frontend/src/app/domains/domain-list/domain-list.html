@@ -26,8 +26,12 @@
             {{ domain.name }}
           </a>
         </td>
-        <td class="font-mono" [class]="domain.status | statusColor">{{ domain.status }}</td>
-        <td class="font-mono" [class]="domain.health | healthColor">{{ domain.health }}</td>
+        <td class="font-mono" [class]="domain.status | statusColor">
+          {{ domain.status | statusLabel }}
+        </td>
+        <td class="font-mono" [class]="domain.health | healthColor">
+          {{ domain.health | healthLabel }}
+        </td>
       </tr>
     }
   </tbody>
