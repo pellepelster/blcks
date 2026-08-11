@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test';
 
 /**
- * Story for the publish panel: the deployment target rendered as a terminal
- * styled file with a copy action.
+ * Story for the publish panel: the deployment target and the deploy command, each
+ * rendered as a terminal styled file with its own copy action. Assertions are scoped
+ * to one panel at a time — the panels share every class, so an unscoped locator
+ * matches both.
  */
 test.describe('Publish panel story', () => {
   test.beforeEach(async ({ page }) => {
@@ -11,22 +13,45 @@ test.describe('Publish panel story', () => {
 
   test('renders the deployment target as a terminal panel', async ({ page }) => {
     const story = page.locator('[data-story="publish"]');
+    const target = story.locator('.terminal').first();
 
-    await expect(story.locator('.terminal__bar')).toContainText('hugo.toml');
-    await expect(story.locator('.terminal__body pre')).toContainText('s3://tenant1-blog');
-    await expect(story.locator('.copy-button').first()).toContainText('Copy');
+    await expect(target.locator('.terminal__bar')).toContainText('hugo.toml');
+    await expect(target.locator('.terminal__body pre')).toContainText('s3://tenant1-blog');
+    await expect(target.locator('.copy-button')).toContainText('Copy');
 
     await story.screenshot({ path: 'e2e/__screenshots__/publish-panel.png' });
   });
 
-  test('copies the snippet to the clipboard', async ({ page, context }) => {
+  test('renders the deploy command as a second terminal panel', async ({ page }) => {
+    const deploy = page.locator('[data-story="publish"] .terminal').nth(1);
+
+    await expect(deploy.locator('.terminal__bar')).toContainText('hugo deploy');
+    await expect(deploy.locator('.terminal__body pre')).toContainText(
+      'AWS_ACCESS_KEY_ID=blog-access-key',
+    );
+    await expect(deploy.locator('.terminal__body pre')).toContainText('hugo deploy --target blcks');
+  });
+
+  test('copies the deployment target to the clipboard', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    const story = page.locator('[data-story="publish"]');
+    const button = page.getByRole('button', { name: 'Copy the deployment target' });
 
-    await story.locator('.copy-button').first().click();
+    await button.click();
 
-    await expect(story.locator('.copy-button').first()).toContainText('Copied');
+    await expect(button).toContainText('Copied');
     const clipboard = await page.evaluate(() => navigator.clipboard.readText());
     expect(clipboard).toContain('s3://tenant1-blog?endpoint=http://s3.blcks.local');
+  });
+
+  test('copies the deploy command to the clipboard', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const button = page.getByRole('button', { name: 'Copy the deploy command' });
+
+    await button.click();
+
+    await expect(button).toContainText('Copied');
+    const clipboard = await page.evaluate(() => navigator.clipboard.readText());
+    expect(clipboard).toContain('AWS_SECRET_ACCESS_KEY=blog-secret-key');
+    expect(clipboard).toContain('hugo deploy --target blcks');
   });
 });
