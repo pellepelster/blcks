@@ -55,7 +55,13 @@ class EntityStatusService(
 
         activityLogService.log(
             entity,
-            if (status == EntityStatus.error) ActivityLogSeverity.error else ActivityLogSeverity.info,
+            when (status) {
+                EntityStatus.error -> ActivityLogSeverity.error
+                EntityStatus.ok -> ActivityLogSeverity.info
+                EntityStatus.unknown -> ActivityLogSeverity.info
+                EntityStatus.working -> ActivityLogSeverity.warning
+                EntityStatus.pending -> ActivityLogSeverity.warning
+            },
             "${entity.logText()} status changed from $previous to $status",
         )
     }
