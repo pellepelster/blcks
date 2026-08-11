@@ -5,6 +5,10 @@ import type { Messages } from './messages.en';
  * German catalog. The `: Messages` annotation is what makes a missing or misspelled
  * key fail the build — keep it. Nouns are capitalized; `Server` is invariant in the
  * plural, so both forms are spelled out rather than relying on the `other` fallback.
+ *
+ * The reader is addressed informally (`du`, `dein`), never with the formal `Sie`.
+ * Infrastructure terms stay English — Service, Deployment, Domain, Page, Workspace —
+ * matching how German developers talk about them.
  */
 export const de: Messages = {
   common: {
@@ -79,7 +83,7 @@ export const de: Messages = {
   home: {
     title: 'Workspace',
     subtitle:
-      'Ihr Workspace auf einen Blick: die Services, die Sie betreiben, und die Domains, unter denen sie erreichbar sind.',
+      'Dein Workspace auf einen Blick: die Services, die du betreibst, und die Domains, unter denen sie erreichbar sind.',
   },
   register: {
     title: 'Registrieren',
@@ -94,7 +98,7 @@ export const de: Messages = {
   activityLog: {
     list: {
       title: 'Protokoll',
-      subtitle: 'Verfolgen Sie, was sich in diesem Workspace geändert hat, neueste zuerst.',
+      subtitle: 'Verfolge, was sich in diesem Workspace geändert hat, neueste zuerst.',
       errorText: 'Das Protokoll konnte nicht geladen werden.',
       emptyText: 'Noch keine Aktivitäten.',
       column: {
@@ -109,9 +113,9 @@ export const de: Messages = {
     list: {
       title: 'Deployments',
       subtitle:
-        'Rollen Sie eine Service-Konfiguration in einer Umgebung aus, um sie in Betrieb zu nehmen.',
+        'Rolle eine Service-Konfiguration in einer Umgebung aus, um sie in Betrieb zu nehmen.',
       errorText: 'Deployments konnten nicht geladen werden.',
-      emptyText: 'Noch keine Deployments. Erstellen Sie Ihr erstes.',
+      emptyText: 'Noch keine Deployments. Erstelle dein erstes.',
       action: 'Neues Deployment',
       column: {
         service: 'Service',
@@ -130,7 +134,7 @@ export const de: Messages = {
         environment: 'Umgebung',
       },
       selectService: 'Service auswählen',
-      noServices: 'Keine Services vorhanden. Erstellen Sie zuerst einen Service.',
+      noServices: 'Keine Services vorhanden. Erstelle zuerst einen Service.',
       selectVersion: 'Version auswählen',
       loadingVersions: 'Versionen werden geladen…',
       noVersions:
@@ -146,9 +150,9 @@ export const de: Messages = {
     list: {
       title: 'Domains',
       subtitle:
-        'Fügen Sie eigene Domains hinzu, um verwaltete Services unter Ihrer eigenen Adresse verfügbar zu machen.',
+        'Füge eigene Domains hinzu, um Services unter deiner eigenen Adresse verfügbar zu machen.',
       errorText: 'Domains konnten nicht geladen werden.',
-      emptyText: 'Noch keine Domains. Fügen Sie Ihre erste hinzu.',
+      emptyText: 'Noch keine Domains. Füge deine erste hinzu.',
       action: 'Domain hinzufügen',
     },
     listOverview: {
@@ -180,7 +184,7 @@ export const de: Messages = {
     verify: {
       errorText: 'Der Überprüfungsstand konnte nicht geladen werden.',
       title: 'Überprüfung',
-      hint: 'Legen Sie diese DNS-Einträge für die Domain an. Das DNS wird regelmäßig erneut geprüft.',
+      hint: 'Lege diese DNS-Einträge für die Domain an. Das DNS wird regelmäßig erneut geprüft.',
       found: 'Gefunden',
       copyLabel: 'den Wert des {type}-Eintrags',
     },
@@ -189,9 +193,9 @@ export const de: Messages = {
     list: {
       title: 'Pages',
       subtitle:
-        'Fügen Sie Pages hinzu, um statische Websites zu veröffentlichen und von blcks ausliefern zu lassen.',
+        'Füge Pages hinzu, um statische Websites zu veröffentlichen und von blcks ausliefern zu lassen.',
       errorText: 'Pages konnten nicht geladen werden.',
-      emptyText: 'Noch keine Pages. Fügen Sie Ihre erste hinzu.',
+      emptyText: 'Noch keine Pages. Füge deine erste hinzu.',
       action: 'Page hinzufügen',
     },
     view: {
@@ -211,7 +215,7 @@ export const de: Messages = {
     publish: {
       errorText: 'Die Page konnte nicht geladen werden.',
       targetHint:
-        'Veröffentlichen Sie diese Page mit hugo deploy, indem Sie dieses Deployment-Ziel in Ihre Site-Konfiguration aufnehmen:',
+        'Veröffentliche diese Page mit hugo deploy, indem du dieses Deployment-Ziel in deine Site-Konfiguration aufnimmst:',
       commandHint: 'dann mit den S3-Zugangsdaten der Page veröffentlichen:',
       copyTarget: 'das Deployment-Ziel',
       copyCommand: 'den Deploy-Befehl',
@@ -221,9 +225,9 @@ export const de: Messages = {
     list: {
       title: 'Server',
       subtitle:
-        'Fügen Sie Server hinzu, um Ihre Deployments auf Maschinen bei einem Cloud-Anbieter auszuführen.',
+        'Füge Server hinzu, um deine Deployments auf Maschinen bei einem Cloud-Anbieter auszuführen.',
       errorText: 'Server konnten nicht geladen werden.',
-      emptyText: 'Noch keine Server. Fügen Sie Ihren ersten hinzu.',
+      emptyText: 'Noch keine Server. Füge deinen ersten hinzu.',
       action: 'Server hinzufügen',
       column: {
         providerType: 'Anbietertyp',
@@ -238,7 +242,7 @@ export const de: Messages = {
         unassign: 'Zuweisung aufheben',
         title: 'Deployment zuweisen',
         noneAvailable: 'Keine aktiven Deployments in der Umgebung von Server {name} verfügbar.',
-        prompt: 'Wählen Sie ein Deployment für Server {name}:',
+        prompt: 'Wähle ein Deployment für Server {name}:',
         currentVersion: 'aktuell',
         submitting: 'Wird zugewiesen…',
         failed: 'Das Deployment konnte nicht zugewiesen werden.',
@@ -268,7 +272,7 @@ export const de: Messages = {
       subtitle: 'verwaltete Service-Instanzen',
       count: plural({ one: '{count} verwalteter Service', other: '{count} verwaltete Services' }),
       errorText: 'Services konnten nicht geladen werden.',
-      emptyText: 'Noch keine Services. Erstellen Sie Ihren ersten.',
+      emptyText: 'Noch keine Services. Erstelle deinen ersten.',
       action: 'Neuer Service',
     },
     wizard: {

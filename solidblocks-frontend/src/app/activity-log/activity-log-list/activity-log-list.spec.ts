@@ -100,7 +100,7 @@ describe('ActivityLogList', () => {
     TestBed.inject(Translations).setLocale('de');
     expect(
       (create().nativeElement as HTMLElement).querySelector('.page-subtitle')?.textContent,
-    ).toContain('Verfolgen Sie, was sich in diesem Workspace');
+    ).toContain('Verfolge, was sich in diesem Workspace');
   });
 
   it('translates the page title and the column headers', () => {
