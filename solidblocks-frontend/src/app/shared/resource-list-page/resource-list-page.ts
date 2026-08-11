@@ -1,5 +1,6 @@
-import { Component, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 
+import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
 
 /**
@@ -18,11 +19,23 @@ import { PageHeader } from '../../page-header/page-header';
   templateUrl: './resource-list-page.html',
 })
 export class ResourceListPage {
+  protected readonly t = inject(Translations).messages;
+
   readonly title = input.required<string>();
   readonly subtitle = input('');
   readonly loading = input(false);
   readonly error = input(false);
   readonly empty = input(false);
-  readonly errorText = input('Could not load data.');
-  readonly emptyText = input('Nothing here yet.');
+  // Left optional and resolved through a computed: an `input(default)` evaluates its
+  // default once per instance, so a translated default would never follow a locale
+  // change.
+  readonly errorText = input<string>();
+  readonly emptyText = input<string>();
+
+  protected readonly errorMessage = computed(
+    () => this.errorText() ?? this.t().common.list.errorText,
+  );
+  protected readonly emptyMessage = computed(
+    () => this.emptyText() ?? this.t().common.list.emptyText,
+  );
 }

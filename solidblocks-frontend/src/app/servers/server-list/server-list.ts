@@ -10,7 +10,8 @@ import {
   ServersControllerService,
 } from '../../api';
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
-import { countSubtitle, formatDisk, formatMemory, load, ResourceListPage } from '../../shared';
+import { Translations } from '../../i18n';
+import { formatDisk, formatMemory, load, ResourceListPage } from '../../shared';
 
 @Component({
   selector: 'blcks-server-list',
@@ -20,6 +21,7 @@ import { countSubtitle, formatDisk, formatMemory, load, ResourceListPage } from 
 export class ServerList {
   private readonly serverService = inject(ServersControllerService);
   private readonly deploymentService = inject(DeploymentsControllerService);
+  private readonly translations = inject(Translations);
 
   protected readonly loading = signal(true);
   protected readonly loadError = signal(false);
@@ -31,11 +33,12 @@ export class ServerList {
   protected readonly submitting = signal(false);
   protected readonly errors = signal<ErrorMessageResponse[]>([]);
 
-  protected readonly subtitle = computed(() =>
-    this.loading() || this.loadError()
-      ? 'provisioned servers'
-      : countSubtitle(this.servers().length, 'server', 'servers'),
-  );
+  protected readonly subtitle = computed(() => {
+    const messages = this.translations.messages().servers.list;
+    return this.loading() || this.loadError()
+      ? messages.subtitle
+      : this.translations.plural(messages.count, this.servers().length);
+  });
 
   // Active deployments in the environment of the server being assigned.
   protected readonly candidateDeployments = computed(() => {

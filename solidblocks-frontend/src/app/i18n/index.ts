@@ -1,0 +1,23 @@
+/**
+ * Translation catalog and the service that serves it. Consumers import from here;
+ * files inside the folder import their siblings by relative path.
+ */
+export { Translations } from './translations';
+export {
+  DEFAULT_LOCALE,
+  LOCALE_STORAGE_KEY,
+  LOCALES,
+  readStoredLocale,
+  resolveLocale,
+  toLocale,
+  type Locale,
+} from './locale';
+export {
+  formatPlural,
+  interpolate,
+  plural,
+  type MessageParams,
+  type PluralForms,
+} from './message-format';
+export { en, type Messages } from './messages.en';
+export { de } from './messages.de';

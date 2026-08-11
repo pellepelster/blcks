@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { DomainResponse, DomainsControllerService } from '../../api';
+import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
 import { EntityOverviewPanel } from '../../shared';
 
@@ -17,6 +18,8 @@ import { EntityOverviewPanel } from '../../shared';
   templateUrl: './domain-view.html',
 })
 export class DomainView {
+  protected readonly t = inject(Translations).messages;
+
   private readonly domainsService = inject(DomainsControllerService);
   private readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
 

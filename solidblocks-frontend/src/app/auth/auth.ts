@@ -19,6 +19,8 @@ export class Auth {
   readonly authenticated = signal(false);
   /** The authenticated user's preferred username, if available. */
   readonly username = signal<string | undefined>(undefined);
+  /** The user's account language from the token's `locale` claim, if available. */
+  readonly localeClaim = signal<string | undefined>(undefined);
 
   /** Runs once on startup (see blcks.config.ts app initializer). */
   async init(): Promise<void> {
@@ -30,6 +32,7 @@ export class Auth {
       });
       this.authenticated.set(authenticated);
       this.username.set(this.keycloak.tokenParsed?.['preferred_username']);
+      this.localeClaim.set(this.keycloak.tokenParsed?.['locale']);
     } catch (error) {
       // Keep the app usable even if Keycloak is unreachable in local dev.
       console.error('Keycloak initialization failed', error);

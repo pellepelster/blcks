@@ -4,7 +4,7 @@
   } @else if (loadError()) {
     <div class="alert alert-danger" role="alert">Could not load services or environments.</div>
   } @else {
-    <blcks-page-header title="New deployment" subtitle="Deploy a service to an environment">
+    <blcks-page-header title="New deployment" [subtitle]="t().deployments.wizard.subtitle">
       <button type="button" routerLink="/deployments" class="btn btn-link px-0">× Cancel</button>
     </blcks-page-header>
 

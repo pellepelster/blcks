@@ -4,8 +4,11 @@ import { vi } from 'vitest';
 
 import { ActivityLogList } from './activity-log-list';
 import { ActivityLogControllerService, ActivityLogPageResponse } from '../../api';
+import { Translations } from '../../i18n';
 
 describe('ActivityLogList', () => {
+  afterEach(() => TestBed.inject(Translations).setLocale('en'));
+
   function configure(
     response: (page?: number, pageSize?: number) => Observable<ActivityLogPageResponse>,
   ) {
@@ -74,6 +77,12 @@ describe('ActivityLogList', () => {
   it('shows the total count in the subtitle, not the page size', () => {
     configure(() => of(page([entry('log-1', 'server created')], 137)));
     expect((create().nativeElement as HTMLElement).textContent).toContain('137 entries');
+  });
+
+  it('shows the German plural in the subtitle when the locale is German', () => {
+    configure(() => of(page([entry('log-1', 'server created')], 137)));
+    TestBed.inject(Translations).setLocale('de');
+    expect((create().nativeElement as HTMLElement).textContent).toContain('137 Einträge');
   });
 
   it('shows the paginator even when everything fits on one page', () => {

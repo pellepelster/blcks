@@ -7,6 +7,7 @@ import {
   ServicesControllerService,
   ServiceStatusResponse,
 } from '../../api';
+import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
 import { EntityOverviewPanel } from '../../shared';
 
@@ -24,6 +25,8 @@ import { EntityOverviewPanel } from '../../shared';
   templateUrl: './page-view.html',
 })
 export class PageView {
+  protected readonly t = inject(Translations).messages;
+
   private readonly pagesService = inject(PagesControllerService);
   private readonly serviceService = inject(ServicesControllerService);
   private readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id')!;

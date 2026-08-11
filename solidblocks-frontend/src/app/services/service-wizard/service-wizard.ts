@@ -11,6 +11,7 @@ import {
   ServicesControllerService,
 } from '../../api';
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
+import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
 import { FailedImages, load, stepNav, WizardShell } from '../../shared';
 import { WizardStep } from './wizard-step/wizard-step';
@@ -37,6 +38,8 @@ import {
   providers: [{ provide: DynamicFormModel, useExisting: ServiceWizard }],
 })
 export class ServiceWizard implements DynamicFormModel {
+  protected readonly t = inject(Translations).messages;
+
   private readonly fb = inject(FormBuilder);
   private readonly serviceService = inject(ServicesControllerService);
   private readonly router = inject(Router);

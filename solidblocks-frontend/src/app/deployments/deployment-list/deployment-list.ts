@@ -2,7 +2,8 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { DeploymentResponse, DeploymentsControllerService } from '../../api';
-import { countSubtitle, load, ResourceListPage } from '../../shared';
+import { Translations } from '../../i18n';
+import { load, ResourceListPage } from '../../shared';
 
 @Component({
   selector: 'blcks-deployment-list',
@@ -11,6 +12,7 @@ import { countSubtitle, load, ResourceListPage } from '../../shared';
 })
 export class DeploymentList {
   private readonly deploymentService = inject(DeploymentsControllerService);
+  private readonly translations = inject(Translations);
 
   protected readonly loading = signal(true);
   protected readonly loadError = signal(false);
@@ -23,11 +25,12 @@ export class DeploymentList {
       .sort((a, b) => b.created.localeCompare(a.created)),
   );
 
-  protected readonly subtitle = computed(() =>
-    this.loading() || this.loadError()
-      ? 'service deployments'
-      : countSubtitle(this.active().length, 'deployment', 'deployments'),
-  );
+  protected readonly subtitle = computed(() => {
+    const messages = this.translations.messages().deployments.list;
+    return this.loading() || this.loadError()
+      ? messages.subtitle
+      : this.translations.plural(messages.count, this.active().length);
+  });
 
   constructor() {
     load(this.deploymentService.listDeployments(), {

@@ -6,6 +6,7 @@ import { Router, RouterLink } from '@angular/router';
 import { ErrorMessageResponse, ServersControllerService, ServerTypeResponse } from '../../api';
 import { Input } from '../../dynamic-form/input/input';
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
+import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
 import { FailedImages, formatDisk, formatMemory, load } from '../../shared';
 
@@ -21,6 +22,8 @@ interface ProviderGroup {
   styleUrl: './server-add.css',
 })
 export class ServerAdd {
+  protected readonly t = inject(Translations).messages;
+
   private readonly serverService = inject(ServersControllerService);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);

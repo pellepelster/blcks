@@ -2,7 +2,8 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { DomainResponse, DomainsControllerService } from '../../api';
-import { countSubtitle, HealthColorPipe, load, StatusColorPipe } from '../../shared';
+import { Translations } from '../../i18n';
+import { HealthColorPipe, load, StatusColorPipe } from '../../shared';
 
 /**
  * Embeddable read-only domains overview: a labeled hairline rule with count and
@@ -17,16 +18,19 @@ import { countSubtitle, HealthColorPipe, load, StatusColorPipe } from '../../sha
 })
 export class DomainListOverview {
   private readonly domainsService = inject(DomainsControllerService);
+  private readonly translations = inject(Translations);
 
   protected readonly loading = signal(true);
   protected readonly loadError = signal(false);
   protected readonly domains = signal<DomainResponse[]>([]);
 
-  protected readonly subtitle = computed(() =>
-    this.loading() || this.loadError()
-      ? 'domains'
-      : countSubtitle(this.domains().length, 'domain', 'domains'),
-  );
+  // Same noun and same feature as the domain list, so it reuses those keys.
+  protected readonly subtitle = computed(() => {
+    const messages = this.translations.messages().domains.list;
+    return this.loading() || this.loadError()
+      ? messages.subtitle
+      : this.translations.plural(messages.count, this.domains().length);
+  });
 
   constructor() {
     load(this.domainsService.listDomains(), {

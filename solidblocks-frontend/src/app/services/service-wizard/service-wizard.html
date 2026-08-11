@@ -4,7 +4,7 @@
   } @else if (error()) {
     <div class="alert alert-danger" role="alert">Could not load service configuration.</div>
   } @else if (!selected()) {
-    <blcks-page-header title="Create service" subtitle="Choose a service type" />
+    <blcks-page-header title="Create service" [subtitle]="t().services.wizard.subtitle" />
     <div class="card-grid">
       @for (config of configs(); track config.type) {
         <button type="button" class="card-tile type-card card" (click)="select(config)">

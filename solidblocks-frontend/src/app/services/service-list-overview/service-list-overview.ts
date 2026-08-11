@@ -2,7 +2,8 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { ServicesControllerService, ServiceResponse } from '../../api';
-import { countSubtitle, HealthColorPipe, load, StatusColorPipe } from '../../shared';
+import { Translations } from '../../i18n';
+import { HealthColorPipe, load, StatusColorPipe } from '../../shared';
 
 /**
  * Embeddable read-only services overview: a labeled hairline rule with count and
@@ -17,16 +18,18 @@ import { countSubtitle, HealthColorPipe, load, StatusColorPipe } from '../../sha
 })
 export class ServiceListOverview {
   private readonly serviceService = inject(ServicesControllerService);
+  private readonly translations = inject(Translations);
 
   protected readonly loading = signal(true);
   protected readonly loadError = signal(false);
   protected readonly services = signal<ServiceResponse[]>([]);
 
-  protected readonly subtitle = computed(() =>
-    this.loading() || this.loadError()
-      ? 'managed service instances'
-      : countSubtitle(this.services().length, 'managed service', 'managed services'),
-  );
+  protected readonly subtitle = computed(() => {
+    const messages = this.translations.messages().services.listOverview;
+    return this.loading() || this.loadError()
+      ? messages.subtitle
+      : this.translations.plural(messages.count, this.services().length);
+  });
 
   constructor() {
     load(this.serviceService.list(), {

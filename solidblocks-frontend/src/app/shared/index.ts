@@ -13,7 +13,6 @@ export { HealthColorPipe, StatusColorPipe } from './entity-status/status-color.p
 export { healthTone, statusTone, type StatusTone } from './entity-status/status-tone';
 export { LocalDateTimePipe } from './local-date-time.pipe';
 export { load, poll, type LoadTarget } from './load';
-export { countSubtitle } from './subtitle';
 export { formatMemory, formatDisk } from './format';
 export { FailedImages } from './failed-images';
 export { stepNav, type StepNav } from './step-nav';

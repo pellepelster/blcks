@@ -12,6 +12,7 @@ import {
   ServiceVersionResponse,
 } from '../../api';
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
+import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
 import { LocalDateTimePipe, stepNav, WizardShell } from '../../shared';
 
@@ -23,6 +24,8 @@ const STEPS = ['Service', 'Version', 'Environment'] as const;
   templateUrl: './deployment-wizard.html',
 })
 export class DeploymentWizard {
+  protected readonly t = inject(Translations).messages;
+
   private readonly deploymentService = inject(DeploymentsControllerService);
   private readonly servicesService = inject(ServicesControllerService);
   private readonly environmentsService = inject(EnvironmentsControllerService);

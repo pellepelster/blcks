@@ -5,7 +5,8 @@ import {
   ActivityLogPageResponse,
   ActivityLogResponse,
 } from '../../api';
-import { countSubtitle, load, LocalDateTimePipe, Paginator, ResourceListPage } from '../../shared';
+import { Translations } from '../../i18n';
+import { load, LocalDateTimePipe, Paginator, ResourceListPage } from '../../shared';
 
 const PAGE_SIZE = 50;
 
@@ -16,6 +17,7 @@ const PAGE_SIZE = 50;
 })
 export class ActivityLogList {
   private readonly activityLogService = inject(ActivityLogControllerService);
+  private readonly translations = inject(Translations);
 
   protected readonly loading = signal(true);
   protected readonly loadError = signal(false);
@@ -30,11 +32,12 @@ export class ActivityLogList {
   protected readonly entries = computed(() => this.pageData().entries);
   protected readonly total = computed(() => this.pageData().total);
 
-  protected readonly subtitle = computed(() =>
-    this.loading() || this.loadError()
-      ? 'activity for the current tenant'
-      : countSubtitle(this.total(), 'entry', 'entries'),
-  );
+  protected readonly subtitle = computed(() => {
+    const messages = this.translations.messages().activityLog.list;
+    return this.loading() || this.loadError()
+      ? messages.subtitle
+      : this.translations.plural(messages.count, this.total());
+  });
 
   constructor() {
     this.fetch();

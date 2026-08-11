@@ -80,6 +80,10 @@ export const routes: Routes = [
               (m) => m.EntityOverviewPanelStories,
             ),
         },
+        {
+          path: 'stories/i18n',
+          loadComponent: () => import('./stories/i18n-stories').then((m) => m.I18nStories),
+        },
       ]
     : []),
 ];

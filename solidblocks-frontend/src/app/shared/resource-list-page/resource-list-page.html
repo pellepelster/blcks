@@ -6,11 +6,11 @@
   <ng-content select="[banner]" />
 
   @if (loading()) {
-    <p class="text-muted">Loading…</p>
+    <p class="text-muted">{{ t().common.loading }}</p>
   } @else if (error()) {
-    <div class="alert alert-danger" role="alert">{{ errorText() }}</div>
+    <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
   } @else if (empty()) {
-    <p class="text-muted">{{ emptyText() }}</p>
+    <p class="text-muted">{{ emptyMessage() }}</p>
   } @else {
     <div class="card overflow-hidden">
       <table class="table table-hover align-middle mb-0">

@@ -15,6 +15,7 @@ import { Auth } from './auth/auth';
 import { authInterceptor } from './auth/auth-interceptor';
 import { DomainsEntitySource } from './domains/domains-entity-source';
 import { provideEntitySource } from './dynamic-form';
+import { Translations } from './i18n';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -24,8 +25,18 @@ export const appConfig: ApplicationConfig = {
     // read :id from their own ActivatedRoute.
     provideRouter(routes, withRouterConfig({ paramsInheritanceStrategy: 'always' })),
     provideHttpClient(withInterceptors([authInterceptor])),
-    // Initialize Keycloak (check-sso) before the app renders.
-    provideAppInitializer(() => inject(Auth).init()),
+    // Initialize Keycloak (check-sso), then resolve the locale from its token claim,
+    // before the app renders. Both belong in one initializer: Angular invokes every
+    // initializer up front and only awaits them together, so a separate i18n
+    // initializer would read the token before Keycloak resolved it. Both inject()
+    // calls have to happen before the first await — the injection context does not
+    // survive it.
+    provideAppInitializer(async () => {
+      const auth = inject(Auth);
+      const translations = inject(Translations);
+      await auth.init();
+      translations.initialize(auth.localeClaim());
+    }),
     // Empty base path => requests are relative (/api/...), served via the dev
     // proxy in local development; deployed builds carry the absolute
     // api.<root domain> address so the console host serves only static files.
