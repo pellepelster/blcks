@@ -12,6 +12,13 @@ import type { Messages } from './messages.en';
  */
 export const de: Messages = {
   common: {
+    chart: {
+      view: 'Ansicht',
+      chart: 'Diagramm',
+      table: 'Tabelle',
+      time: 'Zeit',
+      total: 'Gesamt',
+    },
     loading: 'Wird geladen…',
     cancel: 'Abbrechen',
     close: 'Schließen',
@@ -205,12 +212,44 @@ export const de: Messages = {
         configuration: 'Konfiguration',
         publish: 'Veröffentlichen',
         endpoints: 'Endpunkte',
+        metrics: 'Metriken',
       },
     },
     endpoints: {
       errorText: 'Die Page konnte nicht geladen werden.',
       servedAt: 'Erreichbar unter',
       domains: 'Domains',
+    },
+    metrics: {
+      errorText: 'Die Metriken konnten nicht geladen werden.',
+      emptyText: 'Keine Requests im gewählten Zeitraum.',
+      chartLabel: 'Requests nach HTTP-Statusklasse',
+      range: {
+        label: 'Zeitraum',
+        day: '24 h',
+        week: '7 d',
+        month: '30 d',
+      },
+      kpi: {
+        totalRequests: 'Requests gesamt',
+        errorRate: 'Fehlerquote',
+        errorHint: '4xx + 5xx',
+        totalBytes: 'Bytes gesamt',
+      },
+      statusClass: {
+        success: '2xx Erfolg',
+        redirect: '3xx Weiterleitung',
+        clientError: '4xx Client-Fehler',
+        serverError: '5xx Server-Fehler',
+      },
+      requests: {
+        title: 'Requests',
+      },
+      sizes: {
+        title: 'Antwortgrößen',
+        label: 'Übertragene Bytes',
+        chartLabel: 'Übertragene Bytes pro Zeitraum',
+      },
     },
     publish: {
       errorText: 'Die Page konnte nicht geladen werden.',

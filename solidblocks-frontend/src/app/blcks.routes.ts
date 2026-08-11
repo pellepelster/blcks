@@ -81,6 +81,11 @@ export const routes: Routes = [
             ),
         },
         {
+          path: 'stories/time-series-chart',
+          loadComponent: () =>
+            import('./stories/time-series-chart-stories').then((m) => m.TimeSeriesChartStories),
+        },
+        {
           path: 'stories/i18n',
           loadComponent: () => import('./stories/i18n-stories').then((m) => m.I18nStories),
         },

@@ -14,6 +14,9 @@ export { HealthLabelPipe, StatusLabelPipe } from './entity-status/status-label.p
 export { healthTone, statusTone, type StatusTone } from './entity-status/status-tone';
 export { LocalDateTimePipe } from './local-date-time.pipe';
 export { load, poll, type LoadTarget } from './load';
-export { formatMemory, formatDisk } from './format';
+export { formatMemory, formatDisk, formatCount, formatPercent, formatBytes } from './format';
+// Charts live behind their own entry point (./charts) and are deliberately NOT
+// re-exported here: this barrel is imported by eagerly reachable routes in every feature
+// area, and chart.js must stay inside the lazy chunks that actually use it.
 export { FailedImages } from './failed-images';
 export { stepNav, type StepNav } from './step-nav';

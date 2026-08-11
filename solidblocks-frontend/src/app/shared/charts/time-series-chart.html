@@ -1,0 +1,87 @@
+<div class="card">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-3">
+      <div>
+        @if (title(); as heading) {
+          <div class="label-mono mb-2">{{ heading }}</div>
+        }
+        @if (legend().length) {
+          <ul class="metrics-legend list-unstyled d-flex flex-wrap gap-3 mb-0">
+            @for (item of legend(); track item.key) {
+              <li class="d-flex align-items-center gap-2">
+                <span class="metrics-legend-swatch" [style.background-color]="item.color"></span>
+                <span class="label-mono">{{ item.label }}</span>
+                <span class="font-mono fw-semibold">{{ item.total }}</span>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+
+      <div class="btn-group btn-group-sm" role="group" [attr.aria-label]="t().common.chart.view">
+        <button
+          type="button"
+          class="btn btn-outline-secondary"
+          [class.active]="view() === 'chart'"
+          [attr.aria-pressed]="view() === 'chart'"
+          (click)="setView('chart')"
+        >
+          {{ t().common.chart.chart }}
+        </button>
+        <button
+          type="button"
+          class="btn btn-outline-secondary"
+          [class.active]="view() === 'table'"
+          [attr.aria-pressed]="view() === 'table'"
+          (click)="setView('table')"
+        >
+          {{ t().common.chart.table }}
+        </button>
+      </div>
+    </div>
+
+    @if (view() === 'chart') {
+      <div class="metrics-chart">
+        <canvas
+          baseChart
+          type="bar"
+          role="img"
+          [attr.aria-label]="ariaLabel()"
+          [data]="chartData()"
+          [options]="chartOptions()"
+        ></canvas>
+      </div>
+    } @else {
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead>
+            <tr>
+              <th scope="col">{{ t().common.chart.time }}</th>
+              @for (item of series(); track item.key) {
+                <th scope="col" class="text-end">{{ item.label }}</th>
+              }
+              @if (series().length > 1) {
+                <th scope="col" class="text-end">{{ t().common.chart.total }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows(); track row.bucket) {
+              <tr>
+                <td class="font-mono text-nowrap">
+                  {{ row.bucket | localDateTime: { dateStyle: 'short', timeStyle: 'short' } }}
+                </td>
+                @for (value of row.values; track $index) {
+                  <td class="font-mono text-end">{{ value }}</td>
+                }
+                @if (series().length > 1) {
+                  <td class="font-mono text-end fw-semibold">{{ row.total }}</td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+</div>

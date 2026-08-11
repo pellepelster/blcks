@@ -1,0 +1,102 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  CHART_SURFACE,
+  ChartInputs,
+  bucketLabel,
+  toChartData,
+  toChartOptions,
+} from './chart-config';
+
+function inputs(overrides: Partial<ChartInputs> = {}): ChartInputs {
+  return {
+    buckets: ['2026-08-10T10:00:00Z', '2026-08-10T11:00:00Z', '2026-08-10T12:00:00Z'],
+    stepSeconds: 3600,
+    series: [
+      { key: 'a', label: 'Series A', color: '#30c070', values: [10, 20, 30] },
+      { key: 'b', label: 'Series B', color: '#e0604f', values: [1, 0, 2] },
+    ],
+    ...overrides,
+  };
+}
+
+describe('bucketLabel', () => {
+  // the resolution follows the bucket width, not any named range, so a step nobody has
+  // used yet still gets a sensible label
+  it('picks the resolution from the bucket width', () => {
+    const hourly = bucketLabel('2026-08-10T14:00:00Z', 3600);
+    const sixHourly = bucketLabel('2026-08-10T12:00:00Z', 21600);
+    const daily = bucketLabel('2026-08-10T00:00:00Z', 86400);
+
+    expect(hourly).toMatch(/\d{1,2}[:.]\d{2}/);
+    expect(sixHourly).not.toEqual(hourly);
+    expect(daily).not.toEqual(hourly);
+    expect(daily).not.toEqual(sixHourly);
+  });
+});
+
+describe('toChartData', () => {
+  it('keeps the caller order and uses the colours it was given', () => {
+    const data = toChartData(inputs());
+
+    expect(data.datasets.map((d) => d.label)).toEqual(['Series A', 'Series B']);
+    expect(data.datasets.map((d) => d.backgroundColor)).toEqual(['#30c070', '#e0604f']);
+    expect(data.datasets[0].data).toEqual([10, 20, 30]);
+  });
+
+  it('draws a 2px surface coloured gap between stacked segments', () => {
+    for (const dataset of toChartData(inputs()).datasets) {
+      expect(dataset.borderColor).toBe(CHART_SURFACE);
+      expect(dataset.borderWidth).toEqual({ top: 2, right: 0, bottom: 0, left: 0 });
+      expect(dataset.borderSkipped).toBe(false);
+    }
+  });
+});
+
+describe('toChartOptions', () => {
+  it('stacks both axes and suppresses the canvas legend', () => {
+    const options = toChartOptions(inputs())!;
+
+    expect(options.scales!['x']!.stacked).toBe(true);
+    expect(options.scales!['y']!.stacked).toBe(true);
+    // the html legend replaces it; a canvas legend is invisible to screen readers
+    expect(options.plugins!.legend!.display).toBe(false);
+  });
+
+  it('shows one tooltip per column rather than per segment', () => {
+    const options = toChartOptions(inputs())!;
+
+    expect(options.interaction!.mode).toBe('index');
+    expect(options.interaction!.intersect).toBe(false);
+  });
+
+  it('routes the value formatter into both the axis and the tooltip', () => {
+    const options = toChartOptions(inputs({ valueFormatter: (v) => `${v} B` }))!;
+
+    const tick = options.scales!['y']!.ticks!.callback as (v: number) => string;
+    expect(tick.call(null as never, 2048)).toBe('2048 B');
+
+    const label = options.plugins!.tooltip!.callbacks!.label as (item: unknown) => string;
+    expect(label({ dataset: { label: 'Series A' }, parsed: { y: 512 } } as never)).toBe(
+      'Series A: 512 B',
+    );
+  });
+
+  it('asks the caller for the extra tooltip lines of the hovered column', () => {
+    const options = toChartOptions(inputs({ tooltipLines: (i) => [`row ${i}`] }))!;
+
+    const afterBody = options.plugins!.tooltip!.callbacks!.afterBody as (
+      items: unknown[],
+    ) => string[];
+    expect(afterBody([{ dataIndex: 2 }] as never)).toEqual(['row 2']);
+  });
+
+  it('has no extra tooltip lines when the caller supplies none', () => {
+    const options = toChartOptions(inputs())!;
+
+    const afterBody = options.plugins!.tooltip!.callbacks!.afterBody as (
+      items: unknown[],
+    ) => string[];
+    expect(afterBody([{ dataIndex: 0 }] as never)).toEqual([]);
+  });
+});

@@ -28,6 +28,12 @@ export const pagesRoutes: Routes = [
           { path: 'configuration', component: PageConfiguration },
           { path: 'publish', component: PagePublish },
           { path: 'endpoints', component: PageEndpoints },
+          // lazily loaded on its own: it is the only route that pulls in chart.js, and
+          // a static import would put the charting library in every pages navigation
+          {
+            path: 'metrics',
+            loadComponent: () => import('./page-metrics/page-metrics').then((m) => m.PageMetrics),
+          },
         ],
       },
     ],

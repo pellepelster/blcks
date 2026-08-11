@@ -26,6 +26,13 @@ import { plural } from './message-format';
  */
 export const en = {
   common: {
+    chart: {
+      view: 'View',
+      chart: 'Chart',
+      table: 'Table',
+      time: 'Time',
+      total: 'Total',
+    },
     loading: 'Loading…',
     cancel: 'Cancel',
     close: 'Close',
@@ -216,12 +223,44 @@ export const en = {
         configuration: 'Configuration',
         publish: 'Publish',
         endpoints: 'Endpoints',
+        metrics: 'Metrics',
       },
     },
     endpoints: {
       errorText: 'Could not load the page.',
       servedAt: 'Served at',
       domains: 'Domains',
+    },
+    metrics: {
+      errorText: 'Could not load the metrics.',
+      emptyText: 'No requests in the selected period.',
+      chartLabel: 'Requests grouped by HTTP status class',
+      range: {
+        label: 'Time range',
+        day: '24 h',
+        week: '7 d',
+        month: '30 d',
+      },
+      kpi: {
+        totalRequests: 'Total requests',
+        errorRate: 'Error rate',
+        errorHint: '4xx + 5xx',
+        totalBytes: 'Bytes served',
+      },
+      statusClass: {
+        success: '2xx Success',
+        redirect: '3xx Redirect',
+        clientError: '4xx Client error',
+        serverError: '5xx Server error',
+      },
+      requests: {
+        title: 'Requests',
+      },
+      sizes: {
+        title: 'Response sizes',
+        label: 'Bytes served',
+        chartLabel: 'Bytes served per time bucket',
+      },
     },
     publish: {
       errorText: 'Could not load the page.',

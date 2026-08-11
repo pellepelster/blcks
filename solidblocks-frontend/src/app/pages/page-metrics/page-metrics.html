@@ -1,0 +1,74 @@
+<div class="page">
+  <div class="d-flex justify-content-end mb-3">
+    <div
+      class="btn-group btn-group-sm"
+      role="group"
+      [attr.aria-label]="t().pages.metrics.range.label"
+    >
+      @for (option of ranges; track option.id) {
+        <button
+          type="button"
+          class="btn btn-outline-secondary"
+          [class.active]="range() === option.id"
+          [attr.aria-pressed]="range() === option.id"
+          (click)="select(option.id)"
+        >
+          {{ option.label() }}
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (loadError()) {
+    <div class="alert alert-danger" role="alert">{{ t().pages.metrics.errorText }}</div>
+  } @else if (metrics(); as m) {
+    <div class="metrics-kpis mb-3">
+      <div class="card">
+        <div class="card-body">
+          <div class="label-mono">{{ t().pages.metrics.kpi.totalRequests }}</div>
+          <div class="metrics-kpi-value font-mono">{{ total(m) }}</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-body">
+          <div class="label-mono">{{ t().pages.metrics.kpi.errorRate }}</div>
+          <div class="metrics-kpi-value font-mono">{{ errorRate(m) }}</div>
+          <div class="label-mono text-secondary">{{ t().pages.metrics.kpi.errorHint }}</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-body">
+          <div class="label-mono">{{ t().pages.metrics.kpi.totalBytes }}</div>
+          <div class="metrics-kpi-value font-mono">{{ formatBytes(m.totalBytes) }}</div>
+        </div>
+      </div>
+    </div>
+
+    @if (m.totalRequests === 0) {
+      <div class="card">
+        <div class="card-body text-center text-secondary">{{ t().pages.metrics.emptyText }}</div>
+      </div>
+    } @else {
+      <blcks-time-series-chart
+        class="d-block mb-3"
+        [title]="t().pages.metrics.requests.title"
+        [ariaLabel]="t().pages.metrics.chartLabel"
+        [buckets]="m.buckets"
+        [stepSeconds]="m.stepSeconds"
+        [series]="requestSeries()"
+        [valueFormatter]="formatCount"
+        [tooltipLines]="statusCodeLines"
+      />
+
+      <blcks-time-series-chart
+        class="d-block"
+        [title]="t().pages.metrics.sizes.title"
+        [ariaLabel]="t().pages.metrics.sizes.chartLabel"
+        [buckets]="m.buckets"
+        [stepSeconds]="m.stepSeconds"
+        [series]="bytesSeries()"
+        [valueFormatter]="formatBytes"
+      />
+    }
+  }
+</div>

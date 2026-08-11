@@ -88,7 +88,7 @@ describe('PageView', () => {
     expect(el.textContent).not.toContain('domain-1');
     expect(el.querySelector('.status-text-running')?.textContent).toContain('ok');
     expect(el.querySelectorAll('.status-text-running')).toHaveLength(2); // status + health
-    expect(el.querySelectorAll('.tab-nav .nav-link')).toHaveLength(3);
+    expect(el.querySelectorAll('.tab-nav .nav-link')).toHaveLength(4);
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Configuration');
     expect(el.querySelector('input')).toBeNull();
     expect(el.querySelector('.view-actions a')?.getAttribute('href')).toBe('/pages/1/edit');

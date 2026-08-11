@@ -123,3 +123,33 @@
   font-size: 0.8rem;
   color: var(--bs-secondary-color);
 }
+
+/* Stat tiles above the page metrics chart. Deliberately not .card-tile: that one is a
+   selectable control and advertises it with a pointer cursor and a hover border. */
+.metrics-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1rem;
+}
+
+.metrics-kpi-value {
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+/* Fixed height so the canvas has something to be responsive against; chart.js needs a
+   sized parent when maintainAspectRatio is off. */
+.metrics-chart {
+  position: relative;
+  height: 320px;
+}
+
+/* The legend swatch mirrors the canvas fill, which is bound from the same constant in
+   metrics-chart.ts — the colours cannot be read from css by a canvas. */
+.metrics-legend-swatch {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 2px;
+}
