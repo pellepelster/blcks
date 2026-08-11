@@ -57,3 +57,21 @@ output "controller_admin_token" {
   value     = module.blcks_prod.controller_admin_token
   sensitive = true
 }
+
+output "logs_ipv4_address" {
+  value = module.blcks_prod.logs_ipv4_address
+}
+
+output "logs_private_ipv4" {
+  value = module.blcks_prod.logs_private_ipv4
+}
+
+output "victorialogs_search_password" {
+  value     = module.blcks_prod.victorialogs_search_password
+  sensitive = true
+}
+
+output "victorialogs_ingest_password" {
+  value     = module.blcks_prod.victorialogs_ingest_password
+  sensitive = true
+}

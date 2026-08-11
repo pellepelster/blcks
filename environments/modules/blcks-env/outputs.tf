@@ -75,3 +75,25 @@ output "controller_admin_token" {
   value       = random_password.controller_admin_token.result
   sensitive   = true
 }
+
+output "logs_ipv4_address" {
+  description = "Public IPv4 address of the environment's logs server."
+  value       = hcloud_primary_ip.logs_ipv4.ip_address
+}
+
+output "logs_private_ipv4" {
+  description = "Private IPv4 address VictoriaLogs is reachable at inside the environment."
+  value       = local.logs_private_ipv4
+}
+
+output "victorialogs_search_password" {
+  description = "Password of the VictoriaLogs 'controller' account, which may query logs."
+  value       = random_password.victorialogs_search.result
+  sensitive   = true
+}
+
+output "victorialogs_ingest_password" {
+  description = "Password of the VictoriaLogs 'ingestion' account, which may ship logs."
+  value       = random_password.victorialogs_ingest.result
+  sensitive   = true
+}

@@ -84,6 +84,24 @@ services:
       retries: 5
       start_period: 10s
 
+  victorialogs:
+    # Log store the page metrics tab reads request counts from. Pinned to the same
+    # release the victorialogs ansible role deploys, so local and deployed agree on
+    # the storage engine and the query api. No vmauth in front of it: this stack is
+    # loopback only and VictoriaLogs ignores the controller's basic auth header.
+    # `mise run dev:metrics:seed` fills it with synthetic access logs.
+    image: victoriametrics/victoria-logs:v1.52.0
+    restart: unless-stopped
+    command: ["-storageDataPath=/victoria-logs-data", "-retentionPeriod=35d"]
+    ports:
+      - "9428:9428"
+    networks:
+      - blcks-local
+    # No healthcheck: the image ships the binary on an empty base, with no shell and no
+    # wget or curl to probe /health with, so any check would fail forever and `up --wait`
+    # would never come up. Nothing in this stack depends on it either — the controller
+    # runs on the host and retries its queries.
+
 networks:
   blcks-local:
     external: true

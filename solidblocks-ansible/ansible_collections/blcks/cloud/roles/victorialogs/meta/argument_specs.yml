@@ -1,0 +1,119 @@
+---
+argument_specs:
+  main:
+    short_description: Deploy VictoriaLogs behind vmauth.
+    description:
+      - Deploys VictoriaLogs and a vmauth reverse proxy as podman quadlet
+        containers (through the C(docker_quadlet) role), with the log storage on a
+        host directory that is expected to live on a mounted data volume.
+      - VictoriaLogs has no multi user authentication of its own, so vmauth in
+        front of it is what turns C(victorialogs_users) into accounts. Only vmauth
+        publishes a host port; VictoriaLogs is reachable on the shared podman
+        network only.
+    options:
+      victorialogs_base_data_dir:
+        type: path
+        required: true
+        description: >-
+          Base data directory; the storage itself lives in
+          <base_data_dir>/data, which is bind mounted into the container. Must be
+          an absolute path.
+      victorialogs_users:
+        type: list
+        elements: dict
+        required: true
+        description: >-
+          Accounts vmauth accepts, each limited to the request paths it may reach.
+          A request whose path matches none of a user's paths is rejected rather
+          than proxied. There is no unauthenticated mode.
+        options:
+          username:
+            type: str
+            required: true
+            description: Basic auth user name.
+          password:
+            type: str
+            required: true
+            no_log: true
+            description: Basic auth password.
+          paths:
+            type: list
+            elements: str
+            required: true
+            description: >-
+              Regular expressions matched against the whole request path, e.g.
+              C(/select/.*) for querying and C(/insert/.*) for ingestion.
+      victorialogs_image:
+        type: str
+        default: docker.io/victoriametrics/victoria-logs:v1.52.0
+        description: >-
+          VictoriaLogs container image. Pinned to an exact release because
+          VictoriaLogs owns the on-disk format of its data directory.
+      victorialogs_vmauth_image:
+        type: str
+        default: docker.io/victoriametrics/vmauth:v1.149.0
+        description: >-
+          vmauth container image. Versioned independently of VictoriaLogs; it
+          ships from the VictoriaMetrics repository.
+      victorialogs_container_name:
+        type: str
+        default: victorialogs
+        description: >-
+          Name of the VictoriaLogs container, which is also the name vmauth
+          reaches it under on the shared podman network.
+      victorialogs_vmauth_container_name:
+        type: str
+        default: vmauth
+        description: Name of the vmauth container and of its generated systemd unit.
+      victorialogs_network:
+        type: str
+        default: victorialogs
+        description: >-
+          Podman network both containers join. VictoriaLogs publishes no port any
+          other host could reach, so this network is the only path to it from off
+          the machine.
+      victorialogs_listen_address:
+        type: str
+        default: 127.0.0.1
+        description: >-
+          Host address vmauth publishes its port on. Must be a private address:
+          VictoriaLogs has no authentication of its own and vmauth's basic auth
+          credentials travel in plain http.
+      victorialogs_port:
+        type: int
+        default: 9428
+        description: >-
+          Port vmauth is published on, and the port VictoriaLogs listens on inside
+          the podman network.
+      victorialogs_loopback_port:
+        type: int
+        default: 9429
+        description: >-
+          Host port the VictoriaLogs container is published on, bound to
+          C(127.0.0.1) only. It skips vmauth and is therefore unauthenticated
+          access to the whole api, including the write and delete endpoints; it
+          exists so the vmui can be reached through an ssh tunnel to the host.
+      victorialogs_config_dir:
+        type: path
+        default: /etc/victorialogs
+        description: >-
+          Directory the generated vmauth configuration is written to. Holds no
+          state, so it does not belong on the data volume.
+      victorialogs_retention_period:
+        type: str
+        default: 35d
+        description: >-
+          How long ingested logs are kept before they are dropped. Keep it above the
+          longest window anything queries, or the oldest bucket reports low.
+      victorialogs_max_disk_usage:
+        type: str
+        default: ""
+        description: >-
+          Cap on the disk space the storage may occupy (e.g. C(25GB)); the oldest
+          data is dropped once it is reached, before the retention period expires.
+          Empty means uncapped.
+      victorialogs_extra_args:
+        type: list
+        elements: str
+        default: []
+        description: Additional VictoriaLogs command line flags, appended verbatim.

@@ -67,3 +67,33 @@ variable "dns_ttl" {
   type        = number
   default     = 300
 }
+
+variable "network_ip_range" {
+  description = "IP range of the environment's private network."
+  type        = string
+  default     = "10.0.0.0/16"
+}
+
+variable "network_subnet_ip_range" {
+  description = "IP range the servers take their private addresses from; must be inside network_ip_range."
+  type        = string
+  default     = "10.0.1.0/24"
+}
+
+variable "network_zone" {
+  description = "Hetzner network zone of the private subnet; must contain var.location (nbg1/fsn1/hel1 are eu-central)."
+  type        = string
+  default     = "eu-central"
+}
+
+variable "logs_server_type" {
+  description = "Hetzner server type of the logs server; empty uses server_type."
+  type        = string
+  default     = ""
+}
+
+variable "logs_volume_size" {
+  description = "Size of the data volume holding the ingested logs, in GB."
+  type        = number
+  default     = 32
+}

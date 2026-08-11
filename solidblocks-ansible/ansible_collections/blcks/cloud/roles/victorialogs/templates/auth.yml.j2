@@ -1,0 +1,14 @@
+# {{ ansible_managed }}
+# vmauth fronts VictoriaLogs, which has no authentication of its own. A request is
+# routed only when its whole path matches one of the user's src_paths, and no
+# default_url is configured, so everything else is rejected rather than proxied.
+# Values are rendered as JSON so a password containing YAML metacharacters cannot
+# break the document.
+users:
+{% for user in victorialogs_users %}
+  - username: {{ user.username | to_json }}
+    password: {{ user.password | to_json }}
+    url_map:
+      - src_paths: {{ user.paths | to_json }}
+        url_prefix: "http://{{ victorialogs_container_name }}:{{ victorialogs_port }}/"
+{% endfor %}

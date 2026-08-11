@@ -1,4 +1,15 @@
 ---
+# Runs first: the logs server is where the environment's logs end up, and a
+# failure in the (much longer) controller play would otherwise abort the run
+# before this one was ever reached.
+- name: Configure the dev logs server
+  hosts: blcks-logs
+  gather_facts: true
+
+  roles:
+    - role: blcks.cloud.storage
+    - role: blcks.cloud.victorialogs
+
 - name: Configure the dev environment
   hosts: blcks-controller
   gather_facts: true
@@ -200,6 +211,12 @@
               # network and address each other by container name
               SOLIDBLOCKS_LOCALADDRESS: "http://controller:8080"
               CADDY_ADMINURL: "http://caddy:2019"
+              # where the page metrics tab reads request counts from: the
+              # environment's log store over the private network, through the
+              # vmauth account scoped to the /select/ paths
+              VICTORIALOGS_URL: "{{ blcks_victorialogs_url }}"
+              VICTORIALOGS_USERNAME: controller
+              VICTORIALOGS_PASSWORD: "{{ blcks_victorialogs_search_password }}"
               KEYCLOAK_SERVERURL: "http://keycloak:8080"
               KEYCLOAK_PUBLICURL: "https://idp.{{ blcks_root_domain }}"
               # where the registration email's action link drops the user
@@ -239,3 +256,15 @@
               # the controller configures here (see CaddyProxyManager)
               - "{{ caddy_dir }}/logs:/var/log/caddy"
               - "{{ storage_mount_point }}/s3-data:/storage/s3-data:ro"
+
+    # Ships caddy's access logs to the environment's logs server, over the
+    # private network. Deployed after the container stack, because caddy's log
+    # directory has to exist before the shipper mounts it.
+    - name: Deploy the log shipper
+      ansible.builtin.import_role:
+        name: blcks.cloud.vector
+      vars:
+        vector_caddy_access_log_dir: "{{ caddy_dir }}/logs"
+        vector_data_dir: "{{ storage_mount_point }}/vector"
+        vector_victorialogs_url: "{{ blcks_victorialogs_url }}"
+        vector_victorialogs_password: "{{ blcks_victorialogs_ingest_password }}"

@@ -31,6 +31,10 @@ run = """
 """
 
 
+[tasks."dev:metrics:seed"]
+description = "Fill the local VictoriaLogs with synthetic access logs for a page, so the metrics tab has 30 days of data (args: <service resource id> [tenant resource id])"
+run = "python3 contrib/seed-metrics.py"
+
 [tasks."dev:frontend:install"]
 description = "Install the frontend npm dependencies"
 dir = "{{config_root}}/solidblocks-frontend"
@@ -202,7 +206,7 @@ description = "Stop the base stack and delete its volumes"
 run = "docker compose -f environments/local/docker-compose.base.yml down --volumes --remove-orphans"
 
 [tasks."env:local:core:start"]
-description = "Start the core stack: Keycloak (8081), Caddy (8888, admin 2019) and Mailpit (8025)"
+description = "Start the core stack: Keycloak (8081), Caddy (8888, admin 2019), Mailpit (8025) and VictoriaLogs (9428)"
 run = """
 # caddy bind-mounts the backend's S3 storage root and its access log directory; create
 # them up front so docker does not create them as root and lock the backend out
@@ -312,6 +316,10 @@ run = "mise run env:dev:tf -- base taint module.blcks-dev.hcloud_server.blcks"
 
 # no -auto-approve on the destroy tasks: they delete the server (and for the
 # full destroy also the volume and the backups), so terraform asks first
+[tasks."env:dev:tf:base:taint:logs"]
+description = "Taint the dev logs server so the next `env:dev:tf:base:apply` replaces it, to test re-deploying from scratch"
+run = "mise run env:dev:tf -- base taint module.blcks-dev.hcloud_server.logs"
+
 [tasks."env:dev:tf:base:destroy:server"]
 description = "Destroy only the dev server (volume, backups and primary IPs survive; asks for confirmation); `env:dev:tf:base:apply` re-creates it"
 run = "mise run env:dev:tf -- base destroy -target=module.blcks-dev.hcloud_server.blcks"
@@ -411,11 +419,25 @@ run_cli() {
 run_cli
 '''
 
-[tasks."env:dev:ssh"]
+[tasks."env:dev:controller:ssh"]
 run = "ssh -F output/environments/dev/ssh/config blcks-dev-controller"
 
-[tasks."env:prod:ssh"]
+[tasks."env:dev:logs:ssh"]
+run = "ssh -F output/environments/dev/ssh/config blcks-dev-logs"
+
+[tasks."env:prod:controller:ssh"]
 run = "ssh -F output/environments/prod/ssh/config blcks-prod-controller"
+
+[tasks."env:prod:logs:ssh"]
+run = "ssh -F output/environments/prod/ssh/config blcks-prod-logs"
+
+[tasks."env:dev:logs:ui"]
+description = "Tunnel the dev VictoriaLogs UI to http://localhost:9429/select/vmui/"
+run = "ssh -F output/environments/dev/ssh/config -N -L 9429:127.0.0.1:9429 blcks-dev-logs"
+
+[tasks."env:prod:logs:ui"]
+description = "Tunnel the prod VictoriaLogs UI to http://localhost:9429/select/vmui/"
+run = "ssh -F output/environments/prod/ssh/config -N -L 9429:127.0.0.1:9429 blcks-prod-logs"
 
 [tasks."env:dev:ansible:run"]
 env = { ANSIBLE_COLLECTIONS_PATH = "{{config_root}}/solidblocks-ansible", ANSIBLE_ROLES_PATH = "{{config_root}}/environments/modules/ansible" }

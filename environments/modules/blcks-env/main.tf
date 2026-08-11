@@ -39,6 +39,9 @@ locals {
   ssh_config_file   = abspath("${local.ssh_dir}/config")
   inventory_file    = "${local.ansible_dir}/inventory.yml"
   postgres_data_dir = "${var.storage_mount_point}/postgres"
+
+  victorialogs_data_dir = "${var.storage_mount_point}/victorialogs"
+  logs_server_type      = var.logs_server_type != "" ? var.logs_server_type : var.server_type
 }
 
 resource "tls_private_key" "ssh" {
@@ -147,6 +150,16 @@ resource "hcloud_server" "blcks" {
     ipv6_enabled = true
     ipv6         = hcloud_primary_ip.ipv6.id
   }
+
+  # see hcloud_server.logs: attached inline so the attachment is part of the
+  # server rather than a resource that races its boot. An already running server
+  # only picks the private address up on its next reboot.
+  network {
+    network_id = hcloud_network.this.id
+    ip         = local.controller_private_ipv4
+  }
+
+  depends_on = [hcloud_network_subnet.this]
 }
 
 resource "hcloud_volume" "data" {
@@ -180,23 +193,53 @@ resource "local_file" "public_key" {
   directory_permission = "0700"
 }
 
-# The server's identity for every address it is reached under, written from the
+# Every name and address a server of this environment is reached under, together
+# with the host keys pinned for it. Keyed by server name, which is also the name
+# the generated ssh config answers to.
+locals {
+  ssh_hosts = {
+    (hcloud_server.blcks.name) = {
+      address = hcloud_primary_ip.ipv4.ip_address
+      names = compact([
+        hcloud_primary_ip.ipv4.ip_address,
+        cidrhost(hcloud_primary_ip.ipv6.ip_network, 1),
+        local.controller_private_ipv4,
+        var.dns_zone,
+      ])
+      keys = [
+        tls_private_key.host_ed25519.public_key_openssh,
+        tls_private_key.host_rsa.public_key_openssh,
+      ]
+    }
+
+    (hcloud_server.logs.name) = {
+      address = hcloud_primary_ip.logs_ipv4.ip_address
+      names = compact([
+        hcloud_primary_ip.logs_ipv4.ip_address,
+        cidrhost(hcloud_primary_ip.logs_ipv6.ip_network, 1),
+        local.logs_private_ipv4,
+        var.dns_zone == "" ? "" : "logs.internal.${var.dns_zone}",
+      ])
+      keys = [
+        tls_private_key.logs_host_ed25519.public_key_openssh,
+        tls_private_key.logs_host_rsa.public_key_openssh,
+      ]
+    }
+  }
+}
+
+# Each server's identity for every address it is reached under, written from the
 # pre-generated host keys: ssh verifies against this instead of learning keys on
 # first use.
 resource "local_file" "known_hosts" {
   filename             = local.known_hosts_file
   file_permission      = "0644"
   directory_permission = "0700"
-  content = join("\n", [
-    for key in [
-      tls_private_key.host_ed25519.public_key_openssh,
-      tls_private_key.host_rsa.public_key_openssh,
-      ] : "${join(",", compact([
-        hcloud_primary_ip.ipv4.ip_address,
-        cidrhost(hcloud_primary_ip.ipv6.ip_network, 1),
-        var.dns_zone,
-    ]))} ${chomp(key)}"
-  ])
+  content = join("\n", flatten([
+    for name, host in local.ssh_hosts : [
+      for key in host.keys : "${join(",", host.names)} ${chomp(key)}"
+    ]
+  ]))
 }
 
 # `ssh -F <output>/ssh/config <name>` connects without touching the user's ssh setup.
@@ -204,19 +247,20 @@ resource "local_file" "ssh_config" {
   filename             = local.ssh_config_file
   file_permission      = "0644"
   directory_permission = "0700"
-  content              = <<-EOT
-    # matches the server name (`ssh -F ... ${hcloud_server.blcks.name}`) and the
-    # address ansible dials
-    Host ${hcloud_server.blcks.name} ${hcloud_primary_ip.ipv4.ip_address}
-      HostName ${hcloud_primary_ip.ipv4.ip_address}
-      User root
-      IdentityFile ${local.private_key_file}
-      IdentitiesOnly yes
-      # the host keys are pinned (pre-generated and installed via cloud-init),
-      # so the identity is asserted up front instead of learned on first use
-      UserKnownHostsFile ${local.known_hosts_file}
-      StrictHostKeyChecking yes
-  EOT
+  content = join("\n", [
+    for name, host in local.ssh_hosts : <<-EOT
+      # matches the server name (`ssh -F ... ${name}`) and the address ansible dials
+      Host ${name} ${host.address}
+        HostName ${host.address}
+        User root
+        IdentityFile ${local.private_key_file}
+        IdentitiesOnly yes
+        # the host keys are pinned (pre-generated and installed via cloud-init),
+        # so the identity is asserted up front instead of learned on first use
+        UserKnownHostsFile ${local.known_hosts_file}
+        StrictHostKeyChecking yes
+    EOT
+  ])
 }
 
 # holds the backup and database credentials, hence sensitive
@@ -225,21 +269,27 @@ resource "local_sensitive_file" "ansible_inventory" {
   file_permission      = "0600"
   directory_permission = "0700"
   content = yamlencode({
-    blcks-controller = {
-      hosts = {
-        (var.name) = {
-          ansible_host = hcloud_primary_ip.ipv4.ip_address
-          blcks_controller_ipv6 = cidrhost(hcloud_primary_ip.ipv6.ip_network, 1)
-          blcks_controller_ipv4 =hcloud_primary_ip.ipv4.ip_address
-        }
-      }
+    # shared by every host of the environment; the group vars below win over these
+    all = {
       vars = {
         ansible_user                 = "root"
         ansible_ssh_private_key_file = local.private_key_file
         ansible_ssh_common_args      = "-F ${local.ssh_config_file}"
 
-        storage_device      = hcloud_volume.data.linux_device
         storage_mount_point = var.storage_mount_point
+      }
+    }
+
+    blcks-controller = {
+      hosts = {
+        (var.name) = {
+          ansible_host          = hcloud_primary_ip.ipv4.ip_address
+          blcks_controller_ipv6 = cidrhost(hcloud_primary_ip.ipv6.ip_network, 1)
+          blcks_controller_ipv4 = hcloud_primary_ip.ipv4.ip_address
+        }
+      }
+      vars = {
+        storage_device = hcloud_volume.data.linux_device
 
         # no dash: systemd unescapes it to "/" in the postgresql@ unit instance name
         postgres_standalone_instance_id        = "blcks_${var.name}"
@@ -273,6 +323,45 @@ resource "local_sensitive_file" "ansible_inventory" {
         blcks_postgres_databases_passwords = {
           for name, password in random_password.database : name => password.result
         }
+
+        # how the controller reaches the log store, over the private network:
+        # the shipper writes with the ingest password, the page metrics endpoint
+        # queries with the search one.
+        blcks_victorialogs_url             = var.dns_zone == "" ? "http://${local.logs_private_ipv4}:9428" : "http://logs.internal.${var.dns_zone}:9428"
+        blcks_victorialogs_search_password = random_password.victorialogs_search.result
+        blcks_victorialogs_ingest_password = random_password.victorialogs_ingest.result
+      }
+    }
+
+    blcks-logs = {
+      hosts = {
+        # a name of its own: ansible inventory host names are global, so a second
+        # host named like the controller would merge into it instead of being a
+        # separate host
+        "${var.name}-logs" = {
+          ansible_host = hcloud_primary_ip.logs_ipv4.ip_address
+        }
+      }
+      vars = {
+        storage_device = hcloud_volume.logs_data.linux_device
+
+        victorialogs_base_data_dir = local.victorialogs_data_dir
+        # published on the private address only: VictoriaLogs has no
+        # authentication of its own, and an hcloud firewall cannot protect a port
+        # on the private network
+        victorialogs_listen_address = local.logs_private_ipv4
+        victorialogs_users = [
+          {
+            username = "controller"
+            password = random_password.victorialogs_search.result
+            paths    = ["/select/.*"]
+          },
+          {
+            username = "ingestion"
+            password = random_password.victorialogs_ingest.result
+            paths    = ["/insert/.*"]
+          },
+        ]
       }
     }
   })

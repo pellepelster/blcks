@@ -1,0 +1,123 @@
+---
+- name: Ensure the target is a Debian-family system
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == 'Debian'
+    fail_msg: >-
+      the victorialogs role only supports Debian-family systems
+      (found {{ ansible_facts['os_family'] | default('unknown') }})
+
+# The directory is bind mounted into the container, and podman happily creates a
+# relative source below its own working directory: a non-absolute path would put
+# the logs somewhere on the root disk instead of on the data volume, silently.
+- name: Ensure the base data directory is an absolute path
+  ansible.builtin.assert:
+    that:
+      - victorialogs_base_data_dir is match('^/')
+    fail_msg: >-
+      victorialogs_base_data_dir must be an absolute path
+      (found "{{ victorialogs_base_data_dir }}")
+
+# vmauth serves nothing without users, and a VictoriaLogs that answers to nobody
+# is a failure worth catching here rather than in a 400 from vmauth later.
+- name: Ensure at least one user is configured
+  ansible.builtin.assert:
+    that:
+      - victorialogs_users | length > 0
+    fail_msg: victorialogs_users must contain at least one user
+
+- name: Prepare the VictoriaLogs directories and configuration
+  become: true
+  block:
+    - name: Ensure the base data directory exists
+      ansible.builtin.file:
+        path: "{{ victorialogs_base_data_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    # A directory of its own below the base, because the storage engine owns
+    # every file below its data path: anything else that should live next to the
+    # logs can then do so without the engine deleting it.
+    - name: Ensure the storage directory exists
+      ansible.builtin.file:
+        path: "{{ victorialogs_base_data_dir }}/data"
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+
+    - name: Ensure the configuration directory exists
+      ansible.builtin.file:
+        path: "{{ victorialogs_config_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+
+    - name: Install the vmauth configuration
+      ansible.builtin.template:
+        src: auth.yml.j2
+        dest: "{{ victorialogs_config_dir }}/auth.yml"
+        owner: root
+        group: root
+        mode: "0640"
+      # the rendered file carries every user's password
+      no_log: true
+      register: victorialogs_auth_config
+
+# Deployed through the quadlet role rather than with units of its own: the podman
+# installation, the quadlet version check, the image pulls and the systemd
+# handling are identical for every container this collection deploys.
+- name: Deploy the VictoriaLogs containers
+  ansible.builtin.import_role:
+    name: blcks.cloud.docker_quadlet
+  vars:
+    docker_quadlet_network: "{{ victorialogs_network }}"
+    docker_quadlet_containers:
+      # published on the loopback next to the podman network: that port skips
+      # vmauth and is unauthenticated, so an ssh tunnel to this host is what gates
+      # it. From any other machine vmauth stays the sole way in, and its users the
+      # sole access control.
+      - name: "{{ victorialogs_container_name }}"
+        image: "{{ victorialogs_image }}"
+        ports:
+          - "127.0.0.1:{{ victorialogs_loopback_port }}:{{ victorialogs_port }}"
+        command: >-
+          {{
+            (
+              [
+                '-storageDataPath=/victoria-logs-data',
+                '-httpListenAddr=:' ~ victorialogs_port,
+                '-retentionPeriod=' ~ victorialogs_retention_period,
+              ]
+              + (
+                ['-retention.maxDiskSpaceUsageBytes=' ~ victorialogs_max_disk_usage]
+                if victorialogs_max_disk_usage | length > 0 else []
+              )
+              + victorialogs_extra_args
+            ) | join(' ')
+          }}
+        volumes:
+          - "{{ victorialogs_base_data_dir }}/data:/victoria-logs-data"
+
+      - name: "{{ victorialogs_vmauth_container_name }}"
+        image: "{{ victorialogs_vmauth_image }}"
+        command: "-auth.config=/etc/vmauth/auth.yml"
+        # bound to one host address: the credentials travel in plain http, so
+        # this must never be a public address
+        ports:
+          - "{{ victorialogs_listen_address }}:{{ victorialogs_port }}:8427"
+        volumes:
+          - "{{ victorialogs_config_dir }}/auth.yml:/etc/vmauth/auth.yml:ro"
+
+# The quadlet unit does not change when a file mounted into it does, so a changed
+# user list would otherwise only take effect on the next unrelated restart. Runs
+# after the import, which is what creates the unit in the first place.
+- name: Restart vmauth to apply configuration changes
+  become: true
+  ansible.builtin.systemd:
+    name: "{{ victorialogs_vmauth_container_name }}.service"
+    state: restarted
+  when: victorialogs_auth_config is changed

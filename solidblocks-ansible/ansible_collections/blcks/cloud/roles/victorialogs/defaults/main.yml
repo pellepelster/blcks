@@ -1,0 +1,48 @@
+---
+# Container image, pinned to an exact release: VictoriaLogs owns the on-disk format
+# of its data directory, so a moved tag would swap the storage engine under
+# existing data on the next run of the role.
+victorialogs_image: docker.io/victoriametrics/victoria-logs:v1.52.0
+# vmauth image, versioned independently: it ships from the VictoriaMetrics
+# repository, not from the VictoriaLogs one.
+victorialogs_vmauth_image: docker.io/victoriametrics/vmauth:v1.149.0
+# Name of the VictoriaLogs container, which is also the name vmauth reaches it
+# under on the shared podman network.
+victorialogs_container_name: victorialogs
+# Name of the vmauth container, and of the systemd unit generated from it.
+victorialogs_vmauth_container_name: vmauth
+# Podman network both containers join. VictoriaLogs publishes no port any other
+# host could reach, so this network is the only path to it from off the machine.
+victorialogs_network: victorialogs
+# Host address vmauth publishes its port on. VictoriaLogs has no authentication of
+# its own and vmauth's passwords travel in plain http, so this must stay a private
+# address; the loopback default is deliberate, a role that defaults to a reachable
+# address is a footgun.
+victorialogs_listen_address: 127.0.0.1
+# Port vmauth is published on, and the port VictoriaLogs itself listens on inside
+# the podman network. Clients use the well known VictoriaLogs port either way.
+victorialogs_port: 9428
+# Host port the VictoriaLogs container itself is published on, on the loopback
+# only. It skips vmauth, so it is unauthenticated access to the whole api,
+# including the write and delete endpoints: the bind address is hardcoded to
+# 127.0.0.1 rather than made configurable, and an ssh tunnel to the host is what
+# gates it. It exists because the vmui is not usable through vmauth, whose users
+# are scoped to the /select and /insert paths.
+victorialogs_loopback_port: 9429
+# Directory holding the generated vmauth configuration. On the root disk rather
+# than the data volume: it is rendered from the inventory on every run and holds
+# no state.
+victorialogs_config_dir: /etc/victorialogs
+# How long ingested logs are kept before they are dropped. A little longer than the
+# 30 days the page metrics tab can ask for, so its oldest bucket is never half empty.
+victorialogs_retention_period: 35d
+# Cap on the disk space the storage may occupy (e.g. "25GB"); the oldest data is
+# dropped once it is reached, before the retention period expires. Empty means
+# uncapped, so retention alone decides and a burst of logs can fill the volume.
+victorialogs_max_disk_usage: ""
+# Additional VictoriaLogs command line flags, appended verbatim.
+victorialogs_extra_args: []
+# Required, no default (see meta/argument_specs.yml):
+#   victorialogs_base_data_dir   base directory; the storage lives in <base>/data
+#   victorialogs_users           accounts vmauth accepts, each with the request
+#                                paths it is allowed to reach
