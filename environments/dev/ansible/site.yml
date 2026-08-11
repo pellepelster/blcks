@@ -20,6 +20,7 @@
         - data
         - config
         - error-pages
+        - logs
 
     # Page/bucket data on the data volume: mounted into the controller
     # (read-write) and caddy (read-only), both at /storage/s3-data.
@@ -60,16 +61,44 @@
           	admin 0.0.0.0:2019
           }
 
+          # access logging for the window between container start and the controller's
+          # first reconcile, which replaces this config wholesale. Client addresses are
+          # masked here for the same reason as there: they are personal data.
+          (access_log) {
+          	log {
+          		output file /var/log/caddy/access.log {
+          			roll_size 100MiB
+          			roll_keep 10
+          			roll_keep_for 168h
+          		}
+          		format filter {
+          			wrap json
+          			fields {
+          				request>remote_ip ip_mask {
+          					ipv4 24
+          					ipv6 56
+          				}
+          				request>client_ip ip_mask {
+          					ipv4 24
+          					ipv6 56
+          				}
+          			}
+          		}
+          	}
+          }
+
           # keycloak is reachable before the controller has pushed any config, so
           # the config stack's keycloak provider (and logins) work on a freshly
           # provisioned environment
           idp.{{ blcks_root_domain }} {
+          	import access_log
           	reverse_proxy keycloak:8080
           }
 
           # deny everything by default: until real sites are pushed through the
           # admin API, every request answers 503 with the maintenance page
           :80 {
+          	import access_log
           	root * /srv/error-pages
           	rewrite * /maintenance.html
           	file_server {
@@ -81,6 +110,7 @@
           # without a TLS site nothing listens on 443 inside the container and the
           # published port refuses connections
           :443 {
+          	import access_log
           	tls internal
           	root * /srv/error-pages
           	rewrite * /maintenance.html
@@ -205,4 +235,7 @@
               - "{{ caddy_dir }}/data:/data"
               - "{{ caddy_dir }}/config:/config"
               - "{{ caddy_dir }}/error-pages:/srv/error-pages:ro"
+              # writable, unlike the mounts around it: caddy writes the access log
+              # the controller configures here (see CaddyProxyManager)
+              - "{{ caddy_dir }}/logs:/var/log/caddy"
               - "{{ storage_mount_point }}/s3-data:/storage/s3-data:ro"

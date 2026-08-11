@@ -54,6 +54,9 @@ services:
       # the maintenance page served by the error routes the backend configures
       # (see CaddyProxyManager)
       - ../../solidblocks-theme/error-pages:/srv/error-pages:ro
+      # the access log the backend configures caddy to write; writable, unlike the
+      # mounts above (see CaddyProxyManager.accessLogFile)
+      - ../../solidblocks-controller/build/caddy-logs:/var/log/caddy
     networks:
       - blcks-local
     healthcheck:

@@ -204,9 +204,9 @@ run = "docker compose -f environments/local/docker-compose.base.yml down --volum
 [tasks."env:local:core:start"]
 description = "Start the core stack: Keycloak (8081), Caddy (8888, admin 2019) and Mailpit (8025)"
 run = """
-# caddy bind-mounts the backend's S3 storage root; create it up front so docker does
-# not create it as root and lock the backend out
-mkdir -p solidblocks-controller/build/s3-data
+# caddy bind-mounts the backend's S3 storage root and its access log directory; create
+# them up front so docker does not create them as root and lock the backend out
+mkdir -p solidblocks-controller/build/s3-data solidblocks-controller/build/caddy-logs
 docker compose -f environments/local/docker-compose.core.yml up -d --wait
 """
 

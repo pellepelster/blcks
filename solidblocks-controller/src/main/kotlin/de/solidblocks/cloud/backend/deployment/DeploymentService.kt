@@ -27,6 +27,13 @@ class DeploymentService(
 ) {
     fun list(permissions: ResourcePermissions): List<DeploymentEntity> = deploymentsRepository.list(permissions)
 
+    /**
+     * Every deployment that has not been superseded, i.e. the currently deployed state of
+     * each service. Callers needing this for many services at once should use it once and
+     * index the result rather than looking up per service.
+     */
+    fun listActive(permissions: ResourcePermissions): List<DeploymentEntity> = deploymentsRepository.activeDeployments(permissions)
+
     fun get(
         id: DeploymentId,
         permissions: ResourcePermissions,
