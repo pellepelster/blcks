@@ -30,7 +30,9 @@ export const de: Messages = {
     column: {
       name: 'Name',
       status: 'Status',
-      health: 'Zustand',
+      // Not "Zustand": that reads as a synonym of Status, and the two sit as
+      // adjacent columns. Health is the runtime check, Status the lifecycle.
+      health: 'Verfügbarkeit',
       type: 'Typ',
       value: 'Wert',
       created: 'Erstellt',
