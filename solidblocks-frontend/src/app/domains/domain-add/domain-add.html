@@ -1,13 +1,13 @@
 <div class="page page-narrow">
   <form [formGroup]="form" (ngSubmit)="submit()" class="mb-3" novalidate>
-    <h1 class="mb-3">Add domain</h1>
+    <h1 class="mb-3">{{ t().domains.add.title }}</h1>
 
     <blcks-form-errors [errors]="errors()" />
 
     <div class="mb-3">
       <blcks-input
-        label="Domain name"
-        description="A fully qualified domain name, e.g. example.com. It cannot be changed later."
+        [label]="t().domains.add.label"
+        [description]="t().domains.add.description"
         field="name"
         formControlName="name"
         [errors]="errors()"
@@ -15,8 +15,8 @@
     </div>
 
     <button type="submit" class="btn btn-primary" [disabled]="submitting()">
-      {{ submitting() ? 'Adding…' : 'Add domain' }}
+      {{ submitting() ? t().domains.add.submitting : t().domains.add.submit }}
     </button>
-    <a routerLink="/domains" class="btn btn-link">Cancel</a>
+    <a routerLink="/domains" class="btn btn-link">{{ t().common.cancel }}</a>
   </form>
 </div>

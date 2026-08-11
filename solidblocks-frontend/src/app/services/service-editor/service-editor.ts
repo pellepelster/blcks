@@ -21,6 +21,7 @@ import {
 } from '../../api';
 import { EditableService, ServiceLoader, ServiceSaver } from '../editable-service';
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
+import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
 import {
   buildForm,
@@ -49,6 +50,8 @@ import {
   providers: [{ provide: DynamicFormModel, useExisting: ServiceEditor }],
 })
 export class ServiceEditor implements DynamicFormModel, OnInit {
+  protected readonly t = inject(Translations).messages;
+
   private readonly fb = inject(FormBuilder);
   private readonly serviceService = inject(ServicesControllerService);
   private readonly router = inject(Router);
@@ -153,7 +156,7 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
     this.save()(this.id, { ...configuration }).subscribe({
       next: () => this.router.navigate(['/home']),
       error: (error: HttpErrorResponse) => {
-        this.errors.set(toErrorMessages(error, 'Could not update service.'));
+        this.errors.set(toErrorMessages(error, this.t().services.editor.failed));
         this.submitting.set(false);
       },
     });

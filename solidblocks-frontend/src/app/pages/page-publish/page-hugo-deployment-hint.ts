@@ -1,6 +1,7 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 
 import { PageResponse } from '../../api';
+import { Translations } from '../../i18n';
 import { CopyButton } from '../../shared';
 
 /**
@@ -15,6 +16,8 @@ import { CopyButton } from '../../shared';
   templateUrl: './page-hugo-deployment-hint.html',
 })
 export class PageHugoDeploymentHint {
+  protected readonly t = inject(Translations).messages;
+
   readonly page = input.required<PageResponse | null>();
 
   protected readonly snippet = computed(() => {

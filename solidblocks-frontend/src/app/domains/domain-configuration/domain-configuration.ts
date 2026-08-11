@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
 import { DomainResponse, DomainsControllerService } from '../../api';
+import { Translations } from '../../i18n';
 
 /**
  * "Configuration" tab of the domain view: the domain's settings. Domain names
@@ -13,13 +14,15 @@ import { DomainResponse, DomainsControllerService } from '../../api';
   template: `
     <div class="page">
       @if (loadError()) {
-        <div class="alert alert-danger" role="alert">Could not load the domain.</div>
+        <div class="alert alert-danger" role="alert">
+          {{ t().domains.configuration.errorText }}
+        </div>
       } @else if (domain(); as d) {
         <div class="card">
           <div class="card-body">
-            <div class="label-mono">Name</div>
+            <div class="label-mono">{{ t().common.column.name }}</div>
             <div class="font-mono fw-semibold">{{ d.name }}</div>
-            <p class="text-muted small mb-0 mt-3">The domain name is immutable.</p>
+            <p class="text-muted small mb-0 mt-3">{{ t().domains.configuration.immutable }}</p>
           </div>
         </div>
       }
@@ -27,6 +30,8 @@ import { DomainResponse, DomainsControllerService } from '../../api';
   `,
 })
 export class DomainConfiguration {
+  protected readonly t = inject(Translations).messages;
+
   private readonly domainsService = inject(DomainsControllerService);
   private readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
 

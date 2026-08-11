@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
 import { PageResponse, PagesControllerService } from '../../api';
+import { Translations } from '../../i18n';
 
 /**
  * "Endpoints" tab of the pages view: the addresses the page is reachable at —
@@ -12,14 +13,14 @@ import { PageResponse, PagesControllerService } from '../../api';
   template: `
     <div class="page">
       @if (loadError()) {
-        <div class="alert alert-danger" role="alert">Could not load the page.</div>
+        <div class="alert alert-danger" role="alert">{{ t().pages.endpoints.errorText }}</div>
       } @else if (page(); as p) {
         <div class="card">
           <div class="card-body">
-            <div class="label-mono">Served at</div>
+            <div class="label-mono">{{ t().pages.endpoints.servedAt }}</div>
             <a class="font-mono" [href]="p.url" target="_blank" rel="noopener">{{ p.url }}</a>
 
-            <div class="label-mono mt-3">Domains</div>
+            <div class="label-mono mt-3">{{ t().pages.endpoints.domains }}</div>
             @if (p.domains.length) {
               <ul class="list-unstyled mb-0">
                 @for (domain of p.domains; track domain.id) {
@@ -44,6 +45,8 @@ import { PageResponse, PagesControllerService } from '../../api';
   `,
 })
 export class PageEndpoints {
+  protected readonly t = inject(Translations).messages;
+
   private readonly pagesService = inject(PagesControllerService);
   private readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
 

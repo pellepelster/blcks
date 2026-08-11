@@ -1,7 +1,8 @@
-import { Component, forwardRef, inject, input, signal } from '@angular/core';
+import { Component, computed, forwardRef, inject, input, signal } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 
 import { ErrorMessageResponse, ListConfigurationOption } from '../../api';
+import { Translations } from '../../i18n';
 import { ConfigOption } from '../config-option/config-option';
 import { buildListItemGroup, optionId, optionTitle } from '../wizard-form';
 
@@ -17,6 +18,9 @@ import { buildListItemGroup, optionId, optionTitle } from '../wizard-form';
   templateUrl: './list-option.html',
 })
 export class ListOption {
+  private readonly translations = inject(Translations);
+  protected readonly t = this.translations.messages;
+
   private readonly fb = inject(FormBuilder);
 
   readonly option = input.required<ListConfigurationOption>();
@@ -31,6 +35,11 @@ export class ListOption {
   }
 
   protected readonly optionTitle = optionTitle;
+
+  /** "Add <option title>" — the title is server-supplied, so it is filled in. */
+  protected readonly addTitle = computed(() =>
+    this.translations.format(this.t().dynamicForm.addItem, { title: optionTitle(this.option()) }),
+  );
 
   protected summary(item: FormGroup): string {
     return this.option()

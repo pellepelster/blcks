@@ -8,6 +8,7 @@ import {
   TypedKeyValueConfigurationOption,
   TypedKeyValueConfigurationOptionAllOfKeys,
 } from '../../api';
+import { Translations } from '../../i18n';
 import { Checkbox } from '../checkbox/checkbox';
 import { Input } from '../input/input';
 import { Select } from '../select/select';
@@ -34,6 +35,8 @@ import {
   templateUrl: './typed-key-value-editor.html',
 })
 export class TypedKeyValueEditor {
+  protected readonly t = inject(Translations).messages;
+
   private readonly fb = inject(FormBuilder);
 
   readonly option = input.required<TypedKeyValueConfigurationOption>();

@@ -31,7 +31,10 @@ export class DeploymentWizard {
   private readonly environmentsService = inject(EnvironmentsControllerService);
   private readonly router = inject(Router);
 
-  protected readonly steps = [...STEPS];
+  protected readonly steps = computed(() => {
+    const step = this.t().deployments.wizard.step;
+    return [step.service, step.version, step.environment];
+  });
   private readonly nav = stepNav(STEPS.length);
   protected readonly stepIndex = this.nav.index;
 
@@ -164,7 +167,7 @@ export class DeploymentWizard {
       .subscribe({
         next: () => this.router.navigate(['/deployments']),
         error: (error: HttpErrorResponse) => {
-          this.errors.set(toErrorMessages(error, 'Could not create deployment.'));
+          this.errors.set(toErrorMessages(error, this.t().deployments.wizard.failed));
           this.submitting.set(false);
         },
       });

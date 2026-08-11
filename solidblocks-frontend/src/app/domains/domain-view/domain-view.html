@@ -1,8 +1,8 @@
 <div class="page pb-0">
   @if (loading()) {
-    <p class="text-muted">Loading…</p>
+    <p class="text-muted">{{ t().common.loading }}</p>
   } @else if (loadError()) {
-    <div class="alert alert-danger" role="alert">Could not load the domain.</div>
+    <div class="alert alert-danger" role="alert">{{ t().domains.view.errorText }}</div>
   } @else if (domain(); as d) {
     <blcks-page-header [title]="d.name" [subtitle]="t().domains.view.subtitle" />
 
@@ -15,8 +15,12 @@
     />
 
     <nav class="nav nav-underline tab-nav">
-      <a class="nav-link" routerLink="configuration" routerLinkActive="active">Configuration</a>
-      <a class="nav-link" routerLink="verify" routerLinkActive="active">Verify</a>
+      <a class="nav-link" routerLink="configuration" routerLinkActive="active">{{
+        t().domains.view.tab.configuration
+      }}</a>
+      <a class="nav-link" routerLink="verify" routerLinkActive="active">{{
+        t().domains.view.tab.verify
+      }}</a>
     </nav>
   }
 </div>

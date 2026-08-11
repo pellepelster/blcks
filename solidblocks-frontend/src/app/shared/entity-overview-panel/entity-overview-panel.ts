@@ -1,5 +1,6 @@
-import { Component, input } from '@angular/core';
+import { Component, inject, input } from '@angular/core';
 
+import { Translations } from '../../i18n';
 import { HealthColorPipe, StatusColorPipe } from '../entity-status/status-color.pipe';
 import { LocalDateTimePipe } from '../local-date-time.pipe';
 
@@ -18,6 +19,7 @@ import { LocalDateTimePipe } from '../local-date-time.pipe';
   templateUrl: './entity-overview-panel.html',
 })
 export class EntityOverviewPanel {
+  protected readonly t = inject(Translations).messages;
   readonly name = input('');
   readonly created = input<string | null | undefined>(null);
   readonly updated = input<string | null | undefined>(null);

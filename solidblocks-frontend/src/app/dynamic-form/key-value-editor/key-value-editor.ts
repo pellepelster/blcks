@@ -2,6 +2,7 @@ import { Component, inject, input } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 
 import { ErrorMessageResponse, KeyValueConfigurationOption } from '../../api';
+import { Translations } from '../../i18n';
 import { Input } from '../input/input';
 import { buildKeyValuePairGroup, optionId, optionTitle } from '../wizard-form';
 
@@ -17,6 +18,8 @@ import { buildKeyValuePairGroup, optionId, optionTitle } from '../wizard-form';
   templateUrl: './key-value-editor.html',
 })
 export class KeyValueEditor {
+  protected readonly t = inject(Translations).messages;
+
   private readonly fb = inject(FormBuilder);
 
   readonly option = input.required<KeyValueConfigurationOption>();

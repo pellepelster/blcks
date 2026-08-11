@@ -1,6 +1,7 @@
-import { Component, input, signal } from '@angular/core';
+import { Component, inject, input, signal } from '@angular/core';
 
 import { DropdownChoice } from '../../api';
+import { Translations } from '../../i18n';
 import { FieldControl } from '../field-control';
 import { FieldShell } from '../field-shell/field-shell';
 
@@ -15,6 +16,8 @@ import { FieldShell } from '../field-shell/field-shell';
   templateUrl: './select.html',
 })
 export class Select extends FieldControl<string> {
+  protected readonly t = inject(Translations).messages;
+
   readonly choices = input<DropdownChoice[]>([]);
 
   protected readonly value = signal('');

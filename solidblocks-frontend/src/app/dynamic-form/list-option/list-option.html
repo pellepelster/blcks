@@ -1,13 +1,15 @@
 <div class="d-flex align-items-center justify-content-between mb-1">
   <label class="form-label mb-0">{{ optionTitle(option()) }}</label>
-  <button type="button" class="btn btn-sm btn-outline-primary" (click)="openModal()">Add</button>
+  <button type="button" class="btn btn-sm btn-outline-primary" (click)="openModal()">
+    {{ t().common.add }}
+  </button>
 </div>
 @if (option().description; as description) {
   <p class="text-muted small mb-2">{{ description }}</p>
 }
 
 @if (itemGroups().length === 0) {
-  <p class="text-muted small mb-2">No items yet.</p>
+  <p class="text-muted small mb-2">{{ t().dynamicForm.noItems }}</p>
 } @else {
   <div class="d-flex flex-column gap-2 mb-2">
     @for (item of itemGroups(); track $index) {
@@ -18,9 +20,9 @@
             type="button"
             class="btn btn-sm btn-outline-danger"
             (click)="remove($index)"
-            aria-label="Remove item"
+            [attr.aria-label]="t().dynamicForm.removeItem"
           >
-            Delete
+            {{ t().common.delete }}
           </button>
         </div>
       </div>
@@ -33,12 +35,12 @@
     <div class="modal-dialog" role="document">
       <div class="modal-content" [formGroup]="draftGroup">
         <div class="modal-header">
-          <h5 class="modal-title">Add {{ optionTitle(option()) }}</h5>
+          <h5 class="modal-title">{{ addTitle() }}</h5>
           <button
             type="button"
             class="btn-close"
             (click)="closeModal()"
-            aria-label="Close"
+            [attr.aria-label]="t().common.close"
           ></button>
         </div>
         <div class="modal-body">
@@ -49,8 +51,12 @@
           }
         </div>
         <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" (click)="closeModal()">Cancel</button>
-          <button type="button" class="btn btn-primary" (click)="add()">Add</button>
+          <button type="button" class="btn btn-secondary" (click)="closeModal()">
+            {{ t().common.cancel }}
+          </button>
+          <button type="button" class="btn btn-primary" (click)="add()">
+            {{ t().common.add }}
+          </button>
         </div>
       </div>
     </div>

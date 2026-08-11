@@ -1,22 +1,27 @@
 <div class="page page-narrow">
   <form [formGroup]="form" (ngSubmit)="submit()" class="mb-3" novalidate>
-    <h1 class="mb-3">Register</h1>
+    <h1 class="mb-3">{{ t().register.title }}</h1>
 
     @if (success(); as result) {
       <div class="alert alert-success" role="alert">
-        Registered {{ result.name }} ({{ result.email }}).
+        {{ registered(result.name, result.email) }}
       </div>
     }
 
     <blcks-form-errors [errors]="errors()" />
 
     <div class="mb-3">
-      <blcks-input label="Name" field="name" formControlName="name" [errors]="errors()" />
+      <blcks-input
+        [label]="t().register.name"
+        field="name"
+        formControlName="name"
+        [errors]="errors()"
+      />
     </div>
 
     <div class="mb-3">
       <blcks-input
-        label="Email"
+        [label]="t().register.email"
         field="email"
         type="email"
         formControlName="email"
@@ -25,9 +30,9 @@
     </div>
 
     <button type="submit" class="btn btn-primary" [disabled]="submitting()">
-      {{ submitting() ? 'Submitting…' : 'Register' }}
+      {{ submitting() ? t().register.submitting : t().register.submit }}
     </button>
   </form>
 
-  <a routerLink="/" class="btn btn-link px-0">Back to home</a>
+  <a routerLink="/" class="btn btn-link px-0">{{ t().register.back }}</a>
 </div>

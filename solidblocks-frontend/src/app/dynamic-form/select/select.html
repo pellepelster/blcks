@@ -14,7 +14,7 @@
     (change)="onSelect($event)"
     (blur)="onTouched()"
   >
-    <option value="" disabled hidden [selected]="!value()">Select…</option>
+    <option value="" disabled hidden [selected]="!value()">{{ t().common.select }}</option>
     @for (choice of choices(); track choice.name) {
       <option [value]="choice.name" [selected]="choice.name === value()">{{ choice.label }}</option>
     }

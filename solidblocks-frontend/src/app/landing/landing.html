@@ -1,6 +1,8 @@
 <div class="page">
   <div class="d-flex gap-2">
-    <a routerLink="/registration" class="btn btn-primary">Register</a>
-    <button type="button" class="btn btn-outline-primary" (click)="login()">Log in</button>
+    <a routerLink="/registration" class="btn btn-primary">{{ t().landing.register }}</a>
+    <button type="button" class="btn btn-outline-primary" (click)="login()">
+      {{ t().landing.login }}
+    </button>
   </div>
 </div>

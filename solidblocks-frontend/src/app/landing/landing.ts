@@ -2,6 +2,7 @@ import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { Auth } from '../auth/auth';
+import { Translations } from '../i18n';
 
 /**
  * Anonymous landing page at `/`: offers registration and login. Authenticated
@@ -13,6 +14,7 @@ import { Auth } from '../auth/auth';
   templateUrl: './landing.html',
 })
 export class Landing {
+  protected readonly t = inject(Translations).messages;
   private readonly auth = inject(Auth);
 
   protected login(): void {

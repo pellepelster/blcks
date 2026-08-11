@@ -5,7 +5,7 @@
   </div>
 
   <nav class="nav-section">
-    <div class="label-mono nav-section-label">Manage</div>
+    <div class="label-mono nav-section-label">{{ t().sideBar.section }}</div>
     @if (auth.authenticated()) {
       <a
         class="nav-item"
@@ -14,19 +14,19 @@
         [routerLinkActiveOptions]="{ exact: true }"
       >
         <span class="nav-square"></span>
-        <span class="nav-text">Home</span>
+        <span class="nav-text">{{ t().sideBar.home }}</span>
       </a>
       <a class="nav-item" routerLink="/pages" routerLinkActive="active">
         <span class="nav-square"></span>
-        <span class="nav-text">Pages</span>
+        <span class="nav-text">{{ t().sideBar.pages }}</span>
       </a>
       <a class="nav-item" routerLink="/domains" routerLinkActive="active">
         <span class="nav-square"></span>
-        <span class="nav-text">Domains</span>
+        <span class="nav-text">{{ t().sideBar.domains }}</span>
       </a>
       <a class="nav-item" routerLink="/activity-log" routerLinkActive="active">
         <span class="nav-square"></span>
-        <span class="nav-text">Activity log</span>
+        <span class="nav-text">{{ t().sideBar.activityLog }}</span>
       </a>
     }
   </nav>
@@ -45,9 +45,9 @@
           type="button"
           class="btn btn-sm btn-link logout"
           (click)="logout()"
-          aria-label="Log out"
+          [attr.aria-label]="t().sideBar.logout"
         >
-          Log out
+          {{ t().sideBar.logout }}
         </button>
       </div>
     }

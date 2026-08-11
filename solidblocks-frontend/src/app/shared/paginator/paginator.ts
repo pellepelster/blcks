@@ -1,4 +1,6 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
+
+import { Translations } from '../../i18n';
 
 /** How many numbered page buttons are shown at most, windowed around the current page. */
 const WINDOW_SIZE = 5;
@@ -12,6 +14,7 @@ const WINDOW_SIZE = 5;
   templateUrl: './paginator.html',
 })
 export class Paginator {
+  protected readonly t = inject(Translations).messages;
   readonly page = input.required<number>();
   readonly pageSize = input.required<number>();
   readonly total = input.required<number>();

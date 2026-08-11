@@ -9,6 +9,7 @@ import {
 } from '../../api';
 import { EditableService, ServiceLoader } from '../editable-service';
 import { displayTitle, editorSections, optionTitle, sectionOptionValues } from '../../dynamic-form';
+import { Translations } from '../../i18n';
 
 interface ViewEntry {
   label: string;
@@ -34,6 +35,8 @@ interface ViewSection {
   styleUrl: './service-view.css',
 })
 export class ServiceView implements OnInit {
+  protected readonly t = inject(Translations).messages;
+
   private readonly serviceService = inject(ServicesControllerService);
   private readonly route = inject(ActivatedRoute);
   private readonly id = this.route.snapshot.paramMap.get('id')!;

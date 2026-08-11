@@ -19,12 +19,12 @@
           <button
             type="button"
             class="btn-close btn-close-white"
-            aria-label="Remove"
+            [attr.aria-label]="t().common.remove"
             (click)="remove(choice.name); $event.stopPropagation()"
           ></button>
         </span>
       } @empty {
-        <span class="text-muted">Select…</span>
+        <span class="text-muted">{{ t().common.select }}</span>
       }
     </div>
 

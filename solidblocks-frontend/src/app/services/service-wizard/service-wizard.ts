@@ -182,7 +182,7 @@ export class ServiceWizard implements DynamicFormModel {
           this.validating.set(false);
         },
         error: (error: HttpErrorResponse) => {
-          this.errors.set(toErrorMessages(error, 'Could not validate step.'));
+          this.errors.set(toErrorMessages(error, this.t().services.wizard.validateFailed));
           this.validating.set(false);
         },
       });
@@ -205,7 +205,7 @@ export class ServiceWizard implements DynamicFormModel {
     this.serviceService.createFromWizard({ type: config.type, name, ...configuration }).subscribe({
       next: () => this.router.navigate(['/home']),
       error: (error: HttpErrorResponse) => {
-        this.errors.set(toErrorMessages(error, 'Could not create service.'));
+        this.errors.set(toErrorMessages(error, this.t().services.wizard.failed));
         this.submitting.set(false);
       },
     });

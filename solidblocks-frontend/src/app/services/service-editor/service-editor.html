@@ -1,12 +1,14 @@
 <div class="page page-full">
   @if (loading()) {
-    <p class="text-muted">Loading…</p>
+    <p class="text-muted">{{ t().common.loading }}</p>
   } @else if (notFound()) {
-    <div class="alert alert-danger" role="alert">Service not found.</div>
-    <a routerLink="/home" class="btn btn-link px-0">Back to overview</a>
+    <div class="alert alert-danger" role="alert">{{ t().services.editor.notFound }}</div>
+    <a routerLink="/home" class="btn btn-link px-0">{{ t().services.editor.back }}</a>
   } @else {
     <blcks-page-header [title]="serviceName()" [subtitle]="selected()!.type">
-      <button type="button" routerLink="/home" class="btn btn-link px-0">× Cancel</button>
+      <button type="button" routerLink="/home" class="btn btn-link px-0">
+        × {{ t().common.cancel }}
+      </button>
     </blcks-page-header>
 
     <ng-content select="[before-form]" />
@@ -28,7 +30,9 @@
       </div>
 
       <div class="card-footer d-flex gap-2">
-        <button type="button" routerLink="/home" class="btn btn-outline-secondary">Cancel</button>
+        <button type="button" routerLink="/home" class="btn btn-outline-secondary">
+          {{ t().common.cancel }}
+        </button>
         <div class="ms-auto">
           <button
             type="button"
@@ -36,7 +40,7 @@
             [disabled]="submitting() || formInvalid()"
             (click)="submit()"
           >
-            {{ submitting() ? 'Saving…' : 'Save' }}
+            {{ submitting() ? t().common.saving : t().common.save }}
           </button>
         </div>
       </div>

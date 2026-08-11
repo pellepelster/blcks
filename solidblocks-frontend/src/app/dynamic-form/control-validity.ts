@@ -1,6 +1,8 @@
 import { inject } from '@angular/core';
 import { ControlValueAccessor, NgControl, ValidationErrors } from '@angular/forms';
 
+import { Translations } from '../i18n';
+
 /** Template-facing view of a bound control's client-side validation state. */
 export interface ControlValidity {
   /** Whether the control should surface an error — invalid and touched. */
@@ -19,6 +21,7 @@ export interface ControlValidity {
  */
 export function bindControlValidity(accessor: ControlValueAccessor): ControlValidity {
   const ngControl = inject(NgControl, { self: true, optional: true });
+  const messages = inject(Translations).messages;
   if (ngControl) {
     ngControl.valueAccessor = accessor;
   }
@@ -28,19 +31,23 @@ export function bindControlValidity(accessor: ControlValueAccessor): ControlVali
   };
   return {
     invalid,
-    messages: () => (invalid() ? errorMessages(ngControl?.control?.errors) : []),
+    messages: () =>
+      invalid() ? errorMessages(ngControl?.control?.errors, messages().common.validation) : [],
   };
 }
 
 /** Maps a control's active {@link ValidationErrors} to display messages, preferring a carried `message`. */
-function errorMessages(errors: ValidationErrors | null | undefined): string[] {
+function errorMessages(
+  errors: ValidationErrors | null | undefined,
+  validation: { required: string; invalid: string },
+): string[] {
   if (!errors) {
     return [];
   }
   return Object.entries(errors).map(([key, value]) => {
     if (key === 'required') {
-      return 'This field is required.';
+      return validation.required;
     }
-    return (value as { message?: string })?.message ?? 'Invalid value.';
+    return (value as { message?: string })?.message ?? validation.invalid;
   });
 }

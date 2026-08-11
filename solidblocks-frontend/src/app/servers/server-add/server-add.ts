@@ -98,7 +98,7 @@ export class ServerAdd {
       .subscribe({
         next: () => this.router.navigate(['/servers']),
         error: (error: HttpErrorResponse) => {
-          this.errors.set(toErrorMessages(error, 'Could not create server.'));
+          this.errors.set(toErrorMessages(error, this.t().servers.add.failed));
           this.submitting.set(false);
           this.selected.set(null);
         },

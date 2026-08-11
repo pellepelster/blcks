@@ -1,15 +1,20 @@
 <div class="page page-wizard">
   @if (loading()) {
-    <p class="text-muted">Loading…</p>
+    <p class="text-muted">{{ t().common.loading }}</p>
   } @else if (loadError()) {
-    <div class="alert alert-danger" role="alert">Could not load services or environments.</div>
+    <div class="alert alert-danger" role="alert">{{ t().deployments.wizard.errorText }}</div>
   } @else {
-    <blcks-page-header title="New deployment" [subtitle]="t().deployments.wizard.subtitle">
-      <button type="button" routerLink="/deployments" class="btn btn-link px-0">× Cancel</button>
+    <blcks-page-header
+      [title]="t().deployments.wizard.title"
+      [subtitle]="t().deployments.wizard.subtitle"
+    >
+      <button type="button" routerLink="/deployments" class="btn btn-link px-0">
+        × {{ t().common.cancel }}
+      </button>
     </blcks-page-header>
 
     <blcks-wizard-shell
-      [steps]="steps"
+      [steps]="steps()"
       [stepIndex]="stepIndex()"
       [isFirst]="isFirst()"
       [isLast]="isLast()"
@@ -22,9 +27,9 @@
 
       @switch (stepIndex()) {
         @case (0) {
-          <h2 class="h6 mb-3">Select a service</h2>
+          <h2 class="h6 mb-3">{{ t().deployments.wizard.selectService }}</h2>
           @if (services().length === 0) {
-            <p class="text-muted mb-0">No services available. Create a service first.</p>
+            <p class="text-muted mb-0">{{ t().deployments.wizard.noServices }}</p>
           } @else {
             <div class="option-list">
               @for (service of services(); track service.id) {
@@ -42,14 +47,11 @@
           }
         }
         @case (1) {
-          <h2 class="h6 mb-3">Select a version</h2>
+          <h2 class="h6 mb-3">{{ t().deployments.wizard.selectVersion }}</h2>
           @if (versionsLoading()) {
-            <p class="text-muted mb-0">Loading versions…</p>
+            <p class="text-muted mb-0">{{ t().deployments.wizard.loadingVersions }}</p>
           } @else if (versions().length === 0) {
-            <p class="text-muted mb-0">
-              This service has no stored configuration versions — its current configuration will be
-              deployed.
-            </p>
+            <p class="text-muted mb-0">{{ t().deployments.wizard.noVersions }}</p>
           } @else {
             <div class="option-list">
               @for (version of versions(); track version.version) {
@@ -67,9 +69,9 @@
           }
         }
         @case (2) {
-          <h2 class="h6 mb-3">Select an environment</h2>
+          <h2 class="h6 mb-3">{{ t().deployments.wizard.selectEnvironment }}</h2>
           @if (environments().length === 0) {
-            <p class="text-muted mb-0">No environments available.</p>
+            <p class="text-muted mb-0">{{ t().deployments.wizard.noEnvironments }}</p>
           } @else {
             <div class="option-list">
               @for (environment of environments(); track environment.id) {
@@ -82,7 +84,9 @@
                   <span class="fw-semibold">{{ environment.name }}</span>
                   <span class="font-mono text-secondary">{{ environment.resourceId }}</span>
                   @if (environment.publicDefault) {
-                    <span class="ms-auto label-mono">default</span>
+                    <span class="ms-auto label-mono">{{
+                      t().deployments.wizard.defaultEnvironment
+                    }}</span>
                   }
                 </button>
               }
@@ -98,7 +102,7 @@
         [disabled]="submitting() || !stepValid()"
         (click)="submit()"
       >
-        {{ submitting() ? 'Creating…' : 'Create deployment' }}
+        {{ submitting() ? t().common.creating : t().deployments.wizard.submit }}
       </button>
     </blcks-wizard-shell>
   }

@@ -1,5 +1,6 @@
 import { Component, ElementRef, HostListener, computed, inject, signal } from '@angular/core';
 
+import { Translations } from '../../i18n';
 import { FieldShell } from '../field-shell/field-shell';
 import { MultiChoiceControl } from '../multi-choice-control';
 
@@ -16,6 +17,8 @@ import { MultiChoiceControl } from '../multi-choice-control';
   styleUrl: './tag-select.css',
 })
 export class TagSelect extends MultiChoiceControl {
+  protected readonly t = inject(Translations).messages;
+
   private readonly host = inject(ElementRef<HTMLElement>);
 
   protected readonly open = signal(false);

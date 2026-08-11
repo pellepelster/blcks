@@ -12,9 +12,12 @@ import { plural } from './message-format';
  * usually diverge in German. Vocabulary that is genuinely generic (table columns like
  * `Name`, the `Cancel` action) belongs under `common`.
  *
+ * Messages hold words only. Decorative glyphs (`+`, `×`, `←`, `→`, `✎`) stay in the
+ * template around the message, since they are the same in every language.
+ *
  * Counted messages are wrapped in `plural()` and read via `Translations.plural()`,
  * which picks the CLDR category for the active locale — never write `{count} things`
- * as a bare string. Messages carrying a `{name}` placeholder go through
+ * as a bare string. Messages carrying a placeholder go through
  * `Translations.format()`; keep the whole sentence in one message so a locale can put
  * the placeholder where its grammar needs it.
  *
@@ -27,6 +30,16 @@ export const en = {
     cancel: 'Cancel',
     close: 'Close',
     actions: 'Actions',
+    add: 'Add',
+    remove: 'Remove',
+    delete: 'Delete',
+    save: 'Save',
+    saving: 'Saving…',
+    creating: 'Creating…',
+    select: 'Select…',
+    back: 'Back',
+    continue: 'Continue',
+    checking: 'Checking…',
     list: {
       errorText: 'Could not load data.',
       emptyText: 'Nothing here yet.',
@@ -36,7 +49,44 @@ export const en = {
       status: 'Status',
       health: 'Health',
       type: 'Type',
+      value: 'Value',
+      created: 'Created',
+      updated: 'Updated',
     },
+    pagination: {
+      label: 'Pagination',
+      previous: 'Previous',
+      next: 'Next',
+    },
+    validation: {
+      required: 'This field is required.',
+      invalid: 'Invalid value.',
+    },
+  },
+  sideBar: {
+    section: 'Manage',
+    home: 'Home',
+    pages: 'Pages',
+    domains: 'Domains',
+    activityLog: 'Activity log',
+    logout: 'Log out',
+  },
+  landing: {
+    register: 'Register',
+    login: 'Log in',
+  },
+  home: {
+    title: 'Tenant',
+  },
+  register: {
+    title: 'Register',
+    success: 'Registered {name} ({email}).',
+    name: 'Name',
+    email: 'Email',
+    submit: 'Register',
+    submitting: 'Submitting…',
+    back: 'Back to home',
+    failed: 'Registration failed.',
   },
   activityLog: {
     list: {
@@ -60,7 +110,7 @@ export const en = {
       count: plural({ one: '{count} deployment', other: '{count} deployments' }),
       errorText: 'Could not load deployments.',
       emptyText: 'No deployments yet. Create your first one.',
-      action: '+ New deployment',
+      action: 'New deployment',
       column: {
         service: 'Service',
         version: 'Version',
@@ -69,7 +119,25 @@ export const en = {
       },
     },
     wizard: {
+      title: 'New deployment',
       subtitle: 'Deploy a service to an environment',
+      errorText: 'Could not load services or environments.',
+      step: {
+        service: 'Service',
+        version: 'Version',
+        environment: 'Environment',
+      },
+      selectService: 'Select a service',
+      noServices: 'No services available. Create a service first.',
+      selectVersion: 'Select a version',
+      loadingVersions: 'Loading versions…',
+      noVersions:
+        'This service has no stored configuration versions — its current configuration will be deployed.',
+      selectEnvironment: 'Select an environment',
+      noEnvironments: 'No environments available.',
+      defaultEnvironment: 'default',
+      submit: 'Create deployment',
+      failed: 'Could not create deployment.',
     },
   },
   domains: {
@@ -79,10 +147,35 @@ export const en = {
       count: plural({ one: '{count} domain', other: '{count} domains' }),
       errorText: 'Could not load domains.',
       emptyText: 'No domains yet. Add your first one.',
-      action: '+ Add domain',
+      action: 'Add domain',
     },
     view: {
       subtitle: 'domain',
+      errorText: 'Could not load the domain.',
+      tab: {
+        configuration: 'Configuration',
+        verify: 'Verify',
+      },
+    },
+    add: {
+      title: 'Add domain',
+      label: 'Domain name',
+      description: 'A fully qualified domain name, e.g. example.com. It cannot be changed later.',
+      submit: 'Add domain',
+      submitting: 'Adding…',
+      invalidFormat: "Must be a domain name like 'example.com'.",
+      failed: 'Could not add the domain.',
+    },
+    configuration: {
+      errorText: 'Could not load the domain.',
+      immutable: 'The domain name is immutable.',
+    },
+    verify: {
+      errorText: 'Could not load the verification state.',
+      title: 'Verification',
+      hint: 'Create these DNS records for the domain. The DNS is re-checked periodically.',
+      found: 'Found',
+      copyLabel: 'the {type} record value',
     },
   },
   pages: {
@@ -92,10 +185,29 @@ export const en = {
       count: plural({ one: '{count} page service', other: '{count} page services' }),
       errorText: 'Could not load pages.',
       emptyText: 'No pages yet. Add your first one.',
-      action: '+ Add page',
+      action: 'Add page',
     },
     view: {
       subtitle: 'pages',
+      edit: 'Edit',
+      tab: {
+        configuration: 'Configuration',
+        publish: 'Publish',
+        endpoints: 'Endpoints',
+      },
+    },
+    endpoints: {
+      errorText: 'Could not load the page.',
+      servedAt: 'Served at',
+      domains: 'Domains',
+    },
+    publish: {
+      errorText: 'Could not load the page.',
+      targetHint:
+        'Publish this page with hugo deploy by adding this deployment target to your site configuration:',
+      commandHint: "then publish with the page's S3 credentials:",
+      copyTarget: 'the deployment target',
+      copyCommand: 'the deploy command',
     },
   },
   servers: {
@@ -105,7 +217,7 @@ export const en = {
       count: plural({ one: '{count} server', other: '{count} servers' }),
       errorText: 'Could not load servers.',
       emptyText: 'No servers yet. Add your first one.',
-      action: '+ Add server',
+      action: 'Add server',
       column: {
         providerType: 'Provider type',
         serverType: 'Server type',
@@ -122,10 +234,25 @@ export const en = {
         prompt: 'Select a deployment for server {name}:',
         currentVersion: 'current',
         submitting: 'Assigning…',
+        failed: 'Could not assign deployment.',
       },
     },
     add: {
+      title: 'Add server',
       subtitle: 'choose a server type to provision',
+      errorText: 'Could not load server types.',
+      emptyText: 'No server types available.',
+      modal: {
+        title: 'Create server',
+        intro: 'A new server will be created from this server type:',
+        name: 'Name',
+        serverType: 'Server type',
+        provider: 'Provider',
+        cpu: 'CPU',
+        memory: 'Memory',
+        disk: 'Disk',
+      },
+      failed: 'Could not create server.',
     },
   },
   services: {
@@ -135,11 +262,33 @@ export const en = {
       count: plural({ one: '{count} managed service', other: '{count} managed services' }),
       errorText: 'Could not load services.',
       emptyText: 'No services yet. Create your first one.',
-      action: '+ New service',
+      action: 'New service',
     },
     wizard: {
+      title: 'Create service',
       subtitle: 'Choose a service type',
+      errorText: 'Could not load service configuration.',
+      submit: 'Create service',
+      validateFailed: 'Could not validate step.',
+      failed: 'Could not create service.',
     },
+    editor: {
+      notFound: 'Service not found.',
+      back: 'Back to overview',
+      failed: 'Could not update service.',
+    },
+    view: {
+      notFound: 'Service not found.',
+    },
+  },
+  dynamicForm: {
+    // The title comes from the server, so it is filled in rather than concatenated —
+    // German puts the verb after it ("… hinzufügen").
+    addItem: 'Add {title}',
+    noEntries: 'No entries yet.',
+    noItems: 'No items yet.',
+    removeEntry: 'Remove entry',
+    removeItem: 'Remove item',
   },
 };
 

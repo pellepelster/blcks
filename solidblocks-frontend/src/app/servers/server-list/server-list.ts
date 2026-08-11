@@ -101,7 +101,7 @@ export class ServerList {
         this.reload();
       },
       error: (error: HttpErrorResponse) => {
-        this.errors.set(toErrorMessages(error, 'Could not assign deployment.'));
+        this.errors.set(toErrorMessages(error, this.t().servers.list.assign.failed));
         this.submitting.set(false);
       },
     });

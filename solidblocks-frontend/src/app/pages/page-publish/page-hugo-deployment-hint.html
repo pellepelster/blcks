@@ -1,10 +1,7 @@
 @if (page(); as page) {
   <div class="card mt-3">
     <div class="card-body">
-      <p class="text-muted mb-2">
-        Publish this page with <span class="font-mono">hugo deploy</span> by adding this deployment
-        target to your site configuration:
-      </p>
+      <p class="text-muted mb-2">{{ t().pages.publish.targetHint }}</p>
 
       <div class="terminal mb-3">
         <div class="terminal__bar">
@@ -16,7 +13,7 @@
             class="ms-auto"
             [text]="snippet()"
             [selectTarget]="snippetText"
-            label="the deployment target"
+            [label]="t().pages.publish.copyTarget"
           />
         </div>
         <div class="terminal__body">
@@ -24,7 +21,7 @@
         </div>
       </div>
 
-      <p class="text-muted mb-2">then publish with the page's S3 credentials:</p>
+      <p class="text-muted mb-2">{{ t().pages.publish.commandHint }}</p>
 
       <div class="terminal mb-3">
         <div class="terminal__bar">
@@ -36,7 +33,7 @@
             class="ms-auto"
             [text]="deploySnippet()"
             [selectTarget]="deployText"
-            label="the deploy command"
+            [label]="t().pages.publish.copyCommand"
           />
         </div>
         <div class="terminal__body">

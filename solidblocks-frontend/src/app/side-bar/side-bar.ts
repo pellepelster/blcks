@@ -4,6 +4,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 
 import { WhoamiControllerService } from '../api';
 import { Auth } from '../auth/auth';
+import { Translations } from '../i18n';
 
 /**
  * App navigation rail (infra::provision terminal theme). Holds the brand mark,
@@ -18,6 +19,7 @@ import { Auth } from '../auth/auth';
   styleUrl: './side-bar.css',
 })
 export class SideBar {
+  protected readonly t = inject(Translations).messages;
   protected readonly auth = inject(Auth);
   private readonly whoamiService = inject(WhoamiControllerService);
 

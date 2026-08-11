@@ -44,7 +44,7 @@
         [disabled]="isFirst()"
         (click)="previous.emit()"
       >
-        ← Back
+        ← {{ t().common.back }}
       </button>
       <div class="ms-auto">
         @if (isLast()) {
@@ -56,7 +56,7 @@
             [disabled]="!canContinue()"
             (click)="next.emit()"
           >
-            {{ continueLabel() }}
+            {{ continueText() }}
           </button>
         }
       </div>

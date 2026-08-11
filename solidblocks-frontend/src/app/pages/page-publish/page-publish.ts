@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
 import { PageResponse, PagesControllerService } from '../../api';
+import { Translations } from '../../i18n';
 import { PageHugoDeploymentHint } from './page-hugo-deployment-hint';
 
 /** A way of publishing a page, rendered as a local sub tab of the publish tab. */
@@ -22,7 +23,7 @@ interface PublishVariant {
   template: `
     <div class="page">
       @if (loadError()) {
-        <div class="alert alert-danger" role="alert">Could not load the page.</div>
+        <div class="alert alert-danger" role="alert">{{ t().pages.publish.errorText }}</div>
       } @else {
         <nav class="nav nav-underline tab-nav">
           @for (variant of variants; track variant.id) {
@@ -47,6 +48,8 @@ interface PublishVariant {
   `,
 })
 export class PagePublish {
+  protected readonly t = inject(Translations).messages;
+
   private readonly pagesService = inject(PagesControllerService);
   private readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
 

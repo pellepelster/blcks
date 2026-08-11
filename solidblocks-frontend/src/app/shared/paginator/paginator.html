@@ -1,7 +1,9 @@
-<nav aria-label="Pagination">
+<nav [attr.aria-label]="t().common.pagination.label">
   <ul class="pagination pagination-sm mb-0">
     <li class="page-item" [class.disabled]="page() === 0">
-      <button type="button" class="page-link" (click)="select(page() - 1)">Previous</button>
+      <button type="button" class="page-link" (click)="select(page() - 1)">
+        {{ t().common.pagination.previous }}
+      </button>
     </li>
     @for (p of pages(); track p) {
       <li class="page-item" [class.active]="p === page()">
@@ -9,7 +11,9 @@
       </li>
     }
     <li class="page-item" [class.disabled]="page() === totalPages() - 1">
-      <button type="button" class="page-link" (click)="select(page() + 1)">Next</button>
+      <button type="button" class="page-link" (click)="select(page() + 1)">
+        {{ t().common.pagination.next }}
+      </button>
     </li>
   </ul>
 </nav>

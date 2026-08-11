@@ -1,7 +1,7 @@
 <div class="page pb-0">
   <blcks-page-header [title]="service()?.name ?? ''" [subtitle]="t().pages.view.subtitle">
     <div class="view-actions d-flex gap-2">
-      <a routerLink="edit" class="btn btn-sm btn-primary">✎ Edit</a>
+      <a routerLink="edit" class="btn btn-sm btn-primary">✎ {{ t().pages.view.edit }}</a>
     </div>
   </blcks-page-header>
 
@@ -14,9 +14,15 @@
   />
 
   <nav class="nav nav-underline tab-nav">
-    <a class="nav-link" routerLink="configuration" routerLinkActive="active">Configuration</a>
-    <a class="nav-link" routerLink="publish" routerLinkActive="active">Publish</a>
-    <a class="nav-link" routerLink="endpoints" routerLinkActive="active">Endpoints</a>
+    <a class="nav-link" routerLink="configuration" routerLinkActive="active">{{
+      t().pages.view.tab.configuration
+    }}</a>
+    <a class="nav-link" routerLink="publish" routerLinkActive="active">{{
+      t().pages.view.tab.publish
+    }}</a>
+    <a class="nav-link" routerLink="endpoints" routerLinkActive="active">{{
+      t().pages.view.tab.endpoints
+    }}</a>
   </nav>
 </div>
 
