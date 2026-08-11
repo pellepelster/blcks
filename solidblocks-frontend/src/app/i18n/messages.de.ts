@@ -69,7 +69,7 @@ export const de: Messages = {
     },
   },
   sideBar: {
-    section: 'Verwalten',
+    section: 'Navigation',
     home: 'Start',
     pages: 'Pages',
     domains: 'Domains',
@@ -103,9 +103,9 @@ export const de: Messages = {
       emptyText: 'Noch keine Aktivitäten.',
       column: {
         time: 'Zeit',
-        severity: 'Schweregrad',
-        scope: 'Bereich',
-        message: 'Meldung',
+        severity: 'Level',
+        scope: 'Resource',
+        message: 'Log',
       },
     },
   },

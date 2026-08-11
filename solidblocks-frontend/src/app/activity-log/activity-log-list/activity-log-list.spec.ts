@@ -110,7 +110,7 @@ describe('ActivityLogList', () => {
     const el = create().nativeElement as HTMLElement;
     expect(el.querySelector('h1')?.textContent).toContain('Protokoll');
     const headers = Array.from(el.querySelectorAll('th')).map((th) => th.textContent?.trim());
-    expect(headers).toEqual(['Zeit', 'Schweregrad', 'Bereich', 'Meldung']);
+    expect(headers).toEqual(['Zeit', 'Level', 'Resource', 'Log']);
   });
 
   it('translates the empty state', () => {
