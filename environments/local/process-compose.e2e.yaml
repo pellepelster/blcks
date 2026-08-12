@@ -1,0 +1,45 @@
+version: "0.5"
+
+# The two services the e2e suite drives, plus the suite itself. Started with
+# `process-compose run e2e` (see the dev:test:e2e:preflight-check task), which runs
+# the suite attached, its dependencies in the background, and shuts them down again
+# whatever the suite reports. Everything else the suite needs — Keycloak, Mailpit,
+# caddy, Postgres — comes from the docker compose stacks next to this file.
+#
+# The jar and the frontend dependencies are built by the mise task before this file
+# is used, so a slow build stays visible on the console instead of in a log file.
+#
+# Paths below are relative to the directory process-compose is invoked from — the
+# repository root — not to this file.
+
+processes:
+  controller:
+    # From the controller project directory: the local profile's s3 data-dir is
+    # relative (build/s3-data), and that is the directory caddy serves the pages from.
+    working_dir: solidblocks-controller
+    # A jar rather than `bootRun`, whose forked JVM belongs to the gradle daemon
+    # rather than to whoever started the build. The profile comes from bootRun's
+    # system property otherwise, so it has to be spelled out here.
+    command: exec java -jar $(ls build/libs/*.jar | grep -v -- '-plain') --spring.profiles.active=local
+    log_location: solidblocks-controller/build/e2e-controller.log
+    readiness_probe:
+      # the actuator on its own management port (see application.yml)
+      http_get: { host: localhost, port: 8090, path: /actuator/health }
+      period_seconds: 2
+      failure_threshold: 90
+
+  frontend:
+    # the app the suite drives; its /api proxy points at the controller above
+    working_dir: solidblocks-frontend
+    command: npm start
+    log_location: solidblocks-frontend/build/e2e-frontend.log
+    readiness_probe:
+      http_get: { host: localhost, port: 4200, path: / }
+      period_seconds: 2
+      failure_threshold: 90
+
+  e2e:
+    command: mise run dev:test:e2e
+    depends_on:
+      controller: { condition: process_healthy }
+      frontend: { condition: process_healthy }

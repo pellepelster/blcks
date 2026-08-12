@@ -1,6 +1,9 @@
 [tools]
 java = "temurin-21"
 node = "22.22.3"
+# supervises the controller and frontend for the e2e preflight check
+# (environments/local/process-compose.e2e.yaml)
+process-compose = "1.120.0"
 terraform = "1.9"
 python = "3.12"
 "ubi:gohugoio/hugo" = { version = "0.164.0", matching = "extended_withdeploy" }
@@ -195,29 +198,20 @@ run = [
 description = "Run the backend and frontend dev servers together"
 depends = ["dev:backend:run", "dev:frontend:run"]
 
-[tasks."dev:controller:docker:start"]
-description = "Start the controller as a container on the local stack"
-depends = ["dev:controller:build"]
-run = """
-# the storage root the controller writes uploaded page files to and caddy serves
-# them from; created up front so docker does not create it as root (see also
-# env:local:core:start, which mounts the same directory)
-mkdir -p solidblocks-controller/build/s3-data
-UID="$(id -u)" GID="$(id -g)" docker compose -f environments/local/docker-compose.controller.yml up -d --wait
-"""
-
-[tasks."dev:controller:docker:clean"]
-description = "Stop the containerized controller"
-run = "docker compose -f environments/local/docker-compose.controller.yml down --remove-orphans"
-
 [tasks."dev:test:e2e:preflight-check"]
-description = "Run the e2e suite against a containerized controller"
+description = "Run the e2e suite against a supervised controller and frontend"
+depends = ["dev:frontend:install"]
 run = """
-mise run dev:controller:docker:start
-# the controller goes away whatever the suite reports, so a failing run does not
-# leave a container behind holding port 8080
-trap 'mise run dev:controller:docker:clean' EXIT
-mise run dev:test:e2e
+./gradlew :solidblocks-controller:bootJar
+
+# caddy bind-mounts this read-only; the controller is the side that writes it
+mkdir -p solidblocks-controller/build/s3-data
+
+# runs the suite attached and the controller and frontend in the background, waits
+# for their readiness probes before starting it, exits with its exit code and shuts
+# them down again afterwards. --no-server: the process-compose API would otherwise
+# claim :8080, which is the controller's port.
+process-compose run e2e -f environments/local/process-compose.e2e.yaml --no-server
 """
 
 [tasks."env:local:base:start"]
@@ -277,6 +271,7 @@ run = [
   "mise run dev:generate",
   "mise dev:controller:preflight-check",
   "mise dev:frontend:preflight-check",
+  "mise dev:test:e2e:preflight-check"
 ]
 
 [tasks."dev:frontend:preflight-check"]
