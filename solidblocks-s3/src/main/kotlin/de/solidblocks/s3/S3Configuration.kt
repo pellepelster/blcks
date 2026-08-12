@@ -60,6 +60,10 @@ class S3Configuration {
         return http
             .securityMatcher("$PATH_PREFIX/**")
             .csrf { it.disable() }
+            // the default no-cache headers include `Expires: 0`, which is not a valid http
+            // date — aws-sdk-go-v2 based clients (hugo deploy) fail deserializing responses
+            // carrying it; objects advertise their real Cache-Control themselves
+            .headers { headers -> headers.cacheControl { it.disable() } }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .addFilterBefore(filter, AnonymousAuthenticationFilter::class.java)
             .authorizeHttpRequests { it.anyRequest().authenticated() }

@@ -96,6 +96,56 @@ class S3WireTest {
     }
 
     @Test
+    fun `putObject on an already existing key overwrites the object`() {
+        // hugo deploy (gocloud.dev) re-uploads changed files to their existing keys,
+        // carrying the local file's md5 as user metadata
+        fun put(content: String) =
+            client().putObject(
+                {
+                    it
+                        .bucket("bucket1")
+                        .key("redeployed/index.html")
+                        .contentType("text/html")
+                        .metadata(mapOf("md5chksum" to "aGFzaC1vZi0kY29udGVudA=="))
+                },
+                RequestBody.fromString(content),
+            )
+
+        put("first version")
+        val overwrite = put("second version, a different length")
+
+        // md5("second version, a different length")
+        overwrite.eTag() shouldBe "\"5f5cd9b5e3b15278ac57a49317bddc2a\""
+
+        val stored = client().getObject { it.bucket("bucket1").key("redeployed/index.html") }
+        String(stored.readAllBytes()) shouldBe "second version, a different length"
+        stored.response().metadata() shouldBe mapOf("md5chksum" to "aGFzaC1vZi0kY29udGVudA==")
+    }
+
+    @Test
+    fun `responses carry the object's cache headers, not the security filter's no-cache defaults`() {
+        // Spring Security's defaults include `Expires: 0`, which is not a valid http date
+        // and breaks aws-sdk-go-v2 based clients (hugo deploy) on existing objects
+        client().putObject(
+            { it.bucket("bucket1").key("cached.css").cacheControl("max-age=3600") },
+            RequestBody.fromString("cached"),
+        )
+
+        val response = client().getObject { it.bucket("bucket1").key("cached.css") }
+        val headerNames =
+            response
+                .response()
+                .sdkHttpResponse()
+                .headers()
+                .keys
+                .map { it.lowercase() }
+
+        headerNames.contains("expires").shouldBeFalse()
+        headerNames.contains("pragma").shouldBeFalse()
+        response.response().cacheControl() shouldBe "max-age=3600"
+    }
+
+    @Test
     fun `getObject roundtrips content and metadata`() {
         client().putObject(
             {
