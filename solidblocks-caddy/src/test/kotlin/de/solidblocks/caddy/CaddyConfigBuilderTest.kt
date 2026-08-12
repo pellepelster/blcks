@@ -227,6 +227,45 @@ class CaddyConfigBuilderTest {
     }
 
     @Test
+    fun `a redirect is a static response carrying the location header`() {
+        val config =
+            caddyConfig {
+                server("pages") {
+                    listen(":80", ":443")
+                    route {
+                        protocol("http")
+                        redirect("https://{http.request.host}{http.request.uri}")
+                        terminal()
+                    }
+                }
+            }
+
+        val expected =
+            """
+            {
+              "match": [{ "protocol": "http" }],
+              "handle": [
+                {
+                  "handler": "static_response",
+                  "status_code": 308,
+                  "headers": { "Location": ["https://{http.request.host}{http.request.uri}"] }
+                }
+              ],
+              "terminal": true
+            }
+            """.trimIndent()
+
+        val route =
+            config.apps!!
+                .http!!
+                .servers
+                .getValue("pages")
+                .routes
+                .single()
+        mapper.readTree(mapper.writeValueAsString(route)) shouldBe mapper.readTree(expected)
+    }
+
+    @Test
     fun `a server requires a listen address`() {
         shouldThrow<IllegalArgumentException> {
             caddyConfig {

@@ -72,6 +72,11 @@ private const val CONTAINER_PAGES_ROOT = "/srv/pages"
         "spring.main.allow-bean-definition-overriding=true",
         "server.port=$APPLICATION_PORT",
         "solidblocks.root-domain=proxy-test.local",
+        // no certificate can be issued for the container's host names, so the proxying
+        // is exercised over plain http — which the config only serves without redirecting
+        // to https when ssl is disabled (see CaddyProxyManagerTest for the redirect, and
+        // CaddyManagerIntegrationTest for caddy honoring it)
+        "solidblocks.ssl-disable=true",
         // the application runs on the host; testcontainers exposes it to the container
         // under this alias (see exposeHostPorts below)
         "solidblocks.local-address=http://host.testcontainers.internal:$APPLICATION_PORT",

@@ -2,8 +2,8 @@ name: blcks-core
 
 services:
   keycloak:
-    # Custom Keycloak image with the blcks login theme baked in. Build it with
-    # `./gradlew :solidblocks-keycloak-theme:buildKeycloakImage` (or `assemble`).
+    # Custom Keycloak image with the blcks login theme baked in, built by the
+    # keycloak theme project's `buildKeycloakImage` task.
     image: blcks-keycloak:latest
     command: start-dev
     environment:
@@ -13,6 +13,12 @@ services:
       KC_DB_PASSWORD: keycloak-password
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      # The address the browser reaches Keycloak at. Every generated frontend url —
+      # the issuer, the login pages, the action links mailed out on registration and
+      # password reset — uses it, whichever address the request came in on. Without
+      # it a controller calling the admin api over the container network mints action
+      # links pointing at `keycloak:8080`, which resolves inside the network only.
+      KC_HOSTNAME: http://localhost:8081
       # Expose the health endpoints (on the management port, 9000) the
       # healthcheck below polls.
       KC_HEALTH_ENABLED: "true"
@@ -89,7 +95,6 @@ services:
     # release the victorialogs ansible role deploys, so local and deployed agree on
     # the storage engine and the query api. No vmauth in front of it: this stack is
     # loopback only and VictoriaLogs ignores the controller's basic auth header.
-    # `mise run dev:metrics:seed` fills it with synthetic access logs.
     image: victoriametrics/victoria-logs:v1.52.0
     restart: unless-stopped
     command: ["-storageDataPath=/victoria-logs-data", "-retentionPeriod=35d"]

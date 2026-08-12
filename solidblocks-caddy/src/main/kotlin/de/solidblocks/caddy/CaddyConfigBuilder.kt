@@ -236,6 +236,7 @@ class CaddyErrorsBuilder {
 class CaddyRouteBuilder {
     private val hosts = mutableListOf<String>()
     private val paths = mutableListOf<String>()
+    private var protocol: String? = null
     private var expression: String? = null
     private val handlers = mutableListOf<CaddyHandler>()
     private val logFields = mutableListOf<CaddyLogAppend>()
@@ -260,6 +261,11 @@ class CaddyRouteBuilder {
         this.paths.addAll(paths)
     }
 
+    /** Matches the protocol the request came in over: `http`, `https` or `grpc`. */
+    fun protocol(protocol: String) {
+        this.protocol = protocol
+    }
+
     /** CEL expression matcher, e.g. `{http.error.status_code} in [502, 503, 504]` in error routes. */
     fun expression(expression: String) {
         this.expression = expression
@@ -270,6 +276,20 @@ class CaddyRouteBuilder {
         body: String? = null,
     ) {
         handlers.add(CaddyStaticResponse(statusCode = statusCode, body = body))
+    }
+
+    /**
+     * Redirects to [location], which may use caddy placeholders, e.g.
+     * `https://{http.request.host}{http.request.uri}` to keep host and path.
+     * The default 308 keeps the method and body, so a redirected POST stays a POST.
+     */
+    fun redirect(
+        location: String,
+        statusCode: Int = 308,
+    ) {
+        handlers.add(
+            CaddyStaticResponse(statusCode = statusCode, headers = mapOf("Location" to listOf(location))),
+        )
     }
 
     fun fileServer(
@@ -312,8 +332,9 @@ class CaddyRouteBuilder {
             CaddyMatch(
                 host = hosts.toList().ifEmpty { null },
                 path = paths.toList().ifEmpty { null },
+                protocol = protocol,
                 expression = expression,
-            ).takeIf { it.host != null || it.path != null || it.expression != null }
+            ).takeIf { it.host != null || it.path != null || it.protocol != null || it.expression != null }
         return CaddyRoute(
             match = match?.let { listOf(it) },
             // the log fields are passthrough handlers, so they have to run before the

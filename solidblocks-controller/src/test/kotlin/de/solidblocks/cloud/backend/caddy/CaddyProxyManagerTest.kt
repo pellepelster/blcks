@@ -2,10 +2,12 @@ package de.solidblocks.cloud.backend.caddy
 
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.caddy.CaddyManager
+import de.solidblocks.caddy.model.CaddyConfig
 import de.solidblocks.caddy.model.CaddyFileServer
 import de.solidblocks.caddy.model.CaddyLogAppend
 import de.solidblocks.caddy.model.CaddyReverseProxy
 import de.solidblocks.caddy.model.CaddyRewrite
+import de.solidblocks.caddy.model.CaddyStaticResponse
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager.Page
 import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.domain.DomainsService
@@ -67,15 +69,18 @@ class CaddyProxyManagerTest {
 
     private val manager = manager()
 
-    private fun routes(pages: List<Page>) =
-        manager
-            .config(pages)
-            .apps
+    private fun routes(pages: List<Page>) = server(manager.config(pages))
+
+    private fun server(config: CaddyConfig) =
+        config.apps
             .shouldNotBeNull()
             .http
             .shouldNotBeNull()
             .servers["blcks"]
             .shouldNotBeNull()
+
+    /** The host routes, i.e. everything but the leading http to https redirect. */
+    private fun hostRoutes(pages: List<Page>) = routes(pages).routes.drop(1)
 
     @Test
     fun `the api host is derived from the root domain`() {
@@ -128,17 +133,45 @@ class CaddyProxyManagerTest {
 
         config.apps.shouldNotBeNull().tls shouldBe null
 
-        val server =
-            config.apps
-                .shouldNotBeNull()
-                .http
-                .shouldNotBeNull()
-                .servers
-                .getValue("blcks")
+        val server = server(config)
         server.listen shouldBe listOf(":80")
         server.automaticHttps
             .shouldNotBeNull()
             .disable shouldBe true
+    }
+
+    @Test
+    fun `a request arriving over http is redirected to the same address over https`() {
+        // the redirect has to come before the host routes, or they would answer the
+        // request over http themselves
+        val route = routes(emptyList()).routes.first()
+
+        route.match
+            .shouldNotBeNull()
+            .single()
+            .protocol shouldBe "http"
+        route.terminal shouldBe true
+
+        val response = route.handle.single().shouldBeInstanceOf<CaddyStaticResponse>()
+        // 308 keeps method and body, so a redirected upload is not turned into a GET
+        response.statusCode shouldBe 308
+        response.headers
+            .shouldNotBeNull()
+            .getValue("Location")
+            .single() shouldBe "https://{http.request.host}{http.request.uri}"
+    }
+
+    @Test
+    fun `ssl disabled serves http without redirecting it`() {
+        val server = server(manager(sslDisable = true).config(emptyList()))
+
+        server.routes.none { it.match?.single()?.protocol == "http" } shouldBe true
+        server.routes
+            .first()
+            .match
+            .shouldNotBeNull()
+            .single()
+            .host shouldBe listOf("api.example.com")
     }
 
     @Test
@@ -230,7 +263,7 @@ class CaddyProxyManagerTest {
 
         server.listen shouldBe listOf(":80", ":443")
 
-        val route = server.routes.first()
+        val route = hostRoutes(emptyList()).first()
         route.match
             .shouldNotBeNull()
             .single()
@@ -243,7 +276,7 @@ class CaddyProxyManagerTest {
 
     @Test
     fun `the config proxies the s3 host to the applications s3 api`() {
-        val route = routes(emptyList()).routes[1]
+        val route = hostRoutes(emptyList())[1]
 
         route.match
             .shouldNotBeNull()
@@ -260,9 +293,12 @@ class CaddyProxyManagerTest {
     }
 
     @Test
-    fun `the s3 endpoint is the s3 host`() {
+    fun `the s3 endpoint is the s3 host under the scheme it is served with`() {
         manager.s3Host shouldBe "s3.example.com"
-        manager.s3Endpoint shouldBe "http://s3.example.com"
+        // a signed upload is not replayed against a redirect, so the endpoint handed
+        // to clients has to be the address that answers it
+        manager.s3Endpoint shouldBe "https://s3.example.com"
+        manager(sslDisable = true).s3Endpoint shouldBe "http://s3.example.com"
     }
 
     @Test
@@ -286,9 +322,9 @@ class CaddyProxyManagerTest {
     @Test
     fun `the config serves every page from its bucket data directory`() {
         val routes =
-            routes(
+            hostRoutes(
                 listOf(Page("acme", "blog", emptyList()), Page("acme", "docs", emptyList()), Page("globex", "www", emptyList())),
-            ).routes
+            )
 
         // the api, s3, idp and console routes plus one per page
         routes shouldHaveSize 7

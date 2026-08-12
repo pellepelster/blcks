@@ -10,10 +10,8 @@ dependencies {
 }
 
 tasks.test {
-    // The e2e suite drives a real browser against the running local stack
-    // (`mise env:local:clean-start` + `mise dev run`), so it is opt-in: the tests are
-    // @Tag("integration") and only run when INCLUDE_INTEGRATION=1 lifts the
-    // default exclusion (the `mise e2e` task sets it). Always re-run; the
-    // result depends on live state.
+    // The e2e suite drives a real browser against the running local stack, so it is
+    // opt-in: the tests are @Tag("e2e") and only run when TEST_INCLUDE_E2E=1 lifts the
+    // default exclusion. Always re-run; the result depends on live state.
     outputs.upToDateWhen { false }
 }

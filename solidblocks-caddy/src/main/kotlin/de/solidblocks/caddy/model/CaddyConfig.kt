@@ -112,6 +112,8 @@ data class CaddyRoute(
 data class CaddyMatch(
     val host: List<String>? = null,
     val path: List<String>? = null,
+    /** The request's protocol, one of `http`, `https` or `grpc`; a single value, not a list. */
+    val protocol: String? = null,
     /** CEL expression, e.g. `{http.error.status_code} in [502, 503, 504]` in error routes. */
     val expression: String? = null,
 )
@@ -147,6 +149,8 @@ data class CaddyStaticResponse(
     @JsonProperty("status_code")
     val statusCode: Int? = null,
     val body: String? = null,
+    /** Response headers, one value list per name, e.g. `Location` for a redirect. */
+    val headers: Map<String, List<String>>? = null,
 ) : CaddyHandler()
 
 @JsonInclude(JsonInclude.Include.NON_NULL)

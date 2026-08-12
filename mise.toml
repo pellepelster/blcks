@@ -6,7 +6,7 @@ python = "3.12"
 "ubi:gohugoio/hugo" = { version = "0.164.0", matching = "extended_withdeploy" }
 
 [tasks."dev:generate"]
-description = "Run all code generation in order: model (Liquibase/jOOQ), backend OpenAPI spec, then frontend OpenAPI client"
+description = "Run all code generation: jOOQ model, OpenAPI spec, frontend API client"
 run = """
 ./gradlew \
   :solidblocks-model:generateJooq \
@@ -15,7 +15,7 @@ run = """
 """
 
 [tasks."dev:backend:run"]
-description = "Run the backend (bootRun, `local` profile) with a watching compile, so code changes restart the app"
+description = "Run the backend with a watching compile"
 run = """
 # detects the updated classes and restarts the running app.
 ./gradlew -t :solidblocks-controller:classes &
@@ -25,6 +25,7 @@ trap 'kill $watcher 2>/dev/null' EXIT INT TERM
 """
 
 [tasks."dev:seed"]
+description = "Register the local test tenant"
 env = { BLCKS_TOKEN = "aaaa-bbbb-cccc" }
 run = """
 ./gradlew -q :solidblocks-admin-cli:run --args="tenant register --name tenant1 --email tenant1@blcks.local --password password1"
@@ -32,7 +33,7 @@ run = """
 
 
 [tasks."dev:metrics:seed"]
-description = "Fill the local VictoriaLogs with synthetic access logs for a page, so the metrics tab has 30 days of data (args: <service resource id> [tenant resource id])"
+description = "Seed VictoriaLogs with synthetic page access logs"
 run = "python3 contrib/seed-metrics.py"
 
 [tasks."dev:frontend:install"]
@@ -41,51 +42,51 @@ dir = "{{config_root}}/solidblocks-frontend"
 run = "npm install"
 
 [tasks."dev:frontend:run"]
-description = "Run the frontend dev server (ng serve, port 4200), proxying /api to the backend"
+description = "Run the frontend dev server on :4200"
 dir = "{{config_root}}/solidblocks-frontend"
 run = "npm start"
 
 [tasks."dev:frontend:test:e2e"]
-description = "Run the frontend Playwright story/component tests (starts an `ng serve` dev server, or reuses a running one)"
+description = "Run the frontend Playwright story tests"
 dir = "{{config_root}}/solidblocks-frontend"
 run = "npm run e2e"
 
 [tasks."dev:frontend:test"]
-description = "Run the frontend Playwright story/component tests (starts an `ng serve` dev server, or reuses a running one)"
+description = "Run the frontend unit tests"
 dir = "{{config_root}}/solidblocks-frontend"
 run = "npm run test"
 
 [tasks."dev:frontend:storybook"]
-description = "Run the frontend Storybook (component stories, port 6007)"
+description = "Run the frontend Storybook on :6007"
 dir = "{{config_root}}/solidblocks-frontend"
 run = "npm run storybook"
 
 [tasks."dev:keycloak:storybook"]
-description = "Run the Keycloak login theme Storybook (Keycloakify pages)"
+description = "Run the Keycloak login theme Storybook"
 dir = "{{config_root}}/solidblocks-keycloak-theme"
 run = "npm run storybook"
 
 [tasks."dev:test:e2e"]
-description = "Run the Playwright e2e suite (requires `env:local:clean-start` + `dev:run` to be up)"
+description = "Run the Playwright e2e suite"
 env = { TEST_INCLUDE_E2E = "1" }
 run = "./gradlew :solidblocks-e2e:test"
 
 [tasks."dev:controller:test:unit"]
-description = "Run the unit/service test suites of all modules"
+description = "Run the unit tests of all modules"
 run = "./gradlew test"
 
 [tasks."dev:controller:test:integration"]
-description = "Run all test suites including the integration-tagged tests (requires `env:local:clean-start`)"
+description = "Run all tests including the integration-tagged ones"
 env = { TEST_INCLUDE_INTEGRATION = "1" }
 run = "./gradlew test"
 
 [tasks."dev:keycloak:build"]
-description = "Build the blcks-keycloak docker image with the login theme baked in"
+description = "Build the blcks-keycloak image"
 run = "./gradlew :solidblocks-keycloak-theme:buildKeycloakImage"
 
 [tasks."publish:ecr:dev"]
 hide = true
-description = "Push a local image to a dev ECR repository (args: <image> <repository url terraform output>)"
+description = "Push a local image to a dev ECR repository"
 env = {
     AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks-dev/admin/access_key') }}",
     AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks-dev/admin/secret_access_key') }}" }
@@ -114,7 +115,7 @@ echo "pushed $repository:latest ($revision)"
 
 [tasks."publish:ecr:prod"]
 hide = true
-description = "Push a local image to a prod ECR repository (args: <image> <repository url terraform output>)"
+description = "Push a local image to a prod ECR repository"
 env = {
     AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks-prod/admin/access_key') }}",
     AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks-prod/admin/secret_access_key') }}" }
@@ -142,11 +143,11 @@ echo "pushed $repository:latest ($revision)"
 """
 
 [tasks."dev:keycloak:publish:dev"]
-description = "Push the blcks-keycloak image to the dev environment's ECR repository (requires `env:dev:tf:base:apply`)"
+description = "Push blcks-keycloak to the dev ECR repository"
 run = "mise run publish:ecr:dev -- blcks-keycloak keycloak_repository_url"
 
 [tasks."dev:keycloak:publish:prod"]
-description = "Push the blcks-keycloak image to the prod environment's ECR repository (requires the prod base stack)"
+description = "Push blcks-keycloak to the prod ECR repository"
 run = "mise run publish:ecr:prod -- blcks-keycloak keycloak_repository_url"
 
 # Root base href: caddy serves the console at the root of console.<root domain>
@@ -154,24 +155,24 @@ run = "mise run publish:ecr:prod -- blcks-keycloak keycloak_repository_url"
 # its assets from the host root. The dev configuration only swaps in the dev
 # environment file; production settings still apply.
 [tasks."dev:frontend:build"]
-description = "Production build of the Angular frontend, baked into the controller image and served at console.<root domain>"
+description = "Production build of the Angular frontend"
 dir = "{{config_root}}/solidblocks-frontend"
 run = "npm run build -- --configuration production,dev"
 
 [tasks."dev:controller:build"]
-description = "Build the blcks-controller docker image from the Spring Boot application (includes the console frontend)"
+description = "Build the blcks-controller image"
 run = "./gradlew :solidblocks-controller:dockerBuildImage"
 
 [tasks."dev:controller:publish:dev"]
-description = "Push the blcks-controller image to the dev environment's ECR repository (requires `env:dev:tf:base:apply`)"
+description = "Push blcks-controller to the dev ECR repository"
 run = "mise run publish:ecr:dev -- blcks-controller controller_repository_url"
 
 [tasks."dev:controller:publish:prod"]
-description = "Push the blcks-controller image to the prod environment's ECR repository (requires the prod base stack)"
+description = "Push blcks-controller to the prod ECR repository"
 run = "mise run publish:ecr:prod -- blcks-controller controller_repository_url"
 
 [tasks."dev:publish:dev"]
-description = "Build and push all images to the dev environment: console frontend, blcks-controller and blcks-keycloak"
+description = "Build and push all images to the dev environment"
 run = [
   "mise run dev:frontend:build",
   "mise run dev:controller:build",
@@ -181,7 +182,7 @@ run = [
 ]
 
 [tasks."dev:publish:prod"]
-description = "Build and push all images to the prod environment: console frontend, blcks-controller and blcks-keycloak"
+description = "Build and push all images to the prod environment"
 run = [
   "mise run dev:frontend:build",
   "mise run dev:controller:build",
@@ -191,15 +192,40 @@ run = [
 ]
 
 [tasks."dev:run"]
-description = "Run backend and frontend dev servers together (requires `env:local:clean-start`)"
+description = "Run the backend and frontend dev servers together"
 depends = ["dev:backend:run", "dev:frontend:run"]
 
+[tasks."dev:controller:docker:start"]
+description = "Start the controller as a container on the local stack"
+depends = ["dev:controller:build"]
+run = """
+# the storage root the controller writes uploaded page files to and caddy serves
+# them from; created up front so docker does not create it as root (see also
+# env:local:core:start, which mounts the same directory)
+mkdir -p solidblocks-controller/build/s3-data
+UID="$(id -u)" GID="$(id -g)" docker compose -f environments/local/docker-compose.controller.yml up -d --wait
+"""
+
+[tasks."dev:controller:docker:clean"]
+description = "Stop the containerized controller"
+run = "docker compose -f environments/local/docker-compose.controller.yml down --remove-orphans"
+
+[tasks."dev:test:e2e:preflight-check"]
+description = "Run the e2e suite against a containerized controller"
+run = """
+mise run dev:controller:docker:start
+# the controller goes away whatever the suite reports, so a failing run does not
+# leave a container behind holding port 8080
+trap 'mise run dev:controller:docker:clean' EXIT
+mise run dev:test:e2e
+"""
+
 [tasks."env:local:base:start"]
-description = "Start the base stack: Postgres (port 5432)"
+description = "Start the base stack: Postgres on :5432"
 run = "docker compose -f environments/local/docker-compose.base.yml up -d --wait"
 
 [tasks."env:local:base:provision"]
-description = "Provision the base stack with terraform: the blcks and keycloak databases"
+description = "Provision the base stack databases"
 dir = "{{config_root}}/environments/local/base"
 run = """
 terraform init -input=false
@@ -211,7 +237,7 @@ description = "Stop the base stack and delete its volumes"
 run = "docker compose -f environments/local/docker-compose.base.yml down --volumes --remove-orphans"
 
 [tasks."env:local:core:start"]
-description = "Start the core stack: Keycloak (8081), Caddy (8888, admin 2019), Mailpit (8025) and VictoriaLogs (9428)"
+description = "Start the core stack: Keycloak, Caddy, Mailpit, VictoriaLogs"
 run = """
 # caddy bind-mounts the backend's S3 storage root and its access log directory; create
 # them up front so docker does not create them as root and lock the backend out
@@ -220,7 +246,7 @@ docker compose -f environments/local/docker-compose.core.yml up -d --wait
 """
 
 [tasks."env:local:core:provision"]
-description = "Provision the core stack with terraform: the blcks Keycloak realm and its clients"
+description = "Provision the Keycloak realm and its clients"
 dir = "{{config_root}}/environments/local/core"
 run = """
 terraform init -input=false
@@ -232,7 +258,7 @@ description = "Stop the core stack and delete its volumes"
 run = "docker compose -f environments/local/docker-compose.core.yml down --volumes --remove-orphans"
 
 [tasks."env:local:clean-start"]
-description = "Reset and start the full local environment: clean, then base, provision and core (in order)"
+description = "Reset and start the full local environment"
 run = [
   "mise run env:local:clean",
   "mise run env:local:base:start",
@@ -244,25 +270,31 @@ run = [
 ]
 
 [tasks."dev:preflight-check"]
-description = "Full pre-commit check: reset the local environment and run all code generation"
+description = "Full pre-commit check: format, reset, generate, test"
 run = [
   "mise run format",
   "mise run env:local:clean-start",
   "mise run dev:generate",
-  "mise dev:controller:test:unit",
-  #"mise  dev:controller:test:integration",
+  "mise dev:controller:preflight-check",
   "mise dev:frontend:preflight-check",
 ]
 
 [tasks."dev:frontend:preflight-check"]
-description = "Full pre-commit check: reset the local environment and run all code generation"
+description = "Run the frontend unit and story tests"
 run = [
   "mise dev:frontend:test",
   "mise dev:frontend:test:e2e"
 ]
 
+[tasks."dev:controller:preflight-check"]
+description = "Run the frontend unit and story tests"
+run = [
+    "mise dev:controller:test:unit",
+]
+
 [tasks."env:dev:tf"]
 hide = true
+description = "Run terraform in a dev stack"
 env = {
     AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks-dev/admin/access_key') }}",
     AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks-dev/admin/secret_access_key') }}",
@@ -284,6 +316,7 @@ terraform -chdir="environments/dev/$stack" "$@"
 
 [tasks."env:prod:tf"]
 hide = true
+description = "Run terraform in a prod stack"
 env = {
     AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks-prod/admin/access_key') }}",
     AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks-prod/admin/secret_access_key') }}",
@@ -304,7 +337,7 @@ terraform -chdir="environments/prod/$stack" "$@"
 '''
 
 [tasks."env:dev:tf:base"]
-description = "Run terraform in the dev base stack (e.g. `mise run env:dev:tf:base -- plan`)"
+description = "Run terraform in the dev base stack"
 usage = '''
 arg "<args>" var=#true help="arguments passed to terraform"
 '''
@@ -314,41 +347,45 @@ mise run env:dev:tf -- base "$@"
 '''
 
 [tasks."env:dev:tf:base:init"]
-description = "Initialize terraform for the dev base stack (providers and the S3 state backend)"
+description = "Initialize terraform for the dev base stack"
 run = 'mise run env:dev:tf -- base init -input=false -reconfigure'
 
 [tasks."env:prod:tf:base:init"]
+description = "Initialize terraform for the prod base stack"
 run = 'mise run env:prod:tf -- base init -input=false -reconfigure'
 
 [tasks."env:dev:tf:base:apply"]
+description = "Apply the dev base stack"
 run = "mise run env:dev:tf -- base apply -input=false"
 
 [tasks."env:prod:tf:base:apply"]
+description = "Apply the prod base stack"
 run = "mise run env:prod:tf -- base apply -input=false"
 
 [tasks."env:dev:tf:base:taint"]
-description = "Taint the dev server so the next `env:dev:tf:base:apply` replaces it, to test re-deploying from scratch"
+description = "Taint the dev server so the next apply replaces it"
 run = "mise run env:dev:tf -- base taint module.blcks-dev.hcloud_server.blcks"
 
 # no -auto-approve on the destroy tasks: they delete the server (and for the
 # full destroy also the volume and the backups), so terraform asks first
 [tasks."env:dev:tf:base:taint:logs"]
-description = "Taint the dev logs server so the next `env:dev:tf:base:apply` replaces it, to test re-deploying from scratch"
+description = "Taint the dev logs server so the next apply replaces it"
 run = "mise run env:dev:tf -- base taint module.blcks-dev.hcloud_server.logs"
 
 [tasks."env:dev:tf:base:destroy:server"]
-description = "Destroy only the dev server (volume, backups and primary IPs survive; asks for confirmation); `env:dev:tf:base:apply` re-creates it"
+description = "Destroy the dev server, keeping its volume and backups"
 run = "mise run env:dev:tf -- base destroy -target=module.blcks-dev.hcloud_server.blcks"
 
 [tasks."env:dev:tf:base:destroy:volume"]
-description = "Destroy the dev server and its data volume (backups and primary IPs survive; asks for confirmation); `env:dev:tf:base:apply` re-creates both"
+description = "Destroy the dev server and its data volume"
 run = "mise run env:dev:tf -- base destroy -target=module.blcks-dev.hcloud_server.blcks -target=module.blcks-dev.hcloud_volume.data"
 
 [tasks."env:dev:tf:base:destroy"]
-description = "Destroy the dev base infrastructure: server, volume, backup bucket and its user (asks for confirmation)"
+description = "Destroy the dev base infrastructure"
 run = "mise run env:dev:tf -- base destroy"
 
 [tasks."env:dev:tf:config"]
+description = "Run terraform in the dev config stack"
 usage = '''
 arg "<args>" var=#true help="arguments passed to terraform"
 '''
@@ -358,12 +395,15 @@ mise run env:dev:tf -- config "$@"
 '''
 
 [tasks."env:dev:tf:config:init"]
+description = "Initialize terraform for the dev config stack"
 run = "mise run env:dev:tf -- config init -input=false -reconfigure"
 
 [tasks."env:dev:tf:config:apply"]
+description = "Apply the dev config stack"
 run = "mise run env:dev:tf -- config apply -input=false -auto-approve"
 
 [tasks."env:prod:tf:config"]
+description = "Run terraform in the prod config stack"
 usage = '''
 arg "<args>" var=#true help="arguments passed to terraform"
 '''
@@ -373,18 +413,21 @@ mise run env:prod:tf -- config "$@"
 '''
 
 [tasks."env:prod:tf:config:init"]
+description = "Initialize terraform for the prod config stack"
 run = "mise run env:prod:tf -- config init -input=false -reconfigure"
 
 [tasks."env:prod:tf:config:apply"]
+description = "Apply the prod config stack"
 run = "mise run env:prod:tf -- config apply -input=false -auto-approve"
 
 
 
 [tasks."env:dev:tf:config:destroy"]
+description = "Destroy the dev config stack"
 run = "mise run env:dev:tf -- config destroy"
 
 [tasks."env:dev:provision"]
-description = "Provision the dev environment end to end: base infra, ansible deployment, then the Keycloak config (which needs the deployed stack)"
+description = "Provision the dev environment end to end"
 # explicit inits: the tf helper no longer initializes implicitly, and provision
 # should work from a fresh checkout
 run = [
@@ -396,7 +439,7 @@ run = [
 ]
 
 [tasks."env:aws:clean"]
-description = "Empty the blcks-dev-backup bucket via aws-nuke (objects and stale multipart uploads; the bucket itself stays)"
+description = "Empty the blcks-dev-backup bucket via aws-nuke"
 env = {
     AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks-dev/admin/access_key') }}",
     AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks-dev/admin/secret_access_key') }}" }
@@ -410,7 +453,7 @@ docker run --rm \
 
 [tasks."admin-cli"]
 hide = true
-description = "Run the admin CLI via gradle (args: <cli args>); API url and token come from BLCKS_API_URL/BLCKS_TOKEN"
+description = "Run the admin CLI via gradle"
 # no usage spec: mise appends the task args (properly quoted) to the run_cli
 # call, which — unlike a usage var arg — also lets --help through to the CLI;
 # the function re-quotes them into the single string gradle's --args expects
@@ -420,7 +463,7 @@ run_cli
 '''
 
 [tasks."env:dev:admin-cli"]
-description = "Run the admin CLI against the deployed dev environment, e.g. `mise run env:dev:admin-cli -- tenant delete --name tenant1` (requires `env:dev:tf:base:apply`)"
+description = "Run the admin CLI against the dev environment"
 # aws credentials for the terraform S3 state backend, to read the admin token output
 env = {
     AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks-dev/admin/access_key') }}",
@@ -436,26 +479,31 @@ run_cli
 '''
 
 [tasks."env:dev:controller:ssh"]
+description = "SSH into the dev controller server"
 run = "ssh -F output/environments/dev/ssh/config blcks-dev-controller"
 
 [tasks."env:dev:logs:ssh"]
+description = "SSH into the dev logs server"
 run = "ssh -F output/environments/dev/ssh/config blcks-dev-logs"
 
 [tasks."env:prod:controller:ssh"]
+description = "SSH into the prod controller server"
 run = "ssh -F output/environments/prod/ssh/config blcks-prod-controller"
 
 [tasks."env:prod:logs:ssh"]
+description = "SSH into the prod logs server"
 run = "ssh -F output/environments/prod/ssh/config blcks-prod-logs"
 
 [tasks."env:dev:logs:ui"]
-description = "Tunnel the dev VictoriaLogs UI to http://localhost:9429/select/vmui/"
+description = "Tunnel the dev VictoriaLogs UI to :9429"
 run = "ssh -F output/environments/dev/ssh/config -N -L 9429:127.0.0.1:9429 blcks-dev-logs"
 
 [tasks."env:prod:logs:ui"]
-description = "Tunnel the prod VictoriaLogs UI to http://localhost:9429/select/vmui/"
+description = "Tunnel the prod VictoriaLogs UI to :9429"
 run = "ssh -F output/environments/prod/ssh/config -N -L 9429:127.0.0.1:9429 blcks-prod-logs"
 
 [tasks."env:dev:ansible:run"]
+description = "Run the ansible playbook against the dev environment"
 env = { ANSIBLE_COLLECTIONS_PATH = "{{config_root}}/solidblocks-ansible", ANSIBLE_ROLES_PATH = "{{config_root}}/environments/modules/ansible" }
 run = """
 ansible-playbook \
@@ -464,6 +512,7 @@ ansible-playbook \
 """
 
 [tasks."env:prod:ansible:run"]
+description = "Run the ansible playbook against the prod environment"
 env = { ANSIBLE_COLLECTIONS_PATH = "{{config_root}}/solidblocks-ansible", ANSIBLE_ROLES_PATH = "{{config_root}}/environments/modules/ansible" }
 run = """
 ansible-playbook \
@@ -479,14 +528,14 @@ run = [
 ]
 
 [tasks."contrib:pages:hugo"]
-description = "Run hugo in the contrib hello-world site, e.g. `mise run contrib:pages:hugo -- server`"
+description = "Run hugo in the contrib hello-world site"
 dir = "{{config_root}}/contrib/pages/hugo"
 # mise appends everything after `--` to the command, so all args (including
 # flags like --minify) go straight to the hugo binary
 run = "hugo"
 
 [tasks."format"]
-description = "Run all formatters: Spotless (Kotlin/Gradle) and Prettier (Angular/TS)"
+description = "Run all formatters: Spotless and Prettier"
 run = [
   "./gradlew spotlessApply",
   "npm --prefix solidblocks-frontend run format",

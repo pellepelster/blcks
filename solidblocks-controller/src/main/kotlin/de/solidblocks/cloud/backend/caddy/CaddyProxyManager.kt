@@ -46,7 +46,8 @@ import java.util.concurrent.TimeUnit
  *   its bucket data directory (see [S3Properties.dataDirWeb])
  *
  * Unless `solidblocks.ssl-disable` is set, the hosts are served over https with
- * certificates obtained automatically from Let's Encrypt.
+ * certificates obtained automatically from Let's Encrypt, and every request arriving
+ * over plain http is redirected to https.
  *
  * It is reconciled on startup, whenever a page service changes, and periodically
  * (see [reconcilePeriodically]) — the periodic push heals a caddy that was not up
@@ -86,8 +87,12 @@ class CaddyProxyManager(
     /** Address the CA registers the certificates under. */
     val acmeEmail: String get() = "info@${baseConfiguration.rootDomain}"
 
-    /** Address S3 clients (e.g. `hugo deploy`) use as their endpoint. */
-    val s3Endpoint: String get() = "http://$s3Host"
+    /**
+     * Address S3 clients (e.g. `hugo deploy`) use as their endpoint. It carries the
+     * scheme the host is served under: a signed upload is not replayed against the
+     * redirect an http endpoint would answer with, so it has to be https right away.
+     */
+    val s3Endpoint: String get() = "${baseConfiguration.scheme()}://$s3Host"
 
     /** Host name a page service is served under. */
     fun pageHost(
@@ -193,6 +198,17 @@ class CaddyProxyManager(
                     disableAutomaticHttps()
                 } else {
                     listen(":80", ":443")
+
+                    // this server answers both ports, so caddy adds no redirects of its
+                    // own: without this route the host routes below would serve plain
+                    // http just as well as https. It comes first and is terminal, so
+                    // nothing is ever served over http (the acme http challenge is
+                    // answered by caddy before the routes and is not affected).
+                    route {
+                        protocol("http")
+                        redirect("https://{http.request.host}{http.request.uri}")
+                        terminal()
+                    }
                 }
 
                 // no active health checks on the routes proxying to this application:

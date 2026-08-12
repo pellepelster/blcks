@@ -80,9 +80,8 @@ openApi {
     }
 }
 
-// The console (built by `mise dev:frontend:build`, which `mise dev:controller:build`
-// depends on) is baked into the jar and served at /console; an absent build
-// output just leaves the jar without a console.
+// The frontend's production build output is baked into the jar and served at
+// /console; an absent build output just leaves the jar without a console.
 tasks.processResources {
     from(rootProject.layout.projectDirectory.dir("solidblocks-frontend/dist/blcks-frontend/browser")) {
         into("static/console")

@@ -65,6 +65,46 @@ class CaddyManagerIntegrationTest {
     }
 
     @Test
+    fun `caddy redirects a request matched by protocol to https`() {
+        val manager = manager()
+
+        manager.updateApps(
+            caddyConfig {
+                server("pages") {
+                    listen(":80")
+                    // no certificates can be issued for the container, so https is not
+                    // served here; what is verified is that caddy accepts the matcher
+                    // and answers plain http with the redirect
+                    disableAutomaticHttps()
+                    route {
+                        protocol("http")
+                        redirect("https://{http.request.host}{http.request.uri}")
+                        terminal()
+                    }
+                    route { respond(200, "served over http") }
+                }
+            },
+        )
+
+        val response =
+            HttpClient
+                .newBuilder()
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .build()
+                .send(
+                    HttpRequest
+                        .newBuilder(URI.create("http://${caddy.host}:${caddy.getMappedPort(80)}/some/path?a=b"))
+                        .GET()
+                        .build(),
+                    HttpResponse.BodyHandlers.ofString(),
+                )
+
+        response.statusCode() shouldBe 308
+        response.headers().firstValue("Location").orElse(null) shouldBe
+            "https://${caddy.host}:${caddy.getMappedPort(80)}/some/path?a=b"
+    }
+
+    @Test
     fun `an invalid config is rejected with caddy's error message`() {
         val exception =
             shouldThrow<CaddyException> {

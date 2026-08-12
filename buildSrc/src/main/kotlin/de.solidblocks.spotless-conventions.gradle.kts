@@ -1,7 +1,7 @@
 // Formatting for every Gradle project: Kotlin sources and the `*.gradle.kts`
 // build scripts, both via ktlint (style/indent driven by the root `.editorconfig`).
-// Spotless wires `spotlessCheck` into `check`, so `./gradlew check` verifies
-// formatting; `./gradlew spotlessApply` (or `mise run format`) fixes it.
+// Spotless wires `spotlessCheck` into `check`, so `check` verifies formatting;
+// `spotlessApply` fixes it.
 plugins {
 	id("com.diffplug.spotless")
 }
