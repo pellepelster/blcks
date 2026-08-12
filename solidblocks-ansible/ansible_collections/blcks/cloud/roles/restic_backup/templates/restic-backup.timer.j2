@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Scheduled restic backup of the {{ restic_backup_name }} paths
+
+[Timer]
+OnCalendar={{ restic_backup_on_calendar }}
+Persistent=true
+Unit=restic-{{ restic_backup_name }}.service
+
+[Install]
+WantedBy=timers.target

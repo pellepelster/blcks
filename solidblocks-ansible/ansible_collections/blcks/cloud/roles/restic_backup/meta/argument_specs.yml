@@ -1,0 +1,106 @@
+---
+argument_specs:
+  main:
+    short_description: Scheduled, encrypted restic file backups to S3.
+    description:
+      - Installs restic, initialises an encrypted repository in an S3 bucket and
+        installs a systemd timer that backs up the given paths and applies the
+        retention policy after every successful backup.
+      - The repository path inside the bucket ends in the truncated SHA-256 of
+        the encryption password, so changing the password initialises a fresh
+        repository at a new path instead of failing against the old one; the
+        old repository stays untouched and remains readable with the old
+        password.
+      - The role may be applied multiple times per host (with different job
+        names) to run several backup jobs side by side.
+    options:
+      restic_backup_name:
+        type: str
+        required: true
+        description: >-
+          Name of the backup job; part of the systemd unit names
+          (C(restic-<name>.service/.timer)), the environment file and the
+          default repository path. Lowercase letters, digits and dashes.
+      restic_backup_paths:
+        type: list
+        elements: path
+        required: true
+        description: Absolute paths to back up.
+      restic_backup_exclude:
+        type: list
+        elements: str
+        default: []
+        description: restic exclude patterns left out of the backup.
+      restic_backup_password:
+        type: str
+        required: true
+        no_log: true
+        description: >-
+          Password the repository is encrypted with. Fixed for the lifetime of a
+          repository — a changed password starts a fresh repository (see the
+          repository path), so earlier backups can only be read with the
+          password they were made with.
+      restic_backup_s3_bucket:
+        type: str
+        required: true
+        description: Target S3 bucket for the restic repository.
+      restic_backup_s3_region:
+        type: str
+        default: eu-central-1
+        description: S3 region of the repository bucket.
+      # no static default here: the value is derived from another role variable,
+      # which an argument spec default cannot reference (see defaults/main.yml)
+      restic_backup_s3_endpoint:
+        type: str
+        description: >-
+          S3 endpoint host; defaults to the region specific
+          C(s3.<region>.amazonaws.com), as AWS redirects buckets outside
+          us-east-1 away from the global host. Override for S3-compatible
+          stores (e.g. MinIO, localstack).
+      restic_backup_s3_bucket_lookup:
+        type: str
+        default: auto
+        choices:
+          - auto
+          - dns
+          - path
+        description: >-
+          How restic resolves the bucket (its C(s3.bucket-lookup) option):
+          "dns" (virtual-hosted, AWS), "path" (most S3-compatible stores) or
+          "auto" to let restic probe.
+      restic_backup_s3_key:
+        type: str
+        required: true
+        no_log: true
+        description: S3 access key id.
+      restic_backup_s3_key_secret:
+        type: str
+        required: true
+        no_log: true
+        description: S3 secret access key.
+      # no static default here: the value is derived from other role variables,
+      # which an argument spec default cannot reference (see defaults/main.yml)
+      restic_backup_repo_path:
+        type: str
+        description: >-
+          Path prefix inside the bucket; defaults to
+          C(/restic/<name>/<sha256(password)[:16]>). The password hash segment
+          is what makes a password change land in a fresh repository —
+          an override without it loses that property, and restic then refuses
+          the old repository with the new password.
+      restic_backup_on_calendar:
+        type: str
+        default: "*-*-* 03:00:00"
+        description: systemd OnCalendar expression for the backup timer.
+      restic_backup_keep_daily:
+        type: int
+        default: 7
+        description: Daily snapshots to retain (restic forget --keep-daily).
+      restic_backup_keep_weekly:
+        type: int
+        default: 4
+        description: Weekly snapshots to retain (restic forget --keep-weekly).
+      restic_backup_keep_monthly:
+        type: int
+        default: 12
+        description: Monthly snapshots to retain (restic forget --keep-monthly).

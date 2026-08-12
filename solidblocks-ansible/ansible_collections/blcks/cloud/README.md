@@ -1,11 +1,30 @@
 # solidblocks-ansible
 
-The `cloud.blcks` Ansible collection for configuring blcks-managed hosts.
+The `blcks.cloud` Ansible collection for configuring blcks-managed hosts.
 
 ## Roles
 
 - [`common`](roles/common/README.md) — base setup for Debian hosts; keeps the
   system up to date.
+- [`storage`](roles/storage/README.md) — mounts a block device as the host's
+  storage volume; never overwrites an existing filesystem.
+- [`docker_quadlet`](roles/docker_quadlet/README.md) — deploys container images
+  as systemd services using podman quadlets.
+- [`postgres_standalone`](roles/postgres_standalone/README.md) — standalone
+  PostgreSQL instance from the PGDG apt repository, with optional encrypted
+  pgBackRest backups to S3.
+- [`restic_backup`](roles/restic_backup/README.md) — scheduled, encrypted
+  restic file backups to S3; a changed encryption password lands in a fresh
+  repository via a password-hash segment in the repository path.
+- [`vector`](roles/vector/README.md) — Vector as a quadlet container, shipping
+  caddy's access logs to VictoriaLogs.
+- [`victorialogs`](roles/victorialogs/README.md) — VictoriaLogs as a quadlet
+  container behind a vmauth proxy.
+
+## Plugins
+
+- `http_notify` (callback) — posts play events to an HTTP endpoint, so a
+  driving process can follow a run's progress.
 
 ## Usage
 
@@ -13,7 +32,7 @@ Build and install the collection from this directory:
 
 ```sh
 ansible-galaxy collection build
-ansible-galaxy collection install cloud-blcks-*.tar.gz
+ansible-galaxy collection install blcks-cloud-*.tar.gz
 ```
 
 Then reference its roles by their fully-qualified name:
@@ -21,5 +40,5 @@ Then reference its roles by their fully-qualified name:
 ```yaml
 - hosts: all
   roles:
-    - role: cloud.blcks.common
+    - role: blcks.cloud.common
 ```

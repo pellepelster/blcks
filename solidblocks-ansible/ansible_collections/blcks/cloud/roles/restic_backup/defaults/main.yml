@@ -1,0 +1,32 @@
+---
+# S3 region of the repository bucket.
+restic_backup_s3_region: eu-central-1
+# Region-specific endpoint: AWS rejects the global s3.amazonaws.com host for
+# buckets outside us-east-1 with a 307 redirect. Override for S3-compatible stores.
+restic_backup_s3_endpoint: "s3.{{ restic_backup_s3_region }}.amazonaws.com"
+# How restic resolves the bucket: "dns" (virtual-hosted, AWS), "path" (most
+# S3-compatible stores) or "auto" to let restic probe.
+restic_backup_s3_bucket_lookup: auto
+# Path prefix inside the bucket; per job, with the truncated SHA-256 of the
+# encryption password as the last segment. Changing the password therefore
+# initialises a fresh repository at a new path instead of failing against the
+# old one — the old repository stays untouched and remains readable with the
+# old password. The hash only reveals whether two repositories share a
+# password, never the password itself.
+restic_backup_repo_path: >-
+  /restic/{{ restic_backup_name }}/{{ (restic_backup_password | hash('sha256'))[:16] }}
+# Files matching these restic exclude patterns are left out of the backup.
+restic_backup_exclude: []
+# systemd OnCalendar schedule for the backup timer.
+restic_backup_on_calendar: "*-*-* 03:00:00"
+# Retention applied (restic forget --prune) after every successful backup.
+restic_backup_keep_daily: 7
+restic_backup_keep_weekly: 4
+restic_backup_keep_monthly: 12
+# Required, no default (see meta/argument_specs.yml):
+#   restic_backup_name           name of the backup job; part of unit names and the repo path
+#   restic_backup_paths          absolute paths to back up
+#   restic_backup_s3_bucket      target S3 bucket
+#   restic_backup_s3_key         S3 access key id
+#   restic_backup_s3_key_secret  S3 secret access key
+#   restic_backup_password       repository encryption password

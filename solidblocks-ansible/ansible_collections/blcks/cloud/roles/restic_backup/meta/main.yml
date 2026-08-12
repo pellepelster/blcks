@@ -1,0 +1,19 @@
+---
+galaxy_info:
+  role_name: restic_backup
+  author: Solidblocks
+  description: Scheduled, encrypted restic file backups to an S3 repository.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - bookworm
+        - trixie
+  galaxy_tags:
+    - debian
+    - backup
+    - restic
+dependencies: []
+# Allow the role to run several times in one play to set up multiple backup jobs.
+allow_duplicates: true
