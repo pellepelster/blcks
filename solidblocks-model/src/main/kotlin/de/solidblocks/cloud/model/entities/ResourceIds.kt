@@ -44,3 +44,7 @@ class DeploymentResourceId(
 class ServerResourceId(
     id: String,
 ) : EntityResourceId(id)
+
+class DomainResourceId(
+    id: String,
+) : EntityResourceId(id)

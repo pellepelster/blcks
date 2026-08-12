@@ -229,7 +229,6 @@ export const en = {
     endpoints: {
       errorText: 'Could not load the page.',
       servedAt: 'Served at',
-      domains: 'Domains',
     },
     metrics: {
       errorText: 'Could not load the metrics.',

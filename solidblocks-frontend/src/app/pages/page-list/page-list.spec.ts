@@ -16,7 +16,7 @@ function publish(name: string) {
     s3Endpoint: 'http://s3.blcks.local',
     accessKey: `${name}-access-key`,
     secretKey: `${name}-secret-key`,
-    url: `http://${name}.tenant1.blcks.local`,
+    endpoints: ['http://my-site.tenant1.blcks.local'],
   };
 }
 

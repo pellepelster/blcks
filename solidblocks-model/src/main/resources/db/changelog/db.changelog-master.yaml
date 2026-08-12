@@ -432,6 +432,11 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
+                  name: resource_id
+                  type: varchar(12)
+                  constraints:
+                    nullable: false
+              - column:
                   name: tenant
                   type: uuid
                   constraints:

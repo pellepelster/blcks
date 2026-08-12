@@ -50,6 +50,11 @@ description = "Run the frontend Playwright story/component tests (starts an `ng 
 dir = "{{config_root}}/solidblocks-frontend"
 run = "npm run e2e"
 
+[tasks."dev:frontend:test"]
+description = "Run the frontend Playwright story/component tests (starts an `ng serve` dev server, or reuses a running one)"
+dir = "{{config_root}}/solidblocks-frontend"
+run = "npm run test"
+
 [tasks."dev:frontend:storybook"]
 description = "Run the frontend Storybook (component stories, port 6007)"
 dir = "{{config_root}}/solidblocks-frontend"
@@ -65,11 +70,11 @@ description = "Run the Playwright e2e suite (requires `env:local:clean-start` + 
 env = { TEST_INCLUDE_E2E = "1" }
 run = "./gradlew :solidblocks-e2e:test"
 
-[tasks."dev:test:unit"]
+[tasks."dev:controller:test:unit"]
 description = "Run the unit/service test suites of all modules"
 run = "./gradlew test"
 
-[tasks."dev:test:integration"]
+[tasks."dev:controller:test:integration"]
 description = "Run all test suites including the integration-tagged tests (requires `env:local:clean-start`)"
 env = { TEST_INCLUDE_INTEGRATION = "1" }
 run = "./gradlew test"
@@ -241,8 +246,19 @@ run = [
 [tasks."dev:preflight-check"]
 description = "Full pre-commit check: reset the local environment and run all code generation"
 run = [
+  "mise run format",
   "mise run env:local:clean-start",
   "mise run dev:generate",
+  "mise dev:controller:test:unit",
+  #"mise  dev:controller:test:integration",
+  "mise dev:frontend:preflight-check",
+]
+
+[tasks."dev:frontend:preflight-check"]
+description = "Full pre-commit check: reset the local environment and run all code generation"
+run = [
+  "mise dev:frontend:test",
+  "mise dev:frontend:test:e2e"
 ]
 
 [tasks."env:dev:tf"]

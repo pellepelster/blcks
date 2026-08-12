@@ -12,6 +12,7 @@ import de.solidblocks.cloud.model.db.tables.references.SERVICES
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.entities.ActivityLogId
 import de.solidblocks.cloud.model.entities.DeploymentId
+import de.solidblocks.cloud.model.entities.DeploymentName
 import de.solidblocks.cloud.model.entities.DeploymentResourceId
 import de.solidblocks.cloud.model.entities.Entity
 import de.solidblocks.cloud.model.entities.EntityId
@@ -19,11 +20,11 @@ import de.solidblocks.cloud.model.entities.EnvironmentId
 import de.solidblocks.cloud.model.entities.EnvironmentName
 import de.solidblocks.cloud.model.entities.EnvironmentResourceId
 import de.solidblocks.cloud.model.entities.NamedResourceEntityReference
-import de.solidblocks.cloud.model.entities.ResourceEntityReference
 import de.solidblocks.cloud.model.entities.ResourceGroupId
 import de.solidblocks.cloud.model.entities.ResourceGroupName
 import de.solidblocks.cloud.model.entities.ResourceGroupResourceId
 import de.solidblocks.cloud.model.entities.ServerId
+import de.solidblocks.cloud.model.entities.ServerName
 import de.solidblocks.cloud.model.entities.ServerResourceId
 import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.entities.ServiceName
@@ -199,16 +200,18 @@ class ActivityLogsRepository(
                 },
             deployment =
                 get(DEPLOYMENTS.ID)?.let {
-                    ResourceEntityReference(
+                    NamedResourceEntityReference(
                         DeploymentId(it),
                         DeploymentResourceId(get(DEPLOYMENTS.RESOURCE_ID)!!),
+                        DeploymentName(get(DEPLOYMENTS.RESOURCE_ID)!!),
                     )
                 },
             server =
                 get(SERVERS.ID)?.let {
-                    ResourceEntityReference(
+                    NamedResourceEntityReference(
                         ServerId(it),
                         ServerResourceId(get(SERVERS.RESOURCE_ID)!!),
+                        ServerName(get(SERVERS.NAME)!!),
                     )
                 },
             actor = get(ACTIVITY_LOG.ACTOR)?.let { UserId(it) },

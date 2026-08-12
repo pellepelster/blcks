@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.pages
 
+import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
@@ -59,6 +60,9 @@ class PagesControllerTest
                 pagesService,
                 domainsService,
                 pageMetricsService,
+                SolidblocksBaseConfiguration(
+                    sslDisable = true,
+                ),
             )
 
         private fun provisionTenant(): TenantEntity {

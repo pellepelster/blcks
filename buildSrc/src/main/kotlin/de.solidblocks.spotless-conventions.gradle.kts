@@ -12,13 +12,17 @@ repositories {
 	mavenCentral()
 }
 
+// Subprojects have no `.editorconfig` of their own, so ktlint is pointed at the
+// root one explicitly instead of relying on discovery.
+val rootEditorConfig = rootProject.file(".editorconfig").absolutePath
+
 spotless {
 	kotlin {
 		target("src/**/*.kt")
-		ktlint("1.5.0")
+		ktlint("1.5.0").setEditorConfigPath(rootEditorConfig)
 	}
 	kotlinGradle {
 		target("*.gradle.kts")
-		ktlint("1.5.0")
+		ktlint("1.5.0").setEditorConfigPath(rootEditorConfig)
 	}
 }

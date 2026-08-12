@@ -67,6 +67,10 @@ class ProviderName(
     name: String,
 ) : EntityName(name)
 
+class DeploymentName(
+    name: String,
+) : EntityName(name)
+
 class DomainName(
     name: String,
 ) : EntityName(name) {

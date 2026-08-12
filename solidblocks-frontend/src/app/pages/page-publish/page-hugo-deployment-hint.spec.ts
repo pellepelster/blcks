@@ -16,7 +16,7 @@ const PAGE: PageResponse = {
   s3Endpoint: 'http://s3.blcks.local',
   accessKey: 'the-access-key',
   secretKey: 'the-secret-key',
-  url: 'http://my-site.tenant1.blcks.local',
+  endpoints: ['http://my-site.tenant1.blcks.local'],
 };
 
 describe('PageHugoDeploymentHint', () => {

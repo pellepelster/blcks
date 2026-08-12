@@ -12,6 +12,7 @@ import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.entities.DeploymentId
+import de.solidblocks.cloud.model.entities.DeploymentName
 import de.solidblocks.cloud.model.entities.DeploymentResourceId
 import de.solidblocks.cloud.model.entities.EnvironmentId
 import de.solidblocks.cloud.model.entities.EnvironmentName
@@ -174,6 +175,7 @@ class DeploymentsRepository(
                 val it = records.first()
                 DeploymentEntity(
                     id = DeploymentId(it.get(DEPLOYMENTS.ID)!!),
+                    name = DeploymentName(it.get(DEPLOYMENTS.RESOURCE_ID)!!),
                     health = healthRepository.toHealthOrDefault(it, it.get(DEPLOYMENTS.ID)!!),
                     status = statusRepository.toStatusOrDefault(it, it.get(DEPLOYMENTS.ID)!!),
                     resourceId = DeploymentResourceId(it.get(DEPLOYMENTS.RESOURCE_ID)!!),

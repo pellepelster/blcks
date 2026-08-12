@@ -28,6 +28,6 @@ export class PublishStories {
     s3Endpoint: 'http://s3.blcks.local',
     accessKey: 'blog-access-key',
     secretKey: 'blog-secret-key',
-    url: 'http://blog.tenant1.blcks.local',
+    endpoints: ['http://blog.tenant1.blcks.local'],
   };
 }

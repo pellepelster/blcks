@@ -71,6 +71,8 @@ data class SolidblocksBaseConfiguration(
     companion object {
         const val INSECURE_DEFAULT_SECRET_KEY = "insecure-default-secret-key"
     }
+
+    fun scheme() = if (sslDisable) "http" else "https"
 }
 
 private fun List<String>.cleaned() = map { it.trim() }.filter { it.isNotEmpty() }

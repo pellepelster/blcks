@@ -1,15 +1,12 @@
 package de.solidblocks.cloud.backend.pages
 
+import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.domain.DomainsService
 import de.solidblocks.cloud.backend.metrics.MetricsRange
-import de.solidblocks.cloud.backend.model.ResourceReferenceResponse
+import de.solidblocks.cloud.backend.model.NamedResourceReferenceResponse
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
-import de.solidblocks.cloud.backend.pages.model.PageMetricsResponse
-import de.solidblocks.cloud.backend.pages.model.PageMetricsSeriesResponse
-import de.solidblocks.cloud.backend.pages.model.PageMetricsStatusCodeResponse
-import de.solidblocks.cloud.backend.pages.model.PageResponse
-import de.solidblocks.cloud.backend.pages.model.UpdatePageRequest
+import de.solidblocks.cloud.backend.pages.model.*
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.service.PagesService
 import de.solidblocks.cloud.backend.service.ServicesService
@@ -27,16 +24,10 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.security.core.annotation.AuthenticationPrincipal
-import org.springframework.web.bind.annotation.GetMapping
-import org.springframework.web.bind.annotation.PathVariable
-import org.springframework.web.bind.annotation.PutMapping
-import org.springframework.web.bind.annotation.RequestBody
-import org.springframework.web.bind.annotation.RequestMapping
-import org.springframework.web.bind.annotation.RequestParam
-import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.bind.annotation.*
 import org.springframework.web.server.ResponseStatusException
 import java.io.IOException
-import java.util.UUID
+import java.util.*
 
 @RestController
 @RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
@@ -47,6 +38,7 @@ class PagesController(
     private val pagesService: PagesService,
     private val domainsService: DomainsService,
     private val pageMetricsService: PageMetricsService,
+    private val baseConfiguration: SolidblocksBaseConfiguration,
 ) {
     @Operation(operationId = "listPages")
     @GetMapping(value = ["/pages"])
@@ -69,12 +61,10 @@ class PagesController(
         val page =
             servicesService.get(ServiceId(id), principal.permissions())?.takeIf { it.type == PagesService.TYPE }
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        // only the single get carries the stored configuration; the list stays lean
         return toResponse(
             page,
             principal.tenantName.name,
             principal.permissions(),
-            servicesService.getConfiguration(page.id, principal.permissions()) ?: emptyMap(),
         )
     }
 
@@ -89,10 +79,6 @@ class PagesController(
         @PathVariable id: UUID,
         @RequestParam(required = false) range: String?,
     ): PageMetricsResponse {
-        // the permission conditions in the repository are the authorization: another
-        // tenant's page is not returned at all. The resource id the log query is built
-        // from comes from this entity and never from the request, or any tenant could
-        // ask for any other tenant's logs
         val page =
             servicesService.get(ServiceId(id), principal.permissions())?.takeIf { it.type == PagesService.TYPE }
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
@@ -137,7 +123,6 @@ class PagesController(
             updated,
             principal.tenantName.name,
             permissions,
-            servicesService.getConfiguration(updated.id, permissions) ?: emptyMap(),
         )
     }
 
@@ -167,7 +152,6 @@ class PagesController(
         page: ServiceEntity,
         tenantName: String,
         permissions: ResourcePermissions,
-        configuration: Map<String, Any> = emptyMap(),
     ): PageResponse {
         val credentials =
             pagesService.credentials(page.id)
@@ -175,7 +159,11 @@ class PagesController(
 
         val domains =
             domainsService.listForService(page.id, permissions).map {
-                ResourceReferenceResponse(id = it.id.uuid.toString(), resourceId = null, name = it.name.name)
+                NamedResourceReferenceResponse(
+                    id = it.id.uuid.toString(),
+                    resourceId = it.resourceId.id,
+                    name = it.name.name,
+                )
             }
 
         return PageResponse(
@@ -191,11 +179,14 @@ class PagesController(
             s3Endpoint = caddyProxyManager.s3Endpoint,
             accessKey = credentials.accessKey,
             secretKey = credentials.secretKey,
-            url = "http://${caddyProxyManager.pageHost(tenantName, page.name.name)}",
-        ).apply {
-            // the typed `domains` field is the wire representation of the connections;
-            // drop the manager's id overlay so the key is not emitted twice
-            this.configuration.putAll(configuration - "domains")
-        }
+            listOf(
+                "${baseConfiguration.scheme()}://${
+                    caddyProxyManager.pageHost(
+                        tenantName,
+                        page.name.name,
+                    )
+                }",
+            ) + domains.map { "${baseConfiguration.scheme()}://${it.name}" },
+        )
     }
 }

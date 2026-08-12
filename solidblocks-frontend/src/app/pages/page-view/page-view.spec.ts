@@ -55,7 +55,8 @@ describe('PageView', () => {
     s3Endpoint: 'http://s3.blcks.local',
     accessKey: 'the-access-key',
     secretKey: 'the-secret-key',
-    url: 'http://my-site.tenant1.blcks.local',
+    // the page's own address first, then the connected domains
+    endpoints: ['http://my-site.tenant1.blcks.local', 'http://example.com'],
   };
 
   function flushCommon(): void {
@@ -110,7 +111,7 @@ describe('PageView', () => {
     expect(el.querySelector('.status-text-running')?.textContent).toContain('ok');
   });
 
-  it('renders the served-at address and the connected domains on the endpoints tab', async () => {
+  it('renders every address the page is served at on the endpoints tab', async () => {
     const harness = await RouterTestingHarness.create('/pages/1/endpoints');
 
     flushCommon();
@@ -119,35 +120,35 @@ describe('PageView', () => {
     const el = harness.fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Endpoints');
     expect(el.textContent).toContain('Served at');
-    expect(el.querySelector('a[href="http://my-site.tenant1.blcks.local"]')).not.toBeNull();
 
-    // the connected domain is linked under the same scheme as the page address
-    const domain = el.querySelector('a[href="http://example.com"]');
-    expect(domain?.textContent).toContain('example.com');
+    // the page address and the connected domain are listed the same way, in the
+    // order the backend sends them
+    const links = Array.from(el.querySelectorAll('blcks-page-endpoints a[href]'));
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(PAGE.endpoints);
+    expect(links.map((link) => link.textContent?.trim())).toEqual(PAGE.endpoints);
 
     // every address opens in a new tab, so the console stays put (the tab nav
     // above is router navigation and stays in place)
-    const links = Array.from(el.querySelectorAll('.card-body a[href]'));
-    expect(links.length).toBeGreaterThan(0);
     links.forEach((link) => {
       expect(link.getAttribute('target')).toBe('_blank');
       expect(link.getAttribute('rel')).toBe('noopener');
     });
   });
 
-  it('shows a placeholder when no domain is connected to the page', async () => {
+  it('shows a placeholder when the page has no endpoints', async () => {
     const harness = await RouterTestingHarness.create('/pages/1/endpoints');
 
     httpTesting
       .match((req) => req.method === 'GET' && req.url.endsWith('/pages/1'))
-      .forEach((req) => req.flush({ ...PAGE, domains: [] }));
+      .forEach((req) => req.flush({ ...PAGE, endpoints: [] }));
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1/status'))
       .flush({ status: 'ok', health: 'healthy' });
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('Domains');
-    expect(el.querySelector('a[href="http://example.com"]')).toBeNull();
+    expect(el.textContent).toContain('Served at');
+    expect(el.querySelector('blcks-page-endpoints a[href]')).toBeNull();
+    expect(el.querySelector('blcks-page-endpoints .font-mono')?.textContent).toBe('-');
   });
 });

@@ -30,8 +30,6 @@ kotlin {
     sourceSets["main"].kotlin.srcDir(layout.buildDirectory.dir("generated-src/jooq/main"))
 }
 
-tasks.named("compileKotlin") { dependsOn("generateJooq") }
-
 val jooqDbUrl = "jdbc:postgresql://localhost:5432/jooq"
 val jooqDbUser = "postgres"
 val jooqDbPassword = "postgres"

@@ -1,6 +1,6 @@
 package de.solidblocks.cloud.backend.log.model
 
-import de.solidblocks.cloud.backend.model.ResourceReferenceResponse
+import de.solidblocks.cloud.backend.model.NamedResourceReferenceResponse
 
 data class ActivityLogPageResponse(
     val entries: List<ActivityLogResponse>,
@@ -14,11 +14,11 @@ data class ActivityLogResponse(
     val line: String,
     val severity: String,
     val timestamp: String,
-    val tenant: ResourceReferenceResponse?,
-    val resourceGroup: ResourceReferenceResponse?,
-    val environment: ResourceReferenceResponse?,
-    val service: ResourceReferenceResponse?,
-    val deployment: ResourceReferenceResponse?,
-    val server: ResourceReferenceResponse?,
+    val tenant: NamedResourceReferenceResponse?,
+    val resourceGroup: NamedResourceReferenceResponse?,
+    val environment: NamedResourceReferenceResponse?,
+    val service: NamedResourceReferenceResponse?,
+    val deployment: NamedResourceReferenceResponse?,
+    val server: NamedResourceReferenceResponse?,
     val actor: String?,
 )

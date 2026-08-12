@@ -12,8 +12,6 @@ node {
   version.set("22.22.3")
 }
 
-// The frontend needs the full API surface, including the wizard UI configuration
-// endpoint and its polymorphic ConfigurationOption schemas (see OpenApiGroupsConfig).
 val openApiSpec = project(":solidblocks-controller").layout.buildDirectory.file("openapi/frontend-openapi.json")
 
 openApiGenerate {

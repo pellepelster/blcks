@@ -218,7 +218,6 @@ export const de: Messages = {
     endpoints: {
       errorText: 'Die Page konnte nicht geladen werden.',
       servedAt: 'Erreichbar unter',
-      domains: 'Domains',
     },
     metrics: {
       errorText: 'Die Metriken konnten nicht geladen werden.',

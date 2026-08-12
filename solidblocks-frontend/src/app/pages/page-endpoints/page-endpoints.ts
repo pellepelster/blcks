@@ -4,10 +4,6 @@ import { ActivatedRoute } from '@angular/router';
 import { PageResponse, PagesControllerService } from '../../api';
 import { Translations } from '../../i18n';
 
-/**
- * "Endpoints" tab of the pages view: the addresses the page is reachable at —
- * the address it is served under and the domains connected to it.
- */
 @Component({
   selector: 'blcks-page-endpoints',
   template: `
@@ -18,20 +14,14 @@ import { Translations } from '../../i18n';
         <div class="card">
           <div class="card-body">
             <div class="label-mono">{{ t().pages.endpoints.servedAt }}</div>
-            <a class="font-mono" [href]="p.url" target="_blank" rel="noopener">{{ p.url }}</a>
 
-            <div class="label-mono mt-3">{{ t().pages.endpoints.domains }}</div>
-            @if (p.domains.length) {
+            @if (p.endpoints.length) {
               <ul class="list-unstyled mb-0">
-                @for (domain of p.domains; track domain.id) {
+                @for (endpoint of p.endpoints; track endpoint) {
                   <li>
-                    <a
-                      class="font-mono"
-                      [href]="domainUrl(domain.name)"
-                      target="_blank"
-                      rel="noopener"
-                      >{{ domain.name }}</a
-                    >
+                    <a class="font-mono" [href]="endpoint" target="_blank" rel="noopener">{{
+                      endpoint
+                    }}</a>
                   </li>
                 }
               </ul>
@@ -53,17 +43,10 @@ export class PageEndpoints {
   protected readonly page = signal<PageResponse | null>(null);
   protected readonly loadError = signal(false);
 
-  /** Connected domains are served the same way as the page's own address. */
-  private readonly scheme = computed(() => this.page()?.url.split('://')[0] ?? 'http');
-
   constructor() {
     this.pagesService.getPage(this.id).subscribe({
       next: (page) => this.page.set(page),
       error: () => this.loadError.set(true),
     });
-  }
-
-  protected domainUrl(name: string | undefined): string {
-    return `${this.scheme()}://${name}`;
   }
 }

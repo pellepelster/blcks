@@ -3,6 +3,7 @@ package de.solidblocks.cloud.model.domains
 import de.solidblocks.cloud.model.BaseNamedRepository
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
+import de.solidblocks.cloud.model.ModelConstants.newResourceId
 import de.solidblocks.cloud.model.db.tables.references.DOMAINS
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.entities.DomainId
@@ -44,9 +45,10 @@ class DomainsRepository(
             .columns(
                 DOMAINS.ID,
                 DOMAINS.NAME,
+                DOMAINS.RESOURCE_ID,
                 DOMAINS.TENANT,
                 DOMAINS.CREATED,
-            ).values(id.uuid, name, tenant.uuid, modelNow())
+            ).values(id.uuid, name, newResourceId(), tenant.uuid, modelNow())
             .execute()
 
         return checkNotNull(get(id, permissions)) {

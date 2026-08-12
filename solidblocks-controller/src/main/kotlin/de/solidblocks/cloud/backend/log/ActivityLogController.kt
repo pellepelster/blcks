@@ -2,6 +2,7 @@ package de.solidblocks.cloud.backend.log
 
 import de.solidblocks.cloud.backend.log.model.ActivityLogPageResponse
 import de.solidblocks.cloud.backend.log.model.ActivityLogResponse
+import de.solidblocks.cloud.backend.model.NamedResourceReferenceResponse
 import de.solidblocks.cloud.backend.model.ResourceReferenceResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.model.entities.EntityId
@@ -84,8 +85,7 @@ class ActivityLogController(
         )
 
     private fun NamedResourceEntityReference<*, *, *>.toResponse() =
-        ResourceReferenceResponse(id = id.uuid.toString(), resourceId = resourceId.id, name = name.name)
+        NamedResourceReferenceResponse(id = id.uuid.toString(), resourceId = resourceId.id, name = name.name)
 
-    private fun ResourceEntityReference<*, *>.toResponse() =
-        ResourceReferenceResponse(id = id.uuid.toString(), resourceId = resourceId.id, name = null)
+    private fun ResourceEntityReference<*, *>.toResponse() = ResourceReferenceResponse(id = id.uuid.toString(), resourceId = resourceId.id)
 }

@@ -1,8 +1,9 @@
 package de.solidblocks.cloud.model.deployments
 
 import de.solidblocks.cloud.model.entities.DeploymentId
+import de.solidblocks.cloud.model.entities.DeploymentName
 import de.solidblocks.cloud.model.entities.DeploymentResourceId
-import de.solidblocks.cloud.model.entities.ResourceEntity
+import de.solidblocks.cloud.model.entities.NamedResourceEntity
 import de.solidblocks.cloud.model.entities.ResourceEntityReference
 import de.solidblocks.cloud.model.entities.ServerId
 import de.solidblocks.cloud.model.entities.ServerResourceId
@@ -15,6 +16,7 @@ import java.time.Instant
 data class DeploymentEntity(
     override val id: DeploymentId,
     override val resourceId: DeploymentResourceId,
+    override val name: DeploymentName,
     val service: ServiceEntityReference,
     val servers: List<ResourceEntityReference<ServerId, ServerResourceId>>,
     val version: Int,
@@ -23,4 +25,4 @@ data class DeploymentEntity(
     val created: Instant,
     val health: HealthEntity,
     val status: StatusEntity,
-) : ResourceEntity<DeploymentId, DeploymentResourceId>
+) : NamedResourceEntity<DeploymentId, DeploymentResourceId, DeploymentName>
