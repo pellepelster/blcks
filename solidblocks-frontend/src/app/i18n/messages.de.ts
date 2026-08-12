@@ -85,7 +85,12 @@ export const de: Messages = {
   },
   landing: {
     register: 'Registrieren',
+    registerTitle: 'Konto erstellen',
+    registerText:
+      'Managed Services ohne Zeremonie — mit einem Menschen, wenn du einen brauchst. Veröffentliche statische Seiten mit einem einzigen hugo deploy, starte verwaltetes PostgreSQL und Keycloak oder bringe eigene Workloads mit — auf deinen eigenen Domains mit automatischem HTTPS. Erstelle ein kostenloses Konto und bring deinen ersten Service in wenigen Minuten online.',
     login: 'Anmelden',
+    loginTitle: 'Willkommen zurück',
+    loginText: 'Melde dich an, wenn du bereits ein Konto hast.',
   },
   home: {
     title: 'Workspace',

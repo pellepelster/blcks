@@ -3,6 +3,7 @@ import { computed, DOCUMENT, inject, Injectable, signal } from '@angular/core';
 import {
   DEFAULT_LOCALE,
   type Locale,
+  readLinkLocale,
   readStoredLocale,
   resolveLocale,
   storeLocale,
@@ -35,7 +36,14 @@ export class Translations {
    * blcks.config.ts).
    */
   initialize(localeClaim: string | undefined): void {
-    this.setLocale(resolveLocale(localeClaim, readStoredLocale(), navigator.languages));
+    this.setLocale(
+      resolveLocale(
+        readLinkLocale(this.document.location.search),
+        localeClaim,
+        readStoredLocale(),
+        navigator.languages,
+      ),
+    );
   }
 
   /** Applies a locale. Does not persist — see {@link choose} for a user's pick. */

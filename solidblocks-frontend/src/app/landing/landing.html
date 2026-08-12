@@ -1,8 +1,26 @@
-<div class="page">
-  <div class="d-flex gap-2">
-    <a routerLink="/registration" class="btn btn-primary">{{ t().landing.register }}</a>
-    <button type="button" class="btn btn-outline-primary" (click)="login()">
-      {{ t().landing.login }}
-    </button>
+<blcks-locale-switcher class="landing-locale" />
+
+<div class="landing-cards">
+  <div class="card landing-card">
+    <div class="card-body d-flex flex-column">
+      <h2 class="card-title">{{ t().landing.registerTitle }}</h2>
+      <p class="card-text">{{ t().landing.registerText }}</p>
+      <a routerLink="/registration" class="btn btn-primary mt-auto align-self-center">
+        {{ t().landing.register }}
+      </a>
+    </div>
+  </div>
+  <div class="card landing-card">
+    <div class="card-body d-flex flex-column">
+      <h2 class="card-title">{{ t().landing.loginTitle }}</h2>
+      <p class="card-text">{{ t().landing.loginText }}</p>
+      <button
+        type="button"
+        class="btn btn-outline-primary mt-auto align-self-center"
+        (click)="login()"
+      >
+        {{ t().landing.login }}
+      </button>
+    </div>
   </div>
 </div>

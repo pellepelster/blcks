@@ -1,0 +1,27 @@
+/* Fill the scroll pane so the cards center in the viewport, not the content. */
+:host {
+  position: relative;
+  display: flex;
+  min-height: 100%;
+  align-items: center;
+  justify-content: center;
+}
+
+.landing-locale {
+  position: absolute;
+  top: 1rem;
+  right: 1.25rem;
+}
+
+.landing-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: 24px 28px;
+}
+
+.landing-card {
+  width: 24rem;
+  max-width: 100%;
+}

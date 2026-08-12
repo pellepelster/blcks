@@ -13,23 +13,32 @@ export function toLocale(tag: string | null | undefined): Locale | undefined {
 }
 
 /**
- * First match wins: a locale the user picked here, then the Keycloak `locale` claim
- * (their account language), then the browser's languages, else English. The stored
- * choice outranks the claim because it is the more recent deliberate act — otherwise
- * the language switcher would be undone on the next reload. Takes all three inputs so
- * the precedence chain is testable without stubbing globals.
+ * First match wins: a `?lang=` link parameter, then a locale the user picked here,
+ * then the Keycloak `locale` claim (their account language), then the browser's
+ * languages, else English. The link outranks everything because following it is the
+ * most recent deliberate act (e.g. the German solidblocks.de linking with `?lang=de`);
+ * the stored choice outranks the claim for the same reason — otherwise the language
+ * switcher would be undone on the next reload. Takes all four inputs so the
+ * precedence chain is testable without stubbing globals.
  */
 export function resolveLocale(
+  link: string | null,
   claim: string | undefined,
   stored: string | null,
   browser: readonly string[],
 ): Locale {
   return (
+    toLocale(link) ??
     toLocale(stored) ??
     toLocale(claim) ??
     browser.map(toLocale).find((locale) => locale !== undefined) ??
     DEFAULT_LOCALE
   );
+}
+
+/** Reads the `lang` query parameter, so inbound links can preselect the language. */
+export function readLinkLocale(search: string): string | null {
+  return new URLSearchParams(search).get('lang');
 }
 
 /** Reads the local override; storage access throws when cookies are blocked. */

@@ -2,7 +2,7 @@ import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { Auth } from '../auth/auth';
-import { Translations } from '../i18n';
+import { LocaleSwitcher, Translations } from '../i18n';
 
 /**
  * Anonymous landing page at `/`: offers registration and login. Authenticated
@@ -10,8 +10,9 @@ import { Translations } from '../i18n';
  */
 @Component({
   selector: 'blcks-landing',
-  imports: [RouterLink],
+  imports: [RouterLink, LocaleSwitcher],
   templateUrl: './landing.html',
+  styleUrl: './landing.css',
 })
 export class Landing {
   protected readonly t = inject(Translations).messages;

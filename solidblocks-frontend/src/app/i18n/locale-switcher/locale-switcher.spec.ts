@@ -11,9 +11,9 @@ describe('LocaleSwitcher', () => {
     return fixture;
   }
 
-  function button(fixture: ReturnType<typeof create>, locale: string) {
+  function button(fixture: ReturnType<typeof create>) {
     return (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-      `[data-locale="${locale}"]`,
+      '[data-locale]',
     )!;
   }
 
@@ -22,34 +22,31 @@ describe('LocaleSwitcher', () => {
     TestBed.inject(Translations).setLocale('en');
   });
 
-  it('offers every supported locale', () => {
-    const buttons = (create().nativeElement as HTMLElement).querySelectorAll('[data-locale]');
-    expect(Array.from(buttons).map((b) => b.getAttribute('data-locale'))).toEqual(['en', 'de']);
+  it('offers only the language it would switch to', () => {
+    const fixture = create();
+    const buttons = (fixture.nativeElement as HTMLElement).querySelectorAll('[data-locale]');
+    expect(Array.from(buttons).map((b) => b.getAttribute('data-locale'))).toEqual(['de']);
   });
 
-  it('marks the active locale as pressed', () => {
-    const fixture = create();
-    expect(button(fixture, 'en').getAttribute('aria-pressed')).toBe('true');
-    expect(button(fixture, 'de').getAttribute('aria-pressed')).toBe('false');
+  it('names the other language in its own language, so a reader recognises theirs', () => {
+    expect(button(create()).getAttribute('aria-label')).toBe('Deutsch');
   });
 
-  it('names each language in its own language, so a reader recognises theirs', () => {
-    const fixture = create();
-    expect(button(fixture, 'en').getAttribute('aria-label')).toBe('English');
-    expect(button(fixture, 'de').getAttribute('aria-label')).toBe('Deutsch');
+  it('shows the other language flag', () => {
+    expect(button(create()).querySelector('img')!.getAttribute('src')).toBe('img/flags/de.svg');
   });
 
-  it('switches the locale when a language is picked', async () => {
+  it('toggles the locale when clicked', async () => {
     const fixture = create();
-    button(fixture, 'de').click();
+    button(fixture).click();
     await fixture.whenStable();
 
     expect(TestBed.inject(Translations).locale()).toBe('de');
-    expect(button(fixture, 'de').getAttribute('aria-pressed')).toBe('true');
+    expect(button(fixture).getAttribute('data-locale')).toBe('en');
   });
 
   it('remembers the pick, so it survives a reload', () => {
-    button(create(), 'de').click();
+    button(create()).click();
     expect(localStorage.getItem(LOCALE_STORAGE_KEY)).toBe('de');
   });
 });

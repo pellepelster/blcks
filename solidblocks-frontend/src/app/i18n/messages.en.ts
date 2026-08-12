@@ -100,7 +100,12 @@ export const en = {
   },
   landing: {
     register: 'Register',
+    registerTitle: 'Create your account',
+    registerText:
+      'Managed services without the ceremony, with a human when you need one. Publish static sites with a single hugo deploy, spin up managed PostgreSQL and Keycloak, or bring your own workloads — on your own domains with automatic HTTPS. Create a free account and have your first service online in minutes.',
     login: 'Log in',
+    loginTitle: 'Welcome back',
+    loginText: 'Log in if you already have an account.',
   },
   home: {
     // Fallback only — the page is titled after the workspace once whoami answers.
