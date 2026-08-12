@@ -6,7 +6,9 @@ import de.solidblocks.s3.api.S3ErrorXml
 import de.solidblocks.s3.auth.SigV4AuthenticationFilter
 import de.solidblocks.s3.auth.SigV4Verifier
 import de.solidblocks.s3.storage.FilesystemStorageBackend
+import de.solidblocks.s3.storage.S3BucketPathResolver
 import de.solidblocks.s3.storage.S3StorageBackend
+import org.springframework.beans.factory.ObjectProvider
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -25,8 +27,17 @@ import java.nio.file.Path
 @Configuration
 @EnableConfigurationProperties(S3Properties::class)
 class S3Configuration {
+    // The resolver is optional (unlike S3AccessCallback): standalone use keeps the
+    // flat <root>/<bucket> layout, an embedding application may nest buckets.
     @Bean
-    fun s3StorageBackend(properties: S3Properties): S3StorageBackend = FilesystemStorageBackend(Path.of(properties.dataDir))
+    fun s3StorageBackend(
+        properties: S3Properties,
+        resolver: ObjectProvider<S3BucketPathResolver>,
+    ): S3StorageBackend =
+        FilesystemStorageBackend(
+            Path.of(properties.dataDir),
+            resolver.getIfAvailable { S3BucketPathResolver.FLAT },
+        )
 
     @Bean
     fun s3Controller(

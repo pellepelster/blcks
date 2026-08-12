@@ -7,7 +7,6 @@ import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
-import de.solidblocks.cloud.backend.service.PagesService
 import de.solidblocks.cloud.backend.validation.validateName
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.ModelConstants.DEFAULT_RESOURCE_GROUP_NAME
@@ -21,8 +20,6 @@ import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.cloud.model.tenants.TenantPurgeRepository
 import de.solidblocks.cloud.model.tenants.TenantsRepository
 import de.solidblocks.core.utils.isOpenApiProfile
-import de.solidblocks.keycloak.KeycloakManager
-import de.solidblocks.s3.storage.S3StorageBackend
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
 import org.springframework.context.annotation.Lazy
@@ -40,8 +37,8 @@ class TenantsService(
     private val resourceGroupService: ResourceGroupService,
     private val environmentService: EnvironmentService,
     private val purgeRepository: TenantPurgeRepository,
-    private val keycloakManager: KeycloakManager,
-    private val s3StorageBackend: S3StorageBackend,
+    // every system that stores tenant data outside the database; see the wipe below
+    private val tenantDataManagers: List<TenantDataManager>,
     // reaches back into the service layer, which collects the service managers
     @Lazy private val caddyProxyManager: CaddyProxyManager,
 ) {
@@ -78,30 +75,45 @@ class TenantsService(
     ): TenantEntity? = repository.get(name, permissions)
 
     /**
-     * Admin wipe: removes the tenant and everything below it — the database rows
-     * (atomically, see [TenantPurgeRepository]), the entities' scheduled jobs, the
-     * page services' bucket data, and the Keycloak group with all its members.
-     * The external cleanups run after the database commit and are best-effort.
-     * Returns false when no tenant [name] exists; the Keycloak cleanup still runs
-     * then, so re-running completes a wipe that failed after the database part.
+     * Admin wipe: removes the tenant and everything below it — first every
+     * [TenantDataManager]'s data (page storage, Keycloak, …), then the database rows
+     * (atomically, see [TenantPurgeRepository]) and the entities' scheduled jobs.
+     *
+     * The external resources go first because the rows are what a retry would need
+     * to find them again: deleting the rows while data is still out there strands it
+     * for good. So anything that cannot be removed fails the whole wipe, leaving the
+     * tenant intact and re-runnable, and the rows are only dropped once every manager
+     * reports its side gone.
+     *
+     * Returns false when no tenant [name] exists; the name-keyed cleanups still run
+     * then, so re-running completes a wipe that failed after the external part.
      */
     fun delete(name: TenantName): Boolean {
         val tenant = repository.get(name, adminPermissions())
         if (tenant == null) {
-            keycloakManager.deleteGroupWithMembers(name.name)
+            // without a row there is no resource id, so only the name-keyed data of a
+            // half-wiped tenant can still be reached
+            tenantDataManagers.forEach { it.deleteTenantData(name) }
             return false
+        }
+
+        val failed =
+            tenantDataManagers.filterNot { manager ->
+                // both keys: each system stores its data under one of them, and a failing
+                // one must not stop the rest from removing what they can
+                val byResourceId = manager.deleteTenantData(tenant.resourceId)
+                val byName = manager.deleteTenantData(name)
+                byResourceId && byName
+            }
+
+        check(failed.isEmpty()) {
+            "${failed.map { it.system }} did not remove everything, keeping ${tenant.logText()} so the wipe can be retried"
         }
 
         val purge = purgeRepository.purge(tenant.id)
         logger.info { "purged ${tenant.logText()}: ${purge.entityIds.size} entities" }
 
         purge.entityIds.forEach { jobManager.deleteAllJobsFor(it) }
-
-        purge.services
-            .filter { it.type == PagesService.TYPE }
-            .forEach { s3StorageBackend.deleteBucket(PagesService.bucket(name.name, it.name)) }
-
-        keycloakManager.deleteGroupWithMembers(name.name)
 
         // the tenant's page sites disappear from the proxy
         caddyProxyManager.reconcile()

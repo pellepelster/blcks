@@ -16,13 +16,15 @@ import kotlin.io.path.isRegularFile
 import kotlin.streams.asSequence
 
 /**
- * Stores objects as plain files below [root]:
+ * Stores objects as plain files below [root]. Where a bucket lives below the root is
+ * decided by the [resolver] (flat `<root>/<bucket>` by default; an embedding
+ * application can nest buckets arbitrarily). Inside a bucket's directory:
  *
  * ```
- * <root>/<bucket>/data/<key…>        object bytes (keys with / become nested directories)
- * <root>/<bucket>/meta/<key…>.json   etag and client supplied metadata
- * <root>/<bucket>/tmp/<uuid>         staging area for atomic writes
- * <root>/<bucket>/uploads/<id>/      multipart state (meta.json, part-00001…, part-00001.md5)
+ * <bucket dir>/data/<key…>        object bytes (keys with / become nested directories)
+ * <bucket dir>/meta/<key…>.json   etag and client supplied metadata
+ * <bucket dir>/tmp/<uuid>         staging area for atomic writes
+ * <bucket dir>/uploads/<id>/      multipart state (meta.json, part-00001…, part-00001.md5)
  * ```
  *
  * Writes stream through an MD5 digest into `tmp` and are moved into place atomically,
@@ -31,6 +33,7 @@ import kotlin.streams.asSequence
  */
 class FilesystemStorageBackend(
     private val root: Path,
+    private val resolver: S3BucketPathResolver = S3BucketPathResolver.FLAT,
 ) : S3StorageBackend {
     private val mapper: ObjectMapper = jacksonObjectMapper()
 
@@ -333,8 +336,9 @@ class FilesystemStorageBackend(
         if (!bucket.matches(BUCKET_NAME_REGEX)) {
             return
         }
-        // resolve without requireBucket, which would create the directories
-        val bucketRoot = root.resolve(bucket)
+        // resolve without requireBucket, which would create the directories; an
+        // unknown bucket is a no-op, matching the invalid-name case above
+        val bucketRoot = resolveBucketDir(bucket) ?: return
         if (Files.exists(bucketRoot)) {
             bucketRoot.toFile().deleteRecursively()
         }
@@ -342,9 +346,20 @@ class FilesystemStorageBackend(
 
     private fun requireBucket(bucket: String): Path {
         if (!bucket.matches(BUCKET_NAME_REGEX)) throw NoSuchBucketException(bucket)
-        val bucketRoot = root.resolve(bucket)
+        val bucketRoot = resolveBucketDir(bucket) ?: throw NoSuchBucketException(bucket)
         listOf(DATA, META, TMP, UPLOADS).forEach { Files.createDirectories(bucketRoot.resolve(it)) }
         return bucketRoot
+    }
+
+    /** The bucket's directory per [resolver], confined to [root]; null for an unknown bucket. */
+    private fun resolveBucketDir(bucket: String): Path? {
+        val relative = resolver.resolve(bucket) ?: return null
+        val base = root.normalize()
+        val resolved = root.resolve(relative).normalize()
+        require(resolved.startsWith(base) && resolved != base) {
+            "resolved bucket path '$relative' escapes the storage root"
+        }
+        return resolved
     }
 
     private fun uploadDir(

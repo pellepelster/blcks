@@ -4,6 +4,7 @@ import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.domain.DomainsService
 import de.solidblocks.cloud.backend.jobs.DisableJobs
 import de.solidblocks.cloud.backend.register.TenantProvisioner
+import de.solidblocks.cloud.backend.s3.PageStorageManager
 import de.solidblocks.cloud.backend.service.PagesService
 import de.solidblocks.cloud.backend.service.ServicesService
 import de.solidblocks.cloud.model.db.tables.references.CONFIGURATION_VALUES
@@ -21,12 +22,16 @@ import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.keycloak.KeycloakManager
-import de.solidblocks.s3.storage.S3StorageBackend
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.mockito.Mockito.doReturn
 import org.mockito.Mockito.verify
+import org.mockito.Mockito.`when`
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import java.util.UUID
@@ -46,10 +51,10 @@ class TenantsServiceDeleteTest
         private val domainsService: DomainsService,
         private val tenantProvisioner: TenantProvisioner,
         private val keycloakManager: KeycloakManager,
-        private val s3StorageBackend: S3StorageBackend,
+        private val pageStorageManager: PageStorageManager,
     ) {
         @Test
-        fun `delete removes the whole tenant graph and cleans up keycloak and bucket data`(modelTestbed: ModelTestbed) {
+        fun `delete removes the whole tenant graph and cleans up keycloak and stored data`(modelTestbed: ModelTestbed) {
             val name = randomName("tenant")
             tenantProvisioner.provision(name, UUID.randomUUID().toString())
             val tenant = tenantsService.getByName(TenantName(name), adminPermissions())!!
@@ -74,7 +79,44 @@ class TenantsServiceDeleteTest
             dsl.fetchCount(CONFIGURATION_VALUES, CONFIGURATION_VALUES.ENTITY.eq(page.id.uuid)) shouldBe 0
 
             verify(keycloakManager).deleteGroupWithMembers(name)
-            verify(s3StorageBackend).deleteBucket(PagesService.bucket(name, "site"))
+            verify(pageStorageManager).deleteTenantData(tenant.resourceId)
+        }
+
+        @Test
+        fun `delete keeps the tenant when the keycloak group survives, so the wipe can be retried`(modelTestbed: ModelTestbed) {
+            val name = randomName("tenant")
+            tenantProvisioner.provision(name, UUID.randomUUID().toString())
+            val tenant = tenantsService.getByName(TenantName(name), adminPermissions())!!
+
+            // the name is unique to this test, so the general stub keeps serving the others
+            `when`(keycloakManager.deleteGroupWithMembers(name)).thenReturn(false)
+
+            val exception = shouldThrow<IllegalStateException> { tenantsService.delete(TenantName(name)) }
+            exception.message.shouldNotBeNull() shouldContain "keycloak"
+
+            // the rows survive: they are what a retry needs to find the external data again
+            tenantsService.getByName(TenantName(name), adminPermissions()).shouldNotBeNull()
+            modelTestbed.dsl.fetchCount(RESOURCE_GROUPS, RESOURCE_GROUPS.TENANT.eq(tenant.id.uuid)) shouldBe 1
+
+            // every manager still ran: one failing must not stop the others cleaning up
+            verify(pageStorageManager).deleteTenantData(tenant.resourceId)
+        }
+
+        @Test
+        fun `delete keeps the tenant when the stored data survives, so the wipe can be retried`(modelTestbed: ModelTestbed) {
+            val name = randomName("tenant")
+            tenantProvisioner.provision(name, UUID.randomUUID().toString())
+            val tenant = tenantsService.getByName(TenantName(name), adminPermissions())!!
+
+            // resource ids are unique per tenant, so the other tests keep the real behaviour;
+            // doReturn, so stubbing the spy does not run the real delete first
+            doReturn(false).`when`(pageStorageManager).deleteTenantData(tenant.resourceId)
+
+            val exception = shouldThrow<IllegalStateException> { tenantsService.delete(TenantName(name)) }
+            exception.message.shouldNotBeNull() shouldContain "page storage"
+
+            tenantsService.getByName(TenantName(name), adminPermissions()).shouldNotBeNull()
+            modelTestbed.dsl.fetchCount(RESOURCE_GROUPS, RESOURCE_GROUPS.TENANT.eq(tenant.id.uuid)) shouldBe 1
         }
 
         @Test

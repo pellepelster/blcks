@@ -80,10 +80,12 @@ class AdminController(
     ): List<AdminTenantResponse> = tenantsService.list(adminPermissions()).map { it.toResponse() }
 
     /**
-     * Removes a tenant and all its data: the whole database graph, scheduled
-     * jobs, page bucket data, and the Keycloak group with its members. On an
-     * unknown tenant the Keycloak cleanup still runs before the 404, so a
-     * partially failed wipe can be completed by re-running.
+     * Removes a tenant and all its data: everything stored outside the database
+     * (page data, the Keycloak group with its members) first, then the whole
+     * database graph and the scheduled jobs. A cleanup that does not complete
+     * fails the request and leaves the tenant in place, so re-running can finish
+     * it; on an unknown tenant the name-keyed cleanups still run before the 404,
+     * for the same reason.
      */
     @Operation(operationId = "adminDeleteTenant")
     @DeleteMapping(value = ["/tenants/{name}"])

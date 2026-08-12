@@ -267,5 +267,62 @@ class FilesystemStorageBackendTest {
         parts[1].size shouldBe 3L
     }
 
+    @Test
+    fun `a resolver decides where below the root a bucket is stored`() {
+        val nested = FilesystemStorageBackend(tempDir, { bucket -> "tenants/t1/services/s1/$bucket-data" })
+
+        nested.putObject("bucket1", "index.html", "hello".byteInputStream(), ObjectMetadata())
+        val uploadId = nested.createMultipartUpload("bucket1", "big.bin", ObjectMetadata())
+        nested.uploadPart("bucket1", uploadId, 1, "data".byteInputStream())
+
+        tempDir
+            .resolve("tenants/t1/services/s1/bucket1-data/data/index.html")
+            .toFile()
+            .readText() shouldBe "hello"
+        tempDir
+            .resolve("tenants/t1/services/s1/bucket1-data/uploads/$uploadId")
+            .toFile()
+            .exists()
+            .shouldBeTrue()
+        // nothing lands in the flat location the default layout would have used
+        tempDir
+            .resolve("bucket1")
+            .toFile()
+            .exists()
+            .shouldBeFalse()
+    }
+
+    @Test
+    fun `a bucket the resolver does not know does not exist`() {
+        val empty = FilesystemStorageBackend(tempDir, { null })
+
+        shouldThrow<NoSuchBucketException> { empty.putObject("bucket1", "key.txt", "x".byteInputStream(), ObjectMetadata()) }
+        shouldThrow<NoSuchBucketException> { empty.headObject("bucket1", "key.txt") }
+        // delete is the one operation that stays quiet — there is nothing to remove
+        empty.deleteBucket("bucket1")
+    }
+
+    @Test
+    fun `deleteBucket removes the resolved directory`() {
+        val nested = FilesystemStorageBackend(tempDir, { bucket -> "tenants/t1/services/s1/$bucket-data" })
+        nested.putObject("bucket1", "index.html", "hello".byteInputStream(), ObjectMetadata())
+
+        nested.deleteBucket("bucket1")
+
+        tempDir
+            .resolve("tenants/t1/services/s1/bucket1-data")
+            .toFile()
+            .exists()
+            .shouldBeFalse()
+    }
+
+    @Test
+    fun `a resolved path escaping the root is rejected`() {
+        val escaping = FilesystemStorageBackend(tempDir, { "../outside" })
+
+        shouldThrow<IllegalArgumentException> { escaping.headObject("bucket1", "key.txt") }
+        shouldThrow<IllegalArgumentException> { escaping.deleteBucket("bucket1") }
+    }
+
     private fun String.hexToBytes() = chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 }

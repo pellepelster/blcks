@@ -33,10 +33,10 @@
         - error-pages
         - logs
 
-    - name: Ensure the s3 data directory exists
+    - name: Ensure the tenant data directory exists
       become: true
       ansible.builtin.file:
-        path: "{{ storage_mount_point }}/s3-data"
+        path: "{{ storage_mount_point }}/tenants"
         state: directory
         owner: root
         group: root
@@ -222,11 +222,12 @@
               KEYCLOAK_ADMIN_PASSWORD: "{{ blcks_keycloak_admin_password }}"
               SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWKSETURI: >-
                 http://keycloak:8080/realms/blcks/protocol/openid-connect/certs
-            # page/bucket data on the data volume, mounted at the application's
-            # default /storage/s3-data; caddy mounts the same directory at the
-            # same path, so the pushed file_server roots need no remapping
+            # per-tenant service data on the data volume, mounted below the
+            # application's default /storage/data root; caddy mounts the same
+            # directory at the same path, so the pushed file_server roots need
+            # no remapping
             volumes:
-              - "{{ storage_mount_point }}/s3-data:/storage/s3-data"
+              - "{{ storage_mount_point }}/tenants:/storage/data/tenants"
 
           - name: caddy
             image: docker.io/library/caddy:2.10.2
@@ -251,7 +252,7 @@
               # writable, unlike the mounts around it: caddy writes the access log
               # the controller configures here (see CaddyProxyManager)
               - "{{ caddy_dir }}/logs:/var/log/caddy"
-              - "{{ storage_mount_point }}/s3-data:/storage/s3-data:ro"
+              - "{{ storage_mount_point }}/tenants:/storage/data/tenants:ro"
 
     # Ships caddy's access logs to the environment's logs server, over the
     # private network. Deployed after the container stack, because caddy's log

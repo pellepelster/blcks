@@ -29,16 +29,9 @@ import java.util.UUID
 class TenantPurgeRepository(
     private val dsl: DSLContext,
 ) {
-    /** A service that was purged, for cleanups keyed by name (e.g. page bucket data). */
-    data class PurgedService(
-        val name: String,
-        val type: String,
-    )
-
     data class PurgeResult(
         /** Every deleted entity's uuid, for cleanups keyed by id (quartz jobs). */
         val entityIds: List<UUID>,
-        val services: List<PurgedService>,
     )
 
     @Transactional
@@ -71,13 +64,13 @@ class TenantPurgeRepository(
                 .where(SERVERS.TENANT.eq(tenant.uuid))
                 .fetch(SERVERS.ID)
                 .filterNotNull()
-        val services =
+        val serviceIds =
             dsl
-                .select(SERVICES.ID, SERVICES.NAME, SERVICES.TYPE)
+                .select(SERVICES.ID)
                 .from(SERVICES)
                 .where(SERVICES.RESOURCE_GROUP.`in`(resourceGroups))
-                .fetch()
-        val serviceIds = services.mapNotNull { it.get(SERVICES.ID) }
+                .fetch(SERVICES.ID)
+                .filterNotNull()
         val deployments =
             dsl
                 .select(DEPLOYMENTS.ID)
@@ -135,12 +128,6 @@ class TenantPurgeRepository(
         dsl.deleteFrom(USERS).where(USERS.ID.`in`(users)).execute()
         dsl.deleteFrom(TENANTS).where(TENANTS.ID.eq(tenant.uuid)).execute()
 
-        return PurgeResult(
-            entityIds = entityIds,
-            services =
-                services.map {
-                    PurgedService(name = it.get(SERVICES.NAME)!!, type = it.get(SERVICES.TYPE)!!)
-                },
-        )
+        return PurgeResult(entityIds = entityIds)
     }
 }

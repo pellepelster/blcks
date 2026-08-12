@@ -55,7 +55,8 @@ services:
       - "host.docker.internal:host-gateway"
     volumes:
       # the S3 storage root of the backend running on the host; page services are
-      # served from <bucket>/data below it (see CaddyProxyManager.pageRoot)
+      # served from tenants/<tenant>/services/<service>/s3-data/data below it
+      # (see CaddyProxyManager.pageRoot)
       - ../../solidblocks-controller/build/s3-data:/srv/pages:ro
       # the maintenance page served by the error routes the backend configures
       # (see CaddyProxyManager)

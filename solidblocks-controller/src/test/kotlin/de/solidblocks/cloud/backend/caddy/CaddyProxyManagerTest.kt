@@ -252,9 +252,10 @@ class CaddyProxyManagerTest {
     }
 
     @Test
-    fun `a page is served under its name, tenant and root domain from its bucket data directory`() {
+    fun `a page is served under its name, tenant and root domain from its own data directory`() {
         manager.pageHost("acme", "blog") shouldBe "blog.acme.example.com"
-        manager.pageRoot("acme", "blog") shouldBe "/srv/pages/acme-blog/data"
+        // the host is named, the directory is keyed by resource ids
+        manager.pageRoot("tenant-1", "service-1") shouldBe "/srv/pages/tenants/tenant-1/services/service-1/s3-data/data"
     }
 
     @Test
@@ -320,10 +321,14 @@ class CaddyProxyManagerTest {
     }
 
     @Test
-    fun `the config serves every page from its bucket data directory`() {
+    fun `the config serves every page from its own data directory`() {
         val routes =
             hostRoutes(
-                listOf(Page("acme", "blog", emptyList()), Page("acme", "docs", emptyList()), Page("globex", "www", emptyList())),
+                listOf(
+                    Page("acme", "blog", "tenant-1", "service-1", emptyList()),
+                    Page("acme", "docs", "tenant-1", "service-2", emptyList()),
+                    Page("globex", "www", "tenant-2", "service-3", emptyList()),
+                ),
             )
 
         // the api, s3, idp and console routes plus one per page
@@ -344,7 +349,7 @@ class CaddyProxyManagerTest {
                 .handle
                 .single()
                 .shouldBeInstanceOf<CaddyFileServer>()
-        fileServer.root shouldBe "/srv/pages/acme-blog/data"
+        fileServer.root shouldBe "/srv/pages/tenants/tenant-1/services/service-1/s3-data/data"
         fileServer.indexNames shouldBe listOf("index.html")
     }
 
@@ -398,6 +403,8 @@ class CaddyProxyManagerTest {
             Page(
                 "acme",
                 "blog",
+                "tenant-1",
+                "service-1",
                 emptyList(),
                 mapOf("tenant_resource_id" to "tenant-1", "service_resource_id" to "service-1"),
             )
@@ -422,6 +429,8 @@ class CaddyProxyManagerTest {
             Page(
                 "acme",
                 "blog",
+                "tenant-1",
+                "service-1",
                 listOf("www.acme.test"),
                 mapOf("service_resource_id" to "service-1"),
             )

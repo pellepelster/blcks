@@ -3,6 +3,7 @@ package de.solidblocks.cloud.backend
 import de.solidblocks.caddy.CaddyManager
 import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.jobs.JobsContextConfiguration
+import de.solidblocks.cloud.backend.s3.PageStorageManager
 import de.solidblocks.cloud.model.ModelConfiguration
 import de.solidblocks.core.CoreConfiguration
 import de.solidblocks.keycloak.KeycloakManager
@@ -12,7 +13,10 @@ import de.solidblocks.provider.libvirt.LibvirtConfiguration
 import de.solidblocks.s3.S3Properties
 import de.solidblocks.s3.storage.S3StorageBackend
 import de.solidblocks.victorialogs.VictoriaLogsManager
+import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.spy
+import org.mockito.Mockito.`when`
 import org.springframework.boot.SpringBootConfiguration
 import org.springframework.boot.actuate.autoconfigure.security.servlet.ManagementWebSecurityAutoConfiguration
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration
@@ -26,6 +30,7 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.ComponentScan
 import org.springframework.context.annotation.FilterType
 import org.springframework.context.annotation.Import
+import java.nio.file.Files
 
 @SpringBootConfiguration
 // bound (not a manual @Bean) so contexts that additionally import S3Configuration
@@ -74,7 +79,13 @@ import org.springframework.context.annotation.Import
 )
 class BackendServiceTestConfiguration {
     @Bean
-    fun keycloakManager(): KeycloakManager = mock()
+    fun keycloakManager(): KeycloakManager {
+        val manager: KeycloakManager = mock()
+        // a mock answers every Boolean with false, which the tenant wipe reads as a
+        // group it failed to remove; cleanups succeed unless a test stubs otherwise
+        `when`(manager.deleteGroupWithMembers(anyString())).thenReturn(true)
+        return manager
+    }
 
     // external systems are mocked by default; tests that need a real one override this bean
     @Bean
@@ -90,6 +101,14 @@ class BackendServiceTestConfiguration {
     // page bucket data lives on disk behind this backend; the wipe tests only verify the calls
     @Bean
     fun s3StorageBackend(): S3StorageBackend = mock()
+
+    // A spy over a real manager pointed at a throwaway directory, rather than a mock:
+    // it reports the real system name and really succeeds (there is nothing to delete),
+    // where an unstubbed mock would answer false and read as a failed wipe. The wipe
+    // tests still verify its calls and stub a failure.
+    @Bean
+    fun pageStorageManager(): PageStorageManager =
+        spy(PageStorageManager(S3Properties(dataDir = Files.createTempDirectory("page-storage-test").toString())))
 
     // static stand-in for the KeycloakConfig-bound properties the tests never connect to
     @Bean

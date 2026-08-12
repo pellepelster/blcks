@@ -201,17 +201,21 @@ class KeycloakManager(
 
     /**
      * Deletes the group [name] and every user that is a member of it, for the
-     * admin tenant wipe. Best-effort and idempotent: a missing group is not an
-     * error, and member/group deletion failures are logged, not thrown, so the
-     * database side of the wipe stands and a re-run can finish the cleanup.
+     * admin tenant wipe. Idempotent: a missing group is not an error. Failures are
+     * logged rather than thrown, and every step is attempted even after one fails,
+     * so a partial outage still removes what it can.
+     *
+     * Returns whether nothing of the group is left behind — the wipe checks this
+     * before it deletes the database rows a retry would need.
      */
-    fun deleteGroupWithMembers(name: String) {
+    fun deleteGroupWithMembers(name: String): Boolean {
         val groupId = findGroupId(name)
         if (groupId == null) {
             log.info { "no Keycloak group '$name' to delete" }
-            return
+            return true
         }
 
+        var complete = true
         val group = keycloak.realm(properties.realm).groups().group(groupId)
         val members =
             runCatching {
@@ -221,7 +225,9 @@ class KeycloakManager(
                     .flatten()
                     .toList()
             }.getOrElse {
+                // members that cannot even be listed cannot be reported as deleted
                 log.warn(it) { "failed to list members of Keycloak group '$name'" }
+                complete = false
                 emptyList()
             }
 
@@ -232,11 +238,19 @@ class KeycloakManager(
                     .users()
                     .delete(member.id)
                     .close()
-            }.onFailure { log.warn(it) { "failed to delete Keycloak user '${member.id}' of group '$name'" } }
+            }.onFailure {
+                log.warn(it) { "failed to delete Keycloak user '${member.id}' of group '$name'" }
+                complete = false
+            }
         }
 
         runCatching { group.remove() }
-            .onFailure { log.warn(it) { "failed to delete Keycloak group '$name'" } }
+            .onFailure {
+                log.warn(it) { "failed to delete Keycloak group '$name'" }
+                complete = false
+            }
+
+        return complete
     }
 
     /** Adds the user [userId] to the group [groupId]. */

@@ -8,6 +8,7 @@ import de.solidblocks.cloud.backend.service.PageCredentials
 import de.solidblocks.cloud.backend.service.PagesService
 import de.solidblocks.cloud.backend.service.ServicesService
 import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
@@ -15,7 +16,6 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.s3.S3Configuration
 import io.kotest.assertions.withClue
-import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -178,9 +178,11 @@ class PagesControllerIntegrationTest
             val (exitCode, output) = deploy(site, pagesService.credentials(page.id)!!)
             withClue(output) { exitCode shouldBe 0 }
 
-            // the deployed files were written to disk by the filesystem storage backend
-            Files.readString(s3Root.resolve("$bucket/data/index.html")) shouldBe "<h1>hello hugo</h1>"
-            Files.readString(s3Root.resolve("$bucket/data/css/main.css")) shouldBe "body { color: green }"
+            // the deployed files were written to disk by the filesystem storage backend,
+            // below the page service's own id-keyed directory
+            val pageData = s3Root.resolve(ModelConstants.serviceS3DataDir(tenant.resourceId.id, page.resourceId.id)).resolve("data")
+            Files.readString(pageData.resolve("index.html")) shouldBe "<h1>hello hugo</h1>"
+            Files.readString(pageData.resolve("css/main.css")) shouldBe "body { color: green }"
 
             // and they are served by caddy under <page>.<tenant>.<root-domain>, configured
             // by the caddy reconciliation the page service create triggered
@@ -204,12 +206,18 @@ class PagesControllerIntegrationTest
         @Test
         fun `deploying to a bucket without a matching page service is rejected`() {
             val site = hugoSite("unknown-tenant-unknown-page", mapOf("index.html" to "<h1>nope</h1>"))
+            val before = storedPaths()
 
             val (exitCode, _) = deploy(site, PageCredentials("made-up-key", "made-up-secret"))
 
             exitCode shouldBe 1
-            Files.exists(s3Root.resolve("unknown-tenant-unknown-page")).shouldBeFalse()
+            // a bucket that resolves to no page service never reaches the filesystem
+            storedPaths() shouldBe before
         }
+
+        /** Everything currently below the storage root, so a write shows up as a difference. */
+        private fun storedPaths(): List<String> =
+            Files.walk(s3Root).use { paths -> paths.map { s3Root.relativize(it).toString() }.sorted().toList() }
 
         companion object {
             private val s3Root: Path = Files.createTempDirectory("pages-s3")

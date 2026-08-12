@@ -7,6 +7,7 @@ import de.solidblocks.cloud.backend.service.PageCredentials
 import de.solidblocks.cloud.backend.service.PagesService
 import de.solidblocks.cloud.backend.service.ServicesService
 import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -202,13 +203,15 @@ class CaddyProxyManagerIntegrationTest
         }
 
         @Test
-        fun `a page is served from its bucket data directory`() {
-            // the storage layout the S3 backend writes: <bucket>/data/<key>
-            val pageData = pagesRoot.resolve("acme-blog/data")
+        fun `a page is served from its own data directory`() {
+            // the storage layout the S3 backend writes, keyed by resource ids
+            val pageData = pagesRoot.resolve(ModelConstants.serviceS3DataDir("tenant-1", "service-1")).resolve("data")
             Files.createDirectories(pageData)
             Files.writeString(pageData.resolve("index.html"), "<h1>acme blog</h1>")
 
-            caddyManager.updateApps(caddyProxyManager.config(listOf(CaddyProxyManager.Page("acme", "blog", emptyList()))))
+            caddyManager.updateApps(
+                caddyProxyManager.config(listOf(CaddyProxyManager.Page("acme", "blog", "tenant-1", "service-1", emptyList()))),
+            )
 
             val response = get(caddy.host, caddy.getMappedPort(80), host = "blog.acme.proxy-test.local", path = "/")
 

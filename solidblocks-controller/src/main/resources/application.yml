@@ -29,8 +29,8 @@ solidblocks:
   ip-addresses-v4: ${BLCKS_CONTROLLER_IP_ADDRESSES_V4:}
   ip-addresses-v6: ${BLCKS_CONTROLLER_IP_ADDRESSES_V6:}
   s3:
-    data-dir: ${BLCKS_S3_ROOT:/storage/s3-data}
-    data-dir-web: ${BLCKS_S3_DATA_DIR_WEB:/storage/s3-data}
+    data-dir: ${BLCKS_S3_ROOT:/storage/data}
+    data-dir-web: ${BLCKS_S3_DATA_DIR_WEB:/storage/data}
 
 # Actuator on its own port (binds all interfaces): never proxied nor published,
 # so /actuator/health is reachable for caddy's upstream health checks over the

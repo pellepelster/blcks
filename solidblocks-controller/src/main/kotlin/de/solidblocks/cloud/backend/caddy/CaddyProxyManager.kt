@@ -11,6 +11,7 @@ import de.solidblocks.cloud.backend.domain.DomainsService
 import de.solidblocks.cloud.backend.service.PagesService
 import de.solidblocks.cloud.backend.service.ServicesService
 import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -43,7 +44,7 @@ import java.util.concurrent.TimeUnit
  * - `console.<root-domain>` reverse proxies to this application, which serves the
  *   console (the Angular frontend baked into the jar) statically under /console
  * - `<page service name>.<tenant name>.<root-domain>` serves each page service from
- *   its bucket data directory (see [S3Properties.dataDirWeb])
+ *   its own data directory (see [pageRoot] and [S3Properties.dataDirWeb])
  *
  * Unless `solidblocks.ssl-disable` is set, the hosts are served over https with
  * certificates obtained automatically from Let's Encrypt, and every request arriving
@@ -100,11 +101,15 @@ class CaddyProxyManager(
         pageName: String,
     ) = "$pageName.$tenantName.${baseConfiguration.rootDomain}"
 
-    /** Directory the page's uploaded files live in, as seen by Caddy. */
+    /**
+     * Directory the page's uploaded files live in, as seen by Caddy. The layout below
+     * the root is the one the storage backend writes (see PageBucketPathResolver);
+     * both views only differ in their root ([S3Properties.dataDirWeb] vs `dataDir`).
+     */
     fun pageRoot(
-        tenantName: String,
-        pageName: String,
-    ) = "${s3Properties.dataDirWeb}/$tenantName-$pageName/data"
+        tenantResourceId: String,
+        serviceResourceId: String,
+    ) = "${s3Properties.dataDirWeb}/${ModelConstants.serviceS3DataDir(tenantResourceId, serviceResourceId)}/data"
 
     @EventListener(ApplicationReadyEvent::class)
     fun reconcileOnStartup(event: ApplicationReadyEvent) {
@@ -252,7 +257,7 @@ class CaddyProxyManager(
                     route {
                         host(pageHost(page.tenantName, page.pageName))
                         page.logFields.forEach { (key, value) -> logField(key, value) }
-                        fileServer(root = pageRoot(page.tenantName, page.pageName), indexNames = listOf("index.html"))
+                        fileServer(root = pageRoot(page.tenantResourceId, page.serviceResourceId), indexNames = listOf("index.html"))
                         terminal()
                     }
 
@@ -263,7 +268,7 @@ class CaddyProxyManager(
                             host(domain)
                             page.logFields.forEach { (key, value) -> logField(key, value) }
                             fileServer(
-                                root = pageRoot(page.tenantName, page.pageName),
+                                root = pageRoot(page.tenantResourceId, page.serviceResourceId),
                                 indexNames = listOf("index.html"),
                             )
                             terminal()
@@ -340,6 +345,9 @@ class CaddyProxyManager(
     data class Page(
         val tenantName: String,
         val pageName: String,
+        /** Names locate the page's host, ids its files on disk (see [pageRoot]). */
+        val tenantResourceId: String,
+        val serviceResourceId: String,
         val domains: List<String>,
         /** Identifies the page's records in the access log; see [logFields]. */
         val logFields: Map<String, String> = emptyMap(),
@@ -357,6 +365,8 @@ class CaddyProxyManager(
                 Page(
                     tenant.name.name,
                     service.name.name,
+                    tenant.resourceId.id,
+                    service.resourceId.id,
                     domainsService.listForService(service.id, permissions).map { it.name.name },
                     logFields(service, activeDeployments[service.id]),
                 )

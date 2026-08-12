@@ -7,6 +7,7 @@ import de.solidblocks.cloud.model.servers.BaseServerEntity
 import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import de.solidblocks.cloud.model.servers.ServerEntity
 import de.solidblocks.cloud.model.servers.TenantServerEntity
+import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.cloud.model.tenants.TenantEntityReference
 import java.time.OffsetDateTime
@@ -46,4 +47,19 @@ object ModelConstants {
             is TenantServerEntity -> "${tenantResourceId(entity.tenant)}-${entity.resourceId}"
             is EnvironmentServerEntity -> "${environmentResourceId(entity.environment)}-${entity.resourceId}"
         }
+
+    /** All of a tenant's data below the storage root — one recursive delete wipes the tenant. */
+    fun tenantDataDir(tenantResourceId: String) = "tenants/$tenantResourceId"
+
+    /**
+     * A service's S3 storage below the storage root. Keyed by resource ids, not names:
+     * ids are immutable and filesystem-safe, so the layout survives anything a name
+     * could do to it.
+     */
+    fun serviceS3DataDir(
+        tenantResourceId: String,
+        serviceResourceId: String,
+    ) = "${tenantDataDir(tenantResourceId)}/services/$serviceResourceId/s3-data"
+
+    fun serviceS3DataDir(entity: ServiceEntity) = serviceS3DataDir(entity.resourceGroup.tenant.resourceId.id, entity.resourceId.id)
 }
