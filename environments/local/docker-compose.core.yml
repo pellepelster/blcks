@@ -3,7 +3,7 @@ name: blcks-core
 services:
   keycloak:
     # Custom Keycloak image with the blcks login theme baked in, built by the
-    # keycloak theme project's `buildKeycloakImage` task.
+    # keycloak theme project's `dockerBuild` task (`mise dev:keycloak:build`).
     image: blcks-keycloak:latest
     command: start-dev
     environment:

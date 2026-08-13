@@ -59,8 +59,11 @@ tasks.register<Jar>("buildEmailTheme") {
 // Builds a Keycloak container image with the themes baked in, based on the public
 // Keycloak image. The theme jars are copied into the Docker build context next to
 // the Dockerfile so the build context stays small.
-tasks.register<Exec>("buildKeycloakImage") {
-    dependsOn("buildKeycloakTheme", "buildEmailTheme")
+tasks.register<Exec>("dockerBuild") {
+    group = "docker"
+    description = "Builds the blcks-keycloak image with the themes baked in."
+    // an image packages what assemble produced, so it always builds that first
+    dependsOn("assemble", "buildKeycloakTheme", "buildEmailTheme")
 
     val contextDir = layout.buildDirectory.dir("docker")
     inputs.file(themeJar)
@@ -90,7 +93,7 @@ tasks.register<Exec>("buildKeycloakImage") {
     )
 }
 
-// `assemble` produces the theme jar and the Keycloak image containing it.
-tasks.named("assemble") {
-    dependsOn("buildKeycloakImage")
-}
+// `dockerBuild` is deliberately not wired into `assemble`: the IDE runs assemble on every
+// build, and shelling out to `docker build` (plus the Angular/Keycloakify theme build
+// feeding it) there makes editing crawl. Image builds are always explicit, and always
+// come from mise — `mise dev:keycloak:build`.

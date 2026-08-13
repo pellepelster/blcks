@@ -46,15 +46,18 @@ and `title`. Stories drive `KcPageStory`, so any page customization in
 Via Gradle (downloads its own Node, matching the rest of the build):
 
 ```bash
-./gradlew :solidblocks-keycloak:buildKeycloakTheme   # theme JAR(s) -> build_keycloak/
-./gradlew :solidblocks-keycloak:buildKeycloakImage   # Keycloak image `blcks-keycloak:latest` with the theme
-./gradlew :solidblocks-keycloak:assemble             # both of the above
+./gradlew :solidblocks-keycloak-theme:buildKeycloakTheme   # theme JAR(s) -> build_keycloak/
+./gradlew :solidblocks-keycloak-theme:dockerBuild          # image `blcks-keycloak:latest` with the theme
+mise dev:keycloak:build                                    # the same image build
 ```
 
-`assemble` produces the theme JAR(s) in `build_keycloak/` and builds a Keycloak
-container image (`blcks-keycloak:latest`) based on the public
+`dockerBuild` produces the theme JAR(s) in `build_keycloak/` and builds a
+Keycloak container image (`blcks-keycloak:latest`) based on the public
 `quay.io/keycloak/keycloak:26.4` image with the theme baked into
 `/opt/keycloak/providers/` (see [`Dockerfile`](Dockerfile)).
+
+Neither task hangs off `assemble`: the IDE runs assemble on every build, and a
+`docker build` there makes editing crawl. Image builds stay explicit.
 
 ### No Maven
 

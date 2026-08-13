@@ -122,4 +122,14 @@ docker {
     }
 }
 
+// Image builds are named `dockerBuild` across the build (see CLAUDE.md), so the entry
+// point does not depend on which plugin happens to provide the underlying task — the
+// bmuschko plugin registers its own `dockerBuildImage`. It packages what `assemble`
+// produced, so it always builds that first.
+tasks.register("dockerBuild") {
+    group = "docker"
+    description = "Builds the blcks-controller image."
+    dependsOn("assemble", "dockerBuildImage")
+}
+
 tasks.getByName("dockerBuildImage").dependsOn("assemble")
