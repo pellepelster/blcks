@@ -17,7 +17,7 @@ import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.entities.TenantResourceId
 import de.solidblocks.cloud.model.resourcegroups.ResourceGroupEntityReference
 import de.solidblocks.cloud.model.services.ServiceEntity
-import de.solidblocks.cloud.model.status.EntityStatus
+import de.solidblocks.cloud.model.services.ServiceStatus
 import de.solidblocks.cloud.model.status.HealthEntity
 import de.solidblocks.cloud.model.status.StatusEntity
 import de.solidblocks.cloud.model.tenants.TenantEntityReference
@@ -337,7 +337,7 @@ class PageMetricsServiceTest {
             name = ServiceName("blog"),
             resourceId = ServiceResourceId(serviceResourceId),
             health = HealthEntity(HealthId(UUID.randomUUID()), UUID.randomUUID(), HealthStatus.healthy, NOW),
-            status = StatusEntity(StatusId(UUID.randomUUID()), UUID.randomUUID(), EntityStatus.ok, NOW),
+            status = StatusEntity(StatusId(UUID.randomUUID()), UUID.randomUUID(), ServiceStatus.ok, NOW),
             type = "pages",
             created = NOW,
             updated = null,

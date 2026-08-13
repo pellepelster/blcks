@@ -11,7 +11,7 @@ import de.solidblocks.cloud.backend.service.model.ValidateWizardStepRequest
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.services.ServiceEntity
-import de.solidblocks.cloud.model.status.EntityStatus
+import de.solidblocks.cloud.model.services.ServiceStatus
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
@@ -88,9 +88,10 @@ class ServicesController(
         val permissions = principal.permissions()
         val service =
             servicesService.get(ServiceId(id), permissions) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        val status = entityStatusService.latest(ServiceId(id))
+        val status = entityStatusService.latest(service)
         return ServiceStatusResponse(
-            status = status?.status?.name ?: EntityStatus.unknown.name,
+            status = status?.status ?: ServiceStatus.unknown,
+            statusTone = (status?.status ?: ServiceStatus.unknown).tone,
             health = service.health.status.name,
             statusTimestamp = status?.timestamp,
             healthTimestamp = service.health.timestamp,
@@ -132,7 +133,8 @@ class ServicesController(
             id = id.uuid.toString(),
             name = name.name,
             type = type,
-            status = entityStatusService.latest(id)?.status?.name ?: EntityStatus.unknown.name,
+            status = status.status,
+            statusTone = status.status.tone,
             health = health.status.name,
             created = created,
             updated = updated,

@@ -110,7 +110,8 @@ class DomainsController(
         DomainResponse(
             id = id.uuid.toString(),
             name = name.name,
-            status = status.status.name,
+            status = status.status,
+            statusTone = status.status.tone,
             health = health.status.name,
             created = created,
             updated = updated,

@@ -6,8 +6,9 @@ import de.solidblocks.cloud.model.ModelConstants.tenantResourceId
 import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.entities.TenantResourceId
-import de.solidblocks.cloud.model.status.EntityStatus
+import de.solidblocks.cloud.model.status.ParentStatusReference
 import de.solidblocks.cloud.model.tenants.TenantEntity
+import de.solidblocks.cloud.model.tenants.TenantStatus
 import de.solidblocks.cloud.model.tenants.TenantsRepository
 import org.quartz.JobDataMap
 import org.springframework.context.ApplicationContext
@@ -19,14 +20,17 @@ class TenantDiffJob(
     applicationContext: ApplicationContext,
     repository: TenantsRepository,
     val service: TenantsService,
-) : BaseResourceGroupDiffJob<TenantEntity, TenantId, TenantName, TenantResourceId>(
+) : BaseResourceGroupDiffJob<TenantEntity, TenantId, TenantName, TenantResourceId, TenantStatus>(
         applicationContext,
         repository,
         TenantDiffJob::class,
+        TenantStatus.ok,
+        TenantStatus.pending,
+        TenantStatus.error,
     ) {
     override fun createResourceGroup(entity: TenantEntity) = ResourceGroup("tenant-${tenantResourceId(entity)}")
 
-    override fun parentEntity(entity: TenantEntity) = null
+    override fun parentEntity(entity: TenantEntity): ParentStatusReference<*>? = null
 
     override fun afterFirstDiff(entity: TenantEntity) {
     }
@@ -35,8 +39,8 @@ class TenantDiffJob(
 
     override fun onStatusChange(
         entity: TenantEntity,
-        oldStatus: EntityStatus,
-        newStatus: EntityStatus,
+        oldStatus: TenantStatus?,
+        newStatus: TenantStatus,
         jobData: JobDataMap,
     ) {
         // jobManager.scheduleOneShot(entity, TenantApplyJob::class.java)
@@ -44,7 +48,7 @@ class TenantDiffJob(
 
     override fun onDiff(
         entity: TenantEntity,
-        currentStatus: EntityStatus,
+        currentStatus: TenantStatus?,
     ) {
         // jobManager.scheduleOneShot(entity, TenantApplyJob::class.java)
     }

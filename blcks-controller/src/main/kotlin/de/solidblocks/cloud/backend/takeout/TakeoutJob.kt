@@ -5,8 +5,10 @@ import de.solidblocks.cloud.backend.jobs.BaseEntityStatusJob
 import de.solidblocks.cloud.backend.service.ServiceManagerRegistry
 import de.solidblocks.cloud.model.entities.TakeoutId
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
-import de.solidblocks.cloud.model.status.EntityStatus
+import de.solidblocks.cloud.model.status.ParentStatusReference
+import de.solidblocks.cloud.model.status.asStatusParent
 import de.solidblocks.cloud.model.takeouts.TakeoutEntity
+import de.solidblocks.cloud.model.takeouts.TakeoutStatus
 import de.solidblocks.cloud.model.takeouts.TakeoutsRepository
 import org.quartz.JobDataMap
 import org.springframework.context.ApplicationContext
@@ -30,22 +32,23 @@ class TakeoutJob(
     private val deploymentService: DeploymentService,
     private val serviceManagerRegistry: ServiceManagerRegistry,
     private val storage: TakeoutStorageManager,
-) : BaseEntityStatusJob<TakeoutEntity, TakeoutId>(
+) : BaseEntityStatusJob<TakeoutEntity, TakeoutId, TakeoutStatus>(
         applicationContext,
         takeouts,
         TakeoutJob::class,
-        // a takeout is exported once; ok and error are terminal
-        setOf(EntityStatus.unknown, EntityStatus.pending),
+        TakeoutStatus.failed,
+        // a takeout is exported once; finished and failed are terminal
+        TakeoutStatus.PENDING,
     ) {
     override fun entityStatus(
         entity: TakeoutEntity,
         jobData: JobDataMap,
-    ): EntityStatus {
+    ): TakeoutStatus {
         // claim it: the row only leaves `created` once, so a second runner finds nothing
         // to do even if it got past the lock
         if (!takeouts.markRunning(entity.id)) {
             logger.info { "takeout ${entity.resourceId.id} is no longer waiting to run" }
-            return EntityStatus.ok
+            return TakeoutStatus.finished
         }
 
         val deployment =
@@ -64,7 +67,7 @@ class TakeoutJob(
             val path = storage.publish(work, entity.tenant.resourceId, entity.id)
             takeouts.markFinished(entity.id, path, storage.size(path), storage.sha256(path))
             logger.info { "takeout ${entity.resourceId.id} finished (${storage.size(path)} bytes)" }
-            EntityStatus.ok
+            TakeoutStatus.finished
         } catch (e: Exception) {
             fail(entity, work, e.message ?: e::class.java.simpleName)
         }
@@ -74,11 +77,11 @@ class TakeoutJob(
         entity: TakeoutEntity,
         work: Path?,
         reason: String,
-    ): EntityStatus {
+    ): TakeoutStatus {
         storage.deleteQuietly(work)
         takeouts.markFailed(entity.id, reason)
         logger.error { "takeout ${entity.resourceId.id} failed: $reason" }
-        return EntityStatus.error
+        return TakeoutStatus.failed
     }
 
     /**
@@ -86,7 +89,7 @@ class TakeoutJob(
      * the job waits for it. Note this gates on the service's condition — what keeps two
      * exports of one service from running at once is [lockName].
      */
-    override fun parentEntity(entity: TakeoutEntity) = entity.service
+    override fun parentEntity(entity: TakeoutEntity): ParentStatusReference<*> = entity.service.asStatusParent()
 
     /** Per service, not per takeout: one export of a service's data at a time. */
     override fun lockName(entity: TakeoutEntity) = "takeout-${entity.service.id.uuid}"
@@ -94,11 +97,11 @@ class TakeoutJob(
     /** Nothing left to do once the takeout reached a terminal state. */
     override fun onStatusChange(
         entity: TakeoutEntity,
-        oldStatus: EntityStatus,
-        newStatus: EntityStatus,
+        oldStatus: TakeoutStatus?,
+        newStatus: TakeoutStatus,
         jobData: JobDataMap,
     ) {
-        if (newStatus == EntityStatus.ok || newStatus == EntityStatus.error) {
+        if (newStatus !in TakeoutStatus.PENDING) {
             jobManager.deleteAllJobsFor(entity.id.uuid)
         }
     }

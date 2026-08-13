@@ -17,6 +17,11 @@ import org.springframework.stereotype.Repository
 import java.time.Instant
 import java.util.UUID
 
+/**
+ * The one repository backing `entity_status` for every entity type — the status vocabulary is
+ * per entity, the storage is not. Which enum a row belongs to is decided by the caller through
+ * [HasEntityStatus]; this class only ever sees names.
+ */
 @Repository
 class EntityStatusRepository(
     val dsl: DSLContext,
@@ -53,31 +58,35 @@ class EntityStatusRepository(
     fun latestStatusEntity() = latestStatus.field(ENTITY_STATUS.ENTITY)
 
     /**
-     * Maps the [latestStatus] fields of a joined [record] to a [StatusEntity], falling back to the
-     * default `unknown` status when the LEFT JOIN produced no matching row. The fallback is
-     * deterministic (entity-derived id, epoch timestamp) so re-reads of the same entity compare
-     * equal — the guarantee `ModelConstants.modelNow` exists for.
+     * Maps the [latestStatus] fields of a joined [record] to a [StatusEntity], falling back to
+     * [default] when the LEFT JOIN produced no matching row. The fallback is deterministic
+     * (entity-derived id, epoch timestamp) so re-reads of the same entity compare equal — the
+     * guarantee `ModelConstants.modelNow` exists for.
+     *
+     * A stored value [S] cannot parse also falls back to [default] rather than throwing: a list
+     * query must not take a whole page down over one stale row. [statusValueOf] logs it instead.
      */
-    fun toStatusOrDefault(
+    final inline fun <reified S> toStatusOrDefault(
         record: Record,
         entity: UUID,
-    ): StatusEntity {
+        default: S,
+    ): StatusEntity<S> where S : Enum<S>, S : EntityStatusValue {
         val id =
             record.get(latestStatus.field(ENTITY_STATUS.ID))
-                ?: return StatusEntity(StatusId(entity), entity, EntityStatus.unknown, Instant.EPOCH)
+                ?: return StatusEntity(StatusId(entity), entity, default, Instant.EPOCH)
 
         return StatusEntity(
             StatusId(id),
             entity,
-            EntityStatus.valueOf(record.get(latestStatus.field(ENTITY_STATUS.STATUS))!!),
+            statusValueOf(S::class.java, record.get(latestStatus.field(ENTITY_STATUS.STATUS))!!) ?: default,
             record.get(latestStatus.field(ENTITY_STATUS.TIMESTAMP))!!.toInstant(),
         )
     }
 
-    fun updateStatus(
+    fun <S> updateStatus(
         id: EntityId,
-        status: EntityStatus,
-    ) {
+        status: S,
+    ) where S : Enum<S>, S : EntityStatusValue {
         dsl
             .insertInto(ENTITY_STATUS)
             .columns(ENTITY_STATUS.ID, ENTITY_STATUS.ENTITY, ENTITY_STATUS.STATUS, ENTITY_STATUS.TIMESTAMP)
@@ -100,10 +109,10 @@ class EntityStatusRepository(
         .limit(1)
         .fetch()
         .map {
-            StatusEntity(
+            StatusEntityRaw(
                 StatusId(it.id!!),
                 it.entity!!,
-                EntityStatus.valueOf(it.status!!),
+                it.status!!,
                 it.timestamp!!.toInstant(),
             )
         }.firstOrNull()

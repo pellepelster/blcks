@@ -9,6 +9,7 @@ import de.solidblocks.cloud.model.entities.ServerId
 import de.solidblocks.cloud.model.entities.ServerResourceId
 import de.solidblocks.cloud.model.environments.EnvironmentEntityReference
 import de.solidblocks.cloud.model.services.ServiceEntityReference
+import de.solidblocks.cloud.model.status.HasEntityStatus
 import de.solidblocks.cloud.model.status.HealthEntity
 import de.solidblocks.cloud.model.status.StatusEntity
 import java.time.Instant
@@ -24,5 +25,8 @@ data class DeploymentEntity(
     val environment: EnvironmentEntityReference,
     val created: Instant,
     val health: HealthEntity,
-    val status: StatusEntity,
-) : NamedResourceEntity<DeploymentId, DeploymentResourceId, DeploymentName>
+    val status: StatusEntity<DeploymentStatus>,
+) : NamedResourceEntity<DeploymentId, DeploymentResourceId, DeploymentName>,
+    HasEntityStatus<DeploymentStatus> {
+    override val statusType get() = DeploymentStatus::class
+}

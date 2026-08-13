@@ -11,10 +11,9 @@ import de.solidblocks.cloud.backend.utils.backoffRemove
 import de.solidblocks.cloud.model.Repository
 import de.solidblocks.cloud.model.entities.Entity
 import de.solidblocks.cloud.model.entities.EntityId
-import de.solidblocks.cloud.model.entities.NamedResourceEntityReference
 import de.solidblocks.cloud.model.entities.logText
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
-import de.solidblocks.cloud.model.status.EntityStatus
+import de.solidblocks.cloud.model.status.ParentStatusReference
 import io.github.oshai.kotlinlogging.KotlinLogging
 import net.javacrumbs.shedlock.core.LockingTaskExecutor
 import org.quartz.Job
@@ -63,29 +62,39 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
         val parent = parentEntity(entity)
 
         if (parent != null) {
-            when (val status = entityStatusService.latest(parent.id)?.status) {
-                EntityStatus.error -> {
-                    logger.error { "parent ${parent.logText()} of ${entity.logText()} has status '$status' skipping job" }
+            val reference = parent.reference
+            // The parent's status enum is only known at runtime, so the reference carries it and
+            // resolves the stored name itself; the gate only needs the tone.
+            val status = entityStatusService.latestRaw(reference.id)?.status?.let { parent.statusOf(it) }
+
+            when {
+                status == null -> {
+                    logger.info { "parent ${reference.logText()} of ${entity.logText()} has no status, skipping job" }
                     return
                 }
 
-                EntityStatus.ok -> {
-                    logger.debug { "parent ${parent.logText()} of ${entity.logText()} has status '$status'" }
+                status.isError -> {
+                    logger.error { "parent ${reference.logText()} of ${entity.logText()} has status '$status' skipping job" }
+                    return
+                }
+
+                status.isReady -> {
+                    logger.debug { "parent ${reference.logText()} of ${entity.logText()} has status '$status'" }
                 }
 
                 else -> {
-                    logger.info { "parent ${parent.logText()} of ${entity.logText()} has status '$status' skipping job" }
+                    logger.info { "parent ${reference.logText()} of ${entity.logText()} has status '$status' skipping job" }
                     return
                 }
             }
 
-            when (val health = entityHealthService.latest(parent.id)?.status) {
+            when (val health = entityHealthService.latest(reference.id)?.status) {
                 HealthStatus.healthy -> {
-                    logger.debug { "parent ${parent.logText()} of ${entity.logText()} is '$health'" }
+                    logger.debug { "parent ${reference.logText()} of ${entity.logText()} is '$health'" }
                 }
 
                 else -> {
-                    logger.info { "parent ${parent.logText()} of ${entity.logText()} is not healthy ($health), skipping job" }
+                    logger.info { "parent ${reference.logText()} of ${entity.logText()} is not healthy ($health), skipping job" }
                     return
                 }
             }
@@ -133,7 +142,8 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
         jobData: JobDataMap,
     ): Boolean
 
-    abstract fun parentEntity(entity: T): NamedResourceEntityReference<*, *, *>?
+    /** The entity this job's parent gate reads, paired with its status enum; null when there is none. */
+    abstract fun parentEntity(entity: T): ParentStatusReference<*>?
 
     abstract fun entityId(uuid: UUID): ID
 }

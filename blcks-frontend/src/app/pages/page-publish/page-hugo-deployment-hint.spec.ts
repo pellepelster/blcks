@@ -9,6 +9,7 @@ const PAGE: PageResponse = {
   name: 'my-site',
   type: 'pages',
   status: 'ok',
+  statusTone: 'ok',
   health: 'healthy',
   created: '2026-08-09T10:00:00Z',
   domains: [],

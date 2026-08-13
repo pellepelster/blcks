@@ -1,5 +1,7 @@
 package de.solidblocks.cloud.backend.deployment.model
 
+import de.solidblocks.cloud.model.deployments.DeploymentStatus
+import de.solidblocks.cloud.model.status.StatusTone
 import java.time.Instant
 
 data class DeploymentResponse(
@@ -9,7 +11,8 @@ data class DeploymentResponse(
     val servers: List<DeploymentServerResponse>,
     val environment: DeploymentEnvironmentResponse,
     val version: Int,
-    val status: String,
+    val status: DeploymentStatus,
+    val statusTone: StatusTone,
     val health: String,
     val created: Instant,
     val supersededBy: String?,

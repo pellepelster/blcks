@@ -7,6 +7,7 @@ import de.solidblocks.cloud.model.entities.logText
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import de.solidblocks.cloud.model.servers.EnvironmentServersRepository
+import de.solidblocks.cloud.model.status.ParentStatusReference
 import de.solidblocks.core.secret.SecretService
 import de.solidblocks.provider.libvirt.LibvirtWrapper.Companion.DEFAULT_USER
 import de.solidblocks.ssh.SSHClient
@@ -57,7 +58,7 @@ class ServerHealthCheckJob(
         }
     }
 
-    override fun parentEntity(entity: EnvironmentServerEntity) = null
+    override fun parentEntity(entity: EnvironmentServerEntity): ParentStatusReference<*>? = null
 
     override fun onHealthy(entity: EnvironmentServerEntity) {
         logger.info { "${entity.logText()} changed to healthy, triggering downstream jobs" }

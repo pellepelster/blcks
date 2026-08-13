@@ -13,7 +13,8 @@ import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
-import de.solidblocks.cloud.model.status.EntityStatus
+import de.solidblocks.cloud.model.services.ServiceStatus
+import de.solidblocks.cloud.model.status.StatusTone
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -71,12 +72,13 @@ class ServicesControllerStatusTest
         fun `getServiceStatus returns latest status and health for an owned service`() {
             val tenant = provisionTenant()
             val service = pagesService(tenant, "my-service")
-            entityStatusService.updateStatus(service, EntityStatus.ok)
+            entityStatusService.updateStatus(service, ServiceStatus.ok)
             entityHealthService.updateStatus(service.id, HealthStatus.healthy)
 
             val response = controller.status(principal(tenant), service.id.uuid)
 
-            response.status shouldBe EntityStatus.ok.name
+            response.status shouldBe ServiceStatus.ok
+            response.statusTone shouldBe StatusTone.ok
             response.health shouldBe HealthStatus.healthy.name
             response.statusTimestamp.shouldNotBeNull()
         }
@@ -88,7 +90,8 @@ class ServicesControllerStatusTest
 
             val response = controller.status(principal(tenant), service.id.uuid)
 
-            response.status shouldBe EntityStatus.unknown.name
+            response.status shouldBe ServiceStatus.unknown
+            response.statusTone shouldBe StatusTone.unknown
             response.health shouldBe HealthStatus.unknown.name
             response.statusTimestamp shouldBe null
         }

@@ -12,10 +12,11 @@ import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.entities.TenantResourceId
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
-import de.solidblocks.cloud.model.status.EntityStatus
 import de.solidblocks.cloud.model.status.HealthEntity
 import de.solidblocks.cloud.model.status.StatusEntity
+import de.solidblocks.cloud.model.status.StatusTone
 import de.solidblocks.cloud.model.tenants.TenantEntity
+import de.solidblocks.cloud.model.tenants.TenantStatus
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
@@ -48,7 +49,7 @@ class AdminControllerTest {
                 name = TenantName("tenant1"),
                 resourceId = TenantResourceId("abcdefghijkl"),
                 health = HealthEntity(HealthId(UUID.randomUUID()), id, HealthStatus.healthy, Instant.now()),
-                status = StatusEntity(StatusId(UUID.randomUUID()), id, EntityStatus.ok, Instant.now()),
+                status = StatusEntity(StatusId(UUID.randomUUID()), id, TenantStatus.ok, Instant.now()),
                 resourceGroups = emptyList(),
                 environments = emptyList(),
             )
@@ -57,7 +58,8 @@ class AdminControllerTest {
         val response = controller.listTenants(SolidblocksAdminPrincipal).single()
         response.name shouldBe "tenant1"
         response.resourceId shouldBe "abcdefghijkl"
-        response.status shouldBe "ok"
+        response.status shouldBe TenantStatus.ok
+        response.statusTone shouldBe StatusTone.ok
         response.health shouldBe "healthy"
     }
 }

@@ -37,7 +37,7 @@
                 </a>
               </td>
               <td class="font-mono text-secondary">{{ service.type }}</td>
-              <td class="font-mono" [class]="service.status | statusColor">
+              <td class="font-mono" [class]="service.statusTone | statusColor">
                 {{ service.status | statusLabel }}
               </td>
               <td class="font-mono" [class]="service.health | healthColor">

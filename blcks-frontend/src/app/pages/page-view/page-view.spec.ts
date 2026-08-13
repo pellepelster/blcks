@@ -47,6 +47,7 @@ describe('PageView', () => {
     name: 'my-site',
     type: 'pages',
     status: 'ok',
+    statusTone: 'ok',
     health: 'healthy',
     created: '2026-08-09T10:00:00Z',
     updated: '2026-08-09T11:00:00Z',
@@ -66,7 +67,7 @@ describe('PageView', () => {
       .forEach((req) => req.flush(PAGE));
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1/status'))
-      .flush({ status: 'ok', health: 'healthy' });
+      .flush({ status: 'ok', statusTone: 'ok', health: 'healthy' });
   }
 
   it('shows title, summary and tabs, redirecting to the configuration tab', async () => {
@@ -143,7 +144,7 @@ describe('PageView', () => {
       .forEach((req) => req.flush({ ...PAGE, endpoints: [] }));
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1/status'))
-      .flush({ status: 'ok', health: 'healthy' });
+      .flush({ status: 'ok', statusTone: 'ok', health: 'healthy' });
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;

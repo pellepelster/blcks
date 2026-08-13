@@ -1,11 +1,15 @@
 import { Pipe, PipeTransform } from '@angular/core';
 
-import { healthTone, statusTone } from './status-tone';
+import { EntityStatusTone, healthTone, statusTone } from './status-tone';
 
 /**
- * Maps an entity status value to the theme's text color class, for rendering
- * a status as plain colored text instead of the {@link EntityStatus} pills:
- * `<span [class]="service.status | statusColor">{{ service.status }}</span>`.
+ * Maps the tone the backend sends alongside a status to the theme's text color class,
+ * for rendering a status as plain colored text instead of the {@link EntityStatus}
+ * pills: `<span [class]="s.statusTone | statusColor">{{ s.status | statusLabel }}</span>`.
+ *
+ * Takes the tone, not the status: status values are per entity, and typing the argument
+ * as {@link EntityStatusTone} is what makes passing the raw status a compile error
+ * rather than a silently grey cell.
  *
  * A pipe cannot color text by itself — it maps the value to a class the
  * template binds, which keeps the markup caller-defined and the mapping
@@ -13,12 +17,12 @@ import { healthTone, statusTone } from './status-tone';
  */
 @Pipe({ name: 'statusColor' })
 export class StatusColorPipe implements PipeTransform {
-  transform(status: string): string {
-    return `status-text-${statusTone(status)}`;
+  transform(tone: EntityStatusTone): string {
+    return `status-text-${statusTone(tone)}`;
   }
 }
 
-/** Health counterpart of {@link StatusColorPipe}. */
+/** Health counterpart of {@link StatusColorPipe}, still keyed on the health value itself. */
 @Pipe({ name: 'healthColor' })
 export class HealthColorPipe implements PipeTransform {
   transform(health: string): string {

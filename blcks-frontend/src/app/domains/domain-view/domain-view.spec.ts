@@ -33,6 +33,7 @@ describe('DomainView', () => {
           id: '1',
           name: 'example.com',
           status: 'ok',
+          statusTone: 'ok',
           health: 'healthy',
           created: '2026-08-09T10:00:00Z',
           updated: '2026-08-09T11:00:00Z',

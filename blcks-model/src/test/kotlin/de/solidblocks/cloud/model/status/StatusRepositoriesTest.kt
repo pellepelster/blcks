@@ -5,6 +5,8 @@ import de.solidblocks.cloud.model.ModelTestConfiguration
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_STATUS
 import de.solidblocks.cloud.model.entities.EntityId
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
+import de.solidblocks.cloud.model.services.ServiceStatus
+import de.solidblocks.cloud.model.tenants.TenantStatus
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -48,36 +50,48 @@ class StatusRepositoriesTest
         }
 
         @Test
-        fun `latest status returns the most recently written status`() {
+        fun `latest status returns the most recently written status as its stored name`() {
             val id = EntityId(UUID.randomUUID())
 
             statusRepository.latest(id.uuid).shouldBeNull()
 
-            statusRepository.updateStatus(id, EntityStatus.pending)
-            statusRepository.updateStatus(id, EntityStatus.ok)
+            statusRepository.updateStatus(id, ServiceStatus.error)
+            statusRepository.updateStatus(id, ServiceStatus.ok)
 
             statusRepository.latest(id.uuid).let {
-                it?.status shouldBe EntityStatus.ok
+                it?.status shouldBe ServiceStatus.ok.name
                 it?.entity shouldBe id.uuid
             }
         }
 
         @Test
+        fun `the table holds every entity's own vocabulary side by side`() {
+            val service = EntityId(UUID.randomUUID())
+            val tenant = EntityId(UUID.randomUUID())
+
+            statusRepository.updateStatus(service, ServiceStatus.ok)
+            statusRepository.updateStatus(tenant, TenantStatus.pending)
+
+            statusRepository.latest(service.uuid)?.status shouldBe "ok"
+            statusRepository.latest(tenant.uuid)?.status shouldBe "pending"
+        }
+
+        @Test
         fun `latest status honours the condition filter`() {
             val id = EntityId(UUID.randomUUID())
-            statusRepository.updateStatus(id, EntityStatus.working)
-            statusRepository.updateStatus(id, EntityStatus.ok)
+            statusRepository.updateStatus(id, ServiceStatus.error)
+            statusRepository.updateStatus(id, ServiceStatus.ok)
 
-            statusRepository.latest(id.uuid, ENTITY_STATUS.STATUS.eq(EntityStatus.working.name))?.status shouldBe
-                EntityStatus.working
-            statusRepository.latest(id.uuid, ENTITY_STATUS.STATUS.eq(EntityStatus.error.name)).shouldBeNull()
+            statusRepository.latest(id.uuid, ENTITY_STATUS.STATUS.eq(ServiceStatus.error.name))?.status shouldBe
+                ServiceStatus.error.name
+            statusRepository.latest(id.uuid, ENTITY_STATUS.STATUS.eq(ServiceStatus.unknown.name)).shouldBeNull()
         }
 
         @Test
         fun `cleanupEphemeralData removes all health and status rows`() {
             val id = EntityId(UUID.randomUUID())
             healthRepository.updateStatus(id, HealthStatus.healthy)
-            statusRepository.updateStatus(id, EntityStatus.ok)
+            statusRepository.updateStatus(id, ServiceStatus.ok)
 
             healthRepository.cleanupEphemeralData()
             statusRepository.cleanupEphemeralData()

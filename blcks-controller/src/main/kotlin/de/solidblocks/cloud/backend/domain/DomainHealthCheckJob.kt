@@ -8,6 +8,7 @@ import de.solidblocks.cloud.model.domains.DomainEntity
 import de.solidblocks.cloud.model.domains.DomainsRepository
 import de.solidblocks.cloud.model.entities.DomainId
 import de.solidblocks.cloud.model.entities.logText
+import de.solidblocks.cloud.model.status.ParentStatusReference
 import org.quartz.JobDataMap
 import org.springframework.context.ApplicationContext
 import org.springframework.stereotype.Component
@@ -40,7 +41,7 @@ class DomainHealthCheckJob(
             HealthStatus.unhealthy
         }
 
-    override fun parentEntity(entity: DomainEntity) = null
+    override fun parentEntity(entity: DomainEntity): ParentStatusReference<*>? = null
 
     override fun onHealthy(entity: DomainEntity) {
         logger.info { "${entity.logText()} changed to healthy" }

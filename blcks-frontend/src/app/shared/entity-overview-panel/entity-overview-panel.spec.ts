@@ -24,19 +24,32 @@ describe('EntityOverviewPanel', () => {
       created: '2026-08-09T10:00:00Z',
       updated: '2026-08-09T11:00:00Z',
       status: 'ok',
+      statusTone: 'ok',
       health: 'healthy',
     });
 
     expect(el.textContent).toContain('example.com');
     expect(el.textContent).toContain('Created');
     expect(el.textContent).toContain('Updated');
-    expect(el.querySelector('.status-text-running')?.textContent).toContain('ok');
-    expect(el.textContent).toContain('healthy');
+    // Two running-toned values on the line: the status text is the first.
+    const running = el.querySelectorAll('.status-text-running');
+    expect(running[0].textContent).toContain('ok');
+    expect(running[1].textContent).toContain('healthy');
     // name/status/health on the first line, created/updated on the second
     const lines = el.querySelectorAll('.card-body > div');
     expect(lines).toHaveLength(2);
     expect(lines[0].textContent).toContain('Status');
     expect(lines[1].textContent).toContain('Created');
+  });
+
+  it('colors the status by its tone, not by the value it labels', () => {
+    const el = render({ name: 'example.com', status: 'missing', statusTone: 'error' });
+    expect(el.querySelector('.status-text-failed')?.textContent).toContain('missing');
+  });
+
+  it('falls back to the stopped color when no tone was sent alongside the status', () => {
+    const el = render({ name: 'example.com', status: 'ok' });
+    expect(el.querySelector('.status-text-stopped')?.textContent).toContain('ok');
   });
 
   it('shows a dash for a never-updated entity', () => {

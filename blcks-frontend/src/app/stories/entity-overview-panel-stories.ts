@@ -5,7 +5,8 @@ import { EntityOverviewPanel } from '../shared';
 /**
  * Visual story page for the {@link EntityOverviewPanel} summary card, exercised
  * by the Playwright spec: the fully loaded panel, a never-updated entity and
- * the partial states while metadata or status/health are still loading.
+ * the partial states while metadata or status/health are still loading. The panel
+ * colors by the tone the backend sends and labels with the status value itself.
  */
 @Component({
   selector: 'blcks-entity-overview-panel-stories',
@@ -22,6 +23,7 @@ import { EntityOverviewPanel } from '../shared';
           created="2026-08-07T12:04:31Z"
           updated="2026-08-08T09:15:00Z"
           status="ok"
+          statusTone="ok"
           health="healthy"
         />
       </section>
@@ -33,6 +35,7 @@ import { EntityOverviewPanel } from '../shared';
           name="example.com"
           created="2026-08-07T12:04:31Z"
           status="error"
+          statusTone="error"
           health="unhealthy"
         />
       </section>
@@ -42,7 +45,12 @@ import { EntityOverviewPanel } from '../shared';
         <p class="text-muted small mb-3">
           Status/health and metadata can load independently; missing parts stay hidden.
         </p>
-        <blcks-entity-overview-panel name="example.com" status="working" health="unknown" />
+        <blcks-entity-overview-panel
+          name="example.com"
+          status="pending"
+          statusTone="working"
+          health="unknown"
+        />
       </section>
     </div>
   `,

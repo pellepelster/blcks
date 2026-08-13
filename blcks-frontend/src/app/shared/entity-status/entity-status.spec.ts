@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { EntityStatus } from './entity-status';
+import { EntityStatusTone } from './status-tone';
 
 describe('EntityStatus', () => {
   beforeEach(async () => {
@@ -11,12 +12,14 @@ describe('EntityStatus', () => {
 
   function createEntityStatus(inputs: {
     status: string;
+    statusTone: EntityStatusTone;
     health: string;
     statusTimestamp?: string;
     healthTimestamp?: string;
   }) {
     const fixture = TestBed.createComponent(EntityStatus);
     fixture.componentRef.setInput('status', inputs.status);
+    fixture.componentRef.setInput('statusTone', inputs.statusTone);
     fixture.componentRef.setInput('health', inputs.health);
     fixture.componentRef.setInput('statusTimestamp', inputs.statusTimestamp);
     fixture.componentRef.setInput('healthTimestamp', inputs.healthTimestamp);
@@ -29,7 +32,7 @@ describe('EntityStatus', () => {
   }
 
   it('renders status and health pills with mapped color classes', () => {
-    const fixture = createEntityStatus({ status: 'ok', health: 'healthy' });
+    const fixture = createEntityStatus({ status: 'ok', statusTone: 'ok', health: 'healthy' });
     const [status, health] = pills(fixture);
 
     expect(status.textContent).toContain('status: ok');
@@ -40,24 +43,36 @@ describe('EntityStatus', () => {
     expect(health.classList.contains('status-running')).toBe(true);
   });
 
-  it('maps apply states to provisioning and error/unhealthy to failed', () => {
-    const applying = pills(createEntityStatus({ status: 'working', health: 'unhealthy' }));
+  it('colors by the tone, not by the status value it labels', () => {
+    // A domain's `missing` and a tenant's `pending` share no vocabulary, only a tone.
+    const applying = pills(
+      createEntityStatus({ status: 'pending', statusTone: 'working', health: 'unhealthy' }),
+    );
+    expect(applying[0].textContent).toContain('status: pending');
     expect(applying[0].classList.contains('status-provisioning')).toBe(true);
     expect(applying[1].classList.contains('status-failed')).toBe(true);
 
-    const pending = pills(createEntityStatus({ status: 'pending', health: 'unhealthy' }));
-    expect(pending[0].classList.contains('status-provisioning')).toBe(true);
-
-    const failed = pills(createEntityStatus({ status: 'error', health: 'unhealthy' }));
+    const failed = pills(
+      createEntityStatus({ status: 'missing', statusTone: 'error', health: 'unhealthy' }),
+    );
+    expect(failed[0].textContent).toContain('status: missing');
     expect(failed[0].classList.contains('status-failed')).toBe(true);
   });
 
   it('falls back to the stopped style for unknown or unmapped values', () => {
-    const unknown = pills(createEntityStatus({ status: 'unknown', health: 'unknown' }));
+    const unknown = pills(
+      createEntityStatus({ status: 'unknown', statusTone: 'unknown', health: 'unknown' }),
+    );
     expect(unknown[0].classList.contains('status-stopped')).toBe(true);
     expect(unknown[1].classList.contains('status-stopped')).toBe(true);
 
-    const unmapped = pills(createEntityStatus({ status: 'something-new', health: 'weird' }));
+    const unmapped = pills(
+      createEntityStatus({
+        status: 'something-new',
+        statusTone: 'something-new' as EntityStatusTone,
+        health: 'weird',
+      }),
+    );
     expect(unmapped[0].classList.contains('status-stopped')).toBe(true);
     expect(unmapped[1].classList.contains('status-stopped')).toBe(true);
   });
@@ -66,6 +81,7 @@ describe('EntityStatus', () => {
     const timestamp = '2026-07-03T10:00:00Z';
     const withTimestamps = createEntityStatus({
       status: 'ok',
+      statusTone: 'ok',
       health: 'healthy',
       statusTimestamp: timestamp,
       healthTimestamp: timestamp,
@@ -76,14 +92,18 @@ describe('EntityStatus', () => {
     expect(rendered.length).toBe(2);
     expect(rendered[0].textContent).toBe(new Date(timestamp).toLocaleString());
 
-    const withoutTimestamps = createEntityStatus({ status: 'ok', health: 'healthy' });
+    const withoutTimestamps = createEntityStatus({
+      status: 'ok',
+      statusTone: 'ok',
+      health: 'healthy',
+    });
     expect((withoutTimestamps.nativeElement as HTMLElement).querySelectorAll('small').length).toBe(
       0,
     );
   });
 
   it('pulses only the pill whose value changed and clears the pulse after the animation', () => {
-    const fixture = createEntityStatus({ status: 'ok', health: 'healthy' });
+    const fixture = createEntityStatus({ status: 'ok', statusTone: 'ok', health: 'healthy' });
     const [status, health] = pills(fixture);
     expect(status.classList.contains('status-pulse')).toBe(false);
     expect(health.classList.contains('status-pulse')).toBe(false);
@@ -99,7 +119,7 @@ describe('EntityStatus', () => {
   });
 
   it('does not pulse on the initial render or when values stay the same', () => {
-    const fixture = createEntityStatus({ status: 'ok', health: 'healthy' });
+    const fixture = createEntityStatus({ status: 'ok', statusTone: 'ok', health: 'healthy' });
     expect(pills(fixture).some((pill) => pill.classList.contains('status-pulse'))).toBe(false);
 
     fixture.componentRef.setInput('status', 'ok');

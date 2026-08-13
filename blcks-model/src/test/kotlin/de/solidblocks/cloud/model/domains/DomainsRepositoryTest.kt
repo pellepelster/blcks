@@ -6,6 +6,8 @@ import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.tenantPermissions
+import de.solidblocks.cloud.model.status.EntityStatusRepository
+import de.solidblocks.cloud.model.tenants.TenantStatus
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
@@ -23,6 +25,7 @@ class DomainsRepositoryTest
     @Autowired
     constructor(
         private val repository: DomainsRepository,
+        private val entityStatusRepository: EntityStatusRepository,
     ) {
         @Test
         fun `create persists a domain retrievable by id and by name`(modelTestbed: ModelTestbed) {
@@ -96,5 +99,29 @@ class DomainsRepositoryTest
             repository.existsAnywhere(DomainName("example.com")) shouldBe false
             repository.create(tenant.id, "example.com", adminPermissions())
             repository.existsAnywhere(DomainName("example.com")) shouldBe true
+        }
+
+        @Test
+        fun `a domain reads back the status that was written for it`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+            val domain = repository.create(tenant.id, "example.com", adminPermissions())
+
+            repository.get(domain.id, adminPermissions())!!.status.status shouldBe DomainStatus.unknown
+
+            entityStatusRepository.updateStatus(domain.id, DomainStatus.ok)
+
+            repository.get(domain.id, adminPermissions())!!.status.status shouldBe DomainStatus.ok
+        }
+
+        @Test
+        fun `a status from another entity's vocabulary reads back as unknown`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+            val domain = repository.create(tenant.id, "example.com", adminPermissions())
+
+            // Only reachable by writing past the HasEntityStatus binding, as a rename across a
+            // deploy would: the row must degrade rather than take the whole list query down.
+            entityStatusRepository.updateStatus(domain.id, TenantStatus.pending)
+
+            repository.get(domain.id, adminPermissions())!!.status.status shouldBe DomainStatus.unknown
         }
     }

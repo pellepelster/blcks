@@ -5,7 +5,7 @@ import de.solidblocks.cloud.backend.jobs.DisableJobs
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
-import de.solidblocks.cloud.model.status.EntityStatus
+import de.solidblocks.cloud.model.services.ServiceStatus
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -34,16 +34,16 @@ class ServiceDiffJobTest
 
             job.executeForEntity(service, JobDataMap())
 
-            entityStatusService.latest(service).shouldNotBeNull().status shouldBe EntityStatus.ok
+            entityStatusService.latest(service).shouldNotBeNull().status shouldBe ServiceStatus.ok
         }
 
         @Test
         fun `recovers a service that was left in error`(modelTestbed: ModelTestbed) {
             val service = modelTestbed.serviceFixture().service
-            entityStatusService.updateStatus(service, EntityStatus.error)
+            entityStatusService.updateStatus(service, ServiceStatus.error)
 
             job.executeForEntity(service, JobDataMap())
 
-            entityStatusService.latest(service).shouldNotBeNull().status shouldBe EntityStatus.ok
+            entityStatusService.latest(service).shouldNotBeNull().status shouldBe ServiceStatus.ok
         }
     }

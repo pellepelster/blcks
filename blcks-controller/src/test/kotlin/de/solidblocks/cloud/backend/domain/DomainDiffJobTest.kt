@@ -4,11 +4,11 @@ import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.jobs.DisableJobs
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.status.EntityStatusService
+import de.solidblocks.cloud.model.domains.DomainStatus
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
-import de.solidblocks.cloud.model.status.EntityStatus
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -46,17 +46,17 @@ class DomainDiffJobTest
 
             job.executeForEntity(domain, JobDataMap())
 
-            entityStatusService.latest(domain).shouldNotBeNull().status shouldBe EntityStatus.ok
+            entityStatusService.latest(domain).shouldNotBeNull().status shouldBe DomainStatus.ok
         }
 
         @Test
         fun `recovers a domain that was left in error`(modelTestbed: ModelTestbed) {
             val domain = domain(modelTestbed)
-            entityStatusService.updateStatus(domain, EntityStatus.error)
+            entityStatusService.updateStatus(domain, DomainStatus.error)
 
             job.executeForEntity(domain, JobDataMap())
 
-            entityStatusService.latest(domain).shouldNotBeNull().status shouldBe EntityStatus.ok
+            entityStatusService.latest(domain).shouldNotBeNull().status shouldBe DomainStatus.ok
         }
 
         // activity_log has no domain column, so the entry has to hang off the tenant —
@@ -64,7 +64,7 @@ class DomainDiffJobTest
         @Test
         fun `records the transition on the tenant activity log`(modelTestbed: ModelTestbed) {
             val domain = domain(modelTestbed)
-            entityStatusService.updateStatus(domain, EntityStatus.error)
+            entityStatusService.updateStatus(domain, DomainStatus.error)
 
             job.executeForEntity(domain, JobDataMap())
 

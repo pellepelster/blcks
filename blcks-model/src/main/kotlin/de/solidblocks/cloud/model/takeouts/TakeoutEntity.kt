@@ -7,6 +7,7 @@ import de.solidblocks.cloud.model.entities.ResourceEntityReference
 import de.solidblocks.cloud.model.entities.TakeoutId
 import de.solidblocks.cloud.model.entities.TakeoutResourceId
 import de.solidblocks.cloud.model.services.ServiceEntityReference
+import de.solidblocks.cloud.model.status.HasEntityStatus
 import java.time.Instant
 
 /**
@@ -33,7 +34,10 @@ data class TakeoutEntity(
     val started: Instant?,
     val finished: Instant?,
     val updated: Instant?,
-) : Entity<TakeoutId> {
+) : Entity<TakeoutId>,
+    HasEntityStatus<TakeoutStatus> {
+    override val statusType get() = TakeoutStatus::class
+
     val tenant get() = service.resourceGroup.tenant
 
     /** Whether this takeout still occupies its deployment's single takeout slot. */

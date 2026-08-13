@@ -44,6 +44,7 @@ describe('ServerList', () => {
       environment: { id: 'env1', name: 'default', tenant: 'acme' },
       version: 2,
       status: 'unknown',
+      statusTone: 'unknown',
       health: 'unknown',
       created: '2026-06-21T10:00:00Z',
       ...overrides,

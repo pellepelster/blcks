@@ -1,5 +1,7 @@
 package de.solidblocks.cloud.backend.service.model
 
+import de.solidblocks.cloud.model.services.ServiceStatus
+import de.solidblocks.cloud.model.status.StatusTone
 import java.time.Instant
 
 /**
@@ -11,7 +13,9 @@ data class ServiceResponse(
     val id: String,
     val name: String,
     val type: String,
-    val status: String,
+    val status: ServiceStatus,
+    /** The color the console paints [status] in — see [StatusTone]. */
+    val statusTone: StatusTone,
     val health: String,
     val created: Instant,
     val updated: Instant?,

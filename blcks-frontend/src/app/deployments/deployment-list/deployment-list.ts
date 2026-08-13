@@ -3,11 +3,25 @@ import { RouterLink } from '@angular/router';
 
 import { DeploymentResponse, DeploymentsControllerService } from '../../api';
 import { Translations } from '../../i18n';
-import { HealthLabelPipe, load, ResourceListPage, StatusLabelPipe } from '../../shared';
+import {
+  HealthColorPipe,
+  HealthLabelPipe,
+  load,
+  ResourceListPage,
+  StatusColorPipe,
+  StatusLabelPipe,
+} from '../../shared';
 
 @Component({
   selector: 'blcks-deployment-list',
-  imports: [RouterLink, ResourceListPage, StatusLabelPipe, HealthLabelPipe],
+  imports: [
+    RouterLink,
+    ResourceListPage,
+    StatusColorPipe,
+    HealthColorPipe,
+    StatusLabelPipe,
+    HealthLabelPipe,
+  ],
   templateUrl: './deployment-list.html',
 })
 export class DeploymentList {

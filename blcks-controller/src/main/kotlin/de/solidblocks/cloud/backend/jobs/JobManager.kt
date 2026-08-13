@@ -12,6 +12,8 @@ import de.solidblocks.cloud.model.entities.EntityName
 import de.solidblocks.cloud.model.entities.EntityResourceId
 import de.solidblocks.cloud.model.entities.NamedResourceEntity
 import de.solidblocks.cloud.model.entities.logText
+import de.solidblocks.cloud.model.status.EntityStatusValue
+import de.solidblocks.cloud.model.status.HasEntityStatus
 import de.solidblocks.core.utils.isOpenApiProfile
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
@@ -258,15 +260,16 @@ class JobManager(
             ).build()
     }
 
-    fun <
-        T : NamedResourceEntity<ID, RESOURCE, NAME>,
-        ID : EntityId,
-        NAME : EntityName,
-        RESOURCE : EntityResourceId,
-    > createAndScheduleDiffJob(
+    fun <T, ID, NAME, RESOURCE, S> createAndScheduleDiffJob(
         entity: T,
-        jobClazz: Class<out BaseResourceGroupDiffJob<T, ID, NAME, RESOURCE>>,
-    ) {
+        jobClazz: Class<out BaseResourceGroupDiffJob<T, ID, NAME, RESOURCE, S>>,
+    ) where T : NamedResourceEntity<ID, RESOURCE, NAME>,
+            T : HasEntityStatus<S>,
+            ID : EntityId,
+            NAME : EntityName,
+            RESOURCE : EntityResourceId,
+            S : Enum<S>,
+            S : EntityStatusValue {
         logger.info { "scheduling ${jobClazz.name} for ${entity.logText()}" }
 
         afterCommitOrNow {
