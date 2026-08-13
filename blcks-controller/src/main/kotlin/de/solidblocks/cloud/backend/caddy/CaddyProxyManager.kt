@@ -45,6 +45,7 @@ import java.util.concurrent.TimeUnit
  *   console (the Angular frontend baked into the jar) statically under /console
  * - `<page service name>.<tenant name>.<root-domain>` serves each page service from
  *   its own data directory (see [pageRoot] and [S3Properties.dataDirWeb])
+ * - the bare `<root-domain>` redirects to the console, since nothing is served there
  *
  * Unless `solidblocks.ssl-disable` is set, the hosts are served over https with
  * certificates obtained automatically from Let's Encrypt, and every request arriving
@@ -84,6 +85,9 @@ class CaddyProxyManager(
     val idpHost: String get() = "idp.${baseConfiguration.rootDomain}"
 
     val consoleHost: String get() = "console.${baseConfiguration.rootDomain}"
+
+    /** Where the bare root domain sends visitors; carries the scheme the hosts are served under. */
+    val consoleUrl: String get() = "${baseConfiguration.scheme()}://$consoleHost"
 
     /** Address the CA registers the certificates under. */
     val acmeEmail: String get() = "info@${baseConfiguration.rootDomain}"
@@ -253,6 +257,17 @@ class CaddyProxyManager(
                     terminal()
                 }
 
+                // nothing is served at the bare root domain, so it sends visitors to the
+                // console. Temporary on purpose: a permanent redirect is cached by
+                // browsers until it expires, which would keep sending people away from a
+                // landing page put here later.
+                route {
+                    host(baseConfiguration.rootDomain)
+                    logField(SCOPE_FIELD, PLATFORM_SCOPE)
+                    redirect(consoleUrl, statusCode = FOUND)
+                    terminal()
+                }
+
                 pages.forEach { page ->
                     route {
                         host(pageHost(page.tenantName, page.pageName))
@@ -313,6 +328,9 @@ class CaddyProxyManager(
 
         /** Path the application serves the console under. */
         const val CONSOLE_PATH = "/console"
+
+        /** A temporary redirect, so it can be taken back without waiting out browser caches. */
+        const val FOUND = 302
 
         /** Marks the records of the platform's own hosts, which belong to no tenant. */
         const val SCOPE_FIELD = "scope"

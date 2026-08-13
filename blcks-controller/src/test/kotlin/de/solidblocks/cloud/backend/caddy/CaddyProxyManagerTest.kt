@@ -321,6 +321,18 @@ class CaddyProxyManagerTest {
     }
 
     @Test
+    fun `the bare root domain redirects to the console`() {
+        val route =
+            routes(emptyList()).routes.single { it.match?.single()?.host == listOf("example.com") }
+        route.terminal shouldBe true
+
+        val response = route.handle.filterIsInstance<CaddyStaticResponse>().single()
+        response.headers?.get("Location") shouldBe listOf("https://console.example.com")
+        // temporary, so a landing page put here later is not fighting browser caches
+        response.statusCode shouldBe 302
+    }
+
+    @Test
     fun `the config serves every page from its own data directory`() {
         val routes =
             hostRoutes(
@@ -331,10 +343,10 @@ class CaddyProxyManagerTest {
                 ),
             )
 
-        // the api, s3, idp and console routes plus one per page
-        routes shouldHaveSize 7
+        // the api, s3, idp, console and root domain routes plus one per page
+        routes shouldHaveSize 8
 
-        val pageRoutes = routes.drop(4)
+        val pageRoutes = routes.drop(5)
         pageRoutes.map {
             it.match!!
                 .single()
