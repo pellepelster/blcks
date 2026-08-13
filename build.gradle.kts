@@ -1,4 +1,4 @@
-// Root project for the solidblocks multi-project build.
+// Root project for the blcks multi-project build.
 // Backend (Spring Boot) and frontend (Angular) are configured in their own modules.
 
 plugins {
@@ -9,5 +9,5 @@ plugins {
 // to also build the backend and frontend.
 tasks.named("build") {
     description = "Builds both the backend and the frontend."
-    dependsOn(":solidblocks-controller:build", ":solidblocks-frontend:build")
+    dependsOn(":blcks-controller:build", ":blcks-frontend:build")
 }

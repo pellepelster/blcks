@@ -1,7 +1,0 @@
-node_modules
-dist
-build
-.angular
-coverage
-# Generated OpenAPI client (see :solidblocks-frontend:openApiGenerate).
-src/app/api

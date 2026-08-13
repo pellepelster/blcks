@@ -16,12 +16,12 @@ processes:
   controller:
     # From the controller project directory: the local profile's s3 data-dir is
     # relative (build/s3-data), and that is the directory caddy serves the pages from.
-    working_dir: solidblocks-controller
+    working_dir: blcks-controller
     # A jar rather than `bootRun`, whose forked JVM belongs to the gradle daemon
     # rather than to whoever started the build. The profile comes from bootRun's
     # system property otherwise, so it has to be spelled out here.
     command: exec java -jar $(ls build/libs/*.jar | grep -v -- '-plain') --spring.profiles.active=local
-    log_location: solidblocks-controller/build/e2e-controller.log
+    log_location: blcks-controller/build/e2e-controller.log
     readiness_probe:
       # the actuator on its own management port (see application.yml)
       http_get: { host: localhost, port: 8090, path: /actuator/health }
@@ -30,9 +30,9 @@ processes:
 
   frontend:
     # the app the suite drives; its /api proxy points at the controller above
-    working_dir: solidblocks-frontend
+    working_dir: blcks-frontend
     command: npm start
-    log_location: solidblocks-frontend/build/e2e-frontend.log
+    log_location: blcks-frontend/build/e2e-frontend.log
     readiness_probe:
       http_get: { host: localhost, port: 4200, path: / }
       period_seconds: 2

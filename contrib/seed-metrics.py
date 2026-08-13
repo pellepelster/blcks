@@ -4,7 +4,7 @@
 The metrics tab can ask for 30 days, which real local traffic will never produce, so
 this writes a shaped history instead: a diurnal request curve with a realistic status
 mix, in the same record shape the vector role ships (see
-solidblocks-ansible/ansible_collections/blcks/cloud/roles/vector/templates/vector.yaml.j2).
+blcks-ansible/ansible_collections/blcks/cloud/roles/vector/templates/vector.yaml.j2).
 """
 
 import argparse

@@ -27,7 +27,7 @@ services:
     networks:
       - blcks-local
     healthcheck:
-      # `curl` is baked into the image (see solidblocks-keycloak-theme/Dockerfile). The
+      # `curl` is baked into the image (see blcks-keycloak-theme/Dockerfile). The
       # readiness endpoint returns 200 only once Keycloak is fully started.
       test: ["CMD-SHELL", "curl -fsS http://localhost:9000/health/ready || exit 1"]
       interval: 10s
@@ -57,13 +57,13 @@ services:
       # the S3 storage root of the backend running on the host; page services are
       # served from tenants/<tenant>/services/<service>/s3-data/data below it
       # (see CaddyProxyManager.pageRoot)
-      - ../../solidblocks-controller/build/s3-data:/srv/pages:ro
+      - ../../blcks-controller/build/s3-data:/srv/pages:ro
       # the maintenance page served by the error routes the backend configures
       # (see CaddyProxyManager)
-      - ../../solidblocks-theme/error-pages:/srv/error-pages:ro
+      - ../../blcks-theme/error-pages:/srv/error-pages:ro
       # the access log the backend configures caddy to write; writable, unlike the
       # mounts above (see CaddyProxyManager.accessLogFile)
-      - ../../solidblocks-controller/build/caddy-logs:/var/log/caddy
+      - ../../blcks-controller/build/caddy-logs:/var/log/caddy
     networks:
       - blcks-local
     healthcheck:

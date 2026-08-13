@@ -51,7 +51,7 @@
       become: true
       notify: Restart caddy
       ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../../../solidblocks-theme/error-pages/maintenance.html"
+        src: "{{ playbook_dir }}/../../../blcks-theme/error-pages/maintenance.html"
         dest: "{{ caddy_dir }}/error-pages/maintenance.html"
         owner: root
         group: root

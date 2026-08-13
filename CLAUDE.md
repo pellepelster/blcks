@@ -2,22 +2,22 @@
 
 Multi-project Gradle build:
 
-- `solidblocks-controller` — Spring Boot (Kotlin) REST API; `dockerBuild` packages it as the `blcks-controller` image (`mise dev:controller:build`).
-- `solidblocks-model` — jOOQ data model/repositories; codegen applies the Liquibase changelog to the local Postgres `jooq` database (localhost:5432, provisioned by `mise env:local:clean-start`).
-- `solidblocks-frontend` — Angular app; API client generated from the controller's OpenAPI spec.
-- `solidblocks-theme` — shared infra::provision design system (npm package `blcks-theme`): design tokens, Bootstrap variable overrides and custom components, consumed by the frontend and the Keycloak theme as a `file:` dependency; `npm run build` compiles a standalone CSS bundle for static pages.
-- `solidblocks-keycloak` — Kotlin library for the Keycloak admin API (`KeycloakManager`, `KeycloakConfig`/`KeycloakProperties`); the controller imports `KeycloakConfig` to get the beans.
-- `solidblocks-keycloak-theme` — Keycloakify (Angular) login theme. `dockerBuild` bakes it into the `blcks-keycloak` image (`mise dev:keycloak:build`). Preview via `mise dev:keycloak:storybook`.
+- `blcks-controller` — Spring Boot (Kotlin) REST API; `dockerBuild` packages it as the `blcks-controller` image (`mise dev:controller:build`).
+- `blcks-model` — jOOQ data model/repositories; codegen applies the Liquibase changelog to the local Postgres `jooq` database (localhost:5432, provisioned by `mise env:local:clean-start`).
+- `blcks-frontend` — Angular app; API client generated from the controller's OpenAPI spec.
+- `blcks-theme` — shared infra::provision design system (npm package `blcks-theme`): design tokens, Bootstrap variable overrides and custom components, consumed by the frontend and the Keycloak theme as a `file:` dependency; `npm run build` compiles a standalone CSS bundle for static pages.
+- `blcks-keycloak` — Kotlin library for the Keycloak admin API (`KeycloakManager`, `KeycloakConfig`/`KeycloakProperties`); the controller imports `KeycloakConfig` to get the beans.
+- `blcks-keycloak-theme` — Keycloakify (Angular) login theme. `dockerBuild` bakes it into the `blcks-keycloak` image (`mise dev:keycloak:build`). Preview via `mise dev:keycloak:storybook`.
 
 ## Naming
 
-- **Source code** uses `solidblocks`: module names/dirs `solidblocks-*`, JVM package / Gradle group `de.solidblocks`.
-- **Generated artifacts and runtime/infra identifiers use `blcks`** — Keycloak realm, client ids (`blcks-frontend`), theme name/image (`blcks-keycloak`), controller image (`blcks-controller`), database/datasource, compose project/network (`blcks-local`), email domain (`blcks.local`), theme assets. npm/Angular `name` fields stay `blcks-*`. Keep new artifacts on this split.
+- **Everything `blcks`**: module names/dirs `blcks-*`, npm/Angular `name` fields, generated artifacts and runtime/infra identifiers — Keycloak realm, client ids (`blcks-frontend`), theme name/image (`blcks-keycloak`), controller image (`blcks-controller`), database/datasource, compose project/network (`blcks-local`), email domain (`blcks.local`), theme assets.
+- **The one exception is the JVM package and Gradle group, which stay `de.solidblocks`** — module `blcks-model` holds sources under `src/main/kotlin/de/solidblocks/…`, and the `buildSrc` convention plugin ids stay `de.solidblocks.*-conventions`. Renaming those is a separate change; do not mix the two.
 
 ## Architecture
 
-- Every business entity (`User`, `Group`, `Environment`, `Tenant`, …) is owned by a `<Entity>Service` in `solidblocks-controller`. All business logic and orchestration for that entity lives in its service.
-- A `<Entity>Service` is the **only** code that talks to its own `<Entity>Repository` (the jOOQ repositories in `solidblocks-model`). Controllers, seeders and other callers go through the service, never the repository.
+- Every business entity (`User`, `Group`, `Environment`, `Tenant`, …) is owned by a `<Entity>Service` in `blcks-controller`. All business logic and orchestration for that entity lives in its service.
+- A `<Entity>Service` is the **only** code that talks to its own `<Entity>Repository` (the jOOQ repositories in `blcks-model`). Controllers, seeders and other callers go through the service, never the repository.
 - A `<Entity>Service` **never** uses another entity's `<Entity>Repository` directly — it depends on that entity's `<Entity>Service` instead (e.g. `EnvironmentService` calls `TenantService`, not `TenantsRepository`). This keeps each entity's invariants in one place and avoids cross-entity coupling at the data layer.
 - Secrets cross the model boundary only as `EncryptedSecret` (encrypted at rest); services own encryption, decryption and key handling — repositories never see key material or plaintext secrets.
 - Entity names (`NamedResourceEntity.name`) are immutable: they are set on create only. Repositories must never expose `name` in an update path, and update DTOs must not carry a name.
@@ -28,7 +28,7 @@ Multi-project Gradle build:
 
 ### Frontend patterns
 
-- Reusable UI shells live in `solidblocks-frontend/src/app/shared` and are imported via its index; each gets a dev-only story page under `/stories/*` (see `app.routes.ts`) with a Playwright spec in `e2e/`.
+- Reusable UI shells live in `blcks-frontend/src/app/shared` and are imported via its index; each gets a dev-only story page under `/stories/*` (see `app.routes.ts`) with a Playwright spec in `e2e/`.
 - Entity view pages open with the shared overview panel (`app-entity-overview-panel`): name plus status/health as colored text (`statusColor`/`healthColor` pipes) on the first line, created/updated metadata on a second line (`-` when never updated; empty values render as `-` throughout the frontend). List pages use `app-resource-list-page`; their status/health columns use the same pipes.
 
 ## Code style
@@ -41,7 +41,7 @@ Multi-project Gradle build:
 - JUnit 5 (Jupiter) platform — `@Test`, lifecycle annotations, Testcontainers JUnit integration.
 - Assertions: [Kotest](https://kotest.io/docs/assertions/assertions.html) (`io.kotest:kotest-assertions-core`) only — no AssertJ, JUnit `Assertions`, or `kotlin.test`.
 - Name `@Test` methods with backtick-enclosed natural language describing the behavior (e.g. `` `addUser persists the user` ``), not camelCase. Lifecycle/helper methods keep normal identifiers. (Frontend vitest/Playwright tests use natural `it('…')` descriptions.)
-- Tests that need real infrastructure beyond Postgres — Playwright e2e (`solidblocks-e2e`) and qemu/libvirt VM tests — are marked `@Tag("integration")` and are excluded from `test`/`check` by default (opt in with `-PincludeIntegration`; wired in `buildSrc` kotlin-conventions). **Never run integration-tagged tests to verify changes**; verify with the unit/repository/service tests instead.
+- Tests that need real infrastructure beyond Postgres — Playwright e2e (`blcks-e2e`) and qemu/libvirt VM tests — are marked `@Tag("integration")` and are excluded from `test`/`check` by default (opt in with `-PincludeIntegration`; wired in `buildSrc` kotlin-conventions). **Never run integration-tagged tests to verify changes**; verify with the unit/repository/service tests instead.
 
 ## Build & environment
 

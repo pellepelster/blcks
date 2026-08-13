@@ -12,26 +12,26 @@ python = "3.12"
 description = "Run all code generation: jOOQ model, OpenAPI spec, frontend API client"
 run = """
 ./gradlew \
-  :solidblocks-model:generateJooq \
-  :solidblocks-controller:generateOpenApiDocs \
-  :solidblocks-frontend:openApiGenerate
+  :blcks-model:generateJooq \
+  :blcks-controller:generateOpenApiDocs \
+  :blcks-frontend:openApiGenerate
 """
 
 [tasks."dev:backend:run"]
 description = "Run the backend with a watching compile"
 run = """
 # detects the updated classes and restarts the running app.
-./gradlew -t :solidblocks-controller:classes &
+./gradlew -t :blcks-controller:classes &
 watcher=$!
 trap 'kill $watcher 2>/dev/null' EXIT INT TERM
-./gradlew :solidblocks-controller:bootRun
+./gradlew :blcks-controller:bootRun
 """
 
 [tasks."dev:seed"]
 description = "Register the local test tenant"
 env = { BLCKS_TOKEN = "aaaa-bbbb-cccc" }
 run = """
-./gradlew -q :solidblocks-admin-cli:run --args="tenant register --name tenant1 --email tenant1@blcks.local --password password1"
+./gradlew -q :blcks-admin-cli:run --args="tenant register --name tenant1 --email tenant1@blcks.local --password password1"
 """
 
 
@@ -41,38 +41,38 @@ run = "python3 contrib/seed-metrics.py"
 
 [tasks."dev:frontend:install"]
 description = "Install the frontend npm dependencies"
-dir = "{{config_root}}/solidblocks-frontend"
+dir = "{{config_root}}/blcks-frontend"
 run = "npm install"
 
 [tasks."dev:frontend:run"]
 description = "Run the frontend dev server on :4200"
-dir = "{{config_root}}/solidblocks-frontend"
+dir = "{{config_root}}/blcks-frontend"
 run = "npm start"
 
 [tasks."dev:frontend:test:e2e"]
 description = "Run the frontend Playwright story tests"
-dir = "{{config_root}}/solidblocks-frontend"
+dir = "{{config_root}}/blcks-frontend"
 run = "npm run e2e"
 
 [tasks."dev:frontend:test"]
 description = "Run the frontend unit tests"
-dir = "{{config_root}}/solidblocks-frontend"
+dir = "{{config_root}}/blcks-frontend"
 run = "npm run test"
 
 [tasks."dev:frontend:storybook"]
 description = "Run the frontend Storybook on :6007"
-dir = "{{config_root}}/solidblocks-frontend"
+dir = "{{config_root}}/blcks-frontend"
 run = "npm run storybook"
 
 [tasks."dev:keycloak:storybook"]
 description = "Run the Keycloak login theme Storybook"
-dir = "{{config_root}}/solidblocks-keycloak-theme"
+dir = "{{config_root}}/blcks-keycloak-theme"
 run = "npm run storybook"
 
 [tasks."dev:test:e2e"]
 description = "Run the Playwright e2e suite"
 env = { TEST_INCLUDE_E2E = "1" }
-run = "./gradlew :solidblocks-e2e:test"
+run = "./gradlew :blcks-e2e:test"
 
 [tasks."dev:controller:test:unit"]
 description = "Run the unit tests of all modules"
@@ -85,7 +85,7 @@ run = "./gradlew test"
 
 [tasks."dev:keycloak:build"]
 description = "Build the blcks-keycloak image"
-run = "./gradlew :solidblocks-keycloak-theme:dockerBuild"
+run = "./gradlew :blcks-keycloak-theme:dockerBuild"
 
 [tasks."publish:ecr:dev"]
 hide = true
@@ -159,12 +159,12 @@ run = "mise run publish:ecr:prod -- blcks-keycloak keycloak_repository_url"
 # environment file; production settings still apply.
 [tasks."dev:frontend:build"]
 description = "Production build of the Angular frontend"
-dir = "{{config_root}}/solidblocks-frontend"
+dir = "{{config_root}}/blcks-frontend"
 run = "npm run build -- --configuration production,dev"
 
 [tasks."dev:controller:build"]
 description = "Build the blcks-controller image"
-run = "./gradlew :solidblocks-controller:dockerBuild"
+run = "./gradlew :blcks-controller:dockerBuild"
 
 [tasks."dev:controller:publish:dev"]
 description = "Push blcks-controller to the dev ECR repository"
@@ -202,10 +202,10 @@ depends = ["dev:backend:run", "dev:frontend:run"]
 description = "Run the e2e suite against a supervised controller and frontend"
 depends = ["dev:frontend:install"]
 run = """
-./gradlew :solidblocks-controller:bootJar
+./gradlew :blcks-controller:bootJar
 
 # caddy bind-mounts this read-only; the controller is the side that writes it
-mkdir -p solidblocks-controller/build/s3-data
+mkdir -p blcks-controller/build/s3-data
 
 # runs the suite attached and the controller and frontend in the background, waits
 # for their readiness probes before starting it, exits with its exit code and shuts
@@ -235,7 +235,7 @@ description = "Start the core stack: Keycloak, Caddy, Mailpit, VictoriaLogs"
 run = """
 # caddy bind-mounts the backend's S3 storage root and its access log directory; create
 # them up front so docker does not create them as root and lock the backend out
-mkdir -p solidblocks-controller/build/s3-data solidblocks-controller/build/caddy-logs
+mkdir -p blcks-controller/build/s3-data blcks-controller/build/caddy-logs
 docker compose -f environments/local/docker-compose.core.yml up -d --wait
 """
 
@@ -454,7 +454,7 @@ description = "Run the admin CLI via gradle"
 # call, which — unlike a usage var arg — also lets --help through to the CLI;
 # the function re-quotes them into the single string gradle's --args expects
 run = '''
-run_cli() { ./gradlew -q :solidblocks-admin-cli:run --args="$(printf "'%s' " "$@")"; }
+run_cli() { ./gradlew -q :blcks-admin-cli:run --args="$(printf "'%s' " "$@")"; }
 run_cli
 '''
 
@@ -500,7 +500,7 @@ run = "ssh -F output/environments/prod/ssh/config -N -L 9429:127.0.0.1:9429 blck
 
 [tasks."env:dev:ansible:run"]
 description = "Run the ansible playbook against the dev environment"
-env = { ANSIBLE_COLLECTIONS_PATH = "{{config_root}}/solidblocks-ansible", ANSIBLE_ROLES_PATH = "{{config_root}}/environments/modules/ansible" }
+env = { ANSIBLE_COLLECTIONS_PATH = "{{config_root}}/blcks-ansible", ANSIBLE_ROLES_PATH = "{{config_root}}/environments/modules/ansible" }
 run = """
 ansible-playbook \
   -i output/environments/dev/ansible/inventory.yml \
@@ -509,7 +509,7 @@ ansible-playbook \
 
 [tasks."env:prod:ansible:run"]
 description = "Run the ansible playbook against the prod environment"
-env = { ANSIBLE_COLLECTIONS_PATH = "{{config_root}}/solidblocks-ansible", ANSIBLE_ROLES_PATH = "{{config_root}}/environments/modules/ansible" }
+env = { ANSIBLE_COLLECTIONS_PATH = "{{config_root}}/blcks-ansible", ANSIBLE_ROLES_PATH = "{{config_root}}/environments/modules/ansible" }
 run = """
 ansible-playbook \
   -i output/environments/prod/ansible/inventory.yml \
@@ -534,7 +534,7 @@ run = "hugo"
 description = "Run all formatters: Spotless and Prettier"
 run = [
   "./gradlew spotlessApply",
-  "npm --prefix solidblocks-frontend run format",
-  "npm --prefix solidblocks-keycloak-theme run format",
-  "npm --prefix solidblocks-theme run format",
+  "npm --prefix blcks-frontend run format",
+  "npm --prefix blcks-keycloak-theme run format",
+  "npm --prefix blcks-theme run format",
 ]
