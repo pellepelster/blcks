@@ -48,3 +48,7 @@ class ServerResourceId(
 class DomainResourceId(
     id: String,
 ) : EntityResourceId(id)
+
+class TakeoutResourceId(
+    id: String,
+) : EntityResourceId(id)

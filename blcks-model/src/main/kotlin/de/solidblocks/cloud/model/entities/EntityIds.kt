@@ -57,3 +57,7 @@ class ActivityLogId(
 class SecretId(
     uuid: UUID,
 ) : EntityId(uuid)
+
+class TakeoutId(
+    uuid: UUID,
+) : EntityId(uuid)

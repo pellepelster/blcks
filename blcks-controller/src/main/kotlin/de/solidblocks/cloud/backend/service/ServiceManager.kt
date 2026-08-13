@@ -2,8 +2,10 @@ package de.solidblocks.cloud.backend.service
 
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfiguration
+import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
+import java.nio.file.Path
 
 interface ServiceManager {
     /** Identifies the service type this manager handles (e.g. `docker`, `postgresql`). */
@@ -56,4 +58,22 @@ interface ServiceManager {
         configuration: Map<String, Any>,
         permissions: ResourcePermissions,
     ): Map<String, Any> = configuration
+
+    /** Whether this type can export its data; a takeout of a type that cannot is refused up front. */
+    val supportsTakeout: Boolean get() = false
+
+    /**
+     * Writes everything this service holds for [deployment] into [target] — a zip file
+     * that does not exist yet, in a directory that does.
+     *
+     * Runs on the takeout job, outside any transaction and with no request behind it, so
+     * [permissions] are the admin permissions the job resolved the deployment with.
+     * Throwing fails the takeout; the caller removes a partially written [target], so an
+     * implementation does not have to clean up after itself.
+     */
+    fun createTakeout(
+        deployment: DeploymentEntity,
+        target: Path,
+        permissions: ResourcePermissions,
+    ): Unit = throw UnsupportedOperationException("service type '$type' does not support takeouts")
 }

@@ -11,6 +11,7 @@ import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.cloud.model.db.tables.references.SECRETS
 import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
+import de.solidblocks.cloud.model.db.tables.references.TAKEOUTS
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.db.tables.references.USERS
 import de.solidblocks.cloud.model.entities.TenantId
@@ -119,6 +120,8 @@ class TenantPurgeRepository(
 
         // leaves before their referenced rows; domains only soft-reference services
         // (SET NULL), but they belong to the tenant and go too
+        // takeouts reference deployments, so they go first or the delete below fails
+        dsl.deleteFrom(TAKEOUTS).where(TAKEOUTS.DEPLOYMENT.`in`(deployments)).execute()
         dsl.deleteFrom(DEPLOYMENTS).where(DEPLOYMENTS.ID.`in`(deployments)).execute()
         dsl.deleteFrom(DOMAINS).where(DOMAINS.ID.`in`(domains)).execute()
         dsl.deleteFrom(SERVICES).where(SERVICES.ID.`in`(serviceIds)).execute()

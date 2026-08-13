@@ -1,0 +1,156 @@
+package de.solidblocks.cloud.backend.takeout
+
+import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
+import de.solidblocks.cloud.backend.takeout.model.CreateTakeoutRequest
+import de.solidblocks.cloud.backend.takeout.model.TakeoutResponse
+import de.solidblocks.cloud.model.entities.DeploymentId
+import de.solidblocks.cloud.model.entities.TakeoutId
+import de.solidblocks.cloud.model.takeouts.TakeoutEntity
+import de.solidblocks.cloud.model.takeouts.TakeoutStatus
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.media.Content
+import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.responses.ApiResponse
+import io.swagger.v3.oas.annotations.responses.ApiResponses
+import org.springframework.core.io.FileSystemResource
+import org.springframework.core.io.Resource
+import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
+import org.springframework.http.ResponseEntity
+import org.springframework.security.core.annotation.AuthenticationPrincipal
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.server.ResponseStatusException
+import java.util.UUID
+
+@RestController
+@RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
+class TakeoutsController(
+    private val takeoutService: TakeoutService,
+) {
+    @Operation(operationId = "createTakeout")
+    @PostMapping(value = ["/takeouts"], consumes = [MediaType.APPLICATION_JSON_VALUE])
+    fun create(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @RequestBody request: CreateTakeoutRequest,
+    ): TakeoutResponse {
+        val deployment =
+            runCatching { UUID.fromString(request.deployment) }.getOrNull()
+                ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "'${request.deployment}' is not a valid id")
+
+        return takeoutService.request(DeploymentId(deployment), principal.permissions()).toResponse()
+    }
+
+    @Operation(operationId = "listTakeouts")
+    @GetMapping(value = ["/takeouts"])
+    fun list(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @RequestParam(required = false) deployment: UUID?,
+    ): List<TakeoutResponse> =
+        if (deployment == null) {
+            takeoutService.list(principal.permissions())
+        } else {
+            takeoutService.list(DeploymentId(deployment), principal.permissions())
+        }.map { it.toResponse() }
+
+    /**
+     * The takeout itself; the archive is served from `/takeouts/{id}`, which is why this
+     * sits on a sub-path rather than sharing one url with two representations.
+     */
+    @Operation(operationId = "getTakeout")
+    @GetMapping(value = ["/takeouts/{id}/status"])
+    fun status(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+    ): TakeoutResponse =
+        (
+            takeoutService.get(TakeoutId(id), principal.permissions())
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        ).toResponse()
+
+    /**
+     * Streams the archive. A [FileSystemResource] rather than the bytes: a takeout is as
+     * large as the service's data, and this way Spring copies it straight from disk to
+     * the socket and can answer a `Range` request when a download has to be resumed.
+     */
+    @Operation(operationId = "downloadTakeout")
+    @GetMapping(value = ["/takeouts/{id}"], produces = [MediaType.APPLICATION_OCTET_STREAM_VALUE])
+    @ApiResponses(
+        ApiResponse(
+            responseCode = "200",
+            description = "The takeout archive",
+            content = [
+                Content(
+                    mediaType = MediaType.APPLICATION_OCTET_STREAM_VALUE,
+                    schema = Schema(type = "string", format = "binary"),
+                ),
+            ],
+        ),
+        ApiResponse(responseCode = "404", description = "No such takeout", content = [Content()]),
+        ApiResponse(responseCode = "409", description = "The takeout is not finished", content = [Content()]),
+        ApiResponse(responseCode = "410", description = "The archive is gone", content = [Content()]),
+    )
+    fun download(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+    ): ResponseEntity<Resource> {
+        // the permission filter is part of this lookup, so another tenant's takeout is
+        // simply not found — takeout ids are time ordered and partly guessable
+        val takeout =
+            takeoutService.get(TakeoutId(id), principal.permissions())
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+        val download =
+            takeoutService.download(TakeoutId(id), principal.permissions())
+                ?: throw ResponseStatusException(status(takeout), "the takeout is '${takeout.status}'")
+
+        return ResponseEntity
+            .ok()
+            .contentType(MediaType.APPLICATION_OCTET_STREAM)
+            .contentLength(takeout.sizeBytes ?: 0)
+            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"${fileName(takeout)}\"")
+            .body(FileSystemResource(download.path))
+    }
+
+    /**
+     * Only reached when there is no archive to send. Not-yet is a conflict the caller can
+     * retry out of; gone is permanent. A `finished` takeout lands here only when its file
+     * is missing from disk, which is the same answer as expired from the caller's side.
+     */
+    private fun status(takeout: TakeoutEntity) =
+        when (takeout.status) {
+            TakeoutStatus.expired, TakeoutStatus.finished -> HttpStatus.GONE
+            else -> HttpStatus.CONFLICT
+        }
+
+    /** Constrained separately from the entity name rules: this lands in a response header. */
+    private fun fileName(takeout: TakeoutEntity) =
+        "takeout-${takeout.service.name.name.replace(FILE_NAME_UNSAFE, "-")}-${takeout.resourceId.id}.zip"
+
+    private fun TakeoutEntity.toResponse() =
+        TakeoutResponse(
+            id = id.uuid.toString(),
+            resourceId = resourceId.id,
+            deployment = deployment.id.uuid.toString(),
+            service = service.id.uuid.toString(),
+            serviceName = service.name.name,
+            status = status.name,
+            sizeBytes = sizeBytes,
+            sha256 = sha256,
+            error = error,
+            created = created,
+            started = started,
+            finished = finished,
+            expires = takeoutService.expiresAt(this),
+        )
+
+    companion object {
+        private val FILE_NAME_UNSAFE = Regex("[^a-zA-Z0-9._-]")
+    }
+}

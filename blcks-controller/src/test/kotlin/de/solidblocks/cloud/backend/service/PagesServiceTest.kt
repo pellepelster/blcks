@@ -7,6 +7,7 @@ import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.service.model.TextConfigurationOption
 import de.solidblocks.cloud.backend.tenant.TenantsService
 import de.solidblocks.core.secret.SecretService
+import de.solidblocks.s3.storage.S3StorageBackend
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
@@ -25,6 +26,7 @@ class PagesServiceTest {
             mock(TenantsService::class.java),
             mock(SecretService::class.java),
             mock(DomainsService::class.java),
+            mock(S3StorageBackend::class.java),
         )
 
     @Test

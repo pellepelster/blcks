@@ -38,6 +38,15 @@ data class SolidblocksBaseConfiguration(
     /** Health check cadence (seconds) while an entity is not healthy, for faster recovery detection. */
     val healthCheckFailedInterval: Int = 15,
     val ansibleEventsUrl: String = "http://localhost:8080/api/v1/ansible/events",
+    /** How often a requested takeout is retried until it completes (seconds). */
+    val takeoutInterval: Int = 60,
+    /** Days a finished takeout stays downloadable before its archive is deleted. */
+    val takeoutRetentionDays: Int = 7,
+    /**
+     * Minutes after which a takeout still `running` is treated as abandoned. Must exceed
+     * the job's lock duration, or a slow export would be failed while it is still writing.
+     */
+    val takeoutStaleMinutes: Int = 60,
 ) {
     /** The configured [ipAddressesV4], or the primary interface address when none are configured. */
     val effectiveIpAddressesV4: List<String> by lazy {

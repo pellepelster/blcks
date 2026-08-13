@@ -13,7 +13,9 @@ import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationCr
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationEditor
 import de.solidblocks.cloud.backend.service.model.TextConfigurationOption
 import de.solidblocks.cloud.backend.service.model.valueOf
+import de.solidblocks.cloud.backend.takeout.writeTakeoutZip
 import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.entities.DomainId
 import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.entities.TenantName
@@ -21,10 +23,15 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.core.secret.SecretService
+import de.solidblocks.s3.storage.FilesystemStorageBackend
+import de.solidblocks.s3.storage.NoSuchBucketException
+import de.solidblocks.s3.storage.S3StorageBackend
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Component
+import java.nio.file.Path
 import java.security.SecureRandom
+import java.time.Instant
 import java.util.Base64
 import java.util.UUID
 
@@ -44,6 +51,7 @@ class PagesService(
     private val tenantsService: TenantsService,
     private val secretService: SecretService,
     private val domainsService: DomainsService,
+    private val s3StorageBackend: S3StorageBackend,
 ) : ServiceManager {
     private val logger = KotlinLogging.logger {}
 
@@ -232,8 +240,63 @@ class PagesService(
         return credentials.secretKey.takeIf { credentials.accessKey == accessKeyId }
     }
 
+    override val supportsTakeout = true
+
+    /**
+     * Everything the page serves, as `data/<key>` entries beside a manifest naming what
+     * the archive came from.
+     *
+     * Objects are listed and streamed one at a time — a page can hold more data than
+     * fits in memory, and [S3StorageBackend] is paginated for the same reason. A page
+     * that was never uploaded to has no bucket directory at all, which is an empty
+     * takeout rather than a failure.
+     */
+    override fun createTakeout(
+        deployment: DeploymentEntity,
+        target: Path,
+        permissions: ResourcePermissions,
+    ) {
+        val service = deployment.service
+        val bucket = bucket(service.resourceGroup.tenant.name.name, service.name.name)
+
+        writeTakeoutZip(target) { zip ->
+            var objects = 0L
+            try {
+                var startAfter: String? = null
+                do {
+                    val listing = s3StorageBackend.listObjects(bucket, null, null, startAfter, LIST_PAGE_SIZE)
+                    listing.objects.forEach { info ->
+                        // deleted between listing and reading: skip it rather than fail the takeout
+                        val stored = s3StorageBackend.getObject(bucket, info.key) ?: return@forEach
+                        zip.entry("data/${info.key}", info.lastModified) { stored.open() }
+                        objects++
+                    }
+                    startAfter = listing.nextContinuationToken?.let { FilesystemStorageBackend.decodeToken(it) }
+                } while (listing.isTruncated && startAfter != null)
+            } catch (e: NoSuchBucketException) {
+                logger.info { "page '${service.name.name}' has no stored data yet, taking out an empty archive" }
+            }
+
+            zip.json(
+                "takeout.json",
+                mapOf(
+                    "tenant" to service.resourceGroup.tenant.name.name,
+                    "page" to service.name.name,
+                    "serviceResourceId" to service.resourceId.id,
+                    "deploymentResourceId" to deployment.resourceId.id,
+                    "bucket" to bucket,
+                    "objects" to objects,
+                    "created" to Instant.now().toString(),
+                ),
+            )
+        }
+    }
+
     companion object {
         const val TYPE = "pages"
+
+        /** Objects fetched per listing round; the walk is paginated, never held whole. */
+        private const val LIST_PAGE_SIZE = 1000
 
         /** The S3 bucket a page service's files are uploaded to. */
         fun bucket(

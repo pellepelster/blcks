@@ -15,6 +15,7 @@ import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVER_TYPES
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
 import de.solidblocks.cloud.model.db.tables.references.SHEDLOCK
+import de.solidblocks.cloud.model.db.tables.references.TAKEOUTS
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.db.tables.references.USERS
 import de.solidblocks.cloud.model.deployments.DeploymentsRepository
@@ -174,6 +175,7 @@ class ModelTestbed(
                 SECRETS,
                 ACTIVITY_LOG,
                 SERVERS,
+                TAKEOUTS,
                 DEPLOYMENTS,
                 SERVICES,
                 SERVER_TYPES,

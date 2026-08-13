@@ -1049,3 +1049,115 @@ databaseChangeLog:
                   name: service
             indexName: idx_domains_service
             tableName: domains
+
+  # Separate changeset: the schema above is already applied in the deployed
+  # environments, so its checksum must not change. Everything from here on is
+  # additive and gets its own changeset.
+  - changeSet:
+      id: takeouts
+      author: pelle
+      changes:
+        # A takeout is a request to export everything a deployment's service holds
+        # into a single zip. The file lives outside the database (see
+        # TakeoutStorageManager); `path` is where, relative to the storage root.
+        - createTable:
+            tableName: takeouts
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: varchar(12)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: deployment
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_takeouts_deployment
+                    references: deployments(id)
+              # created | running | finished | failed | expired, see TakeoutStatus
+              - column:
+                  name: status
+                  type: varchar(16)
+                  constraints:
+                    nullable: false
+              # relative to the storage root, set once the zip is in place
+              - column:
+                  name: path
+                  type: varchar(1024)
+                  constraints:
+                    nullable: true
+              - column:
+                  name: size_bytes
+                  type: bigint
+                  constraints:
+                    nullable: true
+              # hex sha256 of the archive, handed out with the takeout so a caller can
+              # verify a download that may be large enough to be interrupted
+              - column:
+                  name: sha256
+                  type: varchar(64)
+                  constraints:
+                    nullable: true
+              - column:
+                  name: error
+                  type: text
+                  constraints:
+                    nullable: true
+              - column:
+                  name: created
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: started
+                  type: timestamptz
+                  constraints:
+                    nullable: true
+              - column:
+                  name: finished
+                  type: timestamptz
+                  constraints:
+                    nullable: true
+              - column:
+                  name: updated
+                  type: timestamptz
+                  constraints:
+                    nullable: true
+        - createIndex:
+            columns:
+              - column:
+                  name: resource_id
+            indexName: idx_takeouts_resource_id
+            tableName: takeouts
+            unique: true
+        - createIndex:
+            columns:
+              - column:
+                  name: deployment
+            indexName: idx_takeouts_deployment
+            tableName: takeouts
+        # the worker scans for work oldest first, and the retention sweep scans by
+        # status too
+        - createIndex:
+            columns:
+              - column:
+                  name: status
+              - column:
+                  name: created
+            indexName: idx_takeouts_status_created
+            tableName: takeouts
+        # At most one unfinished takeout per deployment: this index *is* the dedupe
+        # rule, so a race between two requests fails the loser's insert rather than
+        # producing a second export of the same data. It hard-codes the two pending
+        # TakeoutStatus names — renaming either needs a follow-up changeset.
+        - sql:
+            sql: >-
+              CREATE UNIQUE INDEX idx_takeouts_deployment_pending
+              ON takeouts (deployment) WHERE status IN ('created', 'running')

@@ -104,6 +104,10 @@ class SecurityConfig(
                     )
                 allowedMethods = listOf("GET", "POST", "PUT", "DELETE", "OPTIONS")
                 allowedHeaders = listOf("Authorization", "Content-Type")
+                // the console is cross origin, and a browser hides every response header
+                // it was not told to expose — without this a takeout download arrives
+                // with its bytes but no file name
+                exposedHeaders = listOf("Content-Disposition")
             }
         return UrlBasedCorsConfigurationSource().apply {
             registerCorsConfiguration("/**", configuration)
