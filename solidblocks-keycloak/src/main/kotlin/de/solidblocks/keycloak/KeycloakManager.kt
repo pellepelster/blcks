@@ -1,6 +1,9 @@
 package de.solidblocks.keycloak
 
 import de.solidblocks.base.ErrorMessage
+import de.solidblocks.cloud.model.entities.TenantName
+import de.solidblocks.cloud.model.entities.TenantResourceId
+import de.solidblocks.core.tenant.TenantDataManager
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.ws.rs.core.Response
 import org.keycloak.admin.client.CreatedResponseUtil
@@ -13,7 +16,7 @@ import org.keycloak.representations.idm.UserRepresentation
 class KeycloakManager(
     private val keycloak: Keycloak,
     private val properties: KeycloakProperties,
-) {
+) : TenantDataManager {
     private val log = KotlinLogging.logger {}
 
     /** Validates the email (the Keycloak login identity); returns the field errors, if any. */
@@ -120,6 +123,7 @@ class KeycloakManager(
                 Response.Status.CONFLICT.statusCode ->
                     findUserId(email)
                         ?: throw IllegalStateException("User '$email' exists but could not be looked up")
+
                 else -> throw IllegalStateException(
                     "Failed to create Keycloak user '$email', status ${response.status}",
                 )
@@ -277,6 +281,12 @@ class KeycloakManager(
             REQUIRED_ACTIONS,
         )
     }
+
+    override val system = "keycloak"
+
+    override fun deleteTenantData(resourceId: TenantResourceId) = true
+
+    override fun deleteTenantData(name: TenantName) = deleteGroupWithMembers(name.name)
 
     companion object {
         private val REQUIRED_ACTIONS = listOf("UPDATE_PASSWORD", "VERIFY_EMAIL")

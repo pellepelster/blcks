@@ -19,6 +19,7 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminP
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.cloud.model.tenants.TenantPurgeRepository
 import de.solidblocks.cloud.model.tenants.TenantsRepository
+import de.solidblocks.core.tenant.TenantDataManager
 import de.solidblocks.core.utils.isOpenApiProfile
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct

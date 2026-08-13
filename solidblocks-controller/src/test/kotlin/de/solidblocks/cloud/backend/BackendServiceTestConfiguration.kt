@@ -5,6 +5,8 @@ import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.jobs.JobsContextConfiguration
 import de.solidblocks.cloud.backend.s3.PageStorageManager
 import de.solidblocks.cloud.model.ModelConfiguration
+import de.solidblocks.cloud.model.entities.TenantName
+import de.solidblocks.cloud.model.entities.TenantResourceId
 import de.solidblocks.core.CoreConfiguration
 import de.solidblocks.keycloak.KeycloakManager
 import de.solidblocks.keycloak.KeycloakProperties
@@ -13,7 +15,7 @@ import de.solidblocks.provider.libvirt.LibvirtConfiguration
 import de.solidblocks.s3.S3Properties
 import de.solidblocks.s3.storage.S3StorageBackend
 import de.solidblocks.victorialogs.VictoriaLogsManager
-import org.mockito.ArgumentMatchers.anyString
+import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.spy
 import org.mockito.Mockito.`when`
@@ -81,11 +83,22 @@ class BackendServiceTestConfiguration {
     @Bean
     fun keycloakManager(): KeycloakManager {
         val manager: KeycloakManager = mock()
-        // a mock answers every Boolean with false, which the tenant wipe reads as a
-        // group it failed to remove; cleanups succeed unless a test stubs otherwise
-        `when`(manager.deleteGroupWithMembers(anyString())).thenReturn(true)
+        // KeycloakManager is itself a TenantDataManager, and a mock answers every Boolean
+        // with false and every string with null — which the tenant wipe reads as a system
+        // called "null" that failed to clean up. Cleanups succeed unless a test stubs otherwise.
+        `when`(manager.system).thenReturn("keycloak")
+        `when`(manager.deleteTenantData(anyTenantName())).thenReturn(true)
+        `when`(manager.deleteTenantData(anyTenantResourceId())).thenReturn(true)
         return manager
     }
+
+    /**
+     * Mockito's any() registers the matcher and returns null, which Kotlin rejects for a
+     * non-null parameter; the elvis hands the compiler an instance that is never used.
+     */
+    private fun anyTenantName(): TenantName = any(TenantName::class.java) ?: TenantName("unused")
+
+    private fun anyTenantResourceId(): TenantResourceId = any(TenantResourceId::class.java) ?: TenantResourceId("unused")
 
     // external systems are mocked by default; tests that need a real one override this bean
     @Bean

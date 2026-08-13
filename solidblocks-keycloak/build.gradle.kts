@@ -9,6 +9,7 @@ dependencies {
     api(platform("org.springframework.boot:spring-boot-dependencies:3.5.6"))
     api("org.springframework.boot:spring-boot")
     api(project(":solidblocks-base"))
+    api(project(":solidblocks-core"))
     api("org.keycloak:keycloak-admin-client:26.0.4")
 
     testImplementation(platform("org.junit:junit-bom:5.11.4"))

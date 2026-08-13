@@ -31,7 +31,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.Mockito.doReturn
 import org.mockito.Mockito.verify
-import org.mockito.Mockito.`when`
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import java.util.UUID
@@ -78,7 +77,7 @@ class TenantsServiceDeleteTest
             dsl.fetchCount(SECRETS, SECRETS.SERVICE.eq(page.id.uuid)) shouldBe 0
             dsl.fetchCount(CONFIGURATION_VALUES, CONFIGURATION_VALUES.ENTITY.eq(page.id.uuid)) shouldBe 0
 
-            verify(keycloakManager).deleteGroupWithMembers(name)
+            verify(keycloakManager).deleteTenantData(TenantName(name))
             verify(pageStorageManager).deleteTenantData(tenant.resourceId)
         }
 
@@ -89,7 +88,7 @@ class TenantsServiceDeleteTest
             val tenant = tenantsService.getByName(TenantName(name), adminPermissions())!!
 
             // the name is unique to this test, so the general stub keeps serving the others
-            `when`(keycloakManager.deleteGroupWithMembers(name)).thenReturn(false)
+            doReturn(false).`when`(keycloakManager).deleteTenantData(TenantName(name))
 
             val exception = shouldThrow<IllegalStateException> { tenantsService.delete(TenantName(name)) }
             exception.message.shouldNotBeNull() shouldContain "keycloak"
@@ -125,6 +124,6 @@ class TenantsServiceDeleteTest
 
             tenantsService.delete(TenantName(name)) shouldBe false
 
-            verify(keycloakManager).deleteGroupWithMembers(name)
+            verify(keycloakManager).deleteTenantData(TenantName(name))
         }
     }
