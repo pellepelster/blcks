@@ -61,7 +61,7 @@
       />
 
       <blcks-time-series-chart
-        class="d-block"
+        class="d-block mb-3"
         [title]="t().pages.metrics.sizes.title"
         [ariaLabel]="t().pages.metrics.sizes.chartLabel"
         [buckets]="m.buckets"
@@ -69,6 +69,40 @@
         [series]="bytesSeries()"
         [valueFormatter]="formatBytes"
       />
+
+      @if (clientSeries().length > 0) {
+        <blcks-time-series-chart
+          class="d-block mb-3"
+          [title]="t().pages.metrics.agents.historyTitle"
+          [ariaLabel]="t().pages.metrics.agents.historyChartLabel"
+          [buckets]="m.buckets"
+          [stepSeconds]="m.stepSeconds"
+          [series]="clientSeries()"
+          [valueFormatter]="formatCount"
+        />
+      }
+
+      <div class="card">
+        <div class="card-body">
+          <h2 class="h6 mb-3">{{ t().pages.metrics.agents.title }}</h2>
+          @if (agentShares().length === 0) {
+            <div class="text-secondary">{{ t().pages.metrics.agents.emptyText }}</div>
+          } @else {
+            <div class="agent-shares" [attr.aria-label]="t().pages.metrics.agents.chartLabel">
+              @for (agent of agentShares(); track agent.key) {
+                <div class="agent-share-label">{{ agent.label }}</div>
+                <div class="agent-share-track">
+                  <div class="agent-share-bar" [style.width.%]="agent.width"></div>
+                </div>
+                <div class="agent-share-value font-mono">{{ formatCount(agent.requests) }}</div>
+                <div class="agent-share-percent font-mono text-secondary">
+                  {{ formatPercent(agent.share) }}
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </div>
     }
   }
 </div>

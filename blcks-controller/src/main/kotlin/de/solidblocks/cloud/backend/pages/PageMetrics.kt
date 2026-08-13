@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.backend.pages
 
 import de.solidblocks.cloud.backend.metrics.MetricsRange
+import de.solidblocks.cloud.backend.metrics.UserAgentGroup
 import java.time.Instant
 
 /** The response classes the chart stacks. 1xx and anything unparseable map to none. */
@@ -47,6 +48,18 @@ data class PageMetricsStatusCodeSeries(
 }
 
 /**
+ * Requests attributed to one kind of client, per bucket and in total. [values] is
+ * aligned to the same bucket list as the other series, so the distribution summary and
+ * the history chart are two readings of one number.
+ */
+data class PageUserAgentSummary(
+    val group: UserAgentGroup,
+    val values: List<Long>,
+) {
+    val requests = values.sum()
+}
+
+/**
  * A page's request counts and served bytes over [range]. [classSeries] always carries
  * all four status classes in declaration order, a class without traffic being a run of
  * zeros, so nothing downstream has to invent a missing series. Every values list —
@@ -62,6 +75,12 @@ data class PageMetrics(
     val statusCodeSeries: List<PageMetricsStatusCodeSeries>,
     /** Bytes served per bucket, summed over the same records the request counts cover. */
     val bytesValues: List<Long>,
+    /**
+     * Who asked, over the whole window, largest first and groups without traffic left
+     * out. Counts every record the window holds, including the status codes the charts
+     * drop, so it does not have to agree with [totalRequests].
+     */
+    val userAgents: List<PageUserAgentSummary> = emptyList(),
 ) {
     /**
      * Requests over the whole window. The sum of the four classes rather than of

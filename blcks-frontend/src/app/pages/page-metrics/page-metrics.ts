@@ -2,12 +2,31 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
 import { PageMetricsResponse, PagesControllerService } from '../../api';
-import { Translations } from '../../i18n';
+import { type Messages, Translations } from '../../i18n';
 import { formatBytes, formatCount, formatPercent, load } from '../../shared';
 import { TimeSeries, TimeSeriesChart } from '../../shared/charts';
-import { BYTES_COLOR, STATUS_CLASS_COLORS, StatusClassKey, statusCodeLines } from './metrics-chart';
+import {
+  BYTES_COLOR,
+  CLIENT_FAMILY_COLORS,
+  CLIENT_FAMILY_OF,
+  CLIENT_FAMILY_ORDER,
+  STATUS_CLASS_COLORS,
+  StatusClassKey,
+  statusCodeLines,
+} from './metrics-chart';
 
 type MetricsRange = '24h' | '7d' | '30d';
+
+type AgentGroupKey = keyof Messages['pages']['metrics']['agents']['group'];
+
+/** One row of the client distribution: its share of the window and its bar width. */
+interface AgentShare {
+  key: string;
+  label: string;
+  requests: number;
+  share: number;
+  width: number;
+}
 
 /**
  * Requests and served bytes for a page, over a selectable window. The window picks the
@@ -77,6 +96,55 @@ export class PageMetrics {
   });
 
   protected readonly statusCodeLines = (index: number) => statusCodeLines(this.metrics()!, index);
+
+  /**
+   * Who asked over the whole window, as a share of the largest group so the bars are
+   * comparable rather than absolute. The backend sorts and drops the empty groups, so
+   * the order here is its order.
+   */
+  protected readonly agentShares = computed<AgentShare[]>(() => {
+    const agents = this.metrics()?.userAgents ?? [];
+    const total = agents.reduce((sum, agent) => sum + agent.requests, 0);
+    const largest = agents.reduce((max, agent) => Math.max(max, agent.requests), 0);
+    const labels = this.t().pages.metrics.agents.group;
+    return agents.map((agent) => ({
+      key: agent.group,
+      // an unknown key means the backend grew a group the catalog has not learned yet
+      label: labels[agent.group as AgentGroupKey] ?? agent.group,
+      requests: agent.requests,
+      share: total === 0 ? 0 : agent.requests / total,
+      width: largest === 0 ? 0 : (100 * agent.requests) / largest,
+    }));
+  });
+
+  protected readonly formatPercent = formatPercent;
+
+  /**
+   * The clients over time, folded into the families the palette can colour. Families
+   * without traffic are left out rather than stacked as a flat zero — the colours are
+   * bound to the family, so dropping one repaints nothing.
+   */
+  protected readonly clientSeries = computed<TimeSeries[]>(() => {
+    const metrics = this.metrics();
+    if (!metrics || metrics.userAgents.length === 0) {
+      return [];
+    }
+    const labels = this.t().pages.metrics.agents.family;
+    const buckets = metrics.buckets.length;
+
+    return CLIENT_FAMILY_ORDER.map((family) => {
+      const values = new Array<number>(buckets).fill(0);
+      metrics.userAgents
+        .filter((agent) => (CLIENT_FAMILY_OF[agent.group] ?? 'other') === family)
+        .forEach((agent) => agent.values.forEach((value, index) => (values[index] += value)));
+      return {
+        key: family,
+        label: labels[family],
+        color: CLIENT_FAMILY_COLORS[family],
+        values,
+      };
+    }).filter((series) => series.values.some((value) => value > 0));
+  });
 
   protected select(range: MetricsRange): void {
     if (this.range() === range) {

@@ -1,8 +1,25 @@
 import { Component } from '@angular/core';
 
-import { STATUS_CLASS_COLORS, StatusClassKey } from '../pages/page-metrics/metrics-chart';
+import {
+  CLIENT_FAMILY_COLORS,
+  CLIENT_FAMILY_ORDER,
+  ClientFamilyKey,
+  STATUS_CLASS_COLORS,
+  StatusClassKey,
+} from '../pages/page-metrics/metrics-chart';
 import { formatBytes, formatCount } from '../shared';
 import { TimeSeries, TimeSeriesChart } from '../shared/charts';
+
+const CLIENT_FAMILY_LABELS: Record<ClientFamilyKey, string> = {
+  browser: 'Browsers',
+  ai: 'AI crawlers',
+  search: 'Search engines',
+  seo: 'SEO crawlers',
+  feed: 'Feed readers',
+  script: 'Scripts and SDKs',
+  scanner: 'Scanners and probes',
+  other: 'Unrecognised',
+};
 
 const CLASS_LABELS: Record<StatusClassKey, string> = {
   '2xx': '2xx Success',
@@ -83,6 +100,22 @@ function statusSeries(
           [stepSeconds]="3600"
           [series]="bytes"
           [valueFormatter]="formatBytes"
+        />
+      </section>
+
+      <section data-story="clients" class="mb-5">
+        <h2 class="h5 mb-1">Eight client families</h2>
+        <p class="text-muted small mb-3">
+          The widest stack the palette carries: eight fixed hues, in the validated order, with the
+          legend and table view relieving the three that sit under 3:1 on this surface.
+        </p>
+        <blcks-time-series-chart
+          title="Clients over time"
+          ariaLabel="Requests per client family and time bucket"
+          [buckets]="dayBuckets"
+          [stepSeconds]="3600"
+          [series]="clients"
+          [valueFormatter]="formatCount"
         />
       </section>
 
@@ -189,6 +222,18 @@ export class TimeSeriesChartStories {
     '4xx': 0.25,
     '5xx': 0,
   });
+
+  /** The eight families the client history stacks, in their fixed colour order. */
+  protected readonly clients: TimeSeries[] = CLIENT_FAMILY_ORDER.map((family, index) => ({
+    key: family,
+    label: CLIENT_FAMILY_LABELS[family],
+    color: CLIENT_FAMILY_COLORS[family],
+    // each family a different share and a different phase, so adjacent bands are
+    // visibly separate rather than eight identical humps
+    values: shaped(24, 700 / (index + 1)).map((value, bucket) =>
+      Math.round(value * (0.55 + 0.45 * Math.sin(bucket / 3 + index))),
+    ),
+  }));
 
   /** ~24 kB per request at the peak, so the axis lands in MB. */
   protected readonly bytes: TimeSeries[] = [

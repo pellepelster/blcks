@@ -27,8 +27,8 @@ interface SwatchGroup {
     <div class="container py-4" style="max-width: 64rem">
       <h1 class="h4 mb-1">infra::provision palette</h1>
       <p class="text-muted mb-4">
-        Defined in <span class="font-mono">blcks-theme/scss/_tokens.scss</span> — derived from
-        the rack-LED icon (green / yellow / amber on black).
+        Defined in <span class="font-mono">blcks-theme/scss/_tokens.scss</span> — derived from the
+        rack-LED icon (green / yellow / amber on black).
       </p>
 
       @for (group of groups; track group.id) {

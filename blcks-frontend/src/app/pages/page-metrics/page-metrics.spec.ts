@@ -26,6 +26,11 @@ function metricsResponse(overrides: Partial<PageMetricsResponse> = {}): PageMetr
     errorRequests: 15,
     errorRate: 0.0123,
     totalBytes: 3_600_000,
+    userAgents: [
+      { group: 'chrome', values: [800, 100], requests: 900 },
+      { group: 'anthropic', values: [100, 200], requests: 300 },
+      { group: 'other', values: [15, 0], requests: 15 },
+    ],
     ...overrides,
   };
 }
@@ -85,15 +90,66 @@ describe('PageMetrics', () => {
     expect(tiles[2].textContent).toContain('3.6 MB');
   });
 
-  it('renders a requests chart and a sizes chart sharing one range', async () => {
+  it('renders the requests, sizes and clients charts sharing one range', async () => {
     const { el } = await open();
 
     const charts = el.querySelectorAll('blcks-time-series-chart');
-    expect(charts).toHaveLength(2);
+    expect(charts).toHaveLength(3);
     expect(charts[0].textContent).toContain('Requests');
     expect(charts[1].textContent).toContain('Response sizes');
+    expect(charts[2].textContent).toContain('Clients over time');
     // the sizes chart is a single series, so it carries no legend
     expect(charts[1].querySelector('.metrics-legend')).toBeNull();
+  });
+
+  it('stacks the client history by family rather than by group', async () => {
+    const { el } = await open();
+
+    // chrome is a browser and anthropic an AI crawler, so the twenty groups the
+    // list names arrive here as the families a palette can colour
+    const legend = el.querySelectorAll('blcks-time-series-chart')[2].textContent;
+    expect(legend).toContain('Browsers');
+    expect(legend).toContain('AI crawlers');
+    // a family without traffic is left out rather than stacked as a flat zero
+    expect(legend).not.toContain('Feed readers');
+  });
+
+  it('leaves the client history out when the window carries no clients', async () => {
+    const { el } = await open(metricsResponse({ userAgents: [] }));
+
+    expect(el.querySelectorAll('blcks-time-series-chart')).toHaveLength(2);
+  });
+
+  it('summarises the clients of the window with a labelled share each', async () => {
+    const { el } = await open();
+
+    const labels = Array.from(el.querySelectorAll('.agent-share-label')).map((e) => e.textContent);
+    expect(labels).toEqual(['Chrome', 'Anthropic', 'Unrecognised']);
+
+    const values = Array.from(el.querySelectorAll('.agent-share-value')).map((e) => e.textContent);
+    expect(values[0]).toContain((900).toLocaleString());
+
+    const percents = Array.from(el.querySelectorAll('.agent-share-percent')).map(
+      (e) => e.textContent,
+    );
+    // 900 of 1215 counted clients
+    expect(percents[0]).toContain('74.1%');
+  });
+
+  it('scales the client bars against the largest group, not the window', async () => {
+    const { el } = await open();
+
+    const bars = el.querySelectorAll<HTMLElement>('.agent-share-bar');
+    expect(bars[0].style.width).toBe('100%');
+    // 300 of 900, so a third of the widest bar
+    expect(parseFloat(bars[1].style.width)).toBeCloseTo(33.3, 1);
+  });
+
+  it('says so when the window carries no client information', async () => {
+    const { el } = await open(metricsResponse({ userAgents: [] }));
+
+    expect(el.querySelectorAll('.agent-share-label')).toHaveLength(0);
+    expect(el.textContent).toContain('No client information');
   });
 
   it('re-requests the metrics when another range is selected', async () => {

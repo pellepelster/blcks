@@ -3,6 +3,7 @@ package de.solidblocks.cloud.backend.pages
 import com.sun.net.httpserver.HttpServer
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.metrics.MetricsRange
+import de.solidblocks.cloud.backend.metrics.UserAgentGroup
 import de.solidblocks.cloud.model.entities.HealthId
 import de.solidblocks.cloud.model.entities.ResourceGroupId
 import de.solidblocks.cloud.model.entities.ResourceGroupName
@@ -38,15 +39,20 @@ class PageMetricsServiceTest {
     private lateinit var server: HttpServer
     private lateinit var service: PageMetricsService
 
-    private var lastBody: String? = null
+    // metrics asks the same endpoint twice — once grouped by status for the charts, once
+    // by user agent for the clients — so the requests are told apart by what they ask
+    // for rather than by where they go
+    private val requestBodies = mutableListOf<String>()
     private var responseBody = emptyResult()
+    private var userAgentResponseBody = emptyResult()
 
     @BeforeEach
     fun startServer() {
         server = HttpServer.create(InetSocketAddress(0), 0)
         server.createContext("/") { exchange ->
-            lastBody = exchange.requestBody.readBytes().toString(Charsets.UTF_8)
-            val bytes = responseBody.toByteArray()
+            val body = exchange.requestBody.readBytes().toString(Charsets.UTF_8)
+            requestBodies += body
+            val bytes = (if (USER_AGENT_QUERY in body) userAgentResponseBody else responseBody).toByteArray()
             exchange.sendResponseHeaders(200, bytes.size.toLong())
             exchange.responseBody.use { it.write(bytes) }
         }
@@ -62,13 +68,17 @@ class PageMetricsServiceTest {
         server.stop(0)
     }
 
-    private fun formField(name: String) =
-        lastBody
-            .shouldNotBeNull()
-            .split("&")
-            .map { it.split("=", limit = 2) }
-            .first { it[0] == name }[1]
-            .let { URLDecoder.decode(it, Charsets.UTF_8) }
+    private fun formField(
+        name: String,
+        asking: String = STATUS_QUERY,
+    ) = requestBodies
+        // the most recent match: a test that calls metrics twice asserts on the last
+        .lastOrNull { asking in it }
+        .shouldNotBeNull()
+        .split("&")
+        .map { it.split("=", limit = 2) }
+        .first { it[0] == name }[1]
+        .let { URLDecoder.decode(it, Charsets.UTF_8) }
 
     @Test
     fun `metrics queries the page's own stream and groups by status`() {
@@ -235,6 +245,77 @@ class PageMetricsServiceTest {
     }
 
     @Test
+    fun `metrics asks the same stream and grid for the agents that asked`() {
+        val metrics = service.metrics(page(), MetricsRange.LAST_24_HOURS, NOW)
+
+        formField("query", USER_AGENT_QUERY) shouldBe
+            "_stream:{tenant_resource_id=\"tenant000001\",service_resource_id=\"service00001\"} " +
+            "| stats by (user_agent) count() requests"
+        // the same window and buckets as the charts, so the two can be read together
+        formField("start", USER_AGENT_QUERY) shouldBe metrics.start.epochSecond.toString()
+        formField("end", USER_AGENT_QUERY) shouldBe metrics.end.epochSecond.toString()
+        formField("step", USER_AGENT_QUERY) shouldBe "3600s"
+    }
+
+    @Test
+    fun `metrics sums the agents of one vendor into a single group, largest first`() {
+        userAgentResponseBody =
+            agents(
+                "Claude-User (claude-code/2.1.227; +https://support.anthropic.com/)" to listOf(BUCKET_A to 30),
+                "Claude-User (claude-code/2.1.228; +https://support.anthropic.com/)" to listOf(BUCKET_B to 12),
+                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 " +
+                    "(KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36" to listOf(BUCKET_A to 50),
+                "curl/8.7.1" to listOf(BUCKET_A to 5),
+            )
+
+        val agents = service.metrics(page(), MetricsRange.LAST_24_HOURS, NOW).userAgents
+
+        agents.map { it.group to it.requests } shouldBe
+            listOf(
+                UserAgentGroup.CHROME to 50L,
+                // both claude-code releases, counted once and across two buckets
+                UserAgentGroup.ANTHROPIC to 42L,
+                UserAgentGroup.SDK to 5L,
+            )
+    }
+
+    @Test
+    fun `metrics keeps the agents on the same grid as the requests`() {
+        userAgentResponseBody =
+            agents(
+                "curl/8.7.1" to listOf(BUCKET_A to 4, BUCKET_B to 6),
+            )
+
+        val sdk = service.metrics(page(), MetricsRange.LAST_24_HOURS, NOW).userAgents.single()
+
+        sdk.values shouldHaveSize 24
+        // BUCKET_A is column 4 and BUCKET_B the last, the same columns the charts use
+        sdk.values[4] shouldBe 4L
+        sdk.values[23] shouldBe 6L
+        sdk.requests shouldBe 10L
+    }
+
+    @Test
+    fun `metrics counts records without a user agent rather than dropping them`() {
+        // records shipped before the agent was logged carry no field at all
+        userAgentResponseBody =
+            agents(
+                "" to listOf(BUCKET_A to 7),
+                "curl/8.7.1" to listOf(BUCKET_A to 3),
+            )
+
+        val agents = service.metrics(page(), MetricsRange.LAST_24_HOURS, NOW).userAgents
+
+        agents.map { it.group to it.requests } shouldBe
+            listOf(UserAgentGroup.OTHER to 7L, UserAgentGroup.SDK to 3L)
+    }
+
+    @Test
+    fun `metrics reports no agents for a window without records`() {
+        service.metrics(page(), MetricsRange.LAST_24_HOURS, NOW).userAgents.shouldBeEmpty()
+    }
+
+    @Test
     fun `metrics rejects a resource id that is not a plain identifier`() {
         shouldThrow<IllegalArgumentException> {
             service.metrics(page(serviceResourceId = "a\" or true"), MetricsRange.LAST_24_HOURS, NOW)
@@ -273,6 +354,13 @@ class PageMetricsServiceTest {
     companion object {
         private val NOW = Instant.parse("2026-08-11T09:30:00Z")
 
+        // url-encoded fragments of the two queries, for telling the requests apart
+        private const val STATUS_QUERY = "by+%28status%29"
+        private const val USER_AGENT_QUERY = "by+%28user_agent%29"
+
+        /** A matrix of one series per distinct agent, the shape the agents query answers. */
+        private fun agents(vararg series: Pair<String, List<Pair<String, Int>>>) = matrix("requests", *series, label = "user_agent")
+
         // two hourly buckets inside the 24 hour window ending at NOW
         private const val BUCKET_A = "2026-08-10T14:00:00Z"
         private const val BUCKET_B = "2026-08-11T09:00:00Z"
@@ -294,16 +382,19 @@ class PageMetricsServiceTest {
         private fun matrix(
             name: String,
             vararg series: Pair<String, List<Pair<String, Int>>>,
+            label: String = "status",
         ): String {
             val results =
-                series.joinToString(",") { (status, points) ->
+                series.joinToString(",") { (value, points) ->
                     val values =
                         points.joinToString(",") { (at, count) ->
                             "[${Instant.parse(at).epochSecond},\"$count\"]"
                         }
-                    """{"metric":{"__name__":"$name","status":"$status"},"values":[$values]}"""
+                    """{"metric":{"__name__":"$name","$label":${quote(value)}},"values":[$values]}"""
                 }
             return """{"status":"success","data":{"resultType":"matrix","result":[$results]}}"""
         }
+
+        private fun quote(value: String) = "\"" + value.replace("\"", "\\\"") + "\""
     }
 }

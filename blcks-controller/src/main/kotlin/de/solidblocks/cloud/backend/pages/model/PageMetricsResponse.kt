@@ -31,6 +31,21 @@ data class PageMetricsResponse(
     val errorRate: Double,
     /** Bytes served over the whole window; the sum of [bytes]. */
     val totalBytes: Long,
+    /**
+     * Who asked over the whole window, largest first. Counts every record in the window,
+     * including status codes the charts leave out, so its total may exceed
+     * [totalRequests]; empty for a page whose records predate user agent logging.
+     */
+    val userAgents: List<PageUserAgentResponse>,
+)
+
+data class PageUserAgentResponse(
+    /** Stable group key, e.g. `anthropic`, `chrome`, `security-scanner`, `other`. */
+    val group: String,
+    /** Requests per bucket, aligned to the same buckets as the other series. */
+    val values: List<Long>,
+    /** Requests over the whole window; the sum of [values]. */
+    val requests: Long,
 )
 
 data class PageMetricsSeriesResponse(

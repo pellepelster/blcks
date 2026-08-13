@@ -146,6 +146,7 @@ class PagesController(
             errorRequests = errorRequests,
             errorRate = errorRate,
             totalBytes = totalBytes,
+            userAgents = userAgents.map { PageUserAgentResponse(it.group.key, it.values, it.requests) },
         )
 
     private fun toResponse(

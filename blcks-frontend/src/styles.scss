@@ -145,6 +145,31 @@
   height: 320px;
 }
 
+/* Client distribution on the page metrics tab: a plain grid rather than a canvas, since
+   it is a handful of rows and the bar is the only graphic. The value columns size to
+   their content so the bars all end on the same edge. */
+.agent-shares {
+  display: grid;
+  grid-template-columns: minmax(6rem, max-content) 1fr max-content max-content;
+  align-items: center;
+  column-gap: 0.75rem;
+  row-gap: 0.35rem;
+}
+
+.agent-share-track {
+  height: 0.6rem;
+  border-radius: var(--bs-border-radius-sm);
+  background: var(--bs-tertiary-bg);
+  overflow: hidden;
+}
+
+.agent-share-bar {
+  height: 100%;
+  background: var(--app-accent);
+  /* a group with traffic never renders as nothing at all */
+  min-width: 2px;
+}
+
 /* The legend swatch mirrors the canvas fill, which is bound from the same constant in
    metrics-chart.ts — the colours cannot be read from css by a canvas. */
 .metrics-legend-swatch {

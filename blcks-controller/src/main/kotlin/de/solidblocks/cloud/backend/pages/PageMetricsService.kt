@@ -2,6 +2,8 @@ package de.solidblocks.cloud.backend.pages
 
 import de.solidblocks.cloud.backend.metrics.MetricsRange
 import de.solidblocks.cloud.backend.metrics.TimeSeriesGrid
+import de.solidblocks.cloud.backend.metrics.UserAgentClassifier
+import de.solidblocks.cloud.backend.metrics.UserAgentGroup
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.victorialogs.StatsSeries
 import de.solidblocks.victorialogs.VictoriaLogsManager
@@ -27,7 +29,69 @@ class PageMetricsService(
         now: Instant = Instant.now(),
     ): PageMetrics {
         val grid = TimeSeriesGrid(range, now)
-        return fold(grid, victoriaLogsManager.statsQueryRange(query(page), grid.start, grid.end, range.step))
+        return fold(
+            grid,
+            victoriaLogsManager.statsQueryRange(query(page), grid.start, grid.end, range.step),
+            userAgents(page, grid),
+        )
+    }
+
+    /**
+     * Who asked, bucketed on the same grid as the charts. A second query rather than
+     * another aggregation on the first: one `stats` pipe carries one grouping, and a
+     * `by (status, user_agent)` would multiply the chart's series by every distinct
+     * agent to get here.
+     *
+     * VictoriaLogs does the counting and answers one series per distinct agent — a few
+     * hundred for a busy page — so the classification runs once per agent rather than
+     * once per request, and the totals are the buckets summed, which is what keeps the
+     * summary and the history from ever disagreeing.
+     */
+    private fun userAgents(
+        page: ServiceEntity,
+        grid: TimeSeriesGrid,
+    ): List<PageUserAgentSummary> {
+        val series =
+            victoriaLogsManager.statsQueryRange(
+                "${streamFilter(page)} | stats by ($USER_AGENT_FIELD) count() $REQUESTS_AGGREGATION",
+                grid.start,
+                grid.end,
+                grid.range.step,
+            )
+
+        val byGroup = sortedMapOf<UserAgentGroup, LongArray>(compareBy { it.ordinal })
+        series.forEach { result ->
+            if (result.name != REQUESTS_AGGREGATION) return@forEach
+            // records shipped before the agent was logged carry no field at all
+            val agent = result.labels[USER_AGENT_FIELD].orEmpty()
+            val group = if (agent.isBlank()) UserAgentGroup.OTHER else UserAgentClassifier.classify(agent)
+            grid.add(byGroup.getOrPut(group) { grid.emptyValues() }, result.points)
+        }
+
+        return cap(byGroup.map { (group, values) -> PageUserAgentSummary(group, values.toList()) }, grid)
+    }
+
+    /**
+     * Largest first, and never more series than a legend can carry: what falls past the
+     * cap is added to [UserAgentGroup.OTHER] rather than dropped, so the summary still
+     * accounts for every request. Inert while the groups themselves number [MAX_SERIES],
+     * and the guard the chart needs if that list ever grows.
+     */
+    private fun cap(
+        summaries: List<PageUserAgentSummary>,
+        grid: TimeSeriesGrid,
+    ): List<PageUserAgentSummary> {
+        val ranked = summaries.sortedByDescending { it.requests }
+        if (ranked.size <= MAX_SERIES) return ranked
+
+        val kept = ranked.take(MAX_SERIES - 1).filter { it.group != UserAgentGroup.OTHER }
+        val rest = ranked - kept.toSet()
+        val other = grid.emptyValues()
+        rest.forEach { summary ->
+            summary.values.forEachIndexed { index, value -> other[index] += value }
+        }
+        return (kept + PageUserAgentSummary(UserAgentGroup.OTHER, other.toList()))
+            .sortedByDescending { it.requests }
     }
 
     /**
@@ -38,9 +102,11 @@ class PageMetricsService(
      * filtering on the environment would lose the older half.
      */
     private fun query(page: ServiceEntity) =
+        "${streamFilter(page)} | stats by (status) count() $REQUESTS_AGGREGATION, sum(size) $BYTES_AGGREGATION"
+
+    private fun streamFilter(page: ServiceEntity) =
         "_stream:{tenant_resource_id=${quoted(page.resourceGroup.tenant.resourceId.id)}," +
-            "service_resource_id=${quoted(page.resourceId.id)}} " +
-            "| stats by (status) count() $REQUESTS_AGGREGATION, sum(size) $BYTES_AGGREGATION"
+            "service_resource_id=${quoted(page.resourceId.id)}}"
 
     private fun quoted(resourceId: String): String {
         // resource ids are generated, but this one crosses into a query string
@@ -51,6 +117,7 @@ class PageMetricsService(
     private fun fold(
         grid: TimeSeriesGrid,
         series: List<StatsSeries>,
+        userAgents: List<PageUserAgentSummary>,
     ): PageMetrics {
         val requestsByCode = sortedMapOf<String, LongArray>()
         val bytes = grid.emptyValues()
@@ -86,6 +153,7 @@ class PageMetricsService(
                     PageMetricsStatusCodeSeries(status, StatusClass.of(status)!!, counts.toList())
                 },
             bytesValues = bytes.toList(),
+            userAgents = userAgents,
         )
     }
 
@@ -93,5 +161,11 @@ class PageMetricsService(
         private val RESOURCE_ID = Regex("^[a-z0-9]{1,64}$")
         private const val REQUESTS_AGGREGATION = "requests"
         private const val BYTES_AGGREGATION = "bytes"
+
+        /** The plain field vector lifts out of the caddy access log's request headers. */
+        private const val USER_AGENT_FIELD = "user_agent"
+
+        /** Client series the history chart carries at most, the rest folded into `other`. */
+        const val MAX_SERIES = 20
     }
 }
