@@ -24,10 +24,16 @@ Key behaviours:
   buffer fills and it stops reading rather than dropping records; caddy's rolled
   files (100 MiB × 10, kept a week) hold them until it recovers. No disk buffer is
   configured because the log files already are one.
-- **Records are cleaned before they leave the host.** Request and response headers
-  are dropped — they carry cookies and authorization — for the same reason client
-  addresses are masked and signing query parameters redacted where the log is
-  written. Caddy's `msg` is the constant `handled request`, so a readable
+- **The user agent is lifted out as the plain field `user_agent`.** The header
+  lookup is case-insensitive (clients and proxies vary the casing), and a request
+  without the header carries no field. Underscored, so LogsQL needs no quoting
+  around the field name. It stays a plain field on purpose: user agents are
+  unbounded, and VictoriaLogs degrades when high cardinality values reach the
+  stream fields.
+- **Records are cleaned before they leave the host.** The remaining request and
+  response headers are dropped — they carry cookies and authorization — for the
+  same reason client addresses are masked and signing query parameters redacted
+  where the log is written. Caddy's `msg` is the constant `handled request`, so a readable
   `<method> <host><uri> <status>` message is built in its place; everything else,
   including the fields caddy appends per route (`tenant_resource_id`,
   `service_resource_id`, …), is shipped unchanged and stays queryable.

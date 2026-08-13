@@ -32,9 +32,19 @@ transforms:
         format: "%+"
       )
 
-      # headers carry cookies and authorization, and are dropped for the same
-      # reason the client addresses are masked and the signing query parameters
-      # redacted where the log is written
+      # the user agent is kept as a plain field — never a stream field, its
+      # cardinality is unbounded. Clients and proxies vary the header casing, so
+      # the keys are normalised instead of trusting "User-Agent"; a request
+      # without the header simply carries no field.
+      headers = map_keys(object(.request.headers) ?? {}) -> |key| { downcase(key) }
+      user_agent = to_string(headers."user-agent"[0]) ?? ""
+      if user_agent != "" {
+        .user_agent = user_agent
+      }
+
+      # the rest of the headers carry cookies and authorization, and are dropped
+      # for the same reason the client addresses are masked and the signing query
+      # parameters redacted where the log is written
       del(.request.headers)
       del(.resp_headers)
 
