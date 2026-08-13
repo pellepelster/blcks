@@ -32,7 +32,6 @@ import de.solidblocks.cloud.model.resourcegroups.ResourceGroupEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.services.ServiceEntityReference
 import de.solidblocks.cloud.model.status.EntityHealthRepository
-import de.solidblocks.cloud.model.status.EntityStatus
 import de.solidblocks.cloud.model.status.EntityStatusRepository
 import de.solidblocks.cloud.model.tenants.toTenantEntityReference
 import org.jooq.Condition
@@ -177,7 +176,7 @@ class DeploymentsRepository(
                     id = DeploymentId(it.get(DEPLOYMENTS.ID)!!),
                     name = DeploymentName(it.get(DEPLOYMENTS.RESOURCE_ID)!!),
                     health = healthRepository.toHealthOrDefault(it, it.get(DEPLOYMENTS.ID)!!),
-                    status = statusRepository.toStatusOrDefault(it, it.get(DEPLOYMENTS.ID)!!),
+                    status = statusRepository.toStatusOrDefault(it, it.get(DEPLOYMENTS.ID)!!, DeploymentStatus.unknown),
                     resourceId = DeploymentResourceId(it.get(DEPLOYMENTS.RESOURCE_ID)!!),
                     service =
                         ServiceEntityReference(
@@ -262,7 +261,7 @@ class DeploymentsRepository(
                     .and(
                         statusRepository.latestStatus
                             .field(ENTITY_STATUS.STATUS)!!
-                            .`in`(EntityStatus.pending.name, EntityStatus.working.name),
+                            .`in`(DeploymentStatus.IN_PROGRESS.map { it.name }),
                     ).and(
                         createPermissionConditions(
                             permissions.permissions,

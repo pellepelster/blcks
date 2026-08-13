@@ -45,8 +45,22 @@ describe('PageList', () => {
   it('lists the pages returned by the API with their colored status', () => {
     const el = render(() =>
       flushList([
-        { id: '1', name: 'blog', status: 'ok', health: 'healthy', ...publish('blog') },
-        { id: '2', name: 'docs', status: 'error', health: 'unhealthy', ...publish('docs') },
+        {
+          id: '1',
+          name: 'blog',
+          status: 'ok',
+          statusTone: 'ok',
+          health: 'healthy',
+          ...publish('blog'),
+        },
+        {
+          id: '2',
+          name: 'docs',
+          status: 'error',
+          statusTone: 'error',
+          health: 'unhealthy',
+          ...publish('docs'),
+        },
       ]),
     );
     expect(el.textContent).toContain('blog');

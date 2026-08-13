@@ -13,6 +13,7 @@ import de.solidblocks.cloud.model.entities.ServiceResourceId
 import de.solidblocks.cloud.model.resourcegroups.ResourceGroupEntityReference
 import de.solidblocks.cloud.model.status.EntityHealthRepository
 import de.solidblocks.cloud.model.status.EntityStatusRepository
+import de.solidblocks.cloud.model.status.HasEntityStatus
 import de.solidblocks.cloud.model.status.HealthEntity
 import de.solidblocks.cloud.model.status.StatusEntity
 import de.solidblocks.cloud.model.tenants.toTenantEntityReference
@@ -23,12 +24,15 @@ data class ServiceEntity(
     override val name: ServiceName,
     override val resourceId: ServiceResourceId,
     val health: HealthEntity,
-    val status: StatusEntity,
+    val status: StatusEntity<ServiceStatus>,
     val type: String,
     val created: Instant,
     val updated: Instant?,
     val resourceGroup: ResourceGroupEntityReference,
-) : NamedResourceEntity<ServiceId, ServiceResourceId, ServiceName>
+) : NamedResourceEntity<ServiceId, ServiceResourceId, ServiceName>,
+    HasEntityStatus<ServiceStatus> {
+    override val statusType get() = ServiceStatus::class
+}
 
 class ServiceEntityReference(
     id: ServiceId,
@@ -36,7 +40,10 @@ class ServiceEntityReference(
     name: ServiceName,
     val type: String,
     val resourceGroup: ResourceGroupEntityReference,
-) : NamedResourceEntityReference<ServiceId, ServiceResourceId, ServiceName>(id, resourceId, name)
+) : NamedResourceEntityReference<ServiceId, ServiceResourceId, ServiceName>(id, resourceId, name),
+    HasEntityStatus<ServiceStatus> {
+    override val statusType get() = ServiceStatus::class
+}
 
 fun org.jooq.Record.toServiceEntity(
     entityHealthRepository: EntityHealthRepository,
@@ -46,7 +53,7 @@ fun org.jooq.Record.toServiceEntity(
     resourceId = ServiceResourceId(this.get(SERVICES.RESOURCE_ID)!!),
     name = ServiceName(this.get(SERVICES.NAME)!!),
     health = entityHealthRepository.toHealthOrDefault(this, this.get(SERVICES.ID)!!),
-    status = entityStatusRepository.toStatusOrDefault(this, this.get(SERVICES.ID)!!),
+    status = entityStatusRepository.toStatusOrDefault(this, this.get(SERVICES.ID)!!, ServiceStatus.unknown),
     type = this.get(SERVICES.TYPE)!!,
     created = this.get(SERVICES.CREATED)!!.toInstant(),
     updated = this.get(SERVICES.UPDATED)?.toInstant(),

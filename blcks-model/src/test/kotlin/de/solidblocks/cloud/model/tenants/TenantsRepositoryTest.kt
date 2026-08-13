@@ -10,8 +10,8 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.resources.parsePermissions
 import de.solidblocks.cloud.model.status.EntityHealthRepository
-import de.solidblocks.cloud.model.status.EntityStatus
 import de.solidblocks.cloud.model.status.EntityStatusRepository
+import de.solidblocks.cloud.model.tenants.TenantStatus
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
@@ -187,13 +187,13 @@ class TenantsRepositoryTest
         fun `list surfaces each tenant's latest status via the join`() {
             val acme = repository.create(randomName("tenant"), adminPermissions())
             val globex = repository.create(randomName("tenant"), adminPermissions())
-            entityStatusRepository.updateStatus(acme.id, EntityStatus.pending)
-            entityStatusRepository.updateStatus(acme.id, EntityStatus.ok)
-            entityStatusRepository.updateStatus(globex.id, EntityStatus.error)
+            entityStatusRepository.updateStatus(acme.id, TenantStatus.pending)
+            entityStatusRepository.updateStatus(acme.id, TenantStatus.ok)
+            entityStatusRepository.updateStatus(globex.id, TenantStatus.error)
 
             val loaded = repository.list(adminPermissions())
-            loaded.single { it.id == acme.id }.status.status shouldBe EntityStatus.ok
-            loaded.single { it.id == globex.id }.status.status shouldBe EntityStatus.error
+            loaded.single { it.id == acme.id }.status.status shouldBe TenantStatus.ok
+            loaded.single { it.id == globex.id }.status.status shouldBe TenantStatus.error
         }
 
         @Test
@@ -203,7 +203,7 @@ class TenantsRepositoryTest
             repository
                 .list(adminPermissions())
                 .single { it.id == tenant.id }
-                .status.status shouldBe EntityStatus.unknown
+                .status.status shouldBe TenantStatus.unknown
         }
 
         @Test
@@ -211,10 +211,10 @@ class TenantsRepositoryTest
             val tenant = repository.create(randomName("tenant"), adminPermissions())
 
             // Written in the same tick; the UUIDv7 id tie-breaks by insertion order.
-            entityStatusRepository.updateStatus(tenant.id, EntityStatus.pending)
-            entityStatusRepository.updateStatus(tenant.id, EntityStatus.ok)
+            entityStatusRepository.updateStatus(tenant.id, TenantStatus.pending)
+            entityStatusRepository.updateStatus(tenant.id, TenantStatus.ok)
 
-            repository.get(tenant.id, adminPermissions())!!.status.status shouldBe EntityStatus.ok
+            repository.get(tenant.id, adminPermissions())!!.status.status shouldBe TenantStatus.ok
         }
 
         @Test
@@ -222,15 +222,15 @@ class TenantsRepositoryTest
             val healthOnly = repository.create(randomName("tenant"), adminPermissions())
             val statusOnly = repository.create(randomName("tenant"), adminPermissions())
             entityHealthRepository.updateStatus(healthOnly.id, HealthStatus.healthy)
-            entityStatusRepository.updateStatus(statusOnly.id, EntityStatus.ok)
+            entityStatusRepository.updateStatus(statusOnly.id, TenantStatus.ok)
 
             repository.get(healthOnly.id, adminPermissions())!!.let {
                 it.health.status shouldBe HealthStatus.healthy
-                it.status.status shouldBe EntityStatus.unknown
+                it.status.status shouldBe TenantStatus.unknown
             }
             repository.get(statusOnly.id, adminPermissions())!!.let {
                 it.health.status shouldBe HealthStatus.unknown
-                it.status.status shouldBe EntityStatus.ok
+                it.status.status shouldBe TenantStatus.ok
             }
         }
     }

@@ -12,30 +12,36 @@ import de.solidblocks.cloud.model.entities.EntityName
 import de.solidblocks.cloud.model.entities.EntityResourceId
 import de.solidblocks.cloud.model.entities.NamedResourceEntity
 import de.solidblocks.cloud.model.entities.logText
-import de.solidblocks.cloud.model.status.EntityStatus
+import de.solidblocks.cloud.model.status.EntityStatusValue
+import de.solidblocks.cloud.model.status.HasEntityStatus
 import org.quartz.JobDataMap
 import org.springframework.context.ApplicationContext
 import kotlin.reflect.KClass
 
-abstract class BaseResourceGroupDiffJob<
-    T : NamedResourceEntity<ID, RESOURCE, NAME>,
-    ID : EntityId,
-    NAME : EntityName,
-    RESOURCE : EntityResourceId,
->(
+/**
+ * The three statuses are taken as constructor arguments rather than derived from [S]'s tones: a
+ * subclass that has not spelled them out is then a compile error instead of a boot-time surprise,
+ * and an enum is free to carry more than one entry per tone.
+ */
+abstract class BaseResourceGroupDiffJob<T, ID, NAME, RESOURCE, S>(
     applicationContext: ApplicationContext,
     repository: Repository<T, ID>,
     loggerName: KClass<*>,
-) : BaseEntityStatusJob<T, ID>(
-        applicationContext,
-        repository,
-        loggerName,
-        EntityStatus.entries.toSet(),
-    ) {
+    private val okStatus: S,
+    private val pendingStatus: S,
+    errorStatus: S,
+) : BaseEntityStatusJob<T, ID, S>(applicationContext, repository, loggerName, errorStatus)
+    where T : NamedResourceEntity<ID, RESOURCE, NAME>,
+          T : HasEntityStatus<S>,
+          ID : EntityId,
+          NAME : EntityName,
+          RESOURCE : EntityResourceId,
+          S : Enum<S>,
+          S : EntityStatusValue {
     override fun entityStatus(
         entity: T,
         jobData: JobDataMap,
-    ): EntityStatus {
+    ): S {
         logger.info { "running diff for ${entity.logText()}" }
 
         val provisioner = applicationContext.getBean(Provisioner::class.java)
@@ -43,14 +49,14 @@ abstract class BaseResourceGroupDiffJob<
         val resourceGroup = createResourceGroup(entity)
         if (resourceGroup == null) {
             logger.error { "failed to create resource group for ${entity.logText()}" }
-            return EntityStatus.error
+            return errorStatus
         }
 
         val diffs =
             when (val result = provisioner.diff(listOf(resourceGroup))) {
                 is Error<Map<ResourceGroup, List<ResourceDiff>>> -> {
                     logger.error { "failed to create diff for ${entity.logText()}: ${result.error}" }
-                    return EntityStatus.error
+                    return errorStatus
                 }
 
                 is Success<Map<ResourceGroup, List<ResourceDiff>>> -> result.data
@@ -58,33 +64,20 @@ abstract class BaseResourceGroupDiffJob<
 
         return if (diffs.entries.flatMap { it.value }.any { it.status != up_to_date }) {
             logger.info { "diff for ${entity.logText()} has changes" }
-            val currentStatus = entityStatusService.latest(entity)?.status ?: EntityStatus.unknown
-            onDiff(entity, currentStatus)
-            EntityStatus.pending
+            onDiff(entity, entityStatusService.latest(entity)?.status)
+            pendingStatus
         } else {
             logger.info { "diff for ${entity.logText()} has no changes" }
-            EntityStatus.ok
+            okStatus
         }
-
-        /*
-        val currentStatus = entityStatusService.latest(entity)?.status
-
-        // TODO
-        if (currentStatus == EntityStatus.unknown) {
-            logger.info { "first diff for ${entity.logText()} finished without changes" }
-            afterFirstDiff(entity)
-            return EntityStatus.ok
-        } else {
-            logger.info { "diff for ${entity.logText()} finished without changes" }
-            return EntityStatus.ok
-        }*/
     }
 
     abstract fun createResourceGroup(entity: T): ResourceGroup?
 
+    /** [currentStatus] is null when the entity had no status row yet. */
     abstract fun onDiff(
         entity: T,
-        currentStatus: EntityStatus,
+        currentStatus: S?,
     )
 
     abstract fun afterFirstDiff(entity: T)

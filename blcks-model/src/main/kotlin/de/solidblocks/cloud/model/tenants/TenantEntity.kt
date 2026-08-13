@@ -13,6 +13,7 @@ import de.solidblocks.cloud.model.entities.ResourceGroupResourceId
 import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.entities.TenantResourceId
+import de.solidblocks.cloud.model.status.HasEntityStatus
 import de.solidblocks.cloud.model.status.HealthEntity
 import de.solidblocks.cloud.model.status.StatusEntity
 
@@ -21,10 +22,13 @@ data class TenantEntity(
     override val name: TenantName,
     override val resourceId: TenantResourceId,
     val health: HealthEntity,
-    val status: StatusEntity,
+    val status: StatusEntity<TenantStatus>,
     val resourceGroups: List<NamedResourceEntityReference<ResourceGroupId, ResourceGroupResourceId, ResourceGroupName>>,
     val environments: List<NamedResourceEntityReference<EnvironmentId, EnvironmentResourceId, EnvironmentName>>,
-) : NamedResourceEntity<TenantId, TenantResourceId, TenantName> {
+) : NamedResourceEntity<TenantId, TenantResourceId, TenantName>,
+    HasEntityStatus<TenantStatus> {
+    override val statusType get() = TenantStatus::class
+
     fun toReference() = TenantEntityReference(this.id, this.resourceId, this.name)
 }
 

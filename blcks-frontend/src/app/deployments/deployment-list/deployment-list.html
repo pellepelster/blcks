@@ -27,8 +27,12 @@
         <td class="font-mono">{{ versionLabel(deployment) }}</td>
         <td class="font-mono text-secondary">{{ serversLabel(deployment) }}</td>
         <td class="font-mono text-secondary">{{ deployment.environment.name }}</td>
-        <td class="font-mono text-secondary">{{ deployment.status | statusLabel }}</td>
-        <td class="font-mono text-secondary">{{ deployment.health | healthLabel }}</td>
+        <td class="font-mono" [class]="deployment.statusTone | statusColor">
+          {{ deployment.status | statusLabel }}
+        </td>
+        <td class="font-mono" [class]="deployment.health | healthColor">
+          {{ deployment.health | healthLabel }}
+        </td>
       </tr>
     }
   </tbody>

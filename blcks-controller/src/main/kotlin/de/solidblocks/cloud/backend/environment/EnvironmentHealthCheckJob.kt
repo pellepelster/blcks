@@ -6,6 +6,7 @@ import de.solidblocks.cloud.model.entities.EnvironmentId
 import de.solidblocks.cloud.model.entities.logText
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentsRepository
+import de.solidblocks.cloud.model.status.ParentStatusReference
 import org.quartz.JobDataMap
 import org.springframework.context.ApplicationContext
 import org.springframework.stereotype.Component
@@ -25,7 +26,7 @@ class EnvironmentHealthCheckJob(
         jobData: JobDataMap,
     ): HealthStatus = HealthStatus.healthy
 
-    override fun parentEntity(entity: EnvironmentEntity) = null
+    override fun parentEntity(entity: EnvironmentEntity): ParentStatusReference<*>? = null
 
     override fun onHealthy(entity: EnvironmentEntity) {
         logger.info { "${entity.logText()} changed to healthy, triggering downstream jobs" }

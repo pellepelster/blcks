@@ -62,7 +62,7 @@ class EnvironmentsRepository(
                 tenant = it.toTenantEntityReference(),
                 publicDefault = it.get(ENVIRONMENTS.PUBLIC_DEFAULT)!!,
                 health = entityHealthRepository.toHealthOrDefault(it, it.get(ENVIRONMENTS.ID)!!),
-                status = entityStatusRepository.toStatusOrDefault(it, it.get(ENVIRONMENTS.ID)!!),
+                status = entityStatusRepository.toStatusOrDefault(it, it.get(ENVIRONMENTS.ID)!!, EnvironmentStatus.unknown),
                 created = it.get(ENVIRONMENTS.CREATED)!!.toInstant(),
             )
         }

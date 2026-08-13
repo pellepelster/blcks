@@ -1,23 +1,24 @@
 import { expect, test } from '@playwright/test';
 
 /**
- * Story for the entity-status LED pills: every mapped status and health value
- * plus the unmapped fallback, and the timestamp variants. Each state is
- * asserted and captured as a screenshot.
+ * Story for the entity-status LED pills: a status from each entity's vocabulary with
+ * the tone it carries, every mapped health value, the unmapped fallbacks and the
+ * timestamp variants. Each state is asserted and captured as a screenshot.
  */
 test.describe('Entity status story', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/stories/entity-status');
   });
 
-  test('renders every status value with its pill class', async ({ page }) => {
+  test('colors every status by its tone, whatever the value is called', async ({ page }) => {
     const story = page.locator('[data-story="status"]');
 
     await expect(story.locator('blcks-entity-status')).toHaveCount(6);
     await expect(story.getByText('status: ok')).toHaveClass(/status-running/);
-    await expect(story.getByText('status: working')).toHaveClass(/status-provisioning/);
     await expect(story.getByText('status: pending')).toHaveClass(/status-provisioning/);
     await expect(story.getByText('status: error')).toHaveClass(/status-failed/);
+    // a domain value the frontend knows nothing about, colored by its error tone
+    await expect(story.getByText('status: missing')).toHaveClass(/status-failed/);
     await expect(story.getByText('status: unknown')).toHaveClass(/status-stopped/);
     await expect(story.getByText('status: unexpected')).toHaveClass(/status-stopped/);
 
@@ -42,6 +43,7 @@ test.describe('Entity status story', () => {
     await expect(story.locator('span.font-mono')).toHaveCount(10);
     await expect(story.getByText('ok', { exact: true })).toHaveClass(/status-text-running/);
     await expect(story.getByText('error', { exact: true })).toHaveClass(/status-text-failed/);
+    await expect(story.getByText('missing', { exact: true })).toHaveClass(/status-text-failed/);
     await expect(story.getByText('healthy', { exact: true })).toHaveClass(/status-text-running/);
     await expect(story.getByText('unhealthy', { exact: true })).toHaveClass(/status-text-failed/);
     // no pills in this section — plain text only

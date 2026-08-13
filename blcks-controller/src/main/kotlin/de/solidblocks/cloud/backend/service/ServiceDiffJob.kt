@@ -3,15 +3,16 @@ package de.solidblocks.cloud.backend.service
 import de.solidblocks.cloud.backend.jobs.BaseEntityStatusJob
 import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.services.ServiceEntity
+import de.solidblocks.cloud.model.services.ServiceStatus
 import de.solidblocks.cloud.model.services.ServicesRepository
-import de.solidblocks.cloud.model.status.EntityStatus
+import de.solidblocks.cloud.model.status.ParentStatusReference
 import org.quartz.JobDataMap
 import org.springframework.context.ApplicationContext
 import org.springframework.stereotype.Component
 import java.util.UUID
 
 /**
- * Status job for services, reporting [EntityStatus.ok] unconditionally.
+ * Status job for services, reporting [ServiceStatus.ok] unconditionally.
  *
  * A service owns no provisioned infrastructure of its own — its deployments do — so
  * there is nothing to diff yet. Without a status job at all it would stay `unknown`
@@ -25,18 +26,18 @@ import java.util.UUID
 class ServiceDiffJob(
     applicationContext: ApplicationContext,
     repository: ServicesRepository,
-) : BaseEntityStatusJob<ServiceEntity, ServiceId>(
+) : BaseEntityStatusJob<ServiceEntity, ServiceId, ServiceStatus>(
         applicationContext,
         repository,
         ServiceDiffJob::class,
-        EntityStatus.entries.toSet(),
+        ServiceStatus.error,
     ) {
     override fun entityStatus(
         entity: ServiceEntity,
         jobData: JobDataMap,
-    ) = EntityStatus.ok
+    ) = ServiceStatus.ok
 
-    override fun parentEntity(entity: ServiceEntity) = null
+    override fun parentEntity(entity: ServiceEntity): ParentStatusReference<*>? = null
 
     override fun entityId(uuid: UUID) = ServiceId(uuid)
 }

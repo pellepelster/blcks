@@ -14,7 +14,6 @@ import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
-import de.solidblocks.cloud.model.status.EntityStatus
 import de.solidblocks.victorialogs.VictoriaLogsException
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Content
@@ -171,7 +170,8 @@ class PagesController(
             id = page.id.uuid.toString(),
             name = page.name.name,
             type = page.type,
-            status = entityStatusService.latest(page.id)?.status?.name ?: EntityStatus.unknown.name,
+            status = page.status.status,
+            statusTone = page.status.status.tone,
             health = page.health.status.name,
             created = page.created,
             updated = page.updated,

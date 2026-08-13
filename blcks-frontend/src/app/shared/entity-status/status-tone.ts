@@ -5,10 +5,18 @@
  */
 export type StatusTone = 'running' | 'provisioning' | 'failed' | 'stopped';
 
-const STATUS_TONES: Record<string, StatusTone> = {
+/**
+ * The classification the backend ships next to a status, as `statusTone` (see
+ * `StatusTone.kt`). Status values themselves are per entity — a domain is `missing`,
+ * a tenant is `pending` — so the frontend deliberately does not know them: it colors
+ * by the tone and leaves the value to the label pipe. Adding an entity status is then
+ * an i18n entry, never a color decision made twice.
+ */
+export type EntityStatusTone = 'ok' | 'working' | 'error' | 'unknown';
+
+const TONE_COLORS: Record<EntityStatusTone, StatusTone> = {
   ok: 'running',
   working: 'provisioning',
-  pending: 'provisioning',
   error: 'failed',
   unknown: 'stopped',
 };
@@ -23,9 +31,9 @@ const HEALTH_TONES: Record<string, StatusTone> = {
   MISMATCH: 'failed',
 };
 
-/** Tone for an entity status value; unmapped values fall back to `stopped`. */
-export function statusTone(status: string): StatusTone {
-  return STATUS_TONES[status] ?? 'stopped';
+/** Color for a status tone; an unmapped tone falls back to `stopped`. */
+export function statusTone(tone: string): StatusTone {
+  return TONE_COLORS[tone as EntityStatusTone] ?? 'stopped';
 }
 
 /** Tone for an entity health value; unmapped values fall back to `stopped`. */

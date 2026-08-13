@@ -11,6 +11,7 @@ import de.solidblocks.cloud.model.entities.ServerResourceId
 import de.solidblocks.cloud.model.entities.ServerTypeId
 import de.solidblocks.cloud.model.entities.ServerTypeName
 import de.solidblocks.cloud.model.environments.EnvironmentEntityReference
+import de.solidblocks.cloud.model.status.HasEntityStatus
 import de.solidblocks.cloud.model.tenants.TenantEntityReference
 
 /**
@@ -53,4 +54,9 @@ data class EnvironmentServerEntity(
     override val ipAddressV6: String?,
     val environment: EnvironmentEntityReference,
     val deployment: ResourceEntityReference<DeploymentId, DeploymentResourceId>?,
-) : BaseServerEntity
+) : BaseServerEntity,
+    HasEntityStatus<ServerStatus> {
+    // No status field: the diff and apply jobs write a server's status, nothing reads it back
+    // through the entity. The binding still has to be declared so both jobs share one vocabulary.
+    override val statusType get() = ServerStatus::class
+}

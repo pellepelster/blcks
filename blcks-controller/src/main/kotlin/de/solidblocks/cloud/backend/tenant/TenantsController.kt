@@ -3,7 +3,7 @@ package de.solidblocks.cloud.backend.tenant
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.backend.tenant.model.TenantStatusResponse
-import de.solidblocks.cloud.model.status.EntityStatus
+import de.solidblocks.cloud.model.tenants.TenantStatus
 import io.swagger.v3.oas.annotations.Operation
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
@@ -28,9 +28,10 @@ class TenantsController(
         val tenant =
             tenantsService.getByName(principal.tenantName, permissions)
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        val status = entityStatusService.latest(tenant.id)
+        val status = entityStatusService.latest(tenant)
         return TenantStatusResponse(
-            status = status?.status?.name ?: EntityStatus.unknown.name,
+            status = status?.status ?: TenantStatus.unknown,
+            statusTone = (status?.status ?: TenantStatus.unknown).tone,
             health = tenant.health.status.name,
             statusTimestamp = status?.timestamp,
             healthTimestamp = tenant.health.timestamp,

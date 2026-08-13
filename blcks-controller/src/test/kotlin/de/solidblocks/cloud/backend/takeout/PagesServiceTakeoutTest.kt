@@ -11,6 +11,7 @@ import de.solidblocks.cloud.backend.service.PagesService
 import de.solidblocks.cloud.backend.service.ServicesService
 import de.solidblocks.cloud.backend.tenant.TenantsService
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
+import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.entities.DeploymentId
 import de.solidblocks.cloud.model.entities.DeploymentName
 import de.solidblocks.cloud.model.entities.DeploymentResourceId
@@ -32,7 +33,6 @@ import de.solidblocks.cloud.model.environments.EnvironmentEntityReference
 import de.solidblocks.cloud.model.resourcegroups.ResourceGroupEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.services.ServiceEntityReference
-import de.solidblocks.cloud.model.status.EntityStatus
 import de.solidblocks.cloud.model.status.HealthEntity
 import de.solidblocks.cloud.model.status.StatusEntity
 import de.solidblocks.cloud.model.tenants.TenantEntityReference
@@ -187,7 +187,7 @@ class PagesServiceTakeoutTest {
                 ),
             created = now,
             health = HealthEntity(HealthId(UUID.randomUUID()), UUID.randomUUID(), HealthStatus.healthy, now),
-            status = StatusEntity(StatusId(UUID.randomUUID()), UUID.randomUUID(), EntityStatus.ok, now),
+            status = StatusEntity(StatusId(UUID.randomUUID()), UUID.randomUUID(), DeploymentStatus.ok, now),
         )
     }
 }

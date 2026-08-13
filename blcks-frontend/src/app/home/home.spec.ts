@@ -27,6 +27,7 @@ describe('Home', () => {
           name: 'my-site',
           type: 'pages',
           status: 'ok',
+          statusTone: 'ok',
           health: 'healthy',
         },
       ]);
@@ -37,6 +38,7 @@ describe('Home', () => {
           id: '2',
           name: 'example.com',
           status: 'ok',
+          statusTone: 'ok',
           health: 'healthy',
           created: '2026-08-09T10:00:00Z',
         },

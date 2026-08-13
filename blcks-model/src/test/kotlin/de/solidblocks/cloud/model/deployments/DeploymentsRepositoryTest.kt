@@ -2,6 +2,7 @@ package de.solidblocks.cloud.model.deployments
 
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.model.ModelTestConfiguration
+import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
@@ -9,7 +10,6 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.resources.parsePermissions
 import de.solidblocks.cloud.model.status.EntityHealthRepository
-import de.solidblocks.cloud.model.status.EntityStatus
 import de.solidblocks.cloud.model.status.EntityStatusRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -201,12 +201,12 @@ class DeploymentsRepositoryTest
             val deployment =
                 repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 1)
 
-            repository.get(deployment.id, adminPermissions())!!.status.status shouldBe EntityStatus.unknown
+            repository.get(deployment.id, adminPermissions())!!.status.status shouldBe DeploymentStatus.unknown
             repository.runningDeployments(fixture.service.id, fixture.environment.id, adminPermissions()) shouldBe 0
 
-            statusRepository.updateStatus(deployment.id, EntityStatus.working)
+            statusRepository.updateStatus(deployment.id, DeploymentStatus.working)
 
-            repository.get(deployment.id, adminPermissions())!!.status.status shouldBe EntityStatus.working
+            repository.get(deployment.id, adminPermissions())!!.status.status shouldBe DeploymentStatus.working
             repository.runningDeployments(fixture.service.id, fixture.environment.id, adminPermissions()) shouldBe 1
             repository.runningDeployments(fixture.service.id, fixture.environment.id, ResourcePermissions()) shouldBe 0
         }

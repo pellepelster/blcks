@@ -3,6 +3,7 @@ import { Component, inject, input } from '@angular/core';
 import { Translations } from '../../i18n';
 import { HealthColorPipe, StatusColorPipe } from '../entity-status/status-color.pipe';
 import { HealthLabelPipe, StatusLabelPipe } from '../entity-status/status-label.pipe';
+import { EntityStatusTone } from '../entity-status/status-tone';
 import { LocalDateTimePipe } from '../local-date-time.pipe';
 
 /**
@@ -25,5 +26,7 @@ export class EntityOverviewPanel {
   readonly created = input<string | null | undefined>(null);
   readonly updated = input<string | null | undefined>(null);
   readonly status = input<string | null | undefined>(null);
+  /** The tone the backend classified [status] as — the color; [status] itself is the label. */
+  readonly statusTone = input<EntityStatusTone | null | undefined>(null);
   readonly health = input<string | null | undefined>(null);
 }

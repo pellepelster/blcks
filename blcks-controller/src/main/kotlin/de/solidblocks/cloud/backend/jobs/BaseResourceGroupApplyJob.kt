@@ -13,28 +13,33 @@ import de.solidblocks.cloud.model.entities.EntityName
 import de.solidblocks.cloud.model.entities.EntityResourceId
 import de.solidblocks.cloud.model.entities.NamedResourceEntity
 import de.solidblocks.cloud.model.entities.logText
-import de.solidblocks.cloud.model.status.EntityStatus
+import de.solidblocks.cloud.model.status.EntityStatusValue
+import de.solidblocks.cloud.model.status.HasEntityStatus
 import kotlinx.coroutines.runBlocking
 import org.quartz.JobDataMap
 import org.springframework.context.ApplicationContext
 import kotlin.reflect.KClass
 
-abstract class BaseResourceGroupApplyJob<
-    T : NamedResourceEntity<ID, RESOURCE, NAME>,
-    ID : EntityId,
-    NAME : EntityName,
-    RESOURCE : EntityResourceId,
->(
+abstract class BaseResourceGroupApplyJob<T, ID, NAME, RESOURCE, S>(
     applicationContext: ApplicationContext,
     repository: Repository<T, ID>,
     loggerName: KClass<*>,
-) : BaseEntityStatusJob<T, ID>(applicationContext, repository, loggerName, EntityStatus.entries.toSet()) {
+    private val okStatus: S,
+    errorStatus: S,
+) : BaseEntityStatusJob<T, ID, S>(applicationContext, repository, loggerName, errorStatus)
+    where T : NamedResourceEntity<ID, RESOURCE, NAME>,
+          T : HasEntityStatus<S>,
+          ID : EntityId,
+          NAME : EntityName,
+          RESOURCE : EntityResourceId,
+          S : Enum<S>,
+          S : EntityStatusValue {
     private val provisioner = applicationContext.getBean(Provisioner::class.java)
 
     override fun entityStatus(
         entity: T,
         jobData: JobDataMap,
-    ): EntityStatus {
+    ): S {
         logger.info { "running apply for ${entity.logText()}" }
 
         val activityLog = applicationContext.getBean(ActivityLogService::class.java)
@@ -42,14 +47,14 @@ abstract class BaseResourceGroupApplyJob<
         val resourceGroup = createResourceGroup(entity)
         if (resourceGroup == null) {
             logger.error { "failed to create resource group for ${entity.logText()}" }
-            return EntityStatus.error
+            return errorStatus
         }
 
         val resourceGroupDiffs =
             when (val result = provisioner.diff(listOf(resourceGroup))) {
                 is Error<Map<ResourceGroup, List<ResourceDiff>>> -> {
                     logger.error { "failed to create diff for ${entity.logText()}: ${result.error}" }
-                    return EntityStatus.error
+                    return errorStatus
                 }
 
                 is Success<Map<ResourceGroup, List<ResourceDiff>>> -> result.data
@@ -64,7 +69,7 @@ abstract class BaseResourceGroupApplyJob<
                 when (result) {
                     is Error<Unit> -> {
                         logger.error { "apply failed for ${entity.logText()}" }
-                        return EntityStatus.error
+                        return errorStatus
                     }
 
                     is Success<Unit> -> {
@@ -74,7 +79,7 @@ abstract class BaseResourceGroupApplyJob<
             }
         }
 
-        return EntityStatus.ok
+        return okStatus
     }
 
     abstract fun createResourceGroup(entity: T): ResourceGroup?

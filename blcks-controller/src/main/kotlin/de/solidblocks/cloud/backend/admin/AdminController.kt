@@ -172,7 +172,8 @@ private fun TenantEntity.toResponse() =
     AdminTenantResponse(
         name = name.name,
         resourceId = resourceId.id,
-        status = status.status.name,
+        status = status.status,
+        statusTone = status.status.tone,
         health = health.status.name,
     )
 

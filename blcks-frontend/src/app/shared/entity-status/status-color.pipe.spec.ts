@@ -1,18 +1,23 @@
+import { EntityStatusTone } from './status-tone';
 import { HealthColorPipe, StatusColorPipe } from './status-color.pipe';
 
 describe('StatusColorPipe', () => {
   const pipe = new StatusColorPipe();
 
-  it('maps every status value to its tone text class', () => {
+  it('maps every status tone to its text class', () => {
     expect(pipe.transform('ok')).toBe('status-text-running');
     expect(pipe.transform('working')).toBe('status-text-provisioning');
-    expect(pipe.transform('pending')).toBe('status-text-provisioning');
     expect(pipe.transform('error')).toBe('status-text-failed');
     expect(pipe.transform('unknown')).toBe('status-text-stopped');
   });
 
-  it('falls back to stopped for unmapped values', () => {
-    expect(pipe.transform('surprise')).toBe('status-text-stopped');
+  it('falls back to stopped for a tone this build does not know', () => {
+    expect(pipe.transform('surprise' as EntityStatusTone)).toBe('status-text-stopped');
+  });
+
+  it('falls back to stopped for a raw status value, which is not a tone', () => {
+    expect(pipe.transform('missing' as EntityStatusTone)).toBe('status-text-stopped');
+    expect(pipe.transform('pending' as EntityStatusTone)).toBe('status-text-stopped');
   });
 });
 

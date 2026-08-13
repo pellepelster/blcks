@@ -2,7 +2,7 @@ import { Component, computed, effect, input, signal, Signal, WritableSignal } fr
 
 import { LocalDateTimePipe } from '../local-date-time.pipe';
 import { HealthLabelPipe, StatusLabelPipe } from './status-label.pipe';
-import { healthTone, statusTone } from './status-tone';
+import { EntityStatusTone, healthTone, statusTone } from './status-tone';
 
 /**
  * Renders an entity's status and health as the theme's LED status pills, with an
@@ -18,11 +18,13 @@ import { healthTone, statusTone } from './status-tone';
 })
 export class EntityStatus {
   readonly status = input.required<string>();
+  /** The tone the backend classified [status] as — the color; [status] itself is the label. */
+  readonly statusTone = input.required<EntityStatusTone>();
   readonly health = input.required<string>();
   readonly statusTimestamp = input<string | undefined>(undefined);
   readonly healthTimestamp = input<string | undefined>(undefined);
 
-  protected readonly statusClass = computed(() => `status-${statusTone(this.status())}`);
+  protected readonly statusClass = computed(() => `status-${statusTone(this.statusTone())}`);
   protected readonly healthClass = computed(() => `status-${healthTone(this.health())}`);
 
   protected readonly statusPulse = signal(false);

@@ -9,8 +9,8 @@ import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.resources.parsePermissions
+import de.solidblocks.cloud.model.services.ServiceStatus
 import de.solidblocks.cloud.model.status.EntityHealthRepository
-import de.solidblocks.cloud.model.status.EntityStatus
 import de.solidblocks.cloud.model.status.EntityStatusRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
@@ -40,15 +40,15 @@ class ServicesRepositoryTest
 
             repository.get(service.id, adminPermissions())!!.let {
                 it.health.status shouldBe HealthStatus.unknown
-                it.status.status shouldBe EntityStatus.unknown
+                it.status.status shouldBe ServiceStatus.unknown
             }
 
             entityHealthRepository.updateStatus(service.id, HealthStatus.unhealthy)
-            entityStatusRepository.updateStatus(service.id, EntityStatus.error)
+            entityStatusRepository.updateStatus(service.id, ServiceStatus.error)
 
             repository.get(service.id, adminPermissions())!!.let {
                 it.health.status shouldBe HealthStatus.unhealthy
-                it.status.status shouldBe EntityStatus.error
+                it.status.status shouldBe ServiceStatus.error
             }
         }
 

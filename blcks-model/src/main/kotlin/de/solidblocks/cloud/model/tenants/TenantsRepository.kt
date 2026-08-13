@@ -85,7 +85,7 @@ class TenantsRepository(
                 resourceId = TenantResourceId(it.get(TENANTS.RESOURCE_ID)!!),
                 resourceGroups = emptyList(),
                 health = entityHealthRepository.toHealthOrDefault(it, tenant),
-                status = entityStatusRepository.toStatusOrDefault(it, tenant),
+                status = entityStatusRepository.toStatusOrDefault(it, tenant, TenantStatus.unknown),
                 environments = emptyList(),
             )
         }.let { attachBreadcrumbs(it, permissions) }

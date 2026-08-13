@@ -7,8 +7,9 @@ import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
-import de.solidblocks.cloud.model.status.EntityStatus
+import de.solidblocks.cloud.model.servers.ServerStatus
 import de.solidblocks.cloud.model.tenants.TenantEntity
+import de.solidblocks.cloud.model.tenants.TenantStatus
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -40,8 +41,8 @@ class EntityStatusServiceTest
         fun `logs a status change with the previous and the new status`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant
 
-            entityStatusService.updateStatus(tenant, EntityStatus.ok)
-            entityStatusService.updateStatus(tenant, EntityStatus.error)
+            entityStatusService.updateStatus(tenant, TenantStatus.ok)
+            entityStatusService.updateStatus(tenant, TenantStatus.error)
 
             val entries = statusChanges(tenant)
             entries shouldHaveSize 1
@@ -52,18 +53,18 @@ class EntityStatusServiceTest
         fun `does not log the first status of an entity`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant
 
-            entityStatusService.updateStatus(tenant, EntityStatus.ok)
+            entityStatusService.updateStatus(tenant, TenantStatus.ok)
 
             statusChanges(tenant).shouldBeEmpty()
-            entityStatusService.latest(tenant).shouldNotBeNull().status shouldBe EntityStatus.ok
+            entityStatusService.latest(tenant).shouldNotBeNull().status shouldBe TenantStatus.ok
         }
 
         @Test
         fun `does not log a transition out of unknown`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant
 
-            entityStatusService.updateStatus(tenant, EntityStatus.unknown)
-            entityStatusService.updateStatus(tenant, EntityStatus.ok)
+            entityStatusService.updateStatus(tenant, TenantStatus.unknown)
+            entityStatusService.updateStatus(tenant, TenantStatus.ok)
 
             statusChanges(tenant).shouldBeEmpty()
         }
@@ -72,9 +73,9 @@ class EntityStatusServiceTest
         fun `does not log when the status is unchanged`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant
 
-            entityStatusService.updateStatus(tenant, EntityStatus.ok)
-            entityStatusService.updateStatus(tenant, EntityStatus.ok)
-            entityStatusService.updateStatus(tenant, EntityStatus.ok)
+            entityStatusService.updateStatus(tenant, TenantStatus.ok)
+            entityStatusService.updateStatus(tenant, TenantStatus.ok)
+            entityStatusService.updateStatus(tenant, TenantStatus.ok)
 
             statusChanges(tenant).shouldBeEmpty()
         }
@@ -83,8 +84,8 @@ class EntityStatusServiceTest
         fun `records a transition into error with error severity`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant
 
-            entityStatusService.updateStatus(tenant, EntityStatus.pending)
-            entityStatusService.updateStatus(tenant, EntityStatus.error)
+            entityStatusService.updateStatus(tenant, TenantStatus.pending)
+            entityStatusService.updateStatus(tenant, TenantStatus.error)
 
             statusChanges(tenant).first().severity shouldBe ActivityLogSeverity.error
         }
@@ -93,8 +94,8 @@ class EntityStatusServiceTest
         fun `records a recovery as an informational entry`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant
 
-            entityStatusService.updateStatus(tenant, EntityStatus.error)
-            entityStatusService.updateStatus(tenant, EntityStatus.ok)
+            entityStatusService.updateStatus(tenant, TenantStatus.error)
+            entityStatusService.updateStatus(tenant, TenantStatus.ok)
 
             val entry = statusChanges(tenant).first()
             entry.severity shouldBe ActivityLogSeverity.info
@@ -106,8 +107,8 @@ class EntityStatusServiceTest
             val fixture = modelTestbed.serviceFixture()
             val server = fixture.server
 
-            entityStatusService.updateStatus(server, EntityStatus.pending)
-            entityStatusService.updateStatus(server, EntityStatus.ok)
+            entityStatusService.updateStatus(server, ServerStatus.pending)
+            entityStatusService.updateStatus(server, ServerStatus.ok)
 
             val entry =
                 activityLogService

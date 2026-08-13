@@ -6,6 +6,7 @@ import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.entities.logText
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.services.ServicesRepository
+import de.solidblocks.cloud.model.status.ParentStatusReference
 import org.quartz.JobDataMap
 import org.springframework.context.ApplicationContext
 import org.springframework.stereotype.Component
@@ -25,7 +26,7 @@ class ServiceHealthCheckJob(
         jobData: JobDataMap,
     ): HealthStatus = HealthStatus.healthy
 
-    override fun parentEntity(entity: ServiceEntity) = null
+    override fun parentEntity(entity: ServiceEntity): ParentStatusReference<*>? = null
 
     override fun onHealthy(entity: ServiceEntity) {
         logger.info { "${entity.logText()} changed to healthy" }

@@ -4,6 +4,7 @@ import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.jobs.BaseHealthCheckJob
 import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.entities.logText
+import de.solidblocks.cloud.model.status.ParentStatusReference
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.cloud.model.tenants.TenantsRepository
 import org.quartz.JobDataMap
@@ -25,7 +26,7 @@ class TenantHealthCheckJob(
         jobData: JobDataMap,
     ): HealthStatus = HealthStatus.healthy
 
-    override fun parentEntity(entity: TenantEntity) = null
+    override fun parentEntity(entity: TenantEntity): ParentStatusReference<*>? = null
 
     override fun onHealthy(entity: TenantEntity) {
         logger.info { "${entity.logText()} changed to healthy, triggering downstream jobs" }

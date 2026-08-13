@@ -18,7 +18,7 @@ import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
-import de.solidblocks.cloud.model.status.EntityStatus
+import de.solidblocks.cloud.model.services.ServiceStatus
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -87,13 +87,13 @@ class PagesControllerTest
             val tenant = provisionTenant()
             val page = servicesService.createFromWizard(tenant.id, "pages", "with-status", emptyMap(), permissions(tenant))
             servicesService.createFromWizard(tenant.id, "pages", "without-status", emptyMap(), permissions(tenant))
-            entityStatusService.updateStatus(page, EntityStatus.ok)
+            entityStatusService.updateStatus(page, ServiceStatus.ok)
             entityHealthService.updateStatus(page.id, HealthStatus.healthy)
 
             val pages = controller.list(principal(tenant)).associateBy { it.name }
 
             pages.keys shouldBe setOf("with-status", "without-status")
-            pages["with-status"]!!.status shouldBe "ok"
+            pages["with-status"]!!.status shouldBe ServiceStatus.ok
             // the publish coordinates a client needs
             pages["with-status"]!!.bucket shouldBe "${tenant.name.name}-with-status"
             pages["with-status"]!!.s3Endpoint shouldBe caddyProxyManager.s3Endpoint
@@ -101,7 +101,7 @@ class PagesControllerTest
             pages["with-status"]!!.accessKey shouldBe credentials.accessKey
             pages["with-status"]!!.secretKey shouldBe credentials.secretKey
             pages["with-status"]!!.health shouldBe "healthy"
-            pages["without-status"]!!.status shouldBe "unknown"
+            pages["without-status"]!!.status shouldBe ServiceStatus.unknown
             pages["without-status"]!!.health shouldBe "unknown"
         }
 

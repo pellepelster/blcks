@@ -11,8 +11,9 @@ import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
-import de.solidblocks.cloud.model.status.EntityStatus
+import de.solidblocks.cloud.model.status.StatusTone
 import de.solidblocks.cloud.model.tenants.TenantEntity
+import de.solidblocks.cloud.model.tenants.TenantStatus
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -56,12 +57,13 @@ class TenantsControllerStatusTest
         @Test
         fun `getTenantStatus returns latest status and health for the current tenant`() {
             val tenant = provisionTenant()
-            entityStatusService.updateStatus(tenant, EntityStatus.ok)
+            entityStatusService.updateStatus(tenant, TenantStatus.ok)
             entityHealthService.updateStatus(tenant.id, HealthStatus.healthy)
 
             val response = controller.status(principal(tenant))
 
-            response.status shouldBe EntityStatus.ok.name
+            response.status shouldBe TenantStatus.ok
+            response.statusTone shouldBe StatusTone.ok
             response.health shouldBe HealthStatus.healthy.name
             response.statusTimestamp.shouldNotBeNull()
         }
@@ -72,7 +74,8 @@ class TenantsControllerStatusTest
 
             val response = controller.status(principal(tenant))
 
-            response.status shouldBe EntityStatus.unknown.name
+            response.status shouldBe TenantStatus.unknown
+            response.statusTone shouldBe StatusTone.unknown
             response.health shouldBe HealthStatus.unknown.name
             response.statusTimestamp shouldBe null
         }
@@ -81,12 +84,12 @@ class TenantsControllerStatusTest
         fun `getTenantStatus is scoped to the principal's tenant`() {
             val tenantA = provisionTenant()
             val tenantB = provisionTenant()
-            entityStatusService.updateStatus(tenantB, EntityStatus.ok)
+            entityStatusService.updateStatus(tenantB, TenantStatus.ok)
             entityHealthService.updateStatus(tenantB.id, HealthStatus.healthy)
 
             val response = controller.status(principal(tenantA))
 
-            response.status shouldBe EntityStatus.unknown.name
+            response.status shouldBe TenantStatus.unknown
             response.health shouldBe HealthStatus.unknown.name
         }
     }

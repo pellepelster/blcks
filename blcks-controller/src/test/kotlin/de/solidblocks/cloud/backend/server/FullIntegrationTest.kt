@@ -11,14 +11,16 @@ import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.backend.tenant.TenantsService
 import de.solidblocks.cloud.model.entities.ProviderName
 import de.solidblocks.cloud.model.entities.logText
+import de.solidblocks.cloud.model.environments.EnvironmentStatus
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.servers.ServerStatus
 import de.solidblocks.cloud.model.servertypes.DiskType
-import de.solidblocks.cloud.model.status.EntityStatus
 import de.solidblocks.cloud.model.tenants.TenantEntity
+import de.solidblocks.cloud.model.tenants.TenantStatus
 import de.solidblocks.provider.libvirt.LibvirtCleanupExtension
 import io.kotest.matchers.shouldBe
 import org.awaitility.kotlin.atMost
@@ -87,15 +89,15 @@ class FullIntegrationTest
             val tenant = tenantsService.create(randomName("tenant"), adminPermissions())
 
             await withPollInterval (ofSeconds(1)) atMost (20.seconds.toJavaDuration()) until {
-                val status = statusService.latest(tenant.id)?.status
+                val status = statusService.latest(tenant)?.status
                 println("${tenant.logText()}: $status")
-                status == EntityStatus.ok
+                status == TenantStatus.ok
             }
             await withPollInterval (ofSeconds(1)) atMost (20.seconds.toJavaDuration()) until
                 {
-                    val status = statusService.latest(tenant.environments.single().id)?.status
+                    val status = statusService.latest(tenant.environments.single().id, EnvironmentStatus::class)?.status
                     println("${tenant.environments.single().logText()}: $status")
-                    status == EntityStatus.ok
+                    status == EnvironmentStatus.ok
                 }
 
             seedServerType("cx21")
@@ -105,15 +107,15 @@ class FullIntegrationTest
             healthService.latest(server.server.id) shouldBe null
 
             await withPollInterval (ofSeconds(1)) atMost (ofMinutes(1)) until {
-                val status = statusService.latest(server.server.id)?.status
+                val status = statusService.latest(server.server.id, ServerStatus::class)?.status
                 println("${server.server.logText()}: $status")
-                status == EntityStatus.pending
+                status == ServerStatus.pending
             }
 
             await withPollInterval (ofSeconds(5)) atMost (ofMinutes(4)) until {
-                val status = statusService.latest(server.server.id)?.status
+                val status = statusService.latest(server.server.id, ServerStatus::class)?.status
                 println("${server.server.logText()}: $status")
-                status == EntityStatus.ok
+                status == ServerStatus.ok
             }
 
             // the http_notify callback POSTs each event synchronously before ansible-playbook
