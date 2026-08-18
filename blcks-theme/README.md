@@ -5,18 +5,22 @@ yellow / amber on black), shared by everything that needs blcks styling - the co
 Keycloak login theme, and later static pages (e.g. Caddy error pages).
 
 - `scss/_tokens.scss` - pure design tokens (palette, fonts, radii), no Bootstrap dependency.
-- `scss/theme.scss` - Bootstrap 5.3+ variable overrides; import **before** Bootstrap.
-- `scss/components.scss` - custom components (`.status`, `.terminal`, `.label-mono`, …); import
-  **after** Bootstrap.
+- `scss/theme.scss` - Bootstrap 5.3+ forwarded with the tokens as its configuration, so loading
+  it pulls in the themed Bootstrap itself.
+- `scss/components.scss` - custom components (`.status`, `.terminal`, `.label-mono`, …); load
+  **after** `theme`.
 
-Angular apps depend on it via `"blcks-theme": "file:../blcks-theme"` and import in their
-global stylesheet (Bootstrap itself stays a dependency of the consumer):
+Angular apps depend on it via `"blcks-theme": "file:../blcks-theme"` and load it in their
+global stylesheet:
 
 ```scss
-@import 'blcks-theme/scss/theme';
-@import 'bootstrap/scss/bootstrap';
-@import 'blcks-theme/scss/components';
+@use 'blcks-theme/scss/theme';
+@use 'blcks-theme/scss/components';
 ```
+
+Bootstrap is a dependency of this package, not of the consumers - `theme.scss` configures it
+through `@forward … with (…)`, which only works if the same copy is loaded. Every consumer
+therefore renders the same Bootstrap build, and the version is bumped here.
 
 Fonts (IBM Plex Sans/Mono) are not loaded by the theme - consumers self-host them via
 `@fontsource/ibm-plex-{sans,mono}` in their `angular.json` styles array.
