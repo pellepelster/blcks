@@ -1,4 +1,4 @@
-import { WritableSignal } from '@angular/core';
+import { signal, WritableSignal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, map, Observable, of, switchMap, timer } from 'rxjs';
 
@@ -66,4 +66,23 @@ export function poll<T>(
       }
       target.loading.set(false);
     });
+}
+
+/**
+ * Creates the {@link LoadTarget} signals for a one-shot request and starts it, so a
+ * component declares a loaded value in one line instead of three signals plus a
+ * {@link load} call. Templates read `x.loading()`, `x.error()` and `x.value()`.
+ */
+export function loaded<T>(
+  source: Observable<T>,
+  initial: T,
+  onSuccess?: (value: T) => void,
+): LoadTarget<T> {
+  const target: LoadTarget<T> = {
+    loading: signal(true),
+    error: signal(false),
+    value: signal(initial),
+  };
+  load(source, target, onSuccess);
+  return target;
 }

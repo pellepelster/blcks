@@ -1,50 +1,36 @@
-<section>
-  <div class="section-head">
-    <span class="label-mono section-title">{{ t().domains.list.title }}</span>
-    <span class="label-mono">{{ subtitle() }}</span>
-    <span class="section-rule"></span>
-    <a routerLink="/domains/add" class="btn btn-sm btn-primary">
-      + {{ t().domains.list.action }}
-    </a>
-  </div>
-
-  @if (loading()) {
-    <p class="text-muted">{{ t().common.loading }}</p>
-  } @else if (loadError()) {
-    <div class="alert alert-danger" role="alert">{{ t().domains.list.errorText }}</div>
-  } @else if (domains().length === 0) {
-    <p class="text-muted">{{ t().domains.list.emptyText }}</p>
-  } @else {
-    <div class="card overflow-hidden">
-      <table class="table table-hover align-middle mb-0">
-        <thead>
-          <tr>
-            <th scope="col" class="label-mono">{{ t().common.column.name }}</th>
-            <th scope="col" class="label-mono">{{ t().common.column.status }}</th>
-            <th scope="col" class="label-mono">{{ t().common.column.health }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (domain of domains(); track domain.id) {
-            <tr>
-              <td>
-                <a
-                  class="font-mono fw-semibold text-decoration-none"
-                  [routerLink]="['/domains', domain.id]"
-                >
-                  {{ domain.name }}
-                </a>
-              </td>
-              <td class="font-mono" [class]="domain.statusTone | statusColor">
-                {{ domain.status | statusLabel }}
-              </td>
-              <td class="font-mono" [class]="domain.health | healthColor">
-                {{ domain.health | healthLabel }}
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  }
-</section>
+<blcks-resource-list-section
+  [title]="t().domains.list.title"
+  [subtitle]="subtitle()"
+  [loading]="domains.loading()"
+  [error]="domains.error()"
+  [empty]="domains.value().length === 0"
+  [errorText]="t().domains.list.errorText"
+  [emptyText]="t().domains.list.emptyText"
+>
+  <a sectionAction routerLink="/domains/add" class="btn btn-sm btn-primary">
+    + {{ t().domains.list.action }}
+  </a>
+  <thead>
+    <tr>
+      <th scope="col" class="label-mono">{{ t().common.column.name }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.status }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.health }}</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (domain of domains.value(); track domain.id) {
+      <tr>
+        <td>
+          <a
+            class="font-mono fw-semibold text-decoration-none"
+            [routerLink]="['/domains', domain.id]"
+          >
+            {{ domain.name }}
+          </a>
+        </td>
+        <td blcksStatusCell [status]="domain.status" [tone]="domain.statusTone"></td>
+        <td blcksHealthCell [health]="domain.health"></td>
+      </tr>
+    }
+  </tbody>
+</blcks-resource-list-section>

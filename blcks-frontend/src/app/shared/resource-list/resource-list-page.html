@@ -1,0 +1,16 @@
+<div class="page">
+  <blcks-page-header [title]="title()" [subtitle]="subtitle()">
+    <ng-content select="[pageAction]" />
+  </blcks-page-header>
+
+  <blcks-resource-list-body
+    [loading]="loading()"
+    [error]="error()"
+    [empty]="empty()"
+    [errorText]="errorText()"
+    [emptyText]="emptyText()"
+  >
+    <ng-content />
+    <ng-content select="[footer]" ngProjectAs="[footer]" />
+  </blcks-resource-list-body>
+</div>

@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
+import { forkJoin } from 'rxjs';
 
 import {
   DeploymentsControllerService,
@@ -14,9 +15,7 @@ import {
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
-import { LocalDateTimePipe, stepNav, WizardShell } from '../../shared';
-
-const STEPS = ['Service', 'Version', 'Environment'] as const;
+import { loaded, LocalDateTimePipe, stepNav, WizardShell } from '../../shared';
 
 @Component({
   selector: 'blcks-deployment-wizard',
@@ -35,16 +34,28 @@ export class DeploymentWizard {
     const step = this.t().deployments.wizard.step;
     return [step.service, step.version, step.environment];
   });
-  private readonly nav = stepNav(STEPS.length);
+  private readonly nav = stepNav(computed(() => this.steps().length));
   protected readonly stepIndex = this.nav.index;
 
-  protected readonly loading = signal(true);
-  protected readonly loadError = signal(false);
   protected readonly submitting = signal(false);
   protected readonly errors = signal<ErrorMessageResponse[]>([]);
 
-  protected readonly services = signal<ServiceResponse[]>([]);
-  protected readonly environments = signal<EnvironmentResponse[]>([]);
+  /** Services and environments are independent, so they load in one parallel request. */
+  private readonly choices = loaded<{
+    services: ServiceResponse[];
+    environments: EnvironmentResponse[];
+  }>(
+    forkJoin({
+      services: this.servicesService.list(),
+      environments: this.environmentsService.listEnvironments(),
+    }),
+    { services: [], environments: [] },
+  );
+
+  protected readonly loading = this.choices.loading;
+  protected readonly loadError = this.choices.error;
+  protected readonly services = computed(() => this.choices.value().services);
+  protected readonly environments = computed(() => this.choices.value().environments);
 
   protected readonly selectedService = signal<ServiceResponse | null>(null);
   protected readonly selectedEnvironment = signal<EnvironmentResponse | null>(null);
@@ -70,32 +81,6 @@ export class DeploymentWizard {
 
   protected readonly isFirst = this.nav.isFirst;
   protected readonly isLast = this.nav.isLast;
-
-  constructor() {
-    this.servicesService.list().subscribe({
-      next: (services) => {
-        this.services.set(services);
-        this.loadEnvironments();
-      },
-      error: () => {
-        this.loadError.set(true);
-        this.loading.set(false);
-      },
-    });
-  }
-
-  private loadEnvironments(): void {
-    this.environmentsService.listEnvironments().subscribe({
-      next: (environments) => {
-        this.environments.set(environments);
-        this.loading.set(false);
-      },
-      error: () => {
-        this.loadError.set(true);
-        this.loading.set(false);
-      },
-    });
-  }
 
   protected selectService(service: ServiceResponse): void {
     if (this.selectedService()?.id === service.id) {

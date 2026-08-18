@@ -26,7 +26,6 @@ export const de: Messages = {
     add: 'Hinzufügen',
     remove: 'Entfernen',
     delete: 'Löschen',
-    language: 'Sprache',
     save: 'Speichern',
     saving: 'Wird gespeichert…',
     creating: 'Wird erstellt…',

@@ -1,10 +1,10 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { DomainResponse, DomainsControllerService } from '../../api';
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
-import { EntityOverviewPanel } from '../../shared';
+import { EntityOverviewPanel, loaded } from '../../shared';
 
 /**
  * Read-only shell for a domain, like the pages view: title, the shared
@@ -20,23 +20,8 @@ import { EntityOverviewPanel } from '../../shared';
 export class DomainView {
   protected readonly t = inject(Translations).messages;
 
-  private readonly domainsService = inject(DomainsControllerService);
-  private readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
-
-  protected readonly loading = signal(true);
-  protected readonly loadError = signal(false);
-  protected readonly domain = signal<DomainResponse | null>(null);
-
-  constructor() {
-    this.domainsService.getDomain(this.id).subscribe({
-      next: (domain) => {
-        this.domain.set(domain);
-        this.loading.set(false);
-      },
-      error: () => {
-        this.loadError.set(true);
-        this.loading.set(false);
-      },
-    });
-  }
+  protected readonly domain = loaded<DomainResponse | null>(
+    inject(DomainsControllerService).getDomain(inject(ActivatedRoute).snapshot.paramMap.get('id')!),
+    null,
+  );
 }
