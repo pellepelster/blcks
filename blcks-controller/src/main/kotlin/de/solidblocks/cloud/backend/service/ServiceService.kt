@@ -14,22 +14,19 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.services.ServicesRepository
-import de.solidblocks.core.utils.isOpenApiProfile
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
-import org.springframework.core.env.Environment
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 /** Owns the `Service` entity; the only code that talks to [ServicesRepository]. */
 @Service
-class ServicesService(
+class ServiceService(
     private val servicesRepository: ServicesRepository,
     private val resourceGroupService: ResourceGroupService,
     private val serviceManagerRegistry: ServiceManagerRegistry,
     private val jobManager: JobManager,
     private val baseConfiguration: SolidblocksBaseConfiguration,
-    private val environment: Environment,
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -58,16 +55,7 @@ class ServicesService(
     }
 
     @PostConstruct
-    fun createJobs() {
-        if (environment.isOpenApiProfile()) {
-            return
-        }
-
-        logger.info { "creating service jobs" }
-        servicesRepository.list(adminPermissions()).forEach {
-            createJobs(it)
-        }
-    }
+    fun createJobs() = jobManager.createJobsForExisting("service", { servicesRepository.list(adminPermissions()) }, ::createJobs)
 
     private fun createJobs(service: ServiceEntity) {
         logger.info { "creating jobs for ${service.logText()}" }

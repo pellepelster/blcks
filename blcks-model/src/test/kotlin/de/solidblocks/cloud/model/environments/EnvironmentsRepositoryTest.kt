@@ -101,7 +101,7 @@ class EnvironmentsRepositoryTest
 
             repository.get(first.id, adminPermissions())?.publicDefault shouldBe false
             repository.get(second.id, adminPermissions())?.publicDefault shouldBe true
-            repository.hasPublic(adminPermissions()) shouldBe true
+            repository.list(adminPermissions()).any { it.publicDefault } shouldBe true
         }
 
         @Test
@@ -120,13 +120,13 @@ class EnvironmentsRepositoryTest
         }
 
         @Test
-        fun `get by resource id and hasPublic reflect persisted state`(modelTestbed: ModelTestbed) {
+        fun `get by resource id reflects persisted state`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
-            repository.hasPublic(adminPermissions()) shouldBe false
+            repository.list(adminPermissions()).any { it.publicDefault } shouldBe false
 
             val environment = createEnvironment(tenant.id, publicDefault = true)
 
-            repository.hasPublic(adminPermissions()) shouldBe true
+            repository.list(adminPermissions()).any { it.publicDefault } shouldBe true
             repository.get(environment.resourceId, adminPermissions())?.id shouldBe environment.id
         }
 

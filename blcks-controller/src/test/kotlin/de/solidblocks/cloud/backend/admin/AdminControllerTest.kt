@@ -5,7 +5,7 @@ import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.backend.register.RegistrationService
 import de.solidblocks.cloud.backend.security.SolidblocksAdminPrincipal
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
-import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.model.entities.HealthId
 import de.solidblocks.cloud.model.entities.StatusId
 import de.solidblocks.cloud.model.entities.TenantId
@@ -25,14 +25,14 @@ import java.time.Instant
 import java.util.UUID
 
 class AdminControllerTest {
-    private val tenantsService = mock(TenantsService::class.java)
+    private val tenantService = mock(TenantService::class.java)
 
     private val controller =
         AdminController(
             mock(RegistrationService::class.java),
             mock(ProviderService::class.java),
             mock(ServerTypeService::class.java),
-            tenantsService,
+            tenantService,
         )
 
     @Test
@@ -53,7 +53,7 @@ class AdminControllerTest {
                 resourceGroups = emptyList(),
                 environments = emptyList(),
             )
-        `when`(tenantsService.list(adminPermissions())).thenReturn(listOf(tenant))
+        `when`(tenantService.list(adminPermissions())).thenReturn(listOf(tenant))
 
         val response = controller.listTenants(SolidblocksAdminPrincipal).single()
         response.name shouldBe "tenant1"

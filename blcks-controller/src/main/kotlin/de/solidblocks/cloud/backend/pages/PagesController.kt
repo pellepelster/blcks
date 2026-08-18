@@ -2,14 +2,14 @@ package de.solidblocks.cloud.backend.pages
 
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
-import de.solidblocks.cloud.backend.domain.DomainsService
+import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.metrics.MetricsRange
 import de.solidblocks.cloud.backend.model.NamedResourceReferenceResponse
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.pages.model.*
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.service.PagesService
-import de.solidblocks.cloud.backend.service.ServicesService
+import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -31,11 +31,11 @@ import java.util.*
 @RestController
 @RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
 class PagesController(
-    private val servicesService: ServicesService,
+    private val serviceService: ServiceService,
     private val entityStatusService: EntityStatusService,
     private val caddyProxyManager: CaddyProxyManager,
     private val pagesService: PagesService,
-    private val domainsService: DomainsService,
+    private val domainService: DomainService,
     private val pageMetricsService: PageMetricsService,
     private val baseConfiguration: SolidblocksBaseConfiguration,
 ) {
@@ -44,7 +44,7 @@ class PagesController(
     fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
     ): List<PageResponse> =
-        servicesService
+        serviceService
             .listByType(
                 principal.tenant,
                 PagesService.TYPE,
@@ -58,7 +58,7 @@ class PagesController(
         @PathVariable id: UUID,
     ): PageResponse {
         val page =
-            servicesService.get(ServiceId(id), principal.permissions())?.takeIf { it.type == PagesService.TYPE }
+            serviceService.get(ServiceId(id), principal.permissions())?.takeIf { it.type == PagesService.TYPE }
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         return toResponse(
             page,
@@ -79,7 +79,7 @@ class PagesController(
         @RequestParam(required = false) range: String?,
     ): PageMetricsResponse {
         val page =
-            servicesService.get(ServiceId(id), principal.permissions())?.takeIf { it.type == PagesService.TYPE }
+            serviceService.get(ServiceId(id), principal.permissions())?.takeIf { it.type == PagesService.TYPE }
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
         val metricsRange =
@@ -111,11 +111,11 @@ class PagesController(
         @RequestBody request: UpdatePageRequest,
     ): PageResponse {
         val permissions = principal.permissions()
-        servicesService.get(ServiceId(id), permissions)?.takeIf { it.type == PagesService.TYPE }
+        serviceService.get(ServiceId(id), permissions)?.takeIf { it.type == PagesService.TYPE }
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
         val updated =
-            servicesService.update(ServiceId(id), request.configuration, permissions)
+            serviceService.update(ServiceId(id), request.configuration, permissions)
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
         return toResponse(
@@ -158,7 +158,7 @@ class PagesController(
                 ?: throw IllegalStateException("page ${page.id.uuid} has no s3 credentials")
 
         val domains =
-            domainsService.listForService(page.id, permissions).map {
+            domainService.listForService(page.id, permissions).map {
                 NamedResourceReferenceResponse(
                     id = it.id.uuid.toString(),
                     resourceId = it.resourceId.id,

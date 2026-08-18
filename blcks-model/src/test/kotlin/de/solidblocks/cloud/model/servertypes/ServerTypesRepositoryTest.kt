@@ -93,13 +93,13 @@ class ServerTypesRepositoryTest
         }
 
         @Test
-        fun `exists reflects whether a server type of that name is present`(modelTestbed: ModelTestbed) {
+        fun `get by name reflects whether a server type of that name is present`(modelTestbed: ModelTestbed) {
             val name = randomName("server-type")
             val provider = modelTestbed.providerFixture().provider
 
-            repository.exists(ServerTypeName(name), adminPermissions()) shouldBe false
+            (repository.get(ServerTypeName(name), adminPermissions()) != null) shouldBe false
             repository.create(name, provider.id, cpus = 2, memory = 4096, diskSize = 40, diskType = DiskType.SSD, adminPermissions())
-            repository.exists(ServerTypeName(name), adminPermissions()) shouldBe true
+            (repository.get(ServerTypeName(name), adminPermissions()) != null) shouldBe true
         }
 
         @Test

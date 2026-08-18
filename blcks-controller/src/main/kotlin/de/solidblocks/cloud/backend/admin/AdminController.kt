@@ -12,7 +12,7 @@ import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.backend.register.RegistrationService
 import de.solidblocks.cloud.backend.security.SolidblocksAdminPrincipal
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
-import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.model.entities.ProviderName
 import de.solidblocks.cloud.model.entities.ServerTypeName
 import de.solidblocks.cloud.model.entities.TenantName
@@ -47,7 +47,7 @@ class AdminController(
     private val registrationService: RegistrationService,
     private val providerService: ProviderService,
     private val serverTypeService: ServerTypeService,
-    private val tenantsService: TenantsService,
+    private val tenantService: TenantService,
 ) {
     @Operation(operationId = "adminWhoami")
     @GetMapping(value = ["/whoami"], produces = [MediaType.APPLICATION_JSON_VALUE])
@@ -77,7 +77,7 @@ class AdminController(
     @GetMapping(value = ["/tenants"], produces = [MediaType.APPLICATION_JSON_VALUE])
     fun listTenants(
         @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
-    ): List<AdminTenantResponse> = tenantsService.list(adminPermissions()).map { it.toResponse() }
+    ): List<AdminTenantResponse> = tenantService.list(adminPermissions()).map { it.toResponse() }
 
     /**
      * Removes a tenant and all its data: everything stored outside the database
@@ -94,7 +94,7 @@ class AdminController(
         @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
         @PathVariable name: String,
     ) {
-        if (!tenantsService.delete(TenantName(name))) {
+        if (!tenantService.delete(TenantName(name))) {
             throw ResponseStatusException(HttpStatus.NOT_FOUND)
         }
     }
@@ -160,25 +160,25 @@ class AdminController(
     ): AdminServerTypeResponse =
         serverTypeService.getByName(ServerTypeName(name), adminPermissions())?.toResponse()
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+    private fun ProviderEntity.toResponse() = AdminProviderResponse(name = name.name, type = type)
+
+    private fun TenantEntity.toResponse() =
+        AdminTenantResponse(
+            name = name.name,
+            resourceId = resourceId.id,
+            status = status.status,
+            statusTone = status.status.tone,
+            health = health.status.name,
+        )
+
+    private fun ServerTypeEntity.toResponse() =
+        AdminServerTypeResponse(
+            name = name.name,
+            provider = provider.name.name,
+            cpus = cpus,
+            memory = memory,
+            diskSize = diskSize,
+            diskType = diskType.literal,
+        )
 }
-
-private fun ProviderEntity.toResponse() = AdminProviderResponse(name = name.name, type = type)
-
-private fun TenantEntity.toResponse() =
-    AdminTenantResponse(
-        name = name.name,
-        resourceId = resourceId.id,
-        status = status.status,
-        statusTone = status.status.tone,
-        health = health.status.name,
-    )
-
-private fun ServerTypeEntity.toResponse() =
-    AdminServerTypeResponse(
-        name = name.name,
-        provider = provider.name.name,
-        cpus = cpus,
-        memory = memory,
-        diskSize = diskSize,
-        diskType = diskType.literal,
-    )

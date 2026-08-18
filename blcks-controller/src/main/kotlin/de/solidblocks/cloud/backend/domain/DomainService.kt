@@ -15,20 +15,17 @@ import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.entities.logText
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
-import de.solidblocks.core.utils.isOpenApiProfile
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
-import org.springframework.core.env.Environment
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 /** Owns the `Domain` entity; the only code that talks to [DomainsRepository]. */
 @Service
-class DomainsService(
+class DomainService(
     private val repository: DomainsRepository,
     private val jobManager: JobManager,
     private val baseConfiguration: SolidblocksBaseConfiguration,
-    private val environment: Environment,
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -56,16 +53,7 @@ class DomainsService(
     }
 
     @PostConstruct
-    fun createJobs() {
-        if (environment.isOpenApiProfile()) {
-            return
-        }
-
-        logger.info { "creating domain jobs" }
-        repository.list(adminPermissions()).forEach {
-            createJobs(it)
-        }
-    }
+    fun createJobs() = jobManager.createJobsForExisting("domain", { repository.list(adminPermissions()) }, ::createJobs)
 
     private fun createJobs(domain: DomainEntity) {
         logger.info { "creating jobs for ${domain.logText()}" }

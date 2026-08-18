@@ -7,7 +7,6 @@ import de.solidblocks.cloud.model.entities.Entity
 import de.solidblocks.cloud.model.entities.EntityId
 import de.solidblocks.cloud.model.entities.EntityName
 import de.solidblocks.cloud.model.resources.ResourcePermission
-import de.solidblocks.cloud.model.resources.ResourcePermissions
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
@@ -15,11 +14,6 @@ import org.jooq.impl.DSL
 abstract class BaseRepository<T : Entity<ID>, ID : EntityId>(
     val dsl: DSLContext,
 ) : Repository<T, ID> {
-    fun exists(
-        id: ID,
-        permissions: ResourcePermissions,
-    ) = get(id, permissions) != null
-
     /**
      * Resolves a name-based lookup whose name column is only unique within a parent scope. Returns
      * the single match or null, but throws a descriptive error on ambiguity instead of the cryptic

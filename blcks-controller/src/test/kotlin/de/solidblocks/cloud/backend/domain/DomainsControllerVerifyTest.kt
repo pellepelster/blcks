@@ -32,7 +32,7 @@ import java.util.UUID
 class DomainsControllerVerifyTest
     @Autowired
     constructor(
-        private val domainsService: DomainsService,
+        private val domainService: DomainService,
     ) {
         // a fixed pair of addresses, so the checks do not depend on the test host's network
         private val configuration =
@@ -42,7 +42,7 @@ class DomainsControllerVerifyTest
             )
 
         private fun controller(resolver: (String) -> List<InetAddress>) =
-            DomainsController(domainsService, configuration, DnsValidator(resolver))
+            DomainsController(domainService, configuration, DnsValidator(resolver))
 
         private fun principal(tenant: TenantEntity) =
             SolidblocksJwtPrincipal(
@@ -56,7 +56,7 @@ class DomainsControllerVerifyTest
         @Test
         fun `getDomainVerification reports an OK A and AAAA entry when the domain points at the controller`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant
-            val domain = domainsService.create(tenant.id, "example.com", adminPermissions())
+            val domain = domainService.create(tenant.id, "example.com", adminPermissions())
             val controller = controller { listOf(InetAddress.getByName("192.0.2.1"), InetAddress.getByName("2001:db8::1")) }
 
             val response = controller.verify(principal(tenant), domain.id.uuid)
@@ -76,7 +76,7 @@ class DomainsControllerVerifyTest
         @Test
         fun `getDomainVerification reports MISSING entries when the domain does not resolve`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant
-            val domain = domainsService.create(tenant.id, "fresh.example.com", adminPermissions())
+            val domain = domainService.create(tenant.id, "fresh.example.com", adminPermissions())
             val controller = controller { throw UnknownHostException(it) }
 
             val response = controller.verify(principal(tenant), domain.id.uuid)
@@ -89,7 +89,7 @@ class DomainsControllerVerifyTest
         @Test
         fun `getDomainVerification reports a MISMATCH entry when the domain resolves elsewhere`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant
-            val domain = domainsService.create(tenant.id, "wrong.example.com", adminPermissions())
+            val domain = domainService.create(tenant.id, "wrong.example.com", adminPermissions())
             val controller = controller { listOf(InetAddress.getByName("198.51.100.1")) }
 
             val response = controller.verify(principal(tenant), domain.id.uuid)

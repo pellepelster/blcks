@@ -4,15 +4,15 @@ import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
-import de.solidblocks.cloud.backend.domain.DomainsService
+import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.jobs.DisableJobs
 import de.solidblocks.cloud.backend.register.TenantProvisioner
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.service.PagesService
-import de.solidblocks.cloud.backend.service.ServicesService
+import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.backend.status.EntityStatusService
-import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
@@ -42,23 +42,23 @@ import java.util.UUID
 class PagesControllerTest
     @Autowired
     constructor(
-        private val servicesService: ServicesService,
+        private val serviceService: ServiceService,
         private val entityStatusService: EntityStatusService,
         private val caddyProxyManager: CaddyProxyManager,
         private val entityHealthService: EntityHealthService,
         private val tenantProvisioner: TenantProvisioner,
-        private val tenantsService: TenantsService,
+        private val tenantService: TenantService,
         private val pagesService: PagesService,
-        private val domainsService: DomainsService,
+        private val domainService: DomainService,
         private val pageMetricsService: PageMetricsService,
     ) {
         private val controller =
             PagesController(
-                servicesService,
+                serviceService,
                 entityStatusService,
                 caddyProxyManager,
                 pagesService,
-                domainsService,
+                domainService,
                 pageMetricsService,
                 SolidblocksBaseConfiguration(
                     sslDisable = true,
@@ -68,7 +68,7 @@ class PagesControllerTest
         private fun provisionTenant(): TenantEntity {
             val name = randomName("tenant")
             tenantProvisioner.provision(name, UUID.randomUUID().toString())
-            return tenantsService.getByName(TenantName(name), adminPermissions())!!
+            return tenantService.getByName(TenantName(name), adminPermissions())!!
         }
 
         private fun permissions(tenant: TenantEntity) = ResourcePermissions.tenantPermissions(tenant.name)
@@ -85,8 +85,8 @@ class PagesControllerTest
         @Test
         fun `list returns page services with their latest status and health`() {
             val tenant = provisionTenant()
-            val page = servicesService.createFromWizard(tenant.id, "pages", "with-status", emptyMap(), permissions(tenant))
-            servicesService.createFromWizard(tenant.id, "pages", "without-status", emptyMap(), permissions(tenant))
+            val page = serviceService.createFromWizard(tenant.id, "pages", "with-status", emptyMap(), permissions(tenant))
+            serviceService.createFromWizard(tenant.id, "pages", "without-status", emptyMap(), permissions(tenant))
             entityStatusService.updateStatus(page, ServiceStatus.ok)
             entityHealthService.updateStatus(page.id, HealthStatus.healthy)
 
@@ -110,7 +110,7 @@ class PagesControllerTest
         @Test
         fun `metrics answers a page without traffic with an all zero window`() {
             val tenant = provisionTenant()
-            val page = servicesService.createFromWizard(tenant.id, "pages", "quiet", emptyMap(), permissions(tenant))
+            val page = serviceService.createFromWizard(tenant.id, "pages", "quiet", emptyMap(), permissions(tenant))
 
             val metrics = controller.metrics(principal(tenant), page.id.uuid, null)
 
@@ -128,7 +128,7 @@ class PagesControllerTest
         @Test
         fun `metrics widens the bucket instead of the column count for the longer ranges`() {
             val tenant = provisionTenant()
-            val page = servicesService.createFromWizard(tenant.id, "pages", "ranges", emptyMap(), permissions(tenant))
+            val page = serviceService.createFromWizard(tenant.id, "pages", "ranges", emptyMap(), permissions(tenant))
 
             controller.metrics(principal(tenant), page.id.uuid, "7d").let {
                 it.buckets shouldHaveSize 28
@@ -143,7 +143,7 @@ class PagesControllerTest
         @Test
         fun `metrics rejects an unknown range`() {
             val tenant = provisionTenant()
-            val page = servicesService.createFromWizard(tenant.id, "pages", "bad-range", emptyMap(), permissions(tenant))
+            val page = serviceService.createFromWizard(tenant.id, "pages", "bad-range", emptyMap(), permissions(tenant))
 
             val exception =
                 shouldThrow<ResponseStatusException> { controller.metrics(principal(tenant), page.id.uuid, "1y") }
@@ -169,7 +169,7 @@ class PagesControllerTest
         fun `metrics answers not found for a page of another tenant`() {
             val owner = provisionTenant()
             val other = provisionTenant()
-            val page = servicesService.createFromWizard(owner.id, "pages", "private", emptyMap(), permissions(owner))
+            val page = serviceService.createFromWizard(owner.id, "pages", "private", emptyMap(), permissions(owner))
 
             val exception =
                 shouldThrow<ResponseStatusException> { controller.metrics(principal(other), page.id.uuid, null) }

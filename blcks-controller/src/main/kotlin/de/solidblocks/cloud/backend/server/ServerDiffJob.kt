@@ -16,7 +16,7 @@ import java.util.UUID
 class ServerDiffJob(
     applicationContext: ApplicationContext,
     repository: EnvironmentServersRepository,
-    val service: ServersService,
+    val service: ServerService,
 ) : BaseResourceGroupDiffJob<EnvironmentServerEntity, ServerId, ServerName, ServerResourceId, ServerStatus>(
         applicationContext,
         repository,

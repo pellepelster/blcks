@@ -60,20 +60,5 @@ class ServerHealthCheckJob(
 
     override fun parentEntity(entity: EnvironmentServerEntity): ParentStatusReference<*>? = null
 
-    override fun onHealthy(entity: EnvironmentServerEntity) {
-        logger.info { "${entity.logText()} changed to healthy, triggering downstream jobs" }
-        /*
-        entity.environments.forEach {
-            applicationContext.getBean(EnvironmentService::class.java).get(it.id, adminPermissions())?.let {
-                jobManager.scheduleOneShot(it, EnvironmentDiffJob::class.java)
-            }
-        }
-        entity.resourceGroups.forEach {
-            applicationContext.getBean(EnvironmentService::class.java).get(it.id, adminPermissions())?.let {
-                jobManager.scheduleOneShot(it, ResourceGroupDiffJob::class.java)
-            }
-        }*/
-    }
-
     override fun entityId(uuid: UUID) = ServerId(uuid)
 }

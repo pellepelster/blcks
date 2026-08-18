@@ -51,11 +51,11 @@ class ProvidersRepositoryTest
         }
 
         @Test
-        fun `exists reflects whether a provider of that name is present`() {
+        fun `get by name reflects whether a provider of that name is present`() {
             val name = randomName("provider")
 
-            repository.exists(ProviderName(name), adminPermissions()) shouldBe false
+            (repository.get(ProviderName(name), adminPermissions()) != null) shouldBe false
             repository.create(name, type = "cloud", adminPermissions())
-            repository.exists(ProviderName(name), adminPermissions()) shouldBe true
+            (repository.get(ProviderName(name), adminPermissions()) != null) shouldBe true
         }
     }

@@ -14,14 +14,12 @@ import org.springframework.stereotype.Service
 class ResourceGroupService(
     private val resourceGroupsRepository: ResourceGroupsRepository,
 ) {
-    private fun validate(name: String) = validateName(name)
-
     fun create(
         tenant: TenantId,
         name: String,
         permissions: ResourcePermissions,
     ): ResourceGroupEntity {
-        validate(name).throwIfInvalid()
+        validateName(name).throwIfInvalid()
 
         return resourceGroupsRepository.create(tenant, name, permissions)
     }

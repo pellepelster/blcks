@@ -2,7 +2,7 @@ package de.solidblocks.cloud.backend.ansible
 
 import de.solidblocks.cloud.ansible.events.AnsibleEvent
 import de.solidblocks.cloud.backend.log.ActivityLogService
-import de.solidblocks.cloud.backend.server.ServersService
+import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.model.entities.ServerId
 import de.solidblocks.cloud.model.entities.ServerName
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
@@ -18,7 +18,7 @@ import org.springframework.stereotype.Service
  */
 @Service
 class AnsibleEventsService(
-    private val serversService: ServersService,
+    private val serverService: ServerService,
     private val activityLogService: ActivityLogService,
 ) {
     private val logger = KotlinLogging.logger {}
@@ -32,7 +32,7 @@ class AnsibleEventsService(
         logger.info { "ansible event for server '${serverName.name}' (${server.uuid}, meta $meta): $event" }
 
         if (event is AnsibleEvent.TaskStart) {
-            val entity = serversService.get(server, adminPermissions())?.server
+            val entity = serverService.get(server, adminPermissions())?.server
             if (entity == null) {
                 logger.warn { "server ${server.uuid} not found, dropping ansible event" }
                 return

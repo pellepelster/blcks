@@ -187,7 +187,7 @@ class ServicesRepository(
     /**
      * Soft-deletes the service. Throws when it still has an active deployment - deployments
      * reference their service, so deleting it would orphan the active deployment. Callers
-     * (see `ServicesService.delete`) validate first for a user-facing error; this is the
+     * (see `ServiceService.delete`) validate first for a user-facing error; this is the
      * permission-independent safety net.
      */
     @Transactional

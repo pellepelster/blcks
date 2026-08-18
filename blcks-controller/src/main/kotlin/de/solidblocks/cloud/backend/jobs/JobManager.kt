@@ -66,6 +66,32 @@ class JobManager(
         }
     }
 
+    /**
+     * Re-creates the recurring jobs of everything that already exists, for a service to call from
+     * `@PostConstruct`. Quartz keeps its jobs in memory, so entities created before the last
+     * restart would otherwise never be scheduled again.
+     *
+     * Skipped under the openapi profile, which boots the app purely to dump the spec and has no
+     * database to list [entities] from - the check every caller used to repeat.
+     */
+    fun <T : Entity<ID>, ID : EntityId> createJobsForExisting(
+        label: String,
+        entities: () -> List<T>,
+        createJobs: (T) -> Unit,
+    ) {
+        if (environment.isOpenApiProfile()) {
+            return
+        }
+
+        val existing = entities()
+        if (existing.isEmpty()) {
+            return
+        }
+
+        logger.info { "creating jobs for ${existing.size} existing $label(s)" }
+        existing.forEach(createJobs)
+    }
+
     fun <T : Entity<ID>, ID : EntityId> createAndScheduleJob(
         entity: T,
         jobClazz: Class<out BaseEntityJob<T, ID>>,

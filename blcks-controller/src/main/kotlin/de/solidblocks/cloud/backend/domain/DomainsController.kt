@@ -35,7 +35,7 @@ import java.util.UUID
 @RestController
 @RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
 class DomainsController(
-    private val domainsService: DomainsService,
+    private val domainService: DomainService,
     private val baseConfiguration: SolidblocksBaseConfiguration,
     private val dnsValidator: DnsValidator,
 ) {
@@ -52,13 +52,13 @@ class DomainsController(
     fun create(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @RequestBody request: CreateDomainRequest,
-    ): DomainResponse = domainsService.create(principal.tenant, request.name, principal.permissions()).toResponse()
+    ): DomainResponse = domainService.create(principal.tenant, request.name, principal.permissions()).toResponse()
 
     @Operation(operationId = "listDomains")
     @GetMapping(value = ["/domains"])
     fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
-    ): List<DomainResponse> = domainsService.list(principal.tenant, principal.permissions()).map { it.toResponse() }
+    ): List<DomainResponse> = domainService.list(principal.tenant, principal.permissions()).map { it.toResponse() }
 
     @Operation(operationId = "getDomain")
     @GetMapping(value = ["/domains/{id}"])
@@ -66,7 +66,7 @@ class DomainsController(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @PathVariable id: UUID,
     ): DomainResponse =
-        domainsService.get(DomainId(id), principal.permissions())?.toResponse()
+        domainService.get(DomainId(id), principal.permissions())?.toResponse()
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
     @Operation(operationId = "getDomainVerification")
@@ -76,7 +76,7 @@ class DomainsController(
         @PathVariable id: UUID,
     ): DomainVerifyResponse {
         val domain =
-            domainsService.get(DomainId(id), principal.permissions())
+            domainService.get(DomainId(id), principal.permissions())
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
         val checks =

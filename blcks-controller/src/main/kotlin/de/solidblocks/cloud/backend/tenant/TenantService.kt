@@ -21,21 +21,18 @@ import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.cloud.model.tenants.TenantPurgeRepository
 import de.solidblocks.cloud.model.tenants.TenantsRepository
 import de.solidblocks.core.tenant.TenantDataManager
-import de.solidblocks.core.utils.isOpenApiProfile
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
 import org.springframework.context.annotation.Lazy
-import org.springframework.core.env.Environment
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 @Service
-class TenantsService(
+class TenantService(
     private val repository: TenantsRepository,
     private val activityLogService: ActivityLogService,
     private val jobManager: JobManager,
     private val baseConfiguration: SolidblocksBaseConfiguration,
-    private val environment: Environment,
     private val resourceGroupService: ResourceGroupService,
     private val environmentService: EnvironmentService,
     private val purgeRepository: TenantPurgeRepository,
@@ -149,20 +146,15 @@ class TenantsService(
     fun list(permissions: ResourcePermissions): List<TenantEntity> = repository.list(permissions)
 
     @PostConstruct
-    fun createJobs() {
-        if (environment.isOpenApiProfile()) {
-            return
-        }
-
-        logger.info { "creating tenant jobs" }
-        repository.list(adminPermissions()).forEach {
-            createJobs(it)
-        }
-    }
+    fun createJobs() = jobManager.createJobsForExisting("tenant", { repository.list(adminPermissions()) }, ::createJobs)
 
     private fun createJobs(tenant: TenantEntity) {
         logger.info { "creating jobs for ${tenant.logText()}" }
-        jobManager.createAndScheduleDiffJob(tenant, TenantDiffJob::class.java)
+        jobManager.createAndScheduleJob(
+            tenant,
+            TenantDiffJob::class.java,
+            baseConfiguration.diffCheckInterval,
+        )
 
         jobManager.createAndScheduleJob(
             tenant,

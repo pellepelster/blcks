@@ -32,9 +32,10 @@ class Provisioner(
 
             override fun unindent(): LogContext = this
 
-            override fun withTiming(): TimingLogContext {
-                TODO("Not yet implemented")
-            }
+            // Nothing in the backend's provisioning path asks for timings; the CLI's log
+            // context is what implements them.
+            override fun withTiming(): TimingLogContext =
+                throw UnsupportedOperationException("the backend log context does not record timings")
 
             override fun info(message: String) {
                 logger.info { message }
@@ -45,7 +46,7 @@ class Provisioner(
             }
 
             override fun debug(message: String) {
-                logger.info { message }
+                logger.debug { message }
             }
 
             override fun error(message: String) {
@@ -72,16 +73,13 @@ class Provisioner(
             object : ProvisionerLookupContext {
             }
 
-        return super
-            .apply(resources, {
-                object : ProvisionerApplyContext {
-                    override fun <RuntimeType, ResourceLookupType : InfrastructureResourceLookup<RuntimeType>> lookup(
-                        lookup: ResourceLookupType,
-                    ) = registry.lookup(lookup, lookupContext)
-                }
-            })
-            .apply {
+        return super.apply(resources, {
+            object : ProvisionerApplyContext {
+                override fun <RuntimeType, ResourceLookupType : InfrastructureResourceLookup<RuntimeType>> lookup(
+                    lookup: ResourceLookupType,
+                ) = registry.lookup(lookup, lookupContext)
             }
+        })
     }
 
     fun apply(resourceGroupDiffs: Map<ResourceGroup, List<ResourceDiff>>): Result<Unit> {

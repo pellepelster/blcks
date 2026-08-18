@@ -5,11 +5,11 @@ import com.fasterxml.jackson.module.kotlin.readValue
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.deployment.DeploymentService
-import de.solidblocks.cloud.backend.domain.DomainsService
+import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.service.PagesService
-import de.solidblocks.cloud.backend.service.ServicesService
-import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.cloud.backend.service.ServiceService
+import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.entities.DeploymentId
@@ -76,19 +76,19 @@ class PagesServiceTakeoutTest {
 
     private val storage = mock(S3StorageBackend::class.java)
 
-    private val servicesService = mock(ServicesService::class.java)
+    private val serviceService = mock(ServiceService::class.java)
 
-    private val tenantsService = mock(TenantsService::class.java)
+    private val tenantService = mock(TenantService::class.java)
 
     private val service =
         PagesService(
             mock(DeploymentService::class.java),
             mock(CaddyProxyManager::class.java),
-            servicesService,
+            serviceService,
             mock(EnvironmentService::class.java),
-            tenantsService,
+            tenantService,
             mock(SecretService::class.java),
-            mock(DomainsService::class.java),
+            mock(DomainService::class.java),
             storage,
         )
 
@@ -252,8 +252,8 @@ class PagesServiceTakeoutTest {
     private fun hostPages(vararg pages: Page) {
         pages.groupBy { it.tenant.name }.forEach { (_, hosted) ->
             val tenant = hosted.first().tenant
-            `when`(tenantsService.getByName(tenant.name, adminPermissions())).thenReturn(tenant)
-            `when`(servicesService.listByType(tenant.id, PagesService.TYPE, tenantPermissions(tenant.name)))
+            `when`(tenantService.getByName(tenant.name, adminPermissions())).thenReturn(tenant)
+            `when`(serviceService.listByType(tenant.id, PagesService.TYPE, tenantPermissions(tenant.name)))
                 .thenReturn(hosted.map { it.service })
         }
     }

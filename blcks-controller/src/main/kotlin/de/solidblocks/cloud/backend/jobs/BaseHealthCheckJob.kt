@@ -34,7 +34,7 @@ abstract class BaseHealthCheckJob<T : Entity<ID>, ID : EntityId>(
         val health = healthCheck(entity, jobData)
 
         if (health == HealthStatus.healthy && latestHealth?.status != health) {
-            onHealthy(entity)
+            logger.info { "${entity.logText()} changed to healthy" }
         }
 
         entityHealthService.updateStatus(entity.id, health)
@@ -56,6 +56,4 @@ abstract class BaseHealthCheckJob<T : Entity<ID>, ID : EntityId>(
         entity: T,
         jobData: JobDataMap,
     ): HealthStatus
-
-    abstract fun onHealthy(entity: T)
 }

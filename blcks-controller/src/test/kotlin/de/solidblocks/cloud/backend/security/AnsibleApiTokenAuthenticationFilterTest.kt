@@ -1,6 +1,6 @@
 package de.solidblocks.cloud.backend.security
 
-import de.solidblocks.cloud.backend.server.ServersService
+import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.model.entities.NamedEntityReference
 import de.solidblocks.cloud.model.entities.ServerId
 import de.solidblocks.cloud.model.entities.ServerName
@@ -33,12 +33,12 @@ class AnsibleApiTokenAuthenticationFilterTest {
             null,
         )
 
-    private val serversService =
-        mock(ServersService::class.java).also {
+    private val serverService =
+        mock(ServerService::class.java).also {
             `when`(it.resolveApiSecret("s3cret")).thenReturn(server)
         }
 
-    private val filter = AnsibleApiTokenAuthenticationFilter(serversService)
+    private val filter = AnsibleApiTokenAuthenticationFilter(serverService)
 
     @AfterEach
     fun clearContext() {

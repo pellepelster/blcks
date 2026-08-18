@@ -1,9 +1,10 @@
 package de.solidblocks.cloud.backend.service
 
 import de.solidblocks.base.ErrorMessage
+import de.solidblocks.base.RandomSecrets
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.deployment.DeploymentService
-import de.solidblocks.cloud.backend.domain.DomainsService
+import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainer
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainerType
@@ -14,7 +15,7 @@ import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationEd
 import de.solidblocks.cloud.backend.service.model.TextConfigurationOption
 import de.solidblocks.cloud.backend.service.model.valueOf
 import de.solidblocks.cloud.backend.takeout.writeTakeoutZip
-import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.entities.DomainId
 import de.solidblocks.cloud.model.entities.ServiceId
@@ -31,9 +32,7 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Component
 import java.nio.file.Path
-import java.security.SecureRandom
 import java.time.Instant
-import java.util.Base64
 import java.util.UUID
 
 /** Decrypted S3 credentials of a page service. */
@@ -47,11 +46,11 @@ class PagesService(
     // lazy: all three reach back into the service layer, which collects all managers
     @Lazy private val deploymentService: DeploymentService,
     @Lazy private val caddyProxyManager: CaddyProxyManager,
-    @Lazy private val servicesService: ServicesService,
+    @Lazy private val serviceService: ServiceService,
     private val environmentService: EnvironmentService,
-    private val tenantsService: TenantsService,
+    private val tenantService: TenantService,
     private val secretService: SecretService,
-    private val domainsService: DomainsService,
+    private val domainService: DomainService,
     private val s3StorageBackend: S3StorageBackend,
 ) : ServiceManager {
     private val logger = KotlinLogging.logger {}
@@ -70,7 +69,9 @@ class PagesService(
             description = "Custom domains serving this page.",
         )
 
-    override fun frontendConfiguration() =
+    // Built once: it is a constant, and the valueOf/validate helpers resolve an option by
+    // identity, so every caller has to see the same [domainsOption] instance anyway.
+    override val frontendConfiguration =
         ServiceFrontendConfiguration(
             type,
             // no extra steps: the registry's standard "General" step (required name)
@@ -101,7 +102,7 @@ class PagesService(
      * groups, and two tenants by their names being one dash apart - only the second page
      * of such a pair gets this far, whichever way round it is created.
      *
-     * [TenantsService.validateAvailability] keeps new tenant names out of each other's
+     * [TenantService.validateAvailability] keeps new tenant names out of each other's
      * namespace, so from here on this is the second lock on the same door; it is what
      * covers the tenants that predate that rule.
      */
@@ -124,7 +125,7 @@ class PagesService(
         existing: ServiceEntity,
         configuration: Map<String, Any>,
     ): List<ErrorMessage> {
-        val ids = frontendConfiguration().editor.valueOf(configuration, domainsOption) ?: return emptyList()
+        val ids = frontendConfiguration.editor.valueOf(configuration, domainsOption) ?: return emptyList()
         val permissions = ResourcePermissions.tenantPermissions(existing.resourceGroup.tenant.name)
 
         return ids.flatMap { raw ->
@@ -134,7 +135,7 @@ class PagesService(
                         ErrorMessage("INVALID_DOMAIN", domainsOption.attribute, "'$raw' is not a valid domain id"),
                     )
             val domain =
-                domainsService.get(DomainId(uuid), permissions)
+                domainService.get(DomainId(uuid), permissions)
                     ?: return@flatMap listOf(
                         ErrorMessage("UNKNOWN_DOMAIN", domainsOption.attribute, "'$raw' is not one of the tenant's domains"),
                     )
@@ -161,7 +162,7 @@ class PagesService(
         configuration +
             (
                 domainsOption.attribute to
-                    domainsService.listForService(service.id, permissions).map { it.id.uuid.toString() }
+                    domainService.listForService(service.id, permissions).map { it.id.uuid.toString() }
             )
 
     override fun afterCreate(
@@ -170,8 +171,8 @@ class PagesService(
         permissions: ResourcePermissions,
     ) {
         // runs inside the creating transaction: service row and credentials commit atomically
-        secretService.create(SecretType.ServiceAccessKey, service.id, generateCredential())
-        secretService.create(SecretType.ServiceSecretKey, service.id, generateCredential())
+        secretService.create(SecretType.ServiceAccessKey, service.id, RandomSecrets.urlSafeToken())
+        secretService.create(SecretType.ServiceSecretKey, service.id, RandomSecrets.urlSafeToken())
         deploy(service, permissions)
         caddyProxyManager.reconcile()
     }
@@ -196,16 +197,16 @@ class PagesService(
         configuration: Map<String, Any>,
         permissions: ResourcePermissions,
     ) {
-        val ids = frontendConfiguration().editor.valueOf(configuration, domainsOption) ?: return
+        val ids = frontendConfiguration.editor.valueOf(configuration, domainsOption) ?: return
         val selected =
             ids
                 .mapNotNull { runCatching { UUID.fromString(it) }.getOrNull() }
                 .map { DomainId(it) }
                 .toSet()
-        val current = domainsService.listForService(service.id, permissions).map { it.id }.toSet()
+        val current = domainService.listForService(service.id, permissions).map { it.id }.toSet()
 
-        (current - selected).forEach { domainsService.assignService(it, null, permissions) }
-        (selected - current).forEach { domainsService.assignService(it, service.id, permissions) }
+        (current - selected).forEach { domainService.assignService(it, null, permissions) }
+        (selected - current).forEach { domainService.assignService(it, service.id, permissions) }
     }
 
     /**
@@ -278,10 +279,10 @@ class PagesService(
         val tenant =
             runCatching { TenantName(tenantName) }
                 .getOrNull()
-                ?.let { tenantsService.getByName(it, ResourcePermissions.adminPermissions()) }
+                ?.let { tenantService.getByName(it, ResourcePermissions.adminPermissions()) }
                 ?: return emptyList()
 
-        return servicesService
+        return serviceService
             .listByType(tenant.id, TYPE, ResourcePermissions.tenantPermissions(tenant.name))
             .filter { bucket(tenantName, it.name.name) == bucket }
     }
@@ -370,11 +371,5 @@ class PagesService(
             tenantName: String,
             pageName: String,
         ) = "$tenantName-$pageName"
-
-        private fun generateCredential(): String {
-            val bytes = ByteArray(32)
-            SecureRandom().nextBytes(bytes)
-            return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
-        }
     }
 }

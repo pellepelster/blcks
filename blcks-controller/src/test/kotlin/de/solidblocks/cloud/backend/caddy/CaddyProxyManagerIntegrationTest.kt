@@ -5,8 +5,8 @@ import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.register.TenantProvisioner
 import de.solidblocks.cloud.backend.service.PageCredentials
 import de.solidblocks.cloud.backend.service.PagesService
-import de.solidblocks.cloud.backend.service.ServicesService
-import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.cloud.backend.service.ServiceService
+import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.randomName
@@ -91,9 +91,9 @@ class CaddyProxyManagerIntegrationTest
     constructor(
         private val caddyManager: CaddyManager,
         private val caddyProxyManager: CaddyProxyManager,
-        private val servicesService: ServicesService,
+        private val serviceService: ServiceService,
         private val tenantProvisioner: TenantProvisioner,
-        private val tenantsService: TenantsService,
+        private val tenantService: TenantService,
         private val pagesService: PagesService,
     ) {
         @TestConfiguration
@@ -163,9 +163,9 @@ class CaddyProxyManagerIntegrationTest
             // a real page service, so its per-page credentials sign for its bucket
             val tenantName = randomName("tenant")
             tenantProvisioner.provision(tenantName, UUID.randomUUID().toString())
-            val tenant = tenantsService.getByName(TenantName(tenantName), adminPermissions())!!
+            val tenant = tenantService.getByName(TenantName(tenantName), adminPermissions())!!
             val page =
-                servicesService.createFromWizard(
+                serviceService.createFromWizard(
                     tenant.id,
                     PagesService.TYPE,
                     "proxied",

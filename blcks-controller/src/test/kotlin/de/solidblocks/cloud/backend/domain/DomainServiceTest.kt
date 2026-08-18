@@ -22,31 +22,31 @@ import org.springframework.boot.test.context.SpringBootTest
     ],
 )
 @ExtendWith(ModelTestbedExtension::class)
-class DomainsServiceTest
+class DomainServiceTest
     @Autowired
     constructor(
-        private val domainsService: DomainsService,
+        private val domainService: DomainService,
         private val scheduler: Scheduler,
     ) {
         @Test
         fun `create persists the canonical lowercase domain`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant
 
-            val domain = domainsService.create(tenant.id, "  Example.COM ", adminPermissions())
+            val domain = domainService.create(tenant.id, "  Example.COM ", adminPermissions())
 
             domain.name shouldBe DomainName("example.com")
             domain.tenant shouldBe tenant.id
 
-            val listed = domainsService.list(tenant.id, adminPermissions())
+            val listed = domainService.list(tenant.id, adminPermissions())
             listed shouldHaveSize 1
-            domainsService.get(listed.single().id, adminPermissions())?.name shouldBe DomainName("example.com")
+            domainService.get(listed.single().id, adminPermissions())?.name shouldBe DomainName("example.com")
         }
 
         @Test
         fun `create schedules the recurring domain health check job`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant
 
-            val domain = domainsService.create(tenant.id, "health-checked.example.com", adminPermissions())
+            val domain = domainService.create(tenant.id, "health-checked.example.com", adminPermissions())
 
             scheduler.checkExists(JobKey.jobKey("DomainHealthCheckJob", domain.id.toString())) shouldBe true
         }
@@ -57,7 +57,7 @@ class DomainsServiceTest
 
             val exception =
                 shouldThrow<ValidationErrorsException> {
-                    domainsService.create(tenant.id, "not_a_domain", adminPermissions())
+                    domainService.create(tenant.id, "not_a_domain", adminPermissions())
                 }
             exception.errors.single().code shouldBe "PATTERN"
         }
@@ -67,11 +67,11 @@ class DomainsServiceTest
             val tenant1 = modelTestbed.tenantFixture().tenant
             val tenant2 = modelTestbed.tenantFixture().tenant
 
-            domainsService.create(tenant1.id, "example.com", adminPermissions())
+            domainService.create(tenant1.id, "example.com", adminPermissions())
 
             val exception =
                 shouldThrow<ValidationErrorsException> {
-                    domainsService.create(tenant2.id, "example.com", adminPermissions())
+                    domainService.create(tenant2.id, "example.com", adminPermissions())
                 }
             exception.errors.single().code shouldBe "NAME_TAKEN"
         }

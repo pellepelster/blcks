@@ -29,21 +29,21 @@ import java.util.UUID
 @RestController
 @RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
 class ServersController(
-    private val serversService: ServersService,
+    private val serverService: ServerService,
     private val serverTypeService: ServerTypeService,
 ) {
     @Operation(operationId = "listServers")
     @GetMapping(value = ["/servers"])
     fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
-    ): List<ServerResponse> = serversService.list(principal.tenant, principal.permissions()).map { it.toResponse() }
+    ): List<ServerResponse> = serverService.list(principal.tenant, principal.permissions()).map { it.toResponse() }
 
     @Operation(operationId = "createServer")
     @PostMapping(value = ["/servers"], consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun create(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @RequestBody request: CreateServerRequest,
-    ): ServerResponse = serversService.create(principal.tenant, request.name, request.serverType, principal.permissions()).toResponse()
+    ): ServerResponse = serverService.create(principal.tenant, request.name, request.serverType, principal.permissions()).toResponse()
 
     @Operation(operationId = "assignServerDeployment")
     @PutMapping(value = ["/servers/{id}/deployment"], consumes = [MediaType.APPLICATION_JSON_VALUE])
@@ -52,10 +52,10 @@ class ServersController(
         @PathVariable id: UUID,
         @RequestBody request: AssignServerDeploymentRequest,
     ): ServerResponse {
-        serversService.get(ServerId(id), principal.permissions())
+        serverService.get(ServerId(id), principal.permissions())
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
-        return serversService
+        return serverService
             .assignDeployment(ServerId(id), DeploymentId(request.deployment), principal.permissions())
             .toResponse()
     }
@@ -66,10 +66,10 @@ class ServersController(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @PathVariable id: UUID,
     ): ServerResponse {
-        serversService.get(ServerId(id), principal.permissions())
+        serverService.get(ServerId(id), principal.permissions())
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
-        return serversService.unassignDeployment(ServerId(id), principal.permissions()).toResponse()
+        return serverService.unassignDeployment(ServerId(id), principal.permissions()).toResponse()
     }
 
     @Operation(operationId = "listServerTypes")

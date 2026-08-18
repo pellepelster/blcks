@@ -3,7 +3,6 @@ package de.solidblocks.cloud.backend
 import de.solidblocks.cloud.model.entities.Entity
 import net.javacrumbs.shedlock.core.LockConfiguration
 import org.quartz.Job
-import java.security.SecureRandom
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
@@ -27,10 +26,4 @@ object Constants {
                 throw RuntimeException("lock name '${it.name}' too long")
             }
         }
-
-    private fun generateBackupEncryptionKey(): String {
-        val bytes = ByteArray(32)
-        SecureRandom().nextBytes(bytes)
-        return bytes.joinToString("") { "%02x".format(it) }
-    }
 }

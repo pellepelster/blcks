@@ -3,81 +3,80 @@ package de.solidblocks.cloud.backend.register
 import de.solidblocks.base.BaseConstants
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.cloud.backend.error.throwIfInvalid
-import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.backend.user.UserService
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
 import de.solidblocks.cloud.model.entities.TenantResourceId
 import de.solidblocks.cloud.model.entities.UserResourceId
-import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.keycloak.KeycloakManager
-import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Transactional
 
 @Service
 class RegistrationService(
     private val userService: UserService,
     private val keycloakManager: KeycloakManager,
     private val tenantProvisioner: TenantProvisioner,
-    private val tenantsService: TenantsService,
+    private val tenantService: TenantService,
 ) {
+    /**
+     * Public self-service registration: creates a Keycloak user without credentials and mails
+     * them the link to set a password and verify their address before they can log in.
+     */
     fun register(
         name: String,
         email: String,
-    ): RegisteredUser {
-        (userService.validate(name) + keycloakManager.validateEmail(email)).throwIfInvalid()
-
-        // Phase 2: uniqueness, only meaningful once the inputs are well-formed.
-        (keycloakManager.validateAvailability(name, email) + tenantsService.validateAvailability(name)).throwIfInvalid()
-
-        // Keycloak is not part of the DB transaction, so if provisioning fails the already-created
-        // Keycloak user/group must be removed by hand - otherwise they are orphaned and the
-        // email/name stay permanently "taken". Compensate on any failure up to (and including) the
-        // DB commit; the email is sent afterwards, where a send failure no longer orphans anything.
-        // pre-generated so the keycloak objects carry them as metadata from the
-        // start; the db rows created by the provisioner use the same ids
-        val tenantResourceId = TenantResourceId(newResourceId())
-        val userResourceId = UserResourceId(newResourceId())
-
-        val sub = keycloakManager.createUser(name, email, userAttributes(name, userResourceId))
-        var groupId: String? = null
-        try {
-            groupId = keycloakManager.createGroup(name, tenantAttributes(name, tenantResourceId))
-            keycloakManager.addUserToGroup(sub, groupId)
-            tenantProvisioner.provision(name, sub, tenantResourceId, userResourceId)
-        } catch (exception: Exception) {
-            keycloakManager.deleteUserAndGroup(sub, groupId)
-            throw exception
-        }
-
-        keycloakManager.sendRegistrationEmail(sub)
-
-        return RegisteredUser(name, email)
-    }
+    ): RegisteredUser =
+        provision(name, email) { keycloakManager.createUser(name, email, it) }
+            .also { keycloakManager.sendRegistrationEmail(it.sub) }
+            .user
 
     /**
-     * Admin-driven onboarding that skips the password-activation flow: creates a
-     * ready-to-use Keycloak user with the given [password] (email verified, no
-     * required actions) and provisions the tenant, without sending a registration
-     * email. The user can log in immediately.
+     * Admin-driven onboarding that skips the password-activation flow: creates a ready-to-use
+     * Keycloak user with the given [password] (email verified, no required actions) and
+     * provisions the tenant, without sending a registration email. The user can log in
+     * immediately.
      */
     fun registerActive(
         name: String,
         email: String,
         password: String,
-    ): RegisteredUser {
-        (
-            userService.validate(name) +
-                keycloakManager.validateEmail(email) +
-                validatePassword(password)
-        ).throwIfInvalid()
+    ): RegisteredUser =
+        provision(name, email, extraFormatValidation = validatePassword(password)) {
+            keycloakManager.createActiveUser(name, email, password, it)
+        }.user
 
-        (keycloakManager.validateAvailability(name, email) + tenantsService.validateAvailability(name)).throwIfInvalid()
+    /** A completed provisioning, carrying the keycloak subject the caller may still act on. */
+    private data class Provisioned(
+        val user: RegisteredUser,
+        val sub: String,
+    )
 
+    /**
+     * The registration flow both entry points share: validate, create the Keycloak user via
+     * [createUser] (which differs between them), then the group, membership and database rows.
+     *
+     * Keycloak is not part of the DB transaction, so if provisioning fails the already-created
+     * Keycloak user/group must be removed by hand - otherwise they are orphaned and the
+     * email/name stay permanently "taken". Compensation covers any failure up to (and including)
+     * the DB commit; anything a caller does afterwards no longer orphans anything.
+     */
+    private fun provision(
+        name: String,
+        email: String,
+        extraFormatValidation: List<ErrorMessage> = emptyList(),
+        createUser: (attributes: Map<String, String>) -> String,
+    ): Provisioned {
+        (userService.validate(name) + keycloakManager.validateEmail(email) + extraFormatValidation).throwIfInvalid()
+
+        // Phase 2: uniqueness, only meaningful once the inputs are well-formed.
+        (keycloakManager.validateAvailability(name, email) + tenantService.validateAvailability(name)).throwIfInvalid()
+
+        // pre-generated so the keycloak objects carry them as metadata from the
+        // start; the db rows created by the provisioner use the same ids
         val tenantResourceId = TenantResourceId(newResourceId())
         val userResourceId = UserResourceId(newResourceId())
 
-        val sub = keycloakManager.createActiveUser(name, email, password, userAttributes(name, userResourceId))
+        val sub = createUser(userAttributes(name, userResourceId))
         var groupId: String? = null
         try {
             groupId = keycloakManager.createGroup(name, tenantAttributes(name, tenantResourceId))
@@ -88,7 +87,7 @@ class RegistrationService(
             throw exception
         }
 
-        return RegisteredUser(name, email)
+        return Provisioned(RegisteredUser(name, email), sub)
     }
 
     private fun tenantAttributes(
@@ -113,21 +112,4 @@ class RegistrationService(
         } else {
             emptyList()
         }
-}
-
-@Component
-class TenantProvisioner(
-    private val userService: UserService,
-    private val tenantsService: TenantsService,
-) {
-    @Transactional
-    fun provision(
-        name: String,
-        sub: String,
-        tenantResourceId: TenantResourceId = TenantResourceId(newResourceId()),
-        userResourceId: UserResourceId = UserResourceId(newResourceId()),
-    ) {
-        val tenant = tenantsService.create(name, adminPermissions(), tenantResourceId)
-        userService.addUser(name, sub, tenant.id, userResourceId)
-    }
 }

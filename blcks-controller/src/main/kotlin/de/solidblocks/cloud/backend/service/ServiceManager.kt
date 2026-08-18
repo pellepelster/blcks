@@ -12,7 +12,13 @@ interface ServiceManager {
     /** Identifies the service type this manager handles (e.g. `docker`, `postgresql`). */
     val type: String
 
-    fun frontendConfiguration(): ServiceFrontendConfiguration
+    /**
+     * The wizard and editor definition the console renders for this type. A constant, so
+     * implementations expose it as a property rather than rebuilding it per call - the
+     * `valueOf`/`validate` helpers resolve an option by identity, which only holds if every
+     * caller sees the same instance.
+     */
+    val frontendConfiguration: ServiceFrontendConfiguration
 
     /** [tenant] is the tenant the service is about to be created for; [name] its proposed name. */
     fun validateOnCreate(

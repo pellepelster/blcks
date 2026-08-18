@@ -34,7 +34,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean
 class DomainHealthCheckJobTest
     @Autowired
     constructor(
-        private val domainsService: DomainsService,
+        private val domainService: DomainService,
         private val job: DomainHealthCheckJob,
         private val scheduler: Scheduler,
         private val baseConfiguration: SolidblocksBaseConfiguration,
@@ -58,7 +58,7 @@ class DomainHealthCheckJobTest
         @Test
         fun `a failing check speeds the trigger up, a healthy one slows it back down`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant
-            val domain = domainsService.create(tenant.id, "example.com", adminPermissions())
+            val domain = domainService.create(tenant.id, "example.com", adminPermissions())
 
             trigger(domain).repeatInterval shouldBe baseConfiguration.healthCheckInterval * 1000L
 
@@ -72,7 +72,7 @@ class DomainHealthCheckJobTest
         @Test
         fun `an unchanged result does not reset the trigger`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant
-            val domain = domainsService.create(tenant.id, "stable.example.com", adminPermissions())
+            val domain = domainService.create(tenant.id, "stable.example.com", adminPermissions())
 
             runCheck(domain, pointsTo = false)
             val nextFireTime = trigger(domain).nextFireTime

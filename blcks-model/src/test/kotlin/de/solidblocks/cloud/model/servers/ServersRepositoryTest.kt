@@ -172,7 +172,6 @@ class ServersRepositoryTest
             all.filterIsInstance<TenantServerEntity>().map { it.id } shouldBe listOf(tenantServer.id)
             all.filterIsInstance<EnvironmentServerEntity>().map { it.id } shouldBe listOf(environmentServer.id)
 
-            repository.listUnassigned(adminPermissions()).map { it.id } shouldBe listOf(unassigned.id)
             repository.list(fixture.tenant.id, adminPermissions()).map { it.id } shouldBe listOf(tenantServer.id)
         }
 

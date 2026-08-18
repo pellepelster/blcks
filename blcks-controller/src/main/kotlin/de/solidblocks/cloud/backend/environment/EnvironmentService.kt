@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.environment
 
+import de.solidblocks.base.RandomSecrets
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.cloud.backend.error.throwIfInvalid
 import de.solidblocks.cloud.backend.jobs.JobManager
@@ -15,16 +16,13 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.core.secret.SecretService
-import de.solidblocks.core.utils.isOpenApiProfile
 import de.solidblocks.pki.CaUtils
 import de.solidblocks.ssh.SSHKeyUtils
 import de.solidblocks.ssh.toPem
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
-import org.springframework.core.env.Environment
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import java.security.SecureRandom
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
@@ -36,13 +34,10 @@ class EnvironmentService(
     private val repository: EnvironmentsRepository,
     private val activityLogService: ActivityLogService,
     private val secretService: SecretService,
-    private val environment: Environment,
     private val jobManager: JobManager,
     private val baseConfiguration: SolidblocksBaseConfiguration,
 ) {
     private val logger = KotlinLogging.logger {}
-
-    private fun validate(name: String) = validateName(name)
 
     @Transactional
     fun create(
@@ -51,7 +46,7 @@ class EnvironmentService(
         publicDefault: Boolean,
         permissions: ResourcePermissions,
     ): EnvironmentEntity {
-        validate(name).throwIfInvalid()
+        validateName(name).throwIfInvalid()
 
         val environment =
             repository.create(
@@ -82,7 +77,7 @@ class EnvironmentService(
         val serverRootCa = CaUtils.generateRootCa("${environment.name.name} server root ca", caValidUntil)
         secretService.create(SecretType.EnvironmentServerCaPrivateKey, environment.id, serverRootCa.privateKeyPem)
         secretService.create(SecretType.EnvironmentServerCaCertificate, environment.id, serverRootCa.certificatePem)
-        secretService.create(SecretType.BackupEncryptionKey, environment.id, generateBackupEncryptionKey())
+        secretService.create(SecretType.BackupEncryptionKey, environment.id, RandomSecrets.hexKey())
         activityLogService.log(environment, ActivityLogSeverity.info, "environment '${environment.name.name}' created")
 
         createJobs(environment)
@@ -90,48 +85,60 @@ class EnvironmentService(
         return environment
     }
 
-    fun sshPrivateKey(
-        id: EnvironmentId,
-        permissions: ResourcePermissions,
-    ): String? = repository.get(id, permissions)?.let { secretService.get(SecretType.EnvironmentSshPrivateKey, it.id) }
-
-    fun sshPublicKey(
-        id: EnvironmentId,
-        permissions: ResourcePermissions,
-    ): String? = repository.get(id, permissions)?.let { secretService.get(SecretType.EnvironmentSshPublicKey, it.id) }
-
-    fun clientCaPrivateKey(
-        id: EnvironmentId,
-        permissions: ResourcePermissions,
-    ): String? = repository.get(id, permissions)?.let { secretService.get(SecretType.EnvironmentClientCaPrivateKey, it.id) }
-
-    fun clientCaCertificate(
-        id: EnvironmentId,
-        permissions: ResourcePermissions,
-    ): String? = repository.get(id, permissions)?.let { secretService.get(SecretType.EnvironmentClientCaCertificate, it.id) }
-
-    fun serverCaPrivateKey(
-        id: EnvironmentId,
-        permissions: ResourcePermissions,
-    ): String? = repository.get(id, permissions)?.let { secretService.get(SecretType.EnvironmentServerCaPrivateKey, it.id) }
-
-    fun serverCaCertificate(
-        id: EnvironmentId,
-        permissions: ResourcePermissions,
-    ): String? = repository.get(id, permissions)?.let { secretService.get(SecretType.EnvironmentServerCaCertificate, it.id) }
-
-    fun backupEncryptionKey(
+    /**
+     * A secret of the environment, or null when [id] is not visible with [permissions] - the
+     * visibility check is what every accessor below is for, so none of them may bypass it.
+     * [generation] selects a historic generation; the active one is used when it is null.
+     */
+    private fun secret(
+        type: SecretType<EnvironmentId>,
         id: EnvironmentId,
         permissions: ResourcePermissions,
         generation: Int? = null,
     ): String? =
         repository.get(id, permissions)?.let {
             if (generation == null) {
-                secretService.get(SecretType.BackupEncryptionKey, it.id)
+                secretService.get(type, it.id)
             } else {
-                secretService.get(SecretType.BackupEncryptionKey, it.id, generation)
+                secretService.get(type, it.id, generation)
             }
         }
+
+    fun sshPrivateKey(
+        id: EnvironmentId,
+        permissions: ResourcePermissions,
+    ): String? = secret(SecretType.EnvironmentSshPrivateKey, id, permissions)
+
+    fun sshPublicKey(
+        id: EnvironmentId,
+        permissions: ResourcePermissions,
+    ): String? = secret(SecretType.EnvironmentSshPublicKey, id, permissions)
+
+    fun clientCaPrivateKey(
+        id: EnvironmentId,
+        permissions: ResourcePermissions,
+    ): String? = secret(SecretType.EnvironmentClientCaPrivateKey, id, permissions)
+
+    fun clientCaCertificate(
+        id: EnvironmentId,
+        permissions: ResourcePermissions,
+    ): String? = secret(SecretType.EnvironmentClientCaCertificate, id, permissions)
+
+    fun serverCaPrivateKey(
+        id: EnvironmentId,
+        permissions: ResourcePermissions,
+    ): String? = secret(SecretType.EnvironmentServerCaPrivateKey, id, permissions)
+
+    fun serverCaCertificate(
+        id: EnvironmentId,
+        permissions: ResourcePermissions,
+    ): String? = secret(SecretType.EnvironmentServerCaCertificate, id, permissions)
+
+    fun backupEncryptionKey(
+        id: EnvironmentId,
+        permissions: ResourcePermissions,
+        generation: Int? = null,
+    ): String? = secret(SecretType.BackupEncryptionKey, id, permissions, generation)
 
     fun rotateBackupEncryptionKey(
         id: EnvironmentId,
@@ -141,7 +148,7 @@ class EnvironmentService(
             repository.get(id, permissions)
                 ?: throw IllegalArgumentException("environment ${id.uuid} not found")
 
-        val secret = secretService.rotate(SecretType.BackupEncryptionKey, environment.id, generateBackupEncryptionKey())
+        val secret = secretService.rotate(SecretType.BackupEncryptionKey, environment.id, RandomSecrets.hexKey())
         activityLogService.log(
             environment,
             ActivityLogSeverity.info,
@@ -165,27 +172,16 @@ class EnvironmentService(
         permissions: ResourcePermissions,
     ) = repository.list(tenant, permissions)
 
-    private fun generateBackupEncryptionKey(): String {
-        val bytes = ByteArray(32)
-        SecureRandom().nextBytes(bytes)
-        return bytes.joinToString("") { "%02x".format(it) }
-    }
-
     @PostConstruct
-    fun createJobs() {
-        if (environment.isOpenApiProfile()) {
-            return
-        }
-
-        logger.info { "creating environment jobs" }
-        repository.list(adminPermissions()).forEach {
-            createJobs(it)
-        }
-    }
+    fun createJobs() = jobManager.createJobsForExisting("environment", { repository.list(adminPermissions()) }, ::createJobs)
 
     private fun createJobs(entity: EnvironmentEntity) {
         logger.info { "creating jobs for ${entity.logText()}" }
-        jobManager.createAndScheduleDiffJob(entity, EnvironmentDiffJob::class.java)
+        jobManager.createAndScheduleJob(
+            entity,
+            EnvironmentDiffJob::class.java,
+            baseConfiguration.diffCheckInterval,
+        )
         jobManager.createAndScheduleJob(
             entity,
             EnvironmentHealthCheckJob::class.java,
