@@ -1,94 +1,102 @@
 // ============================================================================
-//  infra::provision - Bootstrap 5.3+ variable overrides
-//  Import BEFORE 'bootstrap/scss/bootstrap' (Bootstrap stays a consumer
-//  dependency so each app controls its own Bootstrap version/build):
+//  infra::provision - themed Bootstrap 5.3+
+//  Forwards Bootstrap configured with the design tokens, so consumers get the
+//  overrides and Bootstrap itself in one load, in the right order:
 //
-//    @import 'blcks-theme/scss/theme';
-//    @import 'bootstrap/scss/bootstrap';
-//    @import 'blcks-theme/scss/components';
+//    @use 'blcks-theme/scss/theme';
+//    @use 'blcks-theme/scss/components';
+//
+//  Bootstrap resolves from this package (it is a dependency of blcks-theme),
+//  so every consumer renders the same Bootstrap build.
 // ============================================================================
 
-@import 'tokens';
+@use 'tokens' as *;
 
-// ─── Bootstrap theme-color overrides ────────────────────────────────────────
-$primary: $term-green;
-$secondary: $term-gray;
-$success: $term-green;
-$info: $term-amber;
-$warning: $term-yellow;
-$danger: $term-red;
-$light: $paper-raised;
-$dark: $paper-ink;
+@forward 'bootstrap/scss/bootstrap' with (
+  // ─── Bootstrap theme-color overrides ──────────────────────────────────────
+  $primary: $term-green,
+  $secondary: $term-gray,
+  $success: $term-green,
+  $info: $term-amber,
+  $warning: $term-yellow,
+  $danger: $term-red,
+  $light: $paper-raised,
+  $dark: $paper-ink,
 
-$min-contrast-ratio: 2.4; // let solid green/amber/yellow buttons keep dark text
+  // let solid green/amber/yellow buttons keep dark text
+  $min-contrast-ratio: 2.4,
 
-// ─── Typography ─────────────────────────────────────────────────────────────
-$font-family-sans-serif: $font-sans;
-$font-family-monospace: $font-mono;
+  // ─── Typography ───────────────────────────────────────────────────────────
+  $font-family-sans-serif: $font-sans,
+  $font-family-monospace: $font-mono,
 
-$font-size-base: 0.9375rem; // 15px
-$body-font-weight: 400;
-$headings-font-weight: 600;
-$h1-font-size: 1.5rem;
-$h2-font-size: 1.125rem;
-$code-font-size: 0.85em;
+  // 15px
+  $font-size-base: 0.9375rem,
+  $font-weight-base: 400,
+  $headings-font-weight: 600,
+  $h1-font-size: 1.5rem,
+  $h2-font-size: 1.125rem,
+  $code-font-size: 0.85em,
 
-// ─── Surfaces, borders, radii, motion ───────────────────────────────────────
-$body-bg: $paper-bg;
-$body-color: $paper-ink;
-$secondary-color: $paper-muted;
-$secondary-bg: $paper-raised;
-$tertiary-bg: $paper-raised;
-$border-color: $paper-line;
+  // ─── Surfaces, borders, radii, motion ─────────────────────────────────────
+  $body-bg: $paper-bg,
+  $body-color: $paper-ink,
+  $body-secondary-color: $paper-muted,
+  $body-secondary-bg: $paper-raised,
+  $body-tertiary-bg: $paper-raised,
+  $border-color: $paper-line,
 
-$border-width: 1px;
-$border-radius: $radius;
-$border-radius-sm: $radius-sm;
-$border-radius-lg: $radius-lg;
-$border-radius-xl: $radius-xl;
+  $border-width: 1px,
+  $border-radius: $radius,
+  $border-radius-sm: $radius-sm,
+  $border-radius-lg: $radius-lg,
+  $border-radius-xl: $radius-xl,
 
-$enable-shadows: false; // flat, technical - depth comes from hard 1px borders
-$enable-gradients: false;
+  // flat, technical - depth comes from hard 1px borders
+  $enable-shadows: false,
+  $enable-gradients: false,
 
-// ─── Component variable overrides ───────────────────────────────────────────
-// Buttons
-$btn-font-weight: 600;
-$btn-font-size: 0.8125rem;
-$btn-border-radius: $radius;
-$btn-border-radius-sm: $radius-sm;
-$btn-focus-width: 0.2rem;
+  // ─── Component variable overrides ─────────────────────────────────────────
+  // Buttons
+  $btn-font-weight: 600,
+  $btn-font-size: 0.8125rem,
+  $btn-border-radius: $radius,
+  $btn-border-radius-sm: $radius-sm,
+  $btn-focus-width: 0.2rem,
 
-// Cards / panels
-$card-bg: $paper-surface;
-$card-border-color: $paper-line;
-$card-border-radius: $radius-lg;
-$card-cap-bg: $paper-raised;
-$card-spacer-y: 0.85rem;
-$card-spacer-x: 1rem;
+  // Cards / panels
+  $card-bg: $paper-surface,
+  $card-border-color: $paper-line,
+  $card-border-radius: $radius-lg,
+  $card-cap-bg: $paper-raised,
+  $card-spacer-y: 0.85rem,
+  $card-spacer-x: 1rem,
 
-// Forms
-$input-bg: $paper-raised;
-$input-border-color: $paper-line;
-$input-border-radius: $radius;
-$input-focus-border-color: $term-green;
-$focus-ring-color: rgba($term-green, 0.22);
-$component-active-bg: $primary;
-$form-label-font-size: 0.6875rem;
-$form-label-font-weight: 500;
+  // Forms
+  $input-bg: $paper-raised,
+  $input-border-color: $paper-line,
+  $input-border-radius: $radius,
+  $input-focus-border-color: $term-green,
+  $focus-ring-color: rgba($term-green, 0.22),
+  // spelled out rather than `$primary`: a `with` config cannot read its own keys
+  $component-active-bg: $term-green,
+  $form-label-font-size: 0.6875rem,
+  $form-label-font-weight: 500,
 
-// Tables
-$table-color: $paper-ink;
-$table-border-color: $paper-line;
-$table-hover-bg: rgba($term-green, 0.06);
-$table-cell-padding-y: 0.8rem;
-$table-th-font-weight: 600;
+  // Tables
+  $table-color: $paper-ink,
+  $table-border-color: $paper-line,
+  $table-hover-bg: rgba($term-green, 0.06),
+  $table-cell-padding-y: 0.8rem,
+  $table-th-font-weight: 600,
 
-// Nav (underline tabs match the detail screen)
-$nav-underline-border-width: 2px;
-$nav-underline-link-active-color: $paper-ink;
-$nav-link-font-size: 0.875rem;
+  // Nav (underline tabs match the detail screen)
+  $nav-underline-border-width: 2px,
+  $nav-underline-link-active-color: $paper-ink,
+  $nav-link-font-size: 0.875rem,
 
-// Badges
-$badge-font-weight: 600;
-$badge-font-size: 0.65em;
-$badge-border-radius: $radius-sm;
+  // Badges
+  $badge-font-weight: 600,
+  $badge-font-size: 0.65em,
+  $badge-border-radius: $radius-sm
+);

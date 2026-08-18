@@ -21,7 +21,9 @@ $paper-raised: #f1ece0; // inputs / table head / secondary fills
 $paper-sidebar: #e9e6db; // navigation rail - a shade darker than the canvas
 $paper-line: #ddd5c3;
 $paper-ink: #1a1710;
-$paper-muted: #736b58;
+// dark enough to clear WCAG AA (4.5:1) as secondary text on every paper
+// surface, the navigation rail included - that is the darkest of them
+$paper-muted: #6a6351;
 
 // Neutrals - dark "terminal" surface
 $term-bg: #0b0d0c;

@@ -26,7 +26,6 @@
     "@fontsource/ibm-plex-mono": "^5.2.7",
     "@fontsource/ibm-plex-sans": "^5.2.8",
     "blcks-theme": "file:../blcks-theme",
-    "bootstrap": "^5.3.8",
     "chart.js": "^4.5.1",
     "keycloak-js": "^26.2.4",
     "ng2-charts": "^10.0.0",
