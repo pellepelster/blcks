@@ -1,15 +1,7 @@
-// ============================================================================
-//  infra::provision - themed Bootstrap 5.3+, trimmed
-//  Same theme as 'theme', but Bootstrap is assembled layer by layer instead of
-//  as the whole bundle: the components below are the ones the blcks frontend
-//  renders, and the `$utilities` map is cut down to the utility classes its
-//  templates use. The full bundle generates ~1300 utility classes for the ~50
-//  in use and ships eleven components (navbar, accordion, carousel, offcanvas,
-//  …) that never appear in any template.
-//
-//    @use 'blcks-theme/scss/theme-lean';
-//    @use 'blcks-theme/scss/components';
-// ============================================================================
+// Same theme as `theme`, but Bootstrap is assembled layer by layer: the components below are the
+// ones the blcks frontend renders, and `$utilities` is cut to the classes its templates use. The
+// full bundle generates ~1300 utility classes for the ~50 in use and ships eleven components
+// (navbar, accordion, carousel, offcanvas, …) that never appear in any template.
 
 @import 'config';
 @import 'bootstrap/scss/functions';
@@ -19,8 +11,7 @@
 @import 'bootstrap/scss/mixins';
 @import 'bootstrap/scss/utilities';
 
-// Keep only the utility groups the templates bind. `text-bg-*` (activity log) comes
-// from `helpers`, not from this map, so it survives the trim.
+// `text-bg-*` (activity log) comes from `helpers`, not from this map, so it survives the trim.
 $utilities: map-get-multiple(
   $utilities,
   (

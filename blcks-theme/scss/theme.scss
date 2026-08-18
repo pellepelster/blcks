@@ -1,18 +1,9 @@
-// ============================================================================
-//  infra::provision - themed Bootstrap 5.3+
-//  The whole framework, configured with the design tokens, in the right order:
+// Bootstrap resolves from this package (it is a dependency of blcks-theme), so every consumer
+// renders the same Bootstrap build. Consumers that only need part of it take theme-lean instead.
 //
-//    @use 'blcks-theme/scss/theme';
-//    @use 'blcks-theme/scss/components';
-//
-//  Consumers that only render part of Bootstrap take 'theme-lean' instead.
-//  Bootstrap resolves from this package (it is a dependency of blcks-theme),
-//  so every consumer renders the same Bootstrap build.
-//
-//  Bootstrap 5 ships as @import-only Sass, so the layers below cannot be
-//  pulled in with @use. Keeping that here means consumers stay on the module
-//  system; this package's own build silences the deprecation.
-// ============================================================================
+// Bootstrap 5 ships as @import-only Sass, so the layers below cannot be pulled in with @use;
+// keeping that here means consumers stay on the module system, and this package's own build
+// silences the deprecation.
 
 @import 'config';
 @import 'bootstrap/scss/bootstrap';
