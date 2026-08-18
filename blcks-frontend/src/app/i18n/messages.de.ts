@@ -93,7 +93,7 @@ export const de: Messages = {
     register: 'Registrieren',
     registerTitle: 'Konto erstellen',
     registerText:
-      'Managed Services ohne das ganze Drumherum — mit einem Menschen, wenn du einen brauchst. Veröffentliche statische Seiten mit einem einzigen hugo deploy, starte verwaltetes PostgreSQL und Keycloak oder bringe eigene Workloads mit — auf deinen eigenen Domains mit automatischem HTTPS. Erstelle ein kostenloses Konto und bring deinen ersten Service in wenigen Minuten online.',
+      'Managed Services ohne das ganze Drumherum - mit einem Menschen, wenn du einen brauchst. Veröffentliche statische Seiten mit einem einzigen hugo deploy, starte verwaltetes PostgreSQL und Keycloak oder bringe eigene Workloads mit - auf deinen eigenen Domains mit automatischem HTTPS. Backups, Monitoring und Updates sind immer inklusive, und deine Daten gehören dir: Exportiere jederzeit alles und geh, wann immer du willst. Erstelle ein kostenloses Konto und bring deinen ersten Service in wenigen Minuten online.',
     login: 'Anmelden',
     loginTitle: 'Willkommen zurück',
     loginText: 'Melde dich an, wenn du bereits ein Konto hast.',

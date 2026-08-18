@@ -108,7 +108,7 @@ export const en = {
     register: 'Register',
     registerTitle: 'Create your account',
     registerText:
-      'Managed services without the busywork, with a human when you need one. Publish static sites with a single hugo deploy, spin up managed PostgreSQL and Keycloak, or bring your own workloads — on your own domains with automatic HTTPS. Create a free account and have your first service online in minutes.',
+      'Managed services without the busywork, with a human when you need one. Publish static sites with a single hugo deploy, spin up managed PostgreSQL and Keycloak, or bring your own workloads - on your own domains with automatic HTTPS. Backups, monitoring and updates are always included, and your data stays yours: export everything and leave whenever you want. Create a free account and have your first service online in minutes.',
     login: 'Log in',
     loginTitle: 'Welcome back',
     loginText: 'Log in if you already have an account.',
