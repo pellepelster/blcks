@@ -1,6 +1,6 @@
 package de.solidblocks.cloud.backend.security
 
-import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.backend.user.UserService
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import org.springframework.core.convert.converter.Converter
@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component
 
 @Component
 class SolidblocksJwtAuthenticationConverter(
-    private val tenantsService: TenantsService,
+    private val tenantService: TenantService,
     private val userService: UserService,
 ) : Converter<Jwt, AbstractAuthenticationToken> {
     private val authoritiesConverter = JwtGrantedAuthoritiesConverter()
@@ -46,7 +46,7 @@ class SolidblocksJwtAuthenticationConverter(
 
         val tenantName = SolidblocksJwtPrincipal.tenantNameFromGroups(groups)
         val tenant =
-            tenantsService.getByName(tenantName, adminPermissions())
+            tenantService.getByName(tenantName, adminPermissions())
                 ?: throw IllegalStateException("no tenant found for '${tenantName.name}'")
 
         // The tenant the token claims is only half the answer: the group naming it lives in

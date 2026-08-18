@@ -2,7 +2,7 @@ package de.solidblocks.cloud.backend.security
 
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.register.TenantProvisioner
-import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
@@ -31,7 +31,7 @@ class SolidblocksJwtAuthenticationConverterTest
     constructor(
         private val converter: SolidblocksJwtAuthenticationConverter,
         private val tenantProvisioner: TenantProvisioner,
-        private val tenantsService: TenantsService,
+        private val tenantService: TenantService,
     ) {
         private fun jwt(
             groups: List<String>,
@@ -50,7 +50,7 @@ class SolidblocksJwtAuthenticationConverterTest
         private fun provisionTenant(subject: String): TenantEntity {
             val name = randomName("tenant")
             tenantProvisioner.provision(name, subject)
-            return tenantsService.getByName(TenantName(name), adminPermissions())!!
+            return tenantService.getByName(TenantName(name), adminPermissions())!!
         }
 
         @Test

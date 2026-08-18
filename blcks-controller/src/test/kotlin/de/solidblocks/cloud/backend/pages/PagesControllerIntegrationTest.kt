@@ -6,8 +6,8 @@ import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.register.TenantProvisioner
 import de.solidblocks.cloud.backend.service.PageCredentials
 import de.solidblocks.cloud.backend.service.PagesService
-import de.solidblocks.cloud.backend.service.ServicesService
-import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.cloud.backend.service.ServiceService
+import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
@@ -74,9 +74,9 @@ private const val CONTAINER_PAGES_ROOT = "/srv/pages"
 class PagesControllerIntegrationTest
     @Autowired
     constructor(
-        private val servicesService: ServicesService,
+        private val serviceService: ServiceService,
         private val tenantProvisioner: TenantProvisioner,
-        private val tenantsService: TenantsService,
+        private val tenantService: TenantService,
         private val caddyProxyManager: CaddyProxyManager,
         private val pagesService: PagesService,
     ) {
@@ -152,10 +152,10 @@ class PagesControllerIntegrationTest
         fun `hugo deploy publishes a created page service to the s3 backed storage`() {
             val tenantName = randomName("tenant")
             tenantProvisioner.provision(tenantName, UUID.randomUUID().toString())
-            val tenant = tenantsService.getByName(TenantName(tenantName), adminPermissions())!!
+            val tenant = tenantService.getByName(TenantName(tenantName), adminPermissions())!!
 
             val page =
-                servicesService.createFromWizard(
+                serviceService.createFromWizard(
                     tenant.id,
                     "pages",
                     "hugo-site",

@@ -3,7 +3,6 @@ package de.solidblocks.cloud.backend.environment
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.jobs.BaseHealthCheckJob
 import de.solidblocks.cloud.model.entities.EnvironmentId
-import de.solidblocks.cloud.model.entities.logText
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentsRepository
 import de.solidblocks.cloud.model.status.ParentStatusReference
@@ -12,6 +11,12 @@ import org.springframework.context.ApplicationContext
 import org.springframework.stereotype.Component
 import java.util.UUID
 
+/**
+ * Health check for environments, reporting healthy unconditionally - an environment has no
+ * endpoint of its own to probe; its servers are checked individually. It exists so the console
+ * shows a health, rather than the `unknown` an entity without any health row keeps forever.
+ * See [EnvironmentDiffJob] for the same reasoning on status.
+ */
 @Component
 class EnvironmentHealthCheckJob(
     applicationContext: ApplicationContext,
@@ -27,21 +32,6 @@ class EnvironmentHealthCheckJob(
     ): HealthStatus = HealthStatus.healthy
 
     override fun parentEntity(entity: EnvironmentEntity): ParentStatusReference<*>? = null
-
-    override fun onHealthy(entity: EnvironmentEntity) {
-        logger.info { "${entity.logText()} changed to healthy, triggering downstream jobs" }
-        /*
-        entity.environments.forEach {
-            applicationContext.getBean(EnvironmentService::class.java).get(it.id, adminPermissions())?.let {
-                jobManager.scheduleOneShot(it, EnvironmentDiffJob::class.java)
-            }
-        }
-        entity.resourceGroups.forEach {
-            applicationContext.getBean(EnvironmentService::class.java).get(it.id, adminPermissions())?.let {
-                jobManager.scheduleOneShot(it, ResourceGroupDiffJob::class.java)
-            }
-        }*/
-    }
 
     override fun entityId(uuid: UUID) = EnvironmentId(uuid)
 }

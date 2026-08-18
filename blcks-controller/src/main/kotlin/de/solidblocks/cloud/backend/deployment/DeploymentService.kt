@@ -2,7 +2,7 @@ package de.solidblocks.cloud.backend.deployment
 
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.log.ActivityLogService
-import de.solidblocks.cloud.backend.service.ServicesService
+import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.deployments.DeploymentsRepository
 import de.solidblocks.cloud.model.entities.DeploymentId
@@ -19,7 +19,7 @@ import org.springframework.stereotype.Service
 @Service
 class DeploymentService(
     private val deploymentsRepository: DeploymentsRepository,
-    private val servicesService: ServicesService,
+    private val serviceService: ServiceService,
     private val environmentService: EnvironmentService,
     private val activityLogService: ActivityLogService,
 ) {
@@ -54,13 +54,13 @@ class DeploymentService(
         version: Int?,
         permissions: ResourcePermissions,
     ): DeploymentEntity {
-        servicesService.get(service, permissions)
+        serviceService.get(service, permissions)
             ?: throw IllegalArgumentException("unknown service '${service.uuid}'")
 
         environmentService.get(environment, permissions)
             ?: throw IllegalArgumentException("unknown environment '${environment.uuid}'")
 
-        val versions = servicesService.listConfigurationVersions(service, permissions).orEmpty()
+        val versions = serviceService.listConfigurationVersions(service, permissions).orEmpty()
         val effectiveVersion =
             if (version != null) {
                 if (versions.none { it.version == version }) {

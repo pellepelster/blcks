@@ -32,17 +32,17 @@ import java.util.UUID
 class TenantsControllerStatusTest
     @Autowired
     constructor(
-        private val tenantsService: TenantsService,
+        private val tenantService: TenantService,
         private val entityStatusService: EntityStatusService,
         private val entityHealthService: EntityHealthService,
         private val tenantProvisioner: TenantProvisioner,
     ) {
-        private val controller = TenantsController(tenantsService, entityStatusService)
+        private val controller = TenantsController(tenantService, entityStatusService)
 
         private fun provisionTenant(): TenantEntity {
             val name = randomName("tenant")
             tenantProvisioner.provision(name, UUID.randomUUID().toString())
-            return tenantsService.getByName(TenantName(name), adminPermissions())!!
+            return tenantService.getByName(TenantName(name), adminPermissions())!!
         }
 
         private fun principal(tenant: TenantEntity) =

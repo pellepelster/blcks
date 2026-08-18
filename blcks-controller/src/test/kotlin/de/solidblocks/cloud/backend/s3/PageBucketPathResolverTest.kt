@@ -4,8 +4,8 @@ import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.register.TenantProvisioner
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
 import de.solidblocks.cloud.backend.service.PagesService
-import de.solidblocks.cloud.backend.service.ServicesService
-import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.cloud.backend.service.ServiceService
+import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
@@ -32,8 +32,8 @@ import java.util.UUID
 class PageBucketPathResolverTest
     @Autowired
     constructor(
-        private val servicesService: ServicesService,
-        private val tenantsService: TenantsService,
+        private val serviceService: ServiceService,
+        private val tenantService: TenantService,
         private val tenantProvisioner: TenantProvisioner,
         private val tenantsRepository: TenantsRepository,
         private val resourceGroupService: ResourceGroupService,
@@ -43,11 +43,11 @@ class PageBucketPathResolverTest
         private fun provisionTenant(): TenantEntity {
             val name = randomName("tenant")
             tenantProvisioner.provision(name, UUID.randomUUID().toString())
-            return tenantsService.getByName(TenantName(name), adminPermissions())!!
+            return tenantService.getByName(TenantName(name), adminPermissions())!!
         }
 
         /**
-         * A tenant whose name TenantsService.create would refuse today, written straight to
+         * A tenant whose name TenantService.create would refuse today, written straight to
          * the model - the rule that keeps tenant names out of each other's bucket namespace
          * only binds names taken after it, so this is what a pair registered before it looks
          * like, and the case the resolver still has to hold up against.
@@ -61,7 +61,7 @@ class PageBucketPathResolverTest
         private fun createPage(
             tenant: TenantEntity,
             name: String,
-        ) = servicesService.createFromWizard(
+        ) = serviceService.createFromWizard(
             tenant.id,
             PagesService.TYPE,
             name,

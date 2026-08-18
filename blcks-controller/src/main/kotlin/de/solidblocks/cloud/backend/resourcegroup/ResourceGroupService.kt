@@ -1,6 +1,6 @@
 package de.solidblocks.cloud.backend.resourcegroup
 
-import de.solidblocks.base.throwIfHasErrors
+import de.solidblocks.cloud.backend.error.throwIfInvalid
 import de.solidblocks.cloud.backend.validation.validateName
 import de.solidblocks.cloud.model.ModelConstants.DEFAULT_RESOURCE_GROUP_NAME
 import de.solidblocks.cloud.model.entities.ResourceGroupName
@@ -14,14 +14,12 @@ import org.springframework.stereotype.Service
 class ResourceGroupService(
     private val resourceGroupsRepository: ResourceGroupsRepository,
 ) {
-    private fun validate(name: String) = validateName(name)
-
     fun create(
         tenant: TenantId,
         name: String,
         permissions: ResourcePermissions,
     ): ResourceGroupEntity {
-        validate(name).throwIfHasErrors()
+        validateName(name).throwIfInvalid()
 
         return resourceGroupsRepository.create(tenant, name, permissions)
     }

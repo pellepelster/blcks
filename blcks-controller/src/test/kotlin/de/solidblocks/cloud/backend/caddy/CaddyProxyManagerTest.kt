@@ -10,9 +10,9 @@ import de.solidblocks.caddy.model.CaddyRewrite
 import de.solidblocks.caddy.model.CaddyStaticResponse
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager.Page
 import de.solidblocks.cloud.backend.deployment.DeploymentService
-import de.solidblocks.cloud.backend.domain.DomainsService
-import de.solidblocks.cloud.backend.service.ServicesService
-import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.cloud.backend.domain.DomainService
+import de.solidblocks.cloud.backend.service.ServiceService
+import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.keycloak.KeycloakProperties
 import de.solidblocks.s3.S3Properties
 import io.kotest.matchers.collections.shouldContain
@@ -58,9 +58,9 @@ class CaddyProxyManagerTest {
             appRedirectUri = "http://localhost:4200",
             admin = KeycloakProperties.Admin("master", "admin-cli", "admin", "admin"),
         ),
-        mock(TenantsService::class.java),
-        mock(ServicesService::class.java),
-        mock(DomainsService::class.java),
+        mock(TenantService::class.java),
+        mock(ServiceService::class.java),
+        mock(DomainService::class.java),
         mock(DeploymentService::class.java),
         S3Properties(dataDir = "/srv/pages"),
         "/srv/error-pages",

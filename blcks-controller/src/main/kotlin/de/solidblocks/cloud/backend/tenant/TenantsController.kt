@@ -16,7 +16,7 @@ import org.springframework.web.server.ResponseStatusException
 @RestController
 @RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
 class TenantsController(
-    private val tenantsService: TenantsService,
+    private val tenantService: TenantService,
     private val entityStatusService: EntityStatusService,
 ) {
     @Operation(operationId = "getTenantStatus")
@@ -26,7 +26,7 @@ class TenantsController(
     ): TenantStatusResponse {
         val permissions = principal.permissions()
         val tenant =
-            tenantsService.getByName(principal.tenantName, permissions)
+            tenantService.getByName(principal.tenantName, permissions)
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         val status = entityStatusService.latest(tenant)
         return TenantStatusResponse(

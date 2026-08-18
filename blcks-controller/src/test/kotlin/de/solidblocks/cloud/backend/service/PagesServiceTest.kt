@@ -2,10 +2,10 @@ package de.solidblocks.cloud.backend.service
 
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.deployment.DeploymentService
-import de.solidblocks.cloud.backend.domain.DomainsService
+import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.service.model.TextConfigurationOption
-import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.entities.TenantResourceId
@@ -26,18 +26,18 @@ class PagesServiceTest {
         PagesService(
             mock(DeploymentService::class.java),
             mock(CaddyProxyManager::class.java),
-            mock(ServicesService::class.java),
+            mock(ServiceService::class.java),
             mock(EnvironmentService::class.java),
-            mock(TenantsService::class.java),
+            mock(TenantService::class.java),
             mock(SecretService::class.java),
-            mock(DomainsService::class.java),
+            mock(DomainService::class.java),
             mock(S3StorageBackend::class.java),
         )
 
     @Test
     fun `create wizard declares no extra steps`() {
         service
-            .frontendConfiguration()
+            .frontendConfiguration
             .create.steps
             .shouldBeEmpty()
     }

@@ -7,10 +7,10 @@ import de.solidblocks.caddy.caddyConfig
 import de.solidblocks.caddy.model.CaddyActiveHealthCheck
 import de.solidblocks.caddy.model.CaddyConfig
 import de.solidblocks.cloud.backend.deployment.DeploymentService
-import de.solidblocks.cloud.backend.domain.DomainsService
+import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.service.PagesService
-import de.solidblocks.cloud.backend.service.ServicesService
-import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.cloud.backend.service.ServiceService
+import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -46,9 +46,9 @@ class CaddyProxyManager(
     private val environment: Environment,
     private val keycloakProperties: KeycloakProperties,
     // these reach back into the service layer, which collects the service managers
-    @Lazy private val tenantsService: TenantsService,
-    @Lazy private val servicesService: ServicesService,
-    @Lazy private val domainsService: DomainsService,
+    @Lazy private val tenantService: TenantService,
+    @Lazy private val serviceService: ServiceService,
+    @Lazy private val domainService: DomainService,
     @Lazy private val deploymentService: DeploymentService,
     private val s3Properties: S3Properties,
     /** Directory the maintenance page is visible under *inside Caddy*. */
@@ -346,16 +346,16 @@ class CaddyProxyManager(
         // page would scale the reconcile with the number of hosted pages
         val activeDeployments = deploymentService.listActive(adminPermissions()).associateBy { it.service.id }
 
-        return tenantsService.list(adminPermissions()).flatMap { tenant ->
+        return tenantService.list(adminPermissions()).flatMap { tenant ->
             val permissions = ResourcePermissions.tenantPermissions(tenant.name)
 
-            servicesService.listByType(tenant.id, PagesService.TYPE, permissions).map { service ->
+            serviceService.listByType(tenant.id, PagesService.TYPE, permissions).map { service ->
                 Page(
                     tenant.name.name,
                     service.name.name,
                     tenant.resourceId.id,
                     service.resourceId.id,
-                    domainsService.listForService(service.id, permissions).map { it.name.name },
+                    domainService.listForService(service.id, permissions).map { it.name.name },
                     logFields(service, activeDeployments[service.id]),
                 )
             }

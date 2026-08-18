@@ -28,12 +28,12 @@ class DomainDiffJobTest
     @Autowired
     constructor(
         private val job: DomainDiffJob,
-        private val domainsService: DomainsService,
+        private val domainService: DomainService,
         private val entityStatusService: EntityStatusService,
         private val activityLogService: ActivityLogService,
     ) {
         private fun domain(modelTestbed: ModelTestbed) =
-            domainsService.create(
+            domainService.create(
                 modelTestbed.tenantFixture().tenant.id,
                 "${randomName("d")}.example.com",
                 adminPermissions(),

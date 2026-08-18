@@ -3,8 +3,8 @@ package de.solidblocks.cloud.backend.s3
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.register.TenantProvisioner
 import de.solidblocks.cloud.backend.service.PagesService
-import de.solidblocks.cloud.backend.service.ServicesService
-import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.cloud.backend.service.ServiceService
+import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
@@ -34,8 +34,8 @@ import java.util.UUID
 class PageBucketAccessCallbackTest
     @Autowired
     constructor(
-        private val servicesService: ServicesService,
-        private val tenantsService: TenantsService,
+        private val serviceService: ServiceService,
+        private val tenantService: TenantService,
         private val tenantProvisioner: TenantProvisioner,
         private val pagesService: PagesService,
         private val callback: PageBucketAccessCallback,
@@ -43,14 +43,14 @@ class PageBucketAccessCallbackTest
         private fun provisionTenant(): TenantEntity {
             val name = randomName("tenant")
             tenantProvisioner.provision(name, UUID.randomUUID().toString())
-            return tenantsService.getByName(TenantName(name), adminPermissions())!!
+            return tenantService.getByName(TenantName(name), adminPermissions())!!
         }
 
         private fun createPage(
             tenant: TenantEntity,
             name: String,
         ): ServiceEntity =
-            servicesService.createFromWizard(
+            serviceService.createFromWizard(
                 tenant.id,
                 PagesService.TYPE,
                 name,

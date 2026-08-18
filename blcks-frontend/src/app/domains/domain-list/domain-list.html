@@ -1,9 +1,9 @@
 <blcks-resource-list-page
   [title]="t().domains.list.title"
   [subtitle]="t().domains.list.subtitle"
-  [loading]="loading()"
-  [error]="loadError()"
-  [empty]="domains().length === 0"
+  [loading]="domains.loading()"
+  [error]="domains.error()"
+  [empty]="domains.value().length === 0"
   [errorText]="t().domains.list.errorText"
   [emptyText]="t().domains.list.emptyText"
 >
@@ -16,7 +16,7 @@
     </tr>
   </thead>
   <tbody>
-    @for (domain of domains(); track domain.id) {
+    @for (domain of domains.value(); track domain.id) {
       <tr>
         <td>
           <a
@@ -26,12 +26,8 @@
             {{ domain.name }}
           </a>
         </td>
-        <td class="font-mono" [class]="domain.statusTone | statusColor">
-          {{ domain.status | statusLabel }}
-        </td>
-        <td class="font-mono" [class]="domain.health | healthColor">
-          {{ domain.health | healthLabel }}
-        </td>
+        <td blcksStatusCell [status]="domain.status" [tone]="domain.statusTone"></td>
+        <td blcksHealthCell [health]="domain.health"></td>
       </tr>
     }
   </tbody>

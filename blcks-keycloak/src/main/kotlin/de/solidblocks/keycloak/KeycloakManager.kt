@@ -49,29 +49,15 @@ class KeycloakManager(
         name: String,
         email: String,
         attributes: Map<String, String> = emptyMap(),
-    ): String {
-        val user =
-            UserRepresentation().apply {
-                this.username = email
-                this.email = email
-                this.firstName = name
-                this.lastName = name
-                isEnabled = true
-                isEmailVerified = false
-                requiredActions = REQUIRED_ACTIONS
-                this.attributes = attributes.mapValues { listOf(it.value) }
-            }
-
-        keycloak.realm(properties.realm).users().create(user).use { response ->
-            return when (response.status) {
-                Response.Status.CONFLICT.statusCode -> throw UserAlreadyExistsException(email)
-                Response.Status.CREATED.statusCode -> CreatedResponseUtil.getCreatedId(response)
-                else -> throw IllegalStateException(
-                    "Failed to create Keycloak user '$email', status ${response.status}",
-                )
-            }
-        }
-    }
+    ): String =
+        createdId("user '$email'") {
+            keycloak.realm(properties.realm).users().create(
+                userRepresentation(name, email, attributes).apply {
+                    isEmailVerified = false
+                    requiredActions = REQUIRED_ACTIONS
+                },
+            )
+        } ?: throw UserAlreadyExistsException(email)
 
     /**
      * Creates a user that can log in immediately - email verified, permanent password, no required
@@ -82,40 +68,55 @@ class KeycloakManager(
         email: String,
         password: String,
         attributes: Map<String, String> = emptyMap(),
-    ): String {
-        val user =
-            UserRepresentation().apply {
-                this.username = email
-                this.email = email
-                this.firstName = name
-                this.lastName = name
-                isEnabled = true
-                isEmailVerified = true
-                requiredActions = emptyList()
-                this.attributes = attributes.mapValues { listOf(it.value) }
-                credentials =
-                    listOf(
-                        CredentialRepresentation().apply {
-                            type = CredentialRepresentation.PASSWORD
-                            value = password
-                            isTemporary = false
-                        },
-                    )
-            }
+    ): String =
+        createdId("user '$email'") {
+            keycloak.realm(properties.realm).users().create(
+                userRepresentation(name, email, attributes).apply {
+                    isEmailVerified = true
+                    requiredActions = emptyList()
+                    credentials =
+                        listOf(
+                            CredentialRepresentation().apply {
+                                type = CredentialRepresentation.PASSWORD
+                                value = password
+                                isTemporary = false
+                            },
+                        )
+                },
+            )
+        } ?: findUserId(email)
+            ?: throw IllegalStateException("User '$email' exists but could not be looked up")
 
-        keycloak.realm(properties.realm).users().create(user).use { response ->
-            return when (response.status) {
+    /** The common shape of a realm user; the caller sets what differs between the two flows. */
+    private fun userRepresentation(
+        name: String,
+        email: String,
+        attributes: Map<String, String>,
+    ) = UserRepresentation().apply {
+        this.username = email
+        this.email = email
+        this.firstName = name
+        this.lastName = name
+        isEnabled = true
+        this.attributes = attributes.mapValues { listOf(it.value) }
+    }
+
+    /**
+     * The id Keycloak assigned to what [create] created, or null when it answered `409 Conflict`
+     * - the one outcome both callers handle themselves, and differently. Any other non-created
+     * status is an error nobody can act on, so it throws, naming [what] was being created.
+     */
+    private fun createdId(
+        what: String,
+        create: () -> Response,
+    ): String? =
+        create().use { response ->
+            when (response.status) {
                 Response.Status.CREATED.statusCode -> CreatedResponseUtil.getCreatedId(response)
-                Response.Status.CONFLICT.statusCode ->
-                    findUserId(email)
-                        ?: throw IllegalStateException("User '$email' exists but could not be looked up")
-
-                else -> throw IllegalStateException(
-                    "Failed to create Keycloak user '$email', status ${response.status}",
-                )
+                Response.Status.CONFLICT.statusCode -> null
+                else -> throw IllegalStateException("Failed to create Keycloak $what, status ${response.status}")
             }
         }
-    }
 
     fun findUserId(username: String): String? =
         keycloak
@@ -128,23 +129,15 @@ class KeycloakManager(
     fun createGroup(
         name: String,
         attributes: Map<String, String> = emptyMap(),
-    ): String {
-        val group =
-            GroupRepresentation().apply {
-                this.name = name
-                this.attributes = attributes.mapValues { listOf(it.value) }
-            }
-
-        keycloak.realm(properties.realm).groups().add(group).use { response ->
-            return when (response.status) {
-                Response.Status.CONFLICT.statusCode -> throw TenantAlreadyExistsException(name)
-                Response.Status.CREATED.statusCode -> CreatedResponseUtil.getCreatedId(response)
-                else -> throw IllegalStateException(
-                    "Failed to create Keycloak group '$name', status ${response.status}",
-                )
-            }
-        }
-    }
+    ): String =
+        createdId("group '$name'") {
+            keycloak.realm(properties.realm).groups().add(
+                GroupRepresentation().apply {
+                    this.name = name
+                    this.attributes = attributes.mapValues { listOf(it.value) }
+                },
+            )
+        } ?: throw TenantAlreadyExistsException(name)
 
     fun findGroupId(name: String): String? =
         keycloak

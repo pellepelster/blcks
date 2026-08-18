@@ -22,7 +22,7 @@ import org.springframework.security.web.authentication.AnonymousAuthenticationFi
 @EnableWebSecurity
 class AnsibleEventsHttpTestConfiguration {
     @Bean
-    fun ansibleApiTokenAuthenticationFilter(serversService: ServersService) = AnsibleApiTokenAuthenticationFilter(serversService)
+    fun ansibleApiTokenAuthenticationFilter(serverService: ServerService) = AnsibleApiTokenAuthenticationFilter(serverService)
 
     // Boot auto-registers every Filter bean with the servlet container; disabled so the
     // filter only runs inside the security chain (a plain registration would run first,

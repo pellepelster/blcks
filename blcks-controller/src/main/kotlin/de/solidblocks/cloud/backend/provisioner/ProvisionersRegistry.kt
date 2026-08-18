@@ -17,6 +17,7 @@ class ProvisionersRegistry(
     resourceLookupProviders: List<ResourceLookupProvider<*, *>> = emptyList(),
     resourceProvisioners: List<ResourceProvisioner<*, *, *>> = emptyList(),
 ) : BaseProvisionersRegistry<ProvisionerDiffContext, ProvisionerApplyContext, ProvisionerDestroyContext, ProvisionerLookupContext>(
+        @Suppress("UNCHECKED_CAST")
         (
             resourceLookupProviders as List<
                 BaseResourceLookupProvider<

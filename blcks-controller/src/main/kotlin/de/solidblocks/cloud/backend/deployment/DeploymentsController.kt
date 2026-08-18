@@ -51,13 +51,9 @@ class DeploymentsController(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @RequestBody request: CreateDeploymentRequest,
     ): DeploymentResponse =
-        try {
-            deploymentService
-                .create(ServiceId(request.service), EnvironmentId(request.environment), request.version, principal.permissions())
-                .toResponse()
-        } catch (exception: IllegalArgumentException) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, exception.message)
-        }
+        deploymentService
+            .create(ServiceId(request.service), EnvironmentId(request.environment), request.version, principal.permissions())
+            .toResponse()
 
     private fun DeploymentEntity.toResponse() =
         DeploymentResponse(

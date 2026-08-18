@@ -1,9 +1,9 @@
 <blcks-resource-list-page
   [title]="t().pages.list.title"
   [subtitle]="t().pages.list.subtitle"
-  [loading]="loading()"
-  [error]="loadError()"
-  [empty]="pages().length === 0"
+  [loading]="pages.loading()"
+  [error]="pages.error()"
+  [empty]="pages.value().length === 0"
   [errorText]="t().pages.list.errorText"
   [emptyText]="t().pages.list.emptyText"
 >
@@ -23,19 +23,15 @@
     </tr>
   </thead>
   <tbody>
-    @for (page of pages(); track page.id) {
+    @for (page of pages.value(); track page.id) {
       <tr>
         <td>
           <a class="font-mono fw-semibold text-decoration-none" [routerLink]="['/pages', page.id]">
             {{ page.name }}
           </a>
         </td>
-        <td class="font-mono" [class]="page.statusTone | statusColor">
-          {{ page.status | statusLabel }}
-        </td>
-        <td class="font-mono" [class]="page.health | healthColor">
-          {{ page.health | healthLabel }}
-        </td>
+        <td blcksStatusCell [status]="page.status" [tone]="page.statusTone"></td>
+        <td blcksHealthCell [health]="page.health"></td>
       </tr>
     }
   </tbody>

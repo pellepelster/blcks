@@ -19,6 +19,24 @@ class ApiExceptionHandler {
     fun handleValidation(exception: ValidationErrorsException): ValidationErrorResponse =
         ValidationErrorResponse(exception.errors.map { it.toResponse() })
 
+    /**
+     * A rejected argument is a bad request, wherever it was raised - a service guard
+     * ("unknown server type '…'"), or a `require` in the model. Handled centrally so
+     * every endpoint answers the same way; without it each controller had to wrap its
+     * service calls to avoid a 500, and the ones that did not returned one.
+     *
+     * The message is not attributable to a request field, so it is reported unbound
+     * (empty `field`), the same shape [ValidationErrorsException] produces.
+     */
+    @ExceptionHandler(IllegalArgumentException::class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    fun handleIllegalArgument(exception: IllegalArgumentException): ValidationErrorResponse =
+        ValidationErrorResponse(
+            listOf(
+                ErrorMessage("INVALID_REQUEST", "", exception.message ?: "invalid request").toResponse(),
+            ),
+        )
+
     // Fallback for the check-then-create race: availability is validated up front,
     // but a concurrent registration can still win between the check and the create.
     @ExceptionHandler(UserAlreadyExistsException::class)

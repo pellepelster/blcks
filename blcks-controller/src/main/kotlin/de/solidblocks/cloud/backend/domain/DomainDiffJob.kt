@@ -11,6 +11,15 @@ import org.springframework.context.ApplicationContext
 import org.springframework.stereotype.Component
 import java.util.UUID
 
+/**
+ * Status job for domains, reporting [DomainStatus.ok] unconditionally.
+ *
+ * A domain owns no provisioned infrastructure - whether its DNS actually points here is a
+ * health question, answered by [DomainHealthCheckJob]. Without a status job at all it would
+ * stay `unknown` forever, which reads as "broken" in the console.
+ *
+ * Runs on every status so it also recovers an entity from `error`.
+ */
 @Component
 class DomainDiffJob(
     applicationContext: ApplicationContext,

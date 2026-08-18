@@ -22,13 +22,15 @@ import org.springframework.core.env.Environment
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
+import java.nio.file.Path
 import java.time.Instant
+import java.time.OffsetDateTime
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
 
 data class TakeoutDownload(
     val takeout: TakeoutEntity,
-    val path: java.nio.file.Path,
+    val path: Path,
 )
 
 /**
@@ -185,8 +187,8 @@ class TakeoutService(
      * configured one.
      */
     fun sweep(
-        expireBefore: java.time.OffsetDateTime = modelNow().minusDays(baseConfiguration.takeoutRetentionDays.toLong()),
-        staleBefore: java.time.OffsetDateTime = modelNow().minusMinutes(baseConfiguration.takeoutStaleMinutes.toLong()),
+        expireBefore: OffsetDateTime = modelNow().minusDays(baseConfiguration.takeoutRetentionDays.toLong()),
+        staleBefore: OffsetDateTime = modelNow().minusMinutes(baseConfiguration.takeoutStaleMinutes.toLong()),
     ) {
         val expirable = repository.listExpirable(expireBefore, adminPermissions())
         expirable.forEach { takeout ->
@@ -209,17 +211,12 @@ class TakeoutService(
      * run again without this.
      */
     @PostConstruct
-    fun createJobs() {
-        if (environment.isOpenApiProfile()) {
-            return
-        }
-
-        repository
-            .list(adminPermissions())
-            .filter { it.isPending }
-            .also { if (it.isNotEmpty()) logger.info { "rescheduling ${it.size} pending takeout(s)" } }
-            .forEach { scheduleJob(it) }
-    }
+    fun createJobs() =
+        jobManager.createJobsForExisting(
+            "pending takeout",
+            { repository.list(adminPermissions()).filter { it.isPending } },
+            ::scheduleJob,
+        )
 
     private fun scheduleJob(takeout: TakeoutEntity) {
         jobManager.createAndScheduleJob(takeout, TakeoutJob::class.java, baseConfiguration.takeoutInterval)

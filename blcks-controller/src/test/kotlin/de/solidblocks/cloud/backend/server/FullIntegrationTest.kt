@@ -8,7 +8,7 @@ import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.backend.status.EntityStatusService
-import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.model.entities.ProviderName
 import de.solidblocks.cloud.model.entities.logText
 import de.solidblocks.cloud.model.environments.EnvironmentStatus
@@ -55,12 +55,12 @@ import kotlin.time.toJavaDuration
 class FullIntegrationTest
     @Autowired
     constructor(
-        private val serversService: ServersService,
+        private val serverService: ServerService,
         private val serverTypeService: ServerTypeService,
         private val providerService: ProviderService,
         private val healthService: EntityHealthService,
         private val statusService: EntityStatusService,
-        @Autowired private val tenantsService: TenantsService,
+        @Autowired private val tenantService: TenantService,
         private val activityLogService: ActivityLogService,
     ) {
         companion object {
@@ -86,7 +86,7 @@ class FullIntegrationTest
 
         @Test
         fun `server creation provisioning flow`(modelTestbed: ModelTestbed) {
-            val tenant = tenantsService.create(randomName("tenant"), adminPermissions())
+            val tenant = tenantService.create(randomName("tenant"), adminPermissions())
 
             await withPollInterval (ofSeconds(1)) atMost (20.seconds.toJavaDuration()) until {
                 val status = statusService.latest(tenant)?.status
@@ -102,7 +102,7 @@ class FullIntegrationTest
 
             seedServerType("cx21")
 
-            val server = serversService.create(tenant.id, "web-1", "cx21", permissions(tenant))
+            val server = serverService.create(tenant.id, "web-1", "cx21", permissions(tenant))
 
             healthService.latest(server.server.id) shouldBe null
 

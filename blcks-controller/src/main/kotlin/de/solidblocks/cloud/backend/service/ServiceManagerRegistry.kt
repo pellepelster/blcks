@@ -28,7 +28,7 @@ class ServiceManagerRegistry(
 
     fun byType(type: String): ServiceManager? = managersByType[type]
 
-    fun frontendConfigurations(): List<ServiceFrontendConfiguration> = managers.map { withStandardSections(it.frontendConfiguration()) }
+    fun frontendConfigurations(): List<ServiceFrontendConfiguration> = managers.map { withStandardSections(it.frontendConfiguration) }
 
     // only the create wizard gets a standard leading step; editor tabs are fully manager-defined
     private fun withStandardSections(configuration: ServiceFrontendConfiguration): ServiceFrontendConfiguration =

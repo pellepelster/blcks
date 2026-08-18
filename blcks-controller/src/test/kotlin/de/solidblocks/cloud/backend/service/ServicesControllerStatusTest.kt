@@ -7,7 +7,7 @@ import de.solidblocks.cloud.backend.jobs.DisableJobs
 import de.solidblocks.cloud.backend.register.TenantProvisioner
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.status.EntityStatusService
-import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
@@ -37,19 +37,19 @@ import java.util.UUID
 class ServicesControllerStatusTest
     @Autowired
     constructor(
-        private val servicesService: ServicesService,
+        private val serviceService: ServiceService,
         private val serviceManagerRegistry: ServiceManagerRegistry,
         private val entityStatusService: EntityStatusService,
         private val entityHealthService: EntityHealthService,
         private val tenantProvisioner: TenantProvisioner,
-        private val tenantsService: TenantsService,
+        private val tenantService: TenantService,
     ) {
-        private val controller = ServicesController(servicesService, serviceManagerRegistry, entityStatusService)
+        private val controller = ServicesController(serviceService, serviceManagerRegistry, entityStatusService)
 
         private fun provisionTenant(): TenantEntity {
             val name = randomName("tenant")
             tenantProvisioner.provision(name, UUID.randomUUID().toString())
-            return tenantsService.getByName(TenantName(name), adminPermissions())!!
+            return tenantService.getByName(TenantName(name), adminPermissions())!!
         }
 
         private fun permissions(tenant: TenantEntity) = ResourcePermissions.tenantPermissions(tenant.name)
@@ -66,7 +66,7 @@ class ServicesControllerStatusTest
         private fun pagesService(
             tenant: TenantEntity,
             name: String,
-        ) = servicesService.createFromWizard(tenant.id, "pages", name, emptyMap(), permissions(tenant))
+        ) = serviceService.createFromWizard(tenant.id, "pages", name, emptyMap(), permissions(tenant))
 
         @Test
         fun `getServiceStatus returns latest status and health for an owned service`() {

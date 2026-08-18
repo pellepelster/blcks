@@ -5,7 +5,7 @@ import de.solidblocks.cloud.backend.error.ValidationErrorsException
 import de.solidblocks.cloud.backend.jobs.DisableJobs
 import de.solidblocks.cloud.backend.register.TenantProvisioner
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
-import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
@@ -39,21 +39,21 @@ import java.util.UUID
 class PagesServiceBucketNamesTest
     @Autowired
     constructor(
-        private val servicesService: ServicesService,
+        private val serviceService: ServiceService,
         private val pagesService: PagesService,
         private val tenantProvisioner: TenantProvisioner,
-        private val tenantsService: TenantsService,
+        private val tenantService: TenantService,
         private val tenantsRepository: TenantsRepository,
         private val resourceGroupService: ResourceGroupService,
     ) {
         private fun provisionTenant(): TenantEntity {
             val name = randomName("tenant")
             tenantProvisioner.provision(name, UUID.randomUUID().toString())
-            return tenantsService.getByName(TenantName(name), adminPermissions())!!
+            return tenantService.getByName(TenantName(name), adminPermissions())!!
         }
 
         /**
-         * A tenant whose name TenantsService.create refuses today, written straight to the
+         * A tenant whose name TenantService.create refuses today, written straight to the
          * model: the rule keeping tenant names out of each other's bucket namespace only
          * binds names taken after it, so this is the pair that can still exist - and the
          * one the create check has to catch.
@@ -67,7 +67,7 @@ class PagesServiceBucketNamesTest
         private fun createPage(
             tenant: TenantEntity,
             name: String,
-        ) = servicesService.createFromWizard(
+        ) = serviceService.createFromWizard(
             tenant.id,
             PagesService.TYPE,
             name,

@@ -2,9 +2,9 @@ package de.solidblocks.cloud.backend.tenant
 
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.SolidblocksBaseConfiguration
-import de.solidblocks.base.throwIfHasErrors
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.environment.EnvironmentService
+import de.solidblocks.cloud.backend.error.throwIfInvalid
 import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
@@ -21,21 +21,18 @@ import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.cloud.model.tenants.TenantPurgeRepository
 import de.solidblocks.cloud.model.tenants.TenantsRepository
 import de.solidblocks.core.tenant.TenantDataManager
-import de.solidblocks.core.utils.isOpenApiProfile
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
 import org.springframework.context.annotation.Lazy
-import org.springframework.core.env.Environment
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 @Service
-class TenantsService(
+class TenantService(
     private val repository: TenantsRepository,
     private val activityLogService: ActivityLogService,
     private val jobManager: JobManager,
     private val baseConfiguration: SolidblocksBaseConfiguration,
-    private val environment: Environment,
     private val resourceGroupService: ResourceGroupService,
     private val environmentService: EnvironmentService,
     private val purgeRepository: TenantPurgeRepository,
@@ -77,7 +74,7 @@ class TenantsService(
         permissions: ResourcePermissions,
         resourceId: TenantResourceId = TenantResourceId(ModelConstants.newResourceId()),
     ): TenantEntity {
-        (validate(name) + validateAvailability(name)).throwIfHasErrors()
+        (validate(name) + validateAvailability(name)).throwIfInvalid()
 
         val tenant = repository.create(name, permissions, resourceId)
         activityLogService.log(tenant, ActivityLogSeverity.info, "tenant '${tenant.name.name}' created")
@@ -149,20 +146,15 @@ class TenantsService(
     fun list(permissions: ResourcePermissions): List<TenantEntity> = repository.list(permissions)
 
     @PostConstruct
-    fun createJobs() {
-        if (environment.isOpenApiProfile()) {
-            return
-        }
-
-        logger.info { "creating tenant jobs" }
-        repository.list(adminPermissions()).forEach {
-            createJobs(it)
-        }
-    }
+    fun createJobs() = jobManager.createJobsForExisting("tenant", { repository.list(adminPermissions()) }, ::createJobs)
 
     private fun createJobs(tenant: TenantEntity) {
         logger.info { "creating jobs for ${tenant.logText()}" }
-        jobManager.createAndScheduleDiffJob(tenant, TenantDiffJob::class.java)
+        jobManager.createAndScheduleJob(
+            tenant,
+            TenantDiffJob::class.java,
+            baseConfiguration.diffCheckInterval,
+        )
 
         jobManager.createAndScheduleJob(
             tenant,
