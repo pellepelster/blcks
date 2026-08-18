@@ -1,0 +1,18 @@
+<section>
+  <div class="section-head">
+    <span class="label-mono section-title">{{ title() }}</span>
+    <span class="label-mono">{{ subtitle() }}</span>
+    <span class="section-rule"></span>
+    <ng-content select="[sectionAction]" />
+  </div>
+
+  <blcks-resource-list-body
+    [loading]="loading()"
+    [error]="error()"
+    [empty]="empty()"
+    [errorText]="errorText()"
+    [emptyText]="emptyText()"
+  >
+    <ng-content />
+  </blcks-resource-list-body>
+</section>

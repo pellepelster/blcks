@@ -12,14 +12,13 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormGroup } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
 
 import {
   ErrorMessageResponse,
   ServiceFrontendConfiguration,
   ServicesControllerService,
 } from '../../api';
-import { EditableService, ServiceLoader, ServiceSaver } from '../editable-service';
+import { EditableService, resolveService, ServiceLoader, ServiceSaver } from '../editable-service';
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
@@ -101,20 +100,16 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
   }
 
   ngOnInit(): void {
-    forkJoin({
-      service: this.load()(this.id),
-      configs: this.serviceService.uiConfigurations(),
-    }).subscribe({
-      next: ({ service, configs }) => {
-        const config = configs.find((candidate) => candidate.type === service.type);
-        const expectedType = this.expectedType() ?? this.route.snapshot.data['serviceType'];
-        const typeMismatch = expectedType !== undefined && service.type !== expectedType;
-        if (!config || typeMismatch) {
+    const expectedType = this.expectedType() ?? this.route.snapshot.data['serviceType'];
+    resolveService(this.load(), this.id, this.serviceService, expectedType).subscribe(
+      (resolved) => {
+        if (!resolved) {
           this.notFound.set(true);
           this.loading.set(false);
           return;
         }
 
+        const { service, config } = resolved;
         this.selected.set(config);
         this.serviceName.set(service.name);
         this.serviceLoaded.emit(service);
@@ -128,11 +123,7 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
         update();
         form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(update);
       },
-      error: () => {
-        this.notFound.set(true);
-        this.loading.set(false);
-      },
-    });
+    );
   }
 
   /** The whole form has validation errors - guards the save. */

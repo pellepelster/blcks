@@ -8,7 +8,7 @@ import { Input } from '../../dynamic-form/input/input';
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
-import { FailedImages, formatDisk, formatMemory, load } from '../../shared';
+import { FailedImages, formatDisk, formatMemory, loaded } from '../../shared';
 
 interface ProviderGroup {
   providerType: string;
@@ -32,13 +32,17 @@ export class ServerAdd {
     name: ['', Validators.required],
   });
 
-  protected readonly loading = signal(true);
-  protected readonly loadError = signal(false);
   protected readonly selected = signal<ServerTypeResponse | null>(null);
   protected readonly submitting = signal(false);
   protected readonly errors = signal<ErrorMessageResponse[]>([]);
 
-  private readonly serverTypes = signal<ServerTypeResponse[]>([]);
+  private readonly serverTypes = loaded<ServerTypeResponse[]>(
+    this.serverService.listServerTypes(),
+    [],
+  );
+  protected readonly loading = this.serverTypes.loading;
+  protected readonly loadError = this.serverTypes.error;
+
   protected readonly logos = new FailedImages();
 
   protected readonly formatMemory = formatMemory;
@@ -46,7 +50,7 @@ export class ServerAdd {
 
   protected readonly groups = computed<ProviderGroup[]>(() => {
     const byProvider = new Map<string, ServerTypeResponse[]>();
-    for (const serverType of this.serverTypes()) {
+    for (const serverType of this.serverTypes.value()) {
       const group = byProvider.get(serverType.providerType) ?? [];
       group.push(serverType);
       byProvider.set(serverType.providerType, group);
@@ -55,14 +59,6 @@ export class ServerAdd {
       .map(([providerType, serverTypes]) => ({ providerType, serverTypes }))
       .sort((a, b) => a.providerType.localeCompare(b.providerType));
   });
-
-  constructor() {
-    load(this.serverService.listServerTypes(), {
-      loading: this.loading,
-      error: this.loadError,
-      value: this.serverTypes,
-    });
-  }
 
   protected logoUrl(providerType: string): string {
     return `providers/${providerType}.png`;

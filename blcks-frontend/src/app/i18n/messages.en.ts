@@ -40,7 +40,6 @@ export const en = {
     add: 'Add',
     remove: 'Remove',
     delete: 'Delete',
-    language: 'Language',
     save: 'Save',
     saving: 'Saving…',
     creating: 'Creating…',

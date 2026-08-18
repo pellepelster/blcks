@@ -1,13 +1,12 @@
 import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { forkJoin } from 'rxjs';
 
 import {
   ChoiceConfigurationOption,
   ServiceFrontendConfiguration,
   ServicesControllerService,
 } from '../../api';
-import { EditableService, ServiceLoader } from '../editable-service';
+import { EditableService, resolveService, ServiceLoader } from '../editable-service';
 import { displayTitle, editorSections, optionTitle, sectionOptionValues } from '../../dynamic-form';
 import { Translations } from '../../i18n';
 
@@ -85,29 +84,21 @@ export class ServiceView implements OnInit {
   });
 
   ngOnInit(): void {
-    forkJoin({
-      service: this.load()(this.id),
-      configs: this.serviceService.uiConfigurations(),
-    }).subscribe({
-      next: ({ service, configs }) => {
-        const config = configs.find((candidate) => candidate.type === service.type);
-        const expectedType = this.expectedType() ?? this.route.snapshot.data['serviceType'];
-        if (!config || (expectedType !== undefined && service.type !== expectedType)) {
+    const expectedType = this.expectedType() ?? this.route.snapshot.data['serviceType'];
+    resolveService(this.load(), this.id, this.serviceService, expectedType).subscribe(
+      (resolved) => {
+        if (!resolved) {
           this.notFound.set(true);
           this.loading.set(false);
           return;
         }
 
-        this.selected.set(config);
-        this.service.set(service);
-        this.serviceLoaded.emit(service);
+        this.selected.set(resolved.config);
+        this.service.set(resolved.service);
+        this.serviceLoaded.emit(resolved.service);
         this.loading.set(false);
       },
-      error: () => {
-        this.notFound.set(true);
-        this.loading.set(false);
-      },
-    });
+    );
   }
 
   /** Human readable rendering of a stored option value. */

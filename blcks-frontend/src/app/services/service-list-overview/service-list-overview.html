@@ -1,52 +1,38 @@
-<section>
-  <div class="section-head">
-    <span class="label-mono section-title">{{ t().services.listOverview.title }}</span>
-    <span class="label-mono">{{ subtitle() }}</span>
-    <span class="section-rule"></span>
-    <a routerLink="/services/create" class="btn btn-sm btn-primary">
-      + {{ t().services.listOverview.action }}
-    </a>
-  </div>
-
-  @if (loading()) {
-    <p class="text-muted">{{ t().common.loading }}</p>
-  } @else if (loadError()) {
-    <div class="alert alert-danger" role="alert">{{ t().services.listOverview.errorText }}</div>
-  } @else if (services().length === 0) {
-    <p class="text-muted">{{ t().services.listOverview.emptyText }}</p>
-  } @else {
-    <div class="card overflow-hidden">
-      <table class="table table-hover align-middle mb-0">
-        <thead>
-          <tr>
-            <th scope="col" class="label-mono">{{ t().common.column.name }}</th>
-            <th scope="col" class="label-mono">{{ t().common.column.type }}</th>
-            <th scope="col" class="label-mono">{{ t().common.column.status }}</th>
-            <th scope="col" class="label-mono">{{ t().common.column.health }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (service of services(); track service.id) {
-            <tr>
-              <td>
-                <a
-                  class="font-mono fw-semibold text-decoration-none"
-                  [routerLink]="['/', service.type, service.id]"
-                >
-                  {{ service.name }}
-                </a>
-              </td>
-              <td class="font-mono text-secondary">{{ service.type }}</td>
-              <td class="font-mono" [class]="service.statusTone | statusColor">
-                {{ service.status | statusLabel }}
-              </td>
-              <td class="font-mono" [class]="service.health | healthColor">
-                {{ service.health | healthLabel }}
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  }
-</section>
+<blcks-resource-list-section
+  [title]="t().services.listOverview.title"
+  [subtitle]="subtitle()"
+  [loading]="services.loading()"
+  [error]="services.error()"
+  [empty]="services.value().length === 0"
+  [errorText]="t().services.listOverview.errorText"
+  [emptyText]="t().services.listOverview.emptyText"
+>
+  <a sectionAction routerLink="/services/create" class="btn btn-sm btn-primary">
+    + {{ t().services.listOverview.action }}
+  </a>
+  <thead>
+    <tr>
+      <th scope="col" class="label-mono">{{ t().common.column.name }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.type }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.status }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.health }}</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (service of services.value(); track service.id) {
+      <tr>
+        <td>
+          <a
+            class="font-mono fw-semibold text-decoration-none"
+            [routerLink]="['/', service.type, service.id]"
+          >
+            {{ service.name }}
+          </a>
+        </td>
+        <td class="font-mono text-secondary">{{ service.type }}</td>
+        <td blcksStatusCell [status]="service.status" [tone]="service.statusTone"></td>
+        <td blcksHealthCell [health]="service.health"></td>
+      </tr>
+    }
+  </tbody>
+</blcks-resource-list-section>

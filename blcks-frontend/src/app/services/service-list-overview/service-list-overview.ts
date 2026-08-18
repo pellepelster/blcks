@@ -1,48 +1,34 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { ServicesControllerService, ServiceResponse } from '../../api';
 import { Translations } from '../../i18n';
-import {
-  HealthColorPipe,
-  HealthLabelPipe,
-  load,
-  StatusColorPipe,
-  StatusLabelPipe,
-} from '../../shared';
+import { HealthCell, loaded, ResourceListSection, StatusCell } from '../../shared';
 
 /**
- * Embeddable read-only services overview: a labeled hairline rule with count and
- * the create action, then the card table. Router links are absolute, so any view
- * can host it; management actions live in the service editor.
+ * Embeddable read-only services overview: the shared {@link ResourceListSection} shell
+ * - a labeled hairline rule with count and the create action, then the card table.
+ * Router links are absolute, so any view can host it; management actions live in the
+ * service editor.
  */
 @Component({
   selector: 'blcks-service-list-overview',
-  imports: [RouterLink, StatusColorPipe, HealthColorPipe, StatusLabelPipe, HealthLabelPipe],
+  imports: [RouterLink, ResourceListSection, StatusCell, HealthCell],
   templateUrl: './service-list-overview.html',
-  styleUrl: './service-list-overview.css',
 })
 export class ServiceListOverview {
-  private readonly serviceService = inject(ServicesControllerService);
   private readonly translations = inject(Translations);
   protected readonly t = this.translations.messages;
 
-  protected readonly loading = signal(true);
-  protected readonly loadError = signal(false);
-  protected readonly services = signal<ServiceResponse[]>([]);
+  protected readonly services = loaded<ServiceResponse[]>(
+    inject(ServicesControllerService).list(),
+    [],
+  );
 
   protected readonly subtitle = computed(() => {
     const messages = this.translations.messages().services.listOverview;
-    return this.loading() || this.loadError()
+    return this.services.loading() || this.services.error()
       ? messages.subtitle
-      : this.translations.plural(messages.count, this.services().length);
+      : this.translations.plural(messages.count, this.services.value().length);
   });
-
-  constructor() {
-    load(this.serviceService.list(), {
-      loading: this.loading,
-      error: this.loadError,
-      value: this.services,
-    });
-  }
 }

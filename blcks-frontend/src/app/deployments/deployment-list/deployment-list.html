@@ -1,8 +1,8 @@
 <blcks-resource-list-page
   [title]="t().deployments.list.title"
   [subtitle]="t().deployments.list.subtitle"
-  [loading]="loading()"
-  [error]="loadError()"
+  [loading]="deployments.loading()"
+  [error]="deployments.error()"
   [empty]="active().length === 0"
   [errorText]="t().deployments.list.errorText"
   [emptyText]="t().deployments.list.emptyText"
@@ -24,15 +24,11 @@
       <tr>
         <td class="fw-semibold">{{ deployment.service.name }}</td>
         <td class="font-mono text-secondary">{{ deployment.service.type }}</td>
-        <td class="font-mono">{{ versionLabel(deployment) }}</td>
+        <td class="font-mono">v{{ deployment.version }}</td>
         <td class="font-mono text-secondary">{{ serversLabel(deployment) }}</td>
         <td class="font-mono text-secondary">{{ deployment.environment.name }}</td>
-        <td class="font-mono" [class]="deployment.statusTone | statusColor">
-          {{ deployment.status | statusLabel }}
-        </td>
-        <td class="font-mono" [class]="deployment.health | healthColor">
-          {{ deployment.health | healthLabel }}
-        </td>
+        <td blcksStatusCell [status]="deployment.status" [tone]="deployment.statusTone"></td>
+        <td blcksHealthCell [health]="deployment.health"></td>
       </tr>
     }
   </tbody>

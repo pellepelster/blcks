@@ -4,8 +4,9 @@ import { EntityStatusTone, healthTone, statusTone } from './status-tone';
 
 /**
  * Maps the tone the backend sends alongside a status to the theme's text color class,
- * for rendering a status as plain colored text instead of the {@link EntityStatus}
- * pills: `<span [class]="s.statusTone | statusColor">{{ s.status | statusLabel }}</span>`.
+ * for rendering a status as plain colored text:
+ * `<span [class]="s.statusTone | statusColor">{{ s.status | statusLabel }}</span>`.
+ * Entity list rows use the {@link StatusCell} / {@link HealthCell} cells built on it.
  *
  * Takes the tone, not the status: status values are per entity, and typing the argument
  * as {@link EntityStatusTone} is what makes passing the raw status a compile error

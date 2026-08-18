@@ -7,7 +7,36 @@ import {
 import { TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 
-import { LoadTarget, poll } from './load';
+import { loaded, LoadTarget, poll } from './load';
+
+describe('loaded', () => {
+  it('creates the signals for a request and stores the value once it lands', () => {
+    const result = loaded(of('value'), 'initial');
+
+    expect(result.value()).toBe('value');
+    expect(result.loading()).toBe(false);
+    expect(result.error()).toBe(false);
+  });
+
+  it('keeps the initial value and flags the error when the request fails', () => {
+    const result = loaded(
+      throwError(() => new Error('nope')),
+      'initial',
+    );
+
+    expect(result.value()).toBe('initial');
+    expect(result.loading()).toBe(false);
+    expect(result.error()).toBe(true);
+  });
+
+  it('runs onSuccess after the value landed', () => {
+    let seen: string | undefined;
+    const result = loaded(of('value'), 'initial', (value) => (seen = value));
+
+    expect(seen).toBe('value');
+    expect(result.value()).toBe('value');
+  });
+});
 
 describe('poll', () => {
   beforeEach(() => {
