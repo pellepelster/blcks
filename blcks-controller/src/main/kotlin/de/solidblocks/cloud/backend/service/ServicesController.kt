@@ -34,7 +34,7 @@ import java.util.UUID
 @RestController
 @RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
 class ServicesController(
-    private val servicesService: ServicesService,
+    private val serviceService: ServiceService,
     private val serviceManagerRegistry: ServiceManagerRegistry,
     private val entityStatusService: EntityStatusService,
 ) {
@@ -44,7 +44,7 @@ class ServicesController(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @RequestBody request: CreateServiceRequest,
     ): ServiceResponse =
-        servicesService
+        serviceService
             .createFromWizard(
                 principal.tenant,
                 request.type,
@@ -53,6 +53,7 @@ class ServicesController(
                 principal.permissions(),
             ).toResponse()
 
+    @Operation(operationId = "validateWizardStep")
     @PostMapping(value = ["/services/wizard/validate-step"], consumes = [MediaType.APPLICATION_JSON_VALUE])
     @ApiResponses(
         ApiResponse(responseCode = "200", description = "Step is valid"),
@@ -66,14 +67,16 @@ class ServicesController(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @RequestBody request: ValidateWizardStepRequest,
     ) {
-        servicesService.validateWizardStep(request.type, request.stepId, request.attributes)
+        serviceService.validateWizardStep(request.type, request.stepId, request.attributes)
     }
 
+    @Operation(operationId = "list")
     @GetMapping(value = ["/services"])
     fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
-    ): List<ServiceResponse> = servicesService.list(principal.tenant, principal.permissions()).map { it.toResponse() }
+    ): List<ServiceResponse> = serviceService.list(principal.tenant, principal.permissions()).map { it.toResponse() }
 
+    @Operation(operationId = "uiConfigurations")
     @GetMapping(value = ["/services/wizard/configuration"])
     fun uiConfigurations(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
@@ -87,7 +90,7 @@ class ServicesController(
     ): ServiceStatusResponse {
         val permissions = principal.permissions()
         val service =
-            servicesService.get(ServiceId(id), permissions) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+            serviceService.get(ServiceId(id), permissions) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         val status = entityStatusService.latest(service)
         return ServiceStatusResponse(
             status = status?.status ?: ServiceStatus.unknown,
@@ -105,10 +108,11 @@ class ServicesController(
         @PathVariable id: UUID,
     ): List<ServiceVersionResponse> =
         (
-            servicesService.listConfigurationVersions(ServiceId(id), principal.permissions())
+            serviceService.listConfigurationVersions(ServiceId(id), principal.permissions())
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         ).map { ServiceVersionResponse(it.version, it.timestamp) }
 
+    @Operation(operationId = "delete")
     @DeleteMapping(value = ["/services/{id}"])
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @ApiResponses(
@@ -123,7 +127,7 @@ class ServicesController(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @PathVariable id: UUID,
     ) {
-        if (!servicesService.delete(ServiceId(id), principal.permissions())) {
+        if (!serviceService.delete(ServiceId(id), principal.permissions())) {
             throw ResponseStatusException(HttpStatus.NOT_FOUND)
         }
     }

@@ -134,6 +134,4 @@ class EnvironmentsRepository(
         resourceId: EnvironmentResourceId,
         permissions: ResourcePermissions,
     ) = list(permissions, ENVIRONMENTS.RESOURCE_ID.eq(resourceId.id)).singleOrNull()
-
-    fun hasPublic(permissions: ResourcePermissions) = list(permissions, ENVIRONMENTS.PUBLIC_DEFAULT.isTrue).isNotEmpty()
 }

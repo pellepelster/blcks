@@ -6,7 +6,7 @@ import de.solidblocks.cloud.backend.jobs.JobCleanupExtension
 import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.provider.ProviderService
-import de.solidblocks.cloud.backend.server.ServersService
+import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.model.entities.ProviderName
 import de.solidblocks.cloud.model.entities.ServerId
@@ -37,7 +37,7 @@ class AnsibleEventsServiceTest
     @Autowired
     constructor(
         private val ansibleEventsService: AnsibleEventsService,
-        private val serversService: ServersService,
+        private val serverService: ServerService,
         private val serverTypeService: ServerTypeService,
         private val providerService: ProviderService,
         private val activityLogService: ActivityLogService,
@@ -50,7 +50,7 @@ class AnsibleEventsServiceTest
             providerService.getByName(ProviderName("libvirt"), adminPermissions())
                 ?: providerService.create("libvirt", "libvirt", adminPermissions())
             serverTypeService.create("cx21", "libvirt", 2, 4096, 40, DiskType.SSD.literal, adminPermissions())
-            return serversService
+            return serverService
                 .create(fixture.tenant.id, "web-1", "cx21", ResourcePermissions.tenantPermissions(fixture.tenant.name))
                 .server
         }

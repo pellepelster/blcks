@@ -22,7 +22,7 @@ import java.util.UUID
 
 /**
  * Deletes every row belonging to a tenant in one transaction. Owned exclusively
- * by the admin wipe (`TenantsService.delete`): it deliberately bypasses the
+ * by the admin wipe (`TenantService.delete`): it deliberately bypasses the
  * per-entity services and their invariants (e.g. deployed services refusing
  * deletion) because the whole graph goes at once.
  */

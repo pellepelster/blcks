@@ -15,7 +15,7 @@ import java.util.UUID
 class ServerApplyJob(
     applicationContext: ApplicationContext,
     repository: EnvironmentServersRepository,
-    val service: ServersService,
+    val service: ServerService,
 ) : BaseResourceGroupApplyJob<EnvironmentServerEntity, ServerId, ServerName, ServerResourceId, ServerStatus>(
         applicationContext,
         repository,

@@ -6,7 +6,7 @@ import de.solidblocks.cloud.api.diff.ResourceDiffStatus.missing
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.up_to_date
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
-import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -36,11 +36,11 @@ class ProvisionerTest
     @Autowired
     constructor(
         private val provisioner: Provisioner,
-        private val tenantsService: TenantsService,
+        private val tenantService: TenantService,
     ) {
         @Test
         fun `diff and apply flow`() {
-            val tenant = tenantsService.create(randomName("tenant"), ResourcePermissions.adminPermissions())
+            val tenant = tenantService.create(randomName("tenant"), ResourcePermissions.adminPermissions())
 
             val sshPrivateKey = SecretLookup(SecretType.EnvironmentSshPrivateKey, tenant.environments.single().id)
             val sshPublicKey = SecretLookup(SecretType.EnvironmentSshPublicKey, tenant.environments.single().id)

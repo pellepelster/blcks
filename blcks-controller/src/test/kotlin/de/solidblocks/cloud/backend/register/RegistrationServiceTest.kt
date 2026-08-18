@@ -3,7 +3,7 @@ package de.solidblocks.cloud.backend.register
 import de.solidblocks.base.BaseConstants
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.jobs.DisableJobs
-import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.backend.user.UserService
 import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
@@ -54,7 +54,7 @@ class RegistrationServiceTest
     @Autowired
     constructor(
         private val registrationService: RegistrationService,
-        private val tenantsService: TenantsService,
+        private val tenantService: TenantService,
         private val userService: UserService,
         private val keycloakManager: KeycloakManager,
     ) {
@@ -71,7 +71,7 @@ class RegistrationServiceTest
 
             registrationService.register(name, email)
 
-            val tenant = tenantsService.getByName(TenantName(name), adminPermissions())!!
+            val tenant = tenantService.getByName(TenantName(name), adminPermissions())!!
             val user = userService.getBySub(sub)!!
 
             val userAttributes = attributesCaptor()
@@ -101,7 +101,7 @@ class RegistrationServiceTest
 
             registrationService.registerActive(name, email, "password")
 
-            val tenant = tenantsService.getByName(TenantName(name), adminPermissions())!!
+            val tenant = tenantService.getByName(TenantName(name), adminPermissions())!!
             val user = userService.getBySub(sub)!!
 
             val userAttributes = attributesCaptor()

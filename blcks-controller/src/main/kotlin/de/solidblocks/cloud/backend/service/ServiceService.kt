@@ -3,6 +3,7 @@ package de.solidblocks.cloud.backend.service
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.cloud.backend.error.ValidationErrorsException
+import de.solidblocks.cloud.backend.error.throwIfInvalid
 import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
 import de.solidblocks.cloud.model.configuration.ConfigurationRepository
@@ -13,22 +14,19 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.services.ServicesRepository
-import de.solidblocks.core.utils.isOpenApiProfile
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
-import org.springframework.core.env.Environment
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 /** Owns the `Service` entity; the only code that talks to [ServicesRepository]. */
 @Service
-class ServicesService(
+class ServiceService(
     private val servicesRepository: ServicesRepository,
     private val resourceGroupService: ResourceGroupService,
     private val serviceManagerRegistry: ServiceManagerRegistry,
     private val jobManager: JobManager,
     private val baseConfiguration: SolidblocksBaseConfiguration,
-    private val environment: Environment,
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -48,7 +46,7 @@ class ServicesService(
             resourceGroupService.getDefault(tenant, permissions)
                 ?: throw IllegalStateException("tenant ${tenant.uuid} has no default resource group")
 
-        throwOnValidationErrors(manager.validateOnCreate(resourceGroup.tenant, name, configuration))
+        manager.validateOnCreate(resourceGroup.tenant, name, configuration).throwIfInvalid()
 
         return servicesRepository
             .create(resourceGroup.id, name, type, permissions, configuration)
@@ -57,16 +55,7 @@ class ServicesService(
     }
 
     @PostConstruct
-    fun createJobs() {
-        if (environment.isOpenApiProfile()) {
-            return
-        }
-
-        logger.info { "creating service jobs" }
-        servicesRepository.list(adminPermissions()).forEach {
-            createJobs(it)
-        }
-    }
+    fun createJobs() = jobManager.createJobsForExisting("service", { servicesRepository.list(adminPermissions()) }, ::createJobs)
 
     private fun createJobs(service: ServiceEntity) {
         logger.info { "creating jobs for ${service.logText()}" }
@@ -122,7 +111,7 @@ class ServicesService(
     ): ServiceEntity? {
         val existing = servicesRepository.get(id, permissions) ?: return null
         val manager = requireManager(existing.type)
-        throwOnValidationErrors(manager.validateOnUpdate(existing, configuration))
+        manager.validateOnUpdate(existing, configuration).throwIfInvalid()
 
         return servicesRepository
             .update(id, configuration, permissions)
@@ -168,7 +157,7 @@ class ServicesService(
         attributes: Map<String, Any>,
     ) {
         val manager = requireManager(type)
-        throwOnValidationErrors(manager.validateStep(stepId, attributes))
+        manager.validateStep(stepId, attributes).throwIfInvalid()
     }
 
     private fun requireManager(type: String): ServiceManager =
@@ -176,10 +165,4 @@ class ServicesService(
             ?: throw ValidationErrorsException(
                 listOf(ErrorMessage("UNKNOWN_TYPE", "type", "unknown service type '$type'")),
             )
-
-    private fun throwOnValidationErrors(errors: List<ErrorMessage>) {
-        if (errors.isNotEmpty()) {
-            throw ValidationErrorsException(errors)
-        }
-    }
 }

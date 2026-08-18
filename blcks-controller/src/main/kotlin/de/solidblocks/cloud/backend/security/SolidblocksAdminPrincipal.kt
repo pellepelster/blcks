@@ -10,15 +10,13 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority
  * authenticated with the configured (or generated) admin token. Controllers can
  * read it via `@AuthenticationPrincipal SolidblocksAdminPrincipal`.
  */
-object SolidblocksAdminPrincipal
+object SolidblocksAdminPrincipal : SolidblocksPrincipal
 
 /**
  * Authentication backing [SolidblocksAdminPrincipal]. Carries the `ROLE_ADMIN`
  * authority so admin endpoints can be scoped to it.
  */
-class SolidblocksAdminAuthenticationToken :
-    AbstractAuthenticationToken(listOf(SimpleGrantedAuthority(ADMIN_ROLE))),
-    SolidblocksPrincipal {
+class SolidblocksAdminAuthenticationToken : AbstractAuthenticationToken(listOf(SimpleGrantedAuthority(ADMIN_ROLE))) {
     init {
         isAuthenticated = true
     }

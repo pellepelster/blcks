@@ -1,12 +1,14 @@
 package de.solidblocks.cloud.backend.user
 
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
+import de.solidblocks.cloud.backend.error.ValidationErrorsException
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -37,16 +39,21 @@ class UserServiceTest
         @Test
         fun `addUser persists a user with a valid name`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant.id
-            userService.addUser("valid-user", UUID.randomUUID().toString(), tenant)
-            userService.hasUser(tenant, "valid-user") shouldBe true
+            val sub = UUID.randomUUID().toString()
+
+            val created = userService.addUser("valid-user", sub, tenant)
+
+            userService.getBySub(sub) shouldBe created
         }
 
         @Test
         fun `addUser rejects an invalid name as a safety net and persists nothing`() {
             val tenant = TenantId(newId())
-            shouldThrow<IllegalArgumentException> {
-                userService.addUser("AB", UUID.randomUUID().toString(), tenant)
+            val sub = UUID.randomUUID().toString()
+
+            shouldThrow<ValidationErrorsException> {
+                userService.addUser("AB", sub, tenant)
             }
-            userService.hasUser(tenant, "AB") shouldBe false
+            userService.getBySub(sub).shouldBeNull()
         }
     }

@@ -233,10 +233,6 @@ class ServersRepository(
         permissions: ResourcePermissions,
     ) = list(permissions, SERVERS.SERVER_TYPE.eq(serverType.uuid))
 
-    fun listUnassigned(permissions: ResourcePermissions) =
-        list(permissions, SERVERS.TENANT.isNull.and(SERVERS.ENVIRONMENT.isNull))
-            .filterIsInstance<ServerEntity>()
-
     fun list(
         tenant: TenantId,
         permissions: ResourcePermissions,

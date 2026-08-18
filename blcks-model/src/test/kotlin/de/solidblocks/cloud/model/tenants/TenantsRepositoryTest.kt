@@ -64,12 +64,12 @@ class TenantsRepositoryTest
         }
 
         @Test
-        fun `exists reflects whether a tenant of that name is present`() {
+        fun `get by name reflects whether a tenant of that name is present`() {
             val name = randomName("tenant")
 
-            repository.exists(TenantName(name), adminPermissions()) shouldBe false
+            (repository.get(TenantName(name), adminPermissions()) != null) shouldBe false
             repository.create(name, adminPermissions())
-            repository.exists(TenantName(name), adminPermissions()) shouldBe true
+            (repository.get(TenantName(name), adminPermissions()) != null) shouldBe true
         }
 
         @Test

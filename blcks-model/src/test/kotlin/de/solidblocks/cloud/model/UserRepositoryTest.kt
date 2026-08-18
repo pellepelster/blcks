@@ -24,13 +24,6 @@ class UserRepositoryTest
         private val repository: UserRepository,
     ) {
         @Test
-        fun `hasUser is false when the user does not exist`(modelTestbed: ModelTestbed) {
-            val tenant = modelTestbed.tenantFixture().tenant.id
-
-            repository.hasUser(tenant, "alice") shouldBe false
-        }
-
-        @Test
         fun `create persists the user linked to its tenant`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant.id
             val before = Instant.now().minusSeconds(60)
@@ -42,8 +35,8 @@ class UserRepositoryTest
             created.keycloakSub shouldBe "sub-alice"
             created.tenant shouldBe tenant
             created.created shouldBeGreaterThan before
-            repository.hasUser(tenant, "alice") shouldBe true
-            repository.hasUserBySub("sub-alice") shouldBe true
+            repository.getUser(tenant, "alice") shouldBe created
+            repository.getBySub("sub-alice") shouldBe created
         }
 
         @Test
@@ -72,8 +65,8 @@ class UserRepositoryTest
 
             repository.getUser(tenantA, "alice") shouldBe userA
             repository.getUser(tenantA, "alice")?.tenant shouldBe tenantA
-            repository.hasUser(tenantB, "alice") shouldBe true
-            repository.hasUser(tenantC, "alice") shouldBe false
+            repository.getUser(tenantB, "alice")?.tenant shouldBe tenantB
+            repository.getUser(tenantC, "alice").shouldBeNull()
         }
 
         @Test

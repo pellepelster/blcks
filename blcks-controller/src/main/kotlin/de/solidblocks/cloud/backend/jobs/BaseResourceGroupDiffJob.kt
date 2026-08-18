@@ -79,6 +79,4 @@ abstract class BaseResourceGroupDiffJob<T, ID, NAME, RESOURCE, S>(
         entity: T,
         currentStatus: S?,
     )
-
-    abstract fun afterFirstDiff(entity: T)
 }

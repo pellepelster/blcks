@@ -12,7 +12,7 @@ import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfiguration
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationCreateWizard
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationEditor
 import de.solidblocks.cloud.backend.service.model.TextConfigurationOption
-import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.model.ModelConstants.DEFAULT_RESOURCE_GROUP_NAME
 import de.solidblocks.cloud.model.entities.ResourceGroupName
 import de.solidblocks.cloud.model.entities.ServiceId
@@ -46,20 +46,20 @@ import java.util.UUID
     ],
 )
 @ExtendWith(ModelTestbedExtension::class)
-class ServicesServiceTest
+class ServiceServiceTest
     @Autowired
     constructor(
-        private val servicesService: ServicesService,
+        private val serviceService: ServiceService,
         private val deploymentService: DeploymentService,
         private val tenantProvisioner: TenantProvisioner,
-        private val tenantsService: TenantsService,
+        private val tenantService: TenantService,
         private val validatingServiceManager: ValidatingServiceManager,
         private val scheduler: Scheduler,
     ) {
         private fun provisionTenant(): TenantEntity {
             val name = randomName("tenant")
             tenantProvisioner.provision(name, UUID.randomUUID().toString())
-            return tenantsService.getByName(TenantName(name), adminPermissions())!!
+            return tenantService.getByName(TenantName(name), adminPermissions())!!
         }
 
         private fun permissions(tenant: TenantEntity) = ResourcePermissions.tenantPermissions(tenant.name)
@@ -67,7 +67,7 @@ class ServicesServiceTest
         private fun pagesService(
             tenant: TenantEntity,
             name: String,
-        ) = servicesService.createFromWizard(tenant.id, "pages", name, emptyMap(), permissions(tenant))
+        ) = serviceService.createFromWizard(tenant.id, "pages", name, emptyMap(), permissions(tenant))
 
         @Test
         fun `create attaches the service to the tenant's default resource group`() {
@@ -86,7 +86,7 @@ class ServicesServiceTest
             val configuration = mapOf<String, Any>("image" to "nginx")
 
             val service =
-                servicesService.createFromWizard(tenant.id, "validating", "svc", configuration, permissions(tenant))
+                serviceService.createFromWizard(tenant.id, "validating", "svc", configuration, permissions(tenant))
 
             service.name shouldBe ServiceName("svc")
             service.type shouldBe "validating"
@@ -98,7 +98,7 @@ class ServicesServiceTest
             val tenant = provisionTenant()
 
             shouldThrow<ValidationErrorsException> {
-                servicesService.createFromWizard(
+                serviceService.createFromWizard(
                     tenant.id,
                     "validating",
                     "rejected",
@@ -107,7 +107,7 @@ class ServicesServiceTest
                 )
             }
 
-            servicesService.list(tenant.id, permissions(tenant)) shouldHaveSize 0
+            serviceService.list(tenant.id, permissions(tenant)) shouldHaveSize 0
         }
 
         @Test
@@ -115,7 +115,7 @@ class ServicesServiceTest
             val tenant = provisionTenant()
 
             shouldThrow<ValidationErrorsException> {
-                servicesService.createFromWizard(tenant.id, "unknown", "svc", emptyMap(), permissions(tenant))
+                serviceService.createFromWizard(tenant.id, "unknown", "svc", emptyMap(), permissions(tenant))
             }
         }
 
@@ -123,22 +123,22 @@ class ServicesServiceTest
         fun `update rejects an invalid configuration`() {
             val tenant = provisionTenant()
             val service =
-                servicesService.createFromWizard(tenant.id, "validating", "svc", emptyMap(), permissions(tenant))
+                serviceService.createFromWizard(tenant.id, "validating", "svc", emptyMap(), permissions(tenant))
 
             shouldThrow<ValidationErrorsException> {
-                servicesService.update(service.id, mapOf("reject" to true), permissions(tenant))
+                serviceService.update(service.id, mapOf("reject" to true), permissions(tenant))
             }
         }
 
         @Test
         fun `delete soft-deletes a service and removes it from the list`() {
             val tenant = provisionTenant()
-            val a = servicesService.createFromWizard(tenant.id, "validating", "svc-a", emptyMap(), permissions(tenant))
+            val a = serviceService.createFromWizard(tenant.id, "validating", "svc-a", emptyMap(), permissions(tenant))
 
-            servicesService.delete(a.id, permissions(tenant)) shouldBe true
+            serviceService.delete(a.id, permissions(tenant)) shouldBe true
 
-            servicesService.get(a.id, permissions(tenant)).shouldBeNull()
-            servicesService.list(tenant.id, permissions(tenant)).map { it.id } shouldBe emptyList()
+            serviceService.get(a.id, permissions(tenant)).shouldBeNull()
+            serviceService.list(tenant.id, permissions(tenant)).map { it.id } shouldBe emptyList()
         }
 
         @Test
@@ -154,9 +154,9 @@ class ServicesServiceTest
         fun `delete removes the service's scheduled jobs`() {
             val tenant = provisionTenant()
             val service =
-                servicesService.createFromWizard(tenant.id, "validating", "svc-jobs", emptyMap(), permissions(tenant))
+                serviceService.createFromWizard(tenant.id, "validating", "svc-jobs", emptyMap(), permissions(tenant))
 
-            servicesService.delete(service.id, permissions(tenant)) shouldBe true
+            serviceService.delete(service.id, permissions(tenant)) shouldBe true
 
             scheduler.checkExists(JobKey.jobKey("ServiceHealthCheckJob", service.id.toString())) shouldBe false
         }
@@ -175,36 +175,36 @@ class ServicesServiceTest
             modelTestbed.deploymentsRepository.create(service.id, environment.id, adminPermissions(), version = 1)
 
             val exception =
-                shouldThrow<ValidationErrorsException> { servicesService.delete(service.id, permissions(tenant)) }
+                shouldThrow<ValidationErrorsException> { serviceService.delete(service.id, permissions(tenant)) }
             exception.errors.single().code shouldBe "SERVICE_DEPLOYED"
             exception.errors.single().field shouldBe ""
 
-            servicesService.get(service.id, permissions(tenant)).shouldNotBeNull()
+            serviceService.get(service.id, permissions(tenant)).shouldNotBeNull()
         }
 
         @Test
         fun `delete returns false for an unknown service`() {
             val tenant = provisionTenant()
 
-            servicesService.delete(ServiceId(UUID.randomUUID()), permissions(tenant)) shouldBe false
+            serviceService.delete(ServiceId(UUID.randomUUID()), permissions(tenant)) shouldBe false
         }
 
         @Test
         fun `validateWizardStep rejects invalid step attributes`() {
             shouldThrow<ValidationErrorsException> {
-                servicesService.validateWizardStep("validating", "step", mapOf("reject" to true))
+                serviceService.validateWizardStep("validating", "step", mapOf("reject" to true))
             }
         }
 
         @Test
         fun `validateWizardStep passes for valid step attributes`() {
-            servicesService.validateWizardStep("validating", "step", mapOf("image" to "nginx"))
+            serviceService.validateWizardStep("validating", "step", mapOf("image" to "nginx"))
         }
 
         @Test
         fun `validateWizardStep rejects an unknown service type`() {
             shouldThrow<ValidationErrorsException> {
-                servicesService.validateWizardStep("unknown", "step", emptyMap())
+                serviceService.validateWizardStep("unknown", "step", emptyMap())
             }
         }
 
@@ -214,7 +214,7 @@ class ServicesServiceTest
             pagesService(tenant, "service-a")
             pagesService(tenant, "service-b")
 
-            servicesService.list(tenant.id, permissions(tenant)) shouldHaveSize 2
+            serviceService.list(tenant.id, permissions(tenant)) shouldHaveSize 2
         }
 
         @Test
@@ -222,8 +222,8 @@ class ServicesServiceTest
             val tenant = provisionTenant()
             val created = pagesService(tenant, "my-service")
 
-            servicesService.get(created.id, permissions(tenant))?.id shouldBe created.id
-            servicesService.get(ServiceId(UUID.randomUUID()), permissions(tenant)).shouldBeNull()
+            serviceService.get(created.id, permissions(tenant))?.id shouldBe created.id
+            serviceService.get(ServiceId(UUID.randomUUID()), permissions(tenant)).shouldBeNull()
         }
 
         @Test
@@ -231,10 +231,10 @@ class ServicesServiceTest
             val tenant = provisionTenant()
             val configuration = mapOf<String, Any>("image" to "nginx", "port" to "8080")
             val service =
-                servicesService.createFromWizard(tenant.id, "validating", "svc", configuration, permissions(tenant))
+                serviceService.createFromWizard(tenant.id, "validating", "svc", configuration, permissions(tenant))
 
-            servicesService.getConfiguration(service.id, permissions(tenant)) shouldBe configuration
-            servicesService.getConfiguration(ServiceId(UUID.randomUUID()), permissions(tenant)).shouldBeNull()
+            serviceService.getConfiguration(service.id, permissions(tenant)) shouldBe configuration
+            serviceService.getConfiguration(ServiceId(UUID.randomUUID()), permissions(tenant)).shouldBeNull()
         }
 
         @Test
@@ -243,10 +243,10 @@ class ServicesServiceTest
             val service = pagesService(tenant, "my-service")
             val configuration = mapOf<String, Any>("port" to "5432")
 
-            val updated = servicesService.update(service.id, configuration, permissions(tenant))!!
+            val updated = serviceService.update(service.id, configuration, permissions(tenant))!!
 
             // the pages manager overlays its (empty) domain connections on every read
-            servicesService.getConfiguration(updated.id, permissions(tenant)) shouldBe
+            serviceService.getConfiguration(updated.id, permissions(tenant)) shouldBe
                 configuration + ("domains" to emptyList<String>())
         }
 
@@ -255,18 +255,18 @@ class ServicesServiceTest
             val tenant = provisionTenant()
             val created = pagesService(tenant, "my-service")
 
-            val updated = servicesService.update(created.id, emptyMap(), permissions(tenant))
+            val updated = serviceService.update(created.id, emptyMap(), permissions(tenant))
 
             updated?.id shouldBe created.id
             updated?.name shouldBe ServiceName("my-service")
-            servicesService.get(created.id, permissions(tenant))?.name shouldBe ServiceName("my-service")
+            serviceService.get(created.id, permissions(tenant))?.name shouldBe ServiceName("my-service")
         }
 
         @Test
         fun `update returns null for an unknown service`() {
             val tenant = provisionTenant()
 
-            servicesService.update(ServiceId(UUID.randomUUID()), emptyMap(), permissions(tenant)).shouldBeNull()
+            serviceService.update(ServiceId(UUID.randomUUID()), emptyMap(), permissions(tenant)).shouldBeNull()
         }
 
         @Test
@@ -275,8 +275,8 @@ class ServicesServiceTest
             val tenantB = provisionTenant()
             val service = pagesService(tenantA, "service-a")
 
-            servicesService.update(service.id, mapOf("image" to "hijacked"), permissions(tenantB)).shouldBeNull()
-            servicesService.get(service.id, permissions(tenantA))?.name shouldBe ServiceName("service-a")
+            serviceService.update(service.id, mapOf("image" to "hijacked"), permissions(tenantB)).shouldBeNull()
+            serviceService.get(service.id, permissions(tenantA))?.name shouldBe ServiceName("service-a")
         }
 
         @Test
@@ -285,7 +285,7 @@ class ServicesServiceTest
             val configuration = mapOf<String, Any>("image" to "nginx")
 
             val service =
-                servicesService.createFromWizard(tenant.id, "validating", "hooked", configuration, permissions(tenant))
+                serviceService.createFromWizard(tenant.id, "validating", "hooked", configuration, permissions(tenant))
 
             val call = validatingServiceManager.afterCreateCalls.single { it.first.id == service.id }
             call.first.name shouldBe ServiceName("hooked")
@@ -296,10 +296,10 @@ class ServicesServiceTest
         fun `update invokes the manager's afterUpdate hook`() {
             val tenant = provisionTenant()
             val service =
-                servicesService.createFromWizard(tenant.id, "validating", "hooked", emptyMap(), permissions(tenant))
+                serviceService.createFromWizard(tenant.id, "validating", "hooked", emptyMap(), permissions(tenant))
             val configuration = mapOf<String, Any>("image" to "nginx")
 
-            servicesService.update(service.id, configuration, permissions(tenant))
+            serviceService.update(service.id, configuration, permissions(tenant))
 
             val call = validatingServiceManager.afterUpdateCalls.single { it.first.id == service.id }
             call.second shouldBe configuration
@@ -310,7 +310,7 @@ class ServicesServiceTest
             val tenant = provisionTenant()
 
             shouldThrow<ValidationErrorsException> {
-                servicesService.createFromWizard(
+                serviceService.createFromWizard(
                     tenant.id,
                     "validating",
                     "rejected-hook",
@@ -336,7 +336,7 @@ class ServicesServiceTest
             val tenant = provisionTenant()
             val service = pagesService(tenant, "redeployed-page")
 
-            servicesService.update(service.id, emptyMap(), permissions(tenant))
+            serviceService.update(service.id, emptyMap(), permissions(tenant))
 
             deploymentService.list(permissions(tenant)).count { it.service.id == service.id } shouldBe 2
         }
@@ -345,9 +345,9 @@ class ServicesServiceTest
         fun `listByType returns only services of the given type`() {
             val tenant = provisionTenant()
             pagesService(tenant, "site-a")
-            servicesService.createFromWizard(tenant.id, "validating", "other", emptyMap(), permissions(tenant))
+            serviceService.createFromWizard(tenant.id, "validating", "other", emptyMap(), permissions(tenant))
 
-            val pages = servicesService.listByType(tenant.id, "pages", permissions(tenant))
+            val pages = serviceService.listByType(tenant.id, "pages", permissions(tenant))
 
             pages.map { it.name } shouldBe listOf(ServiceName("site-a"))
         }
@@ -359,7 +359,7 @@ class ServicesServiceTest
             pagesService(tenantA, "service-a")
             pagesService(tenantB, "service-b")
 
-            servicesService.list(tenantA.id, permissions(tenantA)) shouldHaveSize 1
+            serviceService.list(tenantA.id, permissions(tenantA)) shouldHaveSize 1
         }
     }
 
@@ -367,7 +367,7 @@ class ServicesServiceTest
 class ValidatingServiceManager : ServiceManager {
     override val type = "validating"
 
-    override fun frontendConfiguration() =
+    override val frontendConfiguration =
         ServiceFrontendConfiguration(
             type,
             ServiceFrontendConfigurationCreateWizard(

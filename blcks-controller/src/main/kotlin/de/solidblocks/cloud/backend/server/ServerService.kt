@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.server
 
+import de.solidblocks.base.RandomSecrets
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.cloud.ansible.roles.CommonRole
 import de.solidblocks.cloud.api.resources.ResourceGroup
@@ -28,7 +29,6 @@ import de.solidblocks.cloud.model.servers.ServersRepository
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
 import de.solidblocks.core.lookup.SecretLookup
 import de.solidblocks.core.secret.SecretService
-import de.solidblocks.core.utils.isOpenApiProfile
 import de.solidblocks.provider.ansible.AnsibleHttpNotify
 import de.solidblocks.provider.ansible.AnsibleRoles
 import de.solidblocks.provider.libvirt.LibvirtVm
@@ -36,12 +36,9 @@ import de.solidblocks.ssh.SSHKeyUtils
 import de.solidblocks.ssh.toPem
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
-import org.springframework.core.env.Environment
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.security.MessageDigest
-import java.security.SecureRandom
-import java.util.Base64
 
 data class ServerView(
     val server: BaseServerEntity,
@@ -50,7 +47,7 @@ data class ServerView(
 )
 
 @Service
-class ServersService(
+class ServerService(
     private val repository: ServersRepository,
     private val environmentServersRepository: EnvironmentServersRepository,
     private val serverTypeService: ServerTypeService,
@@ -60,7 +57,6 @@ class ServersService(
     private val secretService: SecretService,
     private val jobManager: JobManager,
     private val baseConfiguration: SolidblocksBaseConfiguration,
-    private val environment: Environment,
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -117,7 +113,7 @@ class ServersService(
             server.id,
             SSHKeyUtils.ED25519.publicKeyToOpenSsh(sshKey.publicKey),
         )
-        secretService.create(SecretType.ServerApiSecret, server.id, generateApiSecret())
+        secretService.create(SecretType.ServerApiSecret, server.id, RandomSecrets.urlSafeToken())
 
         createJobs(server)
 
@@ -125,16 +121,7 @@ class ServersService(
     }
 
     @PostConstruct
-    fun createJobs() {
-        if (environment.isOpenApiProfile()) {
-            return
-        }
-
-        logger.info { "creating tenant jobs" }
-        environmentServersRepository.list(adminPermissions()).forEach {
-            createJobs(it)
-        }
-    }
+    fun createJobs() = jobManager.createJobsForExisting("server", { environmentServersRepository.list(adminPermissions()) }, ::createJobs)
 
     private fun createJobs(entity: EnvironmentServerEntity) {
         logger.info { "creating jobs for ${entity.logText()}" }
@@ -263,36 +250,49 @@ class ServersService(
         permissions: ResourcePermissions,
     ) = repository.updateIpAddresses(id, ipAddressV4, ipAddressV6, permissions)
 
+    /**
+     * A secret of the server, or null when [id] is not visible with [permissions] - the
+     * visibility check is what the accessors below are for, so none of them may bypass it.
+     */
+    private fun secret(
+        type: SecretType<ServerId>,
+        id: ServerId,
+        permissions: ResourcePermissions,
+    ): String? = repository.get(id, permissions)?.let { secretService.get(type, it.id) }
+
     fun sshPrivateKey(
         id: ServerId,
         permissions: ResourcePermissions,
-    ): String? = repository.get(id, permissions)?.let { secretService.get(SecretType.ServerSshPrivateKey, it.id) }
+    ): String? = secret(SecretType.ServerSshPrivateKey, id, permissions)
 
     fun sshPublicKey(
         id: ServerId,
         permissions: ResourcePermissions,
-    ): String? = repository.get(id, permissions)?.let { secretService.get(SecretType.ServerSshPublicKey, it.id) }
+    ): String? = secret(SecretType.ServerSshPublicKey, id, permissions)
 
     fun apiSecret(
         id: ServerId,
         permissions: ResourcePermissions,
-    ): String? = repository.get(id, permissions)?.let { secretService.get(SecretType.ServerApiSecret, it.id) }
+    ): String? = secret(SecretType.ServerApiSecret, id, permissions)
 
     /**
      * Resolves the server owning [candidate] as its api secret, or null if no server matches.
      * Used to authenticate ansible event callbacks, which happens before any tenant context
      * exists - hence the admin-scoped enumeration instead of a permissions parameter.
+     *
+     * Only environment servers are considered: [create] is the only thing minting a
+     * `ServerApiSecret`, and it only ever creates those, so every other server would cost a
+     * lookup that cannot match. The remaining scan is still linear in the number of servers
+     * and decrypts one secret per candidate - making it a keyed lookup needs a searchable
+     * column on the secret, which the encrypted-at-rest storage deliberately does not have.
      */
-    fun resolveApiSecret(candidate: String): BaseServerEntity? =
-        repository.list(adminPermissions()).firstOrNull { server ->
+    fun resolveApiSecret(candidate: String): BaseServerEntity? {
+        val expected = candidate.toByteArray()
+
+        return environmentServersRepository.list(adminPermissions()).firstOrNull { server ->
             secretService.get(SecretType.ServerApiSecret, server.id)?.let {
-                MessageDigest.isEqual(it.toByteArray(), candidate.toByteArray())
+                MessageDigest.isEqual(it.toByteArray(), expected)
             } ?: false
         }
-
-    private fun generateApiSecret(): String {
-        val bytes = ByteArray(32)
-        SecureRandom().nextBytes(bytes)
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
     }
 }

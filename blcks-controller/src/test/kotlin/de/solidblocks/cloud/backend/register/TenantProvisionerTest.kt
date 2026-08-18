@@ -2,7 +2,7 @@ package de.solidblocks.cloud.backend.register
 
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
-import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.model.ModelConstants.DEFAULT_RESOURCE_GROUP_NAME
 import de.solidblocks.cloud.model.entities.ResourceGroupName
 import de.solidblocks.cloud.model.entities.TenantName
@@ -27,7 +27,7 @@ class TenantProvisionerTest
     @Autowired
     constructor(
         private val tenantProvisioner: TenantProvisioner,
-        private val tenantsService: TenantsService,
+        private val tenantService: TenantService,
         private val resourceGroupService: ResourceGroupService,
     ) {
         @Test
@@ -36,7 +36,7 @@ class TenantProvisionerTest
 
             tenantProvisioner.provision(name, UUID.randomUUID().toString())
 
-            val tenant = tenantsService.getByName(TenantName(name), adminPermissions())
+            val tenant = tenantService.getByName(TenantName(name), adminPermissions())
             tenant.shouldNotBeNull()
 
             val resourceGroup = resourceGroupService.getDefault(tenant.id, adminPermissions())

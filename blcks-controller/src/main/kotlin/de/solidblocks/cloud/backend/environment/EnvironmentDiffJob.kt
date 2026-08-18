@@ -1,11 +1,7 @@
 package de.solidblocks.cloud.backend.environment
 
-import de.solidblocks.cloud.api.resources.ResourceGroup
-import de.solidblocks.cloud.backend.jobs.BaseResourceGroupDiffJob
-import de.solidblocks.cloud.model.ModelConstants.environmentResourceId
+import de.solidblocks.cloud.backend.jobs.BaseEntityStatusJob
 import de.solidblocks.cloud.model.entities.EnvironmentId
-import de.solidblocks.cloud.model.entities.EnvironmentName
-import de.solidblocks.cloud.model.entities.EnvironmentResourceId
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentStatus
 import de.solidblocks.cloud.model.environments.EnvironmentsRepository
@@ -15,41 +11,33 @@ import org.springframework.context.ApplicationContext
 import org.springframework.stereotype.Component
 import java.util.UUID
 
+/**
+ * Status job for environments, reporting [EnvironmentStatus.ok] unconditionally.
+ *
+ * An environment owns no provisioned infrastructure of its own - its servers do - so there is
+ * nothing to diff yet. Without a status job at all it would stay `unknown` forever, which reads
+ * as "broken" in the console; this reports the environment itself as healthy until there is
+ * something real to reconcile. Replace [entityStatus] with an actual diff once environments gain
+ * reconcilable state.
+ *
+ * Runs on every status so it also recovers an entity from `error`.
+ */
 @Component
 class EnvironmentDiffJob(
     applicationContext: ApplicationContext,
     repository: EnvironmentsRepository,
-    val service: EnvironmentService,
-) : BaseResourceGroupDiffJob<EnvironmentEntity, EnvironmentId, EnvironmentName, EnvironmentResourceId, EnvironmentStatus>(
+) : BaseEntityStatusJob<EnvironmentEntity, EnvironmentId, EnvironmentStatus>(
         applicationContext,
         repository,
         EnvironmentDiffJob::class,
-        EnvironmentStatus.ok,
-        EnvironmentStatus.pending,
         EnvironmentStatus.error,
     ) {
-    override fun createResourceGroup(entity: EnvironmentEntity) = ResourceGroup("environment-${environmentResourceId(entity)}")
+    override fun entityStatus(
+        entity: EnvironmentEntity,
+        jobData: JobDataMap,
+    ) = EnvironmentStatus.ok
 
     override fun parentEntity(entity: EnvironmentEntity): ParentStatusReference<*>? = null
 
-    override fun afterFirstDiff(entity: EnvironmentEntity) {
-    }
-
     override fun entityId(uuid: UUID) = EnvironmentId(uuid)
-
-    override fun onStatusChange(
-        entity: EnvironmentEntity,
-        oldStatus: EnvironmentStatus?,
-        newStatus: EnvironmentStatus,
-        jobData: JobDataMap,
-    ) {
-        // jobManager.scheduleOneShot(entity, TenantApplyJob::class.java)
-    }
-
-    override fun onDiff(
-        entity: EnvironmentEntity,
-        currentStatus: EnvironmentStatus?,
-    ) {
-        // jobManager.scheduleOneShot(entity, TenantApplyJob::class.java)
-    }
 }

@@ -1,11 +1,7 @@
 package de.solidblocks.cloud.backend.tenant
 
-import de.solidblocks.cloud.api.resources.ResourceGroup
-import de.solidblocks.cloud.backend.jobs.BaseResourceGroupDiffJob
-import de.solidblocks.cloud.model.ModelConstants.tenantResourceId
+import de.solidblocks.cloud.backend.jobs.BaseEntityStatusJob
 import de.solidblocks.cloud.model.entities.TenantId
-import de.solidblocks.cloud.model.entities.TenantName
-import de.solidblocks.cloud.model.entities.TenantResourceId
 import de.solidblocks.cloud.model.status.ParentStatusReference
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.cloud.model.tenants.TenantStatus
@@ -15,41 +11,33 @@ import org.springframework.context.ApplicationContext
 import org.springframework.stereotype.Component
 import java.util.UUID
 
+/**
+ * Status job for tenants, reporting [TenantStatus.ok] unconditionally.
+ *
+ * A tenant owns no provisioned infrastructure of its own - its environments and services do -
+ * so there is nothing to diff yet. Without a status job at all it would stay `unknown` forever,
+ * which reads as "broken" in the console; this reports the tenant itself as healthy until there
+ * is something real to reconcile. Replace [entityStatus] with an actual diff once tenants gain
+ * reconcilable state.
+ *
+ * Runs on every status so it also recovers an entity from `error`.
+ */
 @Component
 class TenantDiffJob(
     applicationContext: ApplicationContext,
     repository: TenantsRepository,
-    val service: TenantsService,
-) : BaseResourceGroupDiffJob<TenantEntity, TenantId, TenantName, TenantResourceId, TenantStatus>(
+) : BaseEntityStatusJob<TenantEntity, TenantId, TenantStatus>(
         applicationContext,
         repository,
         TenantDiffJob::class,
-        TenantStatus.ok,
-        TenantStatus.pending,
         TenantStatus.error,
     ) {
-    override fun createResourceGroup(entity: TenantEntity) = ResourceGroup("tenant-${tenantResourceId(entity)}")
+    override fun entityStatus(
+        entity: TenantEntity,
+        jobData: JobDataMap,
+    ) = TenantStatus.ok
 
     override fun parentEntity(entity: TenantEntity): ParentStatusReference<*>? = null
 
-    override fun afterFirstDiff(entity: TenantEntity) {
-    }
-
     override fun entityId(uuid: UUID) = TenantId(uuid)
-
-    override fun onStatusChange(
-        entity: TenantEntity,
-        oldStatus: TenantStatus?,
-        newStatus: TenantStatus,
-        jobData: JobDataMap,
-    ) {
-        // jobManager.scheduleOneShot(entity, TenantApplyJob::class.java)
-    }
-
-    override fun onDiff(
-        entity: TenantEntity,
-        currentStatus: TenantStatus?,
-    ) {
-        // jobManager.scheduleOneShot(entity, TenantApplyJob::class.java)
-    }
 }

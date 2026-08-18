@@ -23,8 +23,7 @@ abstract class BaseEntityStatusJob<T, ID, S>(
     protected val errorStatus: S,
     /** The statuses this job runs for. An entity with no status row yet always runs. */
     private val runOnStatuses: Set<S> = errorStatus.declaringJavaClass.enumConstants.toSet(),
-    backoff: Boolean = false,
-) : BaseEntityJob<T, ID>(applicationContext, repository, loggerName, backoff)
+) : BaseEntityJob<T, ID>(applicationContext, repository, loggerName)
     where T : Entity<ID>, T : HasEntityStatus<S>, ID : EntityId, S : Enum<S>, S : EntityStatusValue {
     protected val entityStatusService = applicationContext.getBean(EntityStatusService::class.java)
 

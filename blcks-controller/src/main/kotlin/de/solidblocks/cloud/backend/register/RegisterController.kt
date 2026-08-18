@@ -3,6 +3,7 @@ package de.solidblocks.cloud.backend.register
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.register.model.RegisterRequest
 import de.solidblocks.cloud.backend.register.model.RegisterResponse
+import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController
 class RegisterController(
     private val registrationService: RegistrationService,
 ) {
+    @Operation(operationId = "register")
     @PostMapping(value = ["/register"])
     @ApiResponses(
         ApiResponse(responseCode = "200", description = "Registration succeeded"),

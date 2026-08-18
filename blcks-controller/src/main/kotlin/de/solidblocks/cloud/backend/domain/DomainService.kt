@@ -3,6 +3,7 @@ package de.solidblocks.cloud.backend.domain
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.cloud.backend.error.ValidationErrorsException
+import de.solidblocks.cloud.backend.error.throwIfInvalid
 import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.validation.validateDomainName
 import de.solidblocks.cloud.model.domains.DomainEntity
@@ -14,20 +15,17 @@ import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.entities.logText
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
-import de.solidblocks.core.utils.isOpenApiProfile
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
-import org.springframework.core.env.Environment
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 /** Owns the `Domain` entity; the only code that talks to [DomainsRepository]. */
 @Service
-class DomainsService(
+class DomainService(
     private val repository: DomainsRepository,
     private val jobManager: JobManager,
     private val baseConfiguration: SolidblocksBaseConfiguration,
-    private val environment: Environment,
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -42,10 +40,7 @@ class DomainsService(
         // Domain names are case-insensitive (RFC 1035), store the canonical lowercase form.
         val canonicalName = name.trim().lowercase()
 
-        val formatErrors = validate(canonicalName)
-        if (formatErrors.isNotEmpty()) {
-            throw ValidationErrorsException(formatErrors)
-        }
+        validate(canonicalName).throwIfInvalid()
 
         // Uniqueness is global across all tenants, only meaningful once the input is well-formed.
         if (repository.existsAnywhere(DomainName(canonicalName))) {
@@ -58,16 +53,7 @@ class DomainsService(
     }
 
     @PostConstruct
-    fun createJobs() {
-        if (environment.isOpenApiProfile()) {
-            return
-        }
-
-        logger.info { "creating domain jobs" }
-        repository.list(adminPermissions()).forEach {
-            createJobs(it)
-        }
-    }
+    fun createJobs() = jobManager.createJobsForExisting("domain", { repository.list(adminPermissions()) }, ::createJobs)
 
     private fun createJobs(domain: DomainEntity) {
         logger.info { "creating jobs for ${domain.logText()}" }

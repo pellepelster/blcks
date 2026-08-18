@@ -22,6 +22,11 @@ import org.springframework.transaction.annotation.Transactional
 class UserRepository(
     dsl: DSLContext,
 ) : BaseNamedRepository<User, UserId, UserName>(dsl) {
+    /**
+     * Unlike the other repositories this returns the row it just wrote rather than re-reading it
+     * through a permission-scoped `get`: users are created before any permissions exist for the
+     * tenant they belong to (registration, seeding), so there is nothing to scope the read by.
+     */
     @Transactional
     fun create(
         name: String,
@@ -44,16 +49,9 @@ class UserRepository(
     }
 
     /**
-     * Existence checks used before permissions are established (registration, seeding, auth).
-     * Names are only unique per tenant (idx_users_tenant_name), so lookups are tenant-scoped.
+     * Lookup used before permissions are established (registration, seeding, auth). Names are
+     * only unique per tenant (idx_users_tenant_name), so it is scoped by tenant.
      */
-    fun hasUser(
-        tenant: TenantId,
-        name: String,
-    ): Boolean = dsl.fetchExists(USERS, USERS.TENANT.eq(tenant.uuid).and(USERS.NAME.eq(name)))
-
-    fun hasUserBySub(keycloakSub: String): Boolean = dsl.fetchExists(USERS, USERS.KEYCLOAK_SUB.eq(keycloakSub))
-
     fun getUser(
         tenant: TenantId,
         name: String,

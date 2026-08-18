@@ -5,7 +5,7 @@ import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.error.ValidationErrorsException
 import de.solidblocks.cloud.backend.jobs.DisableJobs
 import de.solidblocks.cloud.backend.service.PagesService
-import de.solidblocks.cloud.backend.service.ServicesService
+import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.entities.DeploymentId
@@ -57,9 +57,9 @@ class TakeoutServiceTest
         private val takeoutJob: TakeoutJob,
         private val repository: TakeoutsRepository,
         private val storage: TakeoutStorageManager,
-        private val servicesService: ServicesService,
+        private val serviceService: ServiceService,
         private val tenantProvisioner: de.solidblocks.cloud.backend.register.TenantProvisioner,
-        private val tenantsService: de.solidblocks.cloud.backend.tenant.TenantsService,
+        private val tenantService: de.solidblocks.cloud.backend.tenant.TenantService,
         private val deploymentService: DeploymentService,
         private val s3StorageBackend: S3StorageBackend,
     ) {
@@ -80,9 +80,9 @@ class TakeoutServiceTest
             // resource group and environment a real tenant is created with
             val name = randomName("tenant")
             tenantProvisioner.provision(name, UUID.randomUUID().toString())
-            val tenant = tenantsService.getByName(TenantName(name), adminPermissions())!!
+            val tenant = tenantService.getByName(TenantName(name), adminPermissions())!!
             val page =
-                servicesService.createFromWizard(
+                serviceService.createFromWizard(
                     tenant.id,
                     PagesService.TYPE,
                     randomName("page"),

@@ -20,7 +20,7 @@ class ServiceManagerRegistryTest {
     ) = object : ServiceManager {
         override val type = type
 
-        override fun frontendConfiguration() = configuration
+        override val frontendConfiguration = configuration
     }
 
     private fun config(type: String) =
