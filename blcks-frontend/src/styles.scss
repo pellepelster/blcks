@@ -1,9 +1,81 @@
 // Global stylesheet. The infra::provision "terminal" theme comes from the
-// shared blcks-theme package: 'theme' is Bootstrap configured with the design
-// tokens, 'components' the custom parts layered on top. IBM Plex fonts are
-// self-hosted via @fontsource and wired in through angular.json's styles array.
-@use 'blcks-theme/scss/theme';
-@use 'blcks-theme/scss/components';
+// shared blcks-theme package (blcks-theme): Bootstrap variable overrides
+// before Bootstrap, custom components after. IBM Plex fonts are self-hosted
+// via @fontsource and wired in through angular.json's styles array.
+@import 'blcks-theme/scss/theme';
+// Bootstrap, imported layer by layer instead of the whole `bootstrap` bundle: the
+// components below are the ones this app actually renders, and the `$utilities` map
+// is cut down to the utility classes the templates use. The full bundle generates
+// ~1300 utility classes for the ~50 in use and ships eleven components (navbar,
+// accordion, carousel, offcanvas, …) that never appear in any template.
+@import 'bootstrap/scss/functions';
+@import 'bootstrap/scss/variables';
+@import 'bootstrap/scss/variables-dark';
+@import 'bootstrap/scss/maps';
+@import 'bootstrap/scss/mixins';
+@import 'bootstrap/scss/utilities';
+
+// Keep only the utility groups the templates bind. `text-bg-*` (activity log) comes
+// from `helpers`, not from this map, so it survives the trim.
+$utilities: map-get-multiple(
+  $utilities,
+  (
+    'display',
+    'flex',
+    'flex-direction',
+    'flex-wrap',
+    'flex-shrink',
+    'justify-content',
+    'align-items',
+    'align-self',
+    'align',
+    'gap',
+    'row-gap',
+    'column-gap',
+    'margin',
+    'margin-top',
+    'margin-end',
+    'margin-bottom',
+    'margin-start',
+    'margin-x',
+    'margin-y',
+    'padding',
+    'padding-top',
+    'padding-end',
+    'padding-bottom',
+    'padding-start',
+    'padding-x',
+    'padding-y',
+    'font-size',
+    'font-weight',
+    'text-align',
+    'color',
+    'text-decoration',
+    'white-space',
+    'overflow'
+  )
+);
+
+@import 'bootstrap/scss/root';
+@import 'bootstrap/scss/reboot';
+@import 'bootstrap/scss/type';
+@import 'bootstrap/scss/images';
+@import 'bootstrap/scss/containers';
+@import 'bootstrap/scss/tables';
+@import 'bootstrap/scss/forms';
+@import 'bootstrap/scss/buttons';
+@import 'bootstrap/scss/transitions';
+@import 'bootstrap/scss/button-group';
+@import 'bootstrap/scss/nav';
+@import 'bootstrap/scss/card';
+@import 'bootstrap/scss/pagination';
+@import 'bootstrap/scss/badge';
+@import 'bootstrap/scss/alert';
+@import 'bootstrap/scss/close';
+@import 'bootstrap/scss/modal';
+@import 'bootstrap/scss/helpers';
+@import 'bootstrap/scss/utilities/api';
+@import 'blcks-theme/scss/components';
 
 // App-level layout helpers shared across screens.
 .page {

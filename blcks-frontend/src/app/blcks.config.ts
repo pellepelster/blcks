@@ -10,12 +10,12 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 
 import { environment } from '../environments/environment';
 import { routes } from './blcks.routes';
-import { BASE_PATH } from './api';
+import { BASE_PATH } from './api/variables';
 import { Auth } from './auth/auth';
 import { authInterceptor } from './auth/auth-interceptor';
 import { unauthorizedInterceptor } from './auth/unauthorized-interceptor';
 import { DomainsEntitySource } from './domains/domains-entity-source';
-import { provideEntitySource } from './dynamic-form';
+import { provideEntitySource } from './dynamic-form/entity-source/entity-source';
 import { Translations } from './i18n';
 
 export const appConfig: ApplicationConfig = {

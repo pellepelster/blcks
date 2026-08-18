@@ -1,0 +1,48 @@
+import { Routes } from '@angular/router';
+
+/**
+ * Visual story pages backing the Playwright specs. `isDevMode()` is a runtime check, so
+ * gating on it still left every `import()` below reachable and the bundler emitted a
+ * chunk per story into production builds. The production configuration swaps this file
+ * for {@link stories.routes.prod} instead, which removes the imports at build time.
+ */
+export const storyRoutes: Routes = [
+  {
+    path: 'stories/input',
+    loadComponent: () => import('./input-stories').then((m) => m.InputStories),
+  },
+  {
+    path: 'stories/config-option',
+    loadComponent: () => import('./config-option-stories').then((m) => m.ConfigOptionStories),
+  },
+  {
+    path: 'stories/colors',
+    loadComponent: () => import('./color-stories').then((m) => m.ColorStories),
+  },
+  {
+    path: 'stories/publish',
+    loadComponent: () => import('./publish-stories').then((m) => m.PublishStories),
+  },
+  {
+    path: 'stories/copy-button',
+    loadComponent: () => import('./copy-button-stories').then((m) => m.CopyButtonStories),
+  },
+  {
+    path: 'stories/entity-status',
+    loadComponent: () => import('./entity-status-stories').then((m) => m.EntityStatusStories),
+  },
+  {
+    path: 'stories/entity-overview-panel',
+    loadComponent: () =>
+      import('./entity-overview-panel-stories').then((m) => m.EntityOverviewPanelStories),
+  },
+  {
+    path: 'stories/time-series-chart',
+    loadComponent: () =>
+      import('./time-series-chart-stories').then((m) => m.TimeSeriesChartStories),
+  },
+  {
+    path: 'stories/i18n',
+    loadComponent: () => import('./i18n-stories').then((m) => m.I18nStories),
+  },
+];
