@@ -19,11 +19,7 @@ import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter
 import java.nio.file.Path
 
-/**
- * Wires the S3 compatible API into an embedding Spring application via `@Import`. The
- * application must provide an [S3AccessCallback] bean - credentials and bucket
- * authorization live there, not in configuration.
- */
+/** Wired into an embedding Spring application via `@Import`; the application must provide an [S3AccessCallback] bean. */
 @Configuration
 @EnableConfigurationProperties(S3Properties::class)
 class S3Configuration {
@@ -86,7 +82,6 @@ class S3Configuration {
     }
 
     companion object {
-        /** Path the S3 API is mounted under. */
         const val PATH_PREFIX = "/s3"
     }
 }

@@ -72,9 +72,6 @@ export async function getKcPage(pageId: KcContext['pageId']): Promise<KcPage> {
                 doUseDefaultCss,
                 classes
             };
-        // Add `case '<pageId>.ftl':` branches here to override individual pages
-        // with your own components. By default every page falls through to
-        // Keycloakify's built-in component.
         default:
             return {
                 PageComponent: await getDefaultPageComponent(pageId),

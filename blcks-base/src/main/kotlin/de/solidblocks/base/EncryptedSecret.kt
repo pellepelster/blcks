@@ -6,7 +6,6 @@ import java.security.SecureRandom
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
-/** An encrypted secret at rest; decryption needs the key matching [keyVersion]. */
 @OptIn(ExperimentalEncodingApi::class)
 data class EncryptedSecret(
     val ciphertext: String,

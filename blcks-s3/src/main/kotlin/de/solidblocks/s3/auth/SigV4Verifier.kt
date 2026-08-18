@@ -23,11 +23,7 @@ data class SigV4Request(
     val rawUri: String,
     val rawQuery: String?,
     val headers: Map<String, List<String>>,
-    /**
-     * The bucket the request addresses, derived by the embedder from the request path
-     * relative to the API's mount point. Passed through to
-     * [S3AccessCallback.resolveSecretKey], not part of the signature.
-     */
+    /** Derived by the embedder from the request path; passed to [S3AccessCallback.resolveSecretKey], not signed. */
     val bucket: String? = null,
 ) {
     fun header(name: String) = headers[name]?.joinToString(",")

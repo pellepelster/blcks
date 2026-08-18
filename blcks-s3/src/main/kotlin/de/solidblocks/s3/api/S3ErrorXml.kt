@@ -3,9 +3,6 @@ package de.solidblocks.s3.api
 import jakarta.servlet.http.HttpServletResponse
 import java.util.UUID
 
-/**
- * Renders S3 style XML error bodies (`<Error><Code>…</Code>…</Error>`).
- */
 object S3ErrorXml {
     fun body(
         code: String,

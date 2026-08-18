@@ -12,10 +12,7 @@ import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 
-/**
- * Renders errors from the [S3Controller] as S3 XML `<Error>` documents. Scoped to the S3
- * controller so the application's JSON error handling stays untouched.
- */
+/** Scoped to the S3 controller so the application's JSON error handling stays untouched. */
 @RestControllerAdvice(assignableTypes = [S3Controller::class])
 class S3ErrorAdvice {
     private val logger = KotlinLogging.logger {}

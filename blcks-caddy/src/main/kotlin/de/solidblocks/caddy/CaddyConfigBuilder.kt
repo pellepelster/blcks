@@ -29,22 +29,6 @@ import de.solidblocks.caddy.model.CaddyTlsAutomation
 import de.solidblocks.caddy.model.CaddyTlsPolicy
 import de.solidblocks.caddy.model.CaddyUpstream
 
-/**
- * Type-safe builder for a [CaddyConfig] (https://caddyserver.com/docs/json):
- *
- * ```
- * caddyConfig {
- *     server("pages") {
- *         listen(":80")
- *         route {
- *             host("blog.blcks.local")
- *             fileServer(root = "/srv/pages/blog")
- *         }
- *         route { respond(200, "ok") }
- *     }
- * }
- * ```
- */
 fun caddyConfig(block: CaddyConfigBuilder.() -> Unit): CaddyConfig = CaddyConfigBuilder().apply(block).build()
 
 @DslMarker
@@ -63,19 +47,11 @@ class CaddyConfigBuilder {
         servers[name] = CaddyServerBuilder().apply(block).build()
     }
 
-    /**
-     * Collects the access records of every server that calls
-     * [CaddyServerBuilder.enableAccessLog]. The `default` log is set to exclude them, so
-     * they are not written a second time to caddy's runtime output.
-     */
+    /** The `default` log is set to exclude these records, so they are not written a second time. */
     fun accessLog(block: CaddyAccessLogBuilder.() -> Unit) {
         accessLog = CaddyAccessLogBuilder().apply(block).build()
     }
 
-    /**
-     * Obtain certificates automatically from Let's Encrypt, registering with
-     * [email] so the CA can send expiry notices.
-     */
     fun automaticTls(email: String) {
         acmeEmail = email
     }
@@ -102,7 +78,6 @@ class CaddyConfigBuilder {
         )
 
     companion object {
-        /** Namespace every http access logger lives under. */
         const val ACCESS_LOGGER = "http.log.access"
 
         const val ACCESS_LOG = "access"
@@ -117,11 +92,7 @@ class CaddyAccessLogBuilder {
     private var writer: CaddyLogWriter? = null
     private val fields = linkedMapOf<String, CaddyLogFieldFilter>()
 
-    /**
-     * Write to [filename], rolling it so the log stays bounded without an external
-     * rotator. A file (rather than stdout) keeps the records out of journald, which
-     * drops messages once its rate limit is hit.
-     */
+    /** A file rather than stdout keeps the records out of journald, which drops messages once rate limited. */
     fun file(
         filename: String,
         rollSizeMb: Int? = null,
@@ -139,7 +110,7 @@ class CaddyAccessLogBuilder {
             )
     }
 
-    /** Truncates client addresses before they are written; they are personal data. */
+    /** Client addresses are personal data, so truncate them before they are written. */
     fun maskIpAddresses(
         ipv4Cidr: Int,
         ipv6Cidr: Int,
@@ -149,7 +120,6 @@ class CaddyAccessLogBuilder {
         }
     }
 
-    /** Drops [parameters] from the logged uri, e.g. the signature of a presigned url. */
     fun deleteQueryParameters(vararg parameters: String) {
         fields["request>uri"] =
             CaddyLogFieldFilter(
@@ -185,11 +155,7 @@ class CaddyServerBuilder {
         automaticHttps = CaddyAutomaticHttps(disable = true)
     }
 
-    /**
-     * Log every request this server answers. Caddy keys access logging off the presence
-     * of the server's log settings, so an empty block is what turns it on; where the
-     * records go is decided by [CaddyConfigBuilder.accessLog].
-     */
+    /** Caddy keys access logging off the presence of the server's log settings, so an empty one turns it on. */
     fun enableAccessLog() {
         logs = CaddyServerLogs()
     }
@@ -202,7 +168,6 @@ class CaddyServerBuilder {
         routes.add(CaddyRouteBuilder().apply(block).build())
     }
 
-    /** Routes handling errors raised by the regular routes (e.g. proxy failures). */
     fun errors(block: CaddyErrorsBuilder.() -> Unit) {
         errorRoutes.addAll(CaddyErrorsBuilder().apply(block).build())
     }
@@ -242,10 +207,7 @@ class CaddyRouteBuilder {
     private val logFields = mutableListOf<CaddyLogAppend>()
     private var terminal: Boolean? = null
 
-    /**
-     * Adds `<key>: <value>` to the access log record of every request this route answers,
-     * so records can be attributed without resolving the host name back to a resource.
-     */
+    /** Tags the access log records of this route, so they can be attributed without resolving the host name. */
     fun logField(
         key: String,
         value: String,
@@ -261,7 +223,6 @@ class CaddyRouteBuilder {
         this.paths.addAll(paths)
     }
 
-    /** Matches the protocol the request came in over: `http`, `https` or `grpc`. */
     fun protocol(protocol: String) {
         this.protocol = protocol
     }
@@ -279,9 +240,8 @@ class CaddyRouteBuilder {
     }
 
     /**
-     * Redirects to [location], which may use caddy placeholders, e.g.
-     * `https://{http.request.host}{http.request.uri}` to keep host and path.
-     * The default 308 keeps the method and body, so a redirected POST stays a POST.
+     * [location] may use caddy placeholders, e.g. `https://{http.request.host}{http.request.uri}`.
+     * The default 308 keeps method and body, so a redirected POST stays a POST.
      */
     fun redirect(
         location: String,
@@ -300,12 +260,11 @@ class CaddyRouteBuilder {
         handlers.add(CaddyFileServer(root = root, indexNames = indexNames, statusCode = statusCode))
     }
 
-    /** Rewrites the request uri before the following handlers, e.g. `/s3{http.request.uri}`. */
+    /** [uri] may use caddy placeholders, e.g. `/s3{http.request.uri}` to prefix the original uri. */
     fun rewrite(uri: String) {
         handlers.add(CaddyRewrite(uri = uri))
     }
 
-    /** Proxies to [upstreams], optionally probing [healthCheck] to fail fast on a dead backend. */
     fun reverseProxy(
         vararg upstreams: String,
         healthCheck: CaddyActiveHealthCheck? = null,

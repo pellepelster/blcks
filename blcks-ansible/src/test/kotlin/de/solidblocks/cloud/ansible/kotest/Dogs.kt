@@ -4,7 +4,6 @@ import io.kotest.matchers.Matcher
 import io.kotest.matchers.MatcherResult
 import java.sql.SQLException
 
-/** Creates a simple `dogs` table with an auto-incrementing id and a name (idempotent). */
 fun PostgresConnection.createDogsTable() {
     open().use { connection ->
         connection.createStatement().use { statement ->
@@ -13,7 +12,6 @@ fun PostgresConnection.createDogsTable() {
     }
 }
 
-/** Inserts a new dog named [name] into the `dogs` table. */
 fun PostgresConnection.insertDog(name: String) {
     open().use { connection ->
         connection.prepareStatement("INSERT INTO dogs (name) VALUES (?)").use { statement ->
@@ -23,10 +21,6 @@ fun PostgresConnection.insertDog(name: String) {
     }
 }
 
-/**
- * Kotest matcher asserting the `dogs` table contains at least one dog named
- * [name], e.g. `connection should containDog("rex")`.
- */
 fun containDog(name: String): Matcher<PostgresConnection> =
     Matcher { connection ->
         val (found, error) =
@@ -50,10 +44,6 @@ fun containDog(name: String): Matcher<PostgresConnection> =
         )
     }
 
-/**
- * Kotest matcher asserting the `dogs` table contains exactly [expected] rows,
- * e.g. `connection should haveDogCount(3)`.
- */
 fun haveDogCount(expected: Int): Matcher<PostgresConnection> =
     Matcher { connection ->
         val (actual, error) =

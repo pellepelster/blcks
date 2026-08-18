@@ -32,7 +32,6 @@ class TakeoutZipSink internal constructor(
         zip.closeEntry()
     }
 
-    /** A json entry, for the manifest describing what the archive holds. */
     fun json(
         name: String,
         value: Any,

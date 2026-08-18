@@ -13,7 +13,6 @@ data class AnsibleEventEnvelope(
     val event: AnsibleEvent,
 )
 
-/** An event POSTed by the `blcks.cloud.http_notify` callback plugin, keyed on its `event` field. */
 @Serializable
 sealed class AnsibleEvent {
     @Serializable

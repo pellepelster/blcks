@@ -2,7 +2,6 @@ import { signal, WritableSignal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, map, Observable, of, switchMap, timer } from 'rxjs';
 
-/** The writable signals a {@link load} call drives as a request progresses. */
 export interface LoadTarget<T> {
   readonly loading: WritableSignal<boolean>;
   readonly error: WritableSignal<boolean>;

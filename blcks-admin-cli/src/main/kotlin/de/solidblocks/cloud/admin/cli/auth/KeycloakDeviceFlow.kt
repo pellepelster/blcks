@@ -35,11 +35,7 @@ class DeviceFlowException(
     message: String,
 ) : RuntimeException(message)
 
-/**
- * Minimal OAuth 2.0 Device Authorization Grant (RFC 8628) client for Keycloak: [start] requests a
- * device authorization, the user approves it in the browser, and [awaitTokens] polls the token
- * endpoint until the tokens are issued. [sleep] is injectable so tests can poll without waiting.
- */
+/** OAuth 2.0 Device Authorization Grant (RFC 8628); [sleep] is injectable so tests poll without waiting. */
 class KeycloakDeviceFlow(
     private val serverUrl: String,
     private val realm: String,
@@ -66,11 +62,6 @@ class KeycloakDeviceFlow(
         }
     }
 
-    /**
-     * Polls the token endpoint until the user approves the login, honoring the server-provided
-     * poll interval and RFC 8628 `slow_down` responses. Throws a [DeviceFlowException] when the
-     * request expires or the user denies it.
-     */
     fun awaitTokens(authorization: DeviceAuthorization): DeviceTokens {
         var intervalSeconds = authorization.intervalSeconds.coerceAtLeast(1)
         val deadline = System.currentTimeMillis() + authorization.expiresInSeconds * 1000
@@ -111,7 +102,6 @@ class KeycloakDeviceFlow(
         throw DeviceFlowException("the login request expired, run login again")
     }
 
-    /** Revokes a refresh token so logout invalidates the session instead of just forgetting it. */
     fun revoke(refreshToken: String) {
         val request =
             Request
@@ -134,7 +124,6 @@ class KeycloakDeviceFlow(
     }
 }
 
-/** Best-effort display name from the access token's payload claims; null when not parsable. */
 fun userDisplayName(accessToken: String): String? =
     runCatching {
         val payload = Base64.getUrlDecoder().decode(accessToken.split(".")[1]).decodeToString()

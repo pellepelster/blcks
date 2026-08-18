@@ -20,7 +20,6 @@ data class TakeoutResponse(
     val sizeBytes: Long?,
     /** Hex sha256 of the archive, to verify a completed download against. */
     val sha256: String?,
-    /** Why it failed, when it did. */
     val error: String?,
     val created: Instant,
     val started: Instant?,
@@ -29,7 +28,6 @@ data class TakeoutResponse(
     val expires: Instant?,
 )
 
-/** Requests a takeout of what the service currently has deployed. */
 data class CreateTakeoutRequest(
     val service: String,
 )

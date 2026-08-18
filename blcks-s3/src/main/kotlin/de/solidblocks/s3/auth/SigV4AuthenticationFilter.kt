@@ -90,11 +90,6 @@ class SigV4AuthenticationFilter(
         return request.requestURI.removePrefix(prefix).ifEmpty { "/" }
     }
 
-    /**
-     * Presents an `aws-chunked` request as its decoded payload: `getInputStream` de-chunks,
-     * the content length is taken from `x-amz-decoded-content-length` and `aws-chunked` is
-     * removed from `Content-Encoding`.
-     */
     private class AwsChunkedRequestWrapper(
         request: HttpServletRequest,
     ) : HttpServletRequestWrapper(request) {

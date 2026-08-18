@@ -17,11 +17,6 @@ import de.solidblocks.cloud.admin.cli.tenant.TenantRegisterCommand
 import kotlinx.coroutines.runBlocking
 import java.io.IOException
 
-/**
- * Root command. Resolves the API base URL and the admin token (from `BLCKS_TOKEN`) and exposes a
- * [CliContext] to subcommands. The token is resolved lazily so commands that don't call the admin
- * API (e.g. `login`) work without one.
- */
 class Blcks : CliktCommand(name = "blcks") {
     private val apiUrl by option(
         "--api-url",
@@ -44,6 +39,7 @@ class CliContext(
     private val apiUrl: String,
     private val token: String?,
 ) {
+    // Lazy so commands that don't call the admin api (e.g. `login`) work without a token.
     val api: BlcksApiClient by lazy {
         BlcksApiClient(
             apiUrl,

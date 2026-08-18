@@ -405,7 +405,6 @@ class ConfigurationRepositoryTest
         @Test
         fun `a three level nested map is stored and loaded by name`() {
             val name = randomName()
-            // level 1: a, nested -> level 2: b, deep -> level 3: c
             val nested = mapOf("a" to "1", "nested" to mapOf("b" to "2", "deep" to mapOf("c" to "3")))
 
             repository.hasValue(name) shouldBe false
@@ -417,7 +416,6 @@ class ConfigurationRepositoryTest
 
             val loaded = repository.latestMap(name)!!
             loaded shouldBe nested
-            // explicitly read each level
             loaded["a"] shouldBe "1"
             loaded.child("nested")["b"] shouldBe "2"
             loaded.child("nested").child("deep")["c"] shouldBe "3"

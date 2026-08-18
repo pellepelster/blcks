@@ -53,7 +53,6 @@ class SigV4AuthenticationFilterTest {
         SecurityContextHolder.clearContext()
     }
 
-    /** Signs `host` + `path` the way an S3 client does, and returns the resulting headers. */
     private fun sign(
         host: String,
         path: String,

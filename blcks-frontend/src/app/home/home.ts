@@ -25,6 +25,5 @@ export class Home {
       .pipe(catchError(() => of<WhoamiResponse>({ authenticated: false }))),
   );
 
-  /** The tenant's name, falling back to the generic label until whoami answers. */
   protected readonly title = computed(() => this.whoami()?.tenant ?? this.t().home.title);
 }

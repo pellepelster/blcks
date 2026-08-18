@@ -9,7 +9,6 @@ import java.net.Socket
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-/** Kotest matcher: a TCP [port] on the receiver host accepts a connection within [timeout]. */
 fun shouldBeListeningOn(
     port: Int,
     timeout: Duration = 3.seconds,

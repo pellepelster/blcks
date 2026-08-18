@@ -19,10 +19,6 @@ class Mailpit(
     private val http = HttpClient.newHttpClient()
     private val mapper = ObjectMapper()
 
-    /**
-     * Polls until the registration / execute-actions email for [recipient] is
-     * found, then returns its Keycloak action-token link.
-     */
     fun awaitActionLink(
         recipient: String,
         timeoutMillis: Long = 30_000,

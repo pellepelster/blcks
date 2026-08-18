@@ -32,7 +32,6 @@ class HugoSite(
 ) {
     private val directory: Path = copyExampleSite()
 
-    /** Builds the site and uploads it to [target]'s bucket. */
     fun publish(target: PublishTarget) {
         writeConfiguration(target)
         writeHomePage()
@@ -84,7 +83,6 @@ class HugoSite(
         )
     }
 
-    /** Runs [command] in the site directory, failing the test with its output. */
     private fun execute(
         vararg command: String,
         variables: Map<String, String> = emptyMap(),
@@ -103,7 +101,6 @@ class HugoSite(
         withClue(output) { process.exitValue() shouldBe 0 }
     }
 
-    /** Copies the example site, leaving behind whatever a previous local build produced. */
     private fun copyExampleSite(): Path {
         val site = Files.createTempDirectory("blcks-e2e-hugo")
 

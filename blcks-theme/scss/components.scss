@@ -1,22 +1,15 @@
-// ============================================================================
-//  infra::provision - custom components (the terminal character)
-//  Load AFTER 'theme'; references Bootstrap only through --bs-* custom
-//  properties, so it works with any themed Bootstrap 5.3 build.
-// ============================================================================
+// Load AFTER 'theme'; references Bootstrap only through --bs-* custom properties, so it works
+// with any themed Bootstrap 5.3 build.
 
 @use 'tokens' as *;
 
-// ─── App surface variables ──────────────────────────────────────────────────
-// The navigation rail sits a shade darker than the main canvas, so the content
-// area reads as the lighter working surface (see the side-bar component).
-// The accent variables expose the brand green to component stylesheets, which
-// cannot read the scss variables.
+// The navigation rail sits a shade darker than the canvas, so the content area reads as the
+// lighter working surface. The accent variables expose the brand green to component
+// stylesheets, which cannot read the scss variables.
 :root {
   --app-sidebar-bg: #{$paper-sidebar};
   --app-accent: #{$term-green};
-  // text/icon color on a solid accent fill
   --app-accent-ink: #{$accent-ink};
-  // translucent accent, used as the selection ring and hover fill
   --app-accent-ring: #{rgba($term-green, 0.13)};
   --app-accent-glow: #{rgba($term-green, 0.6)};
 }
@@ -26,7 +19,6 @@
   font-family: $font-mono !important;
 }
 
-// Tiny uppercase field/section label (mono, tracked-out)
 .label-mono {
   font-family: $font-mono;
   font-size: 0.625rem;
@@ -46,7 +38,7 @@
   box-shadow: 0 0 8px rgba($term-green, 0.55);
 }
 
-// Status pill with LED square (replaces rounded Bootstrap badges for state)
+// Status pill with LED square, replacing Bootstrap's rounded badges for state.
 .status {
   display: inline-flex;
   align-items: center;
@@ -94,7 +86,6 @@ $status-colors: (
 .status-text-stopped {
   color: $term-gray !important;
 }
-// Stopped / idle - no glow
 .status-stopped {
   color: $term-gray;
   background: rgba($term-gray, 0.13);
@@ -195,7 +186,6 @@ $status-colors: (
   --bs-btn-active-color: #{$accent-ink};
 }
 
-// Headings: tighten tracking for the technical feel
 h1,
 h2,
 h3,

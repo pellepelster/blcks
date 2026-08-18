@@ -29,7 +29,6 @@ data class DomainEntity(
     override val statusType get() = DomainStatus::class
 }
 
-/** Maps the [DOMAINS] columns of a record to a [DomainEntity]. */
 fun org.jooq.Record.toDomainEntity(
     entityHealthRepository: EntityHealthRepository,
     entityStatusRepository: EntityStatusRepository,

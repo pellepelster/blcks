@@ -128,7 +128,6 @@ class KeycloakDeviceFlowTest {
 
     @Test
     fun `userDisplayName extracts the username from the token payload`() {
-        // header/payload/signature; payload is {"preferred_username":"pelle"}
         val payload =
             java.util.Base64
                 .getUrlEncoder()

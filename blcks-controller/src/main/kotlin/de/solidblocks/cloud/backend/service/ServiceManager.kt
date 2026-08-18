@@ -20,7 +20,6 @@ interface ServiceManager {
      */
     val frontendConfiguration: ServiceFrontendConfiguration
 
-    /** [tenant] is the tenant the service is about to be created for; [name] its proposed name. */
     fun validateOnCreate(
         tenant: TenantEntityReference,
         name: String,

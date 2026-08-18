@@ -19,7 +19,6 @@ import jakarta.annotation.PostConstruct
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
-/** Owns the `Service` entity; the only code that talks to [ServicesRepository]. */
 @Service
 class ServiceService(
     private val servicesRepository: ServicesRepository,

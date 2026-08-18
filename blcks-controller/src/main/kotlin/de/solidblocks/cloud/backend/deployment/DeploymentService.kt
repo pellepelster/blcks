@@ -13,10 +13,8 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions
 import org.springframework.stereotype.Service
 
 /**
- * Owns the `Deployment` entity; the only code that talks to [DeploymentsRepository]. A deployment
- * targets a service (optionally pinned to one of its configuration versions) into an environment;
- * servers attach to a deployment from the server side, so it depends on [ServiceService] and
- * [EnvironmentService] rather than their repositories.
+ * A deployment targets a service (optionally pinned to one of its configuration versions) into an
+ * environment; servers attach to a deployment from the server side.
  */
 @Service
 class DeploymentService(

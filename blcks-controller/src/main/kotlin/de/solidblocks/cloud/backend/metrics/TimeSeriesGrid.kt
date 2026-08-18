@@ -29,7 +29,6 @@ class TimeSeriesGrid(
         bucketStarts = (0 until range.buckets).map { start.plusSeconds(stepSeconds * it) }
     }
 
-    /** A zeroed value array matching the grid, for [add] to accumulate into. */
     fun emptyValues() = LongArray(range.buckets)
 
     /** Adds [points] onto [target] at the index their timestamp falls into. */

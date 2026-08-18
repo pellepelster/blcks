@@ -11,7 +11,6 @@ data class ProviderEntity(
     val type: String,
 ) : NamedEntity<ProviderId, ProviderName>
 
-/** Maps the [PROVIDERS] columns of a record to a [ProviderEntity]. */
 fun org.jooq.Record.toProviderEntity(): ProviderEntity =
     ProviderEntity(
         id = ProviderId(get(PROVIDERS.ID)!!),

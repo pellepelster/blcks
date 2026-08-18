@@ -282,7 +282,6 @@ public class AnsiblePostgresStandaloneBackupAndRestoreTest {
             notifyUrl,
         )
 
-        // Seed data and back it up to S3.
         vm.ip.postgresConnection(5432, "rds", "backup-secret").apply {
             createDogsTable()
             insertDog("rex")
@@ -290,10 +289,8 @@ public class AnsiblePostgresStandaloneBackupAndRestoreTest {
 
         backup(context, vm, instanceId)
 
-        // Replace the host entirely; the only copy of the data now lives in S3.
         val recreated = testbed.recreate(vm)
 
-        // Re-applying the same role on the fresh host must restore from the backup.
         Ansible().applyRoles(
             Ansible.Host(recreated.ip, recreated.user, recreated.sshPrivateKeyFile),
             listOf(role),

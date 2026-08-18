@@ -23,13 +23,11 @@ data class PageMetricsResponse(
     val statusCodes: List<PageMetricsStatusCodeResponse>,
     /** Bytes served per bucket, aligned to [buckets]; covers the same records as [series]. */
     val bytes: List<Long>,
-    /** Requests over the whole window; the sum of [series]. */
     val totalRequests: Long,
     /** The 4xx and 5xx share of [totalRequests]. */
     val errorRequests: Long,
     /** [errorRequests] divided by [totalRequests]; zero when nothing was served. */
     val errorRate: Double,
-    /** Bytes served over the whole window; the sum of [bytes]. */
     val totalBytes: Long,
     /**
      * Who asked over the whole window, largest first. Counts every record in the window,
@@ -44,7 +42,6 @@ data class PageUserAgentResponse(
     val group: String,
     /** Requests per bucket, aligned to the same buckets as the other series. */
     val values: List<Long>,
-    /** Requests over the whole window; the sum of [values]. */
     val requests: Long,
 )
 

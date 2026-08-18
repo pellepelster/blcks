@@ -27,10 +27,6 @@ function markReauthAttempt(): void {
   }
 }
 
-/**
- * Wraps the Keycloak JS adapter: handles initialization, login/logout and
- * access-token retrieval for outgoing backend requests.
- */
 @Injectable({ providedIn: 'root' })
 export class Auth {
   private readonly keycloak = new Keycloak({
@@ -39,9 +35,7 @@ export class Auth {
     clientId: environment.keycloak.clientId,
   });
 
-  /** Whether the user is currently authenticated. */
   readonly authenticated = signal(false);
-  /** The authenticated user's preferred username, if available. */
   readonly username = signal<string | undefined>(undefined);
   /** The user's account language from the token's `locale` claim, if available. */
   readonly localeClaim = signal<string | undefined>(undefined);
@@ -63,12 +57,10 @@ export class Auth {
     }
   }
 
-  /** Redirects to the Keycloak login page, returning to the current page afterwards. */
   login(): Promise<void> {
     return this.keycloak.login({ redirectUri: window.location.href });
   }
 
-  /** Logs out and returns to the app's start page. */
   logout(): Promise<void> {
     return this.keycloak.logout({ redirectUri: window.location.origin });
   }

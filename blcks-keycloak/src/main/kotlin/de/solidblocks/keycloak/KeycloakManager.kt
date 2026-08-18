@@ -12,14 +12,12 @@ import org.keycloak.representations.idm.CredentialRepresentation
 import org.keycloak.representations.idm.GroupRepresentation
 import org.keycloak.representations.idm.UserRepresentation
 
-/** Manages users and groups in Keycloak via the admin API. */
 class KeycloakManager(
     private val keycloak: Keycloak,
     private val properties: KeycloakProperties,
 ) : TenantDataManager {
     private val log = KotlinLogging.logger {}
 
-    /** Validates the email (the Keycloak login identity); returns the field errors, if any. */
     fun validateEmail(email: String): List<ErrorMessage> =
         buildList {
             if (email.isBlank()) {
@@ -29,7 +27,6 @@ class KeycloakManager(
             }
         }
 
-    /** Checks that the email and the group (tenant) name are still free in Keycloak. */
     fun validateAvailability(
         name: String,
         email: String,
@@ -44,14 +41,9 @@ class KeycloakManager(
         }
 
     /**
-     * Creates a disabled-credentials user: enabled but without a password and
-     * with an unverified email. The user must complete [REQUIRED_ACTIONS] (set a
-     * password, verify their email) via the link sent by [sendRegistrationEmail]
-     * before they can log in.
-     *
-     * The login identity is the [email]; [name] is the display name.
-     *
-     * @return the created Keycloak user id (the `sub`).
+     * The user is created without a password and with an unverified email: they must complete
+     * [REQUIRED_ACTIONS] via the link sent by [sendRegistrationEmail] before they can log in.
+     * The login identity is the [email]; [name] is only the display name.
      */
     fun createUser(
         name: String,
@@ -68,14 +60,8 @@ class KeycloakManager(
         } ?: throw UserAlreadyExistsException(email)
 
     /**
-     * Creates a ready-to-use user: enabled, email verified, with a permanent
-     * password and no required actions, so it can log in immediately. Intended
-     * for local test seeding. If the user already exists its id is returned
-     * unchanged (idempotent).
-     *
-     * The login identity is the [email]; [name] is the display name.
-     *
-     * @return the Keycloak user id (the `sub`).
+     * Creates a user that can log in immediately - email verified, permanent password, no required
+     * actions - for local test seeding. Idempotent: an existing user is returned unchanged.
      */
     fun createActiveUser(
         name: String,
@@ -132,7 +118,6 @@ class KeycloakManager(
             }
         }
 
-    /** Returns the id of the user with an exact [username] match, or null. */
     fun findUserId(username: String): String? =
         keycloak
             .realm(properties.realm)
@@ -141,11 +126,6 @@ class KeycloakManager(
             .firstOrNull()
             ?.id
 
-    /**
-     * Creates a top-level realm group named [name] (the tenant identity).
-     *
-     * @return the created group id.
-     */
     fun createGroup(
         name: String,
         attributes: Map<String, String> = emptyMap(),
@@ -159,7 +139,6 @@ class KeycloakManager(
             )
         } ?: throw TenantAlreadyExistsException(name)
 
-    /** Returns the id of the top-level group with an exact [name] match, or null. */
     fun findGroupId(name: String): String? =
         keycloak
             .realm(properties.realm)
@@ -169,10 +148,9 @@ class KeycloakManager(
             ?.id
 
     /**
-     * Best-effort removal of a freshly created [userId] and [groupId] to compensate a registration
-     * that failed after the Keycloak objects were created. The DB side rolls back on failure, so
-     * without this the user/group would be orphaned and the email/name stuck as "taken". Cleanup
-     * errors are logged, not thrown, so the original failure still surfaces to the caller.
+     * Compensates a registration that failed after the Keycloak objects were created: the DB side
+     * rolls back, so without this the email/name would stay stuck as "taken". Cleanup errors are
+     * logged, not thrown, so the original failure still surfaces to the caller.
      */
     fun deleteUserAndGroup(
         userId: String,
@@ -197,13 +175,9 @@ class KeycloakManager(
     }
 
     /**
-     * Deletes the group [name] and every user that is a member of it, for the
-     * admin tenant wipe. Idempotent: a missing group is not an error. Failures are
-     * logged rather than thrown, and every step is attempted even after one fails,
-     * so a partial outage still removes what it can.
-     *
-     * Returns whether nothing of the group is left behind - the wipe checks this
-     * before it deletes the database rows a retry would need.
+     * Idempotent, and failures are logged rather than thrown with every step still attempted, so a
+     * partial outage removes what it can. Returns whether nothing of the group is left behind - the
+     * wipe checks this before it deletes the database rows a retry would need.
      */
     fun deleteGroupWithMembers(name: String): Boolean {
         val groupId = findGroupId(name)
@@ -250,7 +224,6 @@ class KeycloakManager(
         return complete
     }
 
-    /** Adds the user [userId] to the group [groupId]. */
     fun addUserToGroup(
         userId: String,
         groupId: String,
@@ -262,11 +235,7 @@ class KeycloakManager(
             .joinGroup(groupId)
     }
 
-    /**
-     * Sends the registration email so the user can complete [REQUIRED_ACTIONS].
-     * After completing them they are redirected to the app via the configured
-     * client and redirect URI.
-     */
+    /** After completing [REQUIRED_ACTIONS] the user is redirected to the app via the configured client. */
     fun sendRegistrationEmail(userId: String) {
         keycloak.realm(properties.realm).users().get(userId).executeActionsEmail(
             properties.clientId,

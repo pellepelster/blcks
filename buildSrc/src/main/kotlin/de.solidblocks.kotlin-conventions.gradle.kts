@@ -62,11 +62,9 @@ tasks.test {
         mapOf(
             "AWS_ACCESS_KEY_ID" to providers.of(PassSecretValueSource::class) {
                 this.parameters.path.set("aws/pelle/blcks-dev/admin/access_key")
-                //this.parameters.environment.set("AWS_ACCESS_KEY_ID")
             }.get(),
             "AWS_SECRET_ACCESS_KEY" to providers.of(PassSecretValueSource::class) {
                 this.parameters.path.set("aws/pelle/blcks-dev/admin/secret_access_key")
-                //this.parameters.environment.set("AWS_SECRET_ACCESS_KEY")
             }.get(),
             "AWS_REGION" to "eu-central-1"
         )

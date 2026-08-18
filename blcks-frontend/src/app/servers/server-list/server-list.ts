@@ -129,7 +129,6 @@ export class ServerList {
       : `v${deployment.version}`;
   }
 
-  /** Fills the `{name}` placeholder of a message that names a server. */
   protected withServer(message: string, name: string): string {
     return this.translations.format(message, { name });
   }

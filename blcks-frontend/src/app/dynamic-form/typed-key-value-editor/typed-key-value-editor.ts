@@ -50,12 +50,10 @@ export class TypedKeyValueEditor {
     return this.array().controls as FormGroup[];
   }
 
-  /** Display label for a predefined key: its `title`, else the raw key. */
   protected keyLabel(key: TypedKeyValueConfigurationOptionAllOfKeys): string {
     return key.title || key.attribute;
   }
 
-  /** The predefined key option a row currently points at (undefined while unpicked). */
   protected keyOption(row: FormGroup): TypedKeyValueConfigurationOptionAllOfKeys | undefined {
     return typedKeyOption(this.option(), row.get('key')?.value ?? '');
   }

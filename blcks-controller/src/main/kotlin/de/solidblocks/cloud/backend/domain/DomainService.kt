@@ -20,7 +20,6 @@ import jakarta.annotation.PostConstruct
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
-/** Owns the `Domain` entity; the only code that talks to [DomainsRepository]. */
 @Service
 class DomainService(
     private val repository: DomainsRepository,
@@ -79,7 +78,6 @@ class DomainService(
         permissions: ResourcePermissions,
     ): DomainEntity? = repository.get(id, permissions)
 
-    /** The domains connected to [service]. */
     fun listForService(
         service: ServiceId,
         permissions: ResourcePermissions,

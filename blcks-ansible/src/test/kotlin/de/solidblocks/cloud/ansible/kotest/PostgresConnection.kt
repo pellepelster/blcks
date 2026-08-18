@@ -4,11 +4,6 @@ import java.sql.Connection
 import java.sql.DriverManager
 import java.util.Properties
 
-/**
- * Connection coordinates for a PostgreSQL instance under test. TLS is disabled
- * unless [sslProperties] are given (e.g. `sslmode`, `sslrootcert`, `sslcert`,
- * `sslkey`).
- */
 data class PostgresConnection(
     val host: String,
     val port: Int,
@@ -17,7 +12,6 @@ data class PostgresConnection(
     val database: String = "postgres",
     val sslProperties: Map<String, String> = emptyMap(),
 ) {
-    /** Opens a JDBC connection. */
     fun open(): Connection {
         val properties =
             Properties().apply {
@@ -30,7 +24,6 @@ data class PostgresConnection(
     }
 }
 
-/** Builds a [PostgresConnection] to [port] on the receiver host, e.g. `vm.ip.postgresConnection(5432, "rds", "secret")`. */
 fun String.postgresConnection(
     port: Int,
     user: String,
