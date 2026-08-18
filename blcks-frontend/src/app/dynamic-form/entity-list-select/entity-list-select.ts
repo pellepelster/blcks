@@ -17,7 +17,7 @@ interface EntityChoicesState {
  * Control for an `entitylist` option: a multi-select over another entity kind,
  * rendered by the shared {@link TagSelect} once the choices arrive from the
  * {@link EntitySource} registered for the option's `entity` key. The control is
- * generic — what is pickable comes entirely from the registered source, so a
+ * generic - what is pickable comes entirely from the registered source, so a
  * missing registration renders a visible hint instead of an empty control.
  */
 @Component({

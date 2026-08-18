@@ -16,7 +16,7 @@ import java.time.Instant
  * root and is only set once the file is in place.
  *
  * Carries the [service] because that is what selects the manager doing the export and
- * the tenant the archive is filed under — a takeout of a superseded deployment therefore
+ * the tenant the archive is filed under - a takeout of a superseded deployment therefore
  * exports the service's data as it is now, not as it was at that deployment.
  */
 data class TakeoutEntity(

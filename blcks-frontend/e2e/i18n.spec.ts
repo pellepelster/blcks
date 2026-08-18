@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test';
 
 /**
  * Story for the translation catalog: the page-header subtitles and plural forms in
- * both locales. The switch has to re-render in place — a full reload would mean the
- * catalog is not reactive — so the switching test plants a sentinel on `window` and
+ * both locales. The switch has to re-render in place - a full reload would mean the
+ * catalog is not reactive - so the switching test plants a sentinel on `window` and
  * checks it survived.
  */
 test.describe('I18n story', () => {

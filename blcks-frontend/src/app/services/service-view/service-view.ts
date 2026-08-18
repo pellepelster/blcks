@@ -26,7 +26,7 @@ interface ViewSection {
 /**
  * Read-only counterpart of the service editor: renders the type's `editor`
  * sections as plain label/value rows instead of (disabled) input controls.
- * Deliberately chrome-free — the hosting shell (e.g. the pages view) owns the
+ * Deliberately chrome-free - the hosting shell (e.g. the pages view) owns the
  * page header, summary and navigation.
  */
 @Component({
@@ -49,7 +49,7 @@ export class ServiceView implements OnInit {
   readonly expectedType = input<string | undefined>(undefined);
 
   /**
-   * Where the service is read from. There is no generic single service endpoint —
+   * Where the service is read from. There is no generic single service endpoint -
    * every type-specific host supplies its own (e.g. the pages view).
    */
   readonly load = input.required<ServiceLoader>();

@@ -70,7 +70,7 @@ class SigV4AuthenticationFilter(
 
     /**
      * The bucket the request addresses: the first path segment below the mount point.
-     * Derived from the servlet uri (not [signedUri]) — the mount prefix is always
+     * Derived from the servlet uri (not [signedUri]) - the mount prefix is always
      * present there, whether the request was proxied or not.
      */
     private fun bucket(request: HttpServletRequest): String? =

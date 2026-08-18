@@ -11,7 +11,7 @@ import { EntityStatusTone, healthTone, statusTone } from './status-tone';
  * as {@link EntityStatusTone} is what makes passing the raw status a compile error
  * rather than a silently grey cell.
  *
- * A pipe cannot color text by itself — it maps the value to a class the
+ * A pipe cannot color text by itself - it maps the value to a class the
  * template binds, which keeps the markup caller-defined and the mapping
  * reusable anywhere.
  */

@@ -42,7 +42,7 @@ resource "hcloud_zone_rrset" "ipv6" {
 # environment's private network. No AAAA: hcloud private networks are IPv4 only.
 #
 # Note that these records create the node "internal.<zone>", below which the
-# wildcard above no longer answers — so "internal" is not available as a tenant
+# wildcard above no longer answers - so "internal" is not available as a tenant
 # name.
 locals {
   internal_dns_records = var.dns_zone == "" ? {} : {

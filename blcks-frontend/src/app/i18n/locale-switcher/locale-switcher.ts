@@ -4,7 +4,7 @@ import { type Locale, LOCALES } from '../locale';
 import { Translations } from '../translations';
 
 /**
- * Language names are endonyms — each is written in its own language, never
+ * Language names are endonyms - each is written in its own language, never
  * translated, so a reader always recognises their own.
  */
 const LANGUAGE_NAMES: Record<Locale, string> = {
@@ -18,7 +18,7 @@ const LANGUAGE_NAMES: Record<Locale, string> = {
  * persisted, so it survives a reload and outranks the Keycloak account language.
  *
  * With exactly two locales the switcher is a toggle: it shows only the flag of the
- * language it would switch to (the flags mirror solidblocks.de — the European flag
+ * language it would switch to (the flags mirror solidblocks.de - the European flag
  * stands for English). A third locale would demand a menu instead.
  */
 @Component({

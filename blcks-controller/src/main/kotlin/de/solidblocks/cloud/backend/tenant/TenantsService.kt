@@ -76,7 +76,7 @@ class TenantsService(
     ): TenantEntity? = repository.get(name, permissions)
 
     /**
-     * Admin wipe: removes the tenant and everything below it — first every
+     * Admin wipe: removes the tenant and everything below it - first every
      * [TenantDataManager]'s data (page storage, Keycloak, …), then the database rows
      * (atomically, see [TenantPurgeRepository]) and the entities' scheduled jobs.
      *

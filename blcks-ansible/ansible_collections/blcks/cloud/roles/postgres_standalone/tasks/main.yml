@@ -139,7 +139,7 @@
     # run has completed, so an aborted run is retried instead of discarded.
     #
     # It lives on the data volume so it survives a host replacement together
-    # with the data it describes — an adopted datadir left by a run that never
+    # with the data it describes - an adopted datadir left by a run that never
     # completed is retried, not trusted. Next to the datadir, not inside it:
     # a delta restore deletes files in the datadir that are not in the backup,
     # which would erase the marker mid-provisioning.
@@ -156,7 +156,7 @@
              or postgres_standalone_provisioning.stat.exists }}
 
     # pg_createcluster adopts an existing data directory, but insists on moving
-    # its conffiles into /etc — files a Debian-created cluster never had in the
+    # its conffiles into /etc - files a Debian-created cluster never had in the
     # datadir. Empty stubs give it something to move and fill in; the role's
     # templates below overwrite them with the real configuration anyway.
     - name: Seed conffile stubs so pg_createcluster can adopt the existing data directory

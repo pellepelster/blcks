@@ -84,7 +84,7 @@ class BackendServiceTestConfiguration {
     fun keycloakManager(): KeycloakManager {
         val manager: KeycloakManager = mock()
         // KeycloakManager is itself a TenantDataManager, and a mock answers every Boolean
-        // with false and every string with null — which the tenant wipe reads as a system
+        // with false and every string with null - which the tenant wipe reads as a system
         // called "null" that failed to clean up. Cleanups succeed unless a test stubs otherwise.
         `when`(manager.system).thenReturn("keycloak")
         `when`(manager.deleteTenantData(anyTenantName())).thenReturn(true)

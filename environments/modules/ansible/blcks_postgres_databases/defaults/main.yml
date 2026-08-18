@@ -4,7 +4,7 @@
 blcks_postgres_databases_port: 5432
 # Databases to provision, each owned by a dedicated login role of the same
 # lifecycle: [{ name: blcks, owner: blcks }, ...]. Removing an entry never
-# drops anything — deletion stays a manual operation.
+# drops anything - deletion stays a manual operation.
 blcks_postgres_databases: []
 # Passwords for the owner roles, keyed by role name. Every owner in
 # blcks_postgres_databases must have an entry.

@@ -6,7 +6,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority
 /**
  * The authenticated caller when access is granted via the admin API token rather
  * than a user JWT. There is a single admin identity, so this principal carries no
- * per-caller state — its presence on the security context means the request was
+ * per-caller state - its presence on the security context means the request was
  * authenticated with the configured (or generated) admin token. Controllers can
  * read it via `@AuthenticationPrincipal SolidblocksAdminPrincipal`.
  */

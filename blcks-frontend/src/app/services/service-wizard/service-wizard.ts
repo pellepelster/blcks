@@ -60,7 +60,7 @@ export class ServiceWizard implements DynamicFormModel {
   protected readonly configs = signal<ServiceFrontendConfiguration[]>([]);
   protected readonly selected = signal<ServiceFrontendConfiguration | null>(null);
 
-  /** Types whose `logo.png` failed to load — rendered as a monogram instead. */
+  /** Types whose `logo.png` failed to load - rendered as a monogram instead. */
   protected readonly logos = new FailedImages();
 
   private readonly form = signal<FormGroup | null>(null);
@@ -128,7 +128,7 @@ export class ServiceWizard implements DynamicFormModel {
     return !!group && group.invalid;
   }
 
-  /** The whole form has validation errors — guards the final submit. */
+  /** The whole form has validation errors - guards the final submit. */
   protected formInvalid(): boolean {
     const form = this.form();
     return !!form && form.invalid;

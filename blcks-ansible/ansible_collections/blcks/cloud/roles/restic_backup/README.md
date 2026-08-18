@@ -13,7 +13,7 @@ Key behaviours:
   is `/restic/<name>/<sha256(password)[:16]>`, so a rotated password
   initialises a fresh repository at a new path instead of failing against the
   old one. The old repository stays untouched and remains readable with the old
-  password — clean it up (or keep it as an archive) deliberately. The truncated
+  password - clean it up (or keep it as an archive) deliberately. The truncated
   hash only reveals whether two repositories share a password, never the
   password itself.
 - Retention (`restic forget --prune`) runs in the same oneshot service after
@@ -21,7 +21,7 @@ Key behaviours:
   from it.
 - The role may be applied several times per host with different
   `restic_backup_name`s to run independent backup jobs; each job gets its own
-  environment file (`/etc/restic/<name>.env`, root-only — it holds the
+  environment file (`/etc/restic/<name>.env`, root-only - it holds the
   password and the S3 credentials) and systemd units.
 
 Restore manually with the same environment, e.g.

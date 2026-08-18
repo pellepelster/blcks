@@ -28,7 +28,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Integration proof that the S3 API survives repeated `hugo deploy` runs against the
- * same bucket — the real client (gocloud.dev `s3blob`) putting objects over keys that
+ * same bucket - the real client (gocloud.dev `s3blob`) putting objects over keys that
  * already exist. A minimal site is generated into a temp directory, deployed, changed
  * and deployed again; the second run uses `--force` so every key is re-uploaded over
  * its existing file rather than skipped by hugo's md5 comparison.

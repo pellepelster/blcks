@@ -41,7 +41,7 @@ interface S3AccessCallback {
 
     /**
      * Called for every request after its signature was verified. Buckets only exist as
-     * far as this callback says they do — [S3AccessResult.NO_SUCH_BUCKET] is the way to
+     * far as this callback says they do - [S3AccessResult.NO_SUCH_BUCKET] is the way to
      * signal an unknown bucket to the caller.
      *
      * @param key the object key, `null` for bucket level operations like [S3Operation.LIST_OBJECTS]

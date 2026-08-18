@@ -3,11 +3,11 @@ import type { Messages } from './messages.en';
 
 /**
  * German catalog. The `: Messages` annotation is what makes a missing or misspelled
- * key fail the build — keep it. Nouns are capitalized; `Server` is invariant in the
+ * key fail the build - keep it. Nouns are capitalized; `Server` is invariant in the
  * plural, so both forms are spelled out rather than relying on the `other` fallback.
  *
  * The reader is addressed informally (`du`, `dein`), never with the formal `Sie`.
- * Infrastructure terms stay English — Service, Deployment, Domain, Page, Workspace —
+ * Infrastructure terms stay English - Service, Deployment, Domain, Page, Workspace -
  * matching how German developers talk about them.
  */
 export const de: Messages = {
@@ -93,7 +93,7 @@ export const de: Messages = {
     register: 'Registrieren',
     registerTitle: 'Konto erstellen',
     registerText:
-      'Managed Services ohne Zeremonie — mit einem Menschen, wenn du einen brauchst. Veröffentliche statische Seiten mit einem einzigen hugo deploy, starte verwaltetes PostgreSQL und Keycloak oder bringe eigene Workloads mit — auf deinen eigenen Domains mit automatischem HTTPS. Erstelle ein kostenloses Konto und bring deinen ersten Service in wenigen Minuten online.',
+      'Managed Services ohne das ganze Drumherum — mit einem Menschen, wenn du einen brauchst. Veröffentliche statische Seiten mit einem einzigen hugo deploy, starte verwaltetes PostgreSQL und Keycloak oder bringe eigene Workloads mit — auf deinen eigenen Domains mit automatischem HTTPS. Erstelle ein kostenloses Konto und bring deinen ersten Service in wenigen Minuten online.',
     login: 'Anmelden',
     loginTitle: 'Willkommen zurück',
     loginText: 'Melde dich an, wenn du bereits ein Konto hast.',

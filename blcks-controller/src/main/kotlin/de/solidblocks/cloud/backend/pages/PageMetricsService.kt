@@ -42,8 +42,8 @@ class PageMetricsService(
      * `by (status, user_agent)` would multiply the chart's series by every distinct
      * agent to get here.
      *
-     * VictoriaLogs does the counting and answers one series per distinct agent — a few
-     * hundred for a busy page — so the classification runs once per agent rather than
+     * VictoriaLogs does the counting and answers one series per distinct agent - a few
+     * hundred for a busy page - so the classification runs once per agent rather than
      * once per request, and the totals are the buckets summed, which is what keeps the
      * summary and the history from ever disagreeing.
      */
@@ -97,7 +97,7 @@ class PageMetricsService(
     /**
      * A stream filter is the fast path: tenant and service resource id are both stream
      * fields, so whole streams are skipped without reading a record. The environment is
-     * deliberately not part of it — caddy only labels records with one once the page has
+     * deliberately not part of it - caddy only labels records with one once the page has
      * an active deployment, so a page's records live in two streams across a rollout and
      * filtering on the environment would lose the older half.
      */

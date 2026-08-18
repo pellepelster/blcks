@@ -39,8 +39,8 @@ class PageMetricsServiceTest {
     private lateinit var server: HttpServer
     private lateinit var service: PageMetricsService
 
-    // metrics asks the same endpoint twice — once grouped by status for the charts, once
-    // by user agent for the clients — so the requests are told apart by what they ask
+    // metrics asks the same endpoint twice - once grouped by status for the charts, once
+    // by user agent for the clients - so the requests are told apart by what they ask
     // for rather than by where they go
     private val requestBodies = mutableListOf<String>()
     private var responseBody = emptyResult()

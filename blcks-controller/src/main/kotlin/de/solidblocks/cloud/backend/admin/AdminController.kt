@@ -37,8 +37,8 @@ import org.springframework.web.server.ResponseStatusException
 /**
  * Admin-only endpoints, reachable solely with the admin API token
  * (`Authorization: Admin <token>`). Access is restricted to the `ROLE_ADMIN`
- * authority in the security config, so only the admin token — which carries that
- * role — can reach these endpoints; the principal is always a
+ * authority in the security config, so only the admin token - which carries that
+ * role - can reach these endpoints; the principal is always a
  * [SolidblocksAdminPrincipal].
  */
 @RestController

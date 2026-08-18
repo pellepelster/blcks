@@ -5,7 +5,7 @@ import java.time.Duration
 
 /**
  * Configuration for the S3 compatible API. Credentials and bucket access are not
- * configured here — the embedding application provides an [S3AccessCallback] bean.
+ * configured here - the embedding application provides an [S3AccessCallback] bean.
  *
  * @property dataDir filesystem directory the [de.solidblocks.s3.storage.FilesystemStorageBackend] stores objects in
  * @property dataDirWeb directory the same data is visible under for the web server

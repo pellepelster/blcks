@@ -13,9 +13,9 @@ services:
       KC_DB_PASSWORD: keycloak-password
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
-      # The address the browser reaches Keycloak at. Every generated frontend url —
+      # The address the browser reaches Keycloak at. Every generated frontend url -
       # the issuer, the login pages, the action links mailed out on registration and
-      # password reset — uses it, whichever address the request came in on. Without
+      # password reset - uses it, whichever address the request came in on. Without
       # it a controller calling the admin api over the container network mints action
       # links pointing at `keycloak:8080`, which resolves inside the network only.
       KC_HOSTNAME: http://localhost:8081
@@ -105,7 +105,7 @@ services:
       - blcks-local
     # No healthcheck: the image ships the binary on an empty base, with no shell and no
     # wget or curl to probe /health with, so any check would fail forever and `up --wait`
-    # would never come up. Nothing in this stack depends on it either — the controller
+    # would never come up. Nothing in this stack depends on it either - the controller
     # runs on the host and retries its queries.
 
 networks:

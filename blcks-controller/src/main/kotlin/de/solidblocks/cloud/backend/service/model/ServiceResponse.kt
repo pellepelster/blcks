@@ -14,7 +14,7 @@ data class ServiceResponse(
     val name: String,
     val type: String,
     val status: ServiceStatus,
-    /** The color the console paints [status] in — see [StatusTone]. */
+    /** The color the console paints [status] in - see [StatusTone]. */
     val statusTone: StatusTone,
     val health: String,
     val created: Instant,

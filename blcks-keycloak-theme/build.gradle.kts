@@ -49,7 +49,7 @@ tasks.register<NpmTask>("buildKeycloakTheme") {
 }
 
 // Packages `email-theme/` (keycloak-themes.json + FreeMarker email templates) into
-// a provider JAR with the JDK `jar` tool via Gradle's Jar task — no Maven needed.
+// a provider JAR with the JDK `jar` tool via Gradle's Jar task - no Maven needed.
 tasks.register<Jar>("buildEmailTheme") {
     from(layout.projectDirectory.dir("email-theme"))
     destinationDirectory.set(layout.buildDirectory.dir("email-theme"))
@@ -96,4 +96,4 @@ tasks.register<Exec>("dockerBuild") {
 // `dockerBuild` is deliberately not wired into `assemble`: the IDE runs assemble on every
 // build, and shelling out to `docker build` (plus the Angular/Keycloakify theme build
 // feeding it) there makes editing crawl. Image builds are always explicit, and always
-// come from mise — `mise dev:keycloak:build`.
+// come from mise - `mise dev:keycloak:build`.

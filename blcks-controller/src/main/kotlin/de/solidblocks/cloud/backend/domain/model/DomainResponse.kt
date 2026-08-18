@@ -8,7 +8,7 @@ data class DomainResponse(
     val id: String,
     val name: String,
     val status: DomainStatus,
-    /** The color the console paints [status] in — see [StatusTone]. */
+    /** The color the console paints [status] in - see [StatusTone]. */
     val statusTone: StatusTone,
     val health: String,
     val created: Instant,

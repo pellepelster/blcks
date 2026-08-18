@@ -16,7 +16,7 @@ import { KC_LOGIN_CONTEXT } from '@keycloakify/angular/login/tokens/kc-context';
 import type { ClassKey } from 'keycloakify/login/lib/kcClsx';
 
 /**
- * Bootstrap-styled override of the `login-verify-email.ftl` page — the "check your email"
+ * Bootstrap-styled override of the `login-verify-email.ftl` page - the "check your email"
  * prompt while email verification is pending, with the resend link in the info section.
  */
 @Component({

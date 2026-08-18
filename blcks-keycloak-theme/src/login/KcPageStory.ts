@@ -2,7 +2,7 @@ import { ChangeDetectorRef, Component, inject, type OnInit, type Type } from '@a
 import { provideKeycloakifyAngular } from '@keycloakify/angular/login/providers/keycloakify-angular';
 import { KC_LOGIN_CONTEXT } from '@keycloakify/angular/login/tokens/kc-context';
 // The custom template (not Keycloakify's stock one from @keycloakify/angular/login/template),
-// so stories render the same branded shell — logo, Bootstrap card — as the real login page.
+// so stories render the same branded shell - logo, Bootstrap card - as the real login page.
 import { TemplateComponent } from './Template.component';
 import { createGetKcContextMock } from 'keycloakify/login/KcContext';
 import { kcEnvDefaults, themeNames } from '../kc.gen';

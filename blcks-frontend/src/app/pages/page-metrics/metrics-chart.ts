@@ -23,8 +23,8 @@ export const STATUS_CLASS_ORDER: StatusClassKey[] = ['2xx', '3xx', '4xx', '5xx']
 
 /**
  * Colour of the served-bytes series: the theme accent, the single-hue default for a
- * magnitude chart. It agrees with the requests chart above, where 2xx — which dominates
- * the bytes — carries the same green.
+ * magnitude chart. It agrees with the requests chart above, where 2xx - which dominates
+ * the bytes - carries the same green.
  */
 export const BYTES_COLOR = '#30c070';
 
@@ -35,7 +35,7 @@ export type ClientFamilyKey =
  * The client groups the backend reports, folded into the families the history chart
  * stacks. Two granularities on purpose: the distribution card names all twenty groups
  * with their exact counts, while the chart carries the eight a categorical palette can
- * colour — no ordering of twenty hues is separable under colour blindness, so past
+ * colour - no ordering of twenty hues is separable under colour blindness, so past
  * eight the honest move is to fold rather than to invent a ninth hue.
  */
 export const CLIENT_FAMILY_OF: Record<string, ClientFamilyKey> = {
@@ -74,7 +74,7 @@ export const CLIENT_FAMILY_ORDER: ClientFamilyKey[] = [
 ];
 
 /**
- * One fixed hue per family, in the validated categorical order — never cycled, and
+ * One fixed hue per family, in the validated categorical order - never cycled, and
  * bound to the family rather than to its rank, so switching the range re-sorts the
  * distribution list without repainting the chart. Validated as a set against the paper
  * card surface: every adjacent pair clears the colour-blind separation floor, and the

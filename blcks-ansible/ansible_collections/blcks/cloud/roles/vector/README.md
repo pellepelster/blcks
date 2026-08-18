@@ -31,7 +31,7 @@ Key behaviours:
   unbounded, and VictoriaLogs degrades when high cardinality values reach the
   stream fields.
 - **Records are cleaned before they leave the host.** The remaining request and
-  response headers are dropped — they carry cookies and authorization — for the
+  response headers are dropped - they carry cookies and authorization - for the
   same reason client addresses are masked and signing query parameters redacted
   where the log is written. Caddy's `msg` is the constant `handled request`, so a readable
   `<method> <host><uri> <status>` message is built in its place; everything else,
@@ -45,7 +45,7 @@ Key behaviours:
 
 Only the access logs are shipped. The containers' own stdout goes to the host's
 journal, and Vector's `journald` source needs the host's `journalctl` binary bind
-mounted into the container to read it — brittle enough that it is deliberately
+mounted into the container to read it - brittle enough that it is deliberately
 left out.
 
 ## Role variables

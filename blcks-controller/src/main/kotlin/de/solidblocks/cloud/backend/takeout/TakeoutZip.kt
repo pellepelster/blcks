@@ -44,7 +44,7 @@ class TakeoutZipSink internal constructor(
 
     /**
      * Entry names come from data the tenant uploaded, and an archive is extracted on
-     * someone else's machine — an absolute or climbing path is the zip-slip that writes
+     * someone else's machine - an absolute or climbing path is the zip-slip that writes
      * outside the extraction directory.
      */
     private fun validName(name: String): String {
@@ -57,7 +57,7 @@ class TakeoutZipSink internal constructor(
 
 /**
  * Creates the archive at [target] and hands [block] a sink to fill it. The file is left
- * behind on failure for the caller to remove, which keeps the cleanup in one place —
+ * behind on failure for the caller to remove, which keeps the cleanup in one place -
  * the job already has to handle a manager that fails halfway.
  */
 fun writeTakeoutZip(

@@ -14,7 +14,7 @@ import java.util.UUID
 /**
  * Status job for services, reporting [ServiceStatus.ok] unconditionally.
  *
- * A service owns no provisioned infrastructure of its own — its deployments do — so
+ * A service owns no provisioned infrastructure of its own - its deployments do - so
  * there is nothing to diff yet. Without a status job at all it would stay `unknown`
  * forever, which reads as "broken" in the console; this reports the service itself as
  * healthy until there is something real to reconcile. Replace [entityStatus] with an

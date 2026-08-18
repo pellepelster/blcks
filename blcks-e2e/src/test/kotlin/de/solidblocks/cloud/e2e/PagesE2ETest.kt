@@ -19,7 +19,7 @@ import java.util.regex.Pattern
 /**
  * The publishing journey against the running local stack: a registered tenant creates
  * a page, adds a domain, connects the two, publishes the example hugo site through the
- * S3 endpoint and finds it served by caddy — under the page's own host name and under
+ * S3 endpoint and finds it served by caddy - under the page's own host name and under
  * the connected domain.
  *
  * Beyond the stack [RegistrationE2ETest] needs, this drives the backend's S3 API on
@@ -171,7 +171,7 @@ class PagesE2ETest {
     }
 
     /**
-     * Reads the bucket and the S3 credentials off the publish tab — the snippets a user
+     * Reads the bucket and the S3 credentials off the publish tab - the snippets a user
      * copies are where the values are published, so this is where the test takes them
      * from too.
      *

@@ -6,7 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema
 
 /**
  * The request body is the flat configuration produced by the pages editor, collected into
- * [configuration]. The page name is immutable — it is set on create only and not part of the
+ * [configuration]. The page name is immutable - it is set on create only and not part of the
  * update contract.
  */
 @Schema(additionalProperties = Schema.AdditionalPropertiesValue.TRUE)

@@ -36,7 +36,7 @@ export class ListOption {
 
   protected readonly optionTitle = optionTitle;
 
-  /** "Add <option title>" — the title is server-supplied, so it is filled in. */
+  /** "Add <option title>" - the title is server-supplied, so it is filled in. */
   protected readonly addTitle = computed(() =>
     this.translations.format(this.t().dynamicForm.addItem, { title: optionTitle(this.option()) }),
   );

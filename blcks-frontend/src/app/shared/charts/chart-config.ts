@@ -6,7 +6,7 @@ export interface TimeSeries {
   key: string;
   /** Already translated by the caller; the chart does no i18n of series names. */
   label: string;
-  /** An explicit colour — a chart never invents or defaults one. */
+  /** An explicit colour - a chart never invents or defaults one. */
   color: string;
   values: number[];
 }

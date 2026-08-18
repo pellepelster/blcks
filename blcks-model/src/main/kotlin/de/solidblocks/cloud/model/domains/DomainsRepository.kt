@@ -22,7 +22,7 @@ import org.springframework.transaction.annotation.Transactional
 /**
  * Domains are owned by a tenant, but their names are globally unique across all
  * tenants (idx_domains_name), so a name can only ever be claimed once. Names are
- * immutable — there is deliberately no update path.
+ * immutable - there is deliberately no update path.
  */
 @Repository
 class DomainsRepository(

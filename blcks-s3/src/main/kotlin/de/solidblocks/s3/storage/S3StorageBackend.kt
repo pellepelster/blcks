@@ -75,7 +75,7 @@ class InvalidPartException(
 
 /**
  * Pluggable storage for the S3 compatible API. All content is streamed, implementations
- * must not buffer whole objects in memory. Buckets are provisioned on first access —
+ * must not buffer whole objects in memory. Buckets are provisioned on first access -
  * whether a caller may touch a bucket is decided by the [de.solidblocks.s3.S3AccessCallback],
  * not the storage. Operations throw [NoSuchBucketException] for invalid bucket names and
  * [InvalidKeyException] for unsafe keys.

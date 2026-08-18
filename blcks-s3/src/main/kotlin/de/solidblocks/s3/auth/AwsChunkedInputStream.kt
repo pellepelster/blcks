@@ -7,7 +7,7 @@ import java.io.InputStream
  * Decodes `aws-chunked` framing as sent by AWS SDKs for the `STREAMING-*` payload modes:
  * `<hex-size>[;chunk-signature=…]\r\n<bytes>\r\n`, terminated by a zero sized chunk that
  * may be followed by trailer headers (e.g. `x-amz-checksum-crc32`). Trailers and per
- * chunk signatures are read and discarded — request level authentication happens via
+ * chunk signatures are read and discarded - request level authentication happens via
  * the `Authorization` header signature before the body is consumed.
  */
 class AwsChunkedInputStream(

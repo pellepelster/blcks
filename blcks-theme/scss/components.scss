@@ -1,5 +1,5 @@
 // ============================================================================
-//  infra::provision — custom components (the terminal character)
+//  infra::provision - custom components (the terminal character)
 //  Import AFTER Bootstrap; references Bootstrap only through --bs-* custom
 //  properties, so it works with any themed Bootstrap 5.3 build.
 // ============================================================================
@@ -36,7 +36,7 @@
   color: var(--bs-secondary-color);
 }
 
-// Brand dot — the rack-LED square logo
+// Brand dot - the rack-LED square logo
 .brand-dot {
   display: inline-block;
   width: 0.95rem;
@@ -94,7 +94,7 @@ $status-colors: (
 .status-text-stopped {
   color: $term-gray !important;
 }
-// Stopped / idle — no glow
+// Stopped / idle - no glow
 .status-stopped {
   color: $term-gray;
   background: rgba($term-gray, 0.13);
@@ -116,7 +116,7 @@ $status-colors: (
   }
 }
 
-// Terminal / log panel — always dark, regardless of theme
+// Terminal / log panel - always dark, regardless of theme
 .terminal {
   background: #0a0c0b;
   color: #cdd6d0;

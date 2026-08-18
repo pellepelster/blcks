@@ -41,7 +41,7 @@ class DnsValidator(
     /**
      * Checks every expected address against the domain's records of its type: IPv4
      * addresses against the A records, IPv6 addresses against the AAAA records. One
-     * check per expected address — that is one DNS record the domain needs.
+     * check per expected address - that is one DNS record the domain needs.
      */
     fun check(
         domain: String,
@@ -55,7 +55,7 @@ class DnsValidator(
 
     /**
      * Whether [domain] points at the expected addresses only: it must resolve to at
-     * least one address and every resolved address must be an expected one — an
+     * least one address and every resolved address must be an expected one - an
      * extra address pointing elsewhere means traffic only partially reaches us.
      */
     fun pointsTo(

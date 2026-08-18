@@ -101,7 +101,7 @@ class TakeoutsController(
         @PathVariable id: UUID,
     ): ResponseEntity<Resource> {
         // the permission filter is part of this lookup, so another tenant's takeout is
-        // simply not found — takeout ids are time ordered and partly guessable
+        // simply not found - takeout ids are time ordered and partly guessable
         val takeout =
             takeoutService.get(TakeoutId(id), principal.permissions())
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)

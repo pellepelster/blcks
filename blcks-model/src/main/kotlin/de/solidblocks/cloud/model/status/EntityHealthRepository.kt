@@ -22,7 +22,7 @@ class EntityHealthRepository(
 ) {
     // Derived table exposing exactly the latest health row per entity, for repositories to
     // LEFT JOIN in their list() queries instead of issuing a per-row lookup (N+1). ROW_NUMBER
-    // reproduces the `timestamp DESC, id DESC` tie-break of latest()/list() — group-by-max
+    // reproduces the `timestamp DESC, id DESC` tie-break of latest()/list() - group-by-max
     // would fan out to duplicate rows on equal timestamps.
     val latestHealth: Table<*> =
         run {
@@ -55,7 +55,7 @@ class EntityHealthRepository(
      * Maps the [latestHealth] fields of a joined [record] to a [HealthEntity], falling back to the
      * default `unknown` health when the LEFT JOIN produced no matching row. The fallback is
      * deterministic (entity-derived id, epoch timestamp) so re-reads of the same entity compare
-     * equal — the guarantee `ModelConstants.modelNow` exists for.
+     * equal - the guarantee `ModelConstants.modelNow` exists for.
      */
     fun toHealthOrDefault(
         record: Record,

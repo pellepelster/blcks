@@ -75,7 +75,7 @@ describe('ActivityLogList', () => {
   });
 
   // The subtitle describes what the page shows, so the total only surfaces through
-  // the paginator — 137 entries at 50 per page is three pages, one page if the page
+  // the paginator - 137 entries at 50 per page is three pages, one page if the page
   // size were mistaken for the total.
   it('paginates over the total count, not the page size', () => {
     configure(() => of(page([entry('log-1', 'server created')], 137)));

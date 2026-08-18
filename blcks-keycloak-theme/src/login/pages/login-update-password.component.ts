@@ -18,7 +18,7 @@ import { KC_LOGIN_CONTEXT } from '@keycloakify/angular/login/tokens/kc-context';
 import type { ClassKey } from 'keycloakify/login/lib/kcClsx';
 
 /**
- * Bootstrap-styled override of the `login-update-password.ftl` page — the set-password page
+ * Bootstrap-styled override of the `login-update-password.ftl` page - the set-password page
  * the registration email's login-actions link lands on (UPDATE_PASSWORD required action).
  * Mirrors the data flow of Keycloakify's default component: posts the new password to
  * `url.loginAction`, offers the logout-other-sessions choice and, for app-initiated

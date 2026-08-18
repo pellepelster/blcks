@@ -9,7 +9,7 @@ import { ServiceLoader, ServiceSaver } from '../../services/editable-service';
  * Editor for services of type `pages`: hosts the generic {@link ServiceEditor}
  * scoped to the type, reading and saving through the pages endpoints so the
  * response can carry pages-specific attributes. The typed domain references are
- * flattened to their ids — the value the domains picker works on and the update
+ * flattened to their ids - the value the domains picker works on and the update
  * posts back. Pages-specific components go through its `[before-form]` /
  * `[after-form]` slots when needed.
  */

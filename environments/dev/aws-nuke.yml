@@ -2,7 +2,7 @@
 # while leaving the bucket itself intact.
 #
 # Only the two object-level resource types are included, and the inverted
-# filters exclude everything outside the backup bucket — most importantly the
+# filters exclude everything outside the backup bucket - most importantly the
 # terraform state bucket's objects.
 
 blocklist:

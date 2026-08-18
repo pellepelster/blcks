@@ -6,7 +6,7 @@ import { EntityStatusTone, healthTone, statusTone } from './status-tone';
 
 /**
  * Renders an entity's status and health as the theme's LED status pills, with an
- * optional "last updated" timestamp next to each. Purely presentational — the parent
+ * optional "last updated" timestamp next to each. Purely presentational - the parent
  * loads the data (see the `/tenant/status` and `/services/{id}/status` endpoints).
  * When a value changes (e.g. through polling), the affected pill fires a one-shot
  * glow pulse.
@@ -18,7 +18,7 @@ import { EntityStatusTone, healthTone, statusTone } from './status-tone';
 })
 export class EntityStatus {
   readonly status = input.required<string>();
-  /** The tone the backend classified [status] as — the color; [status] itself is the label. */
+  /** The tone the backend classified [status] as - the color; [status] itself is the label. */
   readonly statusTone = input.required<EntityStatusTone>();
   readonly health = input.required<string>();
   readonly statusTimestamp = input<string | undefined>(undefined);

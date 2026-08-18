@@ -137,14 +137,14 @@ export function optionValidators(option: ConfigurationOption): ValidatorFn[] {
 /**
  * The JSON result is decoupled from the ui structure: a component nests its
  * children under its `attribute` only when an `attribute` is set. Containers/
- * steps/sections without an `attribute` are layout-only and add no level — their
+ * steps/sections without an `attribute` are layout-only and add no level - their
  * options are spread into the enclosing level. Options always carry an
  * `attribute`, so they always contribute a key. There is no fallback to `id`
  * (which only names ui elements).
  */
 
 /**
- * A wizard step and an editor section are the same thing — an attributed (or
+ * A wizard step and an editor section are the same thing - an attributed (or
  * layout-only) group of containers. Normalizing both to {@link ConfigSection}
  * lets the form build / assemble / populate logic be shared instead of
  * duplicated per surface.
@@ -334,7 +334,7 @@ export function sectionToJson(
         containerResult[option.attribute] = map;
       } else {
         // Built-in controls always hold a value ('' or []); a custom control may be unset
-        // (null) — omit it so the wire payload mirrors absent config rather than sending a
+        // (null) - omit it so the wire payload mirrors absent config rather than sending a
         // null the backend's non-null config setter rejects.
         const value = containerGroup.get(optionId(option.attribute))?.value;
         if (value !== null && value !== undefined) {

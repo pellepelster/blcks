@@ -31,7 +31,7 @@ interface AgentShare {
 /**
  * Requests and served bytes for a page, over a selectable window. The window picks the
  * bucket width (see MetricsRange on the backend), so a longer range is wider columns
- * rather than more of them, and one request feeds both charts — which is what makes
+ * rather than more of them, and one request feeds both charts - which is what makes
  * their buckets identical by construction.
  */
 @Component({
@@ -121,7 +121,7 @@ export class PageMetrics {
 
   /**
    * The clients over time, folded into the families the palette can colour. Families
-   * without traffic are left out rather than stacked as a flat zero — the colours are
+   * without traffic are left out rather than stacked as a flat zero - the colours are
    * bound to the family, so dropping one repaints nothing.
    */
   protected readonly clientSeries = computed<TimeSeries[]>(() => {

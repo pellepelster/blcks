@@ -59,7 +59,7 @@ class PagesService(
 
     // One shared instance: the valueOf/validate helpers resolve an option's json
     // path by identity, so the editor definition and the hooks must use the same
-    // object. Its value is not part of the stored configuration — the connection
+    // object. Its value is not part of the stored configuration - the connection
     // lives on the domain side (domains.service) and is overlaid on read.
     private val domainsOption =
         EntityListConfigurationOption(
@@ -246,7 +246,7 @@ class PagesService(
      * Everything the page serves, as `data/<key>` entries beside a manifest naming what
      * the archive came from.
      *
-     * Objects are listed and streamed one at a time — a page can hold more data than
+     * Objects are listed and streamed one at a time - a page can hold more data than
      * fits in memory, and [S3StorageBackend] is paginated for the same reason. A page
      * that was never uploaded to has no bucket directory at all, which is an empty
      * takeout rather than a failure.

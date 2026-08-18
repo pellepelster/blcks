@@ -4,7 +4,7 @@ import de.solidblocks.cloud.model.status.EntityStatusValue
 import de.solidblocks.cloud.model.status.StatusTone
 
 /**
- * [missing] and [mismatch] describe the DNS records a domain needs; nothing writes them yet —
+ * [missing] and [mismatch] describe the DNS records a domain needs; nothing writes them yet -
  * `DomainDiffJob` reports [ok] unconditionally and the DNS lookup currently only feeds the
  * domain's health. They are the vocabulary that motivated splitting status per entity.
  *

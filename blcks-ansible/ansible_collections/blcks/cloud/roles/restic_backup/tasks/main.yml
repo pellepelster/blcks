@@ -57,7 +57,7 @@
 
 # cat config is the cheapest command that proves the repository exists and the
 # password opens it. It fails for "no repository yet" as well as for an
-# unreachable bucket or rejected credentials — init below tells those apart: on
+# unreachable bucket or rejected credentials - init below tells those apart: on
 # a missing repository it initialises it, on anything else it fails the play
 # with restic's error. A changed password never hits an existing repository
 # here, because its hash moves the default repository path (see defaults).

@@ -59,7 +59,7 @@ class DomainDiffJobTest
             entityStatusService.latest(domain).shouldNotBeNull().status shouldBe DomainStatus.ok
         }
 
-        // activity_log has no domain column, so the entry has to hang off the tenant —
+        // activity_log has no domain column, so the entry has to hang off the tenant -
         // without that expansion the status write above would throw.
         @Test
         fun `records the transition on the tenant activity log`(modelTestbed: ModelTestbed) {

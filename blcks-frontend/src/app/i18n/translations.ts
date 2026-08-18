@@ -17,7 +17,7 @@ const CATALOGS: Record<Locale, Messages> = { en, de };
 /**
  * Holds the active locale and the catalog that goes with it. Components expose the
  * catalog as `protected readonly t = inject(Translations).messages;` and read it in
- * the template (`{{ t().domains.view.subtitle }}`) — a signal read, so switching the
+ * the template (`{{ t().domains.view.subtitle }}`) - a signal read, so switching the
  * locale re-renders in place.
  *
  * Do not wrap this in a pure pipe: pure pipes memoize on their argument, so a static
@@ -46,7 +46,7 @@ export class Translations {
     );
   }
 
-  /** Applies a locale. Does not persist — see {@link choose} for a user's pick. */
+  /** Applies a locale. Does not persist - see {@link choose} for a user's pick. */
   setLocale(locale: Locale): void {
     this.current.set(locale);
     this.document.documentElement.lang = locale;

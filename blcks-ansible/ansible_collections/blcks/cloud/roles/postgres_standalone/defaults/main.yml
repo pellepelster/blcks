@@ -48,4 +48,4 @@ postgres_standalone_pgbackrest_incr_on_calendar: "*-*-* *:30:00"
 #   postgres_standalone_pgbackrest_s3_key_secret  S3 secret access key
 #   postgres_standalone_pgbackrest_cipher_pass    repository encryption passphrase;
 #     the repository is always encrypted, and the passphrase is fixed for the
-#     lifetime of a repository — changing it makes existing backups unreadable
+#     lifetime of a repository - changing it makes existing backups unreadable

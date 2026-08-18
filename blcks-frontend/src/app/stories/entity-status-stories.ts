@@ -8,7 +8,7 @@ import { EntityStatus, EntityStatusTone, HealthColorPipe, StatusColorPipe } from
  * status can carry (plus the fallback for an unmapped one), every mapped health value,
  * and the timestamp variants.
  *
- * Status values are per entity — `missing` is a domain, `pending` a tenant — so the
+ * Status values are per entity - `missing` is a domain, `pending` a tenant - so the
  * samples pair a value with the tone the backend would send for it.
  */
 @Component({
@@ -96,7 +96,7 @@ export class EntityStatusStories {
     { value: 'error', tone: 'error' },
     { value: 'missing', tone: 'error' },
     { value: 'unknown', tone: 'unknown' },
-    // A tone the frontend does not know — what a backend ahead of this build would send.
+    // A tone the frontend does not know - what a backend ahead of this build would send.
     { value: 'unexpected', tone: 'unexpected' as EntityStatusTone },
   ];
   protected readonly healths = ['healthy', 'unhealthy', 'unknown', 'unexpected'];

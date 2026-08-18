@@ -17,8 +17,8 @@ Key behaviours:
 - **From the network, vmauth is the only way in.** The port VictoriaLogs itself
   publishes is bound to the loopback (see below), so from any other host
   `victorialogs_listen_address` plus the user list is the entire access control.
-  Note that a Hetzner cloud firewall cannot help here — those filter the public
-  interface only and never see private network traffic — so the bind address is
+  Note that a Hetzner cloud firewall cannot help here - those filter the public
+  interface only and never see private network traffic - so the bind address is
   what protects the port.
 - Credentials travel as plain HTTP basic auth, so `victorialogs_listen_address`
   must be a private address. It defaults to the loopback for that reason.

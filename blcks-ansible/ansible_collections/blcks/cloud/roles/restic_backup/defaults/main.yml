@@ -10,7 +10,7 @@ restic_backup_s3_bucket_lookup: auto
 # Path prefix inside the bucket; per job, with the truncated SHA-256 of the
 # encryption password as the last segment. Changing the password therefore
 # initialises a fresh repository at a new path instead of failing against the
-# old one — the old repository stays untouched and remains readable with the
+# old one - the old repository stays untouched and remains readable with the
 # old password. The hash only reveals whether two repositories share a
 # password, never the password itself.
 restic_backup_repo_path: >-

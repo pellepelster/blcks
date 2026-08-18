@@ -53,7 +53,7 @@ data class SolidblocksBaseConfiguration(
         ipAddressesV4.cleaned().ifEmpty { listOf(primaryIpAddress()) }
     }
 
-    /** The configured [ipAddressesV6]; empty when none are configured — there is no meaningful fallback. */
+    /** The configured [ipAddressesV6]; empty when none are configured - there is no meaningful fallback. */
     val effectiveIpAddressesV6: List<String> by lazy { ipAddressesV6.cleaned() }
 
     val activeKeyVersion: Int get() = secretKeys.keys.max()

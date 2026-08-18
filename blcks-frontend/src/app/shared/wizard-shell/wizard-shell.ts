@@ -7,8 +7,8 @@ import { Translations } from '../../i18n';
  * current step's body plus the Back/Continue footer on the right. Projected content
  * fills what differs per wizard:
  *
- * - default — the current step's body, inside the card
- * - `[submit]` — the final step's submit button (the shell renders the translated
+ * - default - the current step's body, inside the card
+ * - `[submit]` - the final step's submit button (the shell renders the translated
  *   continue label for every earlier step)
  *
  * The hosting wizard owns the step state and validation; the shell only renders it

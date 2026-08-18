@@ -3,7 +3,7 @@ package de.solidblocks.cloud.backend.metrics
 /**
  * The buckets a `User-Agent` header is summarised into. Vendor level for the crawlers
  * (every Anthropic agent is one bucket, whatever its version or product), coarse for
- * everything else — the point is a readable distribution, not a parsed agent.
+ * everything else - the point is a readable distribution, not a parsed agent.
  *
  * Deliberately not a user agent parsing library: the traffic that dominates these logs
  * is AI crawlers and scanners, which the common libraries either miss entirely or file

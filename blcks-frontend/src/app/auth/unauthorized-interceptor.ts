@@ -7,7 +7,7 @@ import { isApiRequest } from './auth-interceptor';
 
 /**
  * Turns a 401 from the API into a re-authentication. This covers what the client
- * cannot predict: a token it still believes is valid but the server rejects — revoked,
+ * cannot predict: a token it still believes is valid but the server rejects - revoked,
  * signing keys rotated, or the clock-skew edge around expiry.
  *
  * Only fires when the app currently believes it is signed in. `POST /api/v1/register`

@@ -38,7 +38,7 @@ class CaddyManager(
 
     /**
      * Replaces the active config atomically (`POST /load`). Beware: this replaces the
-     * admin endpoint config as well — a [config] without an `admin` block resets the
+     * admin endpoint config as well - a [config] without an `admin` block resets the
      * admin API to its loopback default. Prefer [updateApps] to reconfigure serving
      * without touching the admin endpoint.
      */
@@ -54,7 +54,7 @@ class CaddyManager(
 
     /**
      * Replaces only the `logging` subtree (`POST /config/logging`). Logging sits next to
-     * `apps`, not inside it, so [updateApps] does not carry it — both have to be pushed
+     * `apps`, not inside it, so [updateApps] does not carry it - both have to be pushed
      * for a config built with an access log to take effect.
      */
     fun updateLogging(config: CaddyConfig) {

@@ -126,7 +126,7 @@ class ServicesService(
     }
 
     /**
-     * Soft-deletes the service, unless it still has an active deployment — in that case an unbound
+     * Soft-deletes the service, unless it still has an active deployment - in that case an unbound
      * (field-less) validation error is raised. Returns false when the service does not exist.
      */
     fun delete(

@@ -1,5 +1,5 @@
 // ============================================================================
-//  infra::provision — Bootstrap 5.3+ variable overrides
+//  infra::provision - Bootstrap 5.3+ variable overrides
 //  Import BEFORE 'bootstrap/scss/bootstrap' (Bootstrap stays a consumer
 //  dependency so each app controls its own Bootstrap version/build):
 //
@@ -47,7 +47,7 @@ $border-radius-sm: $radius-sm;
 $border-radius-lg: $radius-lg;
 $border-radius-xl: $radius-xl;
 
-$enable-shadows: false; // flat, technical — depth comes from hard 1px borders
+$enable-shadows: false; // flat, technical - depth comes from hard 1px borders
 $enable-gradients: false;
 
 // ─── Component variable overrides ───────────────────────────────────────────

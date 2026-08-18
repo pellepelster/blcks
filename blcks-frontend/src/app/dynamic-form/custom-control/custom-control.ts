@@ -7,7 +7,7 @@ import { ConfigurationOption, ErrorMessageResponse } from '../../api';
  * Inputs a custom control component receives when it renders a
  * `CustomConfigurationOption`. The component should declare a matching `input()`
  * for each: it reads/writes its value through {@link control} and may consult
- * {@link model} — the full configuration json assembled so far.
+ * {@link model} - the full configuration json assembled so far.
  */
 export interface CustomControlInputs {
   option: ConfigurationOption;

@@ -15,7 +15,7 @@ data class StoredCredentials(
 )
 
 /**
- * Persists the CLI login credentials as json, restricted to owner-only access — the file carries
+ * Persists the CLI login credentials as json, restricted to owner-only access - the file carries
  * the refresh token, which is a long-lived login. Defaults to `~/.config/blcks/credentials.json`.
  */
 class CredentialsStore(

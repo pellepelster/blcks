@@ -8,8 +8,8 @@ private val logger = KotlinLogging.logger {}
 
 /**
  * The coarse classification every entity-specific status enum maps onto. Statuses differ per
- * entity, but the handful of things that have to reason about one without knowing the entity —
- * job gating, activity log severity, the color the frontend paints — only ever need this.
+ * entity, but the handful of things that have to reason about one without knowing the entity -
+ * job gating, activity log severity, the color the frontend paints - only ever need this.
  */
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class StatusTone {
@@ -31,7 +31,7 @@ interface EntityStatusValue {
 /**
  * Binds an entity to the one status enum ever written for it. `entity_status` is a single table
  * keyed by a bare uuid, so nothing at the storage layer stops a writer from recording a value the
- * reader cannot parse back — this typing is the only thing that keeps the two ends in agreement.
+ * reader cannot parse back - this typing is the only thing that keeps the two ends in agreement.
  */
 interface HasEntityStatus<S> where S : Enum<S>, S : EntityStatusValue {
     val statusType: KClass<S>

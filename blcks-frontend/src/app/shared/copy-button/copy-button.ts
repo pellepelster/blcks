@@ -3,7 +3,7 @@ import { Component, DestroyRef, inject, input, signal } from '@angular/core';
 /**
  * Copy-to-clipboard action: quiet text button that copies `text` and flips to
  * "Copied" for a moment. The clipboard api only exists in secure contexts, and
- * the console is reached over plain http — without it the `selectTarget`
+ * the console is reached over plain http - without it the `selectTarget`
  * element is selected instead, leaving the user one ctrl-c.
  */
 @Component({

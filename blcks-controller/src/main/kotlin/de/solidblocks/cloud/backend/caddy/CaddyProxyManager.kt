@@ -52,7 +52,7 @@ import java.util.concurrent.TimeUnit
  * over plain http is redirected to https.
  *
  * It is reconciled on startup, whenever a page service changes, and periodically
- * (see [reconcilePeriodically]) — the periodic push heals a caddy that was not up
+ * (see [reconcilePeriodically]) - the periodic push heals a caddy that was not up
  * yet at startup or was restarted (losing every pushed site). Caddy being
  * unavailable is logged, not fatal: the backend stays usable on its own port (and
  * local development may run without the Caddy container).
@@ -193,7 +193,7 @@ class CaddyProxyManager(
                 // keeps full addresses off disk entirely, rather than scrubbing them later
                 maskIpAddresses(ipv4Cidr = IP_LOG_MASK_V4, ipv6Cidr = IP_LOG_MASK_V6)
                 // the s3 host answers presigned urls, which carry their credentials in the
-                // query string — logging those verbatim would write working keys to disk
+                // query string - logging those verbatim would write working keys to disk
                 deleteQueryParameters(*REDACTED_QUERY_PARAMETERS)
             }
 
@@ -397,7 +397,7 @@ class CaddyProxyManager(
      * log record it produces so they can be attributed without resolving the host name.
      *
      * Tenant and service come from the service itself. Environment and deployment only
-     * exist once the page has been rolled out — a page whose tenant has no default
+     * exist once the page has been rolled out - a page whose tenant has no default
      * environment is still served, and simply carries neither. The deployment is the one
      * active when the configuration was built, so it can trail a fresh rollout by up to
      * one reconcile interval.

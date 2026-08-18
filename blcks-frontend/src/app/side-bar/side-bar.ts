@@ -9,7 +9,7 @@ import { LocaleSwitcher, Translations } from '../i18n';
 
 /**
  * App navigation rail (infra::provision terminal theme). Holds the brand mark,
- * sectioned nav, and a footer with the user chip — the latter owns login/logout
+ * sectioned nav, and a footer with the user chip - the latter owns login/logout
  * (there is no top bar). Server-validated identity comes from whoami; the
  * bearer token is attached by the auth interceptor.
  */
@@ -24,7 +24,7 @@ export class SideBar {
   protected readonly auth = inject(Auth);
   private readonly whoamiService = inject(WhoamiControllerService);
 
-  // toSignal rethrows an errored source, so the failure has to be mapped here — a
+  // toSignal rethrows an errored source, so the failure has to be mapped here - a
   // rejected token would otherwise surface as an uncaught error instead of "signed out".
   protected readonly whoami = toSignal(
     this.whoamiService

@@ -5,8 +5,8 @@ import java.time.Instant
 
 /**
  * The dense bucket grid a stats_query_range answer is folded onto. The grid is aligned
- * to the epoch on step boundaries — the same grid the log store buckets on, so returned
- * points land on bucket starts instead of between them — and [end] is exclusive.
+ * to the epoch on step boundaries - the same grid the log store buckets on, so returned
+ * points land on bucket starts instead of between them - and [end] is exclusive.
  *
  * The store omits buckets without records rather than sending zeros, so points are
  * placed onto the grid by their own timestamp instead of zipped, and everything outside

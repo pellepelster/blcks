@@ -1,7 +1,7 @@
 /**
  * Plural forms of a message. `other` is mandatory (every CLDR locale has it); the
  * remaining categories are optional, so a locale is never forced to invent forms its
- * grammar lacks — German uses one/other, Polish also few/many.
+ * grammar lacks - German uses one/other, Polish also few/many.
  */
 export type PluralForms = { other: string } & Partial<
   Record<Exclude<Intl.LDMLPluralRule, 'other'>, string>

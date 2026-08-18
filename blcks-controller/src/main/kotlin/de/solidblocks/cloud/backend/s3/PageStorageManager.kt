@@ -26,7 +26,7 @@ class PageStorageManager(
 
     /**
      * Recursively deletes everything stored for a tenant; idempotent. Reports failure
-     * unless the directory is gone afterwards — a partial delete must not be mistaken
+     * unless the directory is gone afterwards - a partial delete must not be mistaken
      * for a finished one, because the caller then drops the rows that could find this
      * data again.
      */

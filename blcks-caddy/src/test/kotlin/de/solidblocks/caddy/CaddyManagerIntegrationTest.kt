@@ -48,7 +48,7 @@ class CaddyManagerIntegrationTest {
             },
         )
 
-        // the admin endpoint is still reachable — /config/apps did not replace it
+        // the admin endpoint is still reachable - /config/apps did not replace it
         val active = manager.config().shouldNotBeNull()
         active.apps
             ?.http

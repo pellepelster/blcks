@@ -68,7 +68,7 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
 
   /**
    * Where the service is read from and written to. There is no generic single
-   * service endpoint — every type-specific host (e.g. the pages editor) supplies
+   * service endpoint - every type-specific host (e.g. the pages editor) supplies
    * its own endpoints, whose responses carry the type's custom attributes.
    */
   readonly load = input.required<ServiceLoader>();
@@ -135,7 +135,7 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
     });
   }
 
-  /** The whole form has validation errors — guards the save. */
+  /** The whole form has validation errors - guards the save. */
   protected formInvalid(): boolean {
     const form = this.form();
     return !!form && form.invalid;

@@ -17,7 +17,7 @@ export function toLocale(tag: string | null | undefined): Locale | undefined {
  * then the Keycloak `locale` claim (their account language), then the browser's
  * languages, else English. The link outranks everything because following it is the
  * most recent deliberate act (e.g. the German solidblocks.de linking with `?lang=de`);
- * the stored choice outranks the claim for the same reason — otherwise the language
+ * the stored choice outranks the claim for the same reason - otherwise the language
  * switcher would be undone on the next reload. Takes all four inputs so the
  * precedence chain is testable without stubbing globals.
  */
@@ -55,6 +55,6 @@ export function storeLocale(locale: Locale): void {
   try {
     localStorage.setItem(LOCALE_STORAGE_KEY, locale);
   } catch {
-    // Private mode or blocked cookies — the choice just will not survive a reload.
+    // Private mode or blocked cookies - the choice just will not survive a reload.
   }
 }

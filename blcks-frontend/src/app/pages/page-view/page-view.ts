@@ -14,7 +14,7 @@ import { EntityOverviewPanel } from '../../shared';
 /**
  * Read-only shell for services of type `pages`, AWS-console style: title with
  * the edit action, the shared {@link EntityOverviewPanel} summary card, then a
- * secondary navigation whose tabs are child routes — `configuration` hosts the
+ * secondary navigation whose tabs are child routes - `configuration` hosts the
  * pages-scoped {@link PageConfiguration}, `publish` the publishing add-ons
  * (see pages.routes.ts). Reads the dedicated pages endpoint, whose response
  * carries the pages-specific attributes.

@@ -55,7 +55,7 @@ private const val CONTAINER_PAGES_ROOT = "/srv/pages"
  * End to end: on startup [CaddyProxyManager] registers `api.<root-domain>` in a real
  * Caddy, and a request carrying that host name is proxied through to this application.
  *
- * Name resolution is deliberately not exercised — mapping the host name to an address is
+ * Name resolution is deliberately not exercised - mapping the host name to an address is
  * DNS/infra configuration, not application behavior. The request is sent to Caddy
  * directly with an explicit `Host` header, which is exactly what Caddy's host matcher
  * routes on (a raw socket is used because the JDK http clients block that header).
@@ -74,7 +74,7 @@ private const val CONTAINER_PAGES_ROOT = "/srv/pages"
         "server.port=$APPLICATION_PORT",
         "solidblocks.root-domain=proxy-test.local",
         // no certificate can be issued for the container's host names, so the proxying
-        // is exercised over plain http — which the config only serves without redirecting
+        // is exercised over plain http - which the config only serves without redirecting
         // to https when ssl is disabled (see CaddyProxyManagerTest for the redirect, and
         // CaddyManagerIntegrationTest for caddy honoring it)
         "solidblocks.ssl-disable=true",

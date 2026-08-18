@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component
 
 /**
  * Access control for the S3 API. Buckets follow the `<tenant name>-<page service name>`
- * convention and exist exactly as long as the page service does — an unknown bucket
+ * convention and exist exactly as long as the page service does - an unknown bucket
  * yields `NoSuchBucket`, a bucket of another page `AccessDenied`.
  *
  * Every page service carries its own credential pair (created with the service), so a

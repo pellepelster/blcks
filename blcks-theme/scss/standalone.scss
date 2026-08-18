@@ -1,5 +1,5 @@
 // Full self-contained build (themed Bootstrap + components) for consumers
-// without a Sass pipeline — e.g. static error pages served by Caddy.
+// without a Sass pipeline - e.g. static error pages served by Caddy.
 // `npm run build` compiles this to dist/blcks-theme.css.
 @import 'theme';
 @import 'bootstrap/scss/bootstrap';

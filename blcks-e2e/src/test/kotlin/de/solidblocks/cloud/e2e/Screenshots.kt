@@ -9,7 +9,7 @@ import kotlin.io.path.listDirectoryEntries
 /**
  * Numbered full-page screenshots of a test's journey, written to
  * `build/screenshots/<test>/`. The keycloak pages are the ones this suite drives
- * blind through css selectors — theirs is a themed login (see
+ * blind through css selectors - theirs is a themed login (see
  * `blcks-keycloak-theme`) that no assertion describes, so the screenshots are
  * what makes a run reviewable and a failure diagnosable after the browser is gone.
  *

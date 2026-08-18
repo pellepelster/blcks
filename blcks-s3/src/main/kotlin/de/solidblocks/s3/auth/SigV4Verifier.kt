@@ -15,7 +15,7 @@ import javax.crypto.spec.SecretKeySpec
 /**
  * The subset of an HTTP request SigV4 verification operates on. [rawUri] and [rawQuery]
  * must be the undecoded values from the wire ([jakarta.servlet.http.HttpServletRequest.getRequestURI]
- * and [jakarta.servlet.http.HttpServletRequest.getQueryString]) — Spring's decoded views
+ * and [jakarta.servlet.http.HttpServletRequest.getQueryString]) - Spring's decoded views
  * would break the signature. Header names must be lowercase.
  */
 data class SigV4Request(
@@ -56,7 +56,7 @@ sealed class SigV4Result {
  *   from the scope in the `Credential` element
  * - the `x-amz-content-sha256` value is signed as sent but not re-verified against the
  *   actual payload bytes, and for the `STREAMING-*` modes the per chunk signatures are
- *   not verified either — request level authentication rests on the header signature
+ *   not verified either - request level authentication rests on the header signature
  */
 class SigV4Verifier(
     private val accessCallback: S3AccessCallback,

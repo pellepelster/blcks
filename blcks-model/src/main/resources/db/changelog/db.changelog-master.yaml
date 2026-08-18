@@ -1156,7 +1156,7 @@ databaseChangeLog:
         # At most one unfinished takeout per deployment: this index *is* the dedupe
         # rule, so a race between two requests fails the loser's insert rather than
         # producing a second export of the same data. It hard-codes the two pending
-        # TakeoutStatus names — renaming either needs a follow-up changeset.
+        # TakeoutStatus names - renaming either needs a follow-up changeset.
         - sql:
             sql: >-
               CREATE UNIQUE INDEX idx_takeouts_deployment_pending

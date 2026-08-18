@@ -124,7 +124,7 @@ argument_specs:
         no_log: true
         description: >-
           Passphrase for the AES-256-CBC encryption of the repository. Required
-          when postgres_standalone_pgbackrest_enabled is true — the repository is
+          when postgres_standalone_pgbackrest_enabled is true - the repository is
           always encrypted. Fixed for the lifetime of a repository: changing it
           makes the existing backups unreadable.
       # no static default here: the value is derived from other role variables,

@@ -281,7 +281,7 @@ class ServersService(
     /**
      * Resolves the server owning [candidate] as its api secret, or null if no server matches.
      * Used to authenticate ansible event callbacks, which happens before any tenant context
-     * exists — hence the admin-scoped enumeration instead of a permissions parameter.
+     * exists - hence the admin-scoped enumeration instead of a permissions parameter.
      */
     fun resolveApiSecret(candidate: String): BaseServerEntity? =
         repository.list(adminPermissions()).firstOrNull { server ->

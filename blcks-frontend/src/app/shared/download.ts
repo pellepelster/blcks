@@ -29,7 +29,7 @@ export function fileNameFrom(contentDisposition: string | null, fallback: string
 /**
  * Hands the response body to the browser as a file download. The bytes have to travel
  * through `HttpClient` rather than a plain link, because only then does the auth
- * interceptor attach the bearer token — so the download is an object url and a
+ * interceptor attach the bearer token - so the download is an object url and a
  * synthetic anchor rather than an `href`.
  */
 export function saveBlob(response: HttpResponse<Blob>, fallbackName: string): void {

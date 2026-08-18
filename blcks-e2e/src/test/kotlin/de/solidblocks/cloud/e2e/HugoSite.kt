@@ -44,7 +44,7 @@ class HugoSite(
             "--target",
             DEPLOYMENT_TARGET,
             // hugo takes the S3 credentials from the AWS environment, which the build
-            // conventions already populate from `pass` — those would be signed with
+            // conventions already populate from `pass` - those would be signed with
             // instead of the page's, so they are overwritten rather than added to.
             variables =
                 mapOf(

@@ -39,7 +39,7 @@ function bucketStarts(buckets: number, stepSeconds: number): string[] {
 
 /**
  * A hump across the window: sin over [0, pi] runs 0 to 1 to 0, and the floor keeps the
- * quiet end above zero — neither request counts nor byte volumes are ever negative.
+ * quiet end above zero - neither request counts nor byte volumes are ever negative.
  */
 function shaped(buckets: number, peak: number): number[] {
   return Array.from({ length: buckets }, (_, i) =>
@@ -64,7 +64,7 @@ function statusSeries(
 
 /**
  * Visual states of the shared time series chart. Vitest renders into jsdom, where a
- * canvas has no 2d context and chart.js draws nothing at all — so the stack order, the
+ * canvas has no 2d context and chart.js draws nothing at all - so the stack order, the
  * gaps between segments, the axis formatting and the tooltip only become visible here.
  */
 @Component({

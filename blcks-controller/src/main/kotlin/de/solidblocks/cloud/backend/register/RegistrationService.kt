@@ -36,7 +36,7 @@ class RegistrationService(
         }
 
         // Keycloak is not part of the DB transaction, so if provisioning fails the already-created
-        // Keycloak user/group must be removed by hand — otherwise they are orphaned and the
+        // Keycloak user/group must be removed by hand - otherwise they are orphaned and the
         // email/name stay permanently "taken". Compensate on any failure up to (and including) the
         // DB commit; the email is sent afterwards, where a send failure no longer orphans anything.
         // pre-generated so the keycloak objects carry them as metadata from the

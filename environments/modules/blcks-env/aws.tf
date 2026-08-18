@@ -108,7 +108,7 @@ resource "aws_ecr_lifecycle_policy" "images" {
 
 # What the environment's server is allowed to do in AWS: pull its images and
 # read/write its own backups. The permissions sit directly on the user because
-# Hetzner has no instance profiles — a long lived key lives on the host either
+# Hetzner has no instance profiles - a long lived key lives on the host either
 # way, so an assumable role would add an STS dependency without shrinking the
 # blast radius, and pgBackRest cannot assume a role at all.
 resource "aws_iam_user" "server" {

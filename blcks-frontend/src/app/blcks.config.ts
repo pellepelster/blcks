@@ -30,7 +30,7 @@ export const appConfig: ApplicationConfig = {
     // before the app renders. Both belong in one initializer: Angular invokes every
     // initializer up front and only awaits them together, so a separate i18n
     // initializer would read the token before Keycloak resolved it. Both inject()
-    // calls have to happen before the first await — the injection context does not
+    // calls have to happen before the first await - the injection context does not
     // survive it.
     provideAppInitializer(async () => {
       const auth = inject(Auth);

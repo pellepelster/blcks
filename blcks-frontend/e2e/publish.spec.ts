@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 /**
  * Story for the publish panel: the deployment target and the deploy command, each
  * rendered as a terminal styled file with its own copy action. Assertions are scoped
- * to one panel at a time — the panels share every class, so an unscoped locator
+ * to one panel at a time - the panels share every class, so an unscoped locator
  * matches both.
  */
 test.describe('Publish panel story', () => {

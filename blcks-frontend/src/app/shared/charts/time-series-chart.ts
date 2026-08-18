@@ -10,7 +10,7 @@ import { ChartInputs, TimeSeries, bucketLabel, toChartData, toChartOptions } fro
 /**
  * A stacked column chart over time buckets, with the two accessible twins every chart in
  * this app ships: an html legend and a table view. Both are load-bearing rather than
- * decoration — fills sit close enough under colour blindness, and light enough against
+ * decoration - fills sit close enough under colour blindness, and light enough against
  * the paper surface, that a series must also be readable as text.
  *
  * The only component importing chart.js, which is what keeps the charting stack inside

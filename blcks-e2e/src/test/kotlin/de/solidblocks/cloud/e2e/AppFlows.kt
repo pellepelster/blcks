@@ -37,7 +37,7 @@ fun launchChromium(
 /**
  * The account flows every journey starts with: register, activate, log in. They are
  * shared because they are a precondition of the suite rather than the subject of any
- * one test — only [RegistrationE2ETest] asserts on them.
+ * one test - only [RegistrationE2ETest] asserts on them.
  *
  * Each step is screenshotted through [screenshots], so a failure is diagnosable after
  * the browser is gone.

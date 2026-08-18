@@ -62,8 +62,8 @@ data class PageUserAgentSummary(
 /**
  * A page's request counts and served bytes over [range]. [classSeries] always carries
  * all four status classes in declaration order, a class without traffic being a run of
- * zeros, so nothing downstream has to invent a missing series. Every values list —
- * including [bytesValues] — is aligned to [bucketStarts] index by index.
+ * zeros, so nothing downstream has to invent a missing series. Every values list -
+ * including [bytesValues] - is aligned to [bucketStarts] index by index.
  */
 data class PageMetrics(
     val range: MetricsRange,

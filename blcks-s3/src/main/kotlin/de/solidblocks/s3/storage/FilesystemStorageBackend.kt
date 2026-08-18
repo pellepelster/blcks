@@ -29,7 +29,7 @@ import kotlin.streams.asSequence
  *
  * Writes stream through an MD5 digest into `tmp` and are moved into place atomically,
  * so readers never observe partial objects. The S3 corner case of `a` and `a/b`
- * coexisting as keys is a non-goal — impossible with this layout.
+ * coexisting as keys is a non-goal - impossible with this layout.
  */
 class FilesystemStorageBackend(
     private val root: Path,

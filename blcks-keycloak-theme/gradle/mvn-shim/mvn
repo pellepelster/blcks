@@ -4,7 +4,7 @@
 # Keycloakify hard-requires an `mvn` on the PATH, but for this (login) theme its
 # only job is to zip the staged `src/main/resources` tree into a jar. This shim
 # fulfils that contract with the JDK `jar` tool, so the build needs only Gradle
-# + a JDK + Node — no Maven installation. Gradle puts this script on the PATH
+# + a JDK + Node - no Maven installation. Gradle puts this script on the PATH
 # for the `buildKeycloakTheme` task (see build.gradle.kts).
 #
 # NOTE: this only handles plain `jar` packaging. Account-v1 themes make
@@ -27,7 +27,7 @@ done
 
 # Any other invocation is the `clean install` run, executed from the staged
 # module directory that holds pom.xml and src/main/resources. Package those
-# resources into target/<artifactId>-<version>.jar — the artifact Keycloakify
+# resources into target/<artifactId>-<version>.jar - the artifact Keycloakify
 # then moves to its build output directory.
 artifact_id="$(sed -n 's:.*<artifactId>\(.*\)</artifactId>.*:\1:p' pom.xml | head -n1)"
 version="$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' pom.xml | head -n1)"

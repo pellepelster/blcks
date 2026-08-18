@@ -1,13 +1,13 @@
 import { plural } from './message-format';
 
 /**
- * English catalog — the source of truth for the message shape. Every other locale is
+ * English catalog - the source of truth for the message shape. Every other locale is
  * declared `: Messages`, so a missing or misspelled key there is a compile error.
  *
  * Keys are `<feature>.<component>.<role>`: the feature folder under `src/app` (plus
  * one cross-cutting `common` for the shared shells and shared vocabulary), the
- * component within it, and the role the string plays — `title`, `errorText`, `count`
- * — never the English wording, so re-phrasing copy never renames a key. Reuse keys
+ * component within it, and the role the string plays - `title`, `errorText`, `count`
+ * - never the English wording, so re-phrasing copy never renames a key. Reuse keys
  * within a feature, never across features: two nouns that share an English word
  * usually diverge in German. Vocabulary that is genuinely generic (table columns like
  * `Name`, the `Cancel` action) belongs under `common`.
@@ -16,7 +16,7 @@ import { plural } from './message-format';
  * template around the message, since they are the same in every language.
  *
  * Counted messages are wrapped in `plural()` and read via `Translations.plural()`,
- * which picks the CLDR category for the active locale — never write `{count} things`
+ * which picks the CLDR category for the active locale - never write `{count} things`
  * as a bare string. Messages carrying a placeholder go through
  * `Translations.format()`; keep the whole sentence in one message so a locale can put
  * the placeholder where its grammar needs it.
@@ -71,7 +71,7 @@ export const en = {
       invalid: 'Invalid value.',
     },
     // Server-sent status and health values, rendered through the status/health label
-    // pipes. English is deliberately identity — the wire values already read as
+    // pipes. English is deliberately identity - the wire values already read as
     // English words. An unmapped value falls through to the raw string.
     statusValue: {
       ok: 'ok',
@@ -108,13 +108,13 @@ export const en = {
     register: 'Register',
     registerTitle: 'Create your account',
     registerText:
-      'Managed services without the ceremony, with a human when you need one. Publish static sites with a single hugo deploy, spin up managed PostgreSQL and Keycloak, or bring your own workloads — on your own domains with automatic HTTPS. Create a free account and have your first service online in minutes.',
+      'Managed services without the busywork, with a human when you need one. Publish static sites with a single hugo deploy, spin up managed PostgreSQL and Keycloak, or bring your own workloads — on your own domains with automatic HTTPS. Create a free account and have your first service online in minutes.',
     login: 'Log in',
     loginTitle: 'Welcome back',
     loginText: 'Log in if you already have an account.',
   },
   home: {
-    // Fallback only — the page is titled after the workspace once whoami answers.
+    // Fallback only - the page is titled after the workspace once whoami answers.
     title: 'Workspace',
     subtitle: 'Your workspace at a glance: the services you run and the domains they answer on.',
   },
@@ -415,7 +415,7 @@ export const en = {
     },
   },
   dynamicForm: {
-    // The title comes from the server, so it is filled in rather than concatenated —
+    // The title comes from the server, so it is filled in rather than concatenated -
     // German puts the verb after it ("… hinzufügen").
     addItem: 'Add {title}',
     noEntries: 'No entries yet.',

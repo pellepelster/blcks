@@ -449,7 +449,7 @@ class TypedKeyValueConfigurationOption(
 /**
  * multi-select over another entity kind: the frontend renders a tag/chip selector whose choices
  * come from the entity source registered under [entity] (e.g. "domains"); its value is the list
- * of selected entity ids. the generic option only knows the ids — validating them (existence,
+ * of selected entity ids. the generic option only knows the ids - validating them (existence,
  * visibility) is the owning service manager's concern
  */
 class EntityListConfigurationOption(
@@ -536,7 +536,7 @@ data class ServiceFrontendConfigurationCreateWizard(
 
 /**
  * configuration for a service editor: each [ConfigurationOptionContainer] in [sections] is
- * rendered as a stacked section. the json nesting rule matches the create wizard — a section
+ * rendered as a stacked section. the json nesting rule matches the create wizard - a section
  * container nests its content under its `attribute` only when one is set.
  */
 data class ServiceFrontendConfigurationEditor(

@@ -18,7 +18,7 @@ Key behaviours:
   pair.
 - Create/alter only and safe after a pgBackRest restore: existing roles and
   databases are altered into shape (e.g. the password reasserted), and entries
-  removed from the list are **never dropped** — deletion stays a manual
+  removed from the list are **never dropped** - deletion stays a manual
   operation.
 
 See `meta/argument_specs.yml` for all variables.

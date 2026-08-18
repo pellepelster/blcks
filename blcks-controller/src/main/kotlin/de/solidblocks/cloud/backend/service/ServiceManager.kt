@@ -24,7 +24,7 @@ interface ServiceManager {
     ): List<ErrorMessage> = emptyList()
 
     /**
-     * Called after a service of this type was created, within the creating transaction —
+     * Called after a service of this type was created, within the creating transaction -
      * a failing hook rolls the creation back. [permissions] are the creating caller's.
      */
     fun afterCreate(
@@ -34,7 +34,7 @@ interface ServiceManager {
     ) {}
 
     /**
-     * Called after a service of this type was updated, within the updating transaction —
+     * Called after a service of this type was updated, within the updating transaction -
      * a failing hook rolls the update back. [permissions] are the updating caller's.
      */
     fun afterUpdate(
@@ -63,7 +63,7 @@ interface ServiceManager {
     val supportsTakeout: Boolean get() = false
 
     /**
-     * Writes everything this service holds for [deployment] into [target] — a zip file
+     * Writes everything this service holds for [deployment] into [target] - a zip file
      * that does not exist yet, in a directory that does.
      *
      * Runs on the takeout job, outside any transaction and with no request behind it, so

@@ -8,7 +8,7 @@ let nextId = 0;
 
 /**
  * Shared base for the dynamic-form field controls. Holds the boilerplate every
- * control repeats — the label/field/required/errors inputs, the matching
+ * control repeats - the label/field/required/errors inputs, the matching
  * {@link fieldErrors}, the touched/invalid {@link controlError} signal, a unique
  * element {@link id}, the disabled state and the {@link ControlValueAccessor}
  * registration. Subclasses provide only their value shape and {@link writeValue}.

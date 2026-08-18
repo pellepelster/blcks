@@ -13,7 +13,7 @@ const COUNTS = [0, 1, 2, 5, 1337];
 /**
  * Visual story page for the translation catalog: every page-header subtitle in the
  * current slice, the plural forms across a spread of counts, and a locale switch.
- * Switching re-renders in place — that is the property the design turns on, so the
+ * Switching re-renders in place - that is the property the design turns on, so the
  * Playwright spec asserts the page was never reloaded.
  */
 @Component({

@@ -4,7 +4,7 @@ import java.time.Duration
 
 /**
  * Window a metrics chart can be asked for, together with the bucket width that keeps the
- * number of columns between 24 and 30 — wider windows are not more columns, they are
+ * number of columns between 24 and 30 - wider windows are not more columns, they are
  * wider buckets.
  */
 enum class MetricsRange(

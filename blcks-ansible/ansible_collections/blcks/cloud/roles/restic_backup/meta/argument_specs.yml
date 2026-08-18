@@ -37,7 +37,7 @@ argument_specs:
         no_log: true
         description: >-
           Password the repository is encrypted with. Fixed for the lifetime of a
-          repository — a changed password starts a fresh repository (see the
+          repository - a changed password starts a fresh repository (see the
           repository path), so earlier backups can only be read with the
           password they were made with.
       restic_backup_s3_bucket:
@@ -85,7 +85,7 @@ argument_specs:
         description: >-
           Path prefix inside the bucket; defaults to
           C(/restic/<name>/<sha256(password)[:16]>). The password hash segment
-          is what makes a password change land in a fresh repository —
+          is what makes a password change land in a fresh repository -
           an override without it loses that property, and restic then refuses
           the old repository with the new password.
       restic_backup_on_calendar:

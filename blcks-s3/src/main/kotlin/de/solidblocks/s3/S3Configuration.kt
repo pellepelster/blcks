@@ -21,7 +21,7 @@ import java.nio.file.Path
 
 /**
  * Wires the S3 compatible API into an embedding Spring application via `@Import`. The
- * application must provide an [S3AccessCallback] bean — credentials and bucket
+ * application must provide an [S3AccessCallback] bean - credentials and bucket
  * authorization live there, not in configuration.
  */
 @Configuration
@@ -72,7 +72,7 @@ class S3Configuration {
             .securityMatcher("$PATH_PREFIX/**")
             .csrf { it.disable() }
             // the default no-cache headers include `Expires: 0`, which is not a valid http
-            // date — aws-sdk-go-v2 based clients (hugo deploy) fail deserializing responses
+            // date - aws-sdk-go-v2 based clients (hugo deploy) fail deserializing responses
             // carrying it; objects advertise their real Cache-Control themselves
             .headers { headers -> headers.cacheControl { it.disable() } }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }

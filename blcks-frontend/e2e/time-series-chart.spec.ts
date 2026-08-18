@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 /**
- * Story for the shared time series chart. The unit tests can only assert the chart *config* —
+ * Story for the shared time series chart. The unit tests can only assert the chart *config* -
  * jsdom gives a canvas no 2d context, so chart.js draws nothing there. Everything that
  * is actually visual (that the columns are stacked, that the segments are separated,
  * that the tooltip names the classes and the exact codes) is asserted and captured here.

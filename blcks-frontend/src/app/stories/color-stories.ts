@@ -18,7 +18,7 @@ interface SwatchGroup {
  * defined in the blcks-theme package (`blcks-theme/scss/_tokens.scss`),
  * grouped the same way: the
  * rack-LED brand colors, the light "paper" surface and the always-dark
- * "terminal" surface. The hex values are intentionally duplicated here — the
+ * "terminal" surface. The hex values are intentionally duplicated here - the
  * story documents the palette, it does not drive it.
  */
 @Component({

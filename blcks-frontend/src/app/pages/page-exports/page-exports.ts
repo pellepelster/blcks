@@ -93,7 +93,7 @@ export class PageExports {
       error: (error: HttpErrorResponse) => {
         this.downloading.set(null);
         // the response body of a blob request is a Blob, so the backend's error
-        // messages cannot be read out of it — the status is all there is to go on
+        // messages cannot be read out of it - the status is all there is to go on
         this.errors.set([
           { code: 'DOWNLOAD_FAILED', field: '', message: this.downloadMessage(error.status) },
         ]);

@@ -162,7 +162,7 @@ class JobManager(
                 Thread.sleep(100)
             }
         } finally {
-            // Never leave the scheduler in standby — everything scheduled afterwards would
+            // Never leave the scheduler in standby - everything scheduled afterwards would
             // silently never fire. isStarted is false while in standby, so it cannot be used
             // to decide whether to restart.
             scheduler.start()

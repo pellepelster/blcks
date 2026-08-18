@@ -209,7 +209,7 @@ class KeycloakManager(
      * logged rather than thrown, and every step is attempted even after one fails,
      * so a partial outage still removes what it can.
      *
-     * Returns whether nothing of the group is left behind — the wipe checks this
+     * Returns whether nothing of the group is left behind - the wipe checks this
      * before it deletes the database rows a retry would need.
      */
     fun deleteGroupWithMembers(name: String): Boolean {

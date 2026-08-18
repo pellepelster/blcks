@@ -5,7 +5,7 @@ import java.time.Instant
 /**
  * Request counts for a page over a selectable window, bucketed so the number of columns
  * stays between 24 and 30. [series] always carries all four status classes in `2xx` to
- * `5xx` order — a class without traffic is a run of zeros — and every `values` list is
+ * `5xx` order - a class without traffic is a run of zeros - and every `values` list is
  * aligned to [buckets] index by index.
  */
 data class PageMetricsResponse(

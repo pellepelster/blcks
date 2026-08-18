@@ -66,7 +66,7 @@ for database in blcks keycloak; do
     | docker compose -f environments/local/docker-compose.base.yml exec -T postgres \
       psql -U postgres -d postgres -q -v ON_ERROR_STOP=1 > /dev/null
 
-  # the dump only carries rows, so the existing ones have to go first — including the
+  # the dump only carries rows, so the existing ones have to go first - including the
   # changelog tables, whose rows the dump brings back along with the schema they describe
   docker compose -f environments/local/docker-compose.base.yml exec -T postgres \
     psql -U postgres -d "$database" -q -v ON_ERROR_STOP=1 > /dev/null <<'SQL'
@@ -87,7 +87,7 @@ SQL
 done
 
 # keycloak keeps realms, clients and sessions in an in-memory cache, which the rows it
-# was built from just changed underneath — without this every login answers with an
+# was built from just changed underneath - without this every login answers with an
 # internal server error. The backend needs no such restart, it reads through.
 if docker compose -f environments/local/docker-compose.core.yml ps --status running --services 2>/dev/null | grep -qx keycloak; then
   docker compose -f environments/local/docker-compose.core.yml restart keycloak > /dev/null
@@ -327,6 +327,7 @@ run = [
 description = "Full pre-commit check: format, reset, generate, test"
 run = [
   "mise run format",
+  "mise run dev:lint",
   "mise run env:local:clean-start",
   "mise run dev:generate",
   "mise run dev:*:build",
@@ -511,7 +512,7 @@ docker run --rm \
 hide = true
 description = "Run the admin CLI via gradle"
 # no usage spec: mise appends the task args (properly quoted) to the run_cli
-# call, which — unlike a usage var arg — also lets --help through to the CLI;
+# call, which - unlike a usage var arg - also lets --help through to the CLI;
 # the function re-quotes them into the single string gradle's --args expects
 run = '''
 run_cli() { ./gradlew -q :blcks-admin-cli:run --args="$(printf "'%s' " "$@")"; }
@@ -598,3 +599,16 @@ run = [
   "npm --prefix blcks-keycloak-theme run format",
   "npm --prefix blcks-theme run format",
 ]
+
+[tasks."dev:lint"]
+description = "Fail on em/en dashes outside user-facing copy"
+run = '''
+if git grep -nI -P '\x{2014}|\x{2013}' -- \
+    ':!blcks-frontend/src/app/i18n/messages.*.ts' \
+    ':!blcks-frontend/src/app/stories/' \
+    ':!*.md'; then
+  echo "" >&2
+  echo "em/en dash found outside user-facing copy - use '-'" >&2
+  exit 1
+fi
+'''

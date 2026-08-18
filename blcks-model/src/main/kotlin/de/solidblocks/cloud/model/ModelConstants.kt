@@ -19,7 +19,7 @@ import kotlin.random.Random
 object ModelConstants {
     private val resourceIdCharPool: List<Char> = ('a'..'z') + ('0'..'9')
 
-    // Truncated to microseconds — Postgres timestamptz precision — so in-memory
+    // Truncated to microseconds - Postgres timestamptz precision - so in-memory
     // entities compare equal to their re-read counterparts.
     fun modelNow(): OffsetDateTime = OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS)
 
@@ -48,7 +48,7 @@ object ModelConstants {
             is EnvironmentServerEntity -> "${environmentResourceId(entity.environment)}-${entity.resourceId}"
         }
 
-    /** All of a tenant's data below the storage root — one recursive delete wipes the tenant. */
+    /** All of a tenant's data below the storage root - one recursive delete wipes the tenant. */
     fun tenantDataDir(tenantResourceId: String) = "tenants/$tenantResourceId"
 
     /**

@@ -46,7 +46,7 @@ class DeploymentService(
     ): DeploymentEntity? = deploymentsRepository.get(id, permissions)
 
     /**
-     * Deploys the service into the environment, pinned to [version] — or, when none is
+     * Deploys the service into the environment, pinned to [version] - or, when none is
      * given, to the service's latest configuration version. A service without any
      * configuration versions cannot be deployed.
      */

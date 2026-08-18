@@ -5,7 +5,7 @@ import { Translations } from '../i18n';
 
 /** Template-facing view of a bound control's client-side validation state. */
 export interface ControlValidity {
-  /** Whether the control should surface an error — invalid and touched. */
+  /** Whether the control should surface an error - invalid and touched. */
   invalid: () => boolean;
   /** Human-readable messages for the active errors, when {@link invalid}; empty otherwise. */
   messages: () => string[];

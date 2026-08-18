@@ -49,10 +49,10 @@ Prettier is also wired into the repo-wide `mise format` / `./gradlew check`.
 
 ## Layout
 
-- `src/app/api` — generated OpenAPI client (do not edit by hand).
-- `src/app/dynamic-form` — the backend-driven form kit (field controls, the
+- `src/app/api` - generated OpenAPI client (do not edit by hand).
+- `src/app/dynamic-form` - the backend-driven form kit (field controls, the
   config renderers and the `wizard-form` form-model helpers).
-- `src/app/services` — the service list, creation wizard and editor.
-- `src/app/shared` — cross-cutting UI shells and helpers (the resource list page,
+- `src/app/services` - the service list, creation wizard and editor.
+- `src/app/shared` - cross-cutting UI shells and helpers (the resource list page,
   the entity overview panel, status/health pipes); import via its index.
-- `src/app/auth` — Keycloak wrapper, route guards and the bearer interceptor.
+- `src/app/auth` - Keycloak wrapper, route guards and the bearer interceptor.

@@ -298,7 +298,7 @@ class FilesystemStorageBackendTest {
 
         shouldThrow<NoSuchBucketException> { empty.putObject("bucket1", "key.txt", "x".byteInputStream(), ObjectMetadata()) }
         shouldThrow<NoSuchBucketException> { empty.headObject("bucket1", "key.txt") }
-        // delete is the one operation that stays quiet — there is nothing to remove
+        // delete is the one operation that stays quiet - there is nothing to remove
         empty.deleteBucket("bucket1")
     }
 

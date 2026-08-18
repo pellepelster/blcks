@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component
 import kotlin.reflect.KClass
 
 /**
- * The one service touching [EntityStatusRepository] for every entity type — the CLAUDE.md rule that
+ * The one service touching [EntityStatusRepository] for every entity type - the CLAUDE.md rule that
  * a service owns exactly one repository does not apply here, because status is the entity-agnostic
  * concern. What keeps it honest instead is [HasEntityStatus]: the entity decides which enum its
  * status is written and read as, so no caller can record a value another one cannot parse back.
@@ -46,7 +46,7 @@ class EntityStatusService(
             statusValueOf(type.java, row.status)?.let { StatusEntity(row.id, row.entity, it, row.timestamp) }
         }
 
-    /** The stored row, unresolved — for callers holding a reference whose status enum they only know at runtime. */
+    /** The stored row, unresolved - for callers holding a reference whose status enum they only know at runtime. */
     fun latestRaw(id: EntityId) = repository.latest(id.uuid)
 
     /**
@@ -58,7 +58,7 @@ class EntityStatusService(
      * The status is written before the log so that an entity type [ActivityLogService]
      * cannot attribute (see `Entity.expand`) fails the log rather than the status update.
      *
-     * Takes the entity rather than an [EntityId] on purpose — the log entry needs it both
+     * Takes the entity rather than an [EntityId] on purpose - the log entry needs it both
      * for the message and to resolve the resource levels it hangs off, and its [HasEntityStatus]
      * binding is what stops another entity's status from being written here.
      */

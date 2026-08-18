@@ -14,7 +14,7 @@ interface PublishVariant {
 /**
  * "Publish" tab of the pages view: one sub tab per publish variant (currently
  * only hugo). The sub tabs are plain local state in the same visual style as
- * the view's tab navigation — deliberately not router children, so the url
+ * the view's tab navigation - deliberately not router children, so the url
  * stays /pages/:id/publish.
  */
 @Component({

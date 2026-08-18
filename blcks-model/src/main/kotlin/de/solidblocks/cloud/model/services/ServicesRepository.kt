@@ -160,7 +160,7 @@ class ServicesRepository(
 
     /**
      * Updates a service in place: when [configuration] is provided, stores a new (config-versioned)
-     * configuration for it. The name is immutable — it is set on create only. Returns the updated
+     * configuration for it. The name is immutable - it is set on create only. Returns the updated
      * service, or null when [id] is not a current service.
      */
     @Transactional
@@ -185,7 +185,7 @@ class ServicesRepository(
     }
 
     /**
-     * Soft-deletes the service. Throws when it still has an active deployment — deployments
+     * Soft-deletes the service. Throws when it still has an active deployment - deployments
      * reference their service, so deleting it would orphan the active deployment. Callers
      * (see `ServicesService.delete`) validate first for a user-facing error; this is the
      * permission-independent safety net.

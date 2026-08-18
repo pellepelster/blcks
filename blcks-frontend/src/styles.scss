@@ -171,7 +171,7 @@
 }
 
 /* The legend swatch mirrors the canvas fill, which is bound from the same constant in
-   metrics-chart.ts — the colours cannot be read from css by a canvas. */
+   metrics-chart.ts - the colours cannot be read from css by a canvas. */
 .metrics-legend-swatch {
   display: inline-block;
   width: 0.75rem;

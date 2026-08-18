@@ -6,7 +6,7 @@ import { LocaleSwitcher, Translations } from '../i18n';
 
 /**
  * Anonymous landing page at `/`: offers registration and login. Authenticated
- * users never reach it — {@link landingGuard} redirects them to `/home`.
+ * users never reach it - {@link landingGuard} redirects them to `/home`.
  */
 @Component({
   selector: 'blcks-landing',

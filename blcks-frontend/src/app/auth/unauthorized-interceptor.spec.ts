@@ -39,7 +39,7 @@ describe('unauthorizedInterceptor', () => {
     expect(handleSessionExpired).toHaveBeenCalledTimes(1);
   });
 
-  // /api/v1/register is anonymous — a 401 there must not bounce a visitor to Keycloak.
+  // /api/v1/register is anonymous - a 401 there must not bounce a visitor to Keycloak.
   it('leaves a signed-out visitor alone on a 401', () => {
     const { http, httpTesting } = configure(false);
 

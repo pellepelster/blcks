@@ -14,7 +14,7 @@ Key behaviours:
   with `pg_createcluster --start-conf auto`, so it is managed and started on
   boot by the per-cluster systemd unit `postgresql@<version>-<instance>.service`.
 - The role sets `allow_duplicates: true` and is idempotent, so it can be applied
-  **multiple times per host** — with different versions and instance names — to
+  **multiple times per host** - with different versions and instance names - to
   run several PostgreSQL instances (and major versions) side by side.
 - The instance is made **reachable over the network**: `listen_addresses` is set
   (default all interfaces), a superuser role (default `rds`) is created with the
@@ -56,7 +56,7 @@ S3 bucket with [pgBackRest](https://pgbackrest.org/):
 - Writes a host-wide `/etc/pgbackrest/pgbackrest.conf` plus a per-instance
   `/etc/pgbackrest/conf.d/<instance_id>.conf`. The S3 repository options are
   scoped to the instance's stanza section, so several instances on one host each
-  get their own repository (and credentials) without clashing — they may share a
+  get their own repository (and credentials) without clashing - they may share a
   single bucket because `repo_path` defaults to
   `/pgbackrest/<instance_id>/<version>`. The major version is part of the path
   because a backup can only be restored into a cluster of its own major version.
@@ -65,10 +65,10 @@ S3 bucket with [pgBackRest](https://pgbackrest.org/):
 - Encrypts the repository, always: backups and WAL are AES-256-CBC encrypted
   client side with `postgres_standalone_pgbackrest_cipher_pass`, so the bucket
   never holds readable data. The passphrase belongs to the repository, not the
-  host — a replacement host must be given the same one to restore, and changing
+  host - a replacement host must be given the same one to restore, and changing
   it makes the existing backups unreadable.
 - Runs `stanza-create` to initialise the repository, and on a repository that
-  holds no backup yet takes the first full backup as the role's final step —
+  holds no backup yet takes the first full backup as the role's final step -
   otherwise the repository would hold archived WAL with no base backup to apply
   it to until the first scheduled full run, and a host replacement in that
   window would come up empty. It runs last so that a failing backup cannot cost
@@ -86,7 +86,7 @@ S3 bucket with [pgBackRest](https://pgbackrest.org/):
   instance stay idempotent. "Still being provisioned" is tracked with a marker
   file that only a completed run removes, so a run that aborts after creating
   the cluster is retried rather than leaving an empty instance behind.
-- Installs two systemd timers per instance — `pgbackrest-<instance_id>-full.timer`
+- Installs two systemd timers per instance - `pgbackrest-<instance_id>-full.timer`
   (daily full) and `pgbackrest-<instance_id>-incr.timer` (hourly incremental).
   The incremental schedule defaults to `:30` past each hour so it never collides
   with the daily full's repository lock.

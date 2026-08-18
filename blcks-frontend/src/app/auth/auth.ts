@@ -97,8 +97,8 @@ export class Auth {
    * admitting the user; silent SSO makes the redirect invisible when the SSO session
    * itself is still alive.
    *
-   * Not every 401 is recoverable — a token rejected for a missing `email` claim or an
-   * unknown tenant comes back rejected again — so an automatic re-auth that is itself
+   * Not every 401 is recoverable - a token rejected for a missing `email` claim or an
+   * unknown tenant comes back rejected again - so an automatic re-auth that is itself
    * followed by a 401 within {@link REAUTH_LOOP_WINDOW_MS} stops instead of looping,
    * leaving the user on the landing page with a working login button. The marker is
    * deliberately never cleared on a successful login: clearing it there would reset
@@ -117,4 +117,3 @@ export class Auth {
     markReauthAttempt();
     this.keycloak.login({ redirectUri: window.location.href });
   }
-}

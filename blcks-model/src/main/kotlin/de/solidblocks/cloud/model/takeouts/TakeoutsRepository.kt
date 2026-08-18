@@ -39,7 +39,7 @@ class TakeoutsRepository(
     /**
      * Records a takeout request in [TakeoutStatus.created].
      *
-     * Throws when the deployment already has an unfinished takeout —
+     * Throws when the deployment already has an unfinished takeout -
      * `idx_takeouts_deployment_pending` is what enforces that, so two racing requests
      * cannot both insert. Callers turn the violation into "here is the pending one".
      */
@@ -126,7 +126,7 @@ class TakeoutsRepository(
         permissions: ResourcePermissions,
     ) = list(permissions, TAKEOUTS.DEPLOYMENT.eq(deployment.uuid))
 
-    /** Every takeout of the service, across all of its deployments — a redeploy does not hide them. */
+    /** Every takeout of the service, across all of its deployments - a redeploy does not hide them. */
     fun list(
         service: ServiceId,
         permissions: ResourcePermissions,

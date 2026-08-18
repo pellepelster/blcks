@@ -32,7 +32,7 @@ transforms:
         format: "%+"
       )
 
-      # the user agent is kept as a plain field — never a stream field, its
+      # the user agent is kept as a plain field - never a stream field, its
       # cardinality is unbounded. Clients and proxies vary the header casing, so
       # the keys are normalised instead of trusting "User-Agent"; a request
       # without the header simply carries no field.

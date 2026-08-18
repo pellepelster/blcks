@@ -21,7 +21,7 @@ import java.util.UUID
  * it landed.
  *
  * A status job rather than a sweeper, so the platform's own machinery carries the
- * outcome — [de.solidblocks.cloud.backend.status.EntityStatusService] writes the
+ * outcome - [de.solidblocks.cloud.backend.status.EntityStatusService] writes the
  * activity log entry when the status changes, and the job stops once the takeout is no
  * longer pending.
  */
@@ -86,7 +86,7 @@ class TakeoutJob(
 
     /**
      * Exporting a service that is broken or still settling would archive a half-state, so
-     * the job waits for it. Note this gates on the service's condition — what keeps two
+     * the job waits for it. Note this gates on the service's condition - what keeps two
      * exports of one service from running at once is [lockName].
      */
     override fun parentEntity(entity: TakeoutEntity): ParentStatusReference<*> = entity.service.asStatusParent()

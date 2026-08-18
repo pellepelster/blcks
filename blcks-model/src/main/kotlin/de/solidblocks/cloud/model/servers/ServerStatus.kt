@@ -4,7 +4,7 @@ import de.solidblocks.cloud.model.status.EntityStatusValue
 import de.solidblocks.cloud.model.status.StatusTone
 
 /**
- * Written by both `ServerDiffJob` and `ServerApplyJob` — the two share one vocabulary per entity.
+ * Written by both `ServerDiffJob` and `ServerApplyJob` - the two share one vocabulary per entity.
  *
  * Entry names are persisted verbatim and go over the API as-is, so they keep their lowercase casing.
  */

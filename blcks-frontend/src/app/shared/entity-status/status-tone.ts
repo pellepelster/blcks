@@ -7,8 +7,8 @@ export type StatusTone = 'running' | 'provisioning' | 'failed' | 'stopped';
 
 /**
  * The classification the backend ships next to a status, as `statusTone` (see
- * `StatusTone.kt`). Status values themselves are per entity — a domain is `missing`,
- * a tenant is `pending` — so the frontend deliberately does not know them: it colors
+ * `StatusTone.kt`). Status values themselves are per entity - a domain is `missing`,
+ * a tenant is `pending` - so the frontend deliberately does not know them: it colors
  * by the tone and leaves the value to the label pipe. Adding an entity status is then
  * an i18n entry, never a color decision made twice.
  */

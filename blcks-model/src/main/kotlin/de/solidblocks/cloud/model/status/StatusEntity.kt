@@ -12,7 +12,7 @@ data class StatusEntity<S>(
     val timestamp: Instant,
 ) : Entity<StatusId> where S : Enum<S>, S : EntityStatusValue
 
-/** A status row as stored — the status is a plain name until it is resolved against an entity's enum. */
+/** A status row as stored - the status is a plain name until it is resolved against an entity's enum. */
 data class StatusEntityRaw(
     override val id: StatusId,
     val entity: UUID,

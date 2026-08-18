@@ -8,7 +8,7 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions
  * The authenticated caller, derived from the validated JWT and resolved against the
  * tenant store. [subject] and [email] are mandatory and the caller must belong to at
  * least one [groups] entry whose common first path segment names an existing tenant;
- * a token lacking any of these — or naming an unknown tenant — is rejected at
+ * a token lacking any of these - or naming an unknown tenant - is rejected at
  * authentication time (see [SolidblocksJwtAuthenticationConverter]).
  *
  * Group membership is carried as full paths (e.g. "/acme", "/acme/env1"); the first

@@ -9,7 +9,7 @@ import { EntityOverviewPanel } from '../../shared';
 /**
  * Read-only shell for a domain, like the pages view: title, the shared
  * {@link EntityOverviewPanel} summary card, then a secondary navigation whose
- * tabs are child routes — `configuration` hosts the domain's settings,
+ * tabs are child routes - `configuration` hosts the domain's settings,
  * `verify` the DNS verification (see domains.routes.ts).
  */
 @Component({

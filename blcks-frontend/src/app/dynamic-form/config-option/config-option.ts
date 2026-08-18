@@ -58,7 +58,7 @@ export class ConfigOption {
   /** Display label for the option: its `title` or the capitalized `attribute`. */
   protected readonly title = computed(() => optionTitle(this.option()));
 
-  /** True for a `CustomConfigurationOption` — rendered by a registered custom control. */
+  /** True for a `CustomConfigurationOption` - rendered by a registered custom control. */
   protected readonly isCustom = computed(() => !isBuiltInType(this.option().type));
 
   protected readonly control = computed(() => this.group().get(this.field()) as FormControl);

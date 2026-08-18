@@ -18,7 +18,7 @@ import java.time.Instant
 import java.util.UUID
 
 /**
- * The one repository backing `entity_status` for every entity type — the status vocabulary is
+ * The one repository backing `entity_status` for every entity type - the status vocabulary is
  * per entity, the storage is not. Which enum a row belongs to is decided by the caller through
  * [HasEntityStatus]; this class only ever sees names.
  */
@@ -28,7 +28,7 @@ class EntityStatusRepository(
 ) {
     // Derived table exposing exactly the latest status row per entity, for repositories to
     // LEFT JOIN in their list() queries instead of issuing a per-row lookup (N+1). ROW_NUMBER
-    // reproduces the `timestamp DESC, id DESC` tie-break of latest() — group-by-max would fan
+    // reproduces the `timestamp DESC, id DESC` tie-break of latest() - group-by-max would fan
     // out to duplicate rows on equal timestamps.
     val latestStatus: Table<*> =
         run {
@@ -60,7 +60,7 @@ class EntityStatusRepository(
     /**
      * Maps the [latestStatus] fields of a joined [record] to a [StatusEntity], falling back to
      * [default] when the LEFT JOIN produced no matching row. The fallback is deterministic
-     * (entity-derived id, epoch timestamp) so re-reads of the same entity compare equal — the
+     * (entity-derived id, epoch timestamp) so re-reads of the same entity compare equal - the
      * guarantee `ModelConstants.modelNow` exists for.
      *
      * A stored value [S] cannot parse also falls back to [default] rather than throwing: a list

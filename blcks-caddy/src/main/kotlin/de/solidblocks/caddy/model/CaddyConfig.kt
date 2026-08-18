@@ -223,7 +223,7 @@ data class CaddyLogging(
 
 /**
  * One log sink. [include] and [exclude] select by logger namespace, e.g. `http.log.access`
- * for all access logs — a message reaching two logs is written twice, so the log taking
+ * for all access logs - a message reaching two logs is written twice, so the log taking
  * the access records and the `default` log have to agree on who takes them.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)

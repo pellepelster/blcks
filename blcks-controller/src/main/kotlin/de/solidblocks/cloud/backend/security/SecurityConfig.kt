@@ -90,7 +90,7 @@ class SecurityConfig(
     /**
      * The deployed console is a pure static host calling `api.<root-domain>` cross-origin,
      * so the console origin (either scheme, for ssl-disabled environments) is allowed on
-     * the API. Auth is bearer tokens in the Authorization header — no cookies, so no
+     * the API. Auth is bearer tokens in the Authorization header - no cookies, so no
      * credentialed CORS. Local development stays same-origin through the dev proxy.
      */
     @Bean
@@ -105,7 +105,7 @@ class SecurityConfig(
                 allowedMethods = listOf("GET", "POST", "PUT", "DELETE", "OPTIONS")
                 allowedHeaders = listOf("Authorization", "Content-Type")
                 // the console is cross origin, and a browser hides every response header
-                // it was not told to expose — without this a takeout download arrives
+                // it was not told to expose - without this a takeout download arrives
                 // with its bytes but no file name
                 exposedHeaders = listOf("Content-Disposition")
             }
@@ -117,7 +117,7 @@ class SecurityConfig(
     /**
      * Validates bearer tokens against the realm JWKs and, beyond the default signature/expiry
      * checks, enforces the issuer and the intended client. Built from the jwk-set-uri (not
-     * issuer-uri) so the JWKs are fetched lazily on first use — the app still boots for the
+     * issuer-uri) so the JWKs are fetched lazily on first use - the app still boots for the
      * OpenAPI dump without Keycloak running.
      */
     @Bean
@@ -141,7 +141,7 @@ class SecurityConfig(
 
     /**
      * Rejects tokens not issued for our client. Keycloak names the requesting client in `azp` and
-     * only includes it in `aud` when an audience mapper is configured, so accept either — a token
+     * only includes it in `aud` when an audience mapper is configured, so accept either - a token
      * minted for a different client in the same realm then fails.
      */
     private fun audienceValidator(clientId: String): OAuth2TokenValidator<Jwt> =

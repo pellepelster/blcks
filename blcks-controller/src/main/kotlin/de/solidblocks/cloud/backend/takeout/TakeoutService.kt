@@ -143,7 +143,7 @@ class TakeoutService(
             ?.plus(baseConfiguration.takeoutRetentionDays.toLong(), ChronoUnit.DAYS)
 
     /**
-     * The archive of a finished takeout, or null when there is nothing to download —
+     * The archive of a finished takeout, or null when there is nothing to download -
      * including a row that claims a file the disk no longer has, which is drift worth
      * treating as gone rather than as an error.
      */
@@ -164,7 +164,7 @@ class TakeoutService(
 
     /**
      * Housekeeping the per-takeout jobs cannot do: deleting archives nobody may download
-     * any more, and reclaiming takeouts whose worker died. The reclaim is not optional —
+     * any more, and reclaiming takeouts whose worker died. The reclaim is not optional -
      * the pending index means one stranded `running` row would block its deployment from
      * ever requesting another takeout.
      */
@@ -181,8 +181,8 @@ class TakeoutService(
     }
 
     /**
-     * The cutoffs are parameters rather than read inside, so a caller — a test, or an
-     * operator draining archives early — can sweep to a different line than the
+     * The cutoffs are parameters rather than read inside, so a caller - a test, or an
+     * operator draining archives early - can sweep to a different line than the
      * configured one.
      */
     fun sweep(

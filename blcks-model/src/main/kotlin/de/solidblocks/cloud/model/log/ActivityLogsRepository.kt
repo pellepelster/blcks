@@ -49,7 +49,7 @@ class ActivityLogsRepository(
     /**
      * Appends a log entry and returns its id. Deliberately does not return the [ActivityLogEntity]:
      * hydrating it would require a read-back, and the caller's permissions may not cover the entry
-     * it just wrote — readers go through [get]/[list] with their own permissions instead.
+     * it just wrote - readers go through [get]/[list] with their own permissions instead.
      */
     fun log(
         entity: Entity<*>,

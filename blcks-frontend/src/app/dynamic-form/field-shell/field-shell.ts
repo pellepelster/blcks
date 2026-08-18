@@ -1,7 +1,7 @@
 import { Component, input } from '@angular/core';
 
 /**
- * Label, optional description and validation feedback around a field control —
+ * Label, optional description and validation feedback around a field control -
  * the chrome every {@link FieldControl} repeats. The control itself is projected:
  *
  * ```html

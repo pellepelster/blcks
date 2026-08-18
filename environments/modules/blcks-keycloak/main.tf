@@ -69,7 +69,7 @@ resource "keycloak_openid_client" "frontend" {
 }
 
 # CLI client: `blcks login` authenticates users via the OAuth 2.0 Device Authorization
-# Grant (RFC 8628) — no redirect URIs, the CLI polls the token endpoint while the user
+# Grant (RFC 8628) - no redirect URIs, the CLI polls the token endpoint while the user
 # approves the request in the browser.
 resource "keycloak_openid_client" "cli" {
   realm_id  = keycloak_realm.blcks.id

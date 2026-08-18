@@ -7,7 +7,7 @@ For every entry in `docker_quadlet_containers` the role writes an
 `/etc/containers/systemd/<name>.container` unit, reloads systemd so podman's
 generator turns it into a `<name>.service`, pulls the image and starts the
 service. `WantedBy=multi-user.target` in the generated unit is what starts the
-container on boot — the service itself is generated at boot, so it is never
+container on boot - the service itself is generated at boot, so it is never
 `systemctl enable`d.
 
 **Requires podman 4.4 or later**, which in practice means Debian 13 or newer:
@@ -34,7 +34,7 @@ from outside the host.
 Set `docker_quadlet_ecr_registries` and the role installs
 `amazon-ecr-credential-helper` and points podman at it through a static auth
 file. The helper mints an authorization token per pull from the configured
-credentials, so nothing on the host expires and the role stays idempotent — a
+credentials, so nothing on the host expires and the role stays idempotent - a
 stored token would be rewritten on every run and go stale after 12 hours.
 
 With `docker_quadlet_ecr_role_arn` set the credentials only need

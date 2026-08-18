@@ -41,7 +41,7 @@ class TakeoutStorageManager(
 
     /**
      * Moves the written archive into place and returns its path relative to the storage
-     * root, which is what the row stores — an absolute path in the database would break
+     * root, which is what the row stores - an absolute path in the database would break
      * the moment the volume is mounted somewhere else.
      */
     fun publish(
