@@ -25,7 +25,6 @@ export function optionId(attribute: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-/** [value] with its first letter uppercased, the rest unchanged. */
 function capitalizeFirst(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
@@ -59,13 +58,9 @@ export const OPTION_TYPE = {
   entityList: 'entitylist',
 } as const;
 
-/** The set of `type`s the dynamic form renders with a built-in control. */
 export const BUILTIN_OPTION_TYPES: ReadonlySet<string> = new Set(Object.values(OPTION_TYPE));
 
-/**
- * Whether an option's `type` is handled by a built-in control. Anything else is
- * a `CustomConfigurationOption` rendered by a registered custom control.
- */
+/** Anything else is a `CustomConfigurationOption` rendered by a registered custom control. */
 export function isBuiltInType(type: string): boolean {
   return BUILTIN_OPTION_TYPES.has(type);
 }
@@ -91,7 +86,6 @@ export function isMultiValueChoice(option: ConfigurationOption): boolean {
   );
 }
 
-/** Whether an option's control holds a `string[]`: multi-select choices and entity lists. */
 export function isArrayValueOption(option: ConfigurationOption): boolean {
   return isMultiValueChoice(option) || option.type === OPTION_TYPE.entityList;
 }
@@ -173,7 +167,6 @@ export const editorSections = (editor: ServiceFrontendConfigurationEditor): Conf
     containers: [{ ...section, attribute: undefined }],
   }));
 
-/** An option paired with its stored raw value, for read-only rendering. */
 export interface OptionValueEntry {
   option: ConfigurationOption;
   value: unknown;
@@ -418,7 +411,6 @@ export function populateSectionGroup(
   }
 }
 
-/** Builds a reactive form mirroring the sections: a group per section. */
 export function buildForm(fb: FormBuilder, sections: ConfigSection[]): FormGroup {
   const root = fb.group({});
   for (const section of sections) {
@@ -427,21 +419,16 @@ export function buildForm(fb: FormBuilder, sections: ConfigSection[]): FormGroup
   return root;
 }
 
-/** Creates one row group for a key/value option, with a `key` and a `value` control. */
 export function buildKeyValuePairGroup(fb: FormBuilder): FormGroup {
   return fb.group({ key: fb.control(''), value: fb.control('') });
 }
 
-/**
- * Creates one row group for a typed key/value option. The `value` control holds
- * whatever type the picked key's option produces; the editor resets it to the
- * key's default when the key is picked.
+/** The `value` control holds whatever type the picked key's option produces. */
  */
 export function buildTypedKeyValueRowGroup(fb: FormBuilder): FormGroup {
   return fb.group({ key: fb.control(''), value: fb.control<unknown>('') });
 }
 
-/** The predefined key option of a typed key/value option matching a row's picked key. */
 export function typedKeyOption(
   option: TypedKeyValueConfigurationOption,
   key: string,
@@ -449,7 +436,6 @@ export function typedKeyOption(
   return option.keys.find((keyOption) => keyOption.attribute === key);
 }
 
-/** Creates one item group for a list option, with a control per sub-option. */
 export function buildListItemGroup(fb: FormBuilder, option: ListConfigurationOption): FormGroup {
   const group = fb.group({});
   for (const sub of option.options) {

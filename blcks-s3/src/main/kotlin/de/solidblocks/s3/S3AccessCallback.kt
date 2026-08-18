@@ -14,7 +14,6 @@ enum class S3Operation {
 }
 
 enum class S3AccessResult {
-    /** The request may proceed. */
     GRANTED,
 
     /** The caller may not perform this operation, rejected with `403 AccessDenied`. */
@@ -24,10 +23,6 @@ enum class S3AccessResult {
     NO_SUCH_BUCKET,
 }
 
-/**
- * Application supplied access control for the S3 API. The embedding application provides
- * this as a bean, the module contains no static credential or bucket configuration.
- */
 interface S3AccessCallback {
     /**
      * Secret key for a SigV4 access key id on [bucket], or `null` when the access key is

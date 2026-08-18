@@ -67,22 +67,6 @@ class JobManager(
         }
     }
 
-    /*
-    fun <T : Entity<ID>, ID : EntityId> createAndScheduleDiffJob(
-        entity: T,
-        jobClazz: Class<out BaseResourceGroupDiffJob<T, ID>>
-    ) {
-        val trigger =
-            TriggerBuilder.newTrigger()
-                .startAt(initialDelay)
-                .withIdentity(jobName(jobClazz), jobGroupName(entity))
-                .withSchedule(
-                    simpleSchedule().repeatForever().withIntervalInSeconds(baseConfiguration.diffCheckInterval)
-                )
-
-        scheduler.scheduleJobs(mapOf(ensureJob(jobClazz, entity) to setOf(trigger.build())), true)
-    }*/
-
     fun <T : Entity<ID>, ID : EntityId> createAndScheduleJob(
         entity: T,
         jobClazz: Class<out BaseEntityJob<T, ID>>,

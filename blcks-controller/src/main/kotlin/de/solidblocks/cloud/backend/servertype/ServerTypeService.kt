@@ -10,11 +10,6 @@ import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
 import de.solidblocks.cloud.model.servertypes.ServerTypesRepository
 import org.springframework.stereotype.Service
 
-/**
- * Owns the `ServerType` entity; the only code that talks to [ServerTypesRepository].
- * A server type belongs to a provider, so it depends on [ProviderService] to
- * resolve the provider by name rather than touching the provider repository.
- */
 @Service
 class ServerTypeService(
     private val serverTypesRepository: ServerTypesRepository,

@@ -30,12 +30,7 @@ import { type ClassKey } from 'keycloakify/login/lib/kcClsx';
 import type { Observable } from 'rxjs';
 import logoUrl from './blcks-logo.png';
 
-/**
- * Bootstrap-based replacement for the default Keycloakify template. Renders the
- * page inside a centered Bootstrap card with the realm title as header, the
- * Keycloak message banner as a Bootstrap alert, and the page's optional
- * info/social-providers nodes below the form.
- */
+/** Bootstrap-based replacement for the default Keycloakify template. */
 @Component({
     selector: 'kc-root',
     templateUrl: 'Template.component.html',

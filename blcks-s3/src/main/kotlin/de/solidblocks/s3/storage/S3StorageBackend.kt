@@ -3,9 +3,6 @@ package de.solidblocks.s3.storage
 import java.io.InputStream
 import java.time.Instant
 
-/**
- * Mutable metadata supplied by the client when an object is created.
- */
 data class ObjectMetadata(
     val contentType: String? = null,
     val cacheControl: String? = null,
@@ -13,9 +10,6 @@ data class ObjectMetadata(
     val userMetadata: Map<String, String> = emptyMap(),
 )
 
-/**
- * Immutable attributes of a stored object.
- */
 data class StoredObjectInfo(
     val key: String,
     val etag: String,
@@ -24,9 +18,6 @@ data class StoredObjectInfo(
     val metadata: ObjectMetadata,
 )
 
-/**
- * A stored object plus access to its content.
- */
 data class StoredObject(
     val info: StoredObjectInfo,
     private val opener: () -> InputStream,

@@ -31,12 +31,10 @@ const HEALTH_TONES: Record<string, StatusTone> = {
   MISMATCH: 'failed',
 };
 
-/** Color for a status tone; an unmapped tone falls back to `stopped`. */
 export function statusTone(tone: string): StatusTone {
   return TONE_COLORS[tone as EntityStatusTone] ?? 'stopped';
 }
 
-/** Tone for an entity health value; unmapped values fall back to `stopped`. */
 export function healthTone(health: string): StatusTone {
   return HEALTH_TONES[health] ?? 'stopped';
 }

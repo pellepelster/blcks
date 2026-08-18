@@ -36,7 +36,7 @@ import java.time.Instant
 import java.util.Base64
 import java.util.UUID
 
-/** Decrypted S3 credentials of a page service. */
+/** The page's S3 credentials, decrypted. */
 data class PageCredentials(
     val accessKey: String,
     val secretKey: String,
@@ -228,7 +228,6 @@ class PagesService(
         deploymentService.create(service.id, environment.id, null, permissions)
     }
 
-    /** The page's S3 credentials, or null when they do not exist (yet). */
     fun credentials(id: ServiceId): PageCredentials? {
         val accessKey = secretService.get(SecretType.ServiceAccessKey, id) ?: return null
         val secretKey = secretService.get(SecretType.ServiceSecretKey, id) ?: return null
@@ -268,7 +267,7 @@ class PagesService(
             .filter { bucket[it] == '-' }
             .flatMap { separator -> pagesForBucket(bucket.substring(0, separator), bucket) }
 
-    /** The pages of [tenantName] whose bucket name is [bucket]; empty when the tenant does not exist. */
+    /** Empty when the tenant does not exist. */
     private fun pagesForBucket(
         tenantName: String,
         bucket: String,
@@ -286,7 +285,6 @@ class PagesService(
             .filter { bucket(tenantName, it.name.name) == bucket }
     }
 
-    /** Secret key for [accessKeyId] on [bucket], or null when bucket or key don't match. */
     fun resolveSecretKey(
         bucket: String,
         accessKeyId: String,
@@ -365,7 +363,6 @@ class PagesService(
         /** Objects fetched per listing round; the walk is paginated, never held whole. */
         private const val LIST_PAGE_SIZE = 1000
 
-        /** The S3 bucket a page service's files are uploaded to. */
         fun bucket(
             tenantName: String,
             pageName: String,

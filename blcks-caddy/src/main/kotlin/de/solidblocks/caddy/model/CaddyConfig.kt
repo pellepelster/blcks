@@ -5,10 +5,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
 import com.fasterxml.jackson.annotation.JsonSubTypes
 import com.fasterxml.jackson.annotation.JsonTypeInfo
 
-/**
- * Typed subset of the Caddy JSON config structure (https://caddyserver.com/docs/json).
- * Null fields are omitted on serialization, so the emitted JSON stays minimal.
- */
+/** Typed subset of the Caddy JSON config structure (https://caddyserver.com/docs/json). */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class CaddyConfig(
     val admin: CaddyAdmin? = null,
@@ -44,10 +41,7 @@ data class CaddyTlsPolicy(
     val issuers: List<CaddyIssuer> = emptyList(),
 )
 
-/**
- * Certificate issuer; caddy discriminates by the `module` property, and the ACME
- * issuer takes the address it registers with the CA under.
- */
+/** Certificate issuer, discriminated by `module`; the ACME issuer registers with the CA under [email]. */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class CaddyIssuer(
     val module: String = "acme",
@@ -65,7 +59,6 @@ data class CaddyServer(
     val routes: List<CaddyRoute> = emptyList(),
     @JsonProperty("automatic_https")
     val automaticHttps: CaddyAutomaticHttps? = null,
-    /** Routes handling errors raised by [routes], e.g. proxy failures. */
     val errors: CaddyErrorRoutes? = null,
     /**
      * Presence of this object is what enables access logging for the server; an empty
@@ -74,10 +67,6 @@ data class CaddyServer(
     val logs: CaddyServerLogs? = null,
 )
 
-/**
- * Per-server access log settings. All fields are optional: an empty object only turns
- * access logging on, leaving every request on the default `http.log.access` logger.
- */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class CaddyServerLogs(
     @JsonProperty("default_logger_name")
@@ -118,10 +107,6 @@ data class CaddyMatch(
     val expression: String? = null,
 )
 
-/**
- * An HTTP handler within a route; Caddy discriminates handlers by the `handler`
- * property (e.g. `"handler": "file_server"`).
- */
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "handler")
 @JsonSubTypes(
     JsonSubTypes.Type(CaddyStaticResponse::class, name = "static_response"),
@@ -149,7 +134,6 @@ data class CaddyStaticResponse(
     @JsonProperty("status_code")
     val statusCode: Int? = null,
     val body: String? = null,
-    /** Response headers, one value list per name, e.g. `Location` for a redirect. */
     val headers: Map<String, List<String>>? = null,
 ) : CaddyHandler()
 
@@ -158,7 +142,6 @@ data class CaddyFileServer(
     val root: String? = null,
     @JsonProperty("index_names")
     val indexNames: List<String>? = null,
-    /** Response status override, e.g. 503 for a maintenance page served from an error route. */
     @JsonProperty("status_code")
     val statusCode: Int? = null,
 ) : CaddyHandler()

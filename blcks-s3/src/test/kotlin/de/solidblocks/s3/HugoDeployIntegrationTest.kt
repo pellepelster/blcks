@@ -27,13 +27,9 @@ import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
 /**
- * Integration proof that the S3 API survives repeated `hugo deploy` runs against the
- * same bucket - the real client (gocloud.dev `s3blob`) putting objects over keys that
- * already exist. A minimal site is generated into a temp directory, deployed, changed
- * and deployed again; the second run uses `--force` so every key is re-uploaded over
- * its existing file rather than skipped by hugo's md5 comparison.
- *
- * Needs the `hugo` binary on the PATH (managed by mise).
+ * Exercises the real client (gocloud.dev `s3blob`) putting objects over keys that already exist: the
+ * second deploy uses `--force` so every key is re-uploaded rather than skipped by hugo's md5
+ * comparison. Needs the `hugo` binary on the PATH (managed by mise).
  */
 @Tag("integration")
 @SpringBootTest(classes = [HugoDeployIntegrationTest.TestApplication::class], webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -127,7 +123,6 @@ class HugoDeployIntegrationTest {
         execute("hugo", "deploy", "--target", "blcks", *deployFlags)
     }
 
-    /** Runs [command] in the site directory, failing the test with its output. */
     private fun execute(vararg command: String) {
         val process =
             ProcessBuilder(*command)

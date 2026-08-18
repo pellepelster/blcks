@@ -6,9 +6,9 @@ data class PgbackrestS3Config(
     val bucket: String,
     val key: String,
     val keySecret: String,
-    // The repository is always encrypted. The passphrase belongs to the
-    // repository, not the host: restoring on a replacement host needs the same
-    // one, and changing it makes the existing backups unreadable.
+    // The passphrase belongs to the repository, not the host: restoring on a
+    // replacement host needs the same one, and changing it makes existing
+    // backups unreadable.
     val cipherPass: String,
     val region: String = "eu-central-1",
     // AWS rejects the global s3.amazonaws.com endpoint for buckets outside
@@ -33,7 +33,7 @@ data class PostgresStandaloneRole(
     // When set, TLS is enabled and remote connections must use it.
     val serverCertificate: CertificateWithKey? = null,
     // PEM CA certificate; when set, remote connections must present a client
-    // certificate signed by this CA. Requires serverCertificate.
+    // certificate signed by this CA.
     val clientCaCertificate: String? = null,
 ) : TypedRole {
     init {

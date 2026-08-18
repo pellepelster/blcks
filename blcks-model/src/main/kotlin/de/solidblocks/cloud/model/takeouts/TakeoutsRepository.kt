@@ -37,8 +37,6 @@ class TakeoutsRepository(
     dsl: DSLContext,
 ) : BaseRepository<TakeoutEntity, TakeoutId>(dsl) {
     /**
-     * Records a takeout request in [TakeoutStatus.created].
-     *
      * Throws when the deployment already has an unfinished takeout -
      * `idx_takeouts_deployment_pending` is what enforces that, so two racing requests
      * cannot both insert. Callers turn the violation into "here is the pending one".
@@ -147,7 +145,6 @@ class TakeoutsRepository(
         TAKEOUTS.DEPLOYMENT.eq(deployment.uuid).and(TAKEOUTS.STATUS.`in`(TakeoutStatus.PENDING.map { it.name })),
     ).singleOrNull()
 
-    /** Finished takeouts whose file is old enough to delete. */
     fun listExpirable(
         before: OffsetDateTime,
         permissions: ResourcePermissions,

@@ -1,6 +1,5 @@
 import { computed, Signal, signal, WritableSignal } from '@angular/core';
 
-/** Reactive step index for a wizard, with first/last guards and basic movers. */
 export interface StepNav {
   readonly index: WritableSignal<number>;
   readonly isFirst: Signal<boolean>;

@@ -86,7 +86,6 @@ class PagesE2ETest {
         }
     }
 
-    /** Creates a page service through the wizard the pages list links to. */
     private fun createPage(
         page: Page,
         name: String,

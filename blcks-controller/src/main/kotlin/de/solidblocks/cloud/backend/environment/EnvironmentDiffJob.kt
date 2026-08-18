@@ -43,13 +43,11 @@ class EnvironmentDiffJob(
         newStatus: EnvironmentStatus,
         jobData: JobDataMap,
     ) {
-        // jobManager.scheduleOneShot(entity, TenantApplyJob::class.java)
     }
 
     override fun onDiff(
         entity: EnvironmentEntity,
         currentStatus: EnvironmentStatus?,
     ) {
-        // jobManager.scheduleOneShot(entity, TenantApplyJob::class.java)
     }
 }

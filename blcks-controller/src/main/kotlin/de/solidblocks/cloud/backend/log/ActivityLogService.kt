@@ -15,10 +15,8 @@ import org.springframework.stereotype.Service
 import java.time.Instant
 
 /**
- * Owns the activity log; the only code that talks to [ActivityLogsRepository]. The acting
- * user is resolved from the current security context (via [UserService]) so callers need
- * not thread an actor through - background/seeder calls without a security context simply
- * record a null actor.
+ * The acting user is resolved from the current security context (via [UserService]) so callers need
+ * not thread an actor through - background/seeder calls without a security context record a null actor.
  */
 @Service
 class ActivityLogService(

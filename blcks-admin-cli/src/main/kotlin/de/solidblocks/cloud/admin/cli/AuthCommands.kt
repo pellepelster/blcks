@@ -79,7 +79,6 @@ private fun <T> callDeviceFlow(block: () -> T): T =
         throw CliktError("could not reach keycloak: ${exception.message}")
     }
 
-/** Opens [url] in the default browser, best effort - the printed URL is the fallback. */
 private fun openBrowser(url: String) {
     val os = System.getProperty("os.name").lowercase()
     val command =
@@ -88,5 +87,6 @@ private fun openBrowser(url: String) {
             os.contains("win") -> listOf("rundll32", "url.dll,FileProtocolHandler", url)
             else -> listOf("xdg-open", url)
         }
+    // Best effort - a failure is silent, the printed url is the fallback.
     runCatching { ProcessBuilder(command).start() }
 }

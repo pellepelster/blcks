@@ -38,7 +38,6 @@ class TenantEntityReference(
     name: TenantName,
 ) : NamedResourceEntityReference<TenantId, TenantResourceId, TenantName>(id, resourceId, name)
 
-/** Maps the (possibly aliased) [tenants] columns of a joined record to a [TenantEntityReference]. */
 fun org.jooq.Record.toTenantEntityReference(tenants: Tenants = TENANTS): TenantEntityReference =
     TenantEntityReference(
         TenantId(get(tenants.ID)!!),

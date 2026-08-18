@@ -30,7 +30,6 @@ import java.time.temporal.ChronoUnit
 
 private const val CA_VALIDITY_DAYS = 10L * 365
 
-/** Owns the `Environment` entity; the only code that talks to [EnvironmentsRepository]. */
 @Service
 class EnvironmentService(
     private val repository: EnvironmentsRepository,

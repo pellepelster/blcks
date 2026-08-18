@@ -33,7 +33,6 @@ data class SolidblocksJwtPrincipal(
         require(groups.isNotEmpty()) { "principal must belong to at least one group" }
     }
 
-    /** The caller's permissions: scoped to their tenant. */
     fun permissions(): ResourcePermissions = ResourcePermissions.tenantPermissions(tenantName)
 
     companion object {

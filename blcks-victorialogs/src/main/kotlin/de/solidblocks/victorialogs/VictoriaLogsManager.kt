@@ -20,9 +20,8 @@ class VictoriaLogsException(
 ) : RuntimeException("victorialogs request failed ($status): $message")
 
 /**
- * One series of a stats result: which aggregation it came from ([name], e.g. `requests`
- * for `count() requests`), the labels of the `by (...)` clause, and its points. The name
- * is what tells the aggregations of a multi-function stats pipe apart.
+ * One series of a stats result. [name] is the aggregation it came from (e.g. `requests` for
+ * `count() requests`), which is what tells the aggregations of a multi-function stats pipe apart.
  */
 data class StatsSeries(
     val name: String,
@@ -36,13 +35,9 @@ data class StatsPoint(
 )
 
 /**
- * Client for the VictoriaLogs query API, reached through vmauth with an account scoped
- * to the /select/ paths. The only code that talks to the log store; callers hand it
- * LogsQL and get plain series back.
- *
- * Nothing here connects at construction time and nothing is scheduled, so the manager
- * needs no openapi-profile guard the way [de.solidblocks.caddy.CaddyManager]'s callers
- * do. A warmup or health ping added later would need one.
+ * Nothing here connects at construction time and nothing is scheduled, so the manager needs no
+ * openapi-profile guard the way [de.solidblocks.caddy.CaddyManager]'s callers do. A warmup or
+ * health ping added later would need one.
  */
 class VictoriaLogsManager(
     url: String,
@@ -128,7 +123,6 @@ class VictoriaLogsManager(
             "${URLEncoder.encode(key, Charsets.UTF_8)}=${URLEncoder.encode(value, Charsets.UTF_8)}"
         }
 
-    /** The wire shape of a stats_query_range answer. */
     private data class StatsQueryRangeResponse(
         val status: String? = null,
         val data: Data? = null,

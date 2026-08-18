@@ -84,7 +84,6 @@ class DomainsRepository(
         permissions: ResourcePermissions,
     ) = list(permissions, TENANTS.ID.eq(tenant.uuid))
 
-    /** The domains connected to [service]. */
     fun list(
         service: ServiceId,
         permissions: ResourcePermissions,

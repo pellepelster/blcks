@@ -26,7 +26,6 @@ import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
 
-/** A finished takeout resolved to the archive behind it. */
 data class TakeoutDownload(
     val takeout: TakeoutEntity,
     val path: java.nio.file.Path,

@@ -43,13 +43,11 @@ class TenantDiffJob(
         newStatus: TenantStatus,
         jobData: JobDataMap,
     ) {
-        // jobManager.scheduleOneShot(entity, TenantApplyJob::class.java)
     }
 
     override fun onDiff(
         entity: TenantEntity,
         currentStatus: TenantStatus?,
     ) {
-        // jobManager.scheduleOneShot(entity, TenantApplyJob::class.java)
     }
 }

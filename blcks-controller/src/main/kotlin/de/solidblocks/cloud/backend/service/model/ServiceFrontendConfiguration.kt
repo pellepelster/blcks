@@ -7,10 +7,7 @@ import io.swagger.v3.oas.annotations.media.ArraySchema
 import io.swagger.v3.oas.annotations.media.DiscriminatorMapping
 import io.swagger.v3.oas.annotations.media.Schema
 
-/**
- * the `type` indicates which kind of input control to render on the frontend and acts as the
- * polymorphic discriminator for (de)serialization and the generated OpenAPI schema
- */
+/** the `type` indicates which kind of input control to render on the frontend */
 @JsonTypeInfo(
     use = JsonTypeInfo.Id.NAME,
     include = JsonTypeInfo.As.EXISTING_PROPERTY,
@@ -46,11 +43,9 @@ import io.swagger.v3.oas.annotations.media.Schema
 sealed class ConfigurationOption(
     /** the option's key in the produced configuration json */
     val attribute: String,
-    /** when `true` the control must hold a value (text/number entered, or at least one selection) */
     val required: Boolean = false,
     /** display label; the frontend defaults it to [attribute] with its first letter uppercased when null */
     val title: String? = null,
-    /** optional descriptive text the frontend renders under the label */
     val description: String? = null,
     /** declarative rules run server-side and (serialized) re-used by the frontend for early feedback */
     val validators: List<Validator>? = null,
@@ -59,12 +54,6 @@ sealed class ConfigurationOption(
 ) {
     abstract val type: String
 
-    /**
-     * Validates a posted [value] for this option, returning the collected field errors (empty list =
-     * valid). Enforces [required], runs the declared [validators], then the control's own
-     * [validateValue]. Called via [ServiceFrontendConfigurationCreateWizard.validate] /
-     * [ServiceFrontendConfigurationEditor.validate], which resolve the value first.
-     */
     fun validate(value: Any?): List<ErrorMessage> =
         buildList {
             if (value.isEmptyConfigValue()) {
@@ -75,11 +64,9 @@ sealed class ConfigurationOption(
             addAll(validateValue(value))
         }
 
-    /** Control-specific validation of a non-empty [value]; defaults to none. Overridden by e.g. choices. */
     protected open fun validateValue(value: Any?): List<ErrorMessage> = emptyList()
 }
 
-/** Whether a posted configuration [value] counts as "no value": null, a blank string, or an empty collection/map. */
 private fun Any?.isEmptyConfigValue(): Boolean =
     when (this) {
         null -> true
@@ -90,20 +77,14 @@ private fun Any?.isEmptyConfigValue(): Boolean =
     }
 
 /**
- * Marker implemented by every option type, declaring the value type [T] its control produces. A
- * service reads the posted json type-safely through [ServiceFrontendConfigurationCreateWizard.valueOf]
- * / [ServiceFrontendConfigurationEditor.valueOf], which resolve an option's value while descending
- * the nesting an attributed step or container introduces. Kept off [ConfigurationOption] itself so
+ * Declares the value type [T] an option's control produces. Kept off [ConfigurationOption] itself so
  * the OpenAPI schema stays free of the erased type parameter.
  */
 interface Typed<out T>
 
 /**
- * Reads [option]'s value from a [configuration] posted for this create wizard, descending the json
- * nesting an attributed step or the option's direct container introduces (see the nesting rule on
- * [ServiceFrontendConfigurationCreateWizard]). Returns `null` when [option] is not part of this
- * wizard or its value is absent; e.g. `wizard.valueOf(configuration, versionOption)` for a
- * `ChoiceConfigurationOption` is a `String?`.
+ * Reads [option]'s value, descending the json nesting an attributed step or the option's direct
+ * container introduces (see the nesting rule on [ServiceFrontendConfigurationCreateWizard]).
  */
 fun <T, O> ServiceFrontendConfigurationCreateWizard.valueOf(
     configuration: Map<String, Any?>,
@@ -114,7 +95,6 @@ fun <T, O> ServiceFrontendConfigurationCreateWizard.valueOf(
     return descend(configuration, path)?.get(option.attribute) as T?
 }
 
-/** Editor counterpart of [ServiceFrontendConfigurationCreateWizard.valueOf], resolving against the tabs. */
 fun <T, O> ServiceFrontendConfigurationEditor.valueOf(
     configuration: Map<String, Any?>,
     option: O,
@@ -124,11 +104,6 @@ fun <T, O> ServiceFrontendConfigurationEditor.valueOf(
     return descend(configuration, path)?.get(option.attribute) as T?
 }
 
-/**
- * Validates [option]'s value from a [configuration] posted for this create wizard, resolving the value
- * with the same nesting rules as [valueOf] and delegating to the control's own [ConfigurationOption.validate].
- * Returns an empty list when [option] is not part of this wizard.
- */
 fun ServiceFrontendConfigurationCreateWizard.validate(
     configuration: Map<String, Any?>,
     option: ConfigurationOption,
@@ -137,7 +112,6 @@ fun ServiceFrontendConfigurationCreateWizard.validate(
     return option.validate(descend(configuration, path)?.get(option.attribute))
 }
 
-/** Editor counterpart of [ServiceFrontendConfigurationCreateWizard.validate], resolving against the sections. */
 fun ServiceFrontendConfigurationEditor.validate(
     configuration: Map<String, Any?>,
     option: ConfigurationOption,
@@ -146,7 +120,6 @@ fun ServiceFrontendConfigurationEditor.validate(
     return option.validate(descend(configuration, path)?.get(option.attribute))
 }
 
-/** The json nesting keys leading to [option] within this wizard, or `null` when it is not part of it. */
 private fun ServiceFrontendConfigurationCreateWizard.pathOf(option: ConfigurationOption): List<String>? =
     steps.firstNotNullOfOrNull { sectionPath(it.attribute, it.children, option) }
 
@@ -165,9 +138,8 @@ private fun ServiceFrontendConfigurationEditor.pathOf(option: ConfigurationOptio
     }
 
 /**
- * The nesting key path `[sectionAttribute?, directContainerAttribute?]` for [option] within a section's
- * (possibly nested) [containers], or `null` when [option] is not among them. An empty list means the
- * option lands at the top level (layout-only step and container).
+ * The nesting key path `[sectionAttribute?, directContainerAttribute?]` for [option], or `null` when it
+ * is not among [containers]. An empty list means the option lands at the top level.
  */
 private fun sectionPath(
     sectionAttribute: String?,
@@ -179,13 +151,12 @@ private fun sectionPath(
     return listOfNotNull(sectionAttribute, container.attribute)
 }
 
-/** Descends [configuration] along the nesting [path]; `null` when a level is missing or not a json object. */
 private fun descend(
     configuration: Map<String, Any?>,
     path: List<String>,
 ): Map<String, Any?>? = path.fold(configuration as Map<String, Any?>?) { level, key -> level?.get(key) as? Map<String, Any?> }
 
-/** Depth-first flattening of a container forest; child containers nest under the same section level. */
+/** Depth-first; child containers nest under the same section level. */
 private fun flattenContainers(containers: List<ConfigurationOptionContainer>): List<ConfigurationOptionContainer> =
     containers.flatMap { listOf(it) + flattenContainers(it.children) }
 
@@ -221,9 +192,6 @@ sealed class SimpleConfigurationOption(
     readonly: Boolean = false,
 ) : ConfigurationOption(attribute, required, title, description, validators, readonly)
 
-/**
- * text control, not masked
- */
 class TextConfigurationOption(
     attribute: String,
     required: Boolean = false,
@@ -236,9 +204,6 @@ class TextConfigurationOption(
     override val type = "text"
 }
 
-/**
- * masked text control
- */
 class SecretConfigurationOption(
     attribute: String,
     required: Boolean = false,
@@ -250,9 +215,7 @@ class SecretConfigurationOption(
     override val type = "secret"
 }
 
-/**
- * control for full non-decimal numbers; its value is posted as the entered string
- */
+/** control for full non-decimal numbers */
 class NumberConfigurationOption(
     attribute: String,
     required: Boolean = false,
@@ -264,9 +227,6 @@ class NumberConfigurationOption(
     override val type = "number"
 }
 
-/**
- * on/off switch control; its value is posted as a json boolean
- */
 class BooleanConfigurationOption(
     attribute: String,
     required: Boolean = false,
@@ -287,8 +247,8 @@ class BooleanConfigurationOption(
 }
 
 /**
- * a single choice of a [ChoiceConfigurationOption]: `label` is shown in the frontend, `name` is
- * the value written to the produced json
+ * a single choice of a [ChoiceConfigurationOption]: `label` is shown in the frontend, `name` is the
+ * value written to the produced json
  */
 data class DropdownChoice(
     val label: String,
@@ -309,13 +269,8 @@ enum class ChoiceDisplay {
 }
 
 /**
- * choice control. [display] selects the rendering and selection mode: `dropdown` and `card` (card
- * grid) are single-select and store the selected choice's `name` (a `String`); `multi` (checkbox
- * list) and `tag` (tag/chip selector) are multi-select and store the list of selected `name`s (a
- * `List<String>`).
- *
- * Use the [dropdown], [card], [multi] and [tag] factories so the produced value type [T] is fixed
- * to match the selection mode.
+ * choice control; [display] selects the rendering and selection mode. Use the [dropdown], [card],
+ * [multi] and [tag] factories so the produced value type [T] matches the selection mode.
  */
 class ChoiceConfigurationOption<out T> private constructor(
     attribute: String,
@@ -329,7 +284,6 @@ class ChoiceConfigurationOption<out T> private constructor(
     Typed<T> {
     override val type = "choice"
 
-    /** Every selected `name` (the single dropdown value, or each multi/tag value) must be one of [choices]. */
     override fun validateValue(value: Any?): List<ErrorMessage> {
         val allowed = choices.map { it.name }.toSet()
         val selected = if (value is List<*>) value.map { it.toString() } else listOf(value.toString())
@@ -339,7 +293,6 @@ class ChoiceConfigurationOption<out T> private constructor(
     }
 
     companion object {
-        /** single-select dropdown; its value is the selected choice's `name`. */
         fun dropdown(
             attribute: String,
             choices: List<DropdownChoice>,
@@ -350,7 +303,6 @@ class ChoiceConfigurationOption<out T> private constructor(
         ): ChoiceConfigurationOption<String> =
             ChoiceConfigurationOption(attribute, choices, ChoiceDisplay.dropdown, required, title, description, readonly)
 
-        /** single-select card grid; its value is the selected choice's `name`. */
         fun card(
             attribute: String,
             choices: List<DropdownChoice>,
@@ -360,7 +312,6 @@ class ChoiceConfigurationOption<out T> private constructor(
         ): ChoiceConfigurationOption<String> =
             ChoiceConfigurationOption(attribute, choices, ChoiceDisplay.card, required, title, description)
 
-        /** multi-select checkbox list; its value is the list of selected `name`s. */
         fun multi(
             attribute: String,
             choices: List<DropdownChoice>,
@@ -370,7 +321,6 @@ class ChoiceConfigurationOption<out T> private constructor(
         ): ChoiceConfigurationOption<List<String>> =
             ChoiceConfigurationOption(attribute, choices, ChoiceDisplay.multi, required, title, description)
 
-        /** multi-select tag/chip selector; its value is the list of selected `name`s. */
         fun tag(
             attribute: String,
             choices: List<DropdownChoice>,
@@ -383,8 +333,8 @@ class ChoiceConfigurationOption<out T> private constructor(
 }
 
 /**
- * models an object list, where each item is displayed as a card containing the options. new cards can be added via a
- * modal dialog and options can be removed via an delete function
+ * object list, each item displayed as a card containing the options; new cards are added via a modal
+ * dialog and removed via a delete function
  */
 class ListConfigurationOption(
     attribute: String,
@@ -398,9 +348,8 @@ class ListConfigurationOption(
 }
 
 /**
- * control for an open set of key/value pairs, edited as inline rows. its value is a json object
- * mapping each entered key to its value, e.g. environment variables. [keyLabel] and [valueLabel]
- * are the column captions shown in the frontend
+ * open set of key/value pairs, edited as inline rows, e.g. environment variables. [keyLabel] and
+ * [valueLabel] are the column captions shown in the frontend
  */
 class KeyValueConfigurationOption(
     attribute: String,
@@ -415,11 +364,9 @@ class KeyValueConfigurationOption(
 }
 
 /**
- * key/value control over a predefined key set, edited as inline rows: each entry's key is picked
- * from [keys] (an entry's key is the key option's `attribute`, its display label the key option's
- * `title` falling back to the raw key) and its value control follows that key's option type
- * (text/secret/number/boolean/choice; choice keys should use the `dropdown` display). its value is
- * a json object mapping each picked key to its typed value
+ * key/value control over a predefined key set: each entry's key is picked from [keys] (an entry's key
+ * is the key option's `attribute`, its display label the key option's `title` falling back to the raw
+ * key) and its value control follows that key's option type; choice keys should use `dropdown`
  */
 class TypedKeyValueConfigurationOption(
     attribute: String,
@@ -433,7 +380,6 @@ class TypedKeyValueConfigurationOption(
     Typed<Map<String, Any?>> {
     override val type = "typedkeyvalue"
 
-    /** every entry's key must be one of [keys]; each value is validated by its key's own option */
     override fun validateValue(value: Any?): List<ErrorMessage> {
         if (value !is Map<*, *>) {
             return listOf(ErrorMessage("INVALID_VALUE", attribute, "'$attribute' must be a json object"))
@@ -447,10 +393,9 @@ class TypedKeyValueConfigurationOption(
 }
 
 /**
- * multi-select over another entity kind: the frontend renders a tag/chip selector whose choices
- * come from the entity source registered under [entity] (e.g. "domains"); its value is the list
- * of selected entity ids. the generic option only knows the ids - validating them (existence,
- * visibility) is the owning service manager's concern
+ * multi-select over another entity kind: the frontend renders a tag/chip selector whose choices come
+ * from the entity source registered under [entity] (e.g. "domains"); its value is the list of selected
+ * entity ids. validating them (existence, visibility) is the owning service manager's concern
  */
 class EntityListConfigurationOption(
     attribute: String,
@@ -467,9 +412,8 @@ class EntityListConfigurationOption(
 
 /**
  * marker option with no built-in implementation: the frontend renders it with a custom control
- * registered under [type]. [type] is a free-form discriminator (not one of the built-in option
- * types) for special cases where a generic option type would not make sense. the produced value is
- * whatever the custom control writes, so it is typed as `Any?` (dynamic).
+ * registered under [type], a free-form discriminator outside the built-in option types. the produced
+ * value is whatever that control writes.
  */
 class CustomConfigurationOption(
     attribute: String,
@@ -494,7 +438,6 @@ class ConfigurationOptionContainer(
     val type: ConfigurationOptionContainerType,
     /** display title; the frontend defaults it to [id] with its first letter uppercased when null */
     val title: String? = null,
-    /** optional descriptive text the frontend renders under the title */
     val description: String? = null,
     val attribute: String? = null,
     val options: List<ConfigurationOption> = emptyList(),
@@ -506,7 +449,6 @@ data class ConfigurationWizardStep(
     val id: String,
     /** display title; the frontend defaults it to [id] with its first letter uppercased when null */
     val title: String? = null,
-    /** optional descriptive text the frontend renders under the title */
     val description: String? = null,
     val attribute: String? = null,
     val children: List<ConfigurationOptionContainer>,

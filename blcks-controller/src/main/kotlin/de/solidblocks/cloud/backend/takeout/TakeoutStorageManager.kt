@@ -54,7 +54,6 @@ class TakeoutStorageManager(
         return root().relativize(target).toString()
     }
 
-    /** The absolute path of a stored archive; [relative] comes from the database. */
     fun resolve(relative: String): Path {
         val resolved = root().resolve(relative).normalize()
         require(resolved.startsWith(root()) && resolved != root()) {

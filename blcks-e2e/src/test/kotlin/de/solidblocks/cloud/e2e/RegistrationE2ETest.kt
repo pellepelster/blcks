@@ -43,14 +43,11 @@ class RegistrationE2ETest {
         val email = "e2e-$suffix@blcks.local"
         val password = "Sup3r-Secret-$suffix"
 
-        // Register and activate the account (set a password, verify the email)
-        // through the link from the registration email.
         browser.newContext().use { context ->
             flows.registerAndActivate(context.newPage(), name, email, password)
         }
 
-        // In a fresh context (no SSO session) the activated account logs in with
-        // its new credentials. The login identity is the email, not the display name.
+        // A fresh context has no SSO session, and the login identity is the email, not the display name.
         browser.newContext().use { context ->
             flows.login(context.newPage(), email, password)
         }
@@ -64,13 +61,10 @@ class RegistrationE2ETest {
         val password = "Sup3r-Secret-$suffix"
         val newPassword = "N3w-Secret-$suffix"
 
-        // Arrange: a registered, activated user with a known password.
         browser.newContext().use { context ->
             flows.registerAndActivate(context.newPage(), name, email, password)
         }
 
-        // Act: from the login page follow "Forgot Password?", request the reset,
-        // then open the reset-credentials link from the email and set a new password.
         browser.newContext().use { context ->
             val page = context.newPage()
             flows.openKeycloakLogin(page)
@@ -89,12 +83,10 @@ class RegistrationE2ETest {
             flows.submitNewPassword(page, newPassword, "reset")
         }
 
-        // Assert: the new password gets the user in.
         browser.newContext().use { context ->
             flows.login(context.newPage(), email, newPassword)
         }
 
-        // ... and the password it replaced does not.
         browser.newContext().use { context ->
             flows.loginIsRejected(context.newPage(), email, password)
         }

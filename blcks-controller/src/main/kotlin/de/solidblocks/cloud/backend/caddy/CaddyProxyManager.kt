@@ -32,30 +32,12 @@ import java.net.URI
 import java.util.concurrent.TimeUnit
 
 /**
- * Owns the Caddy configuration for the blcks hosts. Caddy serves one config document,
- * so it is always rebuilt as a whole and pushed with `updateApps`:
+ * Owns the Caddy configuration for the blcks hosts. Caddy serves one config document, so it is always
+ * rebuilt as a whole and pushed with `updateApps`. Unless `solidblocks.ssl-disable` is set the hosts
+ * are served over https with certificates obtained from Let's Encrypt.
  *
- * - `api.<root-domain>` reverse proxies to this application, so the console and the
- *   CLI reach the backend through Caddy instead of its port
- * - `s3.<root-domain>` reverse proxies to this application's S3 API, so buckets are
- *   addressed at the root of a dedicated host (`s3://<bucket>` instead of `/s3/<bucket>`)
- * - `idp.<root-domain>` reverse proxies to Keycloak, so the login flow runs on a
- *   blcks host name instead of Keycloak's own address
- * - `console.<root-domain>` reverse proxies to this application, which serves the
- *   console (the Angular frontend baked into the jar) statically under /console
- * - `<page service name>.<tenant name>.<root-domain>` serves each page service from
- *   its own data directory (see [pageRoot] and [S3Properties.dataDirWeb])
- * - the bare `<root-domain>` redirects to the console, since nothing is served there
- *
- * Unless `solidblocks.ssl-disable` is set, the hosts are served over https with
- * certificates obtained automatically from Let's Encrypt, and every request arriving
- * over plain http is redirected to https.
- *
- * It is reconciled on startup, whenever a page service changes, and periodically
- * (see [reconcilePeriodically]) - the periodic push heals a caddy that was not up
- * yet at startup or was restarted (losing every pushed site). Caddy being
- * unavailable is logged, not fatal: the backend stays usable on its own port (and
- * local development may run without the Caddy container).
+ * Caddy being unavailable is logged, not fatal: the backend stays usable on its own port, and local
+ * development may run without the Caddy container.
  */
 @Component
 class CaddyProxyManager(
@@ -86,20 +68,16 @@ class CaddyProxyManager(
 
     val consoleHost: String get() = "console.${baseConfiguration.rootDomain}"
 
-    /** Where the bare root domain sends visitors; carries the scheme the hosts are served under. */
     val consoleUrl: String get() = "${baseConfiguration.scheme()}://$consoleHost"
 
-    /** Address the CA registers the certificates under. */
     val acmeEmail: String get() = "info@${baseConfiguration.rootDomain}"
 
     /**
-     * Address S3 clients (e.g. `hugo deploy`) use as their endpoint. It carries the
-     * scheme the host is served under: a signed upload is not replayed against the
-     * redirect an http endpoint would answer with, so it has to be https right away.
+     * A signed upload is not replayed against the redirect an http endpoint would answer with, so this
+     * has to carry https right away.
      */
     val s3Endpoint: String get() = "${baseConfiguration.scheme()}://$s3Host"
 
-    /** Host name a page service is served under. */
     fun pageHost(
         tenantName: String,
         pageName: String,
@@ -142,7 +120,6 @@ class CaddyProxyManager(
     private var lastPushed: CaddyConfig? = null
     private var lastAttemptFailed = false
 
-    /** Rebuilds the whole configuration and pushes it to Caddy. */
     @Synchronized
     fun reconcile() {
         if (environment.isOpenApiProfile()) {
@@ -306,9 +283,8 @@ class CaddyProxyManager(
         }
 
     /**
-     * Probe for the keycloak route: with KC_HEALTH_ENABLED, keycloak serves
-     * readiness on its management port. An unready keycloak is marked unhealthy,
-     * so idp requests fail fast into the maintenance error route.
+     * With KC_HEALTH_ENABLED keycloak serves readiness on its management port. An unready keycloak is
+     * marked unhealthy, so idp requests fail fast into the maintenance error route.
      */
     private fun keycloakHealthCheck() =
         CaddyActiveHealthCheck(
@@ -323,10 +299,8 @@ class CaddyProxyManager(
         /** Keycloak's fixed management port, serving the health endpoints when KC_HEALTH_ENABLED is set. */
         const val KEYCLOAK_MANAGEMENT_PORT = 9000
 
-        /** Path the S3 API is mounted under in the application. */
         const val S3_PATH_PREFIX = "/s3"
 
-        /** Path the application serves the console under. */
         const val CONSOLE_PATH = "/console"
 
         /** A temporary redirect, so it can be taken back without waiting out browser caches. */
@@ -337,10 +311,7 @@ class CaddyProxyManager(
 
         const val PLATFORM_SCOPE = "platform"
 
-        /**
-         * Network parts kept of a client address: the rest is zeroed, which is enough to
-         * tell requests apart geographically without identifying the visitor.
-         */
+        /** Network parts kept of a client address; the rest is zeroed. */
         const val IP_LOG_MASK_V4 = 24
         const val IP_LOG_MASK_V6 = 56
 
@@ -367,7 +338,6 @@ class CaddyProxyManager(
         val tenantResourceId: String,
         val serviceResourceId: String,
         val domains: List<String>,
-        /** Identifies the page's records in the access log; see [logFields]. */
         val logFields: Map<String, String> = emptyMap(),
     )
 
@@ -393,14 +363,11 @@ class CaddyProxyManager(
     }
 
     /**
-     * Resource ids and names locating a page in the hierarchy, stamped onto every access
-     * log record it produces so they can be attributed without resolving the host name.
-     *
-     * Tenant and service come from the service itself. Environment and deployment only
-     * exist once the page has been rolled out - a page whose tenant has no default
-     * environment is still served, and simply carries neither. The deployment is the one
-     * active when the configuration was built, so it can trail a fresh rollout by up to
-     * one reconcile interval.
+     * Stamped onto every access log record the page produces so they can be attributed without
+     * resolving the host name. Environment and deployment only exist once the page has been rolled
+     * out - a page whose tenant has no default environment is still served and simply carries neither.
+     * The deployment is the one active when the configuration was built, so it can trail a fresh
+     * rollout by up to one reconcile interval.
      */
     private fun logFields(
         service: ServiceEntity,
@@ -419,7 +386,6 @@ class CaddyProxyManager(
             }
         }
 
-    /** `host:port` of the configured local address, as caddy dials upstreams. */
     private fun upstream(): String = hostAndPort(baseConfiguration.localAddress)
 
     /** `host:port` of an absolute url, as caddy dials upstreams. */

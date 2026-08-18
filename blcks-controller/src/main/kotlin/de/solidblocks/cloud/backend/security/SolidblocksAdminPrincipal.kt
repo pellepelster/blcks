@@ -12,10 +12,6 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority
  */
 object SolidblocksAdminPrincipal
 
-/**
- * Authentication backing [SolidblocksAdminPrincipal]. Carries the `ROLE_ADMIN`
- * authority so admin endpoints can be scoped to it.
- */
 class SolidblocksAdminAuthenticationToken :
     AbstractAuthenticationToken(listOf(SimpleGrantedAuthority(ADMIN_ROLE))),
     SolidblocksPrincipal {

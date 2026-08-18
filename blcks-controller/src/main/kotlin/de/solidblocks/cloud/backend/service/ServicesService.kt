@@ -20,7 +20,6 @@ import org.springframework.core.env.Environment
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
-/** Owns the `Service` entity; the only code that talks to [ServicesRepository]. */
 @Service
 class ServicesService(
     private val servicesRepository: ServicesRepository,

@@ -6,7 +6,6 @@ import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.UnknownHostException
 
-/** Address record types a domain is checked against: IPv4 as A, IPv6 as AAAA. */
 enum class DnsRecordType { A, AAAA }
 
 enum class DnsCheckStatus {
@@ -24,7 +23,6 @@ data class DnsRecordCheck(
     val type: DnsRecordType,
     val expectedValue: String,
     val status: DnsCheckStatus,
-    /** The addresses the domain currently resolves to for this record type. */
     val actualValues: List<String>,
 )
 

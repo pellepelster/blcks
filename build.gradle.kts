@@ -1,6 +1,3 @@
-// Root project for the blcks multi-project build.
-// Backend (Spring Boot) and frontend (Angular) are configured in their own modules.
-
 plugins {
     id("de.solidblocks.spotless-conventions")
 }

@@ -21,7 +21,6 @@ import org.springframework.core.env.Environment
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
-/** Owns the `Domain` entity; the only code that talks to [DomainsRepository]. */
 @Service
 class DomainsService(
     private val repository: DomainsRepository,
@@ -93,7 +92,6 @@ class DomainsService(
         permissions: ResourcePermissions,
     ): DomainEntity? = repository.get(id, permissions)
 
-    /** The domains connected to [service]. */
     fun listForService(
         service: ServiceId,
         permissions: ResourcePermissions,

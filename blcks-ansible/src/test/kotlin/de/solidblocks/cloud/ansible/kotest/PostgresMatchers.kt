@@ -9,13 +9,6 @@ import java.util.Properties
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-/**
- * Kotest matcher asserting that PostgreSQL on the receiver host accepts a
- * superuser login with [password] on [port] and reports superuser privileges,
- * e.g. `vm.ip should acceptSuperuserLogin(5432, "secret")`. [user] defaults to
- * the role's default superuser name (`rds`). TLS is disabled unless
- * [sslProperties] are given (e.g. `sslmode`, `sslrootcert`, `sslcert`, `sslkey`).
- */
 fun acceptSuperuserLogin(
     port: Int,
     password: String,
@@ -58,10 +51,6 @@ fun acceptSuperuserLogin(
         )
     }
 
-/**
- * Kotest matcher asserting the connected PostgreSQL server reports major version
- * [major] (via `server_version_num`), e.g. `connection should haveServerMajorVersion(18)`.
- */
 fun haveServerMajorVersion(major: Int): Matcher<PostgresConnection> =
     Matcher { connection ->
         val (actual, error) =
@@ -84,7 +73,6 @@ fun haveServerMajorVersion(major: Int): Matcher<PostgresConnection> =
         )
     }
 
-/** Asserts the connected PostgreSQL server reports major version [major]; returns the receiver for chaining. */
 infix fun PostgresConnection.shouldHaveServerMajorVersion(major: Int): PostgresConnection {
     this should haveServerMajorVersion(major)
     return this

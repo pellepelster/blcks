@@ -14,7 +14,6 @@ import { Component, DestroyRef, inject, input, signal } from '@angular/core';
 export class CopyButton {
   private readonly destroyRef = inject(DestroyRef);
 
-  /** The text written to the clipboard. */
   readonly text = input.required<string>();
   /** The copied thing, for the aria-label ("the deploy command"). */
   readonly label = input.required<string>();
