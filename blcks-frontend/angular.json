@@ -26,19 +26,33 @@
               }
             ],
             "styles": [
-              "node_modules/@fontsource/ibm-plex-sans/400.css",
-              "node_modules/@fontsource/ibm-plex-sans/500.css",
-              "node_modules/@fontsource/ibm-plex-sans/600.css",
-              "node_modules/@fontsource/ibm-plex-sans/700.css",
-              "node_modules/@fontsource/ibm-plex-mono/400.css",
-              "node_modules/@fontsource/ibm-plex-mono/500.css",
-              "node_modules/@fontsource/ibm-plex-mono/600.css",
-              "node_modules/@fontsource/ibm-plex-mono/700.css",
+              "node_modules/@fontsource/ibm-plex-sans/latin-400.css",
+              "node_modules/@fontsource/ibm-plex-sans/latin-ext-400.css",
+              "node_modules/@fontsource/ibm-plex-sans/latin-500.css",
+              "node_modules/@fontsource/ibm-plex-sans/latin-ext-500.css",
+              "node_modules/@fontsource/ibm-plex-sans/latin-600.css",
+              "node_modules/@fontsource/ibm-plex-sans/latin-ext-600.css",
+              "node_modules/@fontsource/ibm-plex-sans/latin-700.css",
+              "node_modules/@fontsource/ibm-plex-sans/latin-ext-700.css",
+              "node_modules/@fontsource/ibm-plex-mono/latin-400.css",
+              "node_modules/@fontsource/ibm-plex-mono/latin-ext-400.css",
+              "node_modules/@fontsource/ibm-plex-mono/latin-500.css",
+              "node_modules/@fontsource/ibm-plex-mono/latin-ext-500.css",
+              "node_modules/@fontsource/ibm-plex-mono/latin-600.css",
+              "node_modules/@fontsource/ibm-plex-mono/latin-ext-600.css",
+              "node_modules/@fontsource/ibm-plex-mono/latin-700.css",
+              "node_modules/@fontsource/ibm-plex-mono/latin-ext-700.css",
               "src/styles.scss"
             ]
           },
           "configurations": {
             "production": {
+              "fileReplacements": [
+                {
+                  "replace": "src/app/stories/stories.routes.ts",
+                  "with": "src/app/stories/stories.routes.prod.ts"
+                }
+              ],
               "budgets": [
                 {
                   "type": "initial",
