@@ -41,11 +41,15 @@ class ServicesService(
         permissions: ResourcePermissions,
     ): ServiceEntity {
         val manager = requireManager(type)
-        throwOnValidationErrors(manager.validateOnCreate(name, configuration))
 
+        // resolved before validating: a manager's create rules can depend on the tenant
+        // the service is headed for (see PagesService, whose bucket name is built from it)
         val resourceGroup =
             resourceGroupService.getDefault(tenant, permissions)
                 ?: throw IllegalStateException("tenant ${tenant.uuid} has no default resource group")
+
+        throwOnValidationErrors(manager.validateOnCreate(resourceGroup.tenant, name, configuration))
+
         return servicesRepository
             .create(resourceGroup.id, name, type, permissions, configuration)
             .also { manager.afterCreate(it, configuration, permissions) }

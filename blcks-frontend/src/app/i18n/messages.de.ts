@@ -156,7 +156,7 @@ export const de: Messages = {
       selectVersion: 'Version auswählen',
       loadingVersions: 'Versionen werden geladen…',
       noVersions:
-        'Für diesen Service sind keine Konfigurationsversionen gespeichert — die aktuelle Konfiguration wird bereitgestellt.',
+        'Für diesen Service sind keine Konfigurationsversionen gespeichert - die aktuelle Konfiguration wird bereitgestellt.',
       selectEnvironment: 'Umgebung auswählen',
       noEnvironments: 'Keine Umgebungen vorhanden.',
       defaultEnvironment: 'Standard',

@@ -5,6 +5,7 @@ import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfiguration
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
+import de.solidblocks.cloud.model.tenants.TenantEntityReference
 import java.nio.file.Path
 
 interface ServiceManager {
@@ -13,7 +14,9 @@ interface ServiceManager {
 
     fun frontendConfiguration(): ServiceFrontendConfiguration
 
+    /** [tenant] is the tenant the service is about to be created for; [name] its proposed name. */
     fun validateOnCreate(
+        tenant: TenantEntityReference,
         name: String,
         configuration: Map<String, Any>,
     ): List<ErrorMessage> = emptyList()

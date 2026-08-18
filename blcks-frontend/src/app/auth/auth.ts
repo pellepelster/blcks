@@ -117,3 +117,4 @@ export class Auth {
     markReauthAttempt();
     this.keycloak.login({ redirectUri: window.location.href });
   }
+}

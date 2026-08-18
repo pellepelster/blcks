@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.tenant
 
+import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.throwIfHasErrors
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
@@ -47,13 +48,36 @@ class TenantsService(
 
     fun validate(name: String) = validateName(name)
 
+    /**
+     * Whether [name] is still free to take. Beyond being unique it must not be another
+     * tenant's name cut at a dash, nor have one as its own prefix: a page's data lives in
+     * a `<tenant name>-<page name>` bucket, so `acme` and `acme-my` can mint the very same
+     * bucket name from two different pages (`acme` + `my-site`, `acme-my` + `site`) and
+     * nothing in the name says which of them owns it (see `PagesService.pageForBucket`).
+     * Keeping the names free of one another as prefixes is what keeps that bucket name
+     * decodable - and it is checked here, where one of the two names does not exist yet,
+     * because by the time both pages exist there is no fair way to pick a loser.
+     *
+     * Only names taken from here on are constrained; a pair that predates the rule stays
+     * as it is, and the resolver refuses to resolve what it cannot tell apart.
+     */
+    fun validateAvailability(name: String): List<ErrorMessage> =
+        if (repository.list(adminPermissions()).any { it.name.name.sharesBucketNamespaceWith(name) }) {
+            listOf(ErrorMessage("NAME_TAKEN", "name", "this name is too close to the name of an existing organization"))
+        } else {
+            emptyList()
+        }
+
+    /** Whether either name is the other one cut at a dash, e.g. `acme` and `acme-my`. */
+    private fun String.sharesBucketNamespaceWith(other: String) = startsWith("$other-") || other.startsWith("$this-")
+
     @Transactional
     fun create(
         name: String,
         permissions: ResourcePermissions,
         resourceId: TenantResourceId = TenantResourceId(ModelConstants.newResourceId()),
     ): TenantEntity {
-        validate(name).throwIfHasErrors()
+        (validate(name) + validateAvailability(name)).throwIfHasErrors()
 
         val tenant = repository.create(name, permissions, resourceId)
         activityLogService.log(tenant, ActivityLogSeverity.info, "tenant '${tenant.name.name}' created")

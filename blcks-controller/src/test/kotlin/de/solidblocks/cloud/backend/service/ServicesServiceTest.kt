@@ -25,6 +25,7 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.tenants.TenantEntity
+import de.solidblocks.cloud.model.tenants.TenantEntityReference
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
@@ -398,6 +399,7 @@ class ValidatingServiceManager : ServiceManager {
         )
 
     override fun validateOnCreate(
+        tenant: TenantEntityReference,
         name: String,
         configuration: Map<String, Any>,
     ) = rejectionErrors(configuration)

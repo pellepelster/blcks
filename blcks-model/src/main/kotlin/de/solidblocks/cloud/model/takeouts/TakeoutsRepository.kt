@@ -75,14 +75,17 @@ class TakeoutsRepository(
      * The one query; every accessor below narrows it with a filter.
      *
      * A takeout's data belongs to the deployment's *service*, so the tenant is resolved
-     * on the service side. The environment is joined only so an srn permission that
-     * names one can still match.
+     * on the service side. Its deployment hangs off an environment with a tenant of its
+     * own, and both have to be covered for the takeout to be visible - the same rule the
+     * deployment itself is read under (see DeploymentsRepository.list).
      */
     override fun list(
         permissions: ResourcePermissions,
         filter: Condition?,
         limit: Int?,
     ): List<TakeoutEntity> {
+        val environmentTenants = TENANTS.`as`("environment_tenants")
+
         val joins =
             TAKEOUTS
                 .join(DEPLOYMENTS)
@@ -95,6 +98,8 @@ class TakeoutsRepository(
                 .on(RESOURCE_GROUPS.TENANT.eq(TENANTS.ID))
                 .join(ENVIRONMENTS)
                 .on(DEPLOYMENTS.ENVIRONMENT.eq(ENVIRONMENTS.ID))
+                .join(environmentTenants)
+                .on(ENVIRONMENTS.TENANT.eq(environmentTenants.ID))
 
         return dsl
             .selectFrom(joins)
@@ -108,6 +113,7 @@ class TakeoutsRepository(
                             tenants = TENANTS,
                             resourceGroups = RESOURCE_GROUPS,
                             environments = ENVIRONMENTS,
+                            additionalTenants = listOf(environmentTenants),
                         ),
                     ),
             ).orderBy(TAKEOUTS.CREATED.desc())

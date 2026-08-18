@@ -170,7 +170,7 @@ export const en = {
       selectVersion: 'Select a version',
       loadingVersions: 'Loading versions…',
       noVersions:
-        'This service has no stored configuration versions — its current configuration will be deployed.',
+        'This service has no stored configuration versions - its current configuration will be deployed.',
       selectEnvironment: 'Select an environment',
       noEnvironments: 'No environments available.',
       defaultEnvironment: 'default',

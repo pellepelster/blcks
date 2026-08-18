@@ -19,6 +19,7 @@ class RegistrationService(
     private val userService: UserService,
     private val keycloakManager: KeycloakManager,
     private val tenantProvisioner: TenantProvisioner,
+    private val tenantsService: TenantsService,
 ) {
     fun register(
         name: String,
@@ -30,7 +31,7 @@ class RegistrationService(
         }
 
         // Phase 2: uniqueness, only meaningful once the inputs are well-formed.
-        val availabilityErrors = keycloakManager.validateAvailability(name, email)
+        val availabilityErrors = keycloakManager.validateAvailability(name, email) + tenantsService.validateAvailability(name)
         if (availabilityErrors.isNotEmpty()) {
             throw ValidationErrorsException(availabilityErrors)
         }
@@ -79,7 +80,7 @@ class RegistrationService(
             throw ValidationErrorsException(formatErrors)
         }
 
-        val availabilityErrors = keycloakManager.validateAvailability(name, email)
+        val availabilityErrors = keycloakManager.validateAvailability(name, email) + tenantsService.validateAvailability(name)
         if (availabilityErrors.isNotEmpty()) {
             throw ValidationErrorsException(availabilityErrors)
         }

@@ -110,6 +110,9 @@ class DeploymentsRepository(
         val superseded = DEPLOYMENTS.`as`("superseded")
         // The primary TENANTS join resolves the environment's tenant; the service's resource
         // group may (in principle) belong to a different tenant, so it gets its own alias.
+        // A deployment is only visible to permissions covering both of them - nothing builds
+        // one that straddles two tenants, and if anything ever did, neither tenant would get
+        // to read the other's half of it through this.
         val resourceGroupTenants = TENANTS.`as`("resource_group_tenants")
 
         val joins =
@@ -143,6 +146,7 @@ class DeploymentsRepository(
                         tenants = TENANTS,
                         resourceGroups = RESOURCE_GROUPS,
                         environments = ENVIRONMENTS,
+                        additionalTenants = listOf(resourceGroupTenants),
                     ),
                 )
 
@@ -239,8 +243,11 @@ class DeploymentsRepository(
         service: ServiceId,
         environment: EnvironmentId,
         permissions: ResourcePermissions,
-    ): Int =
-        dsl
+    ): Int {
+        // both tenants of a deployment, as in [list]
+        val resourceGroupTenants = TENANTS.`as`("resource_group_tenants")
+
+        return dsl
             .select(count())
             .from(
                 DEPLOYMENTS
@@ -248,6 +255,8 @@ class DeploymentsRepository(
                     .on(DEPLOYMENTS.SERVICE.eq(SERVICES.ID))
                     .join(RESOURCE_GROUPS)
                     .on(SERVICES.RESOURCE_GROUP.eq(RESOURCE_GROUPS.ID))
+                    .join(resourceGroupTenants)
+                    .on(RESOURCE_GROUPS.TENANT.eq(resourceGroupTenants.ID))
                     .join(ENVIRONMENTS)
                     .on(DEPLOYMENTS.ENVIRONMENT.eq(ENVIRONMENTS.ID))
                     .join(TENANTS)
@@ -268,10 +277,12 @@ class DeploymentsRepository(
                             tenants = TENANTS,
                             resourceGroups = RESOURCE_GROUPS,
                             environments = ENVIRONMENTS,
+                            additionalTenants = listOf(resourceGroupTenants),
                         ),
                     ),
             ).fetchSingle()
             .component1()
+    }
 
     fun list(
         environment: EnvironmentId,

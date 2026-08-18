@@ -63,4 +63,34 @@ class TenantsServiceTest
             }
             tenantsService.getByName(TenantName("AB"), adminPermissions()) shouldBe null
         }
+
+        @Test
+        fun `validateAvailability rejects a name one dash away from an existing one`() {
+            // page data lives in a '<tenant>-<page>' bucket, so 'valid-tenant' with page
+            // 'my-site' and 'valid-tenant-my' with page 'site' would name the same bucket
+            tenantsService.create("valid-tenant", adminPermissions())
+
+            tenantsService.validateAvailability("valid-tenant-my").first().code shouldBe "NAME_TAKEN"
+            tenantsService.validateAvailability("valid").first().code shouldBe "NAME_TAKEN"
+        }
+
+        @Test
+        fun `validateAvailability accepts a name that only shares a prefix without a dash`() {
+            // the bucket name is split at dashes, so 'valid-tenanted' can never be read as
+            // 'valid-tenant' plus a page name
+            tenantsService.create("valid-tenant", adminPermissions())
+
+            tenantsService.validateAvailability("valid-tenanted").shouldBeEmpty()
+            tenantsService.validateAvailability("other-tenant").shouldBeEmpty()
+        }
+
+        @Test
+        fun `create refuses a name that shares a bucket namespace with an existing tenant`() {
+            tenantsService.create("valid-tenant", adminPermissions())
+
+            shouldThrow<IllegalArgumentException> {
+                tenantsService.create("valid-tenant-my", adminPermissions())
+            }
+            tenantsService.getByName(TenantName("valid-tenant-my"), adminPermissions()) shouldBe null
+        }
     }

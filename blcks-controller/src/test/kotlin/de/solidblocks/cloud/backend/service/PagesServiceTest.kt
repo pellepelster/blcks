@@ -6,6 +6,10 @@ import de.solidblocks.cloud.backend.domain.DomainsService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.service.model.TextConfigurationOption
 import de.solidblocks.cloud.backend.tenant.TenantsService
+import de.solidblocks.cloud.model.entities.TenantId
+import de.solidblocks.cloud.model.entities.TenantName
+import de.solidblocks.cloud.model.entities.TenantResourceId
+import de.solidblocks.cloud.model.tenants.TenantEntityReference
 import de.solidblocks.core.secret.SecretService
 import de.solidblocks.s3.storage.S3StorageBackend
 import io.kotest.matchers.booleans.shouldBeTrue
@@ -15,6 +19,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
+import java.util.UUID
 
 class PagesServiceTest {
     private val service =
@@ -58,7 +63,10 @@ class PagesServiceTest {
     }
 
     @Test
-    fun `validateOnCreate accepts an empty configuration`() {
-        service.validateOnCreate("my-pages", emptyMap()).shouldBeEmpty()
+    fun `validateOnCreate accepts a name no other page claims`() {
+        val tenant =
+            TenantEntityReference(TenantId(UUID.randomUUID()), TenantResourceId("tenant000001"), TenantName("acme"))
+
+        service.validateOnCreate(tenant, "my-pages", emptyMap()).shouldBeEmpty()
     }
 }

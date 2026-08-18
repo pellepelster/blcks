@@ -22,6 +22,7 @@ import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.services.ServiceEntity
+import de.solidblocks.cloud.model.tenants.TenantEntityReference
 import de.solidblocks.core.secret.SecretService
 import de.solidblocks.s3.storage.FilesystemStorageBackend
 import de.solidblocks.s3.storage.NoSuchBucketException
@@ -91,6 +92,29 @@ class PagesService(
                 ),
             ),
         )
+
+    /**
+     * The page's data goes into a bucket named after its tenant and itself, and that name
+     * has to come back out again (see [pageForBucket]). A name whose bucket another page
+     * already claims is therefore refused here rather than created into a bucket the two
+     * would share: two pages of one tenant can reach this by living in different resource
+     * groups, and two tenants by their names being one dash apart - only the second page
+     * of such a pair gets this far, whichever way round it is created.
+     *
+     * [TenantsService.validateAvailability] keeps new tenant names out of each other's
+     * namespace, so from here on this is the second lock on the same door; it is what
+     * covers the tenants that predate that rule.
+     */
+    override fun validateOnCreate(
+        tenant: TenantEntityReference,
+        name: String,
+        configuration: Map<String, Any>,
+    ): List<ErrorMessage> =
+        if (pagesClaimingBucket(bucket(tenant.name.name, name)).isEmpty()) {
+            emptyList()
+        } else {
+            listOf(ErrorMessage("NAME_TAKEN", "name", "a page with this name already exists"))
+        }
 
     /**
      * Every selected id must be a domain of the page's tenant that is not already
@@ -212,23 +236,55 @@ class PagesService(
     }
 
     /**
-     * The page service a `<tenant name>-<page service name>` bucket belongs to. Both
-     * sides may contain dashes, so every split point is tried until a pair matches.
+     * The page service a `<tenant name>-<page service name>` bucket belongs to.
+     *
+     * Both sides may contain dashes, so the split point is ambiguous: `acme-my-site`
+     * reads as tenant `acme` with page `my-site` just as well as tenant `acme-my` with
+     * page `site`, and both pairs can exist at once - tenant names are chosen at
+     * registration. Taking the first match would therefore hand one tenant's bucket to
+     * another tenant's page, so the name only maps to a page when exactly one candidate
+     * claims it; a contested bucket resolves to nothing at all.
      */
-    fun pageForBucket(bucket: String): ServiceEntity? =
+    fun pageForBucket(bucket: String): ServiceEntity? {
+        val claimants = pagesClaimingBucket(bucket)
+
+        if (claimants.size > 1) {
+            logger.warn {
+                "bucket '$bucket' is claimed by ${claimants.size} pages " +
+                    "(${claimants.joinToString { it.resourceId.id }}), refusing to resolve it"
+            }
+            return null
+        }
+
+        return claimants.singleOrNull()
+    }
+
+    /**
+     * Every page whose `<tenant name>-<page name>` is [bucket]. More than one means the
+     * name is contested and belongs to none of them; none means it is free to take.
+     */
+    private fun pagesClaimingBucket(bucket: String): List<ServiceEntity> =
         bucket.indices
             .filter { bucket[it] == '-' }
-            .firstNotNullOfOrNull { separator ->
-                val tenantName = bucket.substring(0, separator)
+            .flatMap { separator -> pagesForBucket(bucket.substring(0, separator), bucket) }
 
-                val tenant =
-                    tenantsService.getByName(TenantName(tenantName), ResourcePermissions.adminPermissions())
-                        ?: return@firstNotNullOfOrNull null
+    /** The pages of [tenantName] whose bucket name is [bucket]; empty when the tenant does not exist. */
+    private fun pagesForBucket(
+        tenantName: String,
+        bucket: String,
+    ): List<ServiceEntity> {
+        // a split can cut the name anywhere, so the left side is not necessarily a
+        // well-formed entity name
+        val tenant =
+            runCatching { TenantName(tenantName) }
+                .getOrNull()
+                ?.let { tenantsService.getByName(it, ResourcePermissions.adminPermissions()) }
+                ?: return emptyList()
 
-                servicesService
-                    .listByType(tenant.id, TYPE, ResourcePermissions.tenantPermissions(tenant.name))
-                    .firstOrNull { bucket(tenantName, it.name.name) == bucket }
-            }
+        return servicesService
+            .listByType(tenant.id, TYPE, ResourcePermissions.tenantPermissions(tenant.name))
+            .filter { bucket(tenantName, it.name.name) == bucket }
+    }
 
     /** Secret key for [accessKeyId] on [bucket], or null when bucket or key don't match. */
     fun resolveSecretKey(
@@ -258,6 +314,17 @@ class PagesService(
     ) {
         val service = deployment.service
         val bucket = bucket(service.resourceGroup.tenant.name.name, service.name.name)
+
+        // The takeout reads the storage by bucket name, and that name is a lossy join of
+        // two names (see pageForBucket) - a bucket another tenant's page also claims would
+        // otherwise be walked into this archive and handed to whoever requested it. Export
+        // only what the name resolves back to unambiguously; a contested bucket fails the
+        // takeout rather than exporting the wrong page's data or, just as bad, silently
+        // exporting nothing.
+        val resolved = pageForBucket(bucket)
+        check(resolved != null && resolved.id == service.id) {
+            "page '${service.name.name}' (${service.resourceId.id}) does not unambiguously own its bucket '$bucket'"
+        }
 
         writeTakeoutZip(target) { zip ->
             var objects = 0L

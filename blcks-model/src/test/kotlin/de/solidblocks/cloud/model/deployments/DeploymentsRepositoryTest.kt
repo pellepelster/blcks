@@ -248,4 +248,35 @@ class DeploymentsRepositoryTest
 
             repository.get(deployment.id, adminPermissions())!!.health.status shouldBe HealthStatus.healthy
         }
+
+        @Test
+        fun `a deployment is visible to its own tenant's permissions`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment =
+                repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 1)
+
+            repository
+                .list(ResourcePermissions.tenantPermissions(fixture.tenant.name))
+                .map { it.id } shouldContainExactly listOf(deployment.id)
+        }
+
+        @Test
+        fun `a deployment whose service and environment belong to different tenants is visible to neither`(modelTestbed: ModelTestbed) {
+            // nothing builds one of these - the service layer permission checks both sides -
+            // but the row can name two tenants, and reading it under one of them would hand
+            // that tenant the other's half (the service name, its resource group, its tenant)
+            val fixture = modelTestbed.serviceFixture()
+            val other = modelTestbed.tenantFixture()
+
+            val deployment =
+                repository.create(fixture.service.id, other.environment.id, adminPermissions(), version = 1)
+
+            repository.list(ResourcePermissions.tenantPermissions(fixture.tenant.name)).shouldBeEmpty()
+            repository.list(ResourcePermissions.tenantPermissions(other.tenant.name)).shouldBeEmpty()
+            repository.get(deployment.id, ResourcePermissions.tenantPermissions(fixture.tenant.name)).shouldBeNull()
+            repository.get(deployment.id, ResourcePermissions.tenantPermissions(other.tenant.name)).shouldBeNull()
+
+            // admin still sees it, so a row like this can be found and cleaned up
+            repository.get(deployment.id, adminPermissions()).shouldNotBeNull()
+        }
     }
