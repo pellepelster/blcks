@@ -10,7 +10,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "sass --no-source-map --quiet-deps --load-path=node_modules scss/standalone.scss dist/blcks-theme.css",
+    "build": "sass --no-source-map --quiet-deps --silence-deprecation=import --load-path=node_modules scss/standalone.scss dist/blcks-theme.css",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
