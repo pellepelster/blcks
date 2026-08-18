@@ -79,6 +79,12 @@ export const en = {
       pending: 'pending',
       error: 'error',
       unknown: 'unknown',
+      // takeout statuses
+      created: 'queued',
+      running: 'running',
+      finished: 'finished',
+      failed: 'failed',
+      expired: 'expired',
     },
     healthValue: {
       healthy: 'healthy',
@@ -229,11 +235,32 @@ export const en = {
         publish: 'Publish',
         endpoints: 'Endpoints',
         metrics: 'Metrics',
+        exports: 'Exports',
       },
     },
     endpoints: {
       errorText: 'Could not load the page.',
       servedAt: 'Served at',
+    },
+    exports: {
+      title: 'Exports',
+      description:
+        'Export everything this page has published as a zip archive. Preparing one takes a while; the archive is deleted after a few days.',
+      action: 'New export',
+      pendingHint: 'An export is already running.',
+      errorText: 'Could not load the exports.',
+      emptyText: 'No exports yet.',
+      column: {
+        export: 'Export',
+        size: 'Size',
+        expires: 'Expires',
+      },
+      download: 'Download',
+      createFailed: 'Could not start the export.',
+      downloadFailed: 'Could not download the archive.',
+      notFinished: 'The export is not finished yet.',
+      gone: 'The archive has expired and is no longer available.',
+      notFound: 'The export no longer exists.',
     },
     metrics: {
       errorText: 'Could not load the metrics.',

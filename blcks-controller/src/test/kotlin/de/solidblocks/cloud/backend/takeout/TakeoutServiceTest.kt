@@ -9,6 +9,7 @@ import de.solidblocks.cloud.backend.service.ServicesService
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.entities.DeploymentId
+import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
@@ -101,6 +102,30 @@ class TakeoutServiceTest
 
             second.id shouldBe first.id
             repository.list(deployment.id, adminPermissions()).size shouldBe 1
+        }
+
+        @Test
+        fun `requesting by service takes out what it currently has deployed`() {
+            val deployment = pagesDeployment()
+            val service = deployment.service.id
+
+            val takeout = takeoutService.request(service, adminPermissions())
+
+            takeout.deployment.id shouldBe deployment.id
+            // the same dedupe as the deployment-scoped path, reached from either side
+            takeoutService.request(deployment.id, adminPermissions()).id shouldBe takeout.id
+            takeoutService.list(service, adminPermissions()).map { it.id } shouldBe listOf(takeout.id)
+        }
+
+        @Test
+        fun `a service without an active deployment cannot be taken out`(modelTestbed: ModelTestbed) {
+            val deployment = pagesDeployment()
+            val stranger = ResourcePermissions.tenantPermissions(modelTestbed.tenantFixture().tenant.name)
+
+            // an invisible service looks the same as one that was never deployed, which is
+            // what keeps a stranger from learning that it exists
+            shouldThrow<ValidationErrorsException> { takeoutService.request(deployment.service.id, stranger) }
+            shouldThrow<ValidationErrorsException> { takeoutService.request(ServiceId(UUID.randomUUID()), adminPermissions()) }
         }
 
         @Test

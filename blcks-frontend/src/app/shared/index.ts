@@ -19,6 +19,7 @@ export {
 } from './entity-status/status-tone';
 export { LocalDateTimePipe } from './local-date-time.pipe';
 export { load, poll, type LoadTarget } from './load';
+export { saveBlob, fileNameFrom } from './download';
 export { formatMemory, formatDisk, formatCount, formatPercent, formatBytes } from './format';
 // Charts live behind their own entry point (./charts) and are deliberately NOT
 // re-exported here: this barrel is imported by eagerly reachable routes in every feature

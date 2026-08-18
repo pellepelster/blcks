@@ -126,6 +126,12 @@ class TakeoutsRepository(
         permissions: ResourcePermissions,
     ) = list(permissions, TAKEOUTS.DEPLOYMENT.eq(deployment.uuid))
 
+    /** Every takeout of the service, across all of its deployments — a redeploy does not hide them. */
+    fun list(
+        service: ServiceId,
+        permissions: ResourcePermissions,
+    ) = list(permissions, DEPLOYMENTS.SERVICE.eq(service.uuid))
+
     /** The deployment's unfinished takeout, if it has one; at most one by index. */
     fun pending(
         deployment: DeploymentId,

@@ -1,0 +1,66 @@
+import { HttpHeaders, HttpResponse } from '@angular/common/http';
+
+import { fileNameFrom, saveBlob } from './download';
+
+describe('fileNameFrom', () => {
+  it('reads a quoted file name', () => {
+    expect(fileNameFrom('attachment; filename="takeout-blog-abc123.zip"', 'fallback.zip')).toBe(
+      'takeout-blog-abc123.zip',
+    );
+  });
+
+  it('reads an unquoted file name', () => {
+    expect(fileNameFrom('attachment; filename=takeout.zip', 'fallback.zip')).toBe('takeout.zip');
+  });
+
+  it('prefers the encoded file name over the plain one', () => {
+    expect(
+      fileNameFrom(
+        'attachment; filename="takeout-gro-e.zip"; filename*=UTF-8\'\'takeout-gr%C3%B6%C3%9Fe.zip',
+        'fallback.zip',
+      ),
+    ).toBe('takeout-größe.zip');
+  });
+
+  it('falls back when the header is missing or names nothing', () => {
+    expect(fileNameFrom(null, 'fallback.zip')).toBe('fallback.zip');
+    expect(fileNameFrom('attachment', 'fallback.zip')).toBe('fallback.zip');
+  });
+});
+
+describe('saveBlob', () => {
+  it('offers the body under the name the response asks for', () => {
+    const createObjectURL = vi.fn().mockReturnValue('blob:url');
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    const body = new Blob(['zip']);
+    saveBlob(
+      new HttpResponse({
+        body,
+        headers: new HttpHeaders({ 'Content-Disposition': 'attachment; filename="takeout.zip"' }),
+      }),
+      'fallback.zip',
+    );
+
+    expect(createObjectURL).toHaveBeenCalledWith(body);
+    expect(click).toHaveBeenCalled();
+    // the object url is released again, and the anchor never stays in the document
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:url');
+    expect(document.querySelector('a[download]')).toBeNull();
+
+    click.mockRestore();
+    vi.unstubAllGlobals();
+  });
+
+  it('does nothing when the response has no body', () => {
+    const createObjectURL = vi.fn();
+    vi.stubGlobal('URL', { ...URL, createObjectURL });
+
+    saveBlob(new HttpResponse<Blob>({ body: null }), 'fallback.zip');
+
+    expect(createObjectURL).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+});

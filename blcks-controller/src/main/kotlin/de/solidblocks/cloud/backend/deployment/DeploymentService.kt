@@ -34,6 +34,12 @@ class DeploymentService(
      */
     fun listActive(permissions: ResourcePermissions): List<DeploymentEntity> = deploymentsRepository.activeDeployments(permissions)
 
+    /** The service's non-superseded deployments; empty while it has never been deployed. */
+    fun listActive(
+        service: ServiceId,
+        permissions: ResourcePermissions,
+    ): List<DeploymentEntity> = deploymentsRepository.activeDeployments(service, permissions)
+
     fun get(
         id: DeploymentId,
         permissions: ResourcePermissions,

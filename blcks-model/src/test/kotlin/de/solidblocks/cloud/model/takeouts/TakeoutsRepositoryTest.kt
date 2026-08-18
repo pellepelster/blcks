@@ -72,6 +72,28 @@ class TakeoutsRepositoryTest
         }
 
         @Test
+        fun `a service sees its takeouts across all of its deployments`(modelTestbed: ModelTestbed) {
+            val (fixture, first) = deployment(modelTestbed)
+            val second =
+                deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 2)
+
+            val older = repository.create(first.id, adminPermissions())
+            val newer = repository.create(second.id, adminPermissions())
+
+            // a redeploy must not hide what the previous deployment exported
+            repository.list(fixture.service.id, adminPermissions()).map { it.id }.toSet() shouldBe setOf(older.id, newer.id)
+
+            // another service's takeouts stay out of it, and so does another tenant's view
+            val (other, otherDeployment) = deployment(modelTestbed)
+            repository.create(otherDeployment.id, adminPermissions())
+            repository.list(fixture.service.id, adminPermissions()) shouldHaveSize 2
+            repository.list(other.service.id, adminPermissions()) shouldHaveSize 1
+            repository
+                .list(fixture.service.id, ResourcePermissions.tenantPermissions(modelTestbed.tenantFixture().tenant.name))
+                .shouldBeEmpty()
+        }
+
+        @Test
         fun `a deployment can only have one unfinished takeout`(modelTestbed: ModelTestbed) {
             val (_, deployment) = deployment(modelTestbed)
             val first = repository.create(deployment.id, adminPermissions())

@@ -35,6 +35,66 @@ run = """
 """
 
 
+[tasks."dev:data:dump"]
+description = "Dump the data of the application and keycloak databases to contrib/data"
+run = """
+mkdir -p contrib/data
+
+for database in blcks keycloak; do
+  # data only: the schema comes from liquibase and keycloak's own migration, so a dump
+  # that carried the ddl too would go stale the moment a changelog is added
+  docker compose -f environments/local/docker-compose.base.yml exec -T postgres \
+    pg_dump -U postgres --data-only --disable-triggers "$database" > "contrib/data/$database.sql"
+  echo "dumped $database to contrib/data/$database.sql"
+done
+"""
+
+[tasks."dev:data:restore"]
+description = "Restore the data of the application and keycloak databases from contrib/data"
+run = """
+for database in blcks keycloak; do
+  dump="contrib/data/$database.sql"
+
+  if [ ! -f "$dump" ]; then
+    echo "no dump at $dump, run 'mise run dev:data:dump' first" >&2
+    exit 1
+  fi
+
+  # truncate takes an exclusive lock on every table, which a connected backend or
+  # keycloak would sit in front of
+  echo "select pg_terminate_backend(pid) from pg_stat_activity where datname = '$database' and pid <> pg_backend_pid()" \
+    | docker compose -f environments/local/docker-compose.base.yml exec -T postgres \
+      psql -U postgres -d postgres -q -v ON_ERROR_STOP=1 > /dev/null
+
+  # the dump only carries rows, so the existing ones have to go first — including the
+  # changelog tables, whose rows the dump brings back along with the schema they describe
+  docker compose -f environments/local/docker-compose.base.yml exec -T postgres \
+    psql -U postgres -d "$database" -q -v ON_ERROR_STOP=1 > /dev/null <<'SQL'
+do $$
+begin
+  -- one statement over all tables at once: truncating them one by one would trip over
+  -- the foreign keys between them, cascade or not
+  execute coalesce(
+    (select 'truncate table ' || string_agg(format('%I.%I', schemaname, tablename), ', ') || ' cascade'
+       from pg_tables where schemaname = 'public'),
+    'select 1');
+end $$;
+SQL
+
+  docker compose -f environments/local/docker-compose.base.yml exec -T postgres \
+    psql -U postgres -d "$database" -q -v ON_ERROR_STOP=1 < "$dump" > /dev/null
+  echo "restored $database from $dump"
+done
+
+# keycloak keeps realms, clients and sessions in an in-memory cache, which the rows it
+# was built from just changed underneath — without this every login answers with an
+# internal server error. The backend needs no such restart, it reads through.
+if docker compose -f environments/local/docker-compose.core.yml ps --status running --services 2>/dev/null | grep -qx keycloak; then
+  docker compose -f environments/local/docker-compose.core.yml restart keycloak > /dev/null
+  echo "restarted keycloak so it picks up the restored realm"
+fi
+"""
+
 [tasks."dev:metrics:seed"]
 description = "Seed VictoriaLogs with synthetic page access logs"
 run = "python3 contrib/seed-metrics.py"

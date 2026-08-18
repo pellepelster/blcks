@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.takeout.model
 
+import de.solidblocks.cloud.model.status.StatusTone
 import java.time.Instant
 
 /**
@@ -14,6 +15,7 @@ data class TakeoutResponse(
     val serviceName: String,
     /** `created`, `running`, `finished`, `failed` or `expired`. */
     val status: String,
+    val statusTone: StatusTone,
     /** Size of the archive in bytes; null until it is finished. */
     val sizeBytes: Long?,
     /** Hex sha256 of the archive, to verify a completed download against. */
@@ -27,7 +29,7 @@ data class TakeoutResponse(
     val expires: Instant?,
 )
 
-/** Requests a takeout of the deployment's service data. */
+/** Requests a takeout of what the service currently has deployed. */
 data class CreateTakeoutRequest(
-    val deployment: String,
+    val service: String,
 )

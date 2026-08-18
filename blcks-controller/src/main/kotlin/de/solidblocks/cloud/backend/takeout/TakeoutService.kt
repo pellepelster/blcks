@@ -8,6 +8,7 @@ import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.service.ServiceManagerRegistry
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.entities.DeploymentId
+import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.entities.TakeoutId
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -46,6 +47,24 @@ class TakeoutService(
     private val environment: Environment,
 ) {
     private val logger = KotlinLogging.logger {}
+
+    /**
+     * Requests a takeout of what [service] currently has deployed, or hands back the one
+     * already in flight for it. A service that was never deployed has no data to export,
+     * and a service the caller cannot see is indistinguishable from that.
+     */
+    fun request(
+        service: ServiceId,
+        permissions: ResourcePermissions,
+    ): TakeoutEntity {
+        val deployment =
+            deploymentService.listActive(service, permissions).maxByOrNull { it.created }
+                ?: throw ValidationErrorsException(
+                    listOf(ErrorMessage("NO_ACTIVE_DEPLOYMENT", "service", "service has no active deployment")),
+                )
+
+        return request(deployment.id, permissions)
+    }
 
     /**
      * Requests a takeout of [deployment], or hands back the one already in flight for it.
@@ -111,6 +130,11 @@ class TakeoutService(
         deployment: DeploymentId,
         permissions: ResourcePermissions,
     ) = repository.list(deployment, permissions)
+
+    fun list(
+        service: ServiceId,
+        permissions: ResourcePermissions,
+    ) = repository.list(service, permissions)
 
     /** When a finished takeout's archive is deleted; null while it has no file. */
     fun expiresAt(takeout: TakeoutEntity): Instant? =

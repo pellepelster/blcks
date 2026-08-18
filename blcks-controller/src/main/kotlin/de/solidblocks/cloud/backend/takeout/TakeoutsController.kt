@@ -3,7 +3,7 @@ package de.solidblocks.cloud.backend.takeout
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.takeout.model.CreateTakeoutRequest
 import de.solidblocks.cloud.backend.takeout.model.TakeoutResponse
-import de.solidblocks.cloud.model.entities.DeploymentId
+import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.entities.TakeoutId
 import de.solidblocks.cloud.model.takeouts.TakeoutEntity
 import de.solidblocks.cloud.model.takeouts.TakeoutStatus
@@ -40,23 +40,23 @@ class TakeoutsController(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @RequestBody request: CreateTakeoutRequest,
     ): TakeoutResponse {
-        val deployment =
-            runCatching { UUID.fromString(request.deployment) }.getOrNull()
-                ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "'${request.deployment}' is not a valid id")
+        val service =
+            runCatching { UUID.fromString(request.service) }.getOrNull()
+                ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "'${request.service}' is not a valid id")
 
-        return takeoutService.request(DeploymentId(deployment), principal.permissions()).toResponse()
+        return takeoutService.request(ServiceId(service), principal.permissions()).toResponse()
     }
 
     @Operation(operationId = "listTakeouts")
     @GetMapping(value = ["/takeouts"])
     fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
-        @RequestParam(required = false) deployment: UUID?,
+        @RequestParam(required = false) service: UUID?,
     ): List<TakeoutResponse> =
-        if (deployment == null) {
+        if (service == null) {
             takeoutService.list(principal.permissions())
         } else {
-            takeoutService.list(DeploymentId(deployment), principal.permissions())
+            takeoutService.list(ServiceId(service), principal.permissions())
         }.map { it.toResponse() }
 
     /**
@@ -141,6 +141,7 @@ class TakeoutsController(
             service = service.id.uuid.toString(),
             serviceName = service.name.name,
             status = status.name,
+            statusTone = status.tone,
             sizeBytes = sizeBytes,
             sha256 = sha256,
             error = error,

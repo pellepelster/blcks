@@ -1,0 +1,69 @@
+<div class="page">
+  <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
+    <p class="text-muted mb-0">{{ t().pages.exports.description }}</p>
+    <button
+      type="button"
+      class="btn btn-primary flex-shrink-0"
+      [disabled]="submitting() || pending()"
+      [title]="pending() ? t().pages.exports.pendingHint : ''"
+      (click)="create()"
+    >
+      + {{ t().pages.exports.action }}
+    </button>
+  </div>
+
+  <blcks-form-errors [errors]="errors()" />
+
+  @if (loading()) {
+    <p class="text-muted">{{ t().common.loading }}</p>
+  } @else if (loadError()) {
+    <div class="alert alert-danger" role="alert">{{ t().pages.exports.errorText }}</div>
+  } @else if (takeouts().length === 0) {
+    <p class="text-muted">{{ t().pages.exports.emptyText }}</p>
+  } @else {
+    <div class="card overflow-hidden">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th scope="col" class="label-mono">{{ t().pages.exports.column.export }}</th>
+            <th scope="col" class="label-mono">{{ t().common.column.status }}</th>
+            <th scope="col" class="label-mono">{{ t().pages.exports.column.size }}</th>
+            <th scope="col" class="label-mono">{{ t().common.column.created }}</th>
+            <th scope="col" class="label-mono">{{ t().pages.exports.column.expires }}</th>
+            <th scope="col"></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (takeout of takeouts(); track takeout.id) {
+            <tr>
+              <td class="font-mono">{{ takeout.resourceId }}</td>
+              <td>
+                <span class="font-mono" [class]="takeout.statusTone | statusColor">
+                  {{ takeout.status | statusLabel }}
+                </span>
+                @if (takeout.error) {
+                  <div class="small text-muted">{{ takeout.error }}</div>
+                }
+              </td>
+              <td class="font-mono">{{ size(takeout) }}</td>
+              <td class="font-mono">{{ takeout.created | localDateTime }}</td>
+              <td class="font-mono">{{ (takeout.expires | localDateTime) || '-' }}</td>
+              <td class="text-end">
+                @if (isFinished(takeout)) {
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-secondary"
+                    [disabled]="downloading() === takeout.id"
+                    (click)="download(takeout)"
+                  >
+                    {{ t().pages.exports.download }}
+                  </button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>
