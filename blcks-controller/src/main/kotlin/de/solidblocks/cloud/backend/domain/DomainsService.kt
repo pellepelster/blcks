@@ -3,6 +3,7 @@ package de.solidblocks.cloud.backend.domain
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.cloud.backend.error.ValidationErrorsException
+import de.solidblocks.cloud.backend.error.throwIfInvalid
 import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.validation.validateDomainName
 import de.solidblocks.cloud.model.domains.DomainEntity
@@ -42,10 +43,7 @@ class DomainsService(
         // Domain names are case-insensitive (RFC 1035), store the canonical lowercase form.
         val canonicalName = name.trim().lowercase()
 
-        val formatErrors = validate(canonicalName)
-        if (formatErrors.isNotEmpty()) {
-            throw ValidationErrorsException(formatErrors)
-        }
+        validate(canonicalName).throwIfInvalid()
 
         // Uniqueness is global across all tenants, only meaningful once the input is well-formed.
         if (repository.existsAnywhere(DomainName(canonicalName))) {

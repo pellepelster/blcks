@@ -135,20 +135,16 @@ class AdminController(
         @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
         @RequestBody request: AdminCreateServerTypeRequest,
     ): AdminServerTypeResponse =
-        try {
-            serverTypeService
-                .create(
-                    name = request.name,
-                    provider = request.provider,
-                    cpus = request.cpus,
-                    memory = request.memory,
-                    diskSize = request.diskSize,
-                    diskType = request.diskType,
-                    permissions = adminPermissions(),
-                ).toResponse()
-        } catch (exception: IllegalArgumentException) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, exception.message)
-        }
+        serverTypeService
+            .create(
+                name = request.name,
+                provider = request.provider,
+                cpus = request.cpus,
+                memory = request.memory,
+                diskSize = request.diskSize,
+                diskType = request.diskType,
+                permissions = adminPermissions(),
+            ).toResponse()
 
     @Operation(operationId = "adminListServerTypes")
     @GetMapping(value = ["/server-types"], produces = [MediaType.APPLICATION_JSON_VALUE])

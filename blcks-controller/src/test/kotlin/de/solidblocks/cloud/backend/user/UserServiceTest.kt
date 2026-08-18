@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.backend.user
 
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
+import de.solidblocks.cloud.backend.error.ValidationErrorsException
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.extension.ModelTestbed
@@ -44,7 +45,7 @@ class UserServiceTest
         @Test
         fun `addUser rejects an invalid name as a safety net and persists nothing`() {
             val tenant = TenantId(newId())
-            shouldThrow<IllegalArgumentException> {
+            shouldThrow<ValidationErrorsException> {
                 userService.addUser("AB", UUID.randomUUID().toString(), tenant)
             }
             userService.hasUser(tenant, "AB") shouldBe false

@@ -10,7 +10,6 @@ import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentStatus
 import de.solidblocks.cloud.model.environments.EnvironmentsRepository
 import de.solidblocks.cloud.model.status.ParentStatusReference
-import org.quartz.JobDataMap
 import org.springframework.context.ApplicationContext
 import org.springframework.stereotype.Component
 import java.util.UUID
@@ -32,24 +31,13 @@ class EnvironmentDiffJob(
 
     override fun parentEntity(entity: EnvironmentEntity): ParentStatusReference<*>? = null
 
-    override fun afterFirstDiff(entity: EnvironmentEntity) {
-    }
-
     override fun entityId(uuid: UUID) = EnvironmentId(uuid)
 
-    override fun onStatusChange(
-        entity: EnvironmentEntity,
-        oldStatus: EnvironmentStatus?,
-        newStatus: EnvironmentStatus,
-        jobData: JobDataMap,
-    ) {
-        // jobManager.scheduleOneShot(entity, TenantApplyJob::class.java)
-    }
-
+    // An environment owns no provisioned infrastructure of its own - its servers do - so its
+    // resource group is empty and the diff never has changes to act on.
     override fun onDiff(
         entity: EnvironmentEntity,
         currentStatus: EnvironmentStatus?,
     ) {
-        // jobManager.scheduleOneShot(entity, TenantApplyJob::class.java)
     }
 }

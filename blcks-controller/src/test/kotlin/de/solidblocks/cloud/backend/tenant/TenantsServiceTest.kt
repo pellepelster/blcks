@@ -2,6 +2,7 @@ package de.solidblocks.cloud.backend.tenant
 
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.environment.EnvironmentService
+import de.solidblocks.cloud.backend.error.ValidationErrorsException
 import de.solidblocks.cloud.backend.jobs.JobCleanupExtension
 import de.solidblocks.cloud.model.ModelConstants.DEFAULT_ENVIRONMENT_NAME
 import de.solidblocks.cloud.model.entities.EnvironmentName
@@ -58,7 +59,7 @@ class TenantsServiceTest
 
         @Test
         fun `create rejects an invalid name as a safety net and persists nothing`() {
-            shouldThrow<IllegalArgumentException> {
+            shouldThrow<ValidationErrorsException> {
                 tenantsService.create("AB", adminPermissions())
             }
             tenantsService.getByName(TenantName("AB"), adminPermissions()) shouldBe null
@@ -88,7 +89,7 @@ class TenantsServiceTest
         fun `create refuses a name that shares a bucket namespace with an existing tenant`() {
             tenantsService.create("valid-tenant", adminPermissions())
 
-            shouldThrow<IllegalArgumentException> {
+            shouldThrow<ValidationErrorsException> {
                 tenantsService.create("valid-tenant-my", adminPermissions())
             }
             tenantsService.getByName(TenantName("valid-tenant-my"), adminPermissions()) shouldBe null

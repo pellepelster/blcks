@@ -3,6 +3,7 @@ package de.solidblocks.cloud.backend.service
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.cloud.backend.error.ValidationErrorsException
+import de.solidblocks.cloud.backend.error.throwIfInvalid
 import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
 import de.solidblocks.cloud.model.configuration.ConfigurationRepository
@@ -48,7 +49,7 @@ class ServicesService(
             resourceGroupService.getDefault(tenant, permissions)
                 ?: throw IllegalStateException("tenant ${tenant.uuid} has no default resource group")
 
-        throwOnValidationErrors(manager.validateOnCreate(resourceGroup.tenant, name, configuration))
+        manager.validateOnCreate(resourceGroup.tenant, name, configuration).throwIfInvalid()
 
         return servicesRepository
             .create(resourceGroup.id, name, type, permissions, configuration)
@@ -122,7 +123,7 @@ class ServicesService(
     ): ServiceEntity? {
         val existing = servicesRepository.get(id, permissions) ?: return null
         val manager = requireManager(existing.type)
-        throwOnValidationErrors(manager.validateOnUpdate(existing, configuration))
+        manager.validateOnUpdate(existing, configuration).throwIfInvalid()
 
         return servicesRepository
             .update(id, configuration, permissions)
@@ -168,7 +169,7 @@ class ServicesService(
         attributes: Map<String, Any>,
     ) {
         val manager = requireManager(type)
-        throwOnValidationErrors(manager.validateStep(stepId, attributes))
+        manager.validateStep(stepId, attributes).throwIfInvalid()
     }
 
     private fun requireManager(type: String): ServiceManager =
@@ -176,10 +177,4 @@ class ServicesService(
             ?: throw ValidationErrorsException(
                 listOf(ErrorMessage("UNKNOWN_TYPE", "type", "unknown service type '$type'")),
             )
-
-    private fun throwOnValidationErrors(errors: List<ErrorMessage>) {
-        if (errors.isNotEmpty()) {
-            throw ValidationErrorsException(errors)
-        }
-    }
 }

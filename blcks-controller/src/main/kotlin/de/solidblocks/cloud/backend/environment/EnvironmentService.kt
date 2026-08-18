@@ -1,7 +1,7 @@
 package de.solidblocks.cloud.backend.environment
 
 import de.solidblocks.base.SolidblocksBaseConfiguration
-import de.solidblocks.base.throwIfHasErrors
+import de.solidblocks.cloud.backend.error.throwIfInvalid
 import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.validation.validateName
@@ -51,7 +51,7 @@ class EnvironmentService(
         publicDefault: Boolean,
         permissions: ResourcePermissions,
     ): EnvironmentEntity {
-        validate(name).throwIfHasErrors()
+        validate(name).throwIfInvalid()
 
         val environment =
             repository.create(
@@ -177,7 +177,7 @@ class EnvironmentService(
             return
         }
 
-        logger.info { "creating tenant jobs" }
+        logger.info { "creating environment jobs" }
         repository.list(adminPermissions()).forEach {
             createJobs(it)
         }

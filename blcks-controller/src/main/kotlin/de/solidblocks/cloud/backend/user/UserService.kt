@@ -1,6 +1,6 @@
 package de.solidblocks.cloud.backend.user
 
-import de.solidblocks.base.throwIfHasErrors
+import de.solidblocks.cloud.backend.error.throwIfInvalid
 import de.solidblocks.cloud.backend.validation.validateName
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.User
@@ -21,7 +21,7 @@ class UserService(
         tenant: TenantId,
         resourceId: UserResourceId = UserResourceId(ModelConstants.newResourceId()),
     ): User {
-        validate(name).throwIfHasErrors()
+        validate(name).throwIfInvalid()
         return userRepository.create(name, keycloakSub, tenant, resourceId)
     }
 

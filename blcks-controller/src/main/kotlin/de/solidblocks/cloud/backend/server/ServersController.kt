@@ -43,12 +43,7 @@ class ServersController(
     fun create(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @RequestBody request: CreateServerRequest,
-    ): ServerResponse =
-        try {
-            serversService.create(principal.tenant, request.name, request.serverType, principal.permissions()).toResponse()
-        } catch (exception: IllegalArgumentException) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, exception.message)
-        }
+    ): ServerResponse = serversService.create(principal.tenant, request.name, request.serverType, principal.permissions()).toResponse()
 
     @Operation(operationId = "assignServerDeployment")
     @PutMapping(value = ["/servers/{id}/deployment"], consumes = [MediaType.APPLICATION_JSON_VALUE])
@@ -60,13 +55,9 @@ class ServersController(
         serversService.get(ServerId(id), principal.permissions())
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
-        return try {
-            serversService
-                .assignDeployment(ServerId(id), DeploymentId(request.deployment), principal.permissions())
-                .toResponse()
-        } catch (exception: IllegalArgumentException) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, exception.message)
-        }
+        return serversService
+            .assignDeployment(ServerId(id), DeploymentId(request.deployment), principal.permissions())
+            .toResponse()
     }
 
     @Operation(operationId = "unassignServerDeployment")

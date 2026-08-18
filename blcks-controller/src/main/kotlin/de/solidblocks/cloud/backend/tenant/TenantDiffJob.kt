@@ -10,7 +10,6 @@ import de.solidblocks.cloud.model.status.ParentStatusReference
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.cloud.model.tenants.TenantStatus
 import de.solidblocks.cloud.model.tenants.TenantsRepository
-import org.quartz.JobDataMap
 import org.springframework.context.ApplicationContext
 import org.springframework.stereotype.Component
 import java.util.UUID
@@ -32,24 +31,13 @@ class TenantDiffJob(
 
     override fun parentEntity(entity: TenantEntity): ParentStatusReference<*>? = null
 
-    override fun afterFirstDiff(entity: TenantEntity) {
-    }
-
     override fun entityId(uuid: UUID) = TenantId(uuid)
 
-    override fun onStatusChange(
-        entity: TenantEntity,
-        oldStatus: TenantStatus?,
-        newStatus: TenantStatus,
-        jobData: JobDataMap,
-    ) {
-        // jobManager.scheduleOneShot(entity, TenantApplyJob::class.java)
-    }
-
+    // A tenant owns no provisioned infrastructure of its own, so its resource group is empty
+    // and the diff never has changes to act on.
     override fun onDiff(
         entity: TenantEntity,
         currentStatus: TenantStatus?,
     ) {
-        // jobManager.scheduleOneShot(entity, TenantApplyJob::class.java)
     }
 }

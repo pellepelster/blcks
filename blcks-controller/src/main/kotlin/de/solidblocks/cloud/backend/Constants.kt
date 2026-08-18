@@ -11,8 +11,6 @@ import java.util.UUID
 object Constants {
     const val JOB_DATA_ENTITY_ID_KEY = "entityId"
 
-    const val JOB_DATA_FIRST_RUN_KEY = "firstRun"
-
     const val JOB_DATA_ACTIVITY_LOG_ID_KEY = "activityLogId"
 
     const val PLACEHOLDER_SSH_KEY = "placeholder"

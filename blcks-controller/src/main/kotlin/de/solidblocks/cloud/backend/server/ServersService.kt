@@ -130,7 +130,7 @@ class ServersService(
             return
         }
 
-        logger.info { "creating tenant jobs" }
+        logger.info { "creating server jobs" }
         environmentServersRepository.list(adminPermissions()).forEach {
             createJobs(it)
         }

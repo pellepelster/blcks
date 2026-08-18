@@ -2,7 +2,7 @@ package de.solidblocks.cloud.backend.register
 
 import de.solidblocks.base.BaseConstants
 import de.solidblocks.base.ErrorMessage
-import de.solidblocks.cloud.backend.error.ValidationErrorsException
+import de.solidblocks.cloud.backend.error.throwIfInvalid
 import de.solidblocks.cloud.backend.tenant.TenantsService
 import de.solidblocks.cloud.backend.user.UserService
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
@@ -25,16 +25,10 @@ class RegistrationService(
         name: String,
         email: String,
     ): RegisteredUser {
-        val formatErrors = userService.validate(name) + keycloakManager.validateEmail(email)
-        if (formatErrors.isNotEmpty()) {
-            throw ValidationErrorsException(formatErrors)
-        }
+        (userService.validate(name) + keycloakManager.validateEmail(email)).throwIfInvalid()
 
         // Phase 2: uniqueness, only meaningful once the inputs are well-formed.
-        val availabilityErrors = keycloakManager.validateAvailability(name, email) + tenantsService.validateAvailability(name)
-        if (availabilityErrors.isNotEmpty()) {
-            throw ValidationErrorsException(availabilityErrors)
-        }
+        (keycloakManager.validateAvailability(name, email) + tenantsService.validateAvailability(name)).throwIfInvalid()
 
         // Keycloak is not part of the DB transaction, so if provisioning fails the already-created
         // Keycloak user/group must be removed by hand - otherwise they are orphaned and the
@@ -72,18 +66,13 @@ class RegistrationService(
         email: String,
         password: String,
     ): RegisteredUser {
-        val formatErrors =
+        (
             userService.validate(name) +
                 keycloakManager.validateEmail(email) +
                 validatePassword(password)
-        if (formatErrors.isNotEmpty()) {
-            throw ValidationErrorsException(formatErrors)
-        }
+        ).throwIfInvalid()
 
-        val availabilityErrors = keycloakManager.validateAvailability(name, email) + tenantsService.validateAvailability(name)
-        if (availabilityErrors.isNotEmpty()) {
-            throw ValidationErrorsException(availabilityErrors)
-        }
+        (keycloakManager.validateAvailability(name, email) + tenantsService.validateAvailability(name)).throwIfInvalid()
 
         val tenantResourceId = TenantResourceId(newResourceId())
         val userResourceId = UserResourceId(newResourceId())
