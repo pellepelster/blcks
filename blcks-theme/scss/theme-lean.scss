@@ -18,6 +18,15 @@ $enable-validation-icons: false;
 // .is-invalid / .invalid-feedback are used by the dynamic-form controls; .is-valid never is.
 $form-validation-states: map-remove($form-validation-states, 'valid');
 
+// Every theme color costs a button, an outline button, an alert, a text-bg and a set
+// of `--bs-*` variables. The templates reference these five; info, light and dark are
+// generated for nobody. Table color variants have no users at all.
+$theme-colors: map-get-multiple(
+  $theme-colors,
+  ('primary', 'secondary', 'success', 'warning', 'danger')
+);
+$table-variants: ();
+
 @import 'bootstrap/scss/maps';
 @import 'bootstrap/scss/mixins';
 @import 'bootstrap/scss/utilities';
