@@ -36,7 +36,7 @@ export const appConfig: ApplicationConfig = {
       const auth = inject(Auth);
       const translations = inject(Translations);
       await auth.init();
-      translations.initialize(auth.localeClaim());
+      await translations.initialize(auth.localeClaim());
     }),
     // Empty base path => requests are relative (/api/...), served via the dev
     // proxy in local development; deployed builds carry the absolute
