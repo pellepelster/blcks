@@ -51,6 +51,19 @@ $utilities: map-get-multiple(
   )
 );
 
+// No template uses a breakpoint-infixed utility class, so emit each utility
+// once instead of once per breakpoint (the responsive variants were ~35 kB).
+@each $key, $utility in $utilities {
+  @if type-of($utility) == 'map' {
+    $utilities: map-merge(
+      $utilities,
+      (
+        $key: map-merge($utility, (responsive: false)),
+      )
+    );
+  }
+}
+
 @import 'bootstrap/scss/root';
 @import 'bootstrap/scss/reboot';
 @import 'bootstrap/scss/type';
