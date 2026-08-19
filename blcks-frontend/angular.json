@@ -43,12 +43,16 @@
                 {
                   "replace": "src/app/stories/stories.routes.ts",
                   "with": "src/app/stories/stories.routes.prod.ts"
+                },
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.prod.ts"
                 }
               ],
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "500kB",
+                  "maximumWarning": "420kB",
                   "maximumError": "1MB"
                 },
                 {
@@ -77,6 +81,10 @@
             },
             "dev": {
               "fileReplacements": [
+                {
+                  "replace": "src/app/stories/stories.routes.ts",
+                  "with": "src/app/stories/stories.routes.prod.ts"
+                },
                 {
                   "replace": "src/environments/environment.ts",
                   "with": "src/environments/environment.dev.ts"
