@@ -1,5 +1,8 @@
 package de.solidblocks.cloud.backend.deployment
 
+import de.solidblocks.base.entities.DeploymentId
+import de.solidblocks.base.entities.EnvironmentId
+import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.backend.deployment.model.CreateDeploymentRequest
 import de.solidblocks.cloud.backend.deployment.model.DeploymentEnvironmentResponse
 import de.solidblocks.cloud.backend.deployment.model.DeploymentResponse
@@ -7,9 +10,6 @@ import de.solidblocks.cloud.backend.deployment.model.DeploymentServerResponse
 import de.solidblocks.cloud.backend.deployment.model.DeploymentServiceResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
-import de.solidblocks.cloud.model.entities.DeploymentId
-import de.solidblocks.cloud.model.entities.EnvironmentId
-import de.solidblocks.cloud.model.entities.ServiceId
 import io.swagger.v3.oas.annotations.Operation
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType

@@ -1,7 +1,7 @@
 package de.solidblocks.cloud.model.domains
 
+import de.solidblocks.base.entities.DomainName
 import de.solidblocks.cloud.model.ModelTestConfiguration
-import de.solidblocks.cloud.model.entities.DomainName
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions

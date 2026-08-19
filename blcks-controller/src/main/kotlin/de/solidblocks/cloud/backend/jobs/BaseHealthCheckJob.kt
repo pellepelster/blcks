@@ -1,12 +1,12 @@
 package de.solidblocks.cloud.backend.jobs
 
 import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.base.entities.Entity
+import de.solidblocks.base.entities.EntityId
+import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.model.Repository
-import de.solidblocks.cloud.model.entities.Entity
-import de.solidblocks.cloud.model.entities.EntityId
-import de.solidblocks.cloud.model.entities.logText
 import org.quartz.JobDataMap
 import org.springframework.context.ApplicationContext
 import kotlin.reflect.KClass

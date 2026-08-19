@@ -1,14 +1,14 @@
 package de.solidblocks.cloud.model.log
 
+import de.solidblocks.base.entities.DeploymentId
+import de.solidblocks.base.entities.Entity
+import de.solidblocks.base.entities.EnvironmentId
+import de.solidblocks.base.entities.ResourceGroupId
+import de.solidblocks.base.entities.ServerId
+import de.solidblocks.base.entities.ServiceId
+import de.solidblocks.base.entities.TenantId
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.domains.DomainEntity
-import de.solidblocks.cloud.model.entities.DeploymentId
-import de.solidblocks.cloud.model.entities.Entity
-import de.solidblocks.cloud.model.entities.EnvironmentId
-import de.solidblocks.cloud.model.entities.ResourceGroupId
-import de.solidblocks.cloud.model.entities.ServerId
-import de.solidblocks.cloud.model.entities.ServiceId
-import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.resourcegroups.ResourceGroupEntity
 import de.solidblocks.cloud.model.servers.EnvironmentServerEntity

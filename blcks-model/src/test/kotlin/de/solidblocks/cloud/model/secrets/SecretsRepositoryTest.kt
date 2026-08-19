@@ -2,11 +2,11 @@ package de.solidblocks.cloud.model.secrets
 
 import de.solidblocks.base.EncryptedSecret
 import de.solidblocks.base.SolidblocksBaseConfiguration.Companion.INSECURE_DEFAULT_SECRET_KEY
+import de.solidblocks.base.entities.SecretId
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.ModelTestConfiguration
 import de.solidblocks.cloud.model.db.tables.references.SECRETS
 import de.solidblocks.cloud.model.encryptedWithDefaultKey
-import de.solidblocks.cloud.model.entities.SecretId
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import io.kotest.assertions.throwables.shouldThrow

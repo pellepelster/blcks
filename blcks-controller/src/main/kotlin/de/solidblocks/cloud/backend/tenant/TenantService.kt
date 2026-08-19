@@ -2,6 +2,9 @@ package de.solidblocks.cloud.backend.tenant
 
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.base.entities.TenantName
+import de.solidblocks.base.entities.TenantResourceId
+import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.error.throwIfInvalid
@@ -11,9 +14,6 @@ import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
 import de.solidblocks.cloud.backend.validation.validateName
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.ModelConstants.DEFAULT_RESOURCE_GROUP_NAME
-import de.solidblocks.cloud.model.entities.TenantName
-import de.solidblocks.cloud.model.entities.TenantResourceId
-import de.solidblocks.cloud.model.entities.logText
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions

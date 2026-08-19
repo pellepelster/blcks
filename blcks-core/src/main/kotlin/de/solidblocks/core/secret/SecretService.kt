@@ -2,7 +2,7 @@ package de.solidblocks.core.secret
 
 import de.solidblocks.base.EncryptedSecret
 import de.solidblocks.base.SolidblocksBaseConfiguration
-import de.solidblocks.cloud.model.entities.EntityId
+import de.solidblocks.base.entities.EntityId
 import de.solidblocks.cloud.model.secrets.SecretEntity
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.secrets.SecretsRepository

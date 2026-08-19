@@ -51,15 +51,19 @@ object ModelConstants {
     /** All of a tenant's data below the storage root - one recursive delete wipes the tenant. */
     fun tenantDataDir(tenantResourceId: String) = "tenants/$tenantResourceId"
 
+    /** The directory a service's S3 storage lives in, below the service's own directory. */
+    const val SERVICE_S3_DATA_DIRECTORY = "s3-data"
+
     /**
      * A service's S3 storage below the storage root. Keyed by resource ids, not names:
      * ids are immutable and filesystem-safe, so the layout survives anything a name
-     * could do to it.
+     * could do to it. Must stay in sync with what PageBucketPathResolver hands the
+     * storage - the web server serves the same files by path.
      */
     fun serviceS3DataDir(
         tenantResourceId: String,
         serviceResourceId: String,
-    ) = "${tenantDataDir(tenantResourceId)}/services/$serviceResourceId/s3-data"
+    ) = "${tenantDataDir(tenantResourceId)}/services/$serviceResourceId/$SERVICE_S3_DATA_DIRECTORY"
 
     fun serviceS3DataDir(entity: ServiceEntity) = serviceS3DataDir(entity.resourceGroup.tenant.resourceId.id, entity.resourceId.id)
 }

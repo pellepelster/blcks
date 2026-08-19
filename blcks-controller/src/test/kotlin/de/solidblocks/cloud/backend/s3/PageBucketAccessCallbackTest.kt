@@ -1,11 +1,11 @@
 package de.solidblocks.cloud.backend.s3
 
+import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.register.TenantProvisioner
 import de.solidblocks.cloud.backend.service.PagesService
 import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.backend.tenant.TenantService
-import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions

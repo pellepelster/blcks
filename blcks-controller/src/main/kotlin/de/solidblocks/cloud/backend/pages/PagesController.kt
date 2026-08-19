@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.backend.pages
 
 import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.metrics.MetricsRange
@@ -11,7 +12,6 @@ import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.service.PagesService
 import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.backend.status.EntityStatusService
-import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.victorialogs.VictoriaLogsException

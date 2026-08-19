@@ -1,10 +1,10 @@
 package de.solidblocks.cloud.model
 
-import de.solidblocks.cloud.model.entities.NamedEntity
-import de.solidblocks.cloud.model.entities.TenantId
-import de.solidblocks.cloud.model.entities.UserId
-import de.solidblocks.cloud.model.entities.UserName
-import de.solidblocks.cloud.model.entities.UserResourceId
+import de.solidblocks.base.entities.NamedEntity
+import de.solidblocks.base.entities.TenantId
+import de.solidblocks.base.entities.UserId
+import de.solidblocks.base.entities.UserName
+import de.solidblocks.base.entities.UserResourceId
 import java.time.Instant
 
 data class User(

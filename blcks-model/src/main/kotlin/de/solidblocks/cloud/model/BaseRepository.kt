@@ -1,11 +1,11 @@
 package de.solidblocks.cloud.model
 
+import de.solidblocks.base.entities.Entity
+import de.solidblocks.base.entities.EntityId
+import de.solidblocks.base.entities.EntityName
 import de.solidblocks.cloud.model.db.tables.Environments
 import de.solidblocks.cloud.model.db.tables.ResourceGroups
 import de.solidblocks.cloud.model.db.tables.Tenants
-import de.solidblocks.cloud.model.entities.Entity
-import de.solidblocks.cloud.model.entities.EntityId
-import de.solidblocks.cloud.model.entities.EntityName
 import de.solidblocks.cloud.model.resources.ResourcePermission
 import org.jooq.Condition
 import org.jooq.DSLContext

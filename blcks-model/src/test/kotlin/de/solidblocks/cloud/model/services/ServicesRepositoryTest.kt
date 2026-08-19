@@ -1,8 +1,8 @@
 package de.solidblocks.cloud.model.services
 
+import de.solidblocks.base.entities.ServiceName
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.model.ModelTestConfiguration
-import de.solidblocks.cloud.model.entities.ServiceName
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName

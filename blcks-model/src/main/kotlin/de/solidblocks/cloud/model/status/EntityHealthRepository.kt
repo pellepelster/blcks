@@ -1,11 +1,11 @@
 package de.solidblocks.cloud.model.status
 
+import de.solidblocks.base.entities.EntityId
+import de.solidblocks.base.entities.HealthId
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_HEALTH
-import de.solidblocks.cloud.model.entities.EntityId
-import de.solidblocks.cloud.model.entities.HealthId
 import org.jooq.DSLContext
 import org.jooq.Record
 import org.jooq.Table

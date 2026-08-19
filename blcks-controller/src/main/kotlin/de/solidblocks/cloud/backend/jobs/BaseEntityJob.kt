@@ -1,14 +1,14 @@
 package de.solidblocks.cloud.backend.jobs
 
+import de.solidblocks.base.entities.Entity
+import de.solidblocks.base.entities.EntityId
+import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.Constants.JOB_DATA_ENTITY_ID_KEY
 import de.solidblocks.cloud.backend.Constants.defaultLockConfig
 import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.model.Repository
-import de.solidblocks.cloud.model.entities.Entity
-import de.solidblocks.cloud.model.entities.EntityId
-import de.solidblocks.cloud.model.entities.logText
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.status.ParentStatusReference
 import io.github.oshai.kotlinlogging.KotlinLogging

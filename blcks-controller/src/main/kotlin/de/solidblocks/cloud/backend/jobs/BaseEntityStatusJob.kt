@@ -1,10 +1,10 @@
 package de.solidblocks.cloud.backend.jobs
 
+import de.solidblocks.base.entities.Entity
+import de.solidblocks.base.entities.EntityId
+import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.model.Repository
-import de.solidblocks.cloud.model.entities.Entity
-import de.solidblocks.cloud.model.entities.EntityId
-import de.solidblocks.cloud.model.entities.logText
 import de.solidblocks.cloud.model.status.EntityStatusValue
 import de.solidblocks.cloud.model.status.HasEntityStatus
 import org.quartz.JobDataMap

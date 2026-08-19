@@ -1,10 +1,10 @@
 package de.solidblocks.cloud.model.environments
 
-import de.solidblocks.cloud.model.entities.EnvironmentId
-import de.solidblocks.cloud.model.entities.EnvironmentName
-import de.solidblocks.cloud.model.entities.EnvironmentResourceId
-import de.solidblocks.cloud.model.entities.NamedResourceEntity
-import de.solidblocks.cloud.model.entities.NamedResourceEntityReference
+import de.solidblocks.base.entities.EnvironmentId
+import de.solidblocks.base.entities.EnvironmentName
+import de.solidblocks.base.entities.EnvironmentResourceId
+import de.solidblocks.base.entities.NamedResourceEntity
+import de.solidblocks.base.entities.NamedResourceEntityReference
 import de.solidblocks.cloud.model.status.HasEntityStatus
 import de.solidblocks.cloud.model.status.HealthEntity
 import de.solidblocks.cloud.model.status.StatusEntity

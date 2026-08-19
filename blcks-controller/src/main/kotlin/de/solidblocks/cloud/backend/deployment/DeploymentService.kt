@@ -1,13 +1,13 @@
 package de.solidblocks.cloud.backend.deployment
 
+import de.solidblocks.base.entities.DeploymentId
+import de.solidblocks.base.entities.EnvironmentId
+import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.deployments.DeploymentsRepository
-import de.solidblocks.cloud.model.entities.DeploymentId
-import de.solidblocks.cloud.model.entities.EnvironmentId
-import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import org.springframework.stereotype.Service

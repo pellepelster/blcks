@@ -1,12 +1,12 @@
 package de.solidblocks.cloud.model.domains
 
+import de.solidblocks.base.entities.DomainId
+import de.solidblocks.base.entities.DomainName
+import de.solidblocks.base.entities.DomainResourceId
+import de.solidblocks.base.entities.NamedResourceEntity
+import de.solidblocks.base.entities.ServiceId
+import de.solidblocks.base.entities.TenantId
 import de.solidblocks.cloud.model.db.tables.references.DOMAINS
-import de.solidblocks.cloud.model.entities.DomainId
-import de.solidblocks.cloud.model.entities.DomainName
-import de.solidblocks.cloud.model.entities.DomainResourceId
-import de.solidblocks.cloud.model.entities.NamedResourceEntity
-import de.solidblocks.cloud.model.entities.ServiceId
-import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.status.EntityHealthRepository
 import de.solidblocks.cloud.model.status.EntityStatusRepository
 import de.solidblocks.cloud.model.status.HasEntityStatus

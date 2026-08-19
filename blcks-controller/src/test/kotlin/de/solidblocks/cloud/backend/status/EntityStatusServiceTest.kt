@@ -1,8 +1,8 @@
 package de.solidblocks.cloud.backend.status
 
+import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.log.ActivityLogService
-import de.solidblocks.cloud.model.entities.logText
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.log.ActivityLogSeverity

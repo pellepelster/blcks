@@ -1,13 +1,12 @@
 package de.solidblocks.s3.storage
 
+import de.solidblocks.storage.BlobPath
+
 /**
- * Maps a wire-level bucket name to the path of the bucket's storage relative to the backend root
- * (unix-style), or `null` when the bucket does not exist.
+ * Maps a wire-level bucket name to the [BlobPath] the bucket's storage lives at, or `null` when
+ * the bucket does not exist. Every bucket is therefore owned by a tenant - the storage layer has
+ * no untenanted location to put one.
  */
 fun interface S3BucketPathResolver {
-    fun resolve(bucket: String): String?
-
-    companion object {
-        val FLAT = S3BucketPathResolver { bucket -> bucket }
-    }
+    fun resolve(bucket: String): BlobPath?
 }

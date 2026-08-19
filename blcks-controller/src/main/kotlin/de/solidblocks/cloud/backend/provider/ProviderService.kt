@@ -1,6 +1,6 @@
 package de.solidblocks.cloud.backend.provider
 
-import de.solidblocks.cloud.model.entities.ProviderName
+import de.solidblocks.base.entities.ProviderName
 import de.solidblocks.cloud.model.providers.ProviderEntity
 import de.solidblocks.cloud.model.providers.ProvidersRepository
 import de.solidblocks.cloud.model.resources.ResourcePermissions

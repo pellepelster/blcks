@@ -1,5 +1,6 @@
 package de.solidblocks.provider.ansible
 
+import de.solidblocks.base.entities.ServerId
 import de.solidblocks.cloud.ansible.Ansible
 import de.solidblocks.cloud.ansible.roles.CommonRole
 import de.solidblocks.cloud.api.Success
@@ -7,7 +8,6 @@ import de.solidblocks.cloud.api.TestDiffContext
 import de.solidblocks.cloud.api.TestLookupContext
 import de.solidblocks.cloud.api.diff.ResourceDiff
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus
-import de.solidblocks.cloud.model.entities.ServerId
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.core.lookup.SecretLookup
 import de.solidblocks.provider.libvirt.LibvirtVm

@@ -1,13 +1,13 @@
 package de.solidblocks.cloud.model.servers
 
+import de.solidblocks.base.entities.EnvironmentId
+import de.solidblocks.base.entities.ServerId
+import de.solidblocks.base.entities.ServerResourceId
+import de.solidblocks.base.entities.ServerTypeId
+import de.solidblocks.base.entities.TenantId
 import de.solidblocks.cloud.model.Repository
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.SERVERS
-import de.solidblocks.cloud.model.entities.EnvironmentId
-import de.solidblocks.cloud.model.entities.ServerId
-import de.solidblocks.cloud.model.entities.ServerResourceId
-import de.solidblocks.cloud.model.entities.ServerTypeId
-import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import org.jooq.Condition
 import org.jooq.impl.DSL

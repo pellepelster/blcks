@@ -1,11 +1,11 @@
 package de.solidblocks.cloud.model.takeouts
 
-import de.solidblocks.cloud.model.entities.DeploymentId
-import de.solidblocks.cloud.model.entities.DeploymentResourceId
-import de.solidblocks.cloud.model.entities.Entity
-import de.solidblocks.cloud.model.entities.ResourceEntityReference
-import de.solidblocks.cloud.model.entities.TakeoutId
-import de.solidblocks.cloud.model.entities.TakeoutResourceId
+import de.solidblocks.base.entities.DeploymentId
+import de.solidblocks.base.entities.DeploymentResourceId
+import de.solidblocks.base.entities.Entity
+import de.solidblocks.base.entities.ResourceEntityReference
+import de.solidblocks.base.entities.TakeoutId
+import de.solidblocks.base.entities.TakeoutResourceId
 import de.solidblocks.cloud.model.services.ServiceEntityReference
 import de.solidblocks.cloud.model.status.HasEntityStatus
 import java.time.Instant

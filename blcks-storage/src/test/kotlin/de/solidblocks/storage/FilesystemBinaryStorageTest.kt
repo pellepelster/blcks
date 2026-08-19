@@ -1,0 +1,155 @@
+package de.solidblocks.storage
+
+import de.solidblocks.base.entities.ServiceResourceId
+import de.solidblocks.base.entities.TenantResourceId
+import io.kotest.matchers.booleans.shouldBeFalse
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
+import java.nio.file.Path
+
+class FilesystemBinaryStorageTest {
+    @TempDir
+    lateinit var rootPath: Path
+
+    private lateinit var storage: FilesystemBinaryStorage
+
+    @BeforeEach
+    fun createStorage() {
+        storage = FilesystemBinaryStorage(rootPath)
+    }
+
+    private fun path(
+        tenant: String = "tenant1",
+        service: String = "service1",
+        vararg segments: String,
+    ) = BlobPath(TenantResourceId(tenant), listOf(ServiceResourceId(service)), segments.toList())
+
+    @Test
+    fun `write stores the content at the rendered path`() {
+        val info = storage.write(path(segments = arrayOf("data", "index.html")), "hello".byteInputStream())
+
+        info.size shouldBe 5L
+        rootPath
+            .resolve("tenants/tenant1/services/service1/data/index.html")
+            .toFile()
+            .readText() shouldBe "hello"
+    }
+
+    @Test
+    fun `open returns the written content`() {
+        val blob = path(segments = arrayOf("data.bin"))
+        storage.write(blob, byteArrayOf(1, 2, 3).inputStream())
+
+        storage.open(blob).shouldNotBeNull().use { it.readBytes() } shouldBe byteArrayOf(1, 2, 3)
+    }
+
+    @Test
+    fun `write overwrites an existing blob`() {
+        val blob = path(segments = arrayOf("data.bin"))
+        storage.write(blob, "first".byteInputStream())
+        storage.write(blob, "second".byteInputStream())
+
+        storage.open(blob).shouldNotBeNull().use { String(it.readBytes()) } shouldBe "second"
+    }
+
+    @Test
+    fun `open and stat return null for a missing blob`() {
+        storage.open(path(segments = arrayOf("missing.bin"))).shouldBeNull()
+        storage.stat(path(segments = arrayOf("missing.bin"))).shouldBeNull()
+    }
+
+    @Test
+    fun `stat reports the size of a written blob`() {
+        storage.write(path(segments = arrayOf("data.bin")), "12345".byteInputStream())
+
+        storage.stat(path(segments = arrayOf("data.bin"))).shouldNotBeNull().size shouldBe 5L
+    }
+
+    @Test
+    fun `tenants are separated on disk`() {
+        storage.write(path(tenant = "tenant1", segments = arrayOf("data.bin")), "one".byteInputStream())
+        storage.write(path(tenant = "tenant2", segments = arrayOf("data.bin")), "two".byteInputStream())
+
+        storage.open(path(tenant = "tenant1", segments = arrayOf("data.bin"))).shouldNotBeNull().use { String(it.readBytes()) } shouldBe
+            "one"
+        storage.open(path(tenant = "tenant2", segments = arrayOf("data.bin"))).shouldNotBeNull().use { String(it.readBytes()) } shouldBe
+            "two"
+    }
+
+    @Test
+    fun `delete removes the blob and prunes empty directories`() {
+        val blob = path(segments = arrayOf("data", "nested", "file.bin"))
+        storage.write(blob, "x".byteInputStream())
+
+        storage.delete(blob)
+
+        storage.open(blob).shouldBeNull()
+        rootPath
+            .resolve("tenants/tenant1/services/service1/data")
+            .toFile()
+            .exists()
+            .shouldBeFalse()
+    }
+
+    @Test
+    fun `delete is idempotent`() {
+        storage.delete(path(segments = arrayOf("missing.bin")))
+    }
+
+    @Test
+    fun `deleteTree removes everything below the path`() {
+        storage.write(path(segments = arrayOf("data", "a.bin")), "a".byteInputStream())
+        storage.write(path(segments = arrayOf("data", "sub", "b.bin")), "b".byteInputStream())
+
+        storage.deleteTree(path(segments = arrayOf("data")))
+
+        storage.open(path(segments = arrayOf("data", "a.bin"))).shouldBeNull()
+        storage.open(path(segments = arrayOf("data", "sub", "b.bin"))).shouldBeNull()
+    }
+
+    @Test
+    fun `deleteTree wipes a whole tenant`() {
+        storage.write(path(tenant = "tenant1", segments = arrayOf("data.bin")), "one".byteInputStream())
+        storage.write(path(tenant = "tenant2", segments = arrayOf("data.bin")), "two".byteInputStream())
+
+        storage.deleteTree(BlobPath(TenantResourceId("tenant1")))
+
+        rootPath
+            .resolve("tenants/tenant1")
+            .toFile()
+            .exists()
+            .shouldBeFalse()
+        storage.open(path(tenant = "tenant2", segments = arrayOf("data.bin"))).shouldNotBeNull().close()
+    }
+
+    @Test
+    fun `list returns blobs relative to the prefix sorted by path`() {
+        listOf(listOf("data", "b.txt"), listOf("data", "a.txt"), listOf("data", "sub", "c.txt")).forEach {
+            storage.write(path(segments = it.toTypedArray()), "x".byteInputStream())
+        }
+
+        val entries = storage.list(path(segments = arrayOf("data")))
+
+        entries.map { it.path } shouldContainExactly listOf("a.txt", "b.txt", "sub/c.txt")
+        entries.first().size shouldBe 1L
+    }
+
+    @Test
+    fun `list returns nothing for a missing prefix`() {
+        storage.list(path(segments = arrayOf("missing"))).shouldContainExactly(emptyList())
+    }
+
+    @Test
+    fun `write leaves no staging files behind`() {
+        storage.write(path(segments = arrayOf("data.bin")), "x".byteInputStream())
+
+        val staged = Files.list(rootPath.resolve("tmp")).use { it.toList() }
+        staged.shouldContainExactly(emptyList())
+    }
+}

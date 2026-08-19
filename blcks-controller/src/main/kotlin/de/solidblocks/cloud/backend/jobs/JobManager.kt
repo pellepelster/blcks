@@ -1,16 +1,16 @@
 package de.solidblocks.cloud.backend.jobs
 
 import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.base.entities.Entity
+import de.solidblocks.base.entities.EntityId
+import de.solidblocks.base.entities.EntityName
+import de.solidblocks.base.entities.EntityResourceId
+import de.solidblocks.base.entities.NamedResourceEntity
+import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.backend.Constants.JOB_DATA_ENTITY_ID_KEY
 import de.solidblocks.cloud.backend.Constants.jobGroupName
 import de.solidblocks.cloud.backend.Constants.jobName
 import de.solidblocks.cloud.backend.Constants.triggerName
-import de.solidblocks.cloud.model.entities.Entity
-import de.solidblocks.cloud.model.entities.EntityId
-import de.solidblocks.cloud.model.entities.EntityName
-import de.solidblocks.cloud.model.entities.EntityResourceId
-import de.solidblocks.cloud.model.entities.NamedResourceEntity
-import de.solidblocks.cloud.model.entities.logText
 import de.solidblocks.cloud.model.status.EntityStatusValue
 import de.solidblocks.cloud.model.status.HasEntityStatus
 import de.solidblocks.core.utils.isOpenApiProfile

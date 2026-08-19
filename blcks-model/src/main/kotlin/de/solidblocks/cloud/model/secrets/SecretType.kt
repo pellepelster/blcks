@@ -1,12 +1,12 @@
 package de.solidblocks.cloud.model.secrets
 
+import de.solidblocks.base.entities.EntityId
+import de.solidblocks.base.entities.EnvironmentId
+import de.solidblocks.base.entities.ProviderId
+import de.solidblocks.base.entities.ServerId
+import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.model.db.tables.records.SecretsRecord
 import de.solidblocks.cloud.model.db.tables.references.SECRETS
-import de.solidblocks.cloud.model.entities.EntityId
-import de.solidblocks.cloud.model.entities.EnvironmentId
-import de.solidblocks.cloud.model.entities.ProviderId
-import de.solidblocks.cloud.model.entities.ServerId
-import de.solidblocks.cloud.model.entities.ServiceId
 import org.jooq.Record
 import org.jooq.TableField
 import java.util.UUID

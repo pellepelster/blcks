@@ -1,9 +1,9 @@
 package de.solidblocks.cloud.model.status
 
+import de.solidblocks.base.entities.EntityId
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.model.ModelTestConfiguration
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_STATUS
-import de.solidblocks.cloud.model.entities.EntityId
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.services.ServiceStatus
 import de.solidblocks.cloud.model.tenants.TenantStatus

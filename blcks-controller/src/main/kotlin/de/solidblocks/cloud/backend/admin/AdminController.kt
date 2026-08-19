@@ -1,5 +1,8 @@
 package de.solidblocks.cloud.backend.admin
 
+import de.solidblocks.base.entities.ProviderName
+import de.solidblocks.base.entities.ServerTypeName
+import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.admin.model.AdminCreateProviderRequest
 import de.solidblocks.cloud.backend.admin.model.AdminCreateServerTypeRequest
 import de.solidblocks.cloud.backend.admin.model.AdminProviderResponse
@@ -13,9 +16,6 @@ import de.solidblocks.cloud.backend.register.RegistrationService
 import de.solidblocks.cloud.backend.security.SolidblocksAdminPrincipal
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.backend.tenant.TenantService
-import de.solidblocks.cloud.model.entities.ProviderName
-import de.solidblocks.cloud.model.entities.ServerTypeName
-import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.providers.ProviderEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity

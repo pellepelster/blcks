@@ -1,13 +1,13 @@
 package de.solidblocks.cloud.backend.log
 
+import de.solidblocks.base.entities.EntityId
+import de.solidblocks.base.entities.NamedResourceEntityReference
+import de.solidblocks.base.entities.ResourceEntityReference
 import de.solidblocks.cloud.backend.log.model.ActivityLogPageResponse
 import de.solidblocks.cloud.backend.log.model.ActivityLogResponse
 import de.solidblocks.cloud.backend.model.NamedResourceReferenceResponse
 import de.solidblocks.cloud.backend.model.ResourceReferenceResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
-import de.solidblocks.cloud.model.entities.EntityId
-import de.solidblocks.cloud.model.entities.NamedResourceEntityReference
-import de.solidblocks.cloud.model.entities.ResourceEntityReference
 import de.solidblocks.cloud.model.log.ActivityLogEntity
 import de.solidblocks.cloud.model.log.ActivityLogPage
 import io.swagger.v3.oas.annotations.Operation

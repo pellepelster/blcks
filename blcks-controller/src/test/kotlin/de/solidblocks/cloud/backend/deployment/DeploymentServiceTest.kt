@@ -1,8 +1,8 @@
 package de.solidblocks.cloud.backend.deployment
 
+import de.solidblocks.base.entities.EnvironmentId
+import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
-import de.solidblocks.cloud.model.entities.EnvironmentId
-import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName

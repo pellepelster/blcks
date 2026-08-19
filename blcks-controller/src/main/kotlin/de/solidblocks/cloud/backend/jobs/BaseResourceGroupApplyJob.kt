@@ -1,5 +1,10 @@
 package de.solidblocks.cloud.backend.jobs
 
+import de.solidblocks.base.entities.EntityId
+import de.solidblocks.base.entities.EntityName
+import de.solidblocks.base.entities.EntityResourceId
+import de.solidblocks.base.entities.NamedResourceEntity
+import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.api.Error
 import de.solidblocks.cloud.api.Success
 import de.solidblocks.cloud.api.diff.ResourceDiff
@@ -8,11 +13,6 @@ import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.provisioner.Provisioner
 import de.solidblocks.cloud.model.Repository
-import de.solidblocks.cloud.model.entities.EntityId
-import de.solidblocks.cloud.model.entities.EntityName
-import de.solidblocks.cloud.model.entities.EntityResourceId
-import de.solidblocks.cloud.model.entities.NamedResourceEntity
-import de.solidblocks.cloud.model.entities.logText
 import de.solidblocks.cloud.model.status.EntityStatusValue
 import de.solidblocks.cloud.model.status.HasEntityStatus
 import kotlinx.coroutines.runBlocking

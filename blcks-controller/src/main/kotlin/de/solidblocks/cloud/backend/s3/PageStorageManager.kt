@@ -1,8 +1,8 @@
 package de.solidblocks.cloud.backend.s3
 
+import de.solidblocks.base.entities.TenantName
+import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.cloud.model.ModelConstants
-import de.solidblocks.cloud.model.entities.TenantName
-import de.solidblocks.cloud.model.entities.TenantResourceId
 import de.solidblocks.core.tenant.TenantDataManager
 import de.solidblocks.s3.S3Properties
 import io.github.oshai.kotlinlogging.KotlinLogging

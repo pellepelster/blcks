@@ -1,12 +1,12 @@
 package de.solidblocks.cloud.model.providers
 
+import de.solidblocks.base.entities.EntityName
+import de.solidblocks.base.entities.ProviderId
+import de.solidblocks.base.entities.ProviderName
 import de.solidblocks.cloud.model.BaseNamedRepository
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.db.tables.references.PROVIDERS
-import de.solidblocks.cloud.model.entities.EntityName
-import de.solidblocks.cloud.model.entities.ProviderId
-import de.solidblocks.cloud.model.entities.ProviderName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import org.jooq.Condition
 import org.jooq.DSLContext

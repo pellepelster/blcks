@@ -1,7 +1,7 @@
 package de.solidblocks.cloud.backend.security
 
-import de.solidblocks.cloud.model.entities.TenantId
-import de.solidblocks.cloud.model.entities.TenantName
+import de.solidblocks.base.entities.TenantId
+import de.solidblocks.base.entities.TenantName
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test

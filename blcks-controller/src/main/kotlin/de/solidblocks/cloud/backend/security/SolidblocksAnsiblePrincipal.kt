@@ -1,7 +1,7 @@
 package de.solidblocks.cloud.backend.security
 
-import de.solidblocks.cloud.model.entities.ServerId
-import de.solidblocks.cloud.model.entities.ServerName
+import de.solidblocks.base.entities.ServerId
+import de.solidblocks.base.entities.ServerName
 import org.springframework.security.authentication.AbstractAuthenticationToken
 import org.springframework.security.core.authority.SimpleGrantedAuthority
 

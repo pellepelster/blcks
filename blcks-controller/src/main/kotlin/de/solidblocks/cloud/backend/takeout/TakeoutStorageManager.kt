@@ -1,8 +1,8 @@
 package de.solidblocks.cloud.backend.takeout
 
+import de.solidblocks.base.entities.TakeoutId
+import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.cloud.model.ModelConstants
-import de.solidblocks.cloud.model.entities.TakeoutId
-import de.solidblocks.cloud.model.entities.TenantResourceId
 import de.solidblocks.s3.S3Properties
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Component
