@@ -80,6 +80,13 @@ openApi {
     }
 }
 
+// The springdoc plugin's forked run assembles the runtime classpath itself and so
+// misses the tasks producing the sibling modules' jars, which Gradle rejects as an
+// undeclared dependency. Declaring the configuration covers every module on it.
+tasks.matching { it.name == "forkedSpringBootRun" }.configureEach {
+    dependsOn(configurations.runtimeClasspath)
+}
+
 // The frontend's production build output is baked into the jar and served at
 // /console; an absent build output just leaves the jar without a console.
 tasks.processResources {
