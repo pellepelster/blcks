@@ -27,7 +27,37 @@ class ActivityLogService(
         entity: Entity<*>,
         severity: ActivityLogSeverity,
         message: String,
-    ): ActivityLogId = activityLogsRepository.log(entity, severity, message, currentActor())
+        parent: ActivityLogId? = null,
+    ): ActivityLogId = activityLogsRepository.log(entity, severity, message, currentActor(), parent)
+
+    /**
+     * Records [message] and runs [block] with a scope whose entries hang under it, so a multi-step
+     * operation reads as one tree:
+     *
+     * ```
+     * creating server
+     *   creating disk
+     *   attaching disk
+     * ```
+     *
+     * A failing block is recorded as an error sub-entry and the exception rethrown, so the tree
+     * shows how far the operation got.
+     */
+    fun <T> scope(
+        entity: Entity<*>,
+        message: String,
+        parent: ActivityLogId? = null,
+        block: (ActivityLogScope) -> T,
+    ): T {
+        val scope = ActivityLogScope(this, entity, log(entity, ActivityLogSeverity.info, message, parent))
+
+        return try {
+            block(scope)
+        } catch (e: Exception) {
+            scope.log(ActivityLogSeverity.error, e.message ?: e.javaClass.simpleName)
+            throw e
+        }
+    }
 
     fun log(
         entity: Entity<*>,
@@ -35,19 +65,17 @@ class ActivityLogService(
         messageFailure: String,
         messageSuccess: String,
         block: () -> Boolean,
-    ): Boolean {
-        val actor = currentActor()
-        activityLogsRepository.log(entity, ActivityLogSeverity.info, message, actor)
+    ): Boolean =
+        scope(entity, message) { scope ->
+            val result = block.invoke()
+            if (result) {
+                scope.log(ActivityLogSeverity.info, messageSuccess)
+            } else {
+                scope.log(ActivityLogSeverity.error, messageFailure)
+            }
 
-        val result = block.invoke()
-        if (result) {
-            activityLogsRepository.log(entity, ActivityLogSeverity.info, messageSuccess, actor)
-        } else {
-            activityLogsRepository.log(entity, ActivityLogSeverity.error, messageFailure, actor)
+            result
         }
-
-        return result
-    }
 
     fun logs(
         permissions: ResourcePermissions,

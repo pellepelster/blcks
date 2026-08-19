@@ -16,7 +16,8 @@
     </tr>
   </thead>
   <tbody>
-    @for (entry of entries(); track entry.id) {
+    @for (row of rows(); track row.entry.id) {
+      @let entry = row.entry;
       <tr>
         <td class="font-mono text-secondary text-nowrap">
           {{ entry.timestamp | localDateTime }}
@@ -25,7 +26,9 @@
           <span class="badge {{ severityClass(entry.severity) }}">{{ entry.severity }}</span>
         </td>
         <td class="font-mono text-secondary">{{ scope(entry) }}</td>
-        <td>{{ entry.line }}</td>
+        <td>
+          <span [style.padding-left.rem]="row.depth * 1.25">{{ entry.line }}</span>
+        </td>
       </tr>
     }
   </tbody>

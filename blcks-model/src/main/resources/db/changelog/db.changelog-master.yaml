@@ -1161,3 +1161,67 @@ databaseChangeLog:
             sql: >-
               CREATE UNIQUE INDEX idx_takeouts_deployment_pending
               ON takeouts (deployment) WHERE status IN ('created', 'running')
+
+  - changeSet:
+      id: activity-log-sub-entries
+      author: pelle
+      changes:
+        # A log entry can hang under another one, so a multi-step operation reads as
+        # one tree instead of a run of unrelated lines. `parent` is the entry above
+        # this one (NULL for a root); `root` is the top of the tree, denormalized in
+        # the same spirit as the resource columns above so that listing a page of
+        # trees is two indexed queries rather than a recursive CTE. A root is its
+        # own root.
+        - addColumn:
+            tableName: activity_log
+            columns:
+              - column:
+                  name: parent
+                  type: uuid
+                  constraints:
+                    nullable: true
+              - column:
+                  name: root
+                  type: uuid
+                  constraints:
+                    nullable: true
+        # Every row that predates this changeset is a root.
+        - sql:
+            sql: UPDATE activity_log SET root = id WHERE root IS NULL
+        - addNotNullConstraint:
+            tableName: activity_log
+            columnName: root
+            columnDataType: uuid
+        # CASCADE rather than deferred: deleting an entry deletes its sub-entries.
+        # TenantPurgeRepository deletes activity_log rows by an OR over the entity
+        # columns and the actor, which can match a parent without matching its
+        # child, so without the cascade a purge could orphan a sub-entry.
+        - addForeignKeyConstraint:
+            constraintName: fk_activity_log_parent
+            baseTableName: activity_log
+            baseColumnNames: parent
+            referencedTableName: activity_log
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - addForeignKeyConstraint:
+            constraintName: fk_activity_log_root
+            baseTableName: activity_log
+            baseColumnNames: root
+            referencedTableName: activity_log
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - createIndex:
+            columns:
+              - column:
+                  name: parent
+            indexName: idx_activity_log_parent
+            tableName: activity_log
+        # the sub-entry fetch is `root IN (...)` ordered by timestamp
+        - createIndex:
+            columns:
+              - column:
+                  name: root
+              - column:
+                  name: timestamp
+            indexName: idx_activity_log_root_timestamp
+            tableName: activity_log

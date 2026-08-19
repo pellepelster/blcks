@@ -75,6 +75,7 @@ class ActivityLogController(
             line = line,
             severity = severity.toString(),
             timestamp = timestamp.toString(),
+            parent = parent?.uuid?.toString(),
             tenant = tenant?.toResponse(),
             resourceGroup = resourceGroup?.toResponse(),
             environment = environment?.toResponse(),

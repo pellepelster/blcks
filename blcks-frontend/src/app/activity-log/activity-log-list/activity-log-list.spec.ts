@@ -152,4 +152,42 @@ describe('ActivityLogList', () => {
     expect(el.textContent).toContain('second page entry');
     expect(el.textContent).not.toContain('first page entry');
   });
+
+  it('indents a sub-entry below its parent', () => {
+    configure(() =>
+      of(
+        page(
+          [
+            entry('log-1', 'creating server'),
+            { ...entry('log-2', 'creating disk'), parent: 'log-1' },
+          ],
+          1,
+        ),
+      ),
+    );
+
+    const spans = create().nativeElement.querySelectorAll('tbody tr td:last-child span');
+
+    expect(spans[0].style.paddingLeft).toBe('0rem');
+    expect(spans[1].style.paddingLeft).toBe('1.25rem');
+  });
+
+  it('indents a sub-entry of a sub-entry one level deeper', () => {
+    configure(() =>
+      of(
+        page(
+          [
+            entry('log-1', 'creating server'),
+            { ...entry('log-2', 'creating disk'), parent: 'log-1' },
+            { ...entry('log-3', 'formatting disk'), parent: 'log-2' },
+          ],
+          1,
+        ),
+      ),
+    );
+
+    const spans = create().nativeElement.querySelectorAll('tbody tr td:last-child span');
+
+    expect(spans[2].style.paddingLeft).toBe('2.5rem');
+  });
 });

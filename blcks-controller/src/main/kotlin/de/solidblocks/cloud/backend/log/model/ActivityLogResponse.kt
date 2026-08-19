@@ -14,6 +14,8 @@ data class ActivityLogResponse(
     val line: String,
     val severity: String,
     val timestamp: String,
+    /** The entry this one hangs under; absent for a root entry. */
+    val parent: String?,
     val tenant: NamedResourceReferenceResponse?,
     val resourceGroup: NamedResourceReferenceResponse?,
     val environment: NamedResourceReferenceResponse?,
