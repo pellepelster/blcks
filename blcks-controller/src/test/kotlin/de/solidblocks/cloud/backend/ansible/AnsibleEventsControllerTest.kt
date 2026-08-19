@@ -1,9 +1,9 @@
 package de.solidblocks.cloud.backend.ansible
 
+import de.solidblocks.base.entities.ServerId
+import de.solidblocks.base.entities.ServerName
 import de.solidblocks.cloud.ansible.events.AnsibleEvent
 import de.solidblocks.cloud.backend.security.SolidblocksAnsiblePrincipal
-import de.solidblocks.cloud.model.entities.ServerId
-import de.solidblocks.cloud.model.entities.ServerName
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test

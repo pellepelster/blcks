@@ -1,8 +1,8 @@
 package de.solidblocks.cloud.model
 
+import de.solidblocks.base.entities.TenantId
+import de.solidblocks.base.entities.UserName
 import de.solidblocks.cloud.model.ModelConstants.newId
-import de.solidblocks.cloud.model.entities.TenantId
-import de.solidblocks.cloud.model.entities.UserName
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions

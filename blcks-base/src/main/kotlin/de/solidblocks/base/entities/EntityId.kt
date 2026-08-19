@@ -1,4 +1,4 @@
-package de.solidblocks.cloud.model.entities
+package de.solidblocks.base.entities
 
 import java.util.UUID
 

@@ -9,7 +9,7 @@ import de.solidblocks.cloud.backend.service.model.validate
 
 /**
  * What a name a user may type has to look like. Deliberately stricter than the model's
- * [de.solidblocks.cloud.model.entities.EntityName.VALID_NAME], which only rules out what would
+ * [de.solidblocks.base.entities.EntityName.VALID_NAME], which only rules out what would
  * break the `srn` permission grammar and is the last-resort guard on the write path: these rules
  * additionally keep names lowercase, hyphen-separated and long enough to be readable, because
  * they end up in host names and bucket names. Every name reaching the model through the API

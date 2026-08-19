@@ -1,10 +1,10 @@
 package de.solidblocks.cloud.backend.ansible
 
+import de.solidblocks.base.entities.ServerId
+import de.solidblocks.base.entities.ServerName
 import de.solidblocks.cloud.ansible.events.AnsibleEvent
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.server.ServerService
-import de.solidblocks.cloud.model.entities.ServerId
-import de.solidblocks.cloud.model.entities.ServerName
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import io.github.oshai.kotlinlogging.KotlinLogging

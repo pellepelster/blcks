@@ -1,10 +1,10 @@
 package de.solidblocks.cloud.model.resourcegroups
 
-import de.solidblocks.cloud.model.entities.NamedResourceEntity
-import de.solidblocks.cloud.model.entities.NamedResourceEntityReference
-import de.solidblocks.cloud.model.entities.ResourceGroupId
-import de.solidblocks.cloud.model.entities.ResourceGroupName
-import de.solidblocks.cloud.model.entities.ResourceGroupResourceId
+import de.solidblocks.base.entities.NamedResourceEntity
+import de.solidblocks.base.entities.NamedResourceEntityReference
+import de.solidblocks.base.entities.ResourceGroupId
+import de.solidblocks.base.entities.ResourceGroupName
+import de.solidblocks.base.entities.ResourceGroupResourceId
 import de.solidblocks.cloud.model.tenants.TenantEntityReference
 
 data class ResourceGroupEntity(

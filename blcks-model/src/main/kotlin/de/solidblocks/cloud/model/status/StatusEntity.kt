@@ -1,7 +1,7 @@
 package de.solidblocks.cloud.model.status
 
-import de.solidblocks.cloud.model.entities.Entity
-import de.solidblocks.cloud.model.entities.StatusId
+import de.solidblocks.base.entities.Entity
+import de.solidblocks.base.entities.StatusId
 import java.time.Instant
 import java.util.UUID
 

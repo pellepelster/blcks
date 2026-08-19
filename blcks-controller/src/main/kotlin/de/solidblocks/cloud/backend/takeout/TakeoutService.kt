@@ -2,14 +2,14 @@ package de.solidblocks.cloud.backend.takeout
 
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.base.entities.DeploymentId
+import de.solidblocks.base.entities.ServiceId
+import de.solidblocks.base.entities.TakeoutId
 import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.error.ValidationErrorsException
 import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.service.ServiceManagerRegistry
 import de.solidblocks.cloud.model.ModelConstants.modelNow
-import de.solidblocks.cloud.model.entities.DeploymentId
-import de.solidblocks.cloud.model.entities.ServiceId
-import de.solidblocks.cloud.model.entities.TakeoutId
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.takeouts.TakeoutEntity

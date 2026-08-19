@@ -1,10 +1,10 @@
 package de.solidblocks.cloud.model.status
 
+import de.solidblocks.base.entities.EntityId
+import de.solidblocks.base.entities.StatusId
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_STATUS
-import de.solidblocks.cloud.model.entities.EntityId
-import de.solidblocks.cloud.model.entities.StatusId
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Record

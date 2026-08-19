@@ -1,8 +1,8 @@
 package de.solidblocks.core.lookup
 
+import de.solidblocks.base.entities.EntityId
 import de.solidblocks.cloud.api.ProvisionerLookupContext
 import de.solidblocks.cloud.api.ResourceLookupProvider
-import de.solidblocks.cloud.model.entities.EntityId
 import de.solidblocks.core.secret.SecretService
 import kotlin.reflect.KClass
 

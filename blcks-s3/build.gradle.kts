@@ -6,6 +6,8 @@ plugins {
 
 dependencies {
     api(platform("org.springframework.boot:spring-boot-dependencies:3.5.6"))
+
+    api(project(":blcks-storage"))
     api("org.springframework.boot:spring-boot")
     api("org.springframework:spring-webmvc")
     api("org.springframework.security:spring-security-web")

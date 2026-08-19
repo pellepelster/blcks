@@ -2,6 +2,12 @@ package de.solidblocks.cloud.backend.server
 
 import de.solidblocks.base.RandomSecrets
 import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.base.entities.DeploymentId
+import de.solidblocks.base.entities.ServerId
+import de.solidblocks.base.entities.ServerName
+import de.solidblocks.base.entities.ServerTypeName
+import de.solidblocks.base.entities.TenantId
+import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.ansible.roles.CommonRole
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.deployment.DeploymentService
@@ -11,12 +17,6 @@ import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.model.ModelConstants.serverResourceId
 import de.solidblocks.cloud.model.ModelConstants.serversResourceId
-import de.solidblocks.cloud.model.entities.DeploymentId
-import de.solidblocks.cloud.model.entities.ServerId
-import de.solidblocks.cloud.model.entities.ServerName
-import de.solidblocks.cloud.model.entities.ServerTypeName
-import de.solidblocks.cloud.model.entities.TenantId
-import de.solidblocks.cloud.model.entities.logText
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions

@@ -1,15 +1,15 @@
 package de.solidblocks.cloud.model.servers
 
-import de.solidblocks.cloud.model.entities.DeploymentId
-import de.solidblocks.cloud.model.entities.DeploymentResourceId
-import de.solidblocks.cloud.model.entities.NamedEntityReference
-import de.solidblocks.cloud.model.entities.NamedResourceEntity
-import de.solidblocks.cloud.model.entities.ResourceEntityReference
-import de.solidblocks.cloud.model.entities.ServerId
-import de.solidblocks.cloud.model.entities.ServerName
-import de.solidblocks.cloud.model.entities.ServerResourceId
-import de.solidblocks.cloud.model.entities.ServerTypeId
-import de.solidblocks.cloud.model.entities.ServerTypeName
+import de.solidblocks.base.entities.DeploymentId
+import de.solidblocks.base.entities.DeploymentResourceId
+import de.solidblocks.base.entities.NamedEntityReference
+import de.solidblocks.base.entities.NamedResourceEntity
+import de.solidblocks.base.entities.ResourceEntityReference
+import de.solidblocks.base.entities.ServerId
+import de.solidblocks.base.entities.ServerName
+import de.solidblocks.base.entities.ServerResourceId
+import de.solidblocks.base.entities.ServerTypeId
+import de.solidblocks.base.entities.ServerTypeName
 import de.solidblocks.cloud.model.environments.EnvironmentEntityReference
 import de.solidblocks.cloud.model.status.HasEntityStatus
 import de.solidblocks.cloud.model.tenants.TenantEntityReference

@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.backend.domain
 
 import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.base.entities.DomainId
 import de.solidblocks.cloud.backend.dns.DnsCheckStatus
 import de.solidblocks.cloud.backend.dns.DnsRecordCheck
 import de.solidblocks.cloud.backend.dns.DnsRecordType
@@ -14,7 +15,6 @@ import de.solidblocks.cloud.backend.domain.model.DomainVerifyResponse
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.model.domains.DomainEntity
-import de.solidblocks.cloud.model.entities.DomainId
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema

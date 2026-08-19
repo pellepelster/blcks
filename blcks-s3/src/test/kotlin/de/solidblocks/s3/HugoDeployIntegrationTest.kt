@@ -1,5 +1,9 @@
 package de.solidblocks.s3
 
+import de.solidblocks.base.entities.ServiceResourceId
+import de.solidblocks.base.entities.TenantResourceId
+import de.solidblocks.s3.storage.S3BucketPathResolver
+import de.solidblocks.storage.BlobPath
 import io.kotest.assertions.withClue
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.shouldBe
@@ -38,6 +42,12 @@ class HugoDeployIntegrationTest {
     @SpringBootApplication
     @Import(S3Configuration::class)
     class TestApplication {
+        @Bean
+        fun s3BucketPathResolver() =
+            S3BucketPathResolver { bucket ->
+                BlobPath(TenantResourceId("tenant1"), listOf(ServiceResourceId("service1")), listOf(bucket))
+            }
+
         @Bean
         fun s3AccessCallback(): S3AccessCallback =
             object : S3AccessCallback {

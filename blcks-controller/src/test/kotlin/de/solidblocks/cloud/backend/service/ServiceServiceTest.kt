@@ -1,6 +1,10 @@
 package de.solidblocks.cloud.backend.service
 
 import de.solidblocks.base.ErrorMessage
+import de.solidblocks.base.entities.ResourceGroupName
+import de.solidblocks.base.entities.ServiceId
+import de.solidblocks.base.entities.ServiceName
+import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.error.ValidationErrorsException
@@ -14,10 +18,6 @@ import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationEd
 import de.solidblocks.cloud.backend.service.model.TextConfigurationOption
 import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.model.ModelConstants.DEFAULT_RESOURCE_GROUP_NAME
-import de.solidblocks.cloud.model.entities.ResourceGroupName
-import de.solidblocks.cloud.model.entities.ServiceId
-import de.solidblocks.cloud.model.entities.ServiceName
-import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName

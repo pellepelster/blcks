@@ -1,8 +1,8 @@
 package de.solidblocks.cloud.model
 
+import de.solidblocks.base.entities.EntityId
 import de.solidblocks.cloud.model.configuration.ConfigurationRepository
 import de.solidblocks.cloud.model.db.tables.references.CONFIGURATION_VALUES
-import de.solidblocks.cloud.model.entities.EntityId
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import io.kotest.assertions.assertSoftly
 import io.kotest.assertions.throwables.shouldThrow

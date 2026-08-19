@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.s3
 
+import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.register.TenantProvisioner
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
@@ -7,7 +8,6 @@ import de.solidblocks.cloud.backend.service.PagesService
 import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.model.ModelConstants
-import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -88,8 +88,11 @@ class PageBucketPathResolverTest
             val tenant = provisionTenant()
             val page = createPage(tenant, "my-page")
 
-            resolver.resolve(PagesService.bucket(tenant.name.name, "my-page")) shouldBe
-                "tenants/${tenant.resourceId.id}/services/${page.resourceId.id}/s3-data"
+            val resolved = resolver.resolve(PagesService.bucket(tenant.name.name, "my-page"))
+
+            resolved.toString() shouldBe "tenants/${tenant.resourceId.id}/services/${page.resourceId.id}/s3-data"
+            // the web server serves the same files by path, so the two must not drift apart
+            resolved.toString() shouldBe ModelConstants.serviceS3DataDir(tenant.resourceId.id, page.resourceId.id)
         }
 
         @Test

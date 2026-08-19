@@ -1,14 +1,14 @@
 package de.solidblocks.cloud.model.servertypes
 
+import de.solidblocks.base.entities.EntityName
+import de.solidblocks.base.entities.ProviderId
+import de.solidblocks.base.entities.ServerTypeId
+import de.solidblocks.base.entities.ServerTypeName
 import de.solidblocks.cloud.model.BaseNamedRepository
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.db.tables.references.PROVIDERS
 import de.solidblocks.cloud.model.db.tables.references.SERVER_TYPES
-import de.solidblocks.cloud.model.entities.EntityName
-import de.solidblocks.cloud.model.entities.ProviderId
-import de.solidblocks.cloud.model.entities.ServerTypeId
-import de.solidblocks.cloud.model.entities.ServerTypeName
 import de.solidblocks.cloud.model.providers.toProviderEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import org.jooq.Condition

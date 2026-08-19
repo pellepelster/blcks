@@ -1,8 +1,8 @@
 package de.solidblocks.keycloak
 
 import de.solidblocks.base.ErrorMessage
-import de.solidblocks.cloud.model.entities.TenantName
-import de.solidblocks.cloud.model.entities.TenantResourceId
+import de.solidblocks.base.entities.TenantName
+import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.core.tenant.TenantDataManager
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.ws.rs.core.Response

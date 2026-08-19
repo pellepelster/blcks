@@ -1,5 +1,9 @@
 package de.solidblocks.cloud.backend.server
 
+import de.solidblocks.base.entities.DeploymentId
+import de.solidblocks.base.entities.EnvironmentId
+import de.solidblocks.base.entities.ProviderName
+import de.solidblocks.base.entities.ServerTypeName
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.jobs.JobCleanupExtension
@@ -7,10 +11,6 @@ import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
-import de.solidblocks.cloud.model.entities.DeploymentId
-import de.solidblocks.cloud.model.entities.EnvironmentId
-import de.solidblocks.cloud.model.entities.ProviderName
-import de.solidblocks.cloud.model.entities.ServerTypeName
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName

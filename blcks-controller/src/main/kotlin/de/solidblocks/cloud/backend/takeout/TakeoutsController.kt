@@ -1,10 +1,10 @@
 package de.solidblocks.cloud.backend.takeout
 
+import de.solidblocks.base.entities.ServiceId
+import de.solidblocks.base.entities.TakeoutId
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.takeout.model.CreateTakeoutRequest
 import de.solidblocks.cloud.backend.takeout.model.TakeoutResponse
-import de.solidblocks.cloud.model.entities.ServiceId
-import de.solidblocks.cloud.model.entities.TakeoutId
 import de.solidblocks.cloud.model.takeouts.TakeoutEntity
 import de.solidblocks.cloud.model.takeouts.TakeoutStatus
 import io.swagger.v3.oas.annotations.Operation

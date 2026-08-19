@@ -1,11 +1,11 @@
 package de.solidblocks.cloud.model.secrets
 
 import de.solidblocks.base.EncryptedSecret
+import de.solidblocks.base.entities.EntityId
+import de.solidblocks.base.entities.SecretId
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.db.tables.references.SECRETS
-import de.solidblocks.cloud.model.entities.EntityId
-import de.solidblocks.cloud.model.entities.SecretId
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Record

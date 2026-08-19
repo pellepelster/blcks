@@ -2,6 +2,23 @@ package de.solidblocks.cloud.backend.takeout
 
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
+import de.solidblocks.base.entities.DeploymentId
+import de.solidblocks.base.entities.DeploymentName
+import de.solidblocks.base.entities.DeploymentResourceId
+import de.solidblocks.base.entities.EnvironmentId
+import de.solidblocks.base.entities.EnvironmentName
+import de.solidblocks.base.entities.EnvironmentResourceId
+import de.solidblocks.base.entities.HealthId
+import de.solidblocks.base.entities.ResourceGroupId
+import de.solidblocks.base.entities.ResourceGroupName
+import de.solidblocks.base.entities.ResourceGroupResourceId
+import de.solidblocks.base.entities.ServiceId
+import de.solidblocks.base.entities.ServiceName
+import de.solidblocks.base.entities.ServiceResourceId
+import de.solidblocks.base.entities.StatusId
+import de.solidblocks.base.entities.TenantId
+import de.solidblocks.base.entities.TenantName
+import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.deployment.DeploymentService
@@ -12,23 +29,6 @@ import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.deployments.DeploymentStatus
-import de.solidblocks.cloud.model.entities.DeploymentId
-import de.solidblocks.cloud.model.entities.DeploymentName
-import de.solidblocks.cloud.model.entities.DeploymentResourceId
-import de.solidblocks.cloud.model.entities.EnvironmentId
-import de.solidblocks.cloud.model.entities.EnvironmentName
-import de.solidblocks.cloud.model.entities.EnvironmentResourceId
-import de.solidblocks.cloud.model.entities.HealthId
-import de.solidblocks.cloud.model.entities.ResourceGroupId
-import de.solidblocks.cloud.model.entities.ResourceGroupName
-import de.solidblocks.cloud.model.entities.ResourceGroupResourceId
-import de.solidblocks.cloud.model.entities.ServiceId
-import de.solidblocks.cloud.model.entities.ServiceName
-import de.solidblocks.cloud.model.entities.ServiceResourceId
-import de.solidblocks.cloud.model.entities.StatusId
-import de.solidblocks.cloud.model.entities.TenantId
-import de.solidblocks.cloud.model.entities.TenantName
-import de.solidblocks.cloud.model.entities.TenantResourceId
 import de.solidblocks.cloud.model.environments.EnvironmentEntityReference
 import de.solidblocks.cloud.model.resourcegroups.ResourceGroupEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -200,7 +200,7 @@ class PagesServiceTakeoutTest {
     }
 
     private fun encoded(key: String) =
-        de.solidblocks.s3.storage.FilesystemStorageBackend
+        de.solidblocks.s3.storage.BinaryStorageS3Backend
             .encodeToken(key)
 
     private fun <T> eq(value: T): T = org.mockito.ArgumentMatchers.eq(value)

@@ -1,11 +1,11 @@
 package de.solidblocks.cloud.backend.log
 
+import de.solidblocks.base.entities.ActivityLogId
+import de.solidblocks.base.entities.Entity
+import de.solidblocks.base.entities.EntityId
+import de.solidblocks.base.entities.UserId
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.user.UserService
-import de.solidblocks.cloud.model.entities.ActivityLogId
-import de.solidblocks.cloud.model.entities.Entity
-import de.solidblocks.cloud.model.entities.EntityId
-import de.solidblocks.cloud.model.entities.UserId
 import de.solidblocks.cloud.model.log.ActivityLogPage
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.log.ActivityLogsRepository

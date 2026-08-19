@@ -1,6 +1,6 @@
 package de.solidblocks.cloud.backend
 
-import de.solidblocks.cloud.model.entities.Entity
+import de.solidblocks.base.entities.Entity
 import net.javacrumbs.shedlock.core.LockConfiguration
 import org.quartz.Job
 import java.time.Duration

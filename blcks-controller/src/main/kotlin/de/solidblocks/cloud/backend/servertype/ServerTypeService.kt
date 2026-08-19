@@ -1,9 +1,9 @@
 package de.solidblocks.cloud.backend.servertype
 
+import de.solidblocks.base.entities.ProviderName
+import de.solidblocks.base.entities.ServerTypeId
+import de.solidblocks.base.entities.ServerTypeName
 import de.solidblocks.cloud.backend.provider.ProviderService
-import de.solidblocks.cloud.model.entities.ProviderName
-import de.solidblocks.cloud.model.entities.ServerTypeId
-import de.solidblocks.cloud.model.entities.ServerTypeName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.servertypes.DiskType
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity

@@ -1,5 +1,7 @@
 package de.solidblocks.cloud.backend.server
 
+import de.solidblocks.base.entities.DeploymentId
+import de.solidblocks.base.entities.ServerId
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.server.model.AssignServerDeploymentRequest
 import de.solidblocks.cloud.backend.server.model.CreateServerRequest
@@ -7,8 +9,6 @@ import de.solidblocks.cloud.backend.server.model.ServerDeploymentResponse
 import de.solidblocks.cloud.backend.server.model.ServerResponse
 import de.solidblocks.cloud.backend.server.model.ServerTypeResponse
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
-import de.solidblocks.cloud.model.entities.DeploymentId
-import de.solidblocks.cloud.model.entities.ServerId
 import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
 import io.swagger.v3.oas.annotations.Operation

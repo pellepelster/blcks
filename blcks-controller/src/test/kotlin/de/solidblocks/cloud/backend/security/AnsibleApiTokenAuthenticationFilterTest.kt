@@ -1,12 +1,12 @@
 package de.solidblocks.cloud.backend.security
 
+import de.solidblocks.base.entities.NamedEntityReference
+import de.solidblocks.base.entities.ServerId
+import de.solidblocks.base.entities.ServerName
+import de.solidblocks.base.entities.ServerResourceId
+import de.solidblocks.base.entities.ServerTypeId
+import de.solidblocks.base.entities.ServerTypeName
 import de.solidblocks.cloud.backend.server.ServerService
-import de.solidblocks.cloud.model.entities.NamedEntityReference
-import de.solidblocks.cloud.model.entities.ServerId
-import de.solidblocks.cloud.model.entities.ServerName
-import de.solidblocks.cloud.model.entities.ServerResourceId
-import de.solidblocks.cloud.model.entities.ServerTypeId
-import de.solidblocks.cloud.model.entities.ServerTypeName
 import de.solidblocks.cloud.model.servers.ServerEntity
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe

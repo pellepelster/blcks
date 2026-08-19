@@ -1,7 +1,7 @@
 package de.solidblocks.cloud.model.servers
 
+import de.solidblocks.base.entities.ServerName
 import de.solidblocks.cloud.model.ModelTestConfiguration
-import de.solidblocks.cloud.model.entities.ServerName
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName

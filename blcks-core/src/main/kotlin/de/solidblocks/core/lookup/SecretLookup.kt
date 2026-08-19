@@ -1,7 +1,7 @@
 package de.solidblocks.core.lookup
 
+import de.solidblocks.base.entities.EntityId
 import de.solidblocks.cloud.api.resources.InfrastructureResourceLookup
-import de.solidblocks.cloud.model.entities.EntityId
 import de.solidblocks.cloud.model.secrets.SecretType
 
 class SecretLookup<ID : EntityId>(

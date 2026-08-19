@@ -1,12 +1,12 @@
 package de.solidblocks.cloud.backend.tenant
 
+import de.solidblocks.base.entities.EnvironmentName
+import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.error.ValidationErrorsException
 import de.solidblocks.cloud.backend.jobs.JobCleanupExtension
 import de.solidblocks.cloud.model.ModelConstants.DEFAULT_ENVIRONMENT_NAME
-import de.solidblocks.cloud.model.entities.EnvironmentName
-import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import io.kotest.assertions.throwables.shouldThrow

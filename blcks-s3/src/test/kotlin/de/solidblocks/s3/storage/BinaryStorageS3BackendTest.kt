@@ -1,5 +1,9 @@
 package de.solidblocks.s3.storage
 
+import de.solidblocks.base.entities.ServiceResourceId
+import de.solidblocks.base.entities.TenantResourceId
+import de.solidblocks.storage.BlobPath
+import de.solidblocks.storage.FilesystemBinaryStorage
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
@@ -13,15 +17,26 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import java.security.MessageDigest
 
-class FilesystemStorageBackendTest {
+class BinaryStorageS3BackendTest {
     @TempDir
     lateinit var tempDir: Path
 
-    private lateinit var storage: FilesystemStorageBackend
+    private lateinit var storage: BinaryStorageS3Backend
+
+    /** Every bucket of this test lives below one tenant's service, mirroring the controller's layout. */
+    private fun tenantResolver(tenant: String = "tenant1") =
+        S3BucketPathResolver { bucket ->
+            BlobPath(TenantResourceId(tenant), listOf(ServiceResourceId("service1")), listOf("$bucket-data"))
+        }
+
+    private fun bucketDir(
+        bucket: String = "bucket1",
+        tenant: String = "tenant1",
+    ) = tempDir.resolve("tenants/$tenant/services/service1/$bucket-data")
 
     @BeforeEach
     fun createStorage() {
-        storage = FilesystemStorageBackend(tempDir)
+        storage = BinaryStorageS3Backend(FilesystemBinaryStorage(tempDir), tenantResolver())
     }
 
     private fun md5Hex(data: ByteArray) = MessageDigest.getInstance("MD5").digest(data).joinToString("") { "%02x".format(it) }
@@ -84,8 +99,8 @@ class FilesystemStorageBackendTest {
         put("css/styles/main.css")
 
         storage.headObject("bucket1", "css/styles/main.css").shouldNotBeNull().key shouldBe "css/styles/main.css"
-        tempDir
-            .resolve("bucket1/data/css/styles/main.css")
+        bucketDir()
+            .resolve("data/css/styles/main.css")
             .toFile()
             .exists()
             .shouldBeTrue()
@@ -103,8 +118,8 @@ class FilesystemStorageBackendTest {
         storage.putObject("otherbucket", "key.txt", "data".byteInputStream(), ObjectMetadata())
 
         storage.headObject("otherbucket", "key.txt").shouldNotBeNull()
-        tempDir
-            .resolve("otherbucket/data/key.txt")
+        bucketDir("otherbucket")
+            .resolve("data/key.txt")
             .toFile()
             .exists()
             .shouldBeTrue()
@@ -136,8 +151,8 @@ class FilesystemStorageBackendTest {
         storage.deleteObject("bucket1", "dir/nested/key.txt")
 
         storage.headObject("bucket1", "dir/nested/key.txt").shouldBeNull()
-        tempDir
-            .resolve("bucket1/data/dir")
+        bucketDir()
+            .resolve("data/dir")
             .toFile()
             .exists()
             .shouldBeFalse()
@@ -175,14 +190,21 @@ class FilesystemStorageBackendTest {
         page1.objects.map { it.key } shouldContainExactly listOf("a.txt", "b.txt")
         page1.isTruncated.shouldBeTrue()
 
-        val startAfter = FilesystemStorageBackend.decodeToken(page1.nextContinuationToken.shouldNotBeNull())
+        val startAfter = BinaryStorageS3Backend.decodeToken(page1.nextContinuationToken.shouldNotBeNull())
         val page2 = storage.listObjects("bucket1", null, null, startAfter, 2)
         page2.objects.map { it.key } shouldContainExactly listOf("c.txt", "d.txt")
 
-        val page3 = storage.listObjects("bucket1", null, null, FilesystemStorageBackend.decodeToken(page2.nextContinuationToken!!), 2)
+        val page3 = storage.listObjects("bucket1", null, null, BinaryStorageS3Backend.decodeToken(page2.nextContinuationToken!!), 2)
         page3.objects.map { it.key } shouldContainExactly listOf("e.txt")
         page3.isTruncated.shouldBeFalse()
         page3.nextContinuationToken.shouldBeNull()
+    }
+
+    @Test
+    fun `listObjects does not leak the metadata sidecars`() {
+        put("index.html")
+
+        storage.listObjects("bucket1", null, null, null, 1000).objects.map { it.key } shouldContainExactly listOf("index.html")
     }
 
     @Test
@@ -205,8 +227,8 @@ class FilesystemStorageBackendTest {
         val stored = storage.getObject("bucket1", "big.bin").shouldNotBeNull()
         stored.open().use { it.readBytes() } shouldBe part1 + part2
         stored.info.metadata.contentType shouldBe "application/octet-stream"
-        tempDir
-            .resolve("bucket1/uploads/$uploadId")
+        bucketDir()
+            .resolve("uploads/$uploadId")
             .toFile()
             .exists()
             .shouldBeFalse()
@@ -236,8 +258,8 @@ class FilesystemStorageBackendTest {
 
         storage.abortMultipartUpload("bucket1", uploadId)
 
-        tempDir
-            .resolve("bucket1/uploads/$uploadId")
+        bucketDir()
+            .resolve("uploads/$uploadId")
             .toFile()
             .exists()
             .shouldBeFalse()
@@ -268,33 +290,25 @@ class FilesystemStorageBackendTest {
     }
 
     @Test
-    fun `a resolver decides where below the root a bucket is stored`() {
-        val nested = FilesystemStorageBackend(tempDir, { bucket -> "tenants/t1/services/s1/$bucket-data" })
+    fun `the resolver decides which tenant a bucket is stored under`() {
+        val other = BinaryStorageS3Backend(FilesystemBinaryStorage(tempDir), tenantResolver("tenant2"))
 
-        nested.putObject("bucket1", "index.html", "hello".byteInputStream(), ObjectMetadata())
-        val uploadId = nested.createMultipartUpload("bucket1", "big.bin", ObjectMetadata())
-        nested.uploadPart("bucket1", uploadId, 1, "data".byteInputStream())
+        storage.putObject("bucket1", "index.html", "one".byteInputStream(), ObjectMetadata())
+        other.putObject("bucket1", "index.html", "two".byteInputStream(), ObjectMetadata())
 
-        tempDir
-            .resolve("tenants/t1/services/s1/bucket1-data/data/index.html")
+        bucketDir(tenant = "tenant1")
+            .resolve("data/index.html")
             .toFile()
-            .readText() shouldBe "hello"
-        tempDir
-            .resolve("tenants/t1/services/s1/bucket1-data/uploads/$uploadId")
+            .readText() shouldBe "one"
+        bucketDir(tenant = "tenant2")
+            .resolve("data/index.html")
             .toFile()
-            .exists()
-            .shouldBeTrue()
-        // nothing lands in the flat location the default layout would have used
-        tempDir
-            .resolve("bucket1")
-            .toFile()
-            .exists()
-            .shouldBeFalse()
+            .readText() shouldBe "two"
     }
 
     @Test
     fun `a bucket the resolver does not know does not exist`() {
-        val empty = FilesystemStorageBackend(tempDir, { null })
+        val empty = BinaryStorageS3Backend(FilesystemBinaryStorage(tempDir), { null })
 
         shouldThrow<NoSuchBucketException> { empty.putObject("bucket1", "key.txt", "x".byteInputStream(), ObjectMetadata()) }
         shouldThrow<NoSuchBucketException> { empty.headObject("bucket1", "key.txt") }
@@ -304,24 +318,14 @@ class FilesystemStorageBackendTest {
 
     @Test
     fun `deleteBucket removes the resolved directory`() {
-        val nested = FilesystemStorageBackend(tempDir, { bucket -> "tenants/t1/services/s1/$bucket-data" })
-        nested.putObject("bucket1", "index.html", "hello".byteInputStream(), ObjectMetadata())
+        storage.putObject("bucket1", "index.html", "hello".byteInputStream(), ObjectMetadata())
 
-        nested.deleteBucket("bucket1")
+        storage.deleteBucket("bucket1")
 
-        tempDir
-            .resolve("tenants/t1/services/s1/bucket1-data")
+        bucketDir()
             .toFile()
             .exists()
             .shouldBeFalse()
-    }
-
-    @Test
-    fun `a resolved path escaping the root is rejected`() {
-        val escaping = FilesystemStorageBackend(tempDir, { "../outside" })
-
-        shouldThrow<IllegalArgumentException> { escaping.headObject("bucket1", "key.txt") }
-        shouldThrow<IllegalArgumentException> { escaping.deleteBucket("bucket1") }
     }
 
     private fun String.hexToBytes() = chunked(2).map { it.toInt(16).toByte() }.toByteArray()

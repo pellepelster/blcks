@@ -1,4 +1,4 @@
-package de.solidblocks.cloud.model.entities
+package de.solidblocks.base.entities
 
 interface NamedEntity<ID : EntityId, NAME : EntityName> : Entity<ID> {
     val name: NAME

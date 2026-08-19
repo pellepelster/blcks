@@ -2,6 +2,9 @@ package de.solidblocks.cloud.backend.service
 
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.RandomSecrets
+import de.solidblocks.base.entities.DomainId
+import de.solidblocks.base.entities.ServiceId
+import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.domain.DomainService
@@ -17,15 +20,12 @@ import de.solidblocks.cloud.backend.service.model.valueOf
 import de.solidblocks.cloud.backend.takeout.writeTakeoutZip
 import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
-import de.solidblocks.cloud.model.entities.DomainId
-import de.solidblocks.cloud.model.entities.ServiceId
-import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.tenants.TenantEntityReference
 import de.solidblocks.core.secret.SecretService
-import de.solidblocks.s3.storage.FilesystemStorageBackend
+import de.solidblocks.s3.storage.BinaryStorageS3Backend
 import de.solidblocks.s3.storage.NoSuchBucketException
 import de.solidblocks.s3.storage.S3StorageBackend
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -337,7 +337,7 @@ class PagesService(
                         zip.entry("data/${info.key}", info.lastModified) { stored.open() }
                         objects++
                     }
-                    startAfter = listing.nextContinuationToken?.let { FilesystemStorageBackend.decodeToken(it) }
+                    startAfter = listing.nextContinuationToken?.let { BinaryStorageS3Backend.decodeToken(it) }
                 } while (listing.isTruncated && startAfter != null)
             } catch (e: NoSuchBucketException) {
                 logger.info { "page '${service.name.name}' has no stored data yet, taking out an empty archive" }

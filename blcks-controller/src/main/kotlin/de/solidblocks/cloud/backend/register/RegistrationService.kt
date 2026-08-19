@@ -2,12 +2,12 @@ package de.solidblocks.cloud.backend.register
 
 import de.solidblocks.base.BaseConstants
 import de.solidblocks.base.ErrorMessage
+import de.solidblocks.base.entities.TenantResourceId
+import de.solidblocks.base.entities.UserResourceId
 import de.solidblocks.cloud.backend.error.throwIfInvalid
 import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.backend.user.UserService
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
-import de.solidblocks.cloud.model.entities.TenantResourceId
-import de.solidblocks.cloud.model.entities.UserResourceId
 import de.solidblocks.keycloak.KeycloakManager
 import org.springframework.stereotype.Service
 

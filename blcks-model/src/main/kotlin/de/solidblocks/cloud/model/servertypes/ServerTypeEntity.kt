@@ -1,8 +1,8 @@
 package de.solidblocks.cloud.model.servertypes
 
-import de.solidblocks.cloud.model.entities.NamedEntity
-import de.solidblocks.cloud.model.entities.ServerTypeId
-import de.solidblocks.cloud.model.entities.ServerTypeName
+import de.solidblocks.base.entities.NamedEntity
+import de.solidblocks.base.entities.ServerTypeId
+import de.solidblocks.base.entities.ServerTypeName
 import de.solidblocks.cloud.model.providers.ProviderEntity
 
 data class ServerTypeEntity(

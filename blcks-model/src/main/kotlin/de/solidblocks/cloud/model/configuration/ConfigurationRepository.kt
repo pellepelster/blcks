@@ -1,10 +1,10 @@
 package de.solidblocks.cloud.model.configuration
 
+import de.solidblocks.base.entities.EntityId
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.db.tables.records.ConfigurationValuesRecord
 import de.solidblocks.cloud.model.db.tables.references.CONFIGURATION_VALUES
-import de.solidblocks.cloud.model.entities.EntityId
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json

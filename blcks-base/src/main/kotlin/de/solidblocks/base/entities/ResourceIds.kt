@@ -1,4 +1,4 @@
-package de.solidblocks.cloud.model.entities
+package de.solidblocks.base.entities
 
 open class EntityResourceId(
     val id: String,

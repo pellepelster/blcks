@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.service
 
+import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.service.model.CreateServiceRequest
@@ -9,7 +10,6 @@ import de.solidblocks.cloud.backend.service.model.ServiceStatusResponse
 import de.solidblocks.cloud.backend.service.model.ServiceVersionResponse
 import de.solidblocks.cloud.backend.service.model.ValidateWizardStepRequest
 import de.solidblocks.cloud.backend.status.EntityStatusService
-import de.solidblocks.cloud.model.entities.ServiceId
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.services.ServiceStatus
 import io.swagger.v3.oas.annotations.Operation

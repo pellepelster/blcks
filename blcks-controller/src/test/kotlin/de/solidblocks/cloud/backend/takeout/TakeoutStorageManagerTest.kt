@@ -1,8 +1,8 @@
 package de.solidblocks.cloud.backend.takeout
 
+import de.solidblocks.base.entities.TakeoutId
+import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.cloud.backend.s3.PageStorageManager
-import de.solidblocks.cloud.model.entities.TakeoutId
-import de.solidblocks.cloud.model.entities.TenantResourceId
 import de.solidblocks.s3.S3Properties
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.booleans.shouldBeFalse
