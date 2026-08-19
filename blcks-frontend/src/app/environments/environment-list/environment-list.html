@@ -1,0 +1,28 @@
+<blcks-resource-list-page
+  [title]="t().environments.list.title"
+  [subtitle]="t().environments.list.subtitle"
+  [loading]="environments.loading()"
+  [error]="environments.error()"
+  [empty]="environments.value().length === 0"
+  [errorText]="t().environments.list.errorText"
+  [emptyText]="t().environments.list.emptyText"
+>
+  <thead>
+    <tr>
+      <th scope="col" class="label-mono">{{ t().common.column.name }}</th>
+      <th scope="col" class="label-mono">{{ t().environments.list.column.resourceId }}</th>
+      <th scope="col" class="label-mono">{{ t().environments.list.column.default }}</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (environment of environments.value(); track environment.id) {
+      <tr>
+        <td class="fw-semibold">{{ environment.name }}</td>
+        <td class="font-mono text-secondary">{{ environment.resourceId }}</td>
+        <td class="font-mono text-secondary">
+          {{ environment.publicDefault ? t().common.yes : t().common.no }}
+        </td>
+      </tr>
+    }
+  </tbody>
+</blcks-resource-list-page>

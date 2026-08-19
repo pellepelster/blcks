@@ -22,6 +22,8 @@ export const de: Messages = {
     loading: 'Wird geladen…',
     cancel: 'Abbrechen',
     close: 'Schließen',
+    yes: 'Ja',
+    no: 'Nein',
     actions: 'Aktionen',
     add: 'Hinzufügen',
     remove: 'Entfernen',
@@ -85,6 +87,8 @@ export const de: Messages = {
     home: 'Start',
     pages: 'Pages',
     domains: 'Domains',
+    deployments: 'Deployments',
+    environments: 'Umgebungen',
     activityLog: 'Protokoll',
     logout: 'Abmelden',
   },
@@ -126,6 +130,18 @@ export const de: Messages = {
       },
     },
   },
+  environments: {
+    list: {
+      title: 'Umgebungen',
+      subtitle: 'Die Umgebungen, in die deine Services ausgerollt werden.',
+      errorText: 'Umgebungen konnten nicht geladen werden.',
+      emptyText: 'Noch keine Umgebungen.',
+      column: {
+        resourceId: 'Resource ID',
+        default: 'Standard',
+      },
+    },
+  },
   deployments: {
     list: {
       title: 'Deployments',
@@ -137,7 +153,6 @@ export const de: Messages = {
       column: {
         service: 'Service',
         version: 'Version',
-        servers: 'Server',
         environment: 'Umgebung',
       },
     },

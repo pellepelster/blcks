@@ -46,17 +46,11 @@ describe('DeploymentList', () => {
       .forEach((req) => req.flush(deployments));
   }
 
-  it('lists deployments with their service, version, servers and environment', () => {
+  it('lists deployments with their service, version and environment', () => {
     const el = render(() => flushList([deployment()]));
     expect(el.textContent).toContain('alpha');
     expect(el.textContent).toContain('v2');
-    expect(el.textContent).toContain('abc123');
     expect(el.textContent).toContain('default');
-  });
-
-  it('renders a placeholder for a deployment without assigned servers', () => {
-    const el = render(() => flushList([deployment({ servers: [] })]));
-    expect(el.textContent).toContain('-');
   });
 
   it('hides superseded deployments, showing only the active one', () => {

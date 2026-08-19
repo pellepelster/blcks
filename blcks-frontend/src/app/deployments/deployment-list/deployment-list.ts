@@ -25,10 +25,4 @@ export class DeploymentList {
       .filter((deployment) => !deployment.supersededBy)
       .sort((a, b) => b.created.localeCompare(a.created)),
   );
-
-  protected serversLabel(deployment: DeploymentResponse): string {
-    return deployment.servers.length === 0
-      ? '-'
-      : deployment.servers.map((server) => server.resourceId).join(', ');
-  }
 }

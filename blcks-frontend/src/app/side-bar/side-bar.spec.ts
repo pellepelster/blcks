@@ -36,7 +36,8 @@ describe('SideBar', () => {
     expect(el.textContent).toContain('Home');
     expect(el.textContent).toContain('Pages');
     expect(el.textContent).toContain('Domains');
-    expect(el.textContent).not.toContain('Deployments');
+    expect(el.textContent).toContain('Environments');
+    expect(el.textContent).toContain('Deployments');
     expect(el.textContent).not.toContain('Services');
   });
 

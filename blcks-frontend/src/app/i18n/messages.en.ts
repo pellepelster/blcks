@@ -36,6 +36,8 @@ export const en = {
     loading: 'Loading…',
     cancel: 'Cancel',
     close: 'Close',
+    yes: 'Yes',
+    no: 'No',
     actions: 'Actions',
     add: 'Add',
     remove: 'Remove',
@@ -100,6 +102,8 @@ export const en = {
     home: 'Home',
     pages: 'Pages',
     domains: 'Domains',
+    deployments: 'Deployments',
+    environments: 'Environments',
     activityLog: 'Activity log',
     logout: 'Log out',
   },
@@ -141,6 +145,18 @@ export const en = {
       },
     },
   },
+  environments: {
+    list: {
+      title: 'Environments',
+      subtitle: 'The environments your services are deployed into.',
+      errorText: 'Could not load environments.',
+      emptyText: 'No environments yet.',
+      column: {
+        resourceId: 'Resource ID',
+        default: 'Default',
+      },
+    },
+  },
   deployments: {
     list: {
       title: 'Deployments',
@@ -151,7 +167,6 @@ export const en = {
       column: {
         service: 'Service',
         version: 'Version',
-        servers: 'Servers',
         environment: 'Environment',
       },
     },
