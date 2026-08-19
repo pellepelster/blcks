@@ -5,6 +5,7 @@ import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.error.ValidationErrorsException
 import de.solidblocks.cloud.backend.jobs.DisableJobs
+import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.register.TenantProvisioner
 import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.model.randomName
@@ -12,6 +13,7 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -34,6 +36,7 @@ class PagesServiceDomainsTest
         private val domainService: DomainService,
         private val tenantProvisioner: TenantProvisioner,
         private val tenantService: TenantService,
+        private val activityLogService: ActivityLogService,
     ) {
         private fun provisionTenant(): TenantEntity {
             val name = randomName("tenant")
@@ -77,6 +80,30 @@ class PagesServiceDomainsTest
             serviceService.update(page.id, mapOf("other" to "value"), permissions(tenant))
 
             domainService.get(domain.id, adminPermissions())!!.service shouldBe page.id
+        }
+
+        @Test
+        fun `connected and disconnected domains are logged below the update entry`() {
+            val tenant = provisionTenant()
+            val first = domainService.create(tenant.id, "first.example.com", adminPermissions())
+            val second = domainService.create(tenant.id, "second.example.com", adminPermissions())
+            val page = serviceService.createFromWizard(tenant.id, "pages", "site", emptyMap(), permissions(tenant))
+
+            serviceService.update(page.id, mapOf("domains" to listOf(first.id.uuid.toString())), permissions(tenant))
+            serviceService.update(page.id, mapOf("domains" to listOf(second.id.uuid.toString())), permissions(tenant))
+
+            // the page's log also holds the entries of the deployments each update triggers,
+            // so only the update trees are looked at here
+            val entries = activityLogService.logs(adminPermissions(), page.id).entries
+            val subEntries = entries.filter { it.parent != null }.groupBy { it.parent }
+
+            entries
+                .filter { it.line == "configuration for service 'site' was updated" }
+                .map { root -> subEntries[root.id].orEmpty().map { it.line } }
+                .shouldContainExactlyInAnyOrder(
+                    listOf("domain 'first.example.com' was added"),
+                    listOf("domain 'first.example.com' was removed", "domain 'second.example.com' was added"),
+                )
         }
 
         @Test

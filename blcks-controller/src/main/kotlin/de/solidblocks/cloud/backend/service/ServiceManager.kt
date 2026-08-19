@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.backend.service
 
 import de.solidblocks.base.ErrorMessage
+import de.solidblocks.cloud.backend.log.ActivityLogMessage
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfiguration
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -44,12 +45,15 @@ interface ServiceManager {
     /**
      * Called after a service of this type was updated, within the updating transaction -
      * a failing hook rolls the update back. [permissions] are the updating caller's.
+     *
+     * The returned messages are written as sub-entries of the update's activity log entry -
+     * a manager does not log them itself, so an update that rolls back logs nothing.
      */
     fun afterUpdate(
         service: ServiceEntity,
         configuration: Map<String, Any>,
         permissions: ResourcePermissions,
-    ) {}
+    ): List<ActivityLogMessage> = emptyList()
 
     fun validateStep(
         stepId: String,

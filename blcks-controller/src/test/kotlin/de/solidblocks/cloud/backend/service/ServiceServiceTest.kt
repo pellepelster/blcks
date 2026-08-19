@@ -8,6 +8,8 @@ import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.error.ValidationErrorsException
+import de.solidblocks.cloud.backend.log.ActivityLogMessage
+import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.register.TenantProvisioner
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainer
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainerType
@@ -20,6 +22,7 @@ import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.model.ModelConstants.DEFAULT_RESOURCE_GROUP_NAME
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
+import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -54,6 +57,7 @@ class ServiceServiceTest
         private val tenantProvisioner: TenantProvisioner,
         private val tenantService: TenantService,
         private val validatingServiceManager: ValidatingServiceManager,
+        private val activityLogService: ActivityLogService,
         private val scheduler: Scheduler,
     ) {
         private fun provisionTenant(): TenantEntity {
@@ -306,6 +310,47 @@ class ServiceServiceTest
         }
 
         @Test
+        fun `update logs the configuration change with the manager's entries below it`() {
+            val tenant = provisionTenant()
+            val service =
+                serviceService.createFromWizard(tenant.id, "validating", "logged", emptyMap(), permissions(tenant))
+            validatingServiceManager.afterUpdateMessages =
+                listOf(
+                    ActivityLogMessage("something was added"),
+                    ActivityLogMessage("something went wrong", ActivityLogSeverity.error),
+                )
+
+            try {
+                serviceService.update(service.id, mapOf("image" to "nginx"), permissions(tenant))
+            } finally {
+                validatingServiceManager.afterUpdateMessages = emptyList()
+            }
+
+            val entries = activityLogService.logs(adminPermissions(), service.id).entries
+            entries.map { it.line } shouldBe
+                listOf(
+                    "configuration for service 'logged' was updated",
+                    "something was added",
+                    "something went wrong",
+                )
+            entries.map { it.parent } shouldBe listOf(null, entries.first().id, entries.first().id)
+            entries.map { it.severity } shouldBe
+                listOf(ActivityLogSeverity.info, ActivityLogSeverity.info, ActivityLogSeverity.error)
+        }
+
+        @Test
+        fun `an update whose manager reports nothing logs a single entry`() {
+            val tenant = provisionTenant()
+            val service =
+                serviceService.createFromWizard(tenant.id, "validating", "quiet", emptyMap(), permissions(tenant))
+
+            serviceService.update(service.id, mapOf("image" to "nginx"), permissions(tenant))
+
+            val entries = activityLogService.logs(adminPermissions(), service.id).entries
+            entries.map { it.line } shouldBe listOf("configuration for service 'quiet' was updated")
+        }
+
+        @Test
         fun `a rejected create does not invoke afterCreate`() {
             val tenant = provisionTenant()
 
@@ -426,12 +471,16 @@ class ValidatingServiceManager : ServiceManager {
         service: ServiceEntity,
         configuration: Map<String, Any>,
         permissions: ResourcePermissions,
-    ) {
+    ): List<ActivityLogMessage> {
         afterUpdateCalls.add(service to configuration)
+        return afterUpdateMessages
     }
 
     val afterCreateCalls = mutableListOf<Pair<ServiceEntity, Map<String, Any>>>()
     val afterUpdateCalls = mutableListOf<Pair<ServiceEntity, Map<String, Any>>>()
+
+    /** What [afterUpdate] hands back; the bean is shared, so a test that sets it also resets it. */
+    var afterUpdateMessages: List<ActivityLogMessage> = emptyList()
 
     private fun rejectionErrors(attributes: Map<String, Any>) =
         if (attributes.containsKey("reject")) {

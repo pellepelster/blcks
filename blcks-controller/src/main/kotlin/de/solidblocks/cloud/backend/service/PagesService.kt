@@ -9,6 +9,7 @@ import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
+import de.solidblocks.cloud.backend.log.ActivityLogMessage
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainer
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainerType
 import de.solidblocks.cloud.backend.service.model.EntityListConfigurationOption
@@ -181,32 +182,50 @@ class PagesService(
         service: ServiceEntity,
         configuration: Map<String, Any>,
         permissions: ResourcePermissions,
-    ) {
-        reconcileDomains(service, configuration, permissions)
+    ): List<ActivityLogMessage> {
+        val messages = reconcileDomains(service, configuration, permissions)
         deploy(service, permissions)
         caddyProxyManager.reconcile()
+        return messages
     }
 
     /**
      * Brings the domain-side connections in line with the posted selection:
      * newly picked domains are pointed at the service, dropped ones are
      * disconnected. A configuration without the attribute leaves them untouched.
+     *
+     * Returns what changed, for the update's activity log entry to hang it under.
      */
     private fun reconcileDomains(
         service: ServiceEntity,
         configuration: Map<String, Any>,
         permissions: ResourcePermissions,
-    ) {
-        val ids = frontendConfiguration.editor.valueOf(configuration, domainsOption) ?: return
+    ): List<ActivityLogMessage> {
+        val ids = frontendConfiguration.editor.valueOf(configuration, domainsOption) ?: return emptyList()
         val selected =
             ids
                 .mapNotNull { runCatching { UUID.fromString(it) }.getOrNull() }
                 .map { DomainId(it) }
                 .toSet()
-        val current = domainService.listForService(service.id, permissions).map { it.id }.toSet()
+        // kept as entities: a disconnected domain still has to name itself in the log
+        val current = domainService.listForService(service.id, permissions)
 
-        (current - selected).forEach { domainService.assignService(it, null, permissions) }
-        (selected - current).forEach { domainService.assignService(it, service.id, permissions) }
+        val removed =
+            current
+                .filter { it.id !in selected }
+                .mapNotNull { domain ->
+                    domainService.assignService(domain.id, null, permissions)?.let {
+                        ActivityLogMessage("domain '${domain.name.name}' was removed")
+                    }
+                }
+        val added =
+            (selected - current.map { it.id }.toSet()).mapNotNull { id ->
+                domainService.assignService(id, service.id, permissions)?.let {
+                    ActivityLogMessage("domain '${it.name.name}' was added")
+                }
+            }
+
+        return removed + added
     }
 
     /**

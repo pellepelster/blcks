@@ -8,6 +8,7 @@ import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.backend.error.ValidationErrorsException
 import de.solidblocks.cloud.backend.error.throwIfInvalid
 import de.solidblocks.cloud.backend.jobs.JobManager
+import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
 import de.solidblocks.cloud.model.configuration.ConfigurationRepository
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -25,6 +26,7 @@ class ServiceService(
     private val resourceGroupService: ResourceGroupService,
     private val serviceManagerRegistry: ServiceManagerRegistry,
     private val jobManager: JobManager,
+    private val activityLogService: ActivityLogService,
     private val baseConfiguration: SolidblocksBaseConfiguration,
 ) {
     private val logger = KotlinLogging.logger {}
@@ -114,7 +116,15 @@ class ServiceService(
 
         return servicesRepository
             .update(id, configuration, permissions)
-            ?.also { manager.afterUpdate(it, configuration, permissions) }
+            ?.also { service ->
+                // the hook's messages hang under the update entry: what changed reads as one tree,
+                // and a hook that throws rolls the whole tree back with the update
+                activityLogService.scope(service, "configuration for service '${service.name.name}' was updated") { scope ->
+                    manager.afterUpdate(service, configuration, permissions).forEach {
+                        scope.log(it.severity, it.message)
+                    }
+                }
+            }
     }
 
     /**
