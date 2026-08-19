@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
-import { DomainsControllerService, DropdownChoice } from '../api';
+import { DomainsControllerService } from '../api/api/domains-controller.service';
+import { DropdownChoice } from '../api/model/dropdown-choice';
 import { EntitySource } from '../dynamic-form';
 
 /**

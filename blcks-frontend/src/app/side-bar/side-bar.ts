@@ -3,7 +3,8 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { catchError, of } from 'rxjs';
 
-import { WhoamiControllerService, WhoamiResponse } from '../api';
+import { WhoamiControllerService } from '../api/api/whoami-controller.service';
+import { WhoamiResponse } from '../api/model/whoami-response';
 import { Auth } from '../auth/auth';
 import { LocaleSwitcher, Translations } from '../i18n';
 
