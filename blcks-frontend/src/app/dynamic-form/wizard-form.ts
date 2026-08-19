@@ -424,7 +424,6 @@ export function buildKeyValuePairGroup(fb: FormBuilder): FormGroup {
 }
 
 /** The `value` control holds whatever type the picked key's option produces. */
- */
 export function buildTypedKeyValueRowGroup(fb: FormBuilder): FormGroup {
   return fb.group({ key: fb.control(''), value: fb.control<unknown>('') });
 }
