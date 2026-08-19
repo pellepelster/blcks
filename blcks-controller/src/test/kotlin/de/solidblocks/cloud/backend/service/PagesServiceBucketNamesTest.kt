@@ -67,7 +67,7 @@ class PagesServiceBucketNamesTest
         private fun createPage(
             tenant: TenantEntity,
             name: String,
-        ) = serviceService.createFromWizard(
+        ) = serviceService.create(
             tenant.id,
             PagesService.TYPE,
             name,

@@ -9,7 +9,7 @@
       [subtitle]="t().services.wizard.subtitle"
     />
     <div class="card-grid">
-      @for (config of configs(); track config.type) {
+      @for (config of creatable(); track config.type) {
         <button type="button" class="card-tile type-card card" (click)="select(config)">
           <div class="type-logo">
             @if (logos.has(config.type)) {

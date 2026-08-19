@@ -95,6 +95,30 @@ class PagesController(
         }
     }
 
+    @Operation(operationId = "createPage")
+    @PostMapping(value = ["/pages"], consumes = [MediaType.APPLICATION_JSON_VALUE])
+    @ResponseStatus(HttpStatus.CREATED)
+    @ApiResponses(
+        ApiResponse(responseCode = "201", description = "Page created"),
+        ApiResponse(
+            responseCode = "400",
+            description = "Name validation failed",
+            content = [Content(schema = Schema(implementation = ValidationErrorResponse::class))],
+        ),
+    )
+    fun create(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @RequestBody request: CreatePageRequest,
+    ): PageResponse {
+        val permissions = principal.permissions()
+        // a page carries no configuration of its own on create: the domains it serves are
+        // connected through an update, and everything else about it is derived
+        val created =
+            serviceService.create(principal.tenant, PagesService.TYPE, request.name, emptyMap(), permissions)
+
+        return toResponse(created, principal.tenantName.name, permissions)
+    }
+
     @Operation(operationId = "updatePage")
     @PutMapping(value = ["/pages/{id}"], consumes = [MediaType.APPLICATION_JSON_VALUE])
     @ApiResponses(

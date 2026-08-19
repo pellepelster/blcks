@@ -17,6 +17,8 @@ import { unauthorizedInterceptor } from './auth/unauthorized-interceptor';
 import { DomainsEntitySource } from './domains/domains-entity-source';
 import { provideEntitySource } from './dynamic-form/entity-source/entity-source';
 import { Translations } from './i18n';
+import { PagesCreator } from './pages/pages-creator';
+import { provideServiceCreator } from './services/service-creator';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -44,5 +46,7 @@ export const appConfig: ApplicationConfig = {
     { provide: BASE_PATH, useValue: environment.apiBaseUrl },
     // Entity sources feeding the generic editor's entitylist pickers.
     provideEntitySource('domains', DomainsEntitySource),
+    // Creators posting the wizard's inputs to each type's own create endpoint.
+    provideServiceCreator('pages', PagesCreator),
   ],
 };

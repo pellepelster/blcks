@@ -60,7 +60,7 @@ class TenantServiceDeleteTest
             val permissions = ResourcePermissions.tenantPermissions(tenant.name)
 
             // a page service (auto-deploys into the default environment), a connected domain
-            val page = serviceService.createFromWizard(tenant.id, PagesService.TYPE, "site", emptyMap(), permissions)
+            val page = serviceService.create(tenant.id, PagesService.TYPE, "site", emptyMap(), permissions)
             val domain = domainService.create(tenant.id, "wipe.example.com", adminPermissions())
             serviceService.update(page.id, mapOf("domains" to listOf(domain.id.uuid.toString())), permissions)
 

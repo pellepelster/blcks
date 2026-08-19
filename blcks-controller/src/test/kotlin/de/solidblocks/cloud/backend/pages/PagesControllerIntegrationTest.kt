@@ -155,7 +155,7 @@ class PagesControllerIntegrationTest
             val tenant = tenantService.getByName(TenantName(tenantName), adminPermissions())!!
 
             val page =
-                serviceService.createFromWizard(
+                serviceService.create(
                     tenant.id,
                     "pages",
                     "hugo-site",

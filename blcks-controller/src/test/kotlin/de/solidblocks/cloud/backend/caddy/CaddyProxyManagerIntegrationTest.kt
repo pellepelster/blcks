@@ -165,7 +165,7 @@ class CaddyProxyManagerIntegrationTest
             tenantProvisioner.provision(tenantName, UUID.randomUUID().toString())
             val tenant = tenantService.getByName(TenantName(tenantName), adminPermissions())!!
             val page =
-                serviceService.createFromWizard(
+                serviceService.create(
                     tenant.id,
                     PagesService.TYPE,
                     "proxied",

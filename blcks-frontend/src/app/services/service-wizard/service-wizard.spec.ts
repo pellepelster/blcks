@@ -1,9 +1,28 @@
+import { Injectable } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Observable, of } from 'rxjs';
 
+import { ServiceCreator, provideServiceCreator } from '../service-creator';
 import { ServiceWizard } from './service-wizard';
+
+/** Stands in for PagesCreator: records what the wizard hands its type's creator. */
+@Injectable()
+class StubPagesCreator implements ServiceCreator {
+  static created: { name: string; configuration: Record<string, unknown> }[] = [];
+
+  create(name: string, configuration: Record<string, unknown>): Observable<unknown> {
+    StubPagesCreator.created.push({ name, configuration });
+    return of({});
+  }
+}
+
+const UNCREATABLE_CONFIG = {
+  type: 'surprise',
+  create: { title: 'Create surprise', steps: [] },
+};
 
 const PAGES_CONFIG = {
   type: 'pages',
@@ -24,12 +43,16 @@ describe('ServiceWizard', () => {
   let httpTesting: HttpTestingController;
 
   function configure(queryParams: Record<string, string>): void {
+    StubPagesCreator.created = [];
     TestBed.configureTestingModule({
       imports: [ServiceWizard],
       providers: [
-        provideRouter([]),
+        // a real /home route so the post-create navigation has a target
+        provideRouter([{ path: 'home', children: [] }]),
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideServiceCreator('pages', StubPagesCreator),
+        StubPagesCreator,
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { queryParamMap: convertToParamMap(queryParams) } },
@@ -39,14 +62,14 @@ describe('ServiceWizard', () => {
     httpTesting = TestBed.inject(HttpTestingController);
   }
 
-  function render(): HTMLElement {
+  function render(configs: unknown[] = [PAGES_CONFIG]): HTMLElement {
     const fixture = TestBed.createComponent(ServiceWizard);
     fixture.detectChanges();
     httpTesting
       .expectOne(
         (req) => req.method === 'GET' && req.url.endsWith('/services/wizard/configuration'),
       )
-      .flush([PAGES_CONFIG]);
+      .flush(configs);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
@@ -72,5 +95,31 @@ describe('ServiceWizard', () => {
     const el = render();
 
     expect(el.textContent).toContain('Choose a service type');
+  });
+
+  // each type is created through its own endpoint, so a type without a registered
+  // creator has nothing to submit to and is not offered
+  it('offers only types a creator is registered for', () => {
+    configure({});
+    const el = render([PAGES_CONFIG, UNCREATABLE_CONFIG]);
+
+    const types = Array.from(el.querySelectorAll('.type-card')).map((card) => card.textContent);
+    expect(types.join()).toContain('pages');
+    expect(types.join()).not.toContain('surprise');
+  });
+
+  it("creates through the selected type's creator", () => {
+    configure({ type: 'pages' });
+    const el = render();
+
+    (el.querySelector('input') as HTMLInputElement).value = 'my-site';
+    (el.querySelector('input') as HTMLInputElement).dispatchEvent(new Event('input'));
+    const submit = Array.from(el.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Create service'),
+    )!;
+    submit.click();
+
+    expect(StubPagesCreator.created).toEqual([{ name: 'my-site', configuration: {} }]);
+    httpTesting.verify();
   });
 });

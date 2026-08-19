@@ -3,7 +3,6 @@ package de.solidblocks.cloud.backend.service
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
-import de.solidblocks.cloud.backend.service.model.CreateServiceRequest
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfiguration
 import de.solidblocks.cloud.backend.service.model.ServiceResponse
 import de.solidblocks.cloud.backend.service.model.ServiceStatusResponse
@@ -38,21 +37,6 @@ class ServicesController(
     private val serviceManagerRegistry: ServiceManagerRegistry,
     private val entityStatusService: EntityStatusService,
 ) {
-    @Operation(operationId = "createFromWizard")
-    @PostMapping(value = ["/services/wizard"], consumes = [MediaType.APPLICATION_JSON_VALUE])
-    fun create(
-        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
-        @RequestBody request: CreateServiceRequest,
-    ): ServiceResponse =
-        serviceService
-            .createFromWizard(
-                principal.tenant,
-                request.type,
-                request.name,
-                request.configuration,
-                principal.permissions(),
-            ).toResponse()
-
     @Operation(operationId = "validateWizardStep")
     @PostMapping(value = ["/services/wizard/validate-step"], consumes = [MediaType.APPLICATION_JSON_VALUE])
     @ApiResponses(

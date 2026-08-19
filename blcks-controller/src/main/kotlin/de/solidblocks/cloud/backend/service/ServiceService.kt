@@ -32,7 +32,7 @@ class ServiceService(
     private val logger = KotlinLogging.logger {}
 
     @Transactional
-    fun createFromWizard(
+    fun create(
         tenant: TenantId,
         type: String,
         name: String,

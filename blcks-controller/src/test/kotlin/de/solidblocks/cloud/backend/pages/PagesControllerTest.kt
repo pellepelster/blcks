@@ -1,13 +1,16 @@
 package de.solidblocks.cloud.backend.pages
 
 import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.domain.DomainService
+import de.solidblocks.cloud.backend.error.ValidationErrorsException
 import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.jobs.DisableJobs
+import de.solidblocks.cloud.backend.pages.model.CreatePageRequest
 import de.solidblocks.cloud.backend.pages.model.UpdatePageRequest
 import de.solidblocks.cloud.backend.register.TenantProvisioner
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
@@ -88,8 +91,8 @@ class PagesControllerTest
         @Test
         fun `list returns page services with their latest status and health`() {
             val tenant = provisionTenant()
-            val page = serviceService.createFromWizard(tenant.id, "pages", "with-status", emptyMap(), permissions(tenant))
-            serviceService.createFromWizard(tenant.id, "pages", "without-status", emptyMap(), permissions(tenant))
+            val page = serviceService.create(tenant.id, "pages", "with-status", emptyMap(), permissions(tenant))
+            serviceService.create(tenant.id, "pages", "without-status", emptyMap(), permissions(tenant))
             entityStatusService.updateStatus(page, ServiceStatus.ok)
             entityHealthService.updateStatus(page.id, HealthStatus.healthy)
 
@@ -108,13 +111,45 @@ class PagesControllerTest
             pages["without-status"]!!.health shouldBe "unknown"
         }
 
+        // create answers with the page's own response rather than the generic service one,
+        // so the publish coordinates come back without a second request
+        @Test
+        fun `create answers with the created page and its publish coordinates`() {
+            val tenant = provisionTenant()
+
+            val response = controller.create(principal(tenant), CreatePageRequest("fresh"))
+
+            response.name shouldBe "fresh"
+            response.type shouldBe PagesService.TYPE
+            response.bucket shouldBe "${tenant.name.name}-fresh"
+            response.domains.shouldBeEmpty()
+            val created = serviceService.get(ServiceId(UUID.fromString(response.id)), permissions(tenant))!!
+            response.accessKey shouldBe pagesService.credentials(created.id)!!.accessKey
+            controller.list(principal(tenant)).map { it.name } shouldBe listOf("fresh")
+        }
+
+        // the bucket a page publishes to is derived from its name, so the name has to stay
+        // unique within the tenant - validateOnCreate refuses the second one
+        @Test
+        fun `create refuses a name another page already claims`() {
+            val tenant = provisionTenant()
+            controller.create(principal(tenant), CreatePageRequest("taken"))
+
+            val exception =
+                shouldThrow<ValidationErrorsException> {
+                    controller.create(principal(tenant), CreatePageRequest("taken"))
+                }
+
+            exception.errors.map { it.code } shouldBe listOf("NAME_TAKEN")
+        }
+
         // the request carries the domain ids explicitly, and this is the only place that
         // translates them into the configuration attribute the pages manager reconciles from
         @Test
         fun `update connects the posted domains and answers with them`() {
             val tenant = provisionTenant()
             val domain = domainService.create(tenant.id, "posted.example.com", adminPermissions())
-            val page = serviceService.createFromWizard(tenant.id, "pages", "connect", emptyMap(), permissions(tenant))
+            val page = serviceService.create(tenant.id, "pages", "connect", emptyMap(), permissions(tenant))
 
             val response = controller.update(principal(tenant), page.id.uuid, UpdatePageRequest(listOf(domain.id.uuid)))
 
@@ -128,7 +163,7 @@ class PagesControllerTest
         fun `update with an empty domain list disconnects the page`() {
             val tenant = provisionTenant()
             val domain = domainService.create(tenant.id, "dropped.example.com", adminPermissions())
-            val page = serviceService.createFromWizard(tenant.id, "pages", "disconnect", emptyMap(), permissions(tenant))
+            val page = serviceService.create(tenant.id, "pages", "disconnect", emptyMap(), permissions(tenant))
             controller.update(principal(tenant), page.id.uuid, UpdatePageRequest(listOf(domain.id.uuid)))
 
             val response = controller.update(principal(tenant), page.id.uuid, UpdatePageRequest(emptyList()))
@@ -154,7 +189,7 @@ class PagesControllerTest
         @Test
         fun `metrics answers a page without traffic with an all zero window`() {
             val tenant = provisionTenant()
-            val page = serviceService.createFromWizard(tenant.id, "pages", "quiet", emptyMap(), permissions(tenant))
+            val page = serviceService.create(tenant.id, "pages", "quiet", emptyMap(), permissions(tenant))
 
             val metrics = controller.metrics(principal(tenant), page.id.uuid, null)
 
@@ -172,7 +207,7 @@ class PagesControllerTest
         @Test
         fun `metrics widens the bucket instead of the column count for the longer ranges`() {
             val tenant = provisionTenant()
-            val page = serviceService.createFromWizard(tenant.id, "pages", "ranges", emptyMap(), permissions(tenant))
+            val page = serviceService.create(tenant.id, "pages", "ranges", emptyMap(), permissions(tenant))
 
             controller.metrics(principal(tenant), page.id.uuid, "7d").let {
                 it.buckets shouldHaveSize 28
@@ -187,7 +222,7 @@ class PagesControllerTest
         @Test
         fun `metrics rejects an unknown range`() {
             val tenant = provisionTenant()
-            val page = serviceService.createFromWizard(tenant.id, "pages", "bad-range", emptyMap(), permissions(tenant))
+            val page = serviceService.create(tenant.id, "pages", "bad-range", emptyMap(), permissions(tenant))
 
             val exception =
                 shouldThrow<ResponseStatusException> { controller.metrics(principal(tenant), page.id.uuid, "1y") }
@@ -213,7 +248,7 @@ class PagesControllerTest
         fun `metrics answers not found for a page of another tenant`() {
             val owner = provisionTenant()
             val other = provisionTenant()
-            val page = serviceService.createFromWizard(owner.id, "pages", "private", emptyMap(), permissions(owner))
+            val page = serviceService.create(owner.id, "pages", "private", emptyMap(), permissions(owner))
 
             val exception =
                 shouldThrow<ResponseStatusException> { controller.metrics(principal(other), page.id.uuid, null) }

@@ -66,7 +66,7 @@ class ServicesControllerStatusTest
         private fun pagesService(
             tenant: TenantEntity,
             name: String,
-        ) = serviceService.createFromWizard(tenant.id, "pages", name, emptyMap(), permissions(tenant))
+        ) = serviceService.create(tenant.id, "pages", name, emptyMap(), permissions(tenant))
 
         @Test
         fun `getServiceStatus returns latest status and health for an owned service`() {

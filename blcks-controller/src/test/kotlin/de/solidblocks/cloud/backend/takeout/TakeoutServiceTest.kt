@@ -82,7 +82,7 @@ class TakeoutServiceTest
             tenantProvisioner.provision(name, UUID.randomUUID().toString())
             val tenant = tenantService.getByName(TenantName(name), adminPermissions())!!
             val page =
-                serviceService.createFromWizard(
+                serviceService.create(
                     tenant.id,
                     PagesService.TYPE,
                     randomName("page"),

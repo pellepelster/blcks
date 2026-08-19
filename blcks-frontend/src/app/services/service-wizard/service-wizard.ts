@@ -14,6 +14,7 @@ import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
 import { FailedImages, load, stepNav, WizardShell } from '../../shared';
+import { ServiceCreatorRegistry } from '../service-creator-registry';
 import { WizardStep } from './wizard-step/wizard-step';
 import {
   buildForm,
@@ -29,6 +30,10 @@ import {
  * Generic, config-driven service-creation wizard. It loads the available
  * {@link ServiceFrontendConfiguration}s, builds a reactive form from the selected
  * type's `create` wizard and walks the user through its steps.
+ *
+ * The form is generic, the submit is not: each type is created through its own
+ * endpoint, reached via the {@link ServiceCreator} registered for it. A type
+ * without one is not offered - there would be nothing to submit it to.
  */
 @Component({
   selector: 'blcks-service-wizard',
@@ -42,6 +47,7 @@ export class ServiceWizard implements DynamicFormModel {
 
   private readonly fb = inject(FormBuilder);
   private readonly serviceService = inject(ServicesControllerService);
+  private readonly creators = inject(ServiceCreatorRegistry);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -58,6 +64,10 @@ export class ServiceWizard implements DynamicFormModel {
   protected readonly errors = signal<ErrorMessageResponse[]>([]);
 
   protected readonly configs = signal<ServiceFrontendConfiguration[]>([]);
+  /** The offered types: those a {@link ServiceCreator} is registered for. */
+  protected readonly creatable = computed(() =>
+    this.configs().filter((config) => !!this.creators.resolve(config.type)),
+  );
   protected readonly selected = signal<ServiceFrontendConfiguration | null>(null);
 
   /** Types whose `logo.png` failed to load - rendered as a monogram instead. */
@@ -88,8 +98,8 @@ export class ServiceWizard implements DynamicFormModel {
         error: this.error,
         value: this.configs,
       },
-      (configs) => {
-        const requested = configs.find((config) => config.type === this.requestedType);
+      () => {
+        const requested = this.creatable().find((config) => config.type === this.requestedType);
         if (requested) {
           this.select(requested);
         }
@@ -202,7 +212,13 @@ export class ServiceWizard implements DynamicFormModel {
     const configuration = formToJson(wizardSections(wizard), form);
     const name = takeServiceName(configuration);
 
-    this.serviceService.createFromWizard({ type: config.type, name, ...configuration }).subscribe({
+    // guarded by the chooser, which only offers types a creator is registered for
+    const creator = this.creators.resolve(config.type);
+    if (!creator) {
+      return;
+    }
+
+    creator.create(name, configuration).subscribe({
       next: () => this.router.navigate(['/home']),
       error: (error: HttpErrorResponse) => {
         this.errors.set(toErrorMessages(error, this.t().services.wizard.failed));

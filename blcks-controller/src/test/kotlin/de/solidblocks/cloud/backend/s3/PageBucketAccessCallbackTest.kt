@@ -50,7 +50,7 @@ class PageBucketAccessCallbackTest
             tenant: TenantEntity,
             name: String,
         ): ServiceEntity =
-            serviceService.createFromWizard(
+            serviceService.create(
                 tenant.id,
                 PagesService.TYPE,
                 name,

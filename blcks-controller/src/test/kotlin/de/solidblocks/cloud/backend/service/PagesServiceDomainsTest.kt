@@ -50,7 +50,7 @@ class PagesServiceDomainsTest
         fun `updating a page with selected domains connects them and deselection disconnects`() {
             val tenant = provisionTenant()
             val domain = domainService.create(tenant.id, "connected.example.com", adminPermissions())
-            val page = serviceService.createFromWizard(tenant.id, "pages", "site", emptyMap(), permissions(tenant))
+            val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), permissions(tenant))
 
             serviceService.update(
                 page.id,
@@ -74,7 +74,7 @@ class PagesServiceDomainsTest
         fun `a configuration without the domains attribute leaves connections untouched`() {
             val tenant = provisionTenant()
             val domain = domainService.create(tenant.id, "untouched.example.com", adminPermissions())
-            val page = serviceService.createFromWizard(tenant.id, "pages", "site", emptyMap(), permissions(tenant))
+            val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), permissions(tenant))
             serviceService.update(page.id, mapOf("domains" to listOf(domain.id.uuid.toString())), permissions(tenant))
 
             serviceService.update(page.id, mapOf("other" to "value"), permissions(tenant))
@@ -87,7 +87,7 @@ class PagesServiceDomainsTest
             val tenant = provisionTenant()
             val first = domainService.create(tenant.id, "first.example.com", adminPermissions())
             val second = domainService.create(tenant.id, "second.example.com", adminPermissions())
-            val page = serviceService.createFromWizard(tenant.id, "pages", "site", emptyMap(), permissions(tenant))
+            val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), permissions(tenant))
 
             serviceService.update(page.id, mapOf("domains" to listOf(first.id.uuid.toString())), permissions(tenant))
             serviceService.update(page.id, mapOf("domains" to listOf(second.id.uuid.toString())), permissions(tenant))
@@ -110,8 +110,8 @@ class PagesServiceDomainsTest
         fun `a domain connected to another service is rejected`() {
             val tenant = provisionTenant()
             val domain = domainService.create(tenant.id, "taken.example.com", adminPermissions())
-            val first = serviceService.createFromWizard(tenant.id, "pages", "first", emptyMap(), permissions(tenant))
-            val second = serviceService.createFromWizard(tenant.id, "pages", "second", emptyMap(), permissions(tenant))
+            val first = serviceService.create(tenant.id, "pages", "first", emptyMap(), permissions(tenant))
+            val second = serviceService.create(tenant.id, "pages", "second", emptyMap(), permissions(tenant))
             serviceService.update(first.id, mapOf("domains" to listOf(domain.id.uuid.toString())), permissions(tenant))
 
             val exception =
@@ -128,7 +128,7 @@ class PagesServiceDomainsTest
         @Test
         fun `an unknown domain id is rejected`() {
             val tenant = provisionTenant()
-            val page = serviceService.createFromWizard(tenant.id, "pages", "site", emptyMap(), permissions(tenant))
+            val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), permissions(tenant))
 
             val exception =
                 shouldThrow<ValidationErrorsException> {
@@ -146,7 +146,7 @@ class PagesServiceDomainsTest
             val tenantA = provisionTenant()
             val tenantB = provisionTenant()
             val foreignDomain = domainService.create(tenantB.id, "foreign.example.com", adminPermissions())
-            val page = serviceService.createFromWizard(tenantA.id, "pages", "site", emptyMap(), permissions(tenantA))
+            val page = serviceService.create(tenantA.id, "pages", "site", emptyMap(), permissions(tenantA))
 
             val exception =
                 shouldThrow<ValidationErrorsException> {
