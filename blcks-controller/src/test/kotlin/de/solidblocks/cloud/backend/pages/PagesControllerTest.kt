@@ -8,6 +8,7 @@ import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.jobs.DisableJobs
+import de.solidblocks.cloud.backend.pages.model.UpdatePageRequest
 import de.solidblocks.cloud.backend.register.TenantProvisioner
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.service.PagesService
@@ -22,7 +23,9 @@ import de.solidblocks.cloud.model.services.ServiceStatus
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -103,6 +106,47 @@ class PagesControllerTest
             pages["with-status"]!!.health shouldBe "healthy"
             pages["without-status"]!!.status shouldBe ServiceStatus.unknown
             pages["without-status"]!!.health shouldBe "unknown"
+        }
+
+        // the request carries the domain ids explicitly, and this is the only place that
+        // translates them into the configuration attribute the pages manager reconciles from
+        @Test
+        fun `update connects the posted domains and answers with them`() {
+            val tenant = provisionTenant()
+            val domain = domainService.create(tenant.id, "posted.example.com", adminPermissions())
+            val page = serviceService.createFromWizard(tenant.id, "pages", "connect", emptyMap(), permissions(tenant))
+
+            val response = controller.update(principal(tenant), page.id.uuid, UpdatePageRequest(listOf(domain.id.uuid)))
+
+            response.domains.map { it.name } shouldBe listOf("posted.example.com")
+            response.endpoints shouldContain "http://posted.example.com"
+            domainService.get(domain.id, adminPermissions())!!.service shouldBe page.id
+        }
+
+        // the list is the complete set, so an empty one is a disconnect rather than a no-op
+        @Test
+        fun `update with an empty domain list disconnects the page`() {
+            val tenant = provisionTenant()
+            val domain = domainService.create(tenant.id, "dropped.example.com", adminPermissions())
+            val page = serviceService.createFromWizard(tenant.id, "pages", "disconnect", emptyMap(), permissions(tenant))
+            controller.update(principal(tenant), page.id.uuid, UpdatePageRequest(listOf(domain.id.uuid)))
+
+            val response = controller.update(principal(tenant), page.id.uuid, UpdatePageRequest(emptyList()))
+
+            response.domains.shouldBeEmpty()
+            domainService.get(domain.id, adminPermissions())!!.service.shouldBeNull()
+        }
+
+        @Test
+        fun `update answers not found for a page that does not exist`() {
+            val tenant = provisionTenant()
+
+            val exception =
+                shouldThrow<ResponseStatusException> {
+                    controller.update(principal(tenant), UUID.randomUUID(), UpdatePageRequest(emptyList()))
+                }
+
+            exception.statusCode shouldBe HttpStatus.NOT_FOUND
         }
 
         // the log store is mocked in BackendServiceTestConfiguration and answers with no

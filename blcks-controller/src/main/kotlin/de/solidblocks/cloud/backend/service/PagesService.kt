@@ -64,7 +64,7 @@ class PagesService(
     // lives on the domain side (domains.service) and is overlaid on read.
     private val domainsOption =
         EntityListConfigurationOption(
-            attribute = "domains",
+            attribute = DOMAINS,
             entity = "domains",
             title = "Domains",
             description = "Custom domains serving this page.",
@@ -379,6 +379,9 @@ class PagesService(
 
     companion object {
         const val TYPE = "pages"
+
+        /** Configuration attribute the connected domains are posted and read under. */
+        const val DOMAINS = "domains"
 
         /** Objects fetched per listing round; the walk is paginated, never held whole. */
         private const val LIST_PAGE_SIZE = 1000

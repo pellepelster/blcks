@@ -114,9 +114,14 @@ class PagesController(
         serviceService.get(ServiceId(id), permissions)?.takeIf { it.type == PagesService.TYPE }
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
+        // the option the domains are stored under is typed as a list of strings, and the
+        // configuration is persisted as json - the ids go over the boundary as strings
         val updated =
-            serviceService.update(ServiceId(id), request.configuration, permissions)
-                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+            serviceService.update(
+                ServiceId(id),
+                mapOf(PagesService.DOMAINS to request.domains.map { it.toString() }),
+                permissions,
+            ) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
         return toResponse(
             updated,
