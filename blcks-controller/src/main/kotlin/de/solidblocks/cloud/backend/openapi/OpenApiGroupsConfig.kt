@@ -27,8 +27,10 @@ class OpenApiGroupsConfig {
             .builder()
             .group("frontend")
             .pathsToMatch("/**")
-            // the S3 wire format is XML and not consumed by generated clients
-            .pathsToExclude("/s3/**")
+            // the S3 wire format is XML and not consumed by generated clients, and the
+            // admin, tenant status and info endpoints have no caller in the console -
+            // generating them only puts services nothing imports into its bundle
+            .pathsToExclude("/s3/**", "/api/v1/admin/**", "/api/v1/tenant/status", "/api/v1/info")
             .build()
 
     @Bean
