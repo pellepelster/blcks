@@ -26,7 +26,10 @@
     @for (page of pages.value(); track page.id) {
       <tr>
         <td>
-          <a class="font-mono fw-semibold text-decoration-none" [routerLink]="['/pages', page.id]">
+          <a
+            class="font-mono fw-semibold text-decoration-none"
+            [routerLink]="['/services/pages', page.id]"
+          >
             {{ page.name }}
           </a>
         </td>

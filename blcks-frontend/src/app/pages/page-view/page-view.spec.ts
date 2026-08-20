@@ -32,7 +32,7 @@ describe('PageView', () => {
       providers: [
         // mirrors the app's router setup: tab children inherit :id from the parent
         provideRouter(
-          [{ path: 'pages', children: pagesRoutes }],
+          [{ path: 'services/pages', children: pagesRoutes }],
           withRouterConfig({ paramsInheritanceStrategy: 'always' }),
         ),
         provideHttpClient(),
@@ -71,7 +71,7 @@ describe('PageView', () => {
   }
 
   it('shows title, summary and tabs, redirecting to the configuration tab', async () => {
-    const harness = await RouterTestingHarness.create('/pages/1');
+    const harness = await RouterTestingHarness.create('/services/pages/1');
 
     flushCommon();
     httpTesting
@@ -93,11 +93,13 @@ describe('PageView', () => {
     expect(el.querySelectorAll('.tab-nav .nav-link')).toHaveLength(5);
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Configuration');
     expect(el.querySelector('input')).toBeNull();
-    expect(el.querySelector('.view-actions a')?.getAttribute('href')).toBe('/pages/1/edit');
+    expect(el.querySelector('.view-actions a')?.getAttribute('href')).toBe(
+      '/services/pages/1/edit',
+    );
   });
 
   it('renders the publishing add-ons on the publish tab', async () => {
-    const harness = await RouterTestingHarness.create('/pages/1/publish');
+    const harness = await RouterTestingHarness.create('/services/pages/1/publish');
 
     flushCommon();
     harness.detectChanges();
@@ -113,7 +115,7 @@ describe('PageView', () => {
   });
 
   it('renders every address the page is served at on the endpoints tab', async () => {
-    const harness = await RouterTestingHarness.create('/pages/1/endpoints');
+    const harness = await RouterTestingHarness.create('/services/pages/1/endpoints');
 
     flushCommon();
     harness.detectChanges();
@@ -137,7 +139,7 @@ describe('PageView', () => {
   });
 
   it('shows a placeholder when the page has no endpoints', async () => {
-    const harness = await RouterTestingHarness.create('/pages/1/endpoints');
+    const harness = await RouterTestingHarness.create('/services/pages/1/endpoints');
 
     httpTesting
       .match((req) => req.method === 'GET' && req.url.endsWith('/pages/1'))

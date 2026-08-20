@@ -515,6 +515,8 @@ data class ConfigurationWizardStep(
 data class ServiceFrontendConfigurationCreateWizard(
     val title: String,
     val steps: List<ConfigurationWizardStep>,
+    /** one line under the type's name in the wizard's type chooser; omitted when null */
+    val description: String? = null,
 )
 
 /**

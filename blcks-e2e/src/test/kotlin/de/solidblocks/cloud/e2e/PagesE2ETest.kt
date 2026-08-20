@@ -90,7 +90,7 @@ class PagesE2ETest {
         page: Page,
         name: String,
     ) {
-        page.navigate("$APP_URL/pages")
+        page.navigate("$APP_URL/services/pages")
         page.getByRole(AriaRole.LINK, Page.GetByRoleOptions().setName("Add page")).click()
         page.waitForURL("**/services/create**")
 
@@ -125,7 +125,7 @@ class PagesE2ETest {
         page: Page,
         name: String,
     ): String {
-        page.navigate("$APP_URL/pages")
+        page.navigate("$APP_URL/services/pages")
         page.getByRole(AriaRole.LINK, Page.GetByRoleOptions().setName(name).setExact(true)).click()
         page.waitForURL(RESOURCE_URL)
 
@@ -144,7 +144,7 @@ class PagesE2ETest {
         domain: String,
     ) {
         page.getByRole(AriaRole.LINK, Page.GetByRoleOptions().setName("Edit")).click()
-        page.waitForURL("**/pages/$pageId/edit")
+        page.waitForURL("**/services/pages/$pageId/edit")
 
         // the tag select opens on its control and lists the tenant's domains as
         // checkbox labels (see the frontend's tag-select component)
@@ -162,7 +162,7 @@ class PagesE2ETest {
         pageId: String,
         endpoints: List<String>,
     ) {
-        page.navigate("$APP_URL/pages/$pageId/endpoints")
+        page.navigate("$APP_URL/services/pages/$pageId/endpoints")
         endpoints.forEach {
             page.getByRole(AriaRole.LINK, Page.GetByRoleOptions().setName(it).setExact(true)).waitFor()
         }
@@ -182,7 +182,7 @@ class PagesE2ETest {
         page: Page,
         pageId: String,
     ): PublishTarget {
-        page.navigate("$APP_URL/pages/$pageId/publish")
+        page.navigate("$APP_URL/services/pages/$pageId/publish")
 
         val snippets = page.locator(".terminal__body pre")
         snippets.first().waitFor()
@@ -245,7 +245,7 @@ class PagesE2ETest {
         /** `/<kind>/<uuid>`, the address of a single resource in the console. */
         private val RESOURCE_URL: Pattern = Pattern.compile(".*/[a-z]+/[0-9a-f-]{36}.*")
 
-        private val PAGE_ID = Regex("/pages/([0-9a-f-]{36})")
+        private val PAGE_ID = Regex("/services/pages/([0-9a-f-]{36})")
 
         private val BUCKET_AND_ENDPOINT = Regex("""URL = "s3://([^?]+)\?endpoint=([^&]+)&""")
 

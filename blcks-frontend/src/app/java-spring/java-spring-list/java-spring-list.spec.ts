@@ -52,7 +52,7 @@ describe('JavaSpringList', () => {
 
   it('links a service to its view', () => {
     const el = render(() => flushList([service()]));
-    expect(el.querySelector('a[href="/java-spring/svc-1"]')).not.toBeNull();
+    expect(el.querySelector('a[href="/services/java-spring/svc-1"]')).not.toBeNull();
   });
 
   it('shows the empty state when there are no services', () => {

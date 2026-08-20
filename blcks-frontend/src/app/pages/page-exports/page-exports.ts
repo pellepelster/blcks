@@ -85,7 +85,7 @@ export class PageExports {
   protected download(takeout: TakeoutResponse): void {
     this.downloading.set(takeout.id);
     this.errors.set([]);
-    this.takeoutsService.downloadTakeout(takeout.id, 'response').subscribe({
+    this.takeoutsService.downloadTakeout(takeout.id, undefined, 'response').subscribe({
       next: (response: HttpResponse<Blob>) => {
         this.downloading.set(null);
         saveBlob(response, `takeout-${takeout.resourceId}.zip`);

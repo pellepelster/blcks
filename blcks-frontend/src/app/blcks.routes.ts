@@ -17,20 +17,22 @@ export const routes: Routes = [
     path: 'registration',
     loadComponent: () => import('./register/register').then((m) => m.Register),
   },
+  // Every service type lives under /services/<type>; the more specific paths come
+  // first, since routes are matched in order.
   {
-    path: 'services',
-    canActivate: [authGuard],
-    loadChildren: () => import('./services/services.routes').then((m) => m.servicesRoutes),
-  },
-  {
-    path: 'pages',
+    path: 'services/pages',
     canActivate: [authGuard],
     loadChildren: () => import('./pages/pages.routes').then((m) => m.pagesRoutes),
   },
   {
-    path: 'java-spring',
+    path: 'services/java-spring',
     canActivate: [authGuard],
     loadChildren: () => import('./java-spring/java-spring.routes').then((m) => m.javaSpringRoutes),
+  },
+  {
+    path: 'services',
+    canActivate: [authGuard],
+    loadChildren: () => import('./services/services.routes').then((m) => m.servicesRoutes),
   },
   {
     path: 'servers',

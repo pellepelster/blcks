@@ -9,11 +9,12 @@ import { PageList } from './page-list/page-list';
 import { PagePublish } from './page-publish/page-publish';
 import { PageView } from './page-view/page-view';
 
-// Type-scoped section: the list at /pages and the read-only view at /pages/:id,
+// Type-scoped section under /services/pages: the list and the read-only view at
+// /services/pages/:id,
 // whose tabs are child routes rendered in the PageView shell's secondary outlet
 // (`configuration` = generic read-only view, `publish` = the publishing
 // add-ons, `endpoints` = the addresses the page is served under, `exports` =
-// takeouts of the page's data). The editor at /pages/:id/edit sits outside the
+// takeouts of the page's data). The editor at /services/pages/:id/edit sits outside the
 // SectionOutlet so it can span the full width; it has no tabs.
 export const pagesRoutes: Routes = [
   {
