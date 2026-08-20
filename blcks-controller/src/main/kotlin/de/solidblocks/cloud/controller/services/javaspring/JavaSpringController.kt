@@ -1,13 +1,13 @@
-package de.solidblocks.cloud.backend.javaspring
+package de.solidblocks.cloud.controller.services.javaspring
 
 import de.solidblocks.base.entities.ServiceId
-import de.solidblocks.cloud.backend.javaspring.model.CreateJavaSpringRequest
-import de.solidblocks.cloud.backend.javaspring.model.JavaSpringResponse
-import de.solidblocks.cloud.backend.javaspring.model.UpdateJavaSpringRequest
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.service.JavaSpringService
 import de.solidblocks.cloud.backend.service.ServiceService
+import de.solidblocks.cloud.controller.services.javaspring.model.CreateJavaSpringRequest
+import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringResponse
+import de.solidblocks.cloud.controller.services.javaspring.model.UpdateJavaSpringRequest
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
 import io.swagger.v3.oas.annotations.Operation

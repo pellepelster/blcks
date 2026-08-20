@@ -1,4 +1,4 @@
-package de.solidblocks.cloud.backend.pages.model
+package de.solidblocks.cloud.controller.services.pages.model
 
 import java.util.UUID
 

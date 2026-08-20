@@ -1,4 +1,4 @@
-package de.solidblocks.cloud.backend.pages
+package de.solidblocks.cloud.controller.services.pages
 
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.entities.ServiceId
@@ -10,14 +10,14 @@ import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.error.ValidationErrorsException
 import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.jobs.DisableJobs
-import de.solidblocks.cloud.backend.pages.model.CreatePageRequest
-import de.solidblocks.cloud.backend.pages.model.UpdatePageRequest
 import de.solidblocks.cloud.backend.register.TenantProvisioner
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.service.PagesService
 import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.backend.tenant.TenantService
+import de.solidblocks.cloud.controller.services.pages.model.CreatePageRequest
+import de.solidblocks.cloud.controller.services.pages.model.UpdatePageRequest
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions

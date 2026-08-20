@@ -1,4 +1,4 @@
-package de.solidblocks.cloud.backend.pages
+package de.solidblocks.cloud.controller.services.pages
 
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.entities.ServiceId
@@ -7,10 +7,16 @@ import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.metrics.MetricsRange
 import de.solidblocks.cloud.backend.model.NamedResourceReferenceResponse
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
-import de.solidblocks.cloud.backend.pages.model.*
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.service.PagesService
 import de.solidblocks.cloud.backend.service.ServiceService
+import de.solidblocks.cloud.controller.services.pages.model.CreatePageRequest
+import de.solidblocks.cloud.controller.services.pages.model.PageMetricsResponse
+import de.solidblocks.cloud.controller.services.pages.model.PageMetricsSeriesResponse
+import de.solidblocks.cloud.controller.services.pages.model.PageMetricsStatusCodeResponse
+import de.solidblocks.cloud.controller.services.pages.model.PageResponse
+import de.solidblocks.cloud.controller.services.pages.model.PageUserAgentResponse
+import de.solidblocks.cloud.controller.services.pages.model.UpdatePageRequest
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.victorialogs.VictoriaLogsException

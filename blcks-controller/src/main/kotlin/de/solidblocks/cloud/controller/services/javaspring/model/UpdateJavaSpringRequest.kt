@@ -1,4 +1,4 @@
-package de.solidblocks.cloud.backend.javaspring.model
+package de.solidblocks.cloud.controller.services.javaspring.model
 
 /**
  * What is editable about a java-spring service: which uploaded jar it runs. The name is

@@ -1,4 +1,4 @@
-package de.solidblocks.cloud.backend.javaspring.model
+package de.solidblocks.cloud.controller.services.javaspring.model
 
 import de.solidblocks.cloud.model.services.ServiceStatus
 import de.solidblocks.cloud.model.status.StatusTone

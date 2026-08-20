@@ -58,7 +58,7 @@ import java.nio.file.Files
     JobManager::class,
 )
 @ComponentScan(
-    basePackages = ["de.solidblocks.cloud.backend"],
+    basePackages = ["de.solidblocks.cloud.backend", "de.solidblocks.cloud.controller"],
     excludeFilters = [
         // The security package needs the jwk-set-uri property and the real Keycloak
         // wiring; tests exercise services directly and never go through the filter chain.

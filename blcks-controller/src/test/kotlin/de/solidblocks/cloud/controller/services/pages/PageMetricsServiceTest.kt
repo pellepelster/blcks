@@ -1,4 +1,4 @@
-package de.solidblocks.cloud.backend.pages
+package de.solidblocks.cloud.controller.services.pages
 
 import com.sun.net.httpserver.HttpServer
 import de.solidblocks.base.entities.HealthId

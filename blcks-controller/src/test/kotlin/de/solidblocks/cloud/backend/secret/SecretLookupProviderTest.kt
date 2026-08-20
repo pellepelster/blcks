@@ -39,11 +39,11 @@ class SecretLookupProviderTest
         @Test
         fun `lookup returns the decrypted secret`(modelTestbed: ModelTestbed) {
             val provider = modelTestbed.providerFixture().provider
-            secretService.create(SecretType.ProviderApiKey, provider.id, "the-api-key")
+            secretService.create(SecretType.SharedHetznerApiKey, provider.id, "the-api-key")
 
             val runtime =
                 runBlocking {
-                    secretLookupProvider.lookup(SecretLookup(SecretType.ProviderApiKey, provider.id), TestLookupContext)
+                    secretLookupProvider.lookup(SecretLookup(SecretType.SharedHetznerApiKey, provider.id), TestLookupContext)
                 }
 
             runtime.shouldNotBeNull()
@@ -55,7 +55,7 @@ class SecretLookupProviderTest
             val provider = modelTestbed.providerFixture().provider
 
             runBlocking {
-                secretLookupProvider.lookup(SecretLookup(SecretType.ProviderApiKey, provider.id), TestLookupContext)
+                secretLookupProvider.lookup(SecretLookup(SecretType.SharedHetznerApiKey, provider.id), TestLookupContext)
             }.shouldBeNull()
         }
 
@@ -67,9 +67,9 @@ class SecretLookupProviderTest
         @Test
         fun `registry resolves a secret lookup through the provider bean`(modelTestbed: ModelTestbed) {
             val provider = modelTestbed.providerFixture().provider
-            secretService.create(SecretType.ProviderApiKey, provider.id, "the-api-key")
+            secretService.create(SecretType.SharedHetznerApiKey, provider.id, "the-api-key")
 
-            val runtime = provisionersRegistry.lookup(SecretLookup(SecretType.ProviderApiKey, provider.id), TestLookupContext)
+            val runtime = provisionersRegistry.lookup(SecretLookup(SecretType.SharedHetznerApiKey, provider.id), TestLookupContext)
 
             runtime.shouldNotBeNull()
             runtime.value shouldBe "the-api-key"

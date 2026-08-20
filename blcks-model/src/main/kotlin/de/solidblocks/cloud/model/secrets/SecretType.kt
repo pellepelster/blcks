@@ -42,7 +42,7 @@ sealed class SecretType<ID : EntityId>(
 
     data object ServerSshPublicKey : SecretType<ServerId>("ssh-public-key", false, SECRETS.SERVER, ::ServerId)
 
-    data object ProviderApiKey : SecretType<ProviderId>("api-key", false, SECRETS.PROVIDER, ::ProviderId)
+    data object SharedHetznerApiKey : SecretType<ProviderId>("hetzner-api-key", false, SECRETS.PROVIDER, ::ProviderId)
 
     data object ServerApiSecret : SecretType<ServerId>("api-secret", false, SECRETS.SERVER, ::ServerId)
 
@@ -64,7 +64,7 @@ sealed class SecretType<ID : EntityId>(
                 BackupEncryptionKey,
                 ServerSshPrivateKey,
                 ServerSshPublicKey,
-                ProviderApiKey,
+                SharedHetznerApiKey,
                 ServerApiSecret,
                 ServiceAccessKey,
                 ServiceSecretKey,

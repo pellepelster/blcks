@@ -1,4 +1,4 @@
-package de.solidblocks.cloud.backend.pages.model
+package de.solidblocks.cloud.controller.services.pages.model
 
 /**
  * The page's name, which is all a page is created with - it is immutable afterwards, so

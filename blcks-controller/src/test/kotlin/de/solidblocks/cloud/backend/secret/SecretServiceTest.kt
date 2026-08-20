@@ -35,13 +35,13 @@ class SecretServiceTest
         fun `create encrypts with the active key version`(modelTestbed: ModelTestbed) {
             val provider = modelTestbed.providerFixture().provider
 
-            secretService.create(SecretType.ProviderApiKey, provider.id, "the-api-key")
+            secretService.create(SecretType.SharedHetznerApiKey, provider.id, "the-api-key")
 
-            val stored = modelTestbed.secretsRepository.get(SecretType.ProviderApiKey, provider.id)!!
+            val stored = modelTestbed.secretsRepository.get(SecretType.SharedHetznerApiKey, provider.id)!!
             stored.secret.keyVersion shouldBe 2
             stored.secret.decrypt("the-rotated-key") shouldBe "the-api-key"
 
-            secretService.get(SecretType.ProviderApiKey, provider.id) shouldBe "the-api-key"
+            secretService.get(SecretType.SharedHetznerApiKey, provider.id) shouldBe "the-api-key"
         }
 
         @Test
@@ -68,21 +68,21 @@ class SecretServiceTest
         fun `get returns null when no secret exists for the scope`(modelTestbed: ModelTestbed) {
             val provider = modelTestbed.providerFixture().provider
 
-            secretService.get(SecretType.ProviderApiKey, provider.id).shouldBeNull()
-            secretService.get(SecretType.ProviderApiKey, provider.id, generation = 1).shouldBeNull()
+            secretService.get(SecretType.SharedHetznerApiKey, provider.id).shouldBeNull()
+            secretService.get(SecretType.SharedHetznerApiKey, provider.id, generation = 1).shouldBeNull()
         }
 
         @Test
         fun `get throws when the stored key version has no configured key`(modelTestbed: ModelTestbed) {
             val provider = modelTestbed.providerFixture().provider
             modelTestbed.secretsRepository.create(
-                SecretType.ProviderApiKey,
+                SecretType.SharedHetznerApiKey,
                 provider.id,
                 EncryptedSecret.encrypt("a-future-key", 3, "the-api-key"),
             )
 
             shouldThrow<IllegalStateException> {
-                secretService.get(SecretType.ProviderApiKey, provider.id)
+                secretService.get(SecretType.SharedHetznerApiKey, provider.id)
             }
         }
 
@@ -105,20 +105,20 @@ class SecretServiceTest
             val provider = modelTestbed.providerFixture().provider
             val stale =
                 modelTestbed.secretsRepository.create(
-                    SecretType.ProviderApiKey,
+                    SecretType.SharedHetznerApiKey,
                     provider.id,
                     EncryptedSecret.encrypt(INSECURE_DEFAULT_SECRET_KEY, 1, "the-api-key"),
                 )
 
             secretService.rotateSecretKeys()
 
-            val rotated = modelTestbed.secretsRepository.get(SecretType.ProviderApiKey, provider.id)!!
+            val rotated = modelTestbed.secretsRepository.get(SecretType.SharedHetznerApiKey, provider.id)!!
             rotated.secret.keyVersion shouldBe 2
             rotated.secret.decrypt("the-rotated-key") shouldBe "the-api-key"
             rotated.generation shouldBe stale.generation
 
             secretService.rotateSecretKeys()
-            modelTestbed.secretsRepository.get(SecretType.ProviderApiKey, provider.id)!!.secret shouldBe rotated.secret
+            modelTestbed.secretsRepository.get(SecretType.SharedHetznerApiKey, provider.id)!!.secret shouldBe rotated.secret
         }
 
         @Test
@@ -133,7 +133,7 @@ class SecretServiceTest
                     EncryptedSecret.encrypt("not-the-version-1-key", 1, "the-private-key"),
                 )
             modelTestbed.secretsRepository.create(
-                SecretType.ProviderApiKey,
+                SecretType.SharedHetznerApiKey,
                 provider.id,
                 EncryptedSecret.encrypt(INSECURE_DEFAULT_SECRET_KEY, 1, "the-api-key"),
             )
@@ -144,7 +144,7 @@ class SecretServiceTest
                 .get(SecretType.EnvironmentSshPrivateKey, environment.id)!!
                 .secret shouldBe corrupt.secret
             modelTestbed.secretsRepository
-                .get(SecretType.ProviderApiKey, provider.id)!!
+                .get(SecretType.SharedHetznerApiKey, provider.id)!!
                 .secret.keyVersion shouldBe 2
         }
 
@@ -160,7 +160,7 @@ class SecretServiceTest
                     EncryptedSecret.encrypt("a-key-that-is-not-configured", 0, "the-private-key"),
                 )
             modelTestbed.secretsRepository.create(
-                SecretType.ProviderApiKey,
+                SecretType.SharedHetznerApiKey,
                 provider.id,
                 EncryptedSecret.encrypt(INSECURE_DEFAULT_SECRET_KEY, 1, "the-api-key"),
             )
@@ -171,7 +171,7 @@ class SecretServiceTest
                 .get(SecretType.EnvironmentSshPrivateKey, environment.id)!!
                 .secret shouldBe orphaned.secret
             modelTestbed.secretsRepository
-                .get(SecretType.ProviderApiKey, provider.id)!!
+                .get(SecretType.SharedHetznerApiKey, provider.id)!!
                 .secret.keyVersion shouldBe 2
         }
 

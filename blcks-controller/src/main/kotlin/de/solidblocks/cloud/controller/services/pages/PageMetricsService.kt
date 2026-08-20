@@ -1,4 +1,4 @@
-package de.solidblocks.cloud.backend.pages
+package de.solidblocks.cloud.controller.services.pages
 
 import de.solidblocks.cloud.backend.metrics.MetricsRange
 import de.solidblocks.cloud.backend.metrics.TimeSeriesGrid

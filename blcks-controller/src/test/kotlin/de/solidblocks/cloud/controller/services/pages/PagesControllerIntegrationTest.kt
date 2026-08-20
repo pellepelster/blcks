@@ -1,4 +1,4 @@
-package de.solidblocks.cloud.backend.pages
+package de.solidblocks.cloud.controller.services.pages
 
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.caddy.CaddyManager

@@ -101,14 +101,14 @@ class SecretsRepositoryTest
         @Test
         fun `rotate keeps only the latest generation for latest-only types`(modelTestbed: ModelTestbed) {
             val provider = modelTestbed.providerFixture().provider
-            repository.create(SecretType.ProviderApiKey, provider.id, encryptedWithDefaultKey("old-key"))
+            repository.create(SecretType.SharedHetznerApiKey, provider.id, encryptedWithDefaultKey("old-key"))
 
-            val rotated = repository.rotate(SecretType.ProviderApiKey, provider.id, encryptedWithDefaultKey("new-key"))
+            val rotated = repository.rotate(SecretType.SharedHetznerApiKey, provider.id, encryptedWithDefaultKey("new-key"))
 
             rotated.generation shouldBe 2
-            repository.listGenerations(SecretType.ProviderApiKey, provider.id) shouldHaveSize 1
+            repository.listGenerations(SecretType.SharedHetznerApiKey, provider.id) shouldHaveSize 1
             repository
-                .get(SecretType.ProviderApiKey, provider.id)!!
+                .get(SecretType.SharedHetznerApiKey, provider.id)!!
                 .secret
                 .decrypt(INSECURE_DEFAULT_SECRET_KEY) shouldBe "new-key"
         }
@@ -117,7 +117,7 @@ class SecretsRepositoryTest
         fun `rotate on a scope without an existing secret creates generation 1`(modelTestbed: ModelTestbed) {
             val provider = modelTestbed.providerFixture().provider
 
-            val created = repository.rotate(SecretType.ProviderApiKey, provider.id, encryptedWithDefaultKey("api-key"))
+            val created = repository.rotate(SecretType.SharedHetznerApiKey, provider.id, encryptedWithDefaultKey("api-key"))
 
             created.generation shouldBe 1
             created.retired.shouldBeNull()
@@ -211,23 +211,23 @@ class SecretsRepositoryTest
         @Test
         fun `get by generation returns null for deleted generations of latest-only types`(modelTestbed: ModelTestbed) {
             val provider = modelTestbed.providerFixture().provider
-            repository.create(SecretType.ProviderApiKey, provider.id, encryptedWithDefaultKey("old-key"))
-            repository.rotate(SecretType.ProviderApiKey, provider.id, encryptedWithDefaultKey("new-key"))
+            repository.create(SecretType.SharedHetznerApiKey, provider.id, encryptedWithDefaultKey("old-key"))
+            repository.rotate(SecretType.SharedHetznerApiKey, provider.id, encryptedWithDefaultKey("new-key"))
 
-            repository.get(SecretType.ProviderApiKey, provider.id, generation = 1).shouldBeNull()
-            repository.get(SecretType.ProviderApiKey, provider.id, generation = 2).shouldNotBeNull()
+            repository.get(SecretType.SharedHetznerApiKey, provider.id, generation = 1).shouldBeNull()
+            repository.get(SecretType.SharedHetznerApiKey, provider.id, generation = 2).shouldNotBeNull()
         }
 
         @Test
         fun `rotate does not reuse generation numbers deleted for latest-only types`(modelTestbed: ModelTestbed) {
             val provider = modelTestbed.providerFixture().provider
-            repository.create(SecretType.ProviderApiKey, provider.id, encryptedWithDefaultKey("key-1"))
-            repository.rotate(SecretType.ProviderApiKey, provider.id, encryptedWithDefaultKey("key-2"))
+            repository.create(SecretType.SharedHetznerApiKey, provider.id, encryptedWithDefaultKey("key-1"))
+            repository.rotate(SecretType.SharedHetznerApiKey, provider.id, encryptedWithDefaultKey("key-2"))
 
-            val rotated = repository.rotate(SecretType.ProviderApiKey, provider.id, encryptedWithDefaultKey("key-3"))
+            val rotated = repository.rotate(SecretType.SharedHetznerApiKey, provider.id, encryptedWithDefaultKey("key-3"))
 
             rotated.generation shouldBe 3
-            repository.listGenerations(SecretType.ProviderApiKey, provider.id) shouldHaveSize 1
+            repository.listGenerations(SecretType.SharedHetznerApiKey, provider.id) shouldHaveSize 1
         }
 
         @Test
@@ -268,7 +268,7 @@ class SecretsRepositoryTest
                         SECRETS.CREATED,
                     ).values(
                         ModelConstants.newId(),
-                        SecretType.ProviderApiKey.secretName,
+                        SecretType.SharedHetznerApiKey.secretName,
                         1,
                         secret.ciphertext,
                         secret.salt,

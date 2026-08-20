@@ -3,9 +3,6 @@ package de.solidblocks.cloud.backend.artifact
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.error.ValidationErrorsException
-import de.solidblocks.cloud.backend.javaspring.JavaSpringController
-import de.solidblocks.cloud.backend.javaspring.model.CreateJavaSpringRequest
-import de.solidblocks.cloud.backend.javaspring.model.UpdateJavaSpringRequest
 import de.solidblocks.cloud.backend.jobs.DisableJobs
 import de.solidblocks.cloud.backend.register.TenantProvisioner
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
@@ -13,6 +10,9 @@ import de.solidblocks.cloud.backend.service.distributionZipBytes
 import de.solidblocks.cloud.backend.service.executableJarBytes
 import de.solidblocks.cloud.backend.service.zipBytes
 import de.solidblocks.cloud.backend.tenant.TenantService
+import de.solidblocks.cloud.controller.services.javaspring.JavaSpringController
+import de.solidblocks.cloud.controller.services.javaspring.model.CreateJavaSpringRequest
+import de.solidblocks.cloud.controller.services.javaspring.model.UpdateJavaSpringRequest
 import de.solidblocks.cloud.model.artifacts.ArtifactType
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
