@@ -565,7 +565,8 @@ env = { ANSIBLE_COLLECTIONS_PATH = "{{config_root}}/blcks-ansible", ANSIBLE_ROLE
 run = """
 ansible-playbook \
   -i output/environments/dev/ansible/inventory.yml \
-  environments/dev/ansible/site.yml
+  -e blcks_environment=dev \
+  environments/modules/ansible/site.yml
 """
 
 [tasks."env:prod:ansible:run"]
@@ -574,7 +575,8 @@ env = { ANSIBLE_COLLECTIONS_PATH = "{{config_root}}/blcks-ansible", ANSIBLE_ROLE
 run = """
 ansible-playbook \
   -i output/environments/prod/ansible/inventory.yml \
-  environments/prod/ansible/site.yml
+  -e blcks_environment=prod \
+  environments/modules/ansible/site.yml
 """
 
 [tasks."env:local:clean"]
