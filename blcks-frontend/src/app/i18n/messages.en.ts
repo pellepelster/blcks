@@ -274,7 +274,6 @@ export const en = {
       servedAt: 'Served at',
     },
     exports: {
-      title: 'Exports',
       description:
         'Export everything this page has published as a zip archive. Preparing one takes a while; the archive is deleted after a few days.',
       action: 'New export',

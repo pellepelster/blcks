@@ -5,12 +5,9 @@
   "private": true,
   "packageManager": "npm@10.9.8",
   "files": [
-    "assets",
-    "scss",
-    "dist"
+    "scss"
   ],
   "scripts": {
-    "build": "sass --no-source-map --quiet-deps --silence-deprecation=import --load-path=node_modules scss/standalone.scss dist/blcks-theme.css",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
@@ -18,7 +15,6 @@
     "bootstrap": "^5.3.8"
   },
   "devDependencies": {
-    "prettier": "^3.8.1",
-    "sass": "^1.83.4"
+    "prettier": "^3.8.1"
   }
 }

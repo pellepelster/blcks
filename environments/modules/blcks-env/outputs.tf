@@ -1,26 +1,11 @@
-output "server_id" {
-  description = "Id of the environment's server."
-  value       = hcloud_server.blcks.id
-}
-
 output "ipv4_address" {
   description = "Public IPv4 address of the environment's server."
   value       = hcloud_primary_ip.ipv4.ip_address
 }
 
-output "volume_id" {
-  description = "Id of the environment's data volume."
-  value       = hcloud_volume.data.id
-}
-
 output "volume_device" {
   description = "Device path the data volume is attached under."
   value       = hcloud_volume.data.linux_device
-}
-
-output "ipv6_address" {
-  description = "Public IPv6 address of the environment's server."
-  value       = cidrhost(hcloud_primary_ip.ipv6.ip_network, 1)
 }
 
 output "ssh_config_file" {
@@ -31,11 +16,6 @@ output "ssh_config_file" {
 output "backup_bucket" {
   description = "Bucket the database backups are written to."
   value       = aws_s3_bucket.backup.bucket
-}
-
-output "backup_user" {
-  description = "IAM user the server writes its backups with."
-  value       = aws_iam_user.backup.name
 }
 
 output "ansible_inventory_file" {
@@ -57,11 +37,6 @@ output "keycloak_repository_url" {
 output "controller_repository_url" {
   description = "ECR repository the environment's controller image is pushed to and pulled from."
   value       = aws_ecr_repository.controller.repository_url
-}
-
-output "dns_zone" {
-  description = "DNS zone the environment's records live in, empty when DNS is disabled."
-  value       = var.dns_zone
 }
 
 output "keycloak_admin_password" {

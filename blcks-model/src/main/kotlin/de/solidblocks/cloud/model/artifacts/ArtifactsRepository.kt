@@ -144,13 +144,6 @@ class ArtifactsRepository(
         permissions: ResourcePermissions,
     ) = list(type, scope, permissions).firstOrNull()
 
-    fun <ID : EntityId> get(
-        type: ArtifactType<ID>,
-        scope: ID,
-        generation: Int,
-        permissions: ResourcePermissions,
-    ) = list(permissions, scopeCondition(type, scope).and(ARTIFACTS.GENERATION.eq(generation))).singleOrNull()
-
     /**
      * Whether a configuration version of its service still references [id]; deleting one that is
      * referenced is refused. Answered from the link table rather than from the configuration

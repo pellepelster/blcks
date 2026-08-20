@@ -23,10 +23,6 @@ open class NamedEntityReference<ID : EntityId, NAME : EntityName>(
     override fun toString(): String = "${id.uuid} (${name.name})"
 }
 
-interface ResourceEntity<ID : EntityId, RESOURCE : EntityResourceId> : Entity<ID> {
-    val resourceId: RESOURCE
-}
-
 open class ResourceEntityReference<ID : EntityId, RESOURCE : EntityResourceId>(
     val id: ID,
     val resourceId: RESOURCE,

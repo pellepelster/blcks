@@ -30,14 +30,27 @@ configurations.all {
 // match the mockito-core managed by the Spring Boot BOM.
 val mockitoAgent = configurations.create("mockitoAgent")
 
+val junitBom = "org.junit:junit-bom:5.12.2"
+
 dependencies {
     implementation("io.github.oshai:kotlin-logging-jvm:7.0.3")
 
     testImplementation("ch.qos.logback:logback-classic:1.5.18")
     testImplementation("io.kotest:kotest-assertions-core:5.9.1")
-	testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.12.2")
+    testImplementation(platform(junitBom))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
     mockitoAgent("org.mockito:mockito-core:5.17.0") { isTransitive = false }
+}
+
+// testFixtures implementing JUnit extensions (e.g. blcks-provider-libvirt's cleanup
+// extension) need the Jupiter API on their own classpath.
+plugins.withId("java-test-fixtures") {
+    dependencies {
+        "testFixturesImplementation"(platform(junitBom))
+        "testFixturesImplementation"("org.junit.jupiter:junit-jupiter-api")
+    }
 }
 
 tasks.test {

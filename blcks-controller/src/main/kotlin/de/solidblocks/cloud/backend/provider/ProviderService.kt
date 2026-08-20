@@ -4,13 +4,11 @@ import de.solidblocks.base.entities.ProviderName
 import de.solidblocks.cloud.model.providers.ProviderEntity
 import de.solidblocks.cloud.model.providers.ProvidersRepository
 import de.solidblocks.cloud.model.resources.ResourcePermissions
-import de.solidblocks.core.secret.SecretService
 import org.springframework.stereotype.Service
 
 @Service
 class ProviderService(
     private val providersRepository: ProvidersRepository,
-    private val secretService: SecretService,
 ) {
     fun create(
         name: String,

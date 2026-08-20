@@ -12,8 +12,6 @@ object Constants {
 
     const val JOB_DATA_ACTIVITY_LOG_ID_KEY = "activityLogId"
 
-    const val PLACEHOLDER_SSH_KEY = "placeholder"
-
     fun triggerName(jobClazz: Class<out Job>) = "${jobClazz.simpleName}-${UUID.randomUUID()}"
 
     fun jobName(jobClazz: Class<out Job>) = jobClazz.simpleName

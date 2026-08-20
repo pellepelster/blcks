@@ -3,13 +3,8 @@ import com.github.gradle.node.npm.task.NpmTask
 plugins {
   base
   id("de.solidblocks.spotless-conventions")
-  id("com.github.node-gradle.node") version "7.1.0"
-  id("org.openapi.generator") version "7.11.0"
-}
-
-node {
-  download.set(true)
-  version.set("22.22.3")
+  id("de.solidblocks.node-conventions")
+  id("org.openapi.generator")
 }
 
 val openApiSpec = project(":blcks-controller").layout.buildDirectory.file("openapi/frontend-openapi.json")

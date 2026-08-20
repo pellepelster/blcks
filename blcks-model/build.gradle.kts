@@ -21,8 +21,8 @@ plugins {
     `java-library`
     `java-test-fixtures`
     id("de.solidblocks.kotlin-conventions")
-    kotlin("plugin.spring") version "2.1.21"
-    kotlin("plugin.serialization") version "2.3.0"
+    kotlin("plugin.spring")
+    kotlin("plugin.serialization")
     id("nu.studer.jooq") version "10.2.1"
 }
 
@@ -67,7 +67,7 @@ tasks.register("generate") {
 }
 
 dependencies {
-    api(platform("org.springframework.boot:spring-boot-dependencies:3.5.6"))
+    api(platform(libs.spring.boot.dependencies))
 
     api(project(":blcks-base"))
     implementation("de.solidblocks:api:0.0.0")

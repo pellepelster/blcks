@@ -95,13 +95,6 @@ class BinaryStorageS3Backend(
         storage.delete(metaPath(bucketPath, key))
     }
 
-    override fun deleteBucket(bucket: String) {
-        // an unknown or invalid bucket is a no-op, there is nothing to remove
-        if (!bucket.matches(BUCKET_NAME_REGEX)) return
-        val bucketPath = resolver.resolve(bucket) ?: return
-        storage.deleteTree(bucketPath)
-    }
-
     override fun listObjects(
         bucket: String,
         prefix: String?,
@@ -248,26 +241,6 @@ class BinaryStorageS3Backend(
         storage.deleteTree(requireUpload(requireBucket(bucket), uploadId))
     }
 
-    override fun listParts(
-        bucket: String,
-        uploadId: String,
-    ): List<PartInfo> {
-        val uploadPath = requireUpload(requireBucket(bucket), uploadId)
-
-        return storage
-            .list(uploadPath)
-            .filter { it.segments.size == 1 && it.segments.single().matches(PART_FILE_REGEX) }
-            .map { entry ->
-                val fileName = entry.segments.single()
-                PartInfo(
-                    partNumber = fileName.removePrefix("part-").toInt(),
-                    etag = storage.open(uploadPath.resolve("$fileName.md5"))?.use { String(it.readBytes()) } ?: "",
-                    size = entry.size,
-                    lastModified = entry.lastModified,
-                )
-            }.sortedBy { it.partNumber }
-    }
-
     private fun info(
         bucketPath: BlobPath,
         key: String,
@@ -353,7 +326,6 @@ class BinaryStorageS3Backend(
 
         private val BUCKET_NAME_REGEX = Regex("[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]")
         private val UPLOAD_ID_REGEX = Regex("[a-f0-9-]{36}")
-        private val PART_FILE_REGEX = Regex("part-\\d{5}")
 
         fun encodeToken(key: String): String = Base64.getUrlEncoder().withoutPadding().encodeToString(key.toByteArray())
 

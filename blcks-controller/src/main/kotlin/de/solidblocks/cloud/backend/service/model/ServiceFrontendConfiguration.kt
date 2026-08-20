@@ -313,15 +313,6 @@ class ChoiceConfigurationOption<out T> private constructor(
         ): ChoiceConfigurationOption<String> =
             ChoiceConfigurationOption(attribute, choices, ChoiceDisplay.card, required, title, description)
 
-        fun multi(
-            attribute: String,
-            choices: List<DropdownChoice>,
-            required: Boolean = false,
-            title: String? = null,
-            description: String? = null,
-        ): ChoiceConfigurationOption<List<String>> =
-            ChoiceConfigurationOption(attribute, choices, ChoiceDisplay.multi, required, title, description)
-
         fun tag(
             attribute: String,
             choices: List<DropdownChoice>,

@@ -2,7 +2,7 @@
 # Runs first: the logs server is where the environment's logs end up, and a
 # failure in the (much longer) controller play would otherwise abort the run
 # before this one was ever reached.
-- name: Configure the dev logs server
+- name: Configure the {{ blcks_environment }} logs server
   hosts: blcks-logs
   gather_facts: true
 
@@ -10,13 +10,18 @@
     - role: blcks.cloud.storage
     - role: blcks.cloud.victorialogs
 
-- name: Configure the dev environment
+- name: Configure the {{ blcks_environment }} environment
   hosts: blcks-controller
   gather_facts: true
 
   vars:
     caddy_dir: "{{ storage_mount_point }}/caddy"
     blcks_debug: "{{ lookup('env', 'BLCKS_DEBUG') | length > 0 }}"
+    # prod runs the pre-built image (augmentation frozen at image build, see the
+    # theme Dockerfile): faster boots, and none of start-dev's relaxed hostname
+    # and HTTPS handling. dev keeps start-dev, which re-augments on boot and so
+    # tolerates an image whose build-time options drifted from the environment.
+    blcks_keycloak_command: "{{ 'start --optimized' if blcks_environment == 'prod' else 'start-dev' }}"
 
   tasks:
     - name: Ensure the caddy directories exist
@@ -161,14 +166,16 @@
         # all containers share this network and reach each other by container
         # name; only caddy publishes ports, everything else stays internal
         docker_quadlet_network: blcks
-        # dev images are republished under the same tag, so a re-run has to
+        # images are republished under the same tag, so a re-run has to
         # restart containers onto the freshly pulled image
         docker_quadlet_pull_always: true
         docker_quadlet_containers:
           - name: keycloak
             image: "{{ blcks_keycloak_image }}"
-            command: start-dev
+            command: "{{ blcks_keycloak_command }}"
             environment:
+              # matches the vendor baked into the image; under --optimized a
+              # differing value here would be ignored, not applied
               KC_DB: postgres
               # podman resolves this to the host the container runs on
               KC_DB_URL: "jdbc:postgresql://host.containers.internal:5432/keycloak"
@@ -176,6 +183,8 @@
               KC_DB_PASSWORD: "{{ blcks_postgres_databases_passwords.keycloak }}"
               KC_BOOTSTRAP_ADMIN_USERNAME: admin
               KC_BOOTSTRAP_ADMIN_PASSWORD: "{{ blcks_keycloak_admin_password }}"
+              # likewise baked in at image build; kept here so start-dev environments
+              # get the health endpoints even from an image built without them
               KC_HEALTH_ENABLED: "true"
               # behind caddy: trust its X-Forwarded-* headers, present the proxied
               # https host to browsers (and as token issuer), keep serving plain
@@ -194,7 +203,7 @@
             # only reachable through caddy, which proxies api.<root domain> here
             # over the shared network
             environment:
-              SPRING_PROFILES_ACTIVE: dev
+              SPRING_PROFILES_ACTIVE: "{{ blcks_environment }}"
               # postgres runs on the host, not as a container, so it stays
               # reachable through podman's host alias
               BLCKS_DB_URL: "jdbc:postgresql://host.containers.internal:5432/blcks"

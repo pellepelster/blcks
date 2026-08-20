@@ -37,8 +37,8 @@ resource "hcloud_zone_rrset" "ipv6" {
   }]
 }
 
-# The servers' private addresses, published under the "internal" label so both
-# sides address each other by name. The addresses only route inside the
+# The logs server's private address, published under the "internal" label so the
+# controller side addresses it by name. The address only routes inside the
 # environment's private network. No AAAA: hcloud private networks are IPv4 only.
 #
 # Note that these records create the node "internal.<zone>", below which the
@@ -46,8 +46,7 @@ resource "hcloud_zone_rrset" "ipv6" {
 # name.
 locals {
   internal_dns_records = var.dns_zone == "" ? {} : {
-    "controller.internal" = local.controller_private_ipv4
-    "logs.internal"       = local.logs_private_ipv4
+    "logs.internal" = local.logs_private_ipv4
   }
 }
 

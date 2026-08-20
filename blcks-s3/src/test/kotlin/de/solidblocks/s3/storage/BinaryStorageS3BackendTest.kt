@@ -263,7 +263,6 @@ class BinaryStorageS3BackendTest {
             .toFile()
             .exists()
             .shouldBeFalse()
-        shouldThrow<NoSuchUploadException> { storage.listParts("bucket1", uploadId) }
     }
 
     @Test
@@ -274,19 +273,6 @@ class BinaryStorageS3BackendTest {
         shouldThrow<NoSuchUploadException> {
             storage.uploadPart("bucket1", "../../escape", 1, "data".byteInputStream())
         }
-    }
-
-    @Test
-    fun `listParts returns uploaded parts in order`() {
-        val uploadId = storage.createMultipartUpload("bucket1", "big.bin", ObjectMetadata())
-        storage.uploadPart("bucket1", uploadId, 2, "two".byteInputStream())
-        storage.uploadPart("bucket1", uploadId, 1, "one".byteInputStream())
-
-        val parts = storage.listParts("bucket1", uploadId)
-
-        parts.map { it.partNumber } shouldContainExactly listOf(1, 2)
-        parts[0].etag shouldBe md5Hex("one".toByteArray())
-        parts[1].size shouldBe 3L
     }
 
     @Test
@@ -312,20 +298,6 @@ class BinaryStorageS3BackendTest {
 
         shouldThrow<NoSuchBucketException> { empty.putObject("bucket1", "key.txt", "x".byteInputStream(), ObjectMetadata()) }
         shouldThrow<NoSuchBucketException> { empty.headObject("bucket1", "key.txt") }
-        // delete is the one operation that stays quiet - there is nothing to remove
-        empty.deleteBucket("bucket1")
-    }
-
-    @Test
-    fun `deleteBucket removes the resolved directory`() {
-        storage.putObject("bucket1", "index.html", "hello".byteInputStream(), ObjectMetadata())
-
-        storage.deleteBucket("bucket1")
-
-        bucketDir()
-            .toFile()
-            .exists()
-            .shouldBeFalse()
     }
 
     private fun String.hexToBytes() = chunked(2).map { it.toInt(16).toByte() }.toByteArray()

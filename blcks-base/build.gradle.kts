@@ -4,10 +4,7 @@ plugins {
 }
 
 dependencies {
-    api(platform("org.springframework.boot:spring-boot-dependencies:3.5.6"))
+    api(platform(libs.spring.boot.dependencies))
     api("org.springframework.boot:spring-boot")
     implementation("org.springframework.security:spring-security-crypto")
-
-    testImplementation(platform("org.junit:junit-bom:5.11.4"))
-    testImplementation("org.junit.jupiter:junit-jupiter")
 }
