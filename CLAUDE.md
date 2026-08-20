@@ -43,7 +43,7 @@ Multi-project Gradle build:
 - JUnit 5 (Jupiter) platform - `@Test`, lifecycle annotations, Testcontainers JUnit integration.
 - Assertions: [Kotest](https://kotest.io/docs/assertions/assertions.html) (`io.kotest:kotest-assertions-core`) only - no AssertJ, JUnit `Assertions`, or `kotlin.test`.
 - Name `@Test` methods with backtick-enclosed natural language describing the behavior (e.g. `` `addUser persists the user` ``), not camelCase. Lifecycle/helper methods keep normal identifiers. (Frontend vitest/Playwright tests use natural `it('…')` descriptions.)
-- Tests that need real infrastructure beyond Postgres - Playwright e2e (`blcks-e2e`) and qemu/libvirt VM tests - are marked `@Tag("integration")` and are excluded from `test`/`check` by default (opt in with `-PincludeIntegration`; wired in `buildSrc` kotlin-conventions). **Never run integration-tagged tests to verify changes**; verify with the unit/repository/service tests instead.
+- Tests that need real infrastructure beyond Postgres - Playwright e2e (`blcks-e2e`) and qemu/libvirt VM tests - are marked `@Tag("integration")` and are excluded from `test`/`check` by default (opt in with `-PincludeIntegration` or `TEST_INCLUDE_INTEGRATION=1`; wired in `buildSrc` kotlin-conventions). **Never run integration-tagged tests to verify changes**; verify with the unit/repository/service tests instead.
 
 ## Build & environment
 

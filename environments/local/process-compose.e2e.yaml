@@ -1,7 +1,7 @@
 version: "0.5"
 
 # The two services the e2e suite drives, plus the suite itself. Started with
-# `process-compose run e2e` (see the dev:test:e2e:preflight-check task), which runs
+# `process-compose run e2e` (see the dev:e2e:preflight-check task), which runs
 # the suite attached, its dependencies in the background, and shuts them down again
 # whatever the suite reports. Everything else the suite needs - Keycloak, Mailpit,
 # caddy, Postgres - comes from the docker compose stacks next to this file.

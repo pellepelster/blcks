@@ -344,7 +344,7 @@ run = [
 ]
 
 [tasks."dev:controller:preflight-check"]
-description = "Run the frontend unit and story tests"
+description = "Run the controller unit tests"
 run = [
     "mise dev:controller:test:unit",
 ]
