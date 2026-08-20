@@ -7,7 +7,7 @@ import { buildForm, ConfigOption, populateForm, type ConfigSection } from '../dy
 /**
  * Visual story page for the {@link ConfigOption} renderer, exercised by the
  * Playwright spec. Shows every backend `ConfigurationOption` type with a
- * pre-populated value: text, secret, number, all four choice displays, list,
+ * pre-populated value: text, number, all four choice displays, list,
  * keyvalue and an (unregistered) custom option.
  */
 
@@ -44,18 +44,6 @@ const STORIES: Story[] = [
       attribute: 'hostname',
       title: 'Hostname',
       description: 'Plain single-line text input.',
-      required: true,
-      readonly: false,
-    },
-  },
-  {
-    story: 'secret',
-    heading: 'Secret',
-    option: {
-      type: 'secret',
-      attribute: 'password',
-      title: 'Password',
-      description: 'Masked text input.',
       required: true,
       readonly: false,
     },

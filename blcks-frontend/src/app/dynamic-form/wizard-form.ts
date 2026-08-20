@@ -48,7 +48,6 @@ export function optionTitle(option: { attribute: string; title?: string }): stri
 /** Option `type` discriminator values handled by a built-in control. */
 export const OPTION_TYPE = {
   text: 'text',
-  secret: 'secret',
   number: 'number',
   boolean: 'boolean',
   choice: 'choice',

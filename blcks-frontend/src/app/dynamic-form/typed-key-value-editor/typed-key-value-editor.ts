@@ -78,8 +78,6 @@ export class TypedKeyValueEditor {
 
   protected inputType(key: TypedKeyValueConfigurationOptionAllOfKeys): string {
     switch (key.type) {
-      case OPTION_TYPE.secret:
-        return 'password';
       case OPTION_TYPE.number:
         return 'number';
       default:

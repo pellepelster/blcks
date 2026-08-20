@@ -18,7 +18,6 @@ const PAGES_CONFIG = {
         title: 'General',
         options: [
           { type: 'text', attribute: 'name', readonly: true },
-          { type: 'secret', attribute: 'token' },
           { type: 'entitylist', attribute: 'domains', entity: 'domains', title: 'Domains' },
         ],
       },
@@ -75,13 +74,6 @@ describe('ServiceView', () => {
 
     expect(el.textContent).toContain('Domains');
     expect(el.textContent).toContain('-');
-  });
-
-  it('masks secret values', () => {
-    const el = render({ id: '1', name: 'my-site', type: 'pages', token: 'hunter2' });
-
-    expect(el.textContent).not.toContain('hunter2');
-    expect(el.textContent).toContain('••••••••');
   });
 
   it('shows not found for a service of a different type', () => {

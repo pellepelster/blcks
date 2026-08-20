@@ -20,16 +20,6 @@ test.describe('ConfigurationOption controls story', () => {
     await story.screenshot({ path: 'e2e/__screenshots__/config-option-text.png' });
   });
 
-  test('renders a secret option as a masked input', async ({ page }) => {
-    const story = page.locator('[data-story="secret"]');
-    const input = story.locator('input');
-
-    await expect(input).toHaveAttribute('type', 'password');
-    await expect(input).toHaveValue('hunter2');
-
-    await story.screenshot({ path: 'e2e/__screenshots__/config-option-secret.png' });
-  });
-
   test('renders a number option as a number input', async ({ page }) => {
     const story = page.locator('[data-story="number"]');
     const input = story.locator('input');

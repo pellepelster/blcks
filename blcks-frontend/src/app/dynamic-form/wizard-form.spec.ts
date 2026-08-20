@@ -31,7 +31,7 @@ const wizard: ServiceFrontendConfigurationCreateWizard = {
           type: 'vertical',
           options: [
             { attribute: 'name', type: 'text', required: false, readonly: false },
-            { attribute: 'password', type: 'secret', required: false, readonly: false },
+            { attribute: 'password', type: 'text', required: false, readonly: false },
           ],
           children: [
             {
