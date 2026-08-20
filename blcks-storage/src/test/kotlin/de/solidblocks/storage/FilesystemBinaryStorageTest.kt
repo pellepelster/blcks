@@ -2,6 +2,7 @@ package de.solidblocks.storage
 
 import de.solidblocks.base.entities.ServiceResourceId
 import de.solidblocks.base.entities.TenantResourceId
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
@@ -55,6 +56,65 @@ class FilesystemBinaryStorageTest {
 
         storage.stat(target).shouldBeNull()
         Files.list(rootPath.resolve("tmp")).use { it.findAny().isPresent }.shouldBeFalse()
+    }
+
+    @Test
+    fun `openRange reads the requested slice`() {
+        val path = path(segments = arrayOf("data", "archive.zip"))
+        storage.write(path, "0123456789".byteInputStream())
+
+        storage.openRange(path, 3, 4)!!.use { String(it.readBytes()) } shouldBe "3456"
+    }
+
+    @Test
+    fun `openRange reads to the end when the length reaches past it`() {
+        val path = path(segments = arrayOf("data", "archive.zip"))
+        storage.write(path, "0123456789".byteInputStream())
+
+        storage.openRange(path, 7, 100)!!.use { String(it.readBytes()) } shouldBe "789"
+    }
+
+    @Test
+    fun `openRange from the start reads the whole blob`() {
+        val path = path(segments = arrayOf("data", "archive.zip"))
+        storage.write(path, "0123456789".byteInputStream())
+
+        storage.openRange(path, 0, 10)!!.use { String(it.readBytes()) } shouldBe "0123456789"
+    }
+
+    @Test
+    fun `openRange at or past the end reads nothing`() {
+        val path = path(segments = arrayOf("data", "archive.zip"))
+        storage.write(path, "0123456789".byteInputStream())
+
+        storage.openRange(path, 10, 5)!!.use { String(it.readBytes()) } shouldBe ""
+    }
+
+    /** The InputStream contract: a zero length read returns 0, even once the range is spent. */
+    @Test
+    fun `a range stream answers a zero length read with 0 rather than end of stream`() {
+        val path = path(segments = arrayOf("data", "archive.zip"))
+        storage.write(path, "0123456789".byteInputStream())
+
+        storage.openRange(path, 0, 4)!!.use { stream ->
+            stream.readBytes().size shouldBe 4
+            stream.read(ByteArray(8), 0, 0) shouldBe 0
+            stream.read(ByteArray(8), 0, 8) shouldBe -1
+        }
+    }
+
+    @Test
+    fun `openRange returns null for a missing blob`() {
+        storage.openRange(path(segments = arrayOf("data", "missing.zip")), 0, 10).shouldBeNull()
+    }
+
+    @Test
+    fun `openRange rejects a negative offset or length`() {
+        val path = path(segments = arrayOf("data", "archive.zip"))
+        storage.write(path, "0123456789".byteInputStream())
+
+        shouldThrow<IllegalArgumentException> { storage.openRange(path, -1, 5) }
+        shouldThrow<IllegalArgumentException> { storage.openRange(path, 0, -5) }
     }
 
     @Test

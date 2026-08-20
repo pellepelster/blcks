@@ -3,6 +3,7 @@ package de.solidblocks.cloud.backend.artifact
 import de.solidblocks.base.entities.ArtifactId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.backend.artifact.model.ArtifactResponse
+import de.solidblocks.cloud.backend.download.blobDownload
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.service.ServiceManagerRegistry
@@ -19,7 +20,6 @@ import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.responses.ApiResponses
-import org.springframework.core.io.InputStreamResource
 import org.springframework.core.io.Resource
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -30,6 +30,7 @@ import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestPart
 import org.springframework.web.bind.annotation.ResponseStatus
@@ -129,8 +130,9 @@ class ArtifactsController(
     }
 
     /**
-     * Streams the stored bytes. An [InputStreamResource] rather than a file: the blob store is
-     * the only thing that knows where they are, and it hands out a stream.
+     * Streams the stored bytes, answering a `Range` request with the requested slice so an
+     * interrupted download of a large artifact can be resumed (see blobDownload). The blob
+     * store is the only thing that knows where the bytes are; this only hands its streams on.
      */
     @Operation(operationId = "downloadArtifact")
     @GetMapping(value = ["/artifacts/{id}"], produces = [MediaType.APPLICATION_OCTET_STREAM_VALUE])
@@ -145,12 +147,15 @@ class ArtifactsController(
                 ),
             ],
         ),
+        ApiResponse(responseCode = "206", description = "The requested slice of the file", content = [Content()]),
         ApiResponse(responseCode = "404", description = "No such artifact", content = [Content()]),
         ApiResponse(responseCode = "410", description = "The stored bytes are gone", content = [Content()]),
+        ApiResponse(responseCode = "416", description = "The range starts past the file's end", content = [Content()]),
     )
     fun download(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @PathVariable id: UUID,
+        @RequestHeader(HttpHeaders.RANGE, required = false) range: String?,
     ): ResponseEntity<Resource> {
         // the permission filter is part of the lookup, so another tenant's artifact is simply
         // not found rather than refused
@@ -158,16 +163,13 @@ class ArtifactsController(
             artifactService.get(ArtifactId(id), principal.permissions())
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
-        val content =
-            artifactService.open(artifact)
-                ?: throw ResponseStatusException(HttpStatus.GONE, "the stored file is no longer available")
-
-        return ResponseEntity
-            .ok()
-            .contentType(MediaType.APPLICATION_OCTET_STREAM)
-            .contentLength(artifact.sizeBytes)
-            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"${artifact.filename}\"")
-            .body(InputStreamResource(content))
+        return blobDownload(
+            filename = artifact.filename,
+            sizeBytes = artifact.sizeBytes,
+            rangeHeader = range,
+            open = { artifactService.open(artifact) },
+            openRange = { offset, length -> artifactService.openRange(artifact, offset, length) },
+        ) ?: throw ResponseStatusException(HttpStatus.GONE, "the stored file is no longer available")
     }
 
     @Operation(operationId = "deleteArtifact")

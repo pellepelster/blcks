@@ -172,7 +172,7 @@ class TakeoutServiceTest
             sha256Of(finished) shouldBe finished.sha256
 
             val download = takeoutService.download(takeout.id, adminPermissions()).shouldNotBeNull()
-            entryNames(download.content) shouldContain "takeout.json"
+            entryNames(takeoutService.open(download)!!) shouldContain "takeout.json"
         }
 
         @Test

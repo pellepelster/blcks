@@ -89,6 +89,16 @@ open class ArtifactService(
     /** The blob's content, or null when the artifact has no bytes on this storage. */
     open fun open(artifact: ArtifactEntity): InputStream? = storage.open(blobPath(artifact))
 
+    /**
+     * At most [length] bytes of the artifact from [offset], for a download being resumed. The
+     * range is clamped to the stored bytes (see [BinaryStorage.openRange]).
+     */
+    open fun openRange(
+        artifact: ArtifactEntity,
+        offset: Long,
+        length: Long,
+    ): InputStream? = storage.openRange(blobPath(artifact), offset, length)
+
     open fun <ID : EntityId> latest(
         type: ArtifactType<ID>,
         scope: ID,

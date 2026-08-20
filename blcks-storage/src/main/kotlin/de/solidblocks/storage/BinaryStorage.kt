@@ -42,6 +42,21 @@ interface BinaryStorage {
     /** null when the blob does not exist */
     fun open(path: BlobPath): InputStream?
 
+    /**
+     * At most [length] bytes of the blob starting at [offset], for a reader that wants part of
+     * it - a download resumed after an interruption, say. Null when the blob does not exist.
+     *
+     * The range is clamped to what the blob holds, so a length reaching past its end reads to
+     * the end instead of failing, and an offset at or past the end yields an empty stream. A
+     * caller that has to tell those apart (an HTTP range request must answer 416) stats the
+     * blob first.
+     */
+    fun openRange(
+        path: BlobPath,
+        offset: Long,
+        length: Long,
+    ): InputStream?
+
     fun stat(path: BlobPath): BlobInfo?
 
     /** Idempotent, deleting a missing blob is not an error. */

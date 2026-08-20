@@ -2,7 +2,10 @@ package de.solidblocks.storage
 
 import java.io.InputStream
 import java.io.OutputStream
+import java.nio.channels.Channels
+import java.nio.file.DirectoryNotEmptyException
 import java.nio.file.Files
+import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.util.UUID
@@ -10,9 +13,49 @@ import kotlin.io.path.exists
 import kotlin.io.path.isRegularFile
 import kotlin.streams.asSequence
 
+/** Reads at most [remaining] bytes of [delegate], so a range never runs past its end. */
+private class LimitedInputStream(
+    private val delegate: InputStream,
+    private var remaining: Long,
+) : InputStream() {
+    override fun read(): Int {
+        if (remaining <= 0) return -1
+        val read = delegate.read()
+        if (read >= 0) remaining--
+        return read
+    }
+
+    override fun read(
+        buffer: ByteArray,
+        offset: Int,
+        length: Int,
+    ): Int {
+        // the InputStream contract: a zero length read returns 0, even at the end
+        if (length == 0) return 0
+        if (remaining <= 0) return -1
+        val read = delegate.read(buffer, offset, minOf(length.toLong(), remaining).toInt())
+        if (read > 0) remaining -= read
+        return read
+    }
+
+    override fun available() = minOf(delegate.available().toLong(), remaining).toInt()
+
+    override fun close() = delegate.close()
+}
+
 /**
  * Stores blobs as plain files below [rootPath]. Writes stream into `<root>/tmp` and are moved
- * into place atomically; directories left empty by deletes are pruned.
+ * into place atomically; directories left empty by deletes are pruned. `tmp` cannot collide
+ * with blob data - every [BlobPath] renders below `tenants/` - and a staged file left behind
+ * by a crash sits there unaddressable until an operator removes it.
+ *
+ * Reads race deletes gracefully: a blob deleted between existence check and open reads as
+ * absent, the same answer the check itself would have given a moment later.
+ *
+ * Durability is what the filesystem gives an atomic rename, no more: nothing is fsynced, so a
+ * power loss right after [write] returns can lose the blob while a database row referencing it
+ * survives. Callers that hand out blob references treat a missing blob as gone, not as an
+ * error, which is also what heals this.
  */
 class FilesystemBinaryStorage(
     private val rootPath: Path,
@@ -41,7 +84,14 @@ class FilesystemBinaryStorage(
             Files.deleteIfExists(staged)
             throw e
         }
-        Files.move(staged, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        try {
+            Files.move(staged, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } catch (_: NoSuchFileException) {
+            // a concurrent delete pruned the freshly created parent before the move landed;
+            // recreate it and finish - the write happened after the delete, so it wins
+            Files.createDirectories(target.parent)
+            Files.move(staged, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        }
 
         return info(target)
     }
@@ -49,13 +99,45 @@ class FilesystemBinaryStorage(
     override fun open(path: BlobPath): InputStream? {
         val file = resolve(path)
         if (!file.isRegularFile()) return null
-        return Files.newInputStream(file)
+        return try {
+            Files.newInputStream(file)
+        } catch (_: NoSuchFileException) {
+            // deleted between the check and the open; absent either way
+            null
+        }
+    }
+
+    override fun openRange(
+        path: BlobPath,
+        offset: Long,
+        length: Long,
+    ): InputStream? {
+        require(offset >= 0) { "offset must not be negative, was $offset" }
+        require(length >= 0) { "length must not be negative, was $length" }
+
+        val file = resolve(path)
+        if (!file.isRegularFile()) return null
+
+        return try {
+            val size = Files.size(file)
+            val start = minOf(offset, size)
+            // seek rather than skip: the file is opened at the offset, so a resumed download of a
+            // large blob does not read everything before it
+            val channel = Files.newByteChannel(file).position(start)
+            LimitedInputStream(Channels.newInputStream(channel), minOf(length, size - start))
+        } catch (_: NoSuchFileException) {
+            null
+        }
     }
 
     override fun stat(path: BlobPath): BlobInfo? {
         val file = resolve(path)
         if (!file.isRegularFile()) return null
-        return info(file)
+        return try {
+            info(file)
+        } catch (_: NoSuchFileException) {
+            null
+        }
     }
 
     override fun delete(path: BlobPath) {
@@ -72,7 +154,14 @@ class FilesystemBinaryStorage(
                     .asSequence()
                     .toList()
                     .asReversed()
-                    .forEach { Files.deleteIfExists(it) }
+                    .forEach {
+                        try {
+                            Files.deleteIfExists(it)
+                        } catch (_: DirectoryNotEmptyException) {
+                            // something was written into it mid delete; what survives is for the
+                            // caller to find with [list], not a failure of the deletes that worked
+                        }
+                    }
             }
         }
         pruneEmptyParents(dir.parent)
@@ -88,12 +177,17 @@ class FilesystemBinaryStorage(
                 stream
                     .asSequence()
                     .filter { it.isRegularFile() }
-                    .map { file ->
-                        BlobListEntry(
-                            segments = dir.relativize(file).map { it.toString() },
-                            size = Files.size(file),
-                            lastModified = Files.getLastModifiedTime(file).toInstant(),
-                        )
+                    .mapNotNull { file ->
+                        try {
+                            BlobListEntry(
+                                segments = dir.relativize(file).map { it.toString() },
+                                size = Files.size(file),
+                                lastModified = Files.getLastModifiedTime(file).toInstant(),
+                            )
+                        } catch (_: NoSuchFileException) {
+                            // deleted mid walk; a listing taken a moment later would not have it
+                            null
+                        }
                     }.toList()
             }.sortedBy { it.path }
     }
@@ -107,7 +201,13 @@ class FilesystemBinaryStorage(
         var current = from
         while (current != null && current != rootPath && current.startsWith(rootPath)) {
             if (!current.exists() || Files.list(current).use { it.findAny().isPresent }) return
-            Files.deleteIfExists(current)
+            try {
+                Files.deleteIfExists(current)
+            } catch (_: DirectoryNotEmptyException) {
+                // a concurrent write landed a file after the emptiness check; the directory is
+                // in use again, so there is nothing left to prune
+                return
+            }
             current = current.parent
         }
     }

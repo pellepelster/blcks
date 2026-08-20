@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.mock.web.MockMultipartFile
 import org.springframework.web.server.ResponseStatusException
@@ -140,7 +141,7 @@ class ArtifactsControllerTest
             val other = provisionTenant()
             val error =
                 shouldThrow<ResponseStatusException> {
-                    controller.download(principal(other), UUID.fromString(artifact.id))
+                    controller.download(principal(other), UUID.fromString(artifact.id), null)
                 }
 
             error.statusCode shouldBe HttpStatus.NOT_FOUND
@@ -158,10 +159,65 @@ class ArtifactsControllerTest
                     jar("the actual bytes"),
                 )
 
-            val response = controller.download(principal(tenant), UUID.fromString(artifact.id))
+            val response = controller.download(principal(tenant), UUID.fromString(artifact.id), null)
 
             response.statusCode shouldBe HttpStatus.OK
             response.body!!.inputStream.use { String(it.readBytes()) } shouldBe "the actual bytes"
+        }
+
+        @Test
+        fun `a ranged download resumes mid file with the requested slice`() {
+            val tenant = provisionTenant()
+            val service = service(tenant)
+            val artifact =
+                controller.upload(
+                    principal(tenant),
+                    UUID.fromString(service.id),
+                    ArtifactType.JavaSpringJar.artifactName,
+                    jar("0123456789"),
+                )
+
+            val response = controller.download(principal(tenant), UUID.fromString(artifact.id), "bytes=4-")
+
+            response.statusCode shouldBe HttpStatus.PARTIAL_CONTENT
+            response.headers.getFirst(HttpHeaders.CONTENT_RANGE) shouldBe "bytes 4-9/10"
+            response.body!!.inputStream.use { String(it.readBytes()) } shouldBe "456789"
+        }
+
+        @Test
+        fun `a range past the end is unsatisfiable rather than empty`() {
+            val tenant = provisionTenant()
+            val service = service(tenant)
+            val artifact =
+                controller.upload(
+                    principal(tenant),
+                    UUID.fromString(service.id),
+                    ArtifactType.JavaSpringJar.artifactName,
+                    jar("0123456789"),
+                )
+
+            val response = controller.download(principal(tenant), UUID.fromString(artifact.id), "bytes=100-")
+
+            response.statusCode shouldBe HttpStatus.REQUESTED_RANGE_NOT_SATISFIABLE
+            response.headers.getFirst(HttpHeaders.CONTENT_RANGE) shouldBe "bytes */10"
+        }
+
+        @Test
+        fun `a malformed range falls back to the whole file`() {
+            val tenant = provisionTenant()
+            val service = service(tenant)
+            val artifact =
+                controller.upload(
+                    principal(tenant),
+                    UUID.fromString(service.id),
+                    ArtifactType.JavaSpringJar.artifactName,
+                    jar("0123456789"),
+                )
+
+            val response = controller.download(principal(tenant), UUID.fromString(artifact.id), "bytes=nonsense")
+
+            response.statusCode shouldBe HttpStatus.OK
+            response.body!!.inputStream.use { String(it.readBytes()) } shouldBe "0123456789"
         }
 
         @Test

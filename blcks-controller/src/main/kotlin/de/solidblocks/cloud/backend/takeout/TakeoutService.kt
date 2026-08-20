@@ -29,12 +29,6 @@ import java.time.OffsetDateTime
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
 
-data class TakeoutDownload(
-    val takeout: TakeoutEntity,
-    /** The archive's bytes; the caller closes them. */
-    val content: InputStream,
-)
-
 /**
  * Owns takeout requests and the archives they produce. The export itself runs in
  * [TakeoutJob], one job per takeout, so a slow export never blocks a request.
@@ -153,18 +147,27 @@ class TakeoutService(
     fun download(
         id: TakeoutId,
         permissions: ResourcePermissions,
-    ): TakeoutDownload? {
+    ): TakeoutEntity? {
         val takeout = repository.get(id, permissions) ?: return null
         if (takeout.status != TakeoutStatus.finished) return null
         takeout.path ?: return null
 
-        val content = storage.open(takeoutBlobPath(takeout))
-        if (content == null) {
+        if (storage.stat(takeoutBlobPath(takeout)) == null) {
             logger.warn { "takeout ${takeout.resourceId.id} claims an archive the store does not have" }
             return null
         }
-        return TakeoutDownload(takeout, content)
+        return takeout
     }
+
+    /** The archive's bytes; the caller closes them. */
+    fun open(takeout: TakeoutEntity): InputStream? = storage.open(takeoutBlobPath(takeout))
+
+    /** At most [length] bytes of the archive from [offset], for a download being resumed. */
+    fun openRange(
+        takeout: TakeoutEntity,
+        offset: Long,
+        length: Long,
+    ): InputStream? = storage.openRange(takeoutBlobPath(takeout), offset, length)
 
     /**
      * Housekeeping the per-takeout jobs cannot do: deleting archives nobody may download
