@@ -5,7 +5,7 @@ Multi-project Gradle build:
 - `blcks-controller` - Spring Boot (Kotlin) REST API; `dockerBuild` packages it as the `blcks-controller` image (`mise dev:controller:build`).
 - `blcks-model` - jOOQ data model/repositories; codegen applies the Liquibase changelog to the local Postgres `jooq` database (localhost:5432, provisioned by `mise env:local:clean-start`).
 - `blcks-frontend` - Angular app; API client generated from the controller's OpenAPI spec.
-- `blcks-theme` - shared infra::provision design system (npm package `blcks-theme`): design tokens, Bootstrap variable overrides and custom components, consumed by the frontend and the Keycloak theme as a `file:` dependency; `npm run build` compiles a standalone CSS bundle for static pages.
+- `blcks-theme` - shared infra::provision design system (npm package `blcks-theme`): design tokens, Bootstrap variable overrides and custom components, consumed by the frontend and the Keycloak theme as a `file:` dependency.
 - `blcks-keycloak` - Kotlin library for the Keycloak admin API (`KeycloakManager`, `KeycloakConfig`/`KeycloakProperties`); the controller imports `KeycloakConfig` to get the beans.
 - `blcks-keycloak-theme` - Keycloakify (Angular) login theme. `dockerBuild` bakes it into the `blcks-keycloak` image (`mise dev:keycloak:build`). Preview via `mise dev:keycloak:storybook`.
 
