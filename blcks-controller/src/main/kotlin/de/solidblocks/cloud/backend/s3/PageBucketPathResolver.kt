@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component
 
 /**
  * Places every bucket below `tenants/<tenant resource id>/services/<service resource
- * id>/s3-data` instead of a flat layout. The bucket name on the wire stays
+ * id>/s3` instead of a flat layout. The bucket name on the wire stays
  * `<tenant name>-<page service name>`; only the on-disk location is id-based, so it
  * survives renames and groups all of a tenant's data under one directory (which is
  * what the tenant wipe deletes, see TenantStorageManager).

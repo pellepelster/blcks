@@ -90,7 +90,7 @@ class PageBucketPathResolverTest
 
             val resolved = resolver.resolve(PagesService.bucket(tenant.name.name, "my-page"))
 
-            resolved.toString() shouldBe "tenants/${tenant.resourceId.id}/services/${page.resourceId.id}/s3-data"
+            resolved.toString() shouldBe "tenants/${tenant.resourceId.id}/services/${page.resourceId.id}/s3"
             // the web server serves the same files by path, so the two must not drift apart
             resolved.toString() shouldBe ModelConstants.serviceS3DataDir(tenant.resourceId.id, page.resourceId.id)
         }

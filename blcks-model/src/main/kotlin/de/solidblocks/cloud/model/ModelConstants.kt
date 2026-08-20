@@ -55,12 +55,12 @@ object ModelConstants {
     fun tenantDataDir(tenantResourceId: String) = "tenants/$tenantResourceId"
 
     /** The directory a service's S3 storage lives in, below the service's own directory. */
-    const val SERVICE_S3_DATA_DIRECTORY = "s3-data"
+    const val SERVICE_S3_DATA_DIRECTORY = "s3"
 
     /**
      * The directory an entity's uploaded artifacts live in, below its own directory - a
      * sibling of [SERVICE_S3_DATA_DIRECTORY] and deliberately outside it: caddy is rooted
-     * at `<s3-data>/data` (see CaddyProxyManager), so nothing here is ever served without
+     * at `<s3>/data` (see CaddyProxyManager), so nothing here is ever served without
      * going through the authenticated API.
      */
     const val ARTIFACTS_DIRECTORY = "artifacts"
