@@ -1,0 +1,236 @@
+package de.solidblocks.cloud.backend.artifact
+
+import de.solidblocks.base.entities.TenantName
+import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
+import de.solidblocks.cloud.backend.javaspring.JavaSpringController
+import de.solidblocks.cloud.backend.javaspring.model.CreateJavaSpringRequest
+import de.solidblocks.cloud.backend.javaspring.model.UpdateJavaSpringRequest
+import de.solidblocks.cloud.backend.jobs.DisableJobs
+import de.solidblocks.cloud.backend.register.TenantProvisioner
+import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
+import de.solidblocks.cloud.backend.service.JavaSpringService
+import de.solidblocks.cloud.model.artifacts.ArtifactType
+import de.solidblocks.cloud.model.extension.ModelTestbedExtension
+import de.solidblocks.cloud.model.randomName
+import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.tenants.TenantEntity
+import de.solidblocks.cloud.backend.tenant.TenantService
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.http.HttpStatus
+import org.springframework.mock.web.MockMultipartFile
+import org.springframework.web.server.ResponseStatusException
+import java.util.UUID
+
+@SpringBootTest(classes = [BackendServiceTestConfiguration::class])
+@DisableJobs
+@ExtendWith(ModelTestbedExtension::class)
+class ArtifactsControllerTest
+    @Autowired
+    constructor(
+        private val controller: ArtifactsController,
+        private val javaSpringController: JavaSpringController,
+        private val tenantProvisioner: TenantProvisioner,
+        private val tenantService: TenantService,
+    ) {
+        private fun provisionTenant(): TenantEntity {
+            val name = randomName("tenant")
+            tenantProvisioner.provision(name, UUID.randomUUID().toString())
+            return tenantService.getByName(TenantName(name), adminPermissions())!!
+        }
+
+        private fun principal(tenant: TenantEntity) =
+            SolidblocksJwtPrincipal(
+                subject = UUID.randomUUID().toString(),
+                email = "actor@blcks.local",
+                groups = listOf("/${tenant.name.name}"),
+                tenant = tenant.id,
+                tenantName = tenant.name,
+            )
+
+        private fun jar(content: String = "jar bytes") =
+            MockMultipartFile("file", "app.jar", "application/java-archive", content.toByteArray())
+
+        private fun service(tenant: TenantEntity) =
+            javaSpringController.create(principal(tenant), CreateJavaSpringRequest(randomName("checkout")))
+
+        @Test
+        fun `upload stores the jar as a generation of the service`() {
+            val tenant = provisionTenant()
+            val service = service(tenant)
+
+            val artifact =
+                controller.upload(
+                    principal(tenant),
+                    UUID.fromString(service.id),
+                    ArtifactType.JavaSpringJar.artifactName,
+                    jar(),
+                )
+
+            artifact.generation shouldBe 1
+            artifact.filename shouldBe "app.jar"
+            artifact.service shouldBe service.id
+            artifact.sizeBytes shouldBe "jar bytes".length.toLong()
+            artifact.pinned shouldBe false
+        }
+
+        @Test
+        fun `uploading again lists both generations, newest first`() {
+            val tenant = provisionTenant()
+            val service = service(tenant)
+            val id = UUID.fromString(service.id)
+            val name = ArtifactType.JavaSpringJar.artifactName
+
+            controller.upload(principal(tenant), id, name, jar("first"))
+            controller.upload(principal(tenant), id, name, jar("second"))
+
+            val listed = controller.list(principal(tenant), id, name)
+            listed shouldHaveSize 2
+            listed.map { it.generation } shouldBe listOf(2, 1)
+        }
+
+        @Test
+        fun `an artifact the service type does not declare is refused`() {
+            val tenant = provisionTenant()
+            val service = service(tenant)
+
+            val error =
+                shouldThrow<ResponseStatusException> {
+                    controller.upload(principal(tenant), UUID.fromString(service.id), "container-image", jar())
+                }
+
+            error.statusCode shouldBe HttpStatus.BAD_REQUEST
+        }
+
+        @Test
+        fun `an empty upload is refused`() {
+            val tenant = provisionTenant()
+            val service = service(tenant)
+
+            val error =
+                shouldThrow<ResponseStatusException> {
+                    controller.upload(
+                        principal(tenant),
+                        UUID.fromString(service.id),
+                        ArtifactType.JavaSpringJar.artifactName,
+                        MockMultipartFile("file", "app.jar", "application/java-archive", ByteArray(0)),
+                    )
+                }
+
+            error.statusCode shouldBe HttpStatus.BAD_REQUEST
+        }
+
+        @Test
+        fun `another tenant cannot see or download the artifact`() {
+            val tenant = provisionTenant()
+            val service = service(tenant)
+            val artifact =
+                controller.upload(
+                    principal(tenant),
+                    UUID.fromString(service.id),
+                    ArtifactType.JavaSpringJar.artifactName,
+                    jar(),
+                )
+
+            val other = provisionTenant()
+            val error =
+                shouldThrow<ResponseStatusException> {
+                    controller.download(principal(other), UUID.fromString(artifact.id))
+                }
+
+            error.statusCode shouldBe HttpStatus.NOT_FOUND
+        }
+
+        @Test
+        fun `download streams back what was uploaded`() {
+            val tenant = provisionTenant()
+            val service = service(tenant)
+            val artifact =
+                controller.upload(
+                    principal(tenant),
+                    UUID.fromString(service.id),
+                    ArtifactType.JavaSpringJar.artifactName,
+                    jar("the actual bytes"),
+                )
+
+            val response = controller.download(principal(tenant), UUID.fromString(artifact.id))
+
+            response.statusCode shouldBe HttpStatus.OK
+            response.body!!.inputStream.use { String(it.readBytes()) } shouldBe "the actual bytes"
+        }
+
+        @Test
+        fun `delete removes an unselected generation`() {
+            val tenant = provisionTenant()
+            val service = service(tenant)
+            val id = UUID.fromString(service.id)
+            val name = ArtifactType.JavaSpringJar.artifactName
+            val artifact = controller.upload(principal(tenant), id, name, jar())
+
+            controller.delete(principal(tenant), UUID.fromString(artifact.id))
+
+            controller.list(principal(tenant), id, name).shouldBeEmpty()
+        }
+
+        /** The whole point of generations: selecting one and uploading a newer one both work. */
+        @Test
+        fun `the service runs the generation its update selected`() {
+            val tenant = provisionTenant()
+            val service = service(tenant)
+            val id = UUID.fromString(service.id)
+            val name = ArtifactType.JavaSpringJar.artifactName
+
+            val first = controller.upload(principal(tenant), id, name, jar("first"))
+            javaSpringController.update(principal(tenant), id, UpdateJavaSpringRequest(first.id))
+
+            // a newer upload does not change what the service is set to run
+            controller.upload(principal(tenant), id, name, jar("second"))
+            javaSpringController.get(principal(tenant), id).artifact shouldBe first.id
+        }
+
+        @Test
+        fun `selecting a jar that belongs to another service is refused`() {
+            val tenant = provisionTenant()
+            val service = service(tenant)
+            val other = service(tenant)
+
+            val artifact =
+                controller.upload(
+                    principal(tenant),
+                    UUID.fromString(other.id),
+                    ArtifactType.JavaSpringJar.artifactName,
+                    jar(),
+                )
+
+            shouldThrow<Exception> {
+                javaSpringController.update(
+                    principal(tenant),
+                    UUID.fromString(service.id),
+                    UpdateJavaSpringRequest(artifact.id),
+                )
+            }
+        }
+
+        @Test
+        fun `an unknown service id is not found`() {
+            val tenant = provisionTenant()
+
+            val error =
+                shouldThrow<ResponseStatusException> {
+                    controller.upload(
+                        principal(tenant),
+                        UUID.randomUUID(),
+                        ArtifactType.JavaSpringJar.artifactName,
+                        jar(),
+                    )
+                }
+
+            error.statusCode shouldBe HttpStatus.NOT_FOUND
+        }
+    }

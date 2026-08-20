@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.backend.service
 
 import de.solidblocks.base.ErrorMessage
+import de.solidblocks.base.entities.ArtifactId
 import de.solidblocks.cloud.backend.log.ActivityLogMessage
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfiguration
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
@@ -74,6 +75,17 @@ interface ServiceManager {
         configuration: Map<String, Any>,
         permissions: ResourcePermissions,
     ): Map<String, Any> = configuration
+
+    /**
+     * The artifact a new deployment of [service] should pin, or null for a type that has none.
+     * Pinning is what keeps a deployment resolving to the bytes it rolled out after a newer
+     * generation is uploaded.
+     */
+    fun deploymentArtifact(
+        service: ServiceEntity,
+        configuration: Map<String, Any>,
+        permissions: ResourcePermissions,
+    ): ArtifactId? = null
 
     /** Whether this type can export its data; a takeout of a type that cannot is refused up front. */
     val supportsTakeout: Boolean get() = false

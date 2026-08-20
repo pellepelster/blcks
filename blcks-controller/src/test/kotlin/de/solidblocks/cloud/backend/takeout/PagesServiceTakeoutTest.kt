@@ -286,6 +286,7 @@ class PagesServiceTakeoutTest {
             servers = emptyList(),
             version = 1,
             supersededBy = null,
+            artifact = null,
             environment =
                 EnvironmentEntityReference(
                     EnvironmentId(UUID.randomUUID()),

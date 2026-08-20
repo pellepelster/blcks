@@ -15,4 +15,9 @@ data class JavaSpringResponse(
     val health: String,
     val created: Instant,
     val updated: Instant?,
+    /**
+     * Id of the jar generation the service is set to run, or null while none is selected.
+     * A flat configuration attribute, which is how the generic editor populates its form.
+     */
+    val artifact: String?,
 )

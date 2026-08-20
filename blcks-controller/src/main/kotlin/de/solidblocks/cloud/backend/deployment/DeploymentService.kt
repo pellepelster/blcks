@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.deployment
 
+import de.solidblocks.base.entities.ArtifactId
 import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServiceId
@@ -8,6 +9,7 @@ import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.log.ActivityLogService
+import de.solidblocks.cloud.backend.service.ServiceManagerRegistry
 import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.model.ModelConstants.deploymentResourceId
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
@@ -30,6 +32,7 @@ class DeploymentService(
     private val environmentService: EnvironmentService,
     private val activityLogService: ActivityLogService,
     private val jobManager: JobManager,
+    private val serviceManagerRegistry: ServiceManagerRegistry,
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -82,7 +85,8 @@ class DeploymentService(
                     ?: throw IllegalArgumentException("service '${service.uuid}' has no configuration versions to deploy")
             }
 
-        val deployment = deploymentsRepository.create(service, environment, permissions, effectiveVersion)
+        val deployment =
+            deploymentsRepository.create(service, environment, permissions, effectiveVersion, artifact(service, permissions))
         activityLogService.log(
             deployment,
             ActivityLogSeverity.info,
@@ -120,4 +124,19 @@ class DeploymentService(
      * this in is what turns [DeploymentDiffJob] into a real reconcile.
      */
     fun createResourceGroup(deployment: DeploymentEntity) = ResourceGroup("deployment-${deploymentResourceId(deployment)}")
+
+    /**
+     * The artifact the service's type wants this deployment pinned to. Read from the service's
+     * current configuration, so deploying an explicitly older configuration version still pins
+     * what the service points at now - configuration versions are not readable individually.
+     */
+    private fun artifact(
+        service: ServiceId,
+        permissions: ResourcePermissions,
+    ): ArtifactId? {
+        val entity = serviceService.get(service, permissions) ?: return null
+        val manager = serviceManagerRegistry.byType(entity.type) ?: return null
+        val configuration = serviceService.getConfiguration(service, permissions) ?: return null
+        return manager.deploymentArtifact(entity, configuration, permissions)
+    }
 }

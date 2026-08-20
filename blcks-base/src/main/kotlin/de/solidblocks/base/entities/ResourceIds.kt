@@ -52,3 +52,7 @@ class DomainResourceId(
 class TakeoutResourceId(
     id: String,
 ) : EntityResourceId(id)
+
+class ArtifactResourceId(
+    id: String,
+) : EntityResourceId(id)

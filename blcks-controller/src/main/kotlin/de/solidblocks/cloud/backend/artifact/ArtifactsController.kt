@@ -1,0 +1,234 @@
+package de.solidblocks.cloud.backend.artifact
+
+import de.solidblocks.base.entities.ArtifactId
+import de.solidblocks.base.entities.ServiceId
+import de.solidblocks.cloud.backend.artifact.model.ArtifactResponse
+import de.solidblocks.cloud.backend.model.ValidationErrorResponse
+import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
+import de.solidblocks.cloud.backend.service.ServiceManagerRegistry
+import de.solidblocks.cloud.backend.service.ServiceService
+import de.solidblocks.cloud.backend.service.model.ArtifactConfigurationOption
+import de.solidblocks.cloud.backend.service.model.artifactOptions
+import de.solidblocks.cloud.model.artifacts.ArtifactEntity
+import de.solidblocks.cloud.model.artifacts.ArtifactType
+import de.solidblocks.cloud.model.resources.ResourcePermissions
+import de.solidblocks.cloud.model.services.ServiceEntity
+import de.solidblocks.core.artifact.ArtifactService
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.media.Content
+import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.responses.ApiResponse
+import io.swagger.v3.oas.annotations.responses.ApiResponses
+import org.springframework.core.io.InputStreamResource
+import org.springframework.core.io.Resource
+import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
+import org.springframework.http.ResponseEntity
+import org.springframework.security.core.annotation.AuthenticationPrincipal
+import org.springframework.web.bind.annotation.DeleteMapping
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestPart
+import org.springframework.web.bind.annotation.ResponseStatus
+import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.multipart.MultipartFile
+import org.springframework.web.server.ResponseStatusException
+import java.util.UUID
+
+/**
+ * Uploads and downloads of the files a service owns. Generic across service types: what a type
+ * accepts is whatever its editor declares as an artifact option, so a new type needs no endpoint
+ * of its own.
+ *
+ * An upload does not touch the service's configuration - it stores a generation and hands it
+ * back. Which generation a service *uses* is a configuration value the editor saves separately,
+ * so uploading is never the same act as switching over to it.
+ */
+@RestController
+@RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
+class ArtifactsController(
+    private val artifactService: ArtifactService,
+    private val serviceService: ServiceService,
+    private val serviceManagerRegistry: ServiceManagerRegistry,
+) {
+    @Operation(operationId = "uploadServiceArtifact")
+    @PostMapping(
+        value = ["/services/{id}/artifacts/{name}"],
+        consumes = [MediaType.MULTIPART_FORM_DATA_VALUE],
+    )
+    @ResponseStatus(HttpStatus.CREATED)
+    @ApiResponses(
+        ApiResponse(responseCode = "201", description = "Stored as a new generation"),
+        ApiResponse(
+            responseCode = "400",
+            description = "The service type does not take this artifact, or the file is unusable",
+            content = [Content(schema = Schema(implementation = ValidationErrorResponse::class))],
+        ),
+    )
+    fun upload(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+        @PathVariable name: String,
+        @RequestPart("file") file: MultipartFile,
+    ): ArtifactResponse {
+        val permissions = principal.permissions()
+        val service = service(ServiceId(id), permissions)
+        val option = declaredOption(service, name)
+
+        if (file.isEmpty) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "the uploaded file is empty")
+        }
+        option.maxSizeBytes?.let { max ->
+            if (file.size > max) {
+                throw ResponseStatusException(HttpStatus.BAD_REQUEST, "the file is larger than the $max bytes allowed")
+            }
+        }
+
+        val type =
+            ArtifactType.serviceScoped(name)
+                ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "unknown artifact '$name'")
+
+        // MultipartFile is backed by a temp file (or a byte array when small), so ArtifactService
+        // can open it twice - see why it needs to there
+        val artifact =
+            try {
+                artifactService.store(
+                    type,
+                    service.id,
+                    filename = file.originalFilename ?: "artifact",
+                    contentType = file.contentType,
+                    permissions = permissions,
+                    open = { file.inputStream },
+                )
+            } catch (e: IllegalArgumentException) {
+                throw ResponseStatusException(HttpStatus.BAD_REQUEST, e.message, e)
+            }
+
+        return artifact.toResponse()
+    }
+
+    @Operation(operationId = "listServiceArtifacts")
+    @GetMapping(value = ["/services/{id}/artifacts/{name}"])
+    fun list(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+        @PathVariable name: String,
+    ): List<ArtifactResponse> {
+        val permissions = principal.permissions()
+        val service = service(ServiceId(id), permissions)
+        declaredOption(service, name)
+
+        val type =
+            ArtifactType.serviceScoped(name)
+                ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "unknown artifact '$name'")
+
+        return artifactService.list(type, service.id, permissions).map { it.toResponse() }
+    }
+
+    /**
+     * Streams the stored bytes. An [InputStreamResource] rather than a file: the blob store is
+     * the only thing that knows where they are, and it hands out a stream.
+     */
+    @Operation(operationId = "downloadArtifact")
+    @GetMapping(value = ["/artifacts/{id}"], produces = [MediaType.APPLICATION_OCTET_STREAM_VALUE])
+    @ApiResponses(
+        ApiResponse(
+            responseCode = "200",
+            description = "The stored file",
+            content = [
+                Content(
+                    mediaType = MediaType.APPLICATION_OCTET_STREAM_VALUE,
+                    schema = Schema(type = "string", format = "binary"),
+                ),
+            ],
+        ),
+        ApiResponse(responseCode = "404", description = "No such artifact", content = [Content()]),
+        ApiResponse(responseCode = "410", description = "The stored bytes are gone", content = [Content()]),
+    )
+    fun download(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+    ): ResponseEntity<Resource> {
+        // the permission filter is part of the lookup, so another tenant's artifact is simply
+        // not found rather than refused
+        val artifact =
+            artifactService.get(ArtifactId(id), principal.permissions())
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+        val content =
+            artifactService.open(artifact)
+                ?: throw ResponseStatusException(HttpStatus.GONE, "the stored file is no longer available")
+
+        return ResponseEntity
+            .ok()
+            .contentType(MediaType.APPLICATION_OCTET_STREAM)
+            .contentLength(artifact.sizeBytes)
+            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"${artifact.filename}\"")
+            .body(InputStreamResource(content))
+    }
+
+    @Operation(operationId = "deleteArtifact")
+    @DeleteMapping(value = ["/artifacts/{id}"])
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @ApiResponses(
+        ApiResponse(responseCode = "204", description = "Artifact deleted"),
+        ApiResponse(responseCode = "409", description = "A deployment is still pinned to it", content = [Content()]),
+    )
+    fun delete(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+    ) {
+        val artifact =
+            artifactService.get(ArtifactId(id), principal.permissions())
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+        try {
+            artifactService.delete(artifact)
+        } catch (e: IllegalStateException) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, e.message, e)
+        }
+    }
+
+    private fun service(
+        id: ServiceId,
+        permissions: ResourcePermissions,
+    ) = serviceService.get(id, permissions) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+    /**
+     * The artifact option [service]'s type declares under [name]. Uploading to an artifact the
+     * type does not take is refused: the endpoint is generic, but what a service holds is still
+     * whatever its manager says it holds.
+     */
+    private fun declaredOption(
+        service: ServiceEntity,
+        name: String,
+    ): ArtifactConfigurationOption {
+        val manager =
+            serviceManagerRegistry.byType(service.type)
+                ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "unknown service type '${service.type}'")
+
+        return manager.frontendConfiguration.editor.artifactOptions().singleOrNull { it.artifactType == name }
+            ?: throw ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "service type '${service.type}' has no artifact '$name'",
+            )
+    }
+
+    private fun ArtifactEntity.toResponse() =
+        ArtifactResponse(
+            id = id.uuid.toString(),
+            resourceId = resourceId.id,
+            service = service.id.uuid.toString(),
+            name = type.artifactName,
+            generation = generation,
+            filename = filename,
+            contentType = contentType,
+            sizeBytes = sizeBytes,
+            sha256 = sha256,
+            created = created,
+            pinned = artifactService.isPinned(this),
+        )
+}

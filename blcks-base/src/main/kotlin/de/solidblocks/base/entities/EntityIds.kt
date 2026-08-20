@@ -61,3 +61,7 @@ class SecretId(
 class TakeoutId(
     uuid: UUID,
 ) : EntityId(uuid)
+
+class ArtifactId(
+    uuid: UUID,
+) : EntityId(uuid)

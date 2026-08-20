@@ -5,6 +5,7 @@ import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainer
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainerType
 import de.solidblocks.cloud.backend.service.model.ConfigurationWizardStep
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfiguration
+import de.solidblocks.cloud.backend.service.model.artifactOptions
 import de.solidblocks.cloud.backend.service.model.TextConfigurationOption
 import de.solidblocks.cloud.backend.validation.nameValidators
 import jakarta.annotation.PostConstruct
@@ -24,7 +25,19 @@ class ServiceManagerRegistry(
         require(managersByType.size == managers.size) {
             "service manager types must be unique, found ${managers.map { it.type }}"
         }
+        // An artifact belongs to a service, and during the create wizard there is none yet, so
+        // such an option could only render a control with nowhere to upload to. Fail at startup
+        // rather than hand the console a dead field.
+        managers.forEach { manager ->
+            val wizardArtifacts = manager.frontendConfiguration.create.artifactOptions()
+            require(wizardArtifacts.isEmpty()) {
+                "service type '${manager.type}' declares artifact option(s) " +
+                    "${wizardArtifacts.map { it.attribute }} in its create wizard; artifacts can only be uploaded " +
+                    "in the editor, once the service exists"
+            }
+        }
     }
+
 
     fun byType(type: String): ServiceManager? = managersByType[type]
 
