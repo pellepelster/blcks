@@ -35,6 +35,8 @@ __pycache__/
 
 # Kotlin daemon state / crash logs
 .kotlin/
+*.log
+*.hprof
 
 # Generated environment output (ssh keys, ansible inventories)
 /output/
