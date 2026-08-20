@@ -26,7 +26,7 @@ class TenantStorageManagerTest {
             BlobPath(
                 TenantResourceId(tenantResourceId),
                 listOf(ServiceResourceId("service1")),
-                listOf("s3-data", "data", "index.html"),
+                listOf("s3", "data", "index.html"),
             )
         storage.write(path, "<h1>hello</h1>".byteInputStream())
         return path

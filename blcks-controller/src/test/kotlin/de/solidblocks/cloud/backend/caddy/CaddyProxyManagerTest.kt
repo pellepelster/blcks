@@ -255,7 +255,7 @@ class CaddyProxyManagerTest {
     fun `a page is served under its name, tenant and root domain from its own data directory`() {
         manager.pageHost("acme", "blog") shouldBe "blog.acme.example.com"
         // the host is named, the directory is keyed by resource ids
-        manager.pageRoot("tenant-1", "service-1") shouldBe "/srv/pages/tenants/tenant-1/services/service-1/s3-data/data"
+        manager.pageRoot("tenant-1", "service-1") shouldBe "/srv/pages/tenants/tenant-1/services/service-1/s3/data"
     }
 
     @Test
@@ -361,7 +361,7 @@ class CaddyProxyManagerTest {
                 .handle
                 .single()
                 .shouldBeInstanceOf<CaddyFileServer>()
-        fileServer.root shouldBe "/srv/pages/tenants/tenant-1/services/service-1/s3-data/data"
+        fileServer.root shouldBe "/srv/pages/tenants/tenant-1/services/service-1/s3/data"
         fileServer.indexNames shouldBe listOf("index.html")
     }
 
