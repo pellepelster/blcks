@@ -42,6 +42,24 @@ class FilesystemBinaryStorageTest {
             .readText() shouldBe "pushed"
     }
 
+    /**
+     * Producers wrap the sink in their own closeable (a zip stream, a digest stream) and close
+     * it, which must not close the channel before the data is forced to disk - the write still
+     * has to fsync and publish after the producer is done.
+     */
+    @Test
+    fun `a producer closing the stream it was handed does not break the write`() {
+        val path = path(segments = arrayOf("data", "archive.zip"))
+
+        val info =
+            storage.write(path) { output ->
+                output.bufferedWriter().use { it.write("closed by the producer") }
+            }
+
+        info.size shouldBe 22L
+        storage.open(path)!!.use { String(it.readBytes()) } shouldBe "closed by the producer"
+    }
+
     /** A producer that fails halfway must not leave a partial blob for a reader to find. */
     @Test
     fun `a sink producer that throws leaves no blob and no staged file behind`() {
