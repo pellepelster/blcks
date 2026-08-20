@@ -1,0 +1,28 @@
+import { Routes } from '@angular/router';
+
+import { SectionOutlet } from '../shared';
+import { JavaSpringConfiguration } from './java-spring-configuration/java-spring-configuration';
+import { JavaSpringList } from './java-spring-list/java-spring-list';
+import { JavaSpringView } from './java-spring-view/java-spring-view';
+
+// Type-scoped section, mirroring pages.routes.ts: the list at /java-spring and the
+// read-only view at /java-spring/:id, whose single `configuration` tab is a child
+// route rendered in the view shell's outlet. No editor - the name is all there is,
+// and it is immutable.
+export const javaSpringRoutes: Routes = [
+  {
+    path: '',
+    component: SectionOutlet,
+    children: [
+      { path: '', component: JavaSpringList },
+      {
+        path: ':id',
+        component: JavaSpringView,
+        children: [
+          { path: '', pathMatch: 'full', redirectTo: 'configuration' },
+          { path: 'configuration', component: JavaSpringConfiguration },
+        ],
+      },
+    ],
+  },
+];

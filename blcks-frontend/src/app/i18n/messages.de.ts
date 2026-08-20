@@ -89,6 +89,7 @@ export const de: Messages = {
     domains: 'Domains',
     deployments: 'Deployments',
     environments: 'Umgebungen',
+    javaSpring: 'Java Spring',
     activityLog: 'Protokoll',
     logout: 'Abmelden',
   },
@@ -219,6 +220,21 @@ export const de: Messages = {
       hint: 'Lege diese DNS-Einträge für die Domain an. Das DNS wird regelmäßig erneut geprüft.',
       found: 'Gefunden',
       copyLabel: 'den Wert des {type}-Eintrags',
+    },
+  },
+  javaSpring: {
+    list: {
+      title: 'Java Spring',
+      subtitle: 'Füge Java-Spring-Services hinzu, um Spring-Anwendungen auf blcks zu betreiben.',
+      errorText: 'Java-Spring-Services konnten nicht geladen werden.',
+      emptyText: 'Noch keine Java-Spring-Services. Füge deinen ersten hinzu.',
+      action: 'Service hinzufügen',
+    },
+    view: {
+      subtitle: 'java-spring',
+      tab: {
+        configuration: 'Konfiguration',
+      },
     },
   },
   pages: {

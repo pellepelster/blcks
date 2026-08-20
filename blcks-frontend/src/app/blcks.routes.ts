@@ -28,6 +28,11 @@ export const routes: Routes = [
     loadChildren: () => import('./pages/pages.routes').then((m) => m.pagesRoutes),
   },
   {
+    path: 'java-spring',
+    canActivate: [authGuard],
+    loadChildren: () => import('./java-spring/java-spring.routes').then((m) => m.javaSpringRoutes),
+  },
+  {
     path: 'servers',
     canActivate: [authGuard],
     loadChildren: () => import('./servers/servers.routes').then((m) => m.serversRoutes),

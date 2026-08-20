@@ -104,6 +104,7 @@ export const en = {
     domains: 'Domains',
     deployments: 'Deployments',
     environments: 'Environments',
+    javaSpring: 'Java Spring',
     activityLog: 'Activity log',
     logout: 'Log out',
   },
@@ -231,6 +232,21 @@ export const en = {
       hint: 'Create these DNS records for the domain. The DNS is re-checked periodically.',
       found: 'Found',
       copyLabel: 'the {type} record value',
+    },
+  },
+  javaSpring: {
+    list: {
+      title: 'Java Spring',
+      subtitle: 'Add Java Spring services to run Spring applications on blcks.',
+      errorText: 'Could not load Java Spring services.',
+      emptyText: 'No Java Spring services yet. Add your first one.',
+      action: 'Add service',
+    },
+    view: {
+      subtitle: 'java-spring',
+      tab: {
+        configuration: 'Configuration',
+      },
     },
   },
   pages: {

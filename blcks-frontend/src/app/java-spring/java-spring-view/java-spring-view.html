@@ -1,0 +1,20 @@
+<div class="page pb-0">
+  <blcks-page-header [title]="service()?.name ?? ''" [subtitle]="t().javaSpring.view.subtitle" />
+
+  <blcks-entity-overview-panel
+    [name]="service()?.name ?? ''"
+    [created]="service()?.created"
+    [updated]="service()?.updated"
+    [status]="status()?.status"
+    [statusTone]="status()?.statusTone"
+    [health]="status()?.health"
+  />
+
+  <nav class="nav nav-underline tab-nav">
+    <a class="nav-link" routerLink="configuration" routerLinkActive="active">{{
+      t().javaSpring.view.tab.configuration
+    }}</a>
+  </nav>
+</div>
+
+<router-outlet />
