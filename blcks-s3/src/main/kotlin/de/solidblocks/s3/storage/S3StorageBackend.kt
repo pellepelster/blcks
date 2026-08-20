@@ -41,13 +41,6 @@ data class PartRef(
     val etag: String,
 )
 
-data class PartInfo(
-    val partNumber: Int,
-    val etag: String,
-    val size: Long,
-    val lastModified: Instant,
-)
-
 class NoSuchBucketException(
     val bucket: String,
 ) : RuntimeException("invalid bucket name '$bucket'")
@@ -95,9 +88,6 @@ interface S3StorageBackend {
         key: String,
     )
 
-    /** Deletes the bucket with all its objects; idempotent, a missing bucket is not an error. */
-    fun deleteBucket(bucket: String)
-
     fun listObjects(
         bucket: String,
         prefix: String?,
@@ -131,9 +121,4 @@ interface S3StorageBackend {
         bucket: String,
         uploadId: String,
     )
-
-    fun listParts(
-        bucket: String,
-        uploadId: String,
-    ): List<PartInfo>
 }

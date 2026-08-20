@@ -10,7 +10,6 @@ enum class S3Operation {
     UPLOAD_PART,
     COMPLETE_MULTIPART_UPLOAD,
     ABORT_MULTIPART_UPLOAD,
-    LIST_PARTS,
 }
 
 enum class S3AccessResult {
