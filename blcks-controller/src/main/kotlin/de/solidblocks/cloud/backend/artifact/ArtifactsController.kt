@@ -210,7 +210,9 @@ class ArtifactsController(
             serviceManagerRegistry.byType(service.type)
                 ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "unknown service type '${service.type}'")
 
-        return manager.frontendConfiguration.editor.artifactOptions().singleOrNull { it.artifactType == name }
+        return manager.frontendConfiguration.editor
+            .artifactOptions()
+            .singleOrNull { it.artifactType == name }
             ?: throw ResponseStatusException(
                 HttpStatus.BAD_REQUEST,
                 "service type '${service.type}' has no artifact '$name'",

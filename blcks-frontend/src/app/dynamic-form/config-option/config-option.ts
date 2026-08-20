@@ -2,6 +2,7 @@ import { Component, computed, input } from '@angular/core';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 
 import {
+  ArtifactConfigurationOption,
   ChoiceConfigurationOption,
   ConfigurationOption,
   EntityListConfigurationOption,
@@ -10,6 +11,7 @@ import {
   ListConfigurationOption,
   TypedKeyValueConfigurationOption,
 } from '../../api';
+import { ArtifactUpload } from '../artifact-upload/artifact-upload';
 import { CardSelect } from '../card-select/card-select';
 import { Checkbox } from '../checkbox/checkbox';
 import { EntityListSelect } from '../entity-list-select/entity-list-select';
@@ -43,6 +45,7 @@ import { CHOICE_DISPLAY, isBuiltInType, OPTION_TYPE, optionId, optionTitle } fro
     KeyValueEditor,
     TypedKeyValueEditor,
     CustomControlHost,
+    ArtifactUpload,
   ],
   templateUrl: './config-option.html',
 })
@@ -72,6 +75,7 @@ export class ConfigOption {
   protected readonly entityListOption = computed(
     () => this.option() as EntityListConfigurationOption,
   );
+  protected readonly artifactOption = computed(() => this.option() as ArtifactConfigurationOption);
 
   /** HTML input type for the reused {@link Input} control. */
   protected readonly inputType = computed(() => {

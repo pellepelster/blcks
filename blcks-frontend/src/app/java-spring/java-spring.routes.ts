@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 
 import { SectionOutlet } from '../shared';
 import { JavaSpringConfiguration } from './java-spring-configuration/java-spring-configuration';
+import { JavaSpringEditor } from './java-spring-editor/java-spring-editor';
 import { JavaSpringList } from './java-spring-list/java-spring-list';
 import { JavaSpringView } from './java-spring-view/java-spring-view';
 
@@ -25,4 +26,5 @@ export const javaSpringRoutes: Routes = [
       },
     ],
   },
+  { path: ':id/edit', component: JavaSpringEditor },
 ];

@@ -16,12 +16,12 @@ import de.solidblocks.cloud.model.takeouts.TakeoutEntity
 import de.solidblocks.cloud.model.takeouts.TakeoutStatus
 import de.solidblocks.cloud.model.takeouts.TakeoutsRepository
 import de.solidblocks.core.utils.isOpenApiProfile
+import de.solidblocks.storage.BinaryStorage
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
 import org.springframework.core.env.Environment
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.scheduling.annotation.Scheduled
-import de.solidblocks.storage.BinaryStorage
 import org.springframework.stereotype.Service
 import java.io.InputStream
 import java.time.Instant

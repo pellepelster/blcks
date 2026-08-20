@@ -173,7 +173,12 @@ open class ArtifactService(
      * traversal attempt fails here rather than escaping the tenant's directory.
      */
     private fun sanitizeFilename(filename: String): String {
-        val name = FilePath.of(filename.replace('\\', '/')).fileName?.toString().orEmpty()
+        val name =
+            FilePath
+                .of(filename.replace('\\', '/'))
+                .fileName
+                ?.toString()
+                .orEmpty()
         BlobPath.requireValidSegment(name)
         return name
     }

@@ -1,0 +1,52 @@
+<blcks-field-shell
+  [for]="id"
+  [label]="label()"
+  [description]="option().description ?? ''"
+  [required]="option().required"
+  [fieldErrors]="fieldErrors()"
+  [blockFeedback]="true"
+>
+  @if (!serviceId()) {
+    <p class="text-muted mb-0">{{ t().dynamicForm.artifact.needsService }}</p>
+  } @else {
+    @if (generations().length > 0) {
+      <select
+        [id]="id"
+        class="form-select"
+        [value]="control().value"
+        (change)="select($event)"
+        [attr.aria-label]="label()"
+      >
+        @for (artifact of generations(); track artifact.id) {
+          <option [value]="artifact.id" [selected]="artifact.id === control().value">
+            {{ generationLabel(artifact) }} — {{ artifact.filename }} ({{ size(artifact) }})
+          </option>
+        }
+      </select>
+    } @else if (loadFailed()) {
+      <div class="alert alert-danger mb-2" role="alert">
+        {{ t().dynamicForm.artifact.loadFailed }}
+      </div>
+    } @else {
+      <p class="text-muted mb-2">{{ t().dynamicForm.artifact.empty }}</p>
+    }
+
+    <div class="mt-2">
+      <input
+        type="file"
+        class="form-control"
+        [attr.accept]="option().accept"
+        [disabled]="uploading()"
+        (change)="upload($event)"
+        [attr.aria-label]="t().dynamicForm.artifact.upload"
+      />
+      @if (uploading()) {
+        <div class="form-text">{{ t().dynamicForm.artifact.uploading }}</div>
+      }
+    </div>
+
+    @if (uploadError(); as message) {
+      <div class="alert alert-danger mt-2 mb-0" role="alert">{{ message }}</div>
+    }
+  }
+</blcks-field-shell>

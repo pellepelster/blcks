@@ -31,6 +31,7 @@ export {
 } from './entity-source/entity-source';
 export { EntitySourceRegistry } from './entity-source/entity-source-registry';
 export { EntityListSelect } from './entity-list-select/entity-list-select';
+export { ArtifactUpload } from './artifact-upload/artifact-upload';
 // Only the helpers the form hosts (wizard/editor) drive; the rest of wizard-form
 // is internal to this folder and imported by its components via relative path.
 export {

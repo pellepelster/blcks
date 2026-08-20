@@ -8,6 +8,7 @@ import {
 } from '../../api';
 import { EditableService, resolveService, ServiceLoader } from '../editable-service';
 import { displayTitle, editorSections, optionTitle, sectionOptionValues } from '../../dynamic-form';
+import { OPTION_TYPE } from '../../dynamic-form/wizard-form';
 import { Translations } from '../../i18n';
 
 interface ViewEntry {
@@ -75,10 +76,16 @@ export class ServiceView implements OnInit {
         id: section.id,
         title: displayTitle(container),
         description: container.description,
-        entries: sectionOptionValues(section, service).map(({ option, value }) => ({
-          label: optionTitle(option),
-          value: this.format(option.type, option, value),
-        })),
+        // An artifact's stored value is the id of the generation the service runs, which
+        // says nothing to a reader; the file itself lives in the editor, where the control
+        // lists the generations by name and version. Showing the raw id here would be worse
+        // than leaving it out until this view can list them too.
+        entries: sectionOptionValues(section, service)
+          .filter(({ option }) => option.type !== OPTION_TYPE.artifact)
+          .map(({ option, value }) => ({
+            label: optionTitle(option),
+            value: this.format(option.type, option, value),
+          })),
       };
     });
   });

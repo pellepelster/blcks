@@ -5,8 +5,8 @@ import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainer
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainerType
 import de.solidblocks.cloud.backend.service.model.ConfigurationWizardStep
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfiguration
-import de.solidblocks.cloud.backend.service.model.artifactOptions
 import de.solidblocks.cloud.backend.service.model.TextConfigurationOption
+import de.solidblocks.cloud.backend.service.model.artifactOptions
 import de.solidblocks.cloud.backend.validation.nameValidators
 import jakarta.annotation.PostConstruct
 import org.springframework.stereotype.Component
@@ -37,7 +37,6 @@ class ServiceManagerRegistry(
             }
         }
     }
-
 
     fun byType(type: String): ServiceManager? = managersByType[type]
 

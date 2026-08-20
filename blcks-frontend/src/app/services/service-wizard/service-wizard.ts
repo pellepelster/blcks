@@ -55,6 +55,8 @@ export class ServiceWizard implements DynamicFormModel {
   readonly model = signal<Record<string, unknown>>({});
   /** The configured service's type, exposed to custom controls via {@link DynamicFormModel}. */
   readonly serviceType = computed(() => this.selected()?.type ?? '');
+  /** Undefined throughout the wizard: the service does not exist until it is submitted. */
+  readonly serviceId = computed(() => undefined);
   private modelSub?: Subscription;
 
   protected readonly loading = signal(true);

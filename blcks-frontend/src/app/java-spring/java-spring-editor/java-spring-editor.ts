@@ -1,0 +1,30 @@
+import { Component, inject } from '@angular/core';
+
+import { JavaSpringControllerService } from '../../api';
+import { ServiceEditor } from '../../services/service-editor/service-editor';
+import { ServiceLoader, ServiceSaver } from '../../services/editable-service';
+
+/**
+ * Editor for services of type `java-spring`: hosts the generic {@link ServiceEditor} scoped to
+ * the type, reading and saving through the java-spring endpoints.
+ *
+ * Only the jar selection is editable - the name is immutable. The jar's bytes never travel
+ * through here: the artifact control uploads them to the artifacts endpoint itself, and saving
+ * only records which of the stored generations the service runs.
+ */
+@Component({
+  selector: 'blcks-java-spring-editor',
+  imports: [ServiceEditor],
+  templateUrl: './java-spring-editor.html',
+})
+export class JavaSpringEditor {
+  private readonly javaSpringService = inject(JavaSpringControllerService);
+
+  protected readonly loadService: ServiceLoader = (id) =>
+    this.javaSpringService.getJavaSpringService(id);
+
+  protected readonly saveService: ServiceSaver = (id, configuration) =>
+    this.javaSpringService.updateJavaSpringService(id, {
+      artifact: (configuration['artifact'] as string) || undefined,
+    });
+}

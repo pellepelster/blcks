@@ -80,6 +80,8 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
   readonly model = signal<Record<string, unknown>>({});
   /** The configured service's type, exposed to custom controls via {@link DynamicFormModel}. */
   readonly serviceType = computed(() => this.selected()?.type ?? '');
+  /** The edited service's id, for controls that address the service itself (e.g. uploads). */
+  readonly serviceId = computed(() => this.id);
 
   protected readonly loading = signal(true);
   protected readonly notFound = signal(false);
