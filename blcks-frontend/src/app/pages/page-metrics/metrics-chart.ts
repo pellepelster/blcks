@@ -19,8 +19,6 @@ export const STATUS_CLASS_COLORS: Record<StatusClassKey, string> = {
   '5xx': '#e0604f',
 };
 
-export const STATUS_CLASS_ORDER: StatusClassKey[] = ['2xx', '3xx', '4xx', '5xx'];
-
 /**
  * Colour of the served-bytes series: the theme accent, the single-hue default for a
  * magnitude chart. It agrees with the requests chart above, where 2xx - which dominates

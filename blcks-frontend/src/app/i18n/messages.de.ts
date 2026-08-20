@@ -263,7 +263,6 @@ export const de: Messages = {
       servedAt: 'Erreichbar unter',
     },
     exports: {
-      title: 'Exporte',
       description:
         'Exportiere alles, was diese Page veröffentlicht hat, als Zip-Archiv. Die Vorbereitung dauert einen Moment; das Archiv wird nach einigen Tagen gelöscht.',
       action: 'Neuer Export',
