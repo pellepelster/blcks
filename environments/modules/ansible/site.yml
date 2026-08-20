@@ -17,6 +17,11 @@
   vars:
     caddy_dir: "{{ storage_mount_point }}/caddy"
     blcks_debug: "{{ lookup('env', 'BLCKS_DEBUG') | length > 0 }}"
+    # prod runs the pre-built image (augmentation frozen at image build, see the
+    # theme Dockerfile): faster boots, and none of start-dev's relaxed hostname
+    # and HTTPS handling. dev keeps start-dev, which re-augments on boot and so
+    # tolerates an image whose build-time options drifted from the environment.
+    blcks_keycloak_command: "{{ 'start --optimized' if blcks_environment == 'prod' else 'start-dev' }}"
 
   tasks:
     - name: Ensure the caddy directories exist
@@ -167,9 +172,10 @@
         docker_quadlet_containers:
           - name: keycloak
             image: "{{ blcks_keycloak_image }}"
-            # dev mode in every environment, prod included
-            command: start-dev
+            command: "{{ blcks_keycloak_command }}"
             environment:
+              # matches the vendor baked into the image; under --optimized a
+              # differing value here would be ignored, not applied
               KC_DB: postgres
               # podman resolves this to the host the container runs on
               KC_DB_URL: "jdbc:postgresql://host.containers.internal:5432/keycloak"
@@ -177,6 +183,8 @@
               KC_DB_PASSWORD: "{{ blcks_postgres_databases_passwords.keycloak }}"
               KC_BOOTSTRAP_ADMIN_USERNAME: admin
               KC_BOOTSTRAP_ADMIN_PASSWORD: "{{ blcks_keycloak_admin_password }}"
+              # likewise baked in at image build; kept here so start-dev environments
+              # get the health endpoints even from an image built without them
               KC_HEALTH_ENABLED: "true"
               # behind caddy: trust its X-Forwarded-* headers, present the proxied
               # https host to browsers (and as token issuer), keep serving plain

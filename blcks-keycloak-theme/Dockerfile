@@ -18,4 +18,12 @@ COPY keycloak-theme-for-kc-all-other-versions.jar /opt/keycloak/providers/
 # Solidblocks-branded HTML email theme provider (selected via the realm's emailTheme).
 COPY blcks-email-theme.jar /opt/keycloak/providers/
 
-RUN /opt/keycloak/bin/kc.sh build
+# Build-time (augmentation) options are frozen into the image here. `start --optimized`
+# skips augmentation on boot, so every build-time option it runs with must be baked in:
+# the db vendor and the health endpoints the container healthcheck polls. Setting these
+# as runtime env vars instead would be silently ignored under --optimized.
+#
+# Keep in sync with the runtime environment - KC_DB and KC_HEALTH_ENABLED are still
+# passed there (environments/modules/ansible/site.yml, docker-compose.core.yml) with
+# the same values, which start-dev re-augments from and --optimized verifies against.
+RUN /opt/keycloak/bin/kc.sh build --db=postgres --health-enabled=true
