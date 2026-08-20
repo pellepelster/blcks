@@ -8,6 +8,7 @@ import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.services.ServiceStatus
 import de.solidblocks.cloud.model.tenants.TenantStatus
 import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -88,15 +89,14 @@ class StatusRepositoriesTest
         }
 
         @Test
-        fun `cleanupEphemeralData removes all health and status rows`() {
+        fun `cleanupEphemeralData removes all status rows but leaves health untouched`() {
             val id = EntityId(UUID.randomUUID())
             healthRepository.updateStatus(id, HealthStatus.healthy)
             statusRepository.updateStatus(id, ServiceStatus.ok)
 
-            healthRepository.cleanupEphemeralData()
             statusRepository.cleanupEphemeralData()
 
-            healthRepository.latest(id).shouldBeNull()
             statusRepository.latest(id.uuid).shouldBeNull()
+            healthRepository.latest(id).shouldNotBeNull()
         }
     }

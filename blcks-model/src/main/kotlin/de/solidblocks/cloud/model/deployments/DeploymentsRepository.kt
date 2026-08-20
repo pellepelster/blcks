@@ -131,10 +131,10 @@ class DeploymentsRepository(
                 .on(SERVERS.DEPLOYMENT.eq(DEPLOYMENTS.ID))
                 .leftJoin(superseded)
                 .on(DEPLOYMENTS.SUPERSEDED_BY.eq(superseded.ID))
-                .leftJoin(healthRepository.latestHealth)
-                .on(DEPLOYMENTS.ID.eq(healthRepository.latestHealthEntity()))
-                .leftJoin(statusRepository.latestStatus)
-                .on(DEPLOYMENTS.ID.eq(statusRepository.latestStatusEntity()))
+                .leftJoin(healthRepository.latestPerEntity)
+                .on(DEPLOYMENTS.ID.eq(healthRepository.latestPerEntityKey()))
+                .leftJoin(statusRepository.latestPerEntity)
+                .on(DEPLOYMENTS.ID.eq(statusRepository.latestPerEntityKey()))
 
         val where =
             DSL
@@ -261,14 +261,14 @@ class DeploymentsRepository(
                     .on(DEPLOYMENTS.ENVIRONMENT.eq(ENVIRONMENTS.ID))
                     .join(TENANTS)
                     .on(ENVIRONMENTS.TENANT.eq(TENANTS.ID))
-                    .leftJoin(statusRepository.latestStatus)
-                    .on(DEPLOYMENTS.ID.eq(statusRepository.latestStatusEntity())),
+                    .leftJoin(statusRepository.latestPerEntity)
+                    .on(DEPLOYMENTS.ID.eq(statusRepository.latestPerEntityKey())),
             ).where(
                 DEPLOYMENTS.SERVICE
                     .eq(service.uuid)
                     .and(DEPLOYMENTS.ENVIRONMENT.eq(environment.uuid))
                     .and(
-                        statusRepository.latestStatus
+                        statusRepository.latestPerEntity
                             .field(ENTITY_STATUS.STATUS)!!
                             .`in`(DeploymentStatus.IN_PROGRESS.map { it.name }),
                     ).and(

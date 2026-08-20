@@ -97,10 +97,10 @@ class ServicesRepository(
                 .on(SERVICES.RESOURCE_GROUP.eq(RESOURCE_GROUPS.ID))
                 .leftJoin(TENANTS)
                 .on(RESOURCE_GROUPS.TENANT.eq(TENANTS.ID))
-                .leftJoin(entityHealthRepository.latestHealth)
-                .on(SERVICES.ID.eq(entityHealthRepository.latestHealthEntity()))
-                .leftJoin(entityStatusRepository.latestStatus)
-                .on(SERVICES.ID.eq(entityStatusRepository.latestStatusEntity())),
+                .leftJoin(entityHealthRepository.latestPerEntity)
+                .on(SERVICES.ID.eq(entityHealthRepository.latestPerEntityKey()))
+                .leftJoin(entityStatusRepository.latestPerEntity)
+                .on(SERVICES.ID.eq(entityStatusRepository.latestPerEntityKey())),
         ).where(
             (if (showDeleted) DSL.noCondition() else SERVICES.DELETED.isNull)
                 .and(filter)

@@ -3,57 +3,29 @@ package de.solidblocks.cloud.model.status
 import de.solidblocks.base.entities.EntityId
 import de.solidblocks.base.entities.HealthId
 import de.solidblocks.cloud.api.health.HealthStatus
-import de.solidblocks.cloud.model.ModelConstants.modelNow
-import de.solidblocks.cloud.model.ModelConstants.newId
+import de.solidblocks.cloud.model.db.tables.records.EntityHealthRecord
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_HEALTH
 import org.jooq.DSLContext
 import org.jooq.Record
-import org.jooq.Table
-import org.jooq.impl.DSL.partitionBy
-import org.jooq.impl.DSL.rowNumber
-import org.jooq.impl.DSL.select
 import org.springframework.stereotype.Repository
 import java.time.Instant
 import java.util.UUID
 
 @Repository
 class EntityHealthRepository(
-    val dsl: DSLContext,
-) {
-    // Derived table exposing exactly the latest health row per entity, for repositories to
-    // LEFT JOIN in their list() queries instead of issuing a per-row lookup (N+1). ROW_NUMBER
-    // reproduces the `timestamp DESC, id DESC` tie-break of latest()/list() - group-by-max
-    // would fan out to duplicate rows on equal timestamps.
-    val latestHealth: Table<*> =
-        run {
-            val rn =
-                rowNumber()
-                    .over(
-                        partitionBy(ENTITY_HEALTH.ENTITY)
-                            .orderBy(ENTITY_HEALTH.TIMESTAMP.desc(), ENTITY_HEALTH.ID.desc()),
-                    ).`as`("rn")
-
-            val ranked =
-                select(ENTITY_HEALTH.ID, ENTITY_HEALTH.ENTITY, ENTITY_HEALTH.STATUS, ENTITY_HEALTH.TIMESTAMP, rn)
-                    .from(ENTITY_HEALTH)
-                    .asTable("ranked")
-
-            select(
-                ranked.field(ENTITY_HEALTH.ID),
-                ranked.field(ENTITY_HEALTH.ENTITY),
-                ranked.field(ENTITY_HEALTH.STATUS),
-                ranked.field(ENTITY_HEALTH.TIMESTAMP),
-            ).from(ranked)
-                .where(ranked.field(rn)!!.eq(1))
-                .asTable("latest_health")
-        }
-
-    /** The entity column of [latestHealth], used as the join key against a parent table's id. */
-    fun latestHealthEntity() = latestHealth.field(ENTITY_HEALTH.ENTITY)
-
+    dsl: DSLContext,
+) : TimelineRepository<EntityHealthRecord>(
+        dsl,
+        ENTITY_HEALTH,
+        ENTITY_HEALTH.ID,
+        ENTITY_HEALTH.ENTITY,
+        ENTITY_HEALTH.STATUS,
+        ENTITY_HEALTH.TIMESTAMP,
+        "latest_health",
+    ) {
     /**
-     * Maps the [latestHealth] fields of a joined [record] to a [HealthEntity], falling back to the
-     * default `unknown` health when the LEFT JOIN produced no matching row. The fallback is
+     * Maps the [latestPerEntity] fields of a joined [record] to a [HealthEntity], falling back to
+     * the default `unknown` health when the LEFT JOIN produced no matching row. The fallback is
      * deterministic (entity-derived id, epoch timestamp) so re-reads of the same entity compare
      * equal - the guarantee `ModelConstants.modelNow` exists for.
      */
@@ -62,31 +34,21 @@ class EntityHealthRepository(
         entity: UUID,
     ): HealthEntity {
         val id =
-            record.get(latestHealth.field(ENTITY_HEALTH.ID))
+            record.get(latestPerEntity.field(ENTITY_HEALTH.ID))
                 ?: return HealthEntity(HealthId(entity), entity, HealthStatus.unknown, Instant.EPOCH)
 
         return HealthEntity(
             HealthId(id),
             entity,
-            HealthStatus.valueOf(record.get(latestHealth.field(ENTITY_HEALTH.STATUS))!!),
-            record.get(latestHealth.field(ENTITY_HEALTH.TIMESTAMP))!!.toInstant(),
+            HealthStatus.valueOf(record.get(latestPerEntity.field(ENTITY_HEALTH.STATUS))!!),
+            record.get(latestPerEntity.field(ENTITY_HEALTH.TIMESTAMP))!!.toInstant(),
         )
     }
 
     fun updateStatus(
         id: EntityId,
         status: HealthStatus,
-    ) {
-        dsl
-            .insertInto(ENTITY_HEALTH)
-            .columns(ENTITY_HEALTH.ID, ENTITY_HEALTH.ENTITY, ENTITY_HEALTH.STATUS, ENTITY_HEALTH.TIMESTAMP)
-            .values(newId(), id.uuid, status.name, modelNow())
-            .execute()
-    }
-
-    fun cleanupEphemeralData() {
-        dsl.deleteFrom(ENTITY_HEALTH).execute()
-    }
+    ) = insert(id, status.name)
 
     fun list(
         id: EntityId,
@@ -96,13 +58,7 @@ class EntityHealthRepository(
     fun list(
         id: UUID,
         limit: Int,
-    ) = dsl
-        .selectFrom(ENTITY_HEALTH)
-        .where(ENTITY_HEALTH.ENTITY.eq(id))
-        // Id is a time-ordered UUIDv7, so it breaks timestamp ties by insertion order.
-        .orderBy(ENTITY_HEALTH.TIMESTAMP.desc(), ENTITY_HEALTH.ID.desc())
-        .limit(limit)
-        .fetch()
+    ) = newestRows(id, limit)
         .map {
             HealthEntity(
                 HealthId(it.id!!),

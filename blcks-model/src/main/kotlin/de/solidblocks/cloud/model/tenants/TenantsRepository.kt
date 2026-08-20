@@ -65,10 +65,10 @@ class TenantsRepository(
     ) = dsl
         .selectFrom(
             TENANTS
-                .leftJoin(entityHealthRepository.latestHealth)
-                .on(TENANTS.ID.eq(entityHealthRepository.latestHealthEntity()))
-                .leftJoin(entityStatusRepository.latestStatus)
-                .on(TENANTS.ID.eq(entityStatusRepository.latestStatusEntity())),
+                .leftJoin(entityHealthRepository.latestPerEntity)
+                .on(TENANTS.ID.eq(entityHealthRepository.latestPerEntityKey()))
+                .leftJoin(entityStatusRepository.latestPerEntity)
+                .on(TENANTS.ID.eq(entityStatusRepository.latestPerEntityKey())),
         ).where(
             DSL
                 .noCondition()
