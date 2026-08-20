@@ -2,6 +2,7 @@ package de.solidblocks.cloud.model.tenants
 
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
+import de.solidblocks.cloud.model.db.tables.references.ARTIFACTS
 import de.solidblocks.cloud.model.db.tables.references.CONFIGURATION_VALUES
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.db.tables.references.DOMAINS
@@ -123,6 +124,9 @@ class TenantPurgeRepository(
         // takeouts reference deployments, so they go first or the delete below fails
         dsl.deleteFrom(TAKEOUTS).where(TAKEOUTS.DEPLOYMENT.`in`(deployments)).execute()
         dsl.deleteFrom(DEPLOYMENTS).where(DEPLOYMENTS.ID.`in`(deployments)).execute()
+        // after the deployments that pin them, before the services that own them; the blobs
+        // themselves go with the tenant's storage directory (see TenantStorageManager)
+        dsl.deleteFrom(ARTIFACTS).where(ARTIFACTS.SERVICE.`in`(serviceIds)).execute()
         dsl.deleteFrom(DOMAINS).where(DOMAINS.ID.`in`(domains)).execute()
         dsl.deleteFrom(SERVICES).where(SERVICES.ID.`in`(serviceIds)).execute()
         dsl.deleteFrom(SERVERS).where(SERVERS.ID.`in`(servers)).execute()

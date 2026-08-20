@@ -1,40 +1,47 @@
 package de.solidblocks.cloud.backend.s3
 
+import de.solidblocks.base.entities.ServiceResourceId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.base.entities.TenantResourceId
-import de.solidblocks.s3.S3Properties
+import de.solidblocks.storage.BlobPath
+import de.solidblocks.storage.FilesystemBinaryStorage
 import io.kotest.assertions.throwables.shouldThrow
-import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import java.nio.file.Files
 import java.nio.file.Path
 
-class PageStorageManagerTest {
+class TenantStorageManagerTest {
     @TempDir
     lateinit var dataDir: Path
 
-    private fun manager() = PageStorageManager(S3Properties(dataDir = dataDir.toString()))
+    private val storage by lazy { FilesystemBinaryStorage(dataDir) }
 
-    private fun storedFile(tenantResourceId: String): Path {
-        val file = dataDir.resolve("tenants/$tenantResourceId/services/service1/s3-data/data/index.html")
-        Files.createDirectories(file.parent)
-        Files.writeString(file, "<h1>hello</h1>")
-        return file
+    private fun manager() = TenantStorageManager(storage)
+
+    private fun storedBlob(tenantResourceId: String): BlobPath {
+        val path =
+            BlobPath(
+                TenantResourceId(tenantResourceId),
+                listOf(ServiceResourceId("service1")),
+                listOf("s3-data", "data", "index.html"),
+            )
+        storage.write(path, "<h1>hello</h1>".byteInputStream())
+        return path
     }
 
     @Test
     fun `deleteTenantData removes everything stored below the tenant`() {
-        val file = storedFile("tenant1")
-        val other = storedFile("tenant2")
+        val blob = storedBlob("tenant1")
+        val other = storedBlob("tenant2")
 
         manager().deleteTenantData(TenantResourceId("tenant1")).shouldBeTrue()
 
-        Files.exists(file).shouldBeFalse()
-        Files.exists(dataDir.resolve("tenants/tenant1")).shouldBeFalse()
+        storage.stat(blob).shouldBeNull()
         // another tenant's data is untouched
-        Files.exists(other).shouldBeTrue()
+        storage.stat(other).shouldNotBeNull()
     }
 
     @Test
@@ -42,6 +49,7 @@ class PageStorageManagerTest {
         manager().deleteTenantData(TenantResourceId("never-used")).shouldBeTrue()
     }
 
+    /** Rejected by [BlobPath] itself, which is why nothing here checks the root. */
     @Test
     fun `deleteTenantData refuses a resource id escaping the storage root`() {
         shouldThrow<IllegalArgumentException> { manager().deleteTenantData(TenantResourceId("../../etc")) }
@@ -49,11 +57,11 @@ class PageStorageManagerTest {
 
     @Test
     fun `a tenant name has nothing stored under it`() {
-        val file = storedFile("tenant1")
+        val blob = storedBlob("tenant1")
 
         manager().deleteTenantData(TenantName("tenant1")).shouldBeTrue()
 
         // the name is not a key here, so the id-keyed data stays
-        Files.exists(file).shouldBeTrue()
+        storage.stat(blob).shouldNotBeNull()
     }
 }

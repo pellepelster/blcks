@@ -58,6 +58,20 @@ object ModelConstants {
     const val SERVICE_S3_DATA_DIRECTORY = "s3-data"
 
     /**
+     * The directory an entity's uploaded artifacts live in, below its own directory - a
+     * sibling of [SERVICE_S3_DATA_DIRECTORY] and deliberately outside it: caddy is rooted
+     * at `<s3-data>/data` (see CaddyProxyManager), so nothing here is ever served without
+     * going through the authenticated API.
+     */
+    const val ARTIFACTS_DIRECTORY = "artifacts"
+
+    /**
+     * A tenant's takeout archives, a sibling of `services/` and likewise outside the tree
+     * caddy serves, so an archive is only ever reachable through the authenticated API.
+     */
+    const val TAKEOUTS_DIRECTORY = "takeouts"
+
+    /**
      * A service's S3 storage below the storage root. Keyed by resource ids, not names:
      * ids are immutable and filesystem-safe, so the layout survives anything a name
      * could do to it. Must stay in sync with what PageBucketPathResolver hands the

@@ -159,6 +159,22 @@ const STORIES: Story[] = [
     },
   },
   {
+    // Outside an editor there is no service to upload to, which is the state this renders;
+    // the populated control is covered by its unit spec, where the endpoint can be stubbed.
+    story: 'artifact',
+    heading: 'Artifact (no service yet)',
+    option: {
+      type: 'artifact',
+      attribute: 'artifact',
+      artifactType: 'application-jar',
+      title: 'Application JAR',
+      description: 'Uploads a file for the edited service and selects which version it runs.',
+      accept: '.jar',
+      required: false,
+      readonly: false,
+    },
+  },
+  {
     story: 'custom',
     heading: 'Custom (unregistered)',
     option: {

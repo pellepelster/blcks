@@ -5,7 +5,7 @@ import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.jobs.DisableJobs
 import de.solidblocks.cloud.backend.register.TenantProvisioner
-import de.solidblocks.cloud.backend.s3.PageStorageManager
+import de.solidblocks.cloud.backend.s3.TenantStorageManager
 import de.solidblocks.cloud.backend.service.PagesService
 import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.model.db.tables.references.CONFIGURATION_VALUES
@@ -50,7 +50,7 @@ class TenantServiceDeleteTest
         private val domainService: DomainService,
         private val tenantProvisioner: TenantProvisioner,
         private val keycloakManager: KeycloakManager,
-        private val pageStorageManager: PageStorageManager,
+        private val tenantStorageManager: TenantStorageManager,
     ) {
         @Test
         fun `delete removes the whole tenant graph and cleans up keycloak and stored data`(modelTestbed: ModelTestbed) {
@@ -78,7 +78,7 @@ class TenantServiceDeleteTest
             dsl.fetchCount(CONFIGURATION_VALUES, CONFIGURATION_VALUES.ENTITY.eq(page.id.uuid)) shouldBe 0
 
             verify(keycloakManager).deleteTenantData(TenantName(name))
-            verify(pageStorageManager).deleteTenantData(tenant.resourceId)
+            verify(tenantStorageManager).deleteTenantData(tenant.resourceId)
         }
 
         @Test
@@ -98,7 +98,7 @@ class TenantServiceDeleteTest
             modelTestbed.dsl.fetchCount(RESOURCE_GROUPS, RESOURCE_GROUPS.TENANT.eq(tenant.id.uuid)) shouldBe 1
 
             // every manager still ran: one failing must not stop the others cleaning up
-            verify(pageStorageManager).deleteTenantData(tenant.resourceId)
+            verify(tenantStorageManager).deleteTenantData(tenant.resourceId)
         }
 
         @Test
@@ -109,10 +109,10 @@ class TenantServiceDeleteTest
 
             // resource ids are unique per tenant, so the other tests keep the real behaviour;
             // doReturn, so stubbing the spy does not run the real delete first
-            doReturn(false).`when`(pageStorageManager).deleteTenantData(tenant.resourceId)
+            doReturn(false).`when`(tenantStorageManager).deleteTenantData(tenant.resourceId)
 
             val exception = shouldThrow<IllegalStateException> { tenantService.delete(TenantName(name)) }
-            exception.message.shouldNotBeNull() shouldContain "page storage"
+            exception.message.shouldNotBeNull() shouldContain "tenant storage"
 
             tenantService.getByName(TenantName(name), adminPermissions()).shouldNotBeNull()
             modelTestbed.dsl.fetchCount(RESOURCE_GROUPS, RESOURCE_GROUPS.TENANT.eq(tenant.id.uuid)) shouldBe 1

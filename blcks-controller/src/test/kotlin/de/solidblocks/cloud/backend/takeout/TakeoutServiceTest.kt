@@ -9,6 +9,7 @@ import de.solidblocks.cloud.backend.error.ValidationErrorsException
 import de.solidblocks.cloud.backend.jobs.DisableJobs
 import de.solidblocks.cloud.backend.service.PagesService
 import de.solidblocks.cloud.backend.service.ServiceService
+import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.extension.ModelTestbed
@@ -16,13 +17,16 @@ import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.takeouts.TakeoutEntity
 import de.solidblocks.cloud.model.takeouts.TakeoutStatus
 import de.solidblocks.cloud.model.takeouts.TakeoutsRepository
 import de.solidblocks.s3.storage.ObjectListing
 import de.solidblocks.s3.storage.S3StorageBackend
+import de.solidblocks.storage.BinaryStorage
+import de.solidblocks.storage.BlobPath
 import io.kotest.assertions.throwables.shouldThrow
-import io.kotest.matchers.booleans.shouldBeFalse
-import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -39,9 +43,11 @@ import org.mockito.Mockito.`when`
 import org.quartz.JobDataMap
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
-import java.nio.file.Files
+import java.io.InputStream
+import java.security.DigestInputStream
+import java.security.MessageDigest
 import java.util.UUID
-import java.util.zip.ZipFile
+import java.util.zip.ZipInputStream
 
 @SpringBootTest(
     classes = [
@@ -56,7 +62,7 @@ class TakeoutServiceTest
         private val takeoutService: TakeoutService,
         private val takeoutJob: TakeoutJob,
         private val repository: TakeoutsRepository,
-        private val storage: TakeoutStorageManager,
+        private val storage: BinaryStorage,
         private val serviceService: ServiceService,
         private val tenantProvisioner: de.solidblocks.cloud.backend.register.TenantProvisioner,
         private val tenantService: de.solidblocks.cloud.backend.tenant.TenantService,
@@ -139,6 +145,17 @@ class TakeoutServiceTest
             }
         }
 
+        private fun sha256Of(takeout: TakeoutEntity): String {
+            val digest = MessageDigest.getInstance("SHA-256")
+            storage.open(takeoutBlobPath(takeout))!!.use { DigestInputStream(it, digest).use { s -> s.readBytes() } }
+            return digest.digest().joinToString("") { "%02x".format(it) }
+        }
+
+        private fun entryNames(content: InputStream): List<String> =
+            ZipInputStream(content).use { zip ->
+                generateSequence { zip.nextEntry }.map { it.name }.toList()
+            }
+
         @Test
         fun `running a takeout writes the archive and records where it went`() {
             val deployment = pagesDeployment()
@@ -152,10 +169,10 @@ class TakeoutServiceTest
             finished.sizeBytes.shouldNotBeNull()
             // the checksum is what lets a caller verify a download that may be large
             finished.sha256.shouldNotBeNull().length shouldBe 64
-            storage.sha256(finished.path!!) shouldBe finished.sha256
+            sha256Of(finished) shouldBe finished.sha256
 
             val download = takeoutService.download(takeout.id, adminPermissions()).shouldNotBeNull()
-            ZipFile(download.path.toFile()).use { it.getEntry("takeout.json").shouldNotBeNull() }
+            entryNames(takeoutService.open(download)!!) shouldContain "takeout.json"
         }
 
         @Test
@@ -173,9 +190,14 @@ class TakeoutServiceTest
             failed.error.shouldNotBeNull() shouldContain "on fire"
             failed.path.shouldBeNull()
             // the partial archive is gone, so a retry starts clean
-            Files.list(storage.resolve("tenants/${deployment.service.resourceGroup.tenant.resourceId.id}/takeouts")).use {
-                it.count() shouldBe 0
-            }
+            storage
+                .list(
+                    BlobPath(
+                        deployment.service.resourceGroup.tenant.resourceId,
+                        emptyList(),
+                        listOf(ModelConstants.TAKEOUTS_DIRECTORY),
+                    ),
+                ).shouldBeEmpty()
         }
 
         @Test
@@ -210,16 +232,16 @@ class TakeoutServiceTest
             val deployment = pagesDeployment()
             val takeout = takeoutService.request(deployment.id, adminPermissions())
             takeoutJob.executeForEntity(takeout, JobDataMap())
-            val path = repository.get(takeout.id, adminPermissions())!!.path!!
+            val finished = repository.get(takeout.id, adminPermissions())!!
 
             // nothing is old enough yet
             takeoutService.sweep()
-            storage.exists(path).shouldBeTrue()
+            storage.stat(takeoutBlobPath(finished)).shouldNotBeNull()
 
             // sweeping to a cutoff in the future is the same as everything being old
             takeoutService.sweep(expireBefore = modelNow().plusDays(1), staleBefore = modelNow().plusDays(1))
 
-            storage.exists(path).shouldBeFalse()
+            storage.stat(takeoutBlobPath(finished)).shouldBeNull()
             repository.get(takeout.id, adminPermissions())!!.status shouldBe TakeoutStatus.expired
 
             // an abandoned run is failed, so its deployment is not blocked forever

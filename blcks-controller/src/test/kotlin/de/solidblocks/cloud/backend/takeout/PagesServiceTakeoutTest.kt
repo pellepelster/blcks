@@ -61,6 +61,7 @@ import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
+import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
 import java.util.UUID
@@ -110,7 +111,14 @@ class PagesServiceTakeoutTest {
         hostPages(page)
     }
 
-    private fun takeOut() = service.createTakeout(deployment(page), target, adminPermissions())
+    // the manager fills an archive it is handed; the job normally opens that archive on the
+    // blob store, this test opens it on a temp file so the entries can be read back
+    private fun takeOut() = takeOut(page)
+
+    private fun takeOut(page: Page) =
+        Files.newOutputStream(target).use { out ->
+            writeTakeoutZip(out) { zip -> service.createTakeout(deployment(page), zip, adminPermissions()) }
+        }
 
     private fun entries() = ZipFile(target.toFile()).use { zip -> zip.entries().toList().map { it.name } }
 
@@ -183,7 +191,7 @@ class PagesServiceTakeoutTest {
         hostPages(mine, theirs)
 
         shouldThrow<IllegalStateException> {
-            service.createTakeout(deployment(mine), target, adminPermissions())
+            takeOut(mine)
         }.message shouldContain "does not unambiguously own its bucket 'acme-my-site'"
 
         verify(storage, never()).listObjects(anyString(), isNull(), isNull(), isNull(), anyInt())
@@ -286,6 +294,7 @@ class PagesServiceTakeoutTest {
             servers = emptyList(),
             version = 1,
             supersededBy = null,
+            artifact = null,
             environment =
                 EnvironmentEntityReference(
                     EnvironmentId(UUID.randomUUID()),

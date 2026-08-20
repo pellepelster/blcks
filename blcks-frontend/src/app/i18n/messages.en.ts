@@ -244,6 +244,7 @@ export const en = {
     },
     view: {
       subtitle: 'java-spring',
+      edit: 'Edit',
       tab: {
         configuration: 'Configuration',
       },
@@ -452,6 +453,17 @@ export const en = {
     noItems: 'No items yet.',
     removeEntry: 'Remove entry',
     removeItem: 'Remove item',
+    artifact: {
+      needsService: 'Available once the service has been created.',
+      empty: 'Nothing uploaded yet.',
+      loadFailed: 'Could not load the uploaded files.',
+      upload: 'Upload a file',
+      uploading: 'Uploading…',
+      uploadFailed: 'Could not upload the file.',
+      generation: 'Version {generation}',
+      tooLarge: 'The file is larger than {size}.',
+      wrongType: 'Only {accept} files can be uploaded.',
+    },
   },
 };
 

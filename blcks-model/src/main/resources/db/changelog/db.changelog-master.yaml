@@ -1225,3 +1225,123 @@ databaseChangeLog:
                   name: timestamp
             indexName: idx_activity_log_root_timestamp
             tableName: activity_log
+
+  - changeSet:
+      id: artifacts
+      author: pelle
+      changes:
+        # An artifact is a file belonging to an entity - uploaded through the API and
+        # stored outside the database (see ArtifactService, which owns the BinaryStorage
+        # blob). The row is the inventory; the blob is addressed by scope, name and
+        # generation, so nothing here locates it by a stored path.
+        #
+        # Rows are immutable: a new upload is a new generation, never an overwrite, so
+        # a deployment that pinned generation 1 keeps resolving to the bytes it rolled
+        # out after generation 2 is uploaded. Hence no `updated` column.
+        #
+        # Only `service` scopes an artifact today. The scope is modelled as its own
+        # column (rather than a type+id pair) so a second one is a nullable column plus
+        # a check constraint, the way `secrets` carries four of them.
+        - createTable:
+            tableName: artifacts
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: varchar(12)
+                  constraints:
+                    nullable: false
+              # the ArtifactType's name, e.g. 'application-jar'
+              - column:
+                  name: name
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: service
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_artifacts_service
+                    references: services(id)
+              - column:
+                  name: generation
+                  type: int
+                  constraints:
+                    nullable: false
+              # the name the file was uploaded under, kept for display and downloads;
+              # it is not part of the blob's address beyond its last segment
+              - column:
+                  name: filename
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: content_type
+                  type: varchar(255)
+                  constraints:
+                    nullable: true
+              - column:
+                  name: size_bytes
+                  type: bigint
+                  constraints:
+                    nullable: false
+              # hex sha256 of the stored bytes, computed while streaming the upload in;
+              # handed out so a caller can verify a download, as takeouts do
+              - column:
+                  name: sha256
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - createIndex:
+            columns:
+              - column:
+                  name: resource_id
+            indexName: idx_artifacts_resource_id
+            tableName: artifacts
+            unique: true
+        - createIndex:
+            columns:
+              - column:
+                  name: service
+            indexName: idx_artifacts_service
+            tableName: artifacts
+        # Generations are allocated per name and scope; this index is what makes two
+        # concurrent uploads fail the loser rather than share a generation (and with
+        # it a blob path). NULLS NOT DISTINCT keeps it correct once a second, nullable
+        # scope column joins the key.
+        - sql:
+            sql: >-
+              CREATE UNIQUE INDEX idx_artifacts_scope_generation
+              ON artifacts (name, service, generation)
+              NULLS NOT DISTINCT
+        # The generation a deployment rolled out, pinned so it survives later uploads.
+        # NULL for services whose type has no artifact. No ON DELETE clause: the
+        # default RESTRICT is the backstop for ArtifactService's own guard - an
+        # artifact a deployment still points at cannot be deleted out from under it.
+        - addColumn:
+            tableName: deployments
+            columns:
+              - column:
+                  name: artifact
+                  type: uuid
+                  constraints:
+                    nullable: true
+                    foreignKeyName: fk_deployments_artifact
+                    references: artifacts(id)
+        - createIndex:
+            columns:
+              - column:
+                  name: artifact
+            indexName: idx_deployments_artifact
+            tableName: deployments

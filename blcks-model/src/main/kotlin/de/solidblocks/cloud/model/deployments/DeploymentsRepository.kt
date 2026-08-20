@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.model.deployments
 
+import de.solidblocks.base.entities.ArtifactId
 import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.DeploymentName
 import de.solidblocks.base.entities.DeploymentResourceId
@@ -53,6 +54,7 @@ class DeploymentsRepository(
         environment: EnvironmentId,
         permissions: ResourcePermissions,
         version: Int,
+        artifact: ArtifactId? = null,
     ): DeploymentEntity {
         // Mirrors the soft-delete guard in ServicesRepository.markDeleted: deployments may only
         // target current services.
@@ -87,6 +89,7 @@ class DeploymentsRepository(
                 DEPLOYMENTS.VERSION,
                 DEPLOYMENTS.CREATED,
                 DEPLOYMENTS.SUPERSEDED_BY,
+                DEPLOYMENTS.ARTIFACT,
             ).values(
                 id.uuid,
                 newResourceId(),
@@ -95,6 +98,7 @@ class DeploymentsRepository(
                 version,
                 modelNow(),
                 null,
+                artifact?.uuid,
             ).execute()
 
         return checkNotNull(get(id, permissions)) {
@@ -205,6 +209,7 @@ class DeploymentsRepository(
                             }
                         },
                     version = it.get(DEPLOYMENTS.VERSION)!!,
+                    artifact = it.get(DEPLOYMENTS.ARTIFACT)?.let { artifact -> ArtifactId(artifact) },
                     created = it.get(DEPLOYMENTS.CREATED)!!.toInstant(),
                     supersededBy =
                         it.get(superseded.ID)?.let { _ ->

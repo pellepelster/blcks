@@ -10,9 +10,12 @@
     [health]="status()?.health"
   />
 
-  <nav class="nav nav-underline tab-nav">
+  <nav class="nav nav-underline tab-nav align-items-center">
     <a class="nav-link" routerLink="configuration" routerLinkActive="active">{{
       t().javaSpring.view.tab.configuration
+    }}</a>
+    <a class="btn btn-outline-primary btn-sm ms-auto" routerLink="edit">{{
+      t().javaSpring.view.edit
     }}</a>
   </nav>
 </div>

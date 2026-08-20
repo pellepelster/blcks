@@ -3,10 +3,12 @@ package de.solidblocks.cloud.backend.javaspring
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.backend.javaspring.model.CreateJavaSpringRequest
 import de.solidblocks.cloud.backend.javaspring.model.JavaSpringResponse
+import de.solidblocks.cloud.backend.javaspring.model.UpdateJavaSpringRequest
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.service.JavaSpringService
 import de.solidblocks.cloud.backend.service.ServiceService
+import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Content
@@ -19,6 +21,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
@@ -43,7 +46,7 @@ class JavaSpringController(
     ): List<JavaSpringResponse> =
         serviceService
             .listByType(principal.tenant, JavaSpringService.TYPE, principal.permissions())
-            .map { it.toResponse() }
+            .map { it.toResponse(principal.permissions()) }
 
     @Operation(operationId = "getJavaSpringService")
     @GetMapping(value = ["/services/java-spring/{id}"])
@@ -54,7 +57,7 @@ class JavaSpringController(
         serviceService
             .get(ServiceId(id), principal.permissions())
             ?.takeIf { it.type == JavaSpringService.TYPE }
-            ?.toResponse()
+            ?.toResponse(principal.permissions())
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
     @Operation(operationId = "createJavaSpringService")
@@ -74,9 +77,40 @@ class JavaSpringController(
     ): JavaSpringResponse =
         serviceService
             .create(principal.tenant, JavaSpringService.TYPE, request.name, emptyMap(), principal.permissions())
-            .toResponse()
+            .toResponse(principal.permissions())
 
-    private fun ServiceEntity.toResponse() =
+    @Operation(operationId = "updateJavaSpringService")
+    @PutMapping(value = ["/services/java-spring/{id}"], consumes = [MediaType.APPLICATION_JSON_VALUE])
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "Java Spring service updated"),
+        ApiResponse(
+            responseCode = "400",
+            description = "Configuration validation failed",
+            content = [Content(schema = Schema(implementation = ValidationErrorResponse::class))],
+        ),
+    )
+    fun update(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+        @RequestBody request: UpdateJavaSpringRequest,
+    ): JavaSpringResponse {
+        val permissions = principal.permissions()
+        serviceService.get(ServiceId(id), permissions)?.takeIf { it.type == JavaSpringService.TYPE }
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+        // the selected jar is stored as its artifact id; the manager checks it is one of this
+        // service's own before the update goes through
+        val updated =
+            serviceService.update(
+                ServiceId(id),
+                mapOf(JavaSpringService.ARTIFACT to request.artifact.orEmpty()),
+                permissions,
+            ) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+        return updated.toResponse(permissions)
+    }
+
+    private fun ServiceEntity.toResponse(permissions: ResourcePermissions) =
         JavaSpringResponse(
             id = id.uuid.toString(),
             name = name.name,
@@ -86,5 +120,8 @@ class JavaSpringController(
             health = health.status.name,
             created = created,
             updated = updated,
+            artifact =
+                (serviceService.getConfiguration(id, permissions)?.get(JavaSpringService.ARTIFACT) as? String)
+                    ?.takeIf { it.isNotBlank() },
         )
 }

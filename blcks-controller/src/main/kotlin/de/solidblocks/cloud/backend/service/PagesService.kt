@@ -18,7 +18,7 @@ import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationCr
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationEditor
 import de.solidblocks.cloud.backend.service.model.TextConfigurationOption
 import de.solidblocks.cloud.backend.service.model.valueOf
-import de.solidblocks.cloud.backend.takeout.writeTakeoutZip
+import de.solidblocks.cloud.backend.takeout.TakeoutZipSink
 import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -32,7 +32,6 @@ import de.solidblocks.s3.storage.S3StorageBackend
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Component
-import java.nio.file.Path
 import java.time.Instant
 import java.util.UUID
 
@@ -324,7 +323,7 @@ class PagesService(
      */
     override fun createTakeout(
         deployment: DeploymentEntity,
-        target: Path,
+        zip: TakeoutZipSink,
         permissions: ResourcePermissions,
     ) {
         val service = deployment.service
@@ -341,37 +340,35 @@ class PagesService(
             "page '${service.name.name}' (${service.resourceId.id}) does not unambiguously own its bucket '$bucket'"
         }
 
-        writeTakeoutZip(target) { zip ->
-            var objects = 0L
-            try {
-                var startAfter: String? = null
-                do {
-                    val listing = s3StorageBackend.listObjects(bucket, null, null, startAfter, LIST_PAGE_SIZE)
-                    listing.objects.forEach { info ->
-                        // deleted between listing and reading: skip it rather than fail the takeout
-                        val stored = s3StorageBackend.getObject(bucket, info.key) ?: return@forEach
-                        zip.entry("data/${info.key}", info.lastModified) { stored.open() }
-                        objects++
-                    }
-                    startAfter = listing.nextContinuationToken?.let { BinaryStorageS3Backend.decodeToken(it) }
-                } while (listing.isTruncated && startAfter != null)
-            } catch (e: NoSuchBucketException) {
-                logger.info { "page '${service.name.name}' has no stored data yet, taking out an empty archive" }
-            }
-
-            zip.json(
-                "takeout.json",
-                mapOf(
-                    "tenant" to service.resourceGroup.tenant.name.name,
-                    "page" to service.name.name,
-                    "serviceResourceId" to service.resourceId.id,
-                    "deploymentResourceId" to deployment.resourceId.id,
-                    "bucket" to bucket,
-                    "objects" to objects,
-                    "created" to Instant.now().toString(),
-                ),
-            )
+        var objects = 0L
+        try {
+            var startAfter: String? = null
+            do {
+                val listing = s3StorageBackend.listObjects(bucket, null, null, startAfter, LIST_PAGE_SIZE)
+                listing.objects.forEach { info ->
+                    // deleted between listing and reading: skip it rather than fail the takeout
+                    val stored = s3StorageBackend.getObject(bucket, info.key) ?: return@forEach
+                    zip.entry("data/${info.key}", info.lastModified) { stored.open() }
+                    objects++
+                }
+                startAfter = listing.nextContinuationToken?.let { BinaryStorageS3Backend.decodeToken(it) }
+            } while (listing.isTruncated && startAfter != null)
+        } catch (e: NoSuchBucketException) {
+            logger.info { "page '${service.name.name}' has no stored data yet, taking out an empty archive" }
         }
+
+        zip.json(
+            "takeout.json",
+            mapOf(
+                "tenant" to service.resourceGroup.tenant.name.name,
+                "page" to service.name.name,
+                "serviceResourceId" to service.resourceId.id,
+                "deploymentResourceId" to deployment.resourceId.id,
+                "bucket" to bucket,
+                "objects" to objects,
+                "created" to Instant.now().toString(),
+            ),
+        )
     }
 
     companion object {

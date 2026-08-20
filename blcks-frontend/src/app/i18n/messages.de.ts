@@ -232,6 +232,7 @@ export const de: Messages = {
     },
     view: {
       subtitle: 'java-spring',
+      edit: 'Bearbeiten',
       tab: {
         configuration: 'Konfiguration',
       },
@@ -437,5 +438,16 @@ export const de: Messages = {
     noItems: 'Noch keine Elemente.',
     removeEntry: 'Eintrag entfernen',
     removeItem: 'Element entfernen',
+    artifact: {
+      needsService: 'Verfügbar, sobald der Service angelegt ist.',
+      empty: 'Noch nichts hochgeladen.',
+      loadFailed: 'Die hochgeladenen Dateien konnten nicht geladen werden.',
+      upload: 'Datei hochladen',
+      uploading: 'Wird hochgeladen…',
+      uploadFailed: 'Die Datei konnte nicht hochgeladen werden.',
+      generation: 'Version {generation}',
+      tooLarge: 'Die Datei ist größer als {size}.',
+      wrongType: 'Es können nur {accept}-Dateien hochgeladen werden.',
+    },
   },
 };

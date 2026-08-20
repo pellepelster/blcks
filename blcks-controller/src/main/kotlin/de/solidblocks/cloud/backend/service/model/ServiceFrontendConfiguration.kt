@@ -25,6 +25,7 @@ import io.swagger.v3.oas.annotations.media.Schema
     JsonSubTypes.Type(value = KeyValueConfigurationOption::class, name = "keyvalue"),
     JsonSubTypes.Type(value = TypedKeyValueConfigurationOption::class, name = "typedkeyvalue"),
     JsonSubTypes.Type(value = EntityListConfigurationOption::class, name = "entitylist"),
+    JsonSubTypes.Type(value = ArtifactConfigurationOption::class, name = "artifact"),
 )
 @Schema(
     discriminatorProperty = "type",
@@ -38,6 +39,7 @@ import io.swagger.v3.oas.annotations.media.Schema
         DiscriminatorMapping(value = "keyvalue", schema = KeyValueConfigurationOption::class),
         DiscriminatorMapping(value = "typedkeyvalue", schema = TypedKeyValueConfigurationOption::class),
         DiscriminatorMapping(value = "entitylist", schema = EntityListConfigurationOption::class),
+        DiscriminatorMapping(value = "artifact", schema = ArtifactConfigurationOption::class),
     ],
 )
 sealed class ConfigurationOption(
@@ -119,6 +121,20 @@ fun ServiceFrontendConfigurationEditor.validate(
     val path = pathOf(option) ?: return emptyList()
     return option.validate(descend(configuration, path)?.get(option.attribute))
 }
+
+/** Every artifact option the editor renders, at any nesting depth. */
+fun ServiceFrontendConfigurationEditor.artifactOptions(): List<ArtifactConfigurationOption> =
+    sections
+        .flatMap { listOf(it) + flattenContainers(it.children) }
+        .flatMap { it.options }
+        .filterIsInstance<ArtifactConfigurationOption>()
+
+/** Every artifact option the create wizard declares; there must be none (see ServiceManagerRegistry). */
+fun ServiceFrontendConfigurationCreateWizard.artifactOptions(): List<ArtifactConfigurationOption> =
+    steps
+        .flatMap { flattenContainers(it.children) }
+        .flatMap { it.options }
+        .filterIsInstance<ArtifactConfigurationOption>()
 
 private fun ServiceFrontendConfigurationCreateWizard.pathOf(option: ConfigurationOption): List<String>? =
     steps.firstNotNullOfOrNull { sectionPath(it.attribute, it.children, option) }
@@ -408,6 +424,31 @@ class EntityListConfigurationOption(
 ) : ConfigurationOption(attribute, required, title, description, readonly = readonly),
     Typed<List<String>> {
     override val type = "entitylist"
+}
+
+/**
+ * a file belonging to the edited service: the frontend uploads the picked file to the artifacts
+ * endpoint straight away, which stores it as a new generation, and this option's value is the id of
+ * the generation the service should use - so saving the form is what selects one, and an earlier
+ * generation can be selected again.
+ *
+ * [artifactType] names the `ArtifactType` the uploads are filed under. Only meaningful in an
+ * editor: an upload needs a service to belong to, and during the create wizard there is none yet
+ * (`ServiceManagerRegistry` refuses a manager that declares one in its wizard).
+ */
+class ArtifactConfigurationOption(
+    attribute: String,
+    val artifactType: String,
+    required: Boolean = false,
+    title: String? = null,
+    description: String? = null,
+    /** hint for the file picker, e.g. `.jar`; not a server-side restriction */
+    val accept: String? = null,
+    /** uploads above this are refused, by the frontend up front and by the endpoint for real */
+    val maxSizeBytes: Long? = null,
+) : ConfigurationOption(attribute, required, title, description),
+    Typed<String> {
+    override val type = "artifact"
 }
 
 /**

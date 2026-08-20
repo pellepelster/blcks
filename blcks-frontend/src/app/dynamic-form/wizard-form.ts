@@ -56,6 +56,7 @@ export const OPTION_TYPE = {
   keyValue: 'keyvalue',
   typedKeyValue: 'typedkeyvalue',
   entityList: 'entitylist',
+  artifact: 'artifact',
 } as const;
 
 export const BUILTIN_OPTION_TYPES: ReadonlySet<string> = new Set(Object.values(OPTION_TYPE));

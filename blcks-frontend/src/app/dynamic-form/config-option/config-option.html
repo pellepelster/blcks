@@ -20,6 +20,14 @@
         [errors]="errors()"
       />
     }
+    @case (optionType.artifact) {
+      <blcks-artifact-upload
+        [option]="artifactOption()"
+        [control]="control()"
+        [field]="field()"
+        [errors]="errors()"
+      />
+    }
     @case (optionType.entityList) {
       <blcks-entity-list-select
         [label]="title()"
