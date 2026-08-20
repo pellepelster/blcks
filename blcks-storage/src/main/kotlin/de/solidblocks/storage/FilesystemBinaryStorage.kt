@@ -3,15 +3,38 @@ package de.solidblocks.storage
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.channels.Channels
+import java.nio.channels.FileChannel
 import java.nio.file.DirectoryNotEmptyException
 import java.nio.file.Files
 import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
 import java.util.UUID
 import kotlin.io.path.exists
 import kotlin.io.path.isRegularFile
 import kotlin.streams.asSequence
+
+/**
+ * Passes writes through and turns [close] into a flush, so a producer closing the stream it
+ * was handed cannot close the [java.nio.channels.FileChannel] underneath before the written
+ * data has been forced to disk.
+ */
+private class NonClosingOutputStream(
+    private val delegate: OutputStream,
+) : OutputStream() {
+    override fun write(byte: Int) = delegate.write(byte)
+
+    override fun write(
+        buffer: ByteArray,
+        offset: Int,
+        length: Int,
+    ) = delegate.write(buffer, offset, length)
+
+    override fun flush() = delegate.flush()
+
+    override fun close() = delegate.flush()
+}
 
 /** Reads at most [remaining] bytes of [delegate], so a range never runs past its end. */
 private class LimitedInputStream(
@@ -52,10 +75,10 @@ private class LimitedInputStream(
  * Reads race deletes gracefully: a blob deleted between existence check and open reads as
  * absent, the same answer the check itself would have given a moment later.
  *
- * Durability is what the filesystem gives an atomic rename, no more: nothing is fsynced, so a
- * power loss right after [write] returns can lose the blob while a database row referencing it
- * survives. Callers that hand out blob references treat a missing blob as gone, not as an
- * error, which is also what heals this.
+ * A [write] that returned is durable: the staged file's data is fsynced before the rename and
+ * the target directory after it, so a power loss cannot lose a blob whose database row made it
+ * to disk. The fsyncs cost a write some latency, which is fine where this sits - writes are
+ * uploads and archive exports, not a hot path.
  */
 class FilesystemBinaryStorage(
     private val rootPath: Path,
@@ -77,7 +100,14 @@ class FilesystemBinaryStorage(
 
         val staged = tmpDir.resolve(UUID.randomUUID().toString())
         try {
-            Files.newOutputStream(staged).use { content(it) }
+            FileChannel.open(staged, StandardOpenOption.WRITE, StandardOpenOption.CREATE_NEW).use { channel ->
+                val output = Channels.newOutputStream(channel)
+                // shielded: a producer closing the stream it was handed (a zip writer's own
+                // .use, say) must not close the channel before the data is forced to disk
+                content(NonClosingOutputStream(output))
+                output.flush()
+                channel.force(true)
+            }
         } catch (e: Throwable) {
             // a half-written blob is never published, and the staged file does not outlive the
             // failure - so a producer that throws needs no cleanup of its own
@@ -92,6 +122,9 @@ class FilesystemBinaryStorage(
             Files.createDirectories(target.parent)
             Files.move(staged, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
         }
+        // the rename is only durable once the directory holding the new entry is - without
+        // this, a power loss can undo a move whose write() already returned
+        fsyncDirectory(target.parent)
 
         return info(target)
     }
@@ -194,6 +227,15 @@ class FilesystemBinaryStorage(
 
     // BlobPath validates its components, so a plain fold cannot escape the root
     private fun resolve(path: BlobPath): Path = path.components.fold(rootPath) { current, component -> current.resolve(component) }
+
+    /**
+     * Fsyncs a directory, making the entries it holds durable. Opening a directory for read
+     * and forcing it is how this is done on Linux, which is what blcks deploys on; a failure
+     * fails the write, because returning without durability would be lying about it.
+     */
+    private fun fsyncDirectory(dir: Path) {
+        FileChannel.open(dir, StandardOpenOption.READ).use { it.force(true) }
+    }
 
     private fun info(file: Path) = BlobInfo(Files.size(file), Files.getLastModifiedTime(file).toInstant())
 

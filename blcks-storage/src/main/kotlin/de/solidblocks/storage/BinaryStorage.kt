@@ -20,7 +20,8 @@ data class BlobListEntry(
 /**
  * Raw tenant separated binary storage. All content is streamed - implementations must not
  * buffer whole blobs in memory - and writes are atomic: a reader never observes a partially
- * written blob.
+ * written blob. A write that returned is also durable: callers commit database rows referencing
+ * the blob right after, so a crash must not be able to keep the row and lose the bytes.
  */
 interface BinaryStorage {
     fun write(
