@@ -48,7 +48,11 @@ class JavaSpringService(
             type,
             // no extra steps: the registry's standard "General" step (required name)
             // is the whole create dialog
-            ServiceFrontendConfigurationCreateWizard("Java Spring", emptyList()),
+            ServiceFrontendConfigurationCreateWizard(
+                "Java Spring",
+                emptyList(),
+                description = "Spring Boot applications, deployed and run",
+            ),
             ServiceFrontendConfigurationEditor(
                 "Java Spring",
                 listOf(

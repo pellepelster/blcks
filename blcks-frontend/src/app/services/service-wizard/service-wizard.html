@@ -22,7 +22,12 @@
               />
             }
           </div>
-          <span class="type-name font-mono">{{ config.type }}</span>
+          <span class="type-text">
+            <span class="type-name font-mono">{{ config.type }}</span>
+            @if (config.create.description) {
+              <span class="type-description">{{ config.create.description }}</span>
+            }
+          </span>
         </button>
       }
     </div>

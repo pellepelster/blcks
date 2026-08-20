@@ -70,7 +70,11 @@ class PagesService(
             type,
             // no extra steps: the registry's standard "General" step (required name)
             // is the whole create dialog
-            ServiceFrontendConfigurationCreateWizard("Pages", emptyList()),
+            ServiceFrontendConfigurationCreateWizard(
+                "Pages",
+                emptyList(),
+                description = "Static websites, served on your own domains",
+            ),
             ServiceFrontendConfigurationEditor(
                 "Pages",
                 listOf(

@@ -42,7 +42,7 @@ describe('PageMetrics', () => {
     await TestBed.configureTestingModule({
       providers: [
         provideRouter(
-          [{ path: 'pages', children: pagesRoutes }],
+          [{ path: 'services/pages', children: pagesRoutes }],
           withRouterConfig({ paramsInheritanceStrategy: 'always' }),
         ),
         provideHttpClient(),
@@ -54,7 +54,7 @@ describe('PageMetrics', () => {
 
   /** Navigates to the tab and answers the shell's page load plus the metrics load. */
   async function open(response: PageMetricsResponse | 'error' = metricsResponse()) {
-    const harness = await RouterTestingHarness.create('/pages/1/metrics');
+    const harness = await RouterTestingHarness.create('/services/pages/1/metrics');
 
     // the PageView shell loads the page and its status alongside the tab
     httpTesting.match((req) => !req.url.includes('/metrics')).forEach((req) => req.flush({}));
@@ -70,7 +70,7 @@ describe('PageMetrics', () => {
   }
 
   it('requests the last 24 hours by default', async () => {
-    const harness = await RouterTestingHarness.create('/pages/1/metrics');
+    const harness = await RouterTestingHarness.create('/services/pages/1/metrics');
     httpTesting.match((req) => !req.url.includes('/metrics')).forEach((req) => req.flush({}));
 
     const request = httpTesting.expectOne((req) => req.url.endsWith('/pages/1/metrics'));

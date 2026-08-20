@@ -25,7 +25,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideZonelessChangeDetection(),
-    // Params inherit into child routes, so tab children (e.g. /pages/:id/edit/…)
+    // Params inherit into child routes, so tab children (e.g. /services/pages/:id/edit/…)
     // read :id from their own ActivatedRoute.
     provideRouter(routes, withRouterConfig({ paramsInheritanceStrategy: 'always' })),
     provideHttpClient(withInterceptors([authInterceptor, unauthorizedInterceptor])),
