@@ -1025,13 +1025,9 @@ databaseChangeLog:
             indexName: idx_domains_service
             tableName: domains
 
-  # Separate changeset: the schema above is already applied in the deployed
-  # environments, so its checksum must not change. Everything from here on is
-  # additive and gets its own changeset.
-
         # A takeout is a request to export everything a deployment's service holds
-        # into a single zip. The file lives outside the database (see
-        # TakeoutStorageManager); `path` is where, relative to the storage root.
+        # into a single zip. The file lives outside the database, in the blob store,
+        # addressed by a path derived from the takeout (see TakeoutService).
         - createTable:
             tableName: takeouts
             columns:
@@ -1059,7 +1055,8 @@ databaseChangeLog:
                   type: varchar(16)
                   constraints:
                     nullable: false
-              # relative to the storage root, set once the zip is in place
+              # set once the zip is in place, and only its presence is read - the blob's
+              # address is always derived, never taken from here
               - column:
                   name: path
                   type: varchar(1024)
@@ -1180,8 +1177,8 @@ databaseChangeLog:
         # generation, so nothing here locates it by a stored path.
         #
         # Rows are immutable: a new upload is a new generation, never an overwrite, so
-        # a deployment that pinned generation 1 keeps resolving to the bytes it rolled
-        # out after generation 2 is uploaded. Hence no `updated` column.
+        # a configuration version that references generation 1 keeps resolving to those
+        # bytes after generation 2 is uploaded. Hence no `updated` column.
         #
         # Only `service` scopes an artifact today. The scope is modelled as its own
         # column (rather than a type+id pair) so a second one is a nullable column plus
@@ -1310,7 +1307,7 @@ databaseChangeLog:
         # already a value inside that version's configuration document; it is lifted into a
         # column so the database can enforce it, because no constraint can reach into jsonb.
         # This foreign key is what stops an artifact being deleted while a version still
-        # names it - it replaces deployments.artifact, dropped below, so a deployment now
+        # names it, which is why a deployment needs no artifact reference of its own: it
         # references nothing but its service and version.
         #
         # The duplication with the configuration document is deliberate. ServiceService
