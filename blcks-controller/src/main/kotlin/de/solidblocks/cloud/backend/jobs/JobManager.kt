@@ -150,6 +150,30 @@ class JobManager(
         }
     }
 
+    /**
+     * Interrupts whatever is currently running for [entity] and removes its jobs from the
+     * scheduler, after the current transaction commits - the caller's reason for retiring them
+     * (a superseded deployment, say) is only true once it is committed.
+     *
+     * Deleting a job leaves a run that already started alone, which for an entity that just
+     * handed its work to another one would keep reconciling state it no longer owns. The
+     * interrupt is best effort: a job that does not implement [org.quartz.InterruptableJob]
+     * refuses it, so a job that must not outlive its entity also guards itself
+     * (see [BaseEntityJob.skip]).
+     */
+    fun <T : Entity<ID>, ID : EntityId> stopAndDeleteAllJobsForEntity(entity: T) {
+        afterCommitOrNow {
+            logger.info { "stopping and deleting all jobs for ${entity.logText()}" }
+
+            val group = jobGroupName(entity)
+            scheduler.currentlyExecutingJobs
+                .filter { it.jobDetail.key.group == group }
+                .forEach { runCatching { scheduler.interrupt(it.fireInstanceId) } }
+
+            deleteAllJobsFor(entity.id.uuid)
+        }
+    }
+
     fun cancelAndRemoveAllJobs(timeout: Duration = Duration.ofSeconds(30)) {
         scheduler.standby()
         try {

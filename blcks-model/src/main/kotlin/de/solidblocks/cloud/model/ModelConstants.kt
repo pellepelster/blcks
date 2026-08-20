@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.model
 
 import com.github.f4b6a3.uuid.UuidCreator
+import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentEntityReference
 import de.solidblocks.cloud.model.servers.BaseServerEntity
@@ -38,6 +39,8 @@ object ModelConstants {
     fun environmentResourceId(entity: EnvironmentEntity) = environmentResourceId(entity.toReference())
 
     fun environmentResourceId(entity: EnvironmentEntityReference) = "${tenantResourceId(entity.tenant)}-${entity.resourceId}"
+
+    fun deploymentResourceId(entity: DeploymentEntity) = "${environmentResourceId(entity.environment)}-${entity.resourceId}"
 
     fun serversResourceId(entity: EnvironmentServerEntity) = "${environmentResourceId(entity.environment)}-${entity.resourceId}"
 

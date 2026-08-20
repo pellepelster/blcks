@@ -3,13 +3,20 @@ package de.solidblocks.cloud.backend.deployment
 import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServiceId
+import de.solidblocks.base.entities.logText
+import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.environment.EnvironmentService
+import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.service.ServiceService
+import de.solidblocks.cloud.model.ModelConstants.deploymentResourceId
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.deployments.DeploymentsRepository
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
+import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import io.github.oshai.kotlinlogging.KotlinLogging
+import jakarta.annotation.PostConstruct
 import org.springframework.stereotype.Service
 
 /**
@@ -22,7 +29,10 @@ class DeploymentService(
     private val serviceService: ServiceService,
     private val environmentService: EnvironmentService,
     private val activityLogService: ActivityLogService,
+    private val jobManager: JobManager,
 ) {
+    private val logger = KotlinLogging.logger {}
+
     fun list(permissions: ResourcePermissions): List<DeploymentEntity> = deploymentsRepository.list(permissions)
 
     /**
@@ -78,6 +88,36 @@ class DeploymentService(
             ActivityLogSeverity.info,
             "created deployment for service '${deployment.service.name.name}' (${deployment.resourceId.id})",
         )
+
+        // The jobs follow the service/environment pair, not the single deployment: the deployment
+        // this one supersedes hands them over, so exactly one diff job runs per pair and always on
+        // the latest deployment.
+        deploymentsRepository.previousDeployment(deployment.id, permissions)?.let {
+            jobManager.stopAndDeleteAllJobsForEntity(it)
+        }
+        createJobs(deployment)
+
         return deployment
     }
+
+    /**
+     * Only the active deployments get their jobs back after a restart - a superseded one is
+     * history, and the unique index over the active row makes this one job per service and
+     * environment.
+     */
+    @PostConstruct
+    fun createJobs() =
+        jobManager.createJobsForExisting("deployment", { deploymentsRepository.activeDeployments(adminPermissions()) }, ::createJobs)
+
+    private fun createJobs(deployment: DeploymentEntity) {
+        logger.info { "creating jobs for ${deployment.logText()}" }
+        jobManager.createAndScheduleDiffJob(deployment, DeploymentDiffJob::class.java)
+    }
+
+    /**
+     * The resources a deployment provisions. Empty for now - what a service runs on its servers is
+     * not provisioned from here yet - so the diff reports the deployment as up to date; filling
+     * this in is what turns [DeploymentDiffJob] into a real reconcile.
+     */
+    fun createResourceGroup(deployment: DeploymentEntity) = ResourceGroup("deployment-${deploymentResourceId(deployment)}")
 }
