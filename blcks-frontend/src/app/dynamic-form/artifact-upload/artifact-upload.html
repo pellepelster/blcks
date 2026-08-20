@@ -11,7 +11,7 @@
   } @else {
     @if (current(); as artifact) {
       <p class="form-control-plaintext mb-0" data-testid="current-artifact">
-        {{ generationLabel(artifact) }} — {{ artifact.filename }} ({{ size(artifact) }})
+        {{ generationLabel(artifact) }} - {{ artifact.filename }} ({{ size(artifact) }})
       </p>
     } @else if (loadFailed()) {
       <div class="alert alert-danger mb-2" role="alert">

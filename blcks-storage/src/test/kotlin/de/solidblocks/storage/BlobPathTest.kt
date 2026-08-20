@@ -50,6 +50,12 @@ class BlobPathTest {
         BlobPath(tenant, listOf(ServiceResourceId("service1"))) shouldNotBe BlobPath(tenant, listOf(ServiceResourceId("service2")))
     }
 
+    /** Staged writes live at `tenants/.tmp`, so a tenant of that name would collide with them. */
+    @Test
+    fun `the staging directory is rejected as a tenant`() {
+        shouldThrow<IllegalArgumentException> { BlobPath(TenantResourceId(BlobPath.STAGING_DIRECTORY)) }
+    }
+
     @Test
     fun `a tenant may not appear as a nested resource`() {
         shouldThrow<IllegalArgumentException> { BlobPath(tenant, listOf(TenantResourceId("tenant2"))) }

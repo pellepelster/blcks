@@ -62,7 +62,7 @@ const STORIES: Story[] = [
   },
   {
     story: 'choice-dropdown',
-    heading: 'Choice — dropdown',
+    heading: 'Choice - dropdown',
     option: {
       type: 'choice',
       display: 'dropdown',
@@ -76,7 +76,7 @@ const STORIES: Story[] = [
   },
   {
     story: 'choice-card',
-    heading: 'Choice — card',
+    heading: 'Choice - card',
     option: {
       type: 'choice',
       display: 'card',
@@ -90,7 +90,7 @@ const STORIES: Story[] = [
   },
   {
     story: 'choice-multi',
-    heading: 'Choice — multi',
+    heading: 'Choice - multi',
     option: {
       type: 'choice',
       display: 'multi',
@@ -104,7 +104,7 @@ const STORIES: Story[] = [
   },
   {
     story: 'choice-tag',
-    heading: 'Choice — tag',
+    heading: 'Choice - tag',
     option: {
       type: 'choice',
       display: 'tag',

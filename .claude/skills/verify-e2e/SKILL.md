@@ -31,7 +31,7 @@ This cleans, regenerates, builds the Keycloak image, and brings up the base + co
 
 ## 3. Run the app
 
-`mise dev:run` runs the backend (`bootRun`) and frontend (`npm start`) dev servers — both long-running. **Start it in the background** so the session stays free, then wait until the backend and frontend are healthy before proceeding.
+`mise dev:run` runs the backend (`bootRun`) and frontend (`npm start`) dev servers - both long-running. **Start it in the background** so the session stays free, then wait until the backend and frontend are healthy before proceeding.
 
 ```bash
 mise dev:run   # run in background; wait for backend + frontend to be up

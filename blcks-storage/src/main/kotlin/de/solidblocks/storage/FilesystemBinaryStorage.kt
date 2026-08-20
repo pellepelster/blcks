@@ -67,10 +67,14 @@ private class LimitedInputStream(
 }
 
 /**
- * Stores blobs as plain files below [rootPath]. Writes stream into `<root>/tmp` and are moved
- * into place atomically; directories left empty by deletes are pruned. `tmp` cannot collide
- * with blob data - every [BlobPath] renders below `tenants/` - and a staged file left behind
- * by a crash sits there unaddressable until an operator removes it.
+ * Stores blobs as plain files below [rootPath]. Writes stream into
+ * `<root>/tenants/[BlobPath.STAGING_DIRECTORY]` and are moved into place atomically;
+ * directories left empty by deletes are pruned. Staging below `tenants/` rather than below
+ * the root keeps the move within the tenant data's own filesystem - a deployment mounts the
+ * tenant tree, not necessarily the root (see `environments/modules/ansible/site.yml`), and an
+ * atomic rename cannot cross a mount. [BlobPath] rejects the staging directory's name as a
+ * tenant, so a staged file left behind by a crash sits there unaddressable until an operator
+ * removes it.
  *
  * Reads race deletes gracefully: a blob deleted between existence check and open reads as
  * absent, the same answer the check itself would have given a moment later.
@@ -83,7 +87,7 @@ private class LimitedInputStream(
 class FilesystemBinaryStorage(
     private val rootPath: Path,
 ) : BinaryStorage {
-    private val tmpDir = rootPath.resolve("tmp")
+    private val tmpDir = rootPath.resolve(BlobPath.TENANTS_DIRECTORY).resolve(BlobPath.STAGING_DIRECTORY)
 
     override fun write(
         path: BlobPath,
@@ -115,12 +119,12 @@ class FilesystemBinaryStorage(
             throw e
         }
         try {
-            Files.move(staged, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-        } catch (_: NoSuchFileException) {
-            // a concurrent delete pruned the freshly created parent before the move landed;
-            // recreate it and finish - the write happened after the delete, so it wins
-            Files.createDirectories(target.parent)
-            Files.move(staged, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            moveIntoPlace(staged, target)
+        } catch (e: Throwable) {
+            // the staged file is addressable by nothing once the move it was written for gave
+            // up, so a failing move leaves no more behind than a failing producer does
+            Files.deleteIfExists(staged)
+            throw e
         }
         // the rename is only durable once the directory holding the new entry is - without
         // this, a power loss can undo a move whose write() already returned
@@ -227,6 +231,20 @@ class FilesystemBinaryStorage(
 
     // BlobPath validates its components, so a plain fold cannot escape the root
     private fun resolve(path: BlobPath): Path = path.components.fold(rootPath) { current, component -> current.resolve(component) }
+
+    private fun moveIntoPlace(
+        staged: Path,
+        target: Path,
+    ) {
+        try {
+            Files.move(staged, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } catch (_: NoSuchFileException) {
+            // a concurrent delete pruned the freshly created parent before the move landed;
+            // recreate it and finish - the write happened after the delete, so it wins
+            Files.createDirectories(target.parent)
+            Files.move(staged, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        }
+    }
 
     /**
      * Fsyncs a directory, making the entries it holds durable. Opening a directory for read

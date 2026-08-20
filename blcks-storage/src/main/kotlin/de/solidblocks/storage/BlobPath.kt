@@ -24,6 +24,7 @@ class BlobPath(
 ) {
     init {
         requireValidSegment(tenant.id)
+        require(tenant.id != STAGING_DIRECTORY) { "'$STAGING_DIRECTORY' is reserved for staged writes, it cannot be a tenant" }
         resources.forEach {
             require(it !is TenantResourceId) { "a tenant is the scope of a blob path, not a resource inside it" }
             requireValidSegment(it.id)
@@ -49,7 +50,14 @@ class BlobPath(
     override fun hashCode() = components.hashCode()
 
     companion object {
-        private const val TENANTS_DIRECTORY = "tenants"
+        const val TENANTS_DIRECTORY = "tenants"
+
+        /**
+         * Where a [BinaryStorage] stages a write before moving it into place - below
+         * `tenants/`, so the move stays inside whatever filesystem the tenant data sits on.
+         * No tenant may claim the name, so a staged file is never addressable as a blob.
+         */
+        const val STAGING_DIRECTORY = ".tmp"
 
         private val NUL: Char = Char(0)
 

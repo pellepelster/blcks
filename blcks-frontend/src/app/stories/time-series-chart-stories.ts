@@ -90,7 +90,7 @@ function statusSeries(
       <section data-story="bytes" class="mb-5">
         <h2 class="h5 mb-1">A single series, with a unit</h2>
         <p class="text-muted small mb-3">
-          Served bytes: one series carries no legend — the title names it — and the value formatter
+          Served bytes: one series carries no legend - the title names it - and the value formatter
           reaches the axis, the tooltip and the table.
         </p>
         <blcks-time-series-chart

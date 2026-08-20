@@ -42,8 +42,6 @@ export const de: Messages = {
     column: {
       name: 'Name',
       status: 'Status',
-      // Not "Zustand": that reads as a synonym of Status, and the two sit as
-      // adjacent columns. Health is the runtime check, Status the lifecycle.
       health: 'Verfügbarkeit',
       type: 'Typ',
       value: 'Wert',
@@ -197,7 +195,7 @@ export const de: Messages = {
       errorText: 'Die Domain konnte nicht geladen werden.',
       tab: {
         configuration: 'Konfiguration',
-        verify: 'Überprüfung',
+        verify: 'Verifikation',
       },
     },
     add: {
@@ -215,9 +213,9 @@ export const de: Messages = {
       immutable: 'Der Domainname ist unveränderlich.',
     },
     verify: {
-      errorText: 'Der Überprüfungsstand konnte nicht geladen werden.',
-      title: 'Überprüfung',
-      hint: 'Lege diese DNS-Einträge für die Domain an. Das DNS wird regelmäßig erneut geprüft.',
+      errorText: 'Der Verifikationsstand konnte nicht geladen werden.',
+      title: 'Verifikation',
+      hint: 'Lege diese DNS-Einträge für die Domain an. Die Einträge werden regelmäßig erneut geprüft.',
       found: 'Gefunden',
       copyLabel: 'den Wert des {type}-Eintrags',
     },

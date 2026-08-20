@@ -605,10 +605,7 @@ run = [
 [tasks."dev:lint"]
 description = "Fail on em/en dashes outside user-facing copy"
 run = '''
-if git grep -nI -P '\x{2014}|\x{2013}' -- \
-    ':!blcks-frontend/src/app/i18n/messages.*.ts' \
-    ':!blcks-frontend/src/app/stories/' \
-    ':!*.md'; then
+if git --no-pager grep -nI -P '\x{2014}|\x{2013}' -- ; then
   echo "" >&2
   echo "em/en dash found outside user-facing copy - use '-'" >&2
   exit 1

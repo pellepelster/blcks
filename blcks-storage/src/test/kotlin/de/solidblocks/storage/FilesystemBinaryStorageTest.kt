@@ -13,12 +13,16 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.io.path.isRegularFile
+import kotlin.streams.asSequence
 
 class FilesystemBinaryStorageTest {
     @TempDir
     lateinit var rootPath: Path
 
     private lateinit var storage: FilesystemBinaryStorage
+
+    private val stagingDir get() = rootPath.resolve("tenants").resolve(".tmp")
 
     @BeforeEach
     fun createStorage() {
@@ -73,7 +77,7 @@ class FilesystemBinaryStorageTest {
         }
 
         storage.stat(target).shouldBeNull()
-        Files.list(rootPath.resolve("tmp")).use { it.findAny().isPresent }.shouldBeFalse()
+        Files.list(stagingDir).use { it.findAny().isPresent }.shouldBeFalse()
     }
 
     @Test
@@ -254,7 +258,41 @@ class FilesystemBinaryStorageTest {
     fun `write leaves no staging files behind`() {
         storage.write(path(segments = arrayOf("data.bin")), "x".byteInputStream())
 
-        val staged = Files.list(rootPath.resolve("tmp")).use { it.toList() }
+        val staged = Files.list(stagingDir).use { it.toList() }
         staged.shouldContainExactly(emptyList())
+    }
+
+    /**
+     * A deployment mounts the tenant tree, not necessarily the root, so a staging directory
+     * beside `tenants/` would put the rename across a mount - which an atomic move cannot do.
+     */
+    @Test
+    fun `a write stages below the tenants directory`() {
+        var stagedIn: Path? = null
+        storage.write(path(segments = arrayOf("data.bin"))) { output ->
+            output.write("x".toByteArray())
+            stagedIn =
+                Files.walk(rootPath).use { paths ->
+                    paths
+                        .asSequence()
+                        .filter { it.isRegularFile() }
+                        .map { it.parent }
+                        .firstOrNull()
+                }
+        }
+
+        stagedIn shouldBe stagingDir
+    }
+
+    /** A failing move must leave no more behind than a failing producer does. */
+    @Test
+    fun `a write onto a target that cannot be created leaves no staged file behind`() {
+        val blocked = path(segments = arrayOf("data", "archive.zip"))
+        // a regular file where the target's parent directory has to go: the write cannot land
+        storage.write(path(segments = arrayOf("data")), "in the way".byteInputStream())
+
+        shouldThrow<Exception> { storage.write(blocked, "x".byteInputStream()) }
+
+        Files.list(stagingDir).use { it.findAny().isPresent }.shouldBeFalse()
     }
 }
