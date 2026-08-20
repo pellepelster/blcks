@@ -32,15 +32,19 @@ interface ServiceManager {
         configuration: Map<String, Any>,
     ): List<ErrorMessage> = emptyList()
 
-    /**
-     * Called after a service of this type was created, within the creating transaction -
-     * a failing hook rolls the creation back. [permissions] are the creating caller's.
-     */
     fun afterCreate(
         service: ServiceEntity,
         configuration: Map<String, Any>,
         permissions: ResourcePermissions,
-    ) {}
+    ) {
+    }
+
+    fun afterDeploy(
+        service: ServiceEntity,
+        configuration: Map<String, Any>,
+        permissions: ResourcePermissions,
+    ) {
+    }
 
     /**
      * Called after a service of this type was updated, within the updating transaction -

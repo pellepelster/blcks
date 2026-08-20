@@ -26,7 +26,7 @@ import java.util.UUID
 /**
  * Stores versioned configuration values as jsonb documents, one row per version. A value is
  * scoped by (entity, name); the entity-only overloads address unnamed marker rows, the
- * name-only overloads global values.
+ * name-only overloads global values. Every setter returns the version it created.
  */
 @Repository
 class ConfigurationRepository(
@@ -90,7 +90,7 @@ class ConfigurationRepository(
         name: String?,
         id: EntityId?,
         value: JsonElement?,
-    ) {
+    ): Int {
         if (id == null && name == null) {
             throw RuntimeException("invalid configuration value condition")
         }
@@ -116,6 +116,8 @@ class ConfigurationRepository(
                 nextVersion,
                 modelNow(),
             ).execute()
+
+        return nextVersion
     }
 
     fun latestString(

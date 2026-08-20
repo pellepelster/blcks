@@ -36,14 +36,15 @@ abstract class BaseResourceGroupApplyJob<T, ID, NAME, RESOURCE, S>(
           S : EntityStatusValue {
     private val provisioner = applicationContext.getBean(Provisioner::class.java)
 
+    open fun afterApply(entity: T) {
+    }
+
     override fun entityStatus(
         entity: T,
         jobData: JobDataMap,
     ): S {
         logger.info { "running apply for ${entity.logText()}" }
-
-        val activityLog = applicationContext.getBean(ActivityLogService::class.java)
-
+        
         val resourceGroup = createResourceGroup(entity)
         if (resourceGroup == null) {
             logger.error { "failed to create resource group for ${entity.logText()}" }
@@ -78,6 +79,8 @@ abstract class BaseResourceGroupApplyJob<T, ID, NAME, RESOURCE, S>(
                 }
             }
         }
+
+        afterApply(entity)
 
         return okStatus
     }

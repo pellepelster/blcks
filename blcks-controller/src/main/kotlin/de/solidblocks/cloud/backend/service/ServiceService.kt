@@ -114,17 +114,21 @@ class ServiceService(
         val manager = requireManager(existing.type)
         manager.validateOnUpdate(existing, configuration).throwIfInvalid()
 
-        return servicesRepository
-            .update(id, configuration, permissions)
-            ?.also { service ->
-                // the hook's messages hang under the update entry: what changed reads as one tree,
-                // and a hook that throws rolls the whole tree back with the update
-                activityLogService.scope(service, "configuration for service '${service.name.name}' was updated") { scope ->
-                    manager.afterUpdate(service, configuration, permissions).forEach {
-                        scope.log(it.severity, it.message)
-                    }
-                }
+        val updated = servicesRepository.update(id, configuration, permissions) ?: return null
+        val service = updated.service
+
+        // the hook's messages hang under the update entry: what changed reads as one tree,
+        // and a hook that throws rolls the whole tree back with the update
+        activityLogService.scope(
+            service,
+            "configuration for service '${service.name.name}' was updated new version is ${updated.configurationVersion}",
+        ) { scope ->
+            manager.afterUpdate(service, configuration, permissions).forEach {
+                scope.log(it.severity, it.message)
             }
+        }
+
+        return service
     }
 
     /**

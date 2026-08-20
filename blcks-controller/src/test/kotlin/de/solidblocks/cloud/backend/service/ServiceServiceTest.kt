@@ -329,7 +329,7 @@ class ServiceServiceTest
             val entries = activityLogService.logs(adminPermissions(), service.id).entries
             entries.map { it.line } shouldBe
                 listOf(
-                    "configuration for service 'logged' was updated",
+                    "configuration for service 'logged' was updated new version is 1",
                     "something was added",
                     "something went wrong",
                 )
@@ -347,7 +347,7 @@ class ServiceServiceTest
             serviceService.update(service.id, mapOf("image" to "nginx"), permissions(tenant))
 
             val entries = activityLogService.logs(adminPermissions(), service.id).entries
-            entries.map { it.line } shouldBe listOf("configuration for service 'quiet' was updated")
+            entries.map { it.line } shouldBe listOf("configuration for service 'quiet' was updated new version is 1")
         }
 
         @Test

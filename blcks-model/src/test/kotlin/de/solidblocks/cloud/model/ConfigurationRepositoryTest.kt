@@ -19,6 +19,7 @@ import org.springframework.dao.DataAccessException
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.UUID
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -507,12 +508,24 @@ class ConfigurationRepositoryTest
         }
 
         @Test
+        fun `setters return the version they created, counted per scope`() {
+            val name = randomName()
+            val id = EntityId(UUID.randomUUID())
+
+            repository.setValue(name, id, "v0") shouldBe 0
+            repository.setValue(name, id, "v1") shouldBe 1
+
+            repository.setValue(randomName(), id, "other scope") shouldBe 0
+        }
+
+        @Test
         fun `concurrent writers to the same entity scoped name allocate strictly sequential versions`() {
             val name = randomName()
             val id = EntityId(UUID.randomUUID())
             val threads = 4
             val writesPerThread = 5
 
+            val returned = ConcurrentLinkedQueue<Int>()
             val executor = Executors.newFixedThreadPool(threads)
             try {
                 val start = CountDownLatch(1)
@@ -520,7 +533,7 @@ class ConfigurationRepositoryTest
                     (1..threads).map {
                         executor.submit {
                             start.await()
-                            repeat(writesPerThread) { repository.setValue(name, id, randomName()) }
+                            repeat(writesPerThread) { returned.add(repository.setValue(name, id, randomName())) }
                         }
                     }
                 start.countDown()
@@ -530,6 +543,7 @@ class ConfigurationRepositoryTest
             }
 
             repository.listVersions(name, id).map { it.version } shouldBe (0 until threads * writesPerThread).toList()
+            returned.sorted() shouldBe (0 until threads * writesPerThread).toList()
         }
 
         @Test

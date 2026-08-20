@@ -1,0 +1,54 @@
+package de.solidblocks.cloud.backend.deployment
+
+import de.solidblocks.base.entities.DeploymentId
+import de.solidblocks.base.entities.DeploymentName
+import de.solidblocks.base.entities.DeploymentResourceId
+import de.solidblocks.cloud.backend.jobs.BaseResourceGroupApplyJob
+import de.solidblocks.cloud.backend.service.ServiceManagerRegistry
+import de.solidblocks.cloud.backend.service.ServiceService
+import de.solidblocks.cloud.model.deployments.DeploymentEntity
+import de.solidblocks.cloud.model.deployments.DeploymentStatus
+import de.solidblocks.cloud.model.deployments.DeploymentsRepository
+import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.status.ParentStatusReference
+import org.springframework.context.ApplicationContext
+import java.util.UUID
+
+/**
+ * Applies what a deployment provisions, scheduled as a one-shot by [DeploymentDiffJob]. Like the
+ * diff job it only ever runs for the latest deployment of a service/environment pair, and [skip]
+ * keeps a run that was already queued from reconciling a deployment that has since been superseded.
+ */
+class DeploymentApplyJob(
+    applicationContext: ApplicationContext,
+    repository: DeploymentsRepository,
+    val service: DeploymentService,
+) : BaseResourceGroupApplyJob<DeploymentEntity, DeploymentId, DeploymentName, DeploymentResourceId, DeploymentStatus>(
+        applicationContext,
+        repository,
+        DeploymentApplyJob::class,
+        DeploymentStatus.ok,
+        DeploymentStatus.error,
+    ) {
+    override fun createResourceGroup(entity: DeploymentEntity) = service.createResourceGroup(entity)
+
+    override fun parentEntity(entity: DeploymentEntity): ParentStatusReference<*>? = null
+
+    override fun entityId(uuid: UUID) = DeploymentId(uuid)
+
+    override fun skip(entity: DeploymentEntity) = entity.supersededBy != null
+
+    override fun afterApply(entity: DeploymentEntity) {
+        val serviceManagerRegistry = applicationContext.getBean(ServiceManagerRegistry::class.java)
+        val serviceManager =
+            serviceManagerRegistry.byType(entity.service.type) ?: throw RuntimeException("service type ${entity.service.type} not found")
+
+        val serviceService = applicationContext.getBean(ServiceService::class.java)
+        val service =
+            serviceService.get(entity.service.id, adminPermissions())
+                ?: throw RuntimeException("deployment ${entity.id.uuid} references unknown service ${entity.service.id.uuid}")
+        val configuration = serviceService.getConfiguration(entity.service.id, adminPermissions()).orEmpty()
+
+        serviceManager.afterDeploy(service, configuration, adminPermissions())
+    }
+}

@@ -192,8 +192,9 @@ class ServicesRepositoryTest
 
             val updated = repository.update(service.id, mapOf("image" to "nginx"), adminPermissions())!!
 
-            updated.id shouldBe service.id
-            updated.name.name shouldBe name
+            updated.configurationVersion shouldBe 0
+            updated.service.id shouldBe service.id
+            updated.service.name.name shouldBe name
             repository.get(service.id, adminPermissions())?.name?.name shouldBe name
         }
 
@@ -207,7 +208,8 @@ class ServicesRepositoryTest
 
             val updated = repository.update(service.id, null, adminPermissions())!!
 
-            repository.getConfiguration(updated.id, adminPermissions()) shouldBe configuration
+            updated.configurationVersion shouldBe null
+            repository.getConfiguration(updated.service.id, adminPermissions()) shouldBe configuration
         }
 
         @Test

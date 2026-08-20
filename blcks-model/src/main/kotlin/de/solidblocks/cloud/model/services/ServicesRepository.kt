@@ -158,17 +158,23 @@ class ServicesRepository(
         return configurationRepository.listVersions(CONFIGURATION, id)
     }
 
+    data class UpdateResult(
+        val service: ServiceEntity,
+        /** Version of the configuration this update wrote; null when none was provided. */
+        val configurationVersion: Int?,
+    )
+
     /**
      * Updates a service in place: when [configuration] is provided, stores a new (config-versioned)
      * configuration for it. The name is immutable - it is set on create only. Returns the updated
-     * service, or null when [id] is not a current service.
+     * service with the written configuration version, or null when [id] is not a current service.
      */
     @Transactional
     fun update(
         id: ServiceId,
         configuration: Map<String, Any>?,
         permissions: ResourcePermissions,
-    ): ServiceEntity? {
+    ): UpdateResult? {
         get(id, permissions) ?: return null
 
         dsl
@@ -177,11 +183,9 @@ class ServicesRepository(
             .where(SERVICES.ID.eq(id.uuid))
             .execute()
 
-        if (configuration != null) {
-            writeConfiguration(id, configuration)
-        }
+        val configurationVersion = configuration?.let { writeConfiguration(id, it) }
 
-        return get(id, permissions)
+        return get(id, permissions)?.let { UpdateResult(it, configurationVersion) }
     }
 
     /**

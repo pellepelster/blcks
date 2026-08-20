@@ -43,13 +43,20 @@ class DeploymentDiffJob(
 
     override fun skip(entity: DeploymentEntity) = entity.supersededBy != null
 
+    /**
+     * Applies only what has not been applied before: a deployment that never reached a status, or
+     * one still pending its first successful apply. Anything further along - ok, working, error -
+     * is left to the next status change rather than reapplied under it.
+     */
     override fun onDiff(
         entity: DeploymentEntity,
         currentStatus: DeploymentStatus?,
     ) {
-        // A deployment owns no resources yet (see DeploymentService.createResourceGroup), so there
-        // is no apply job to hand the change to; the pending status the diff records is all that
-        // happens until it does.
-        logger.info { "diff for ${entity.logText()} has changes, but there is nothing to apply yet" }
+        if (currentStatus != null && currentStatus != DeploymentStatus.pending) {
+            logger.info { "not applying ${entity.logText()}, it is '$currentStatus'" }
+            return
+        }
+
+        jobManager.scheduleOneShot(entity, DeploymentApplyJob::class.java)
     }
 }

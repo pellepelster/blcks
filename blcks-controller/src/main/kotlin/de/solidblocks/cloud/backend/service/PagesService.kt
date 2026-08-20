@@ -138,7 +138,11 @@ class PagesService(
             val domain =
                 domainService.get(DomainId(uuid), permissions)
                     ?: return@flatMap listOf(
-                        ErrorMessage("UNKNOWN_DOMAIN", domainsOption.attribute, "'$raw' is not one of the tenant's domains"),
+                        ErrorMessage(
+                            "UNKNOWN_DOMAIN",
+                            domainsOption.attribute,
+                            "'$raw' is not one of the tenant's domains",
+                        ),
                     )
             if (domain.service != null && domain.service != existing.id) {
                 listOf(
@@ -175,6 +179,13 @@ class PagesService(
         secretService.create(SecretType.ServiceAccessKey, service.id, RandomSecrets.urlSafeToken())
         secretService.create(SecretType.ServiceSecretKey, service.id, RandomSecrets.urlSafeToken())
         deploy(service, permissions)
+    }
+
+    override fun afterDeploy(
+        service: ServiceEntity,
+        configuration: Map<String, Any>,
+        permissions: ResourcePermissions,
+    ) {
         caddyProxyManager.reconcile()
     }
 
@@ -183,20 +194,12 @@ class PagesService(
         configuration: Map<String, Any>,
         permissions: ResourcePermissions,
     ): List<ActivityLogMessage> {
-        val messages = reconcileDomains(service, configuration, permissions)
+        val messages = changeLog(service, configuration, permissions)
         deploy(service, permissions)
-        caddyProxyManager.reconcile()
         return messages
     }
 
-    /**
-     * Brings the domain-side connections in line with the posted selection:
-     * newly picked domains are pointed at the service, dropped ones are
-     * disconnected. A configuration without the attribute leaves them untouched.
-     *
-     * Returns what changed, for the update's activity log entry to hang it under.
-     */
-    private fun reconcileDomains(
+    private fun changeLog(
         service: ServiceEntity,
         configuration: Map<String, Any>,
         permissions: ResourcePermissions,

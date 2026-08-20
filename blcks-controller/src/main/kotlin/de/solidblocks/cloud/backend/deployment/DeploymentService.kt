@@ -86,7 +86,7 @@ class DeploymentService(
         activityLogService.log(
             deployment,
             ActivityLogSeverity.info,
-            "created deployment for service '${deployment.service.name.name}' (${deployment.resourceId.id})",
+            "created deployment for service '${deployment.service.name.name}' version ${deployment.version} in environment ${deployment.environment.name}",
         )
 
         // The jobs follow the service/environment pair, not the single deployment: the deployment
