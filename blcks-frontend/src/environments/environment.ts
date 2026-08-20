@@ -1,9 +1,9 @@
 import { Environment } from './environment.type';
 
 /**
- * Default environment. Replaced at build time via `fileReplacements` for
- * specific environments (e.g. `environment.local.ts`). Only the `local`
- * environment exists for now.
+ * Default environment for dev-server and test runs. Replaced at build time via
+ * `fileReplacements` per configuration (`environment.local.ts`,
+ * `environment.dev.ts`, `environment.prod.ts`).
  */
 export const environment: Environment = {
   apiBaseUrl: '',
