@@ -10,10 +10,12 @@ import de.solidblocks.cloud.model.status.asStatusParent
 import de.solidblocks.cloud.model.takeouts.TakeoutEntity
 import de.solidblocks.cloud.model.takeouts.TakeoutStatus
 import de.solidblocks.cloud.model.takeouts.TakeoutsRepository
+import de.solidblocks.storage.BinaryStorage
 import org.quartz.JobDataMap
 import org.springframework.context.ApplicationContext
 import org.springframework.stereotype.Component
-import java.nio.file.Path
+import java.security.DigestOutputStream
+import java.security.MessageDigest
 import java.util.UUID
 
 /**
@@ -31,7 +33,7 @@ class TakeoutJob(
     private val takeouts: TakeoutsRepository,
     private val deploymentService: DeploymentService,
     private val serviceManagerRegistry: ServiceManagerRegistry,
-    private val storage: TakeoutStorageManager,
+    private val storage: BinaryStorage,
 ) : BaseEntityStatusJob<TakeoutEntity, TakeoutId, TakeoutStatus>(
         applicationContext,
         takeouts,
@@ -53,36 +55,45 @@ class TakeoutJob(
 
         val deployment =
             deploymentService.get(entity.deployment.id, adminPermissions())
-                ?: return fail(entity, null, "deployment ${entity.deployment.id.uuid} no longer exists")
+                ?: return fail(entity, "deployment ${entity.deployment.id.uuid} no longer exists")
 
         val manager =
             serviceManagerRegistry.byType(deployment.service.type)
-                ?: return fail(entity, null, "no manager for service type '${deployment.service.type}'")
+                ?: return fail(entity, "no manager for service type '${deployment.service.type}'")
 
-        var work: Path? = null
+        val path = takeoutBlobPath(entity)
+
         return try {
-            work = storage.prepare(entity.tenant.resourceId, entity.id)
-            manager.createTakeout(deployment, work, adminPermissions())
+            // the archive streams straight into the blob store, digested on its way through:
+            // nothing is written twice, and a manager that throws leaves no blob to clean up
+            val digest = MessageDigest.getInstance("SHA-256")
+            val info =
+                storage.write(path) { target ->
+                    DigestOutputStream(target, digest).use { digesting ->
+                        writeTakeoutZip(digesting) { zip ->
+                            manager.createTakeout(deployment, zip, adminPermissions())
+                        }
+                    }
+                }
 
-            val path = storage.publish(work, entity.tenant.resourceId, entity.id)
-            takeouts.markFinished(entity.id, path, storage.size(path), storage.sha256(path))
-            logger.info { "takeout ${entity.resourceId.id} finished (${storage.size(path)} bytes)" }
+            takeouts.markFinished(entity.id, path.toString(), info.size, digest.digest().toHex())
+            logger.info { "takeout ${entity.resourceId.id} finished (${info.size} bytes)" }
             TakeoutStatus.finished
         } catch (e: Exception) {
-            fail(entity, work, e.message ?: e::class.java.simpleName)
+            fail(entity, e.message ?: e::class.java.simpleName)
         }
     }
 
     private fun fail(
         entity: TakeoutEntity,
-        work: Path?,
         reason: String,
     ): TakeoutStatus {
-        storage.deleteQuietly(work)
         takeouts.markFailed(entity.id, reason)
         logger.error { "takeout ${entity.resourceId.id} failed: $reason" }
         return TakeoutStatus.failed
     }
+
+    private fun ByteArray.toHex() = joinToString("") { "%02x".format(it) }
 
     /**
      * Exporting a service that is broken or still settling would archive a half-state, so

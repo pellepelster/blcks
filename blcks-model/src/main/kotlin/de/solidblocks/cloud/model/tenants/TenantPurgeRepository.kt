@@ -125,7 +125,7 @@ class TenantPurgeRepository(
         dsl.deleteFrom(TAKEOUTS).where(TAKEOUTS.DEPLOYMENT.`in`(deployments)).execute()
         dsl.deleteFrom(DEPLOYMENTS).where(DEPLOYMENTS.ID.`in`(deployments)).execute()
         // after the deployments that pin them, before the services that own them; the blobs
-        // themselves go with the tenant's storage directory (see PageStorageManager)
+        // themselves go with the tenant's storage directory (see TenantStorageManager)
         dsl.deleteFrom(ARTIFACTS).where(ARTIFACTS.SERVICE.`in`(serviceIds)).execute()
         dsl.deleteFrom(DOMAINS).where(DOMAINS.ID.`in`(domains)).execute()
         dsl.deleteFrom(SERVICES).where(SERVICES.ID.`in`(serviceIds)).execute()

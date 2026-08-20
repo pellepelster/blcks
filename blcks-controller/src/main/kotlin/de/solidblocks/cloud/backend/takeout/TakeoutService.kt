@@ -21,8 +21,9 @@ import jakarta.annotation.PostConstruct
 import org.springframework.core.env.Environment
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.scheduling.annotation.Scheduled
+import de.solidblocks.storage.BinaryStorage
 import org.springframework.stereotype.Service
-import java.nio.file.Path
+import java.io.InputStream
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.temporal.ChronoUnit
@@ -30,7 +31,8 @@ import java.util.concurrent.TimeUnit
 
 data class TakeoutDownload(
     val takeout: TakeoutEntity,
-    val path: Path,
+    /** The archive's bytes; the caller closes them. */
+    val content: InputStream,
 )
 
 /**
@@ -42,7 +44,7 @@ class TakeoutService(
     private val repository: TakeoutsRepository,
     private val deploymentService: DeploymentService,
     private val serviceManagerRegistry: ServiceManagerRegistry,
-    private val storage: TakeoutStorageManager,
+    private val storage: BinaryStorage,
     private val jobManager: JobManager,
     private val baseConfiguration: SolidblocksBaseConfiguration,
     private val environment: Environment,
@@ -154,13 +156,14 @@ class TakeoutService(
     ): TakeoutDownload? {
         val takeout = repository.get(id, permissions) ?: return null
         if (takeout.status != TakeoutStatus.finished) return null
+        takeout.path ?: return null
 
-        val path = takeout.path ?: return null
-        if (!storage.exists(path)) {
-            logger.warn { "takeout ${takeout.resourceId.id} claims '$path', which is not on disk" }
+        val content = storage.open(takeoutBlobPath(takeout))
+        if (content == null) {
+            logger.warn { "takeout ${takeout.resourceId.id} claims an archive the store does not have" }
             return null
         }
-        return TakeoutDownload(takeout, storage.resolve(path))
+        return TakeoutDownload(takeout, content)
     }
 
     /**
@@ -194,7 +197,7 @@ class TakeoutService(
         expirable.forEach { takeout ->
             // file first: a failure between the two is retried harmlessly next sweep,
             // whereas the other order would strand the archive with no row pointing at it
-            takeout.path?.let { storage.delete(it) }
+            takeout.path?.let { storage.delete(takeoutBlobPath(takeout)) }
             repository.markExpired(takeout.id)
             logger.info { "expired takeout ${takeout.resourceId.id}" }
         }

@@ -1,6 +1,7 @@
 package de.solidblocks.storage
 
 import java.io.InputStream
+import java.io.OutputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -21,14 +22,24 @@ class FilesystemBinaryStorage(
     override fun write(
         path: BlobPath,
         content: InputStream,
+    ): BlobInfo = write(path) { output -> content.use { it.copyTo(output) } }
+
+    override fun write(
+        path: BlobPath,
+        content: (OutputStream) -> Unit,
     ): BlobInfo {
         val target = resolve(path)
         Files.createDirectories(target.parent)
         Files.createDirectories(tmpDir)
 
         val staged = tmpDir.resolve(UUID.randomUUID().toString())
-        content.use { input ->
-            Files.newOutputStream(staged).use { output -> input.copyTo(output) }
+        try {
+            Files.newOutputStream(staged).use { content(it) }
+        } catch (e: Throwable) {
+            // a half-written blob is never published, and the staged file does not outlive the
+            // failure - so a producer that throws needs no cleanup of its own
+            Files.deleteIfExists(staged)
+            throw e
         }
         Files.move(staged, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
 

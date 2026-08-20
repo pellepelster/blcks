@@ -5,7 +5,7 @@ import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.caddy.CaddyManager
 import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.jobs.JobsContextConfiguration
-import de.solidblocks.cloud.backend.s3.PageStorageManager
+import de.solidblocks.cloud.backend.s3.TenantStorageManager
 import de.solidblocks.cloud.model.ModelConfiguration
 import de.solidblocks.core.CoreConfiguration
 import de.solidblocks.keycloak.KeycloakManager
@@ -14,6 +14,7 @@ import de.solidblocks.provider.ansible.AnsibleProviderConfiguration
 import de.solidblocks.provider.libvirt.LibvirtConfiguration
 import de.solidblocks.s3.S3Properties
 import de.solidblocks.s3.storage.S3StorageBackend
+import de.solidblocks.storage.FilesystemBinaryStorage
 import de.solidblocks.victorialogs.VictoriaLogsManager
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.mock
@@ -115,13 +116,13 @@ class BackendServiceTestConfiguration {
     @Bean
     fun s3StorageBackend(): S3StorageBackend = mock()
 
-    // A spy over a real manager pointed at a throwaway directory, rather than a mock:
-    // it reports the real system name and really succeeds (there is nothing to delete),
-    // where an unstubbed mock would answer false and read as a failed wipe. The wipe
-    // tests still verify its calls and stub a failure.
+    // A spy over a real manager pointed at a throwaway store, rather than a mock: it reports
+    // the real system name and really succeeds (there is nothing to delete), where an unstubbed
+    // mock would answer false and read as a failed wipe. The wipe tests still verify its calls
+    // and stub a failure.
     @Bean
-    fun pageStorageManager(): PageStorageManager =
-        spy(PageStorageManager(S3Properties(dataDir = Files.createTempDirectory("page-storage-test").toString())))
+    fun tenantStorageManager(): TenantStorageManager =
+        spy(TenantStorageManager(FilesystemBinaryStorage(Files.createTempDirectory("tenant-storage-test"))))
 
     // static stand-in for the KeycloakConfig-bound properties the tests never connect to
     @Bean

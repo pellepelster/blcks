@@ -12,7 +12,7 @@ import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.responses.ApiResponses
-import org.springframework.core.io.FileSystemResource
+import org.springframework.core.io.InputStreamResource
 import org.springframework.core.io.Resource
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -75,9 +75,9 @@ class TakeoutsController(
         ).toResponse()
 
     /**
-     * Streams the archive. A [FileSystemResource] rather than the bytes: a takeout is as
-     * large as the service's data, and this way Spring copies it straight from disk to
-     * the socket and can answer a `Range` request when a download has to be resumed.
+     * Streams the archive out of the blob store. The size is set explicitly (rather than left
+     * to the resource, which would have to read the stream to learn it) so the client sees a
+     * `Content-Length` and can tell a truncated download from a complete one.
      */
     @Operation(operationId = "downloadTakeout")
     @GetMapping(value = ["/takeouts/{id}"], produces = [MediaType.APPLICATION_OCTET_STREAM_VALUE])
@@ -115,7 +115,7 @@ class TakeoutsController(
             .contentType(MediaType.APPLICATION_OCTET_STREAM)
             .contentLength(takeout.sizeBytes ?: 0)
             .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"${fileName(takeout)}\"")
-            .body(FileSystemResource(download.path))
+            .body(InputStreamResource(download.content))
     }
 
     /**

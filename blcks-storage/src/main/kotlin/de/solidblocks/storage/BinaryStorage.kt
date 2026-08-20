@@ -1,6 +1,7 @@
 package de.solidblocks.storage
 
 import java.io.InputStream
+import java.io.OutputStream
 import java.time.Instant
 
 data class BlobInfo(
@@ -25,6 +26,17 @@ interface BinaryStorage {
     fun write(
         path: BlobPath,
         content: InputStream,
+    ): BlobInfo
+
+    /**
+     * Writes whatever [content] pushes into the stream it is handed, for producers that write
+     * rather than read - an archive being assembled, say. The stream is closed by the
+     * implementation; a [content] that throws leaves no blob behind and the exception reaches
+     * the caller.
+     */
+    fun write(
+        path: BlobPath,
+        content: (OutputStream) -> Unit,
     ): BlobInfo
 
     /** null when the blob does not exist */

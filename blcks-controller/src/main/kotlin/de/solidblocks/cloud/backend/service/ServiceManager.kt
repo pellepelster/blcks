@@ -4,11 +4,11 @@ import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.entities.ArtifactId
 import de.solidblocks.cloud.backend.log.ActivityLogMessage
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfiguration
+import de.solidblocks.cloud.backend.takeout.TakeoutZipSink
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.tenants.TenantEntityReference
-import java.nio.file.Path
 
 interface ServiceManager {
     /** Identifies the service type this manager handles (e.g. `docker`, `postgresql`). */
@@ -91,17 +91,18 @@ interface ServiceManager {
     val supportsTakeout: Boolean get() = false
 
     /**
-     * Writes everything this service holds for [deployment] into [target] - a zip file
-     * that does not exist yet, in a directory that does.
+     * Writes everything this service holds for [deployment] into [zip], an archive the caller
+     * has opened and will close. An implementation never sees a filesystem path: where the
+     * archive lands is the caller's business, and it lands in the blob store.
      *
      * Runs on the takeout job, outside any transaction and with no request behind it, so
-     * [permissions] are the admin permissions the job resolved the deployment with.
-     * Throwing fails the takeout; the caller removes a partially written [target], so an
-     * implementation does not have to clean up after itself.
+     * [permissions] are the admin permissions the job resolved the deployment with. Throwing
+     * fails the takeout, and nothing half-written is published, so an implementation does not
+     * have to clean up after itself.
      */
     fun createTakeout(
         deployment: DeploymentEntity,
-        target: Path,
+        zip: TakeoutZipSink,
         permissions: ResourcePermissions,
     ): Unit = throw UnsupportedOperationException("service type '$type' does not support takeouts")
 }

@@ -31,6 +31,33 @@ class FilesystemBinaryStorageTest {
     ) = BlobPath(TenantResourceId(tenant), listOf(ServiceResourceId(service)), segments.toList())
 
     @Test
+    fun `writing through a sink stores what the producer pushed`() {
+        val info = storage.write(path(segments = arrayOf("data", "archive.zip"))) { it.write("pushed".toByteArray()) }
+
+        info.size shouldBe 6L
+        rootPath
+            .resolve("tenants/tenant1/services/service1/data/archive.zip")
+            .toFile()
+            .readText() shouldBe "pushed"
+    }
+
+    /** A producer that fails halfway must not leave a partial blob for a reader to find. */
+    @Test
+    fun `a sink producer that throws leaves no blob and no staged file behind`() {
+        val target = path(segments = arrayOf("data", "archive.zip"))
+
+        runCatching {
+            storage.write(target) {
+                it.write("partial".toByteArray())
+                throw IllegalStateException("producer failed")
+            }
+        }
+
+        storage.stat(target).shouldBeNull()
+        Files.list(rootPath.resolve("tmp")).use { it.findAny().isPresent }.shouldBeFalse()
+    }
+
+    @Test
     fun `write stores the content at the rendered path`() {
         val info = storage.write(path(segments = arrayOf("data", "index.html")), "hello".byteInputStream())
 

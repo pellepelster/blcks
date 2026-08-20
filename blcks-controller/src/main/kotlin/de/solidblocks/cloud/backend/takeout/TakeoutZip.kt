@@ -3,8 +3,7 @@ package de.solidblocks.cloud.backend.takeout
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import java.io.InputStream
-import java.nio.file.Files
-import java.nio.file.Path
+import java.io.OutputStream
 import java.time.Instant
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -55,16 +54,16 @@ class TakeoutZipSink internal constructor(
 }
 
 /**
- * Creates the archive at [target] and hands [block] a sink to fill it. The file is left
- * behind on failure for the caller to remove, which keeps the cleanup in one place -
- * the job already has to handle a manager that fails halfway.
+ * Assembles the archive into [target] and hands [block] a sink to fill it. Writing into a
+ * stream rather than a file is what lets the archive go straight into the blob store, which
+ * discards it if [block] fails - so nothing here has to clean up after a failure.
  */
 fun writeTakeoutZip(
-    target: Path,
+    target: OutputStream,
     block: (TakeoutZipSink) -> Unit,
 ) {
     val mapper = jacksonObjectMapper()
-    ZipOutputStream(Files.newOutputStream(target).buffered()).use { zip ->
+    ZipOutputStream(target.buffered()).use { zip ->
         block(TakeoutZipSink(zip, mapper))
     }
 }
