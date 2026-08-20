@@ -3,7 +3,6 @@ package de.solidblocks.cloud.model.extension
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
 import de.solidblocks.cloud.model.db.tables.references.ARTIFACTS
-import de.solidblocks.cloud.model.db.tables.references.CONFIGURATION_VALUES
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.db.tables.references.DOMAINS
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_HEALTH
@@ -15,6 +14,8 @@ import de.solidblocks.cloud.model.db.tables.references.SECRETS
 import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVER_TYPES
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
+import de.solidblocks.cloud.model.db.tables.references.SERVICE_ARTIFACTS
+import de.solidblocks.cloud.model.db.tables.references.SERVICE_CONFIGURATIONS
 import de.solidblocks.cloud.model.db.tables.references.SHEDLOCK
 import de.solidblocks.cloud.model.db.tables.references.TAKEOUTS
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
@@ -60,8 +61,17 @@ class ModelTestbed(
     val secretsRepository = applicationContext.getBean(SecretsRepository::class.java)
     val domainsRepository = applicationContext.getBean(DomainsRepository::class.java)
 
+    /**
+     * One transaction with the deferrable checks pushed to its end: services and
+     * service_configurations reference each other (fk_services_current_configuration is
+     * deferred), so no per-table order satisfies both with statement-level commits. The
+     * order still has to satisfy the immediate foreign keys, which deferring leaves alone.
+     */
     fun cleanAllTables() {
-        TABLES_IN_DELETION_ORDER.forEach { dsl.deleteFrom(it).execute() }
+        dsl.transaction { tx ->
+            tx.dsl().execute("SET CONSTRAINTS ALL DEFERRED")
+            TABLES_IN_DELETION_ORDER.forEach { tx.dsl().deleteFrom(it).execute() }
+        }
     }
 
     fun tenantFixture(): TenantFixture {
@@ -178,7 +188,9 @@ class ModelTestbed(
                 SERVERS,
                 TAKEOUTS,
                 DEPLOYMENTS,
+                SERVICE_ARTIFACTS,
                 ARTIFACTS,
+                SERVICE_CONFIGURATIONS,
                 SERVICES,
                 SERVER_TYPES,
                 ENVIRONMENTS,
@@ -186,7 +198,6 @@ class ModelTestbed(
                 USERS,
                 ENTITY_STATUS,
                 ENTITY_HEALTH,
-                CONFIGURATION_VALUES,
                 PROVIDERS,
                 DOMAINS,
                 TENANTS,

@@ -8,13 +8,14 @@ import de.solidblocks.cloud.backend.register.TenantProvisioner
 import de.solidblocks.cloud.backend.s3.TenantStorageManager
 import de.solidblocks.cloud.backend.service.PagesService
 import de.solidblocks.cloud.backend.service.ServiceService
-import de.solidblocks.cloud.model.db.tables.references.CONFIGURATION_VALUES
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.db.tables.references.DOMAINS
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.cloud.model.db.tables.references.SECRETS
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
+import de.solidblocks.cloud.model.db.tables.references.SERVICE_ARTIFACTS
+import de.solidblocks.cloud.model.db.tables.references.SERVICE_CONFIGURATIONS
 import de.solidblocks.cloud.model.db.tables.references.USERS
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
@@ -75,7 +76,8 @@ class TenantServiceDeleteTest
             dsl.fetchCount(SERVICES, SERVICES.ID.eq(page.id.uuid)) shouldBe 0
             dsl.fetchCount(DEPLOYMENTS, DEPLOYMENTS.SERVICE.eq(page.id.uuid)) shouldBe 0
             dsl.fetchCount(SECRETS, SECRETS.SERVICE.eq(page.id.uuid)) shouldBe 0
-            dsl.fetchCount(CONFIGURATION_VALUES, CONFIGURATION_VALUES.ENTITY.eq(page.id.uuid)) shouldBe 0
+            dsl.fetchCount(SERVICE_CONFIGURATIONS, SERVICE_CONFIGURATIONS.SERVICE.eq(page.id.uuid)) shouldBe 0
+            dsl.fetchCount(SERVICE_ARTIFACTS, SERVICE_ARTIFACTS.SERVICE.eq(page.id.uuid)) shouldBe 0
 
             verify(keycloakManager).deleteTenantData(TenantName(name))
             verify(tenantStorageManager).deleteTenantData(tenant.resourceId)

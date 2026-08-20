@@ -77,15 +77,15 @@ interface ServiceManager {
     ): Map<String, Any> = configuration
 
     /**
-     * The artifact a new deployment of [service] should pin, or null for a type that has none.
-     * Pinning is what keeps a deployment resolving to the bytes it rolled out after a newer
-     * generation is uploaded.
+     * The artifacts [configuration] references, empty for a type that has none.
+     *
+     * Called when a configuration version is written, so the reference can be recorded as a row a
+     * foreign key can hold - which json key holds an artifact is this type's business, and nothing
+     * below the manager can know it. That link is what stops an artifact being deleted while a
+     * version still names it, and it is why a deployment needs no artifact of its own: the version
+     * it pins already determines one.
      */
-    fun deploymentArtifact(
-        service: ServiceEntity,
-        configuration: Map<String, Any>,
-        permissions: ResourcePermissions,
-    ): ArtifactId? = null
+    fun referencedArtifacts(configuration: Map<String, Any>): List<ArtifactId> = emptyList()
 
     /** Whether this type can export its data; a takeout of a type that cannot is refused up front. */
     val supportsTakeout: Boolean get() = false

@@ -80,8 +80,6 @@ export class ConfigOption {
   /** HTML input type for the reused {@link Input} control. */
   protected readonly inputType = computed(() => {
     switch (this.option().type) {
-      case OPTION_TYPE.secret:
-        return 'password';
       case OPTION_TYPE.number:
         return 'number';
       default:

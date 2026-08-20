@@ -14,9 +14,9 @@ import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
 import de.solidblocks.cloud.model.db.tables.references.ARTIFACTS
-import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
+import de.solidblocks.cloud.model.db.tables.references.SERVICE_ARTIFACTS
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.resourcegroups.ResourceGroupEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -151,17 +151,38 @@ class ArtifactsRepository(
         permissions: ResourcePermissions,
     ) = list(permissions, scopeCondition(type, scope).and(ARTIFACTS.GENERATION.eq(generation))).singleOrNull()
 
-    /** Whether a deployment still points at [id]; deleting one that does is refused. */
-    fun isPinned(id: ArtifactId) = dsl.fetchExists(DEPLOYMENTS, DEPLOYMENTS.ARTIFACT.eq(id.uuid))
+    /**
+     * Whether a configuration version of its service still references [id]; deleting one that is
+     * referenced is refused. Answered from the link table rather than from the configuration
+     * documents themselves: which json key holds an artifact is a service type's business, and
+     * this layer has no way to know it.
+     */
+    fun isReferenced(id: ArtifactId) = dsl.fetchExists(SERVICE_ARTIFACTS, SERVICE_ARTIFACTS.ARTIFACT.eq(id.uuid))
+
+    /**
+     * Every artifact of [service] some configuration version references, in one query - so listing
+     * a service's artifacts does not ask per row.
+     */
+    fun referencedArtifacts(service: ServiceId): Set<ArtifactId> =
+        dsl
+            .select(SERVICE_ARTIFACTS.ARTIFACT)
+            .from(SERVICE_ARTIFACTS)
+            .where(SERVICE_ARTIFACTS.SERVICE.eq(service.uuid))
+            .fetch()
+            .mapNotNull { it.value1()?.let(::ArtifactId) }
+            .toSet()
 
     /**
      * Deletes the row outright - there is no soft delete, because the blob goes with it and
-     * a row pointing at bytes that are gone is worse than no row. Refuses while a deployment
-     * pins it; `fk_deployments_artifact` would reject it anyway, this just says why.
+     * a row pointing at bytes that are gone is worse than no row. Refuses while a configuration
+     * version references it; `fk_service_artifacts_artifact` would reject it anyway, this just
+     * says why.
      */
     @Transactional
     fun delete(id: ArtifactId): Boolean {
-        check(!isPinned(id)) { "artifact ${id.uuid} is pinned by a deployment and cannot be deleted" }
+        check(!isReferenced(id)) {
+            "artifact ${id.uuid} is referenced by a configuration version and cannot be deleted"
+        }
         return dsl.deleteFrom(ARTIFACTS).where(ARTIFACTS.ID.eq(id.uuid)).execute() == 1
     }
 

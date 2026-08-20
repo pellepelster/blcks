@@ -1,11 +1,11 @@
 package de.solidblocks.cloud.model.artifacts
 
 import de.solidblocks.cloud.model.ModelTestConfiguration
-import de.solidblocks.cloud.model.deployments.DeploymentsRepository
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.services.ServiceArtifactsRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
@@ -25,7 +25,7 @@ class ArtifactsRepositoryTest
     @Autowired
     constructor(
         private val repository: ArtifactsRepository,
-        private val deploymentsRepository: DeploymentsRepository,
+        private val serviceArtifactsRepository: ServiceArtifactsRepository,
     ) {
         private fun create(
             modelTestbed: ModelTestbed,
@@ -93,29 +93,35 @@ class ArtifactsRepositoryTest
         }
 
         @Test
-        fun `delete removes an artifact no deployment points at`(modelTestbed: ModelTestbed) {
+        fun `delete removes an artifact no configuration version references`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
             val artifact = create(modelTestbed, fixture.service.id)
 
-            repository.isPinned(artifact.id).shouldBeFalse()
+            repository.isReferenced(artifact.id).shouldBeFalse()
             repository.delete(artifact.id).shouldBeTrue()
 
             repository.list(ArtifactType.JavaSpringJar, fixture.service.id, adminPermissions()).shouldBeEmpty()
         }
 
         @Test
-        fun `an artifact a deployment pinned cannot be deleted`(modelTestbed: ModelTestbed) {
+        fun `an artifact a configuration version references cannot be deleted`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
             val artifact = create(modelTestbed, fixture.service.id)
-            deploymentsRepository.create(
-                fixture.service.id,
-                fixture.environment.id,
-                adminPermissions(),
-                version = 1,
-                artifact = artifact.id,
-            )
+            serviceArtifactsRepository.link(fixture.service.id, 0, listOf(artifact.id))
 
-            repository.isPinned(artifact.id).shouldBeTrue()
+            repository.isReferenced(artifact.id).shouldBeTrue()
             shouldThrow<IllegalStateException> { repository.delete(artifact.id) }
+        }
+
+        @Test
+        fun `referencedArtifacts answers for a whole service in one call`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val referenced = create(modelTestbed, fixture.service.id)
+            val unreferenced = create(modelTestbed, fixture.service.id)
+            serviceArtifactsRepository.link(fixture.service.id, 0, listOf(referenced.id))
+
+            repository.referencedArtifacts(fixture.service.id) shouldBe setOf(referenced.id)
+            repository.referencedArtifacts(modelTestbed.serviceFixture().service.id).shouldBeEmpty()
+            repository.isReferenced(unreferenced.id).shouldBeFalse()
         }
     }

@@ -9,20 +9,10 @@
   @if (!serviceId()) {
     <p class="text-muted mb-0">{{ t().dynamicForm.artifact.needsService }}</p>
   } @else {
-    @if (generations().length > 0) {
-      <select
-        [id]="id"
-        class="form-select"
-        [value]="control().value"
-        (change)="select($event)"
-        [attr.aria-label]="label()"
-      >
-        @for (artifact of generations(); track artifact.id) {
-          <option [value]="artifact.id" [selected]="artifact.id === control().value">
-            {{ generationLabel(artifact) }} — {{ artifact.filename }} ({{ size(artifact) }})
-          </option>
-        }
-      </select>
+    @if (current(); as artifact) {
+      <p class="form-control-plaintext mb-0" data-testid="current-artifact">
+        {{ generationLabel(artifact) }} — {{ artifact.filename }} ({{ size(artifact) }})
+      </p>
     } @else if (loadFailed()) {
       <div class="alert alert-danger mb-2" role="alert">
         {{ t().dynamicForm.artifact.loadFailed }}
@@ -34,6 +24,7 @@
     <div class="mt-2">
       <input
         type="file"
+        [id]="id"
         class="form-control"
         [attr.accept]="option().accept"
         [disabled]="uploading()"

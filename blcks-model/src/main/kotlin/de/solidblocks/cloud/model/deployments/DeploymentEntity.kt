@@ -1,6 +1,5 @@
 package de.solidblocks.cloud.model.deployments
 
-import de.solidblocks.base.entities.ArtifactId
 import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.DeploymentName
 import de.solidblocks.base.entities.DeploymentResourceId
@@ -21,12 +20,12 @@ data class DeploymentEntity(
     override val name: DeploymentName,
     val service: ServiceEntityReference,
     val servers: List<ResourceEntityReference<ServerId, ServerResourceId>>,
-    val version: Int,
     /**
-     * The artifact generation this deployment rolled out, pinned so later uploads do not
-     * change what it deployed; null for service types that have no artifact.
+     * The service configuration version this deployment rolled out, and with it everything it runs
+     * - settings and artifact alike, since the artifact is a value in that version's document.
+     * A deployment references nothing else about what it deploys.
      */
-    val artifact: ArtifactId?,
+    val version: Int,
     val supersededBy: ResourceEntityReference<DeploymentId, DeploymentResourceId>?,
     val environment: EnvironmentEntityReference,
     val created: Instant,

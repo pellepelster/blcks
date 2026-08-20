@@ -3,7 +3,6 @@ package de.solidblocks.cloud.model.tenants
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
 import de.solidblocks.cloud.model.db.tables.references.ARTIFACTS
-import de.solidblocks.cloud.model.db.tables.references.CONFIGURATION_VALUES
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.db.tables.references.DOMAINS
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_HEALTH
@@ -13,6 +12,8 @@ import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.cloud.model.db.tables.references.SECRETS
 import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
+import de.solidblocks.cloud.model.db.tables.references.SERVICE_ARTIFACTS
+import de.solidblocks.cloud.model.db.tables.references.SERVICE_CONFIGURATIONS
 import de.solidblocks.cloud.model.db.tables.references.TAKEOUTS
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.db.tables.references.USERS
@@ -94,7 +95,6 @@ class TenantPurgeRepository(
         // satellites referencing entities by plain uuid, without foreign keys
         dsl.deleteFrom(ENTITY_STATUS).where(ENTITY_STATUS.ENTITY.`in`(entityIds)).execute()
         dsl.deleteFrom(ENTITY_HEALTH).where(ENTITY_HEALTH.ENTITY.`in`(entityIds)).execute()
-        dsl.deleteFrom(CONFIGURATION_VALUES).where(CONFIGURATION_VALUES.ENTITY.`in`(entityIds)).execute()
 
         // log lines may reference any of the deleted entities (or a user as actor)
         dsl
@@ -124,9 +124,13 @@ class TenantPurgeRepository(
         // takeouts reference deployments, so they go first or the delete below fails
         dsl.deleteFrom(TAKEOUTS).where(TAKEOUTS.DEPLOYMENT.`in`(deployments)).execute()
         dsl.deleteFrom(DEPLOYMENTS).where(DEPLOYMENTS.ID.`in`(deployments)).execute()
-        // after the deployments that pin them, before the services that own them; the blobs
-        // themselves go with the tenant's storage directory (see TenantStorageManager)
+        // the links before the artifacts and configurations they reference; the artifacts and
+        // configurations after the deployments that reference them, before the services that own
+        // them. The blobs themselves go with the tenant's storage directory (see
+        // TenantStorageManager).
+        dsl.deleteFrom(SERVICE_ARTIFACTS).where(SERVICE_ARTIFACTS.SERVICE.`in`(serviceIds)).execute()
         dsl.deleteFrom(ARTIFACTS).where(ARTIFACTS.SERVICE.`in`(serviceIds)).execute()
+        dsl.deleteFrom(SERVICE_CONFIGURATIONS).where(SERVICE_CONFIGURATIONS.SERVICE.`in`(serviceIds)).execute()
         dsl.deleteFrom(DOMAINS).where(DOMAINS.ID.`in`(domains)).execute()
         dsl.deleteFrom(SERVICES).where(SERVICES.ID.`in`(serviceIds)).execute()
         dsl.deleteFrom(SERVERS).where(SERVERS.ID.`in`(servers)).execute()

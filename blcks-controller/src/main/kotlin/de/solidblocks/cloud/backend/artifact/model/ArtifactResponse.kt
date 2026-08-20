@@ -19,6 +19,10 @@ data class ArtifactResponse(
     /** Hex sha256 of the stored bytes, to verify a download against. */
     val sha256: String,
     val created: Instant,
-    /** Whether a deployment points at this generation, which is what stops it being deleted. */
-    val pinned: Boolean,
+    /**
+     * Whether a configuration version of the service references this generation, which is what
+     * stops it being deleted. Every saved version keeps its generation alive, so a generation the
+     * editor was ever saved with stays referenced.
+     */
+    val referenced: Boolean,
 )

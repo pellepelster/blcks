@@ -78,14 +78,6 @@ const ALL_OPTIONS: ConfigurationOptionContainerOptionsInner[] = [
     readonly: false,
   },
   {
-    type: 'secret',
-    attribute: 'password',
-    title: 'Password',
-    description: 'Masked text input.',
-    required: true,
-    readonly: false,
-  },
-  {
     type: 'number',
     attribute: 'port',
     title: 'Port',

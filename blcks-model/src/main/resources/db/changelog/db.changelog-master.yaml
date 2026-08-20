@@ -76,51 +76,6 @@ databaseChangeLog:
             unique: true
 
         - createTable:
-            tableName: configuration_values
-            columns:
-              - column:
-                  name: id
-                  type: uuid
-                  constraints:
-                    primaryKey: true
-                    nullable: false
-              - column:
-                  name: entity
-                  type: uuid
-                  constraints:
-                    nullable: true
-              - column:
-                  name: version
-                  type: int
-                  constraints:
-                    nullable: false
-              - column:
-                  name: name
-                  type: varchar(256)
-                  constraints:
-                    nullable: true
-              - column:
-                  name: timestamp
-                  type: timestamptz
-                  constraints:
-                    nullable: false
-              - column:
-                  name: config_value
-                  type: jsonb
-                  constraints:
-                    nullable: true
-        # Unique index: one row per (entity, name, version). NULLS NOT DISTINCT
-        # covers global values (entity IS NULL) and unnamed marker rows
-        # (name IS NULL). Doubles as the lookup index (leading column entity)
-        # and as the backstop against two concurrent writers allocating the
-        # same version.
-        - sql:
-            sql: >-
-              CREATE UNIQUE INDEX idx_configuration_values_scope_version
-              ON configuration_values (entity, name, version)
-              NULLS NOT DISTINCT
-
-        - createTable:
             tableName: users
             columns:
               - column:
@@ -348,6 +303,16 @@ databaseChangeLog:
               - column:
                   name: type
                   type: varchar(256)
+                  constraints:
+                    nullable: false
+              # the newest configuration version, bumped when a document is written. Never
+              # null: a service is born at version 0, whose document is written (empty when
+              # the create gave none) in the creating transaction, so every service always
+              # has a deployable version - see service_configurations below.
+              - column:
+                  name: version
+                  type: int
+                  defaultValueNumeric: 0
                   constraints:
                     nullable: false
               - column:
@@ -852,6 +817,16 @@ databaseChangeLog:
                   type: varchar(16)
                   constraints:
                     nullable: false
+              - column:
+                  name: parent
+                  type: uuid
+                  constraints:
+                    nullable: true
+              - column:
+                  name: root
+                  type: uuid
+                  constraints:
+                    nullable: false
         - createIndex:
             columns:
               - column:
@@ -1050,16 +1025,9 @@ databaseChangeLog:
             indexName: idx_domains_service
             tableName: domains
 
-  # Separate changeset: the schema above is already applied in the deployed
-  # environments, so its checksum must not change. Everything from here on is
-  # additive and gets its own changeset.
-  - changeSet:
-      id: takeouts
-      author: pelle
-      changes:
         # A takeout is a request to export everything a deployment's service holds
-        # into a single zip. The file lives outside the database (see
-        # TakeoutStorageManager); `path` is where, relative to the storage root.
+        # into a single zip. The file lives outside the database, in the blob store,
+        # addressed by a path derived from the takeout (see TakeoutService).
         - createTable:
             tableName: takeouts
             columns:
@@ -1087,7 +1055,8 @@ databaseChangeLog:
                   type: varchar(16)
                   constraints:
                     nullable: false
-              # relative to the storage root, set once the zip is in place
+              # set once the zip is in place, and only its presence is read - the blob's
+              # address is always derived, never taken from here
               - column:
                   name: path
                   type: varchar(1024)
@@ -1162,36 +1131,12 @@ databaseChangeLog:
               CREATE UNIQUE INDEX idx_takeouts_deployment_pending
               ON takeouts (deployment) WHERE status IN ('created', 'running')
 
-  - changeSet:
-      id: activity-log-sub-entries
-      author: pelle
-      changes:
         # A log entry can hang under another one, so a multi-step operation reads as
         # one tree instead of a run of unrelated lines. `parent` is the entry above
         # this one (NULL for a root); `root` is the top of the tree, denormalized in
         # the same spirit as the resource columns above so that listing a page of
         # trees is two indexed queries rather than a recursive CTE. A root is its
         # own root.
-        - addColumn:
-            tableName: activity_log
-            columns:
-              - column:
-                  name: parent
-                  type: uuid
-                  constraints:
-                    nullable: true
-              - column:
-                  name: root
-                  type: uuid
-                  constraints:
-                    nullable: true
-        # Every row that predates this changeset is a root.
-        - sql:
-            sql: UPDATE activity_log SET root = id WHERE root IS NULL
-        - addNotNullConstraint:
-            tableName: activity_log
-            columnName: root
-            columnDataType: uuid
         # CASCADE rather than deferred: deleting an entry deletes its sub-entries.
         # TenantPurgeRepository deletes activity_log rows by an OR over the entity
         # columns and the actor, which can match a parent without matching its
@@ -1226,18 +1171,14 @@ databaseChangeLog:
             indexName: idx_activity_log_root_timestamp
             tableName: activity_log
 
-  - changeSet:
-      id: artifacts
-      author: pelle
-      changes:
         # An artifact is a file belonging to an entity - uploaded through the API and
         # stored outside the database (see ArtifactService, which owns the BinaryStorage
         # blob). The row is the inventory; the blob is addressed by scope, name and
         # generation, so nothing here locates it by a stored path.
         #
         # Rows are immutable: a new upload is a new generation, never an overwrite, so
-        # a deployment that pinned generation 1 keeps resolving to the bytes it rolled
-        # out after generation 2 is uploaded. Hence no `updated` column.
+        # a configuration version that references generation 1 keeps resolving to those
+        # bytes after generation 2 is uploaded. Hence no `updated` column.
         #
         # Only `service` scopes an artifact today. The scope is modelled as its own
         # column (rather than a type+id pair) so a second one is a nullable column plus
@@ -1325,23 +1266,122 @@ databaseChangeLog:
               CREATE UNIQUE INDEX idx_artifacts_scope_generation
               ON artifacts (name, service, generation)
               NULLS NOT DISTINCT
-        # The generation a deployment rolled out, pinned so it survives later uploads.
-        # NULL for services whose type has no artifact. No ON DELETE clause: the
-        # default RESTRICT is the backstop for ArtifactService's own guard - an
-        # artifact a deployment still points at cannot be deleted out from under it.
-        - addColumn:
-            tableName: deployments
+
+        # A service's configuration documents, one row per version. The version is allocated
+        # on the services row itself (`services.version` below), so writing a document is an
+        # insert here plus a bump there, in one transaction - no lock machinery of its own.
+        #
+        # Scoped to services rather than generically to any entity, so every reference is
+        # a real constraint - see the composite keys at the end of this changeset.
+        - createTable:
+            tableName: service_configurations
             columns:
+              - column:
+                  name: service
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_service_configurations_service
+                    references: services(id)
+              - column:
+                  name: version
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: document
+                  type: jsonb
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - addPrimaryKey:
+            tableName: service_configurations
+            columnNames: service, version
+            constraintName: pk_service_configurations
+
+        # Which artifacts a service's configuration version references. The artifact id is
+        # already a value inside that version's configuration document; it is lifted into a
+        # column so the database can enforce it, because no constraint can reach into jsonb.
+        # This foreign key is what stops an artifact being deleted while a version still
+        # names it, which is why a deployment needs no artifact reference of its own: it
+        # references nothing but its service and version.
+        #
+        # The duplication with the configuration document is deliberate. ServiceService
+        # writes both in one transaction, so they cannot drift.
+        - createTable:
+            tableName: service_artifacts
+            columns:
+              - column:
+                  name: service
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_service_artifacts_service
+                    references: services(id)
+              # no ON DELETE clause: the default RESTRICT is the guard itself, not a backstop
               - column:
                   name: artifact
                   type: uuid
                   constraints:
-                    nullable: true
-                    foreignKeyName: fk_deployments_artifact
+                    nullable: false
+                    foreignKeyName: fk_service_artifacts_artifact
                     references: artifacts(id)
+              # the service configuration version that references the artifact
+              - column:
+                  name: version
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        # the natural key, so uniqueness comes for free. No id/resource_id: the row is a
+        # relationship, not an entity - nothing addresses one and it has no API surface.
+        - addPrimaryKey:
+            tableName: service_artifacts
+            columnNames: service, version, artifact
+            constraintName: pk_service_artifacts
+        # the delete guard's lookup, which asks by artifact rather than by service
         - createIndex:
             columns:
               - column:
                   name: artifact
-            indexName: idx_deployments_artifact
-            tableName: deployments
+            indexName: idx_service_artifacts_artifact
+            tableName: service_artifacts
+        # A deployment pins a configuration version that exists - as a constraint, not an
+        # application check. RESTRICT (the default) means a pinned version cannot be pruned,
+        # which is the whole reclamation chain: only unpinned versions can ever go, their
+        # artifact links go with them, and only then does an artifact become deletable.
+        - addForeignKeyConstraint:
+            baseTableName: deployments
+            baseColumnNames: service, version
+            referencedTableName: service_configurations
+            referencedColumnNames: service, version
+            constraintName: fk_deployments_configuration
+        # an artifact link names a configuration version that exists, for the same reason
+        - addForeignKeyConstraint:
+            baseTableName: service_artifacts
+            baseColumnNames: service, version
+            referencedTableName: service_configurations
+            referencedColumnNames: service, version
+            constraintName: fk_service_artifacts_configuration
+        # services.version is not just a counter: the version it names must exist as a
+        # service_configurations row. Deferred because the pair is circular with
+        # fk_service_configurations_service - within the writing transaction the services
+        # row is inserted (or bumped) first and the document second, and the check at
+        # commit sees both. Same technique as fk_deployments_superseded_by. RESTRICT
+        # composes with the pruning chain: the *current* version can never be pruned.
+        - addForeignKeyConstraint:
+            baseTableName: services
+            baseColumnNames: id, version
+            referencedTableName: service_configurations
+            referencedColumnNames: service, version
+            constraintName: fk_services_current_configuration
+            deferrable: true
+            initiallyDeferred: true

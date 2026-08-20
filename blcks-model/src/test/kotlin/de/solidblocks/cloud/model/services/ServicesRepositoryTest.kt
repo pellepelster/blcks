@@ -101,7 +101,7 @@ class ServicesRepositoryTest
         @Test
         fun `markDeleted rejects a service with an active deployment`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
-            modelTestbed.deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 1)
+            modelTestbed.deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
 
             shouldThrow<IllegalStateException> {
                 repository.markDeleted(fixture.service.id, adminPermissions())
@@ -161,11 +161,7 @@ class ServicesRepositoryTest
             val created =
                 repository.create(resourceGroup.id, randomName("service"), "postgresql", adminPermissions(), configuration)
 
-            val stored =
-                repository.configurationRepository.latestMap(
-                    ServicesRepository.CONFIGURATION,
-                    created.id,
-                )
+            val stored = repository.configurationRepository.read(created.id)
             stored.shouldNotBeNull()
             stored shouldBe configuration
         }
@@ -183,6 +179,72 @@ class ServicesRepositoryTest
         }
 
         @Test
+        fun `getConfiguration reads the configuration as of a version`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
+            val group =
+                modelTestbed.resourceGroupsRepository.create(tenant.id, randomName("resource-group"), adminPermissions())
+            val service =
+                repository.create(group.id, randomName("service"), "docker", adminPermissions(), mapOf("foo" to "bar"))
+            val second = repository.update(service.id, mapOf("foo" to "yolo"), adminPermissions())!!.configurationVersion!!
+
+            repository.getConfiguration(service.id, adminPermissions(), 0) shouldBe mapOf("foo" to "bar")
+            repository.getConfiguration(service.id, adminPermissions(), second) shouldBe mapOf("foo" to "yolo")
+        }
+
+        @Test
+        fun `getConfiguration without a version reads the newest one`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
+            val group =
+                modelTestbed.resourceGroupsRepository.create(tenant.id, randomName("resource-group"), adminPermissions())
+            val service =
+                repository.create(group.id, randomName("service"), "docker", adminPermissions(), mapOf("foo" to "bar"))
+            repository.update(service.id, mapOf("foo" to "yolo"), adminPermissions())
+
+            repository.getConfiguration(service.id, adminPermissions()) shouldBe mapOf("foo" to "yolo")
+        }
+
+        /** Exact match: every version stores a full document, so an unknown version is null. */
+        @Test
+        fun `getConfiguration returns null for a version that does not exist`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
+            val group =
+                modelTestbed.resourceGroupsRepository.create(tenant.id, randomName("resource-group"), adminPermissions())
+            val service =
+                repository.create(group.id, randomName("service"), "docker", adminPermissions(), mapOf("foo" to "bar"))
+
+            repository.getConfiguration(service.id, adminPermissions(), 99).shouldBeNull()
+        }
+
+        @Test
+        fun `a service is born at version 0 with its configuration as the version 0 document`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
+            val group =
+                modelTestbed.resourceGroupsRepository.create(tenant.id, randomName("resource-group"), adminPermissions())
+
+            val configured =
+                repository.create(group.id, randomName("service"), "docker", adminPermissions(), mapOf("foo" to "bar"))
+            val bare = repository.create(group.id, randomName("service"), "docker", adminPermissions())
+
+            configured.version shouldBe 0
+            repository.getConfiguration(configured.id, adminPermissions(), 0) shouldBe mapOf("foo" to "bar")
+            bare.version shouldBe 0
+            repository.getConfiguration(bare.id, adminPermissions(), 0) shouldBe emptyMap()
+        }
+
+        @Test
+        fun `an update bumps the service's version`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
+            val group =
+                modelTestbed.resourceGroupsRepository.create(tenant.id, randomName("resource-group"), adminPermissions())
+            val service = repository.create(group.id, randomName("service"), "docker", adminPermissions())
+
+            repository.update(service.id, mapOf("foo" to "bar"), adminPermissions())!!.configurationVersion shouldBe 1
+            repository.update(service.id, mapOf("foo" to "yolo"), adminPermissions())!!.configurationVersion shouldBe 2
+
+            repository.get(service.id, adminPermissions())!!.version shouldBe 2
+        }
+
+        @Test
         fun `update leaves the name untouched`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
             val group =
@@ -192,7 +254,7 @@ class ServicesRepositoryTest
 
             val updated = repository.update(service.id, mapOf("image" to "nginx"), adminPermissions())!!
 
-            updated.configurationVersion shouldBe 0
+            updated.configurationVersion shouldBe 1
             updated.service.id shouldBe service.id
             updated.service.name.name shouldBe name
             repository.get(service.id, adminPermissions())?.name?.name shouldBe name

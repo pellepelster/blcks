@@ -17,7 +17,6 @@ import io.swagger.v3.oas.annotations.media.Schema
 )
 @JsonSubTypes(
     JsonSubTypes.Type(value = TextConfigurationOption::class, name = "text"),
-    JsonSubTypes.Type(value = SecretConfigurationOption::class, name = "secret"),
     JsonSubTypes.Type(value = NumberConfigurationOption::class, name = "number"),
     JsonSubTypes.Type(value = BooleanConfigurationOption::class, name = "boolean"),
     JsonSubTypes.Type(value = ChoiceConfigurationOption::class, name = "choice"),
@@ -31,7 +30,6 @@ import io.swagger.v3.oas.annotations.media.Schema
     discriminatorProperty = "type",
     discriminatorMapping = [
         DiscriminatorMapping(value = "text", schema = TextConfigurationOption::class),
-        DiscriminatorMapping(value = "secret", schema = SecretConfigurationOption::class),
         DiscriminatorMapping(value = "number", schema = NumberConfigurationOption::class),
         DiscriminatorMapping(value = "boolean", schema = BooleanConfigurationOption::class),
         DiscriminatorMapping(value = "choice", schema = ChoiceConfigurationOption::class),
@@ -184,7 +182,6 @@ private fun flattenContainers(containers: List<ConfigurationOptionContainer>): L
 )
 @JsonSubTypes(
     JsonSubTypes.Type(value = TextConfigurationOption::class, name = "text"),
-    JsonSubTypes.Type(value = SecretConfigurationOption::class, name = "secret"),
     JsonSubTypes.Type(value = NumberConfigurationOption::class, name = "number"),
     JsonSubTypes.Type(value = BooleanConfigurationOption::class, name = "boolean"),
     JsonSubTypes.Type(value = ChoiceConfigurationOption::class, name = "choice"),
@@ -193,7 +190,6 @@ private fun flattenContainers(containers: List<ConfigurationOptionContainer>): L
     discriminatorProperty = "type",
     discriminatorMapping = [
         DiscriminatorMapping(value = "text", schema = TextConfigurationOption::class),
-        DiscriminatorMapping(value = "secret", schema = SecretConfigurationOption::class),
         DiscriminatorMapping(value = "number", schema = NumberConfigurationOption::class),
         DiscriminatorMapping(value = "boolean", schema = BooleanConfigurationOption::class),
         DiscriminatorMapping(value = "choice", schema = ChoiceConfigurationOption::class),
@@ -218,17 +214,6 @@ class TextConfigurationOption(
 ) : SimpleConfigurationOption(attribute, required, title, description, validators, readonly),
     Typed<String> {
     override val type = "text"
-}
-
-class SecretConfigurationOption(
-    attribute: String,
-    required: Boolean = false,
-    title: String? = null,
-    description: String? = null,
-    validators: List<Validator>? = null,
-) : SimpleConfigurationOption(attribute, required, title, description, validators),
-    Typed<String> {
-    override val type = "secret"
 }
 
 /** control for full non-decimal numbers */

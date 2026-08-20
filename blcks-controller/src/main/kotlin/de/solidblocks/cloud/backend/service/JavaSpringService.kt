@@ -18,10 +18,11 @@ import org.springframework.stereotype.Component
 import java.util.UUID
 
 /**
- * Java Spring services: a name and the jar to run. The create wizard is the registry's standard
- * "General" step - the jar can only be uploaded once the service exists, so it belongs to the
- * editor - and the editor shows that (immutable) name back beside the jar picker. Unlike
- * [PagesService], a new one gets no deployment until one is created for it explicitly.
+ * Java Spring services: a name and the application to run - an executable jar or a Gradle
+ * distribution archive. The create wizard is the registry's standard "General" step - the
+ * application can only be uploaded once the service exists, so it belongs to the editor - and the
+ * editor shows that (immutable) name back beside the file picker. Unlike [PagesService], a new one
+ * gets no deployment until one is created for it explicitly.
  *
  * Uploading stores a new generation right away; this option's value is the generation the service
  * is set to run, so saving the editor is what selects one, and an earlier generation can be
@@ -37,9 +38,9 @@ class JavaSpringService(
         ArtifactConfigurationOption(
             attribute = ARTIFACT,
             artifactType = ArtifactType.JavaSpringJar.artifactName,
-            title = "Application JAR",
-            description = "The jar this service runs. Uploading keeps the previous one, so a deployment can stay on it.",
-            accept = ".jar",
+            title = "Application archive",
+            description = "The jar or distribution this service runs. Uploading keeps the previous one, so a deployment can stay on it.",
+            accept = ".jar,.zip",
             maxSizeBytes = MAX_JAR_SIZE_BYTES,
         )
 
@@ -71,9 +72,11 @@ class JavaSpringService(
         )
 
     /**
-     * The selected generation has to be one of this service's own jars: the id arrives from the
+     * The selected generation has to be one of this service's own uploads - the id arrives from the
      * client, and one naming another service's artifact would otherwise run that service's code
-     * here.
+     * here - and its bytes have to be something that can actually be started. Selecting is the act
+     * that decides what runs, so it is where the content is checked; an upload on its own only
+     * parks a generation beside the others.
      */
     override fun validateOnUpdate(
         existing: ServiceEntity,
@@ -88,28 +91,48 @@ class JavaSpringService(
                 .getOrNull()
                 ?.let { artifactService.get(ArtifactId(it), permissions) }
 
-        return if (artifact == null || artifact.scope != existing.id || artifact.type != ArtifactType.JavaSpringJar) {
-            listOf(ErrorMessage("UNKNOWN_ARTIFACT", artifactOption.attribute, "'$selected' is not a jar of this service"))
-        } else {
-            emptyList()
+        if (artifact == null || artifact.scope != existing.id || artifact.type != ArtifactType.JavaSpringJar) {
+            return listOf(ErrorMessage("UNKNOWN_ARTIFACT", artifactOption.attribute, "'$selected' is not a jar of this service"))
+        }
+
+        // a row that outlived its bytes is a storage fault, not a bad selection; the download
+        // endpoint is where that surfaces
+        val layout = artifactService.open(artifact)?.use { javaSpringArtifactLayout(it) } ?: return emptyList()
+
+        return when (layout) {
+            JavaSpringArtifactLayout.ExecutableJar, JavaSpringArtifactLayout.Distribution -> emptyList()
+            JavaSpringArtifactLayout.NotAnArchive ->
+                listOf(
+                    ErrorMessage(
+                        "INVALID_ARTIFACT",
+                        artifactOption.attribute,
+                        "'${artifact.filename}' is not a jar or zip archive",
+                    ),
+                )
+            JavaSpringArtifactLayout.NoEntryPoint ->
+                listOf(
+                    ErrorMessage(
+                        "UNRUNNABLE_ARTIFACT",
+                        artifactOption.attribute,
+                        "'${artifact.filename}' names no Main-Class in its manifest and is not a distribution archive",
+                    ),
+                )
         }
     }
 
-    override fun deploymentArtifact(
-        service: ServiceEntity,
-        configuration: Map<String, Any>,
-        permissions: ResourcePermissions,
-    ): ArtifactId? =
-        frontendConfiguration.editor
-            .valueOf(configuration, artifactOption)
-            ?.takeIf { it.isNotBlank() }
-            ?.let { runCatching { UUID.fromString(it) }.getOrNull() }
-            ?.let { ArtifactId(it) }
+    override fun referencedArtifacts(configuration: Map<String, Any>): List<ArtifactId> =
+        listOfNotNull(
+            frontendConfiguration.editor
+                .valueOf(configuration, artifactOption)
+                ?.takeIf { it.isNotBlank() }
+                ?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+                ?.let { ArtifactId(it) },
+        )
 
     companion object {
         const val TYPE = "java-spring"
 
-        /** Configuration attribute the selected jar's artifact id is stored under. */
+        /** Configuration attribute the selected artifact's id is stored under. */
         const val ARTIFACT = "artifact"
 
         /** 512 MiB; a fat jar is large, but an upload past this is a mistake. */

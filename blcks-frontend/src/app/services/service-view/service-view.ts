@@ -118,9 +118,6 @@ export class ServiceView implements OnInit {
     ) {
       return '-';
     }
-    if (type === 'secret') {
-      return '••••••••';
-    }
     if (type === 'boolean') {
       return value ? 'yes' : 'no';
     }

@@ -339,6 +339,7 @@ class PageMetricsServiceTest {
             health = HealthEntity(HealthId(UUID.randomUUID()), UUID.randomUUID(), HealthStatus.healthy, NOW),
             status = StatusEntity(StatusId(UUID.randomUUID()), UUID.randomUUID(), ServiceStatus.ok, NOW),
             type = "pages",
+            version = 0,
             created = NOW,
             updated = null,
             resourceGroup =
