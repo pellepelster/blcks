@@ -3,7 +3,6 @@ package de.solidblocks.cloud.model.extension
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
 import de.solidblocks.cloud.model.db.tables.references.ARTIFACTS
-import de.solidblocks.cloud.model.db.tables.references.CONFIGURATION_VALUES
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.db.tables.references.DOMAINS
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_HEALTH
@@ -15,6 +14,8 @@ import de.solidblocks.cloud.model.db.tables.references.SECRETS
 import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVER_TYPES
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
+import de.solidblocks.cloud.model.db.tables.references.SERVICE_ARTIFACTS
+import de.solidblocks.cloud.model.db.tables.references.SERVICE_CONFIGURATIONS
 import de.solidblocks.cloud.model.db.tables.references.SHEDLOCK
 import de.solidblocks.cloud.model.db.tables.references.TAKEOUTS
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
@@ -178,7 +179,9 @@ class ModelTestbed(
                 SERVERS,
                 TAKEOUTS,
                 DEPLOYMENTS,
+                SERVICE_ARTIFACTS,
                 ARTIFACTS,
+                SERVICE_CONFIGURATIONS,
                 SERVICES,
                 SERVER_TYPES,
                 ENVIRONMENTS,
@@ -186,7 +189,6 @@ class ModelTestbed(
                 USERS,
                 ENTITY_STATUS,
                 ENTITY_HEALTH,
-                CONFIGURATION_VALUES,
                 PROVIDERS,
                 DOMAINS,
                 TENANTS,

@@ -39,7 +39,7 @@ class TakeoutsRepositoryTest
                         fixture.service.id,
                         fixture.environment.id,
                         adminPermissions(),
-                        version = 1,
+                        version = 0,
                     )
             }
 
@@ -75,7 +75,7 @@ class TakeoutsRepositoryTest
         fun `a service sees its takeouts across all of its deployments`(modelTestbed: ModelTestbed) {
             val (fixture, first) = deployment(modelTestbed)
             val second =
-                deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 2)
+                deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
 
             val older = repository.create(first.id, adminPermissions())
             val newer = repository.create(second.id, adminPermissions())
@@ -186,7 +186,7 @@ class TakeoutsRepositoryTest
                     adminPermissions(),
                 )
             val deployment =
-                deploymentsRepository.create(service.id, resourceGroup.environment.id, adminPermissions(), version = 1)
+                deploymentsRepository.create(service.id, resourceGroup.environment.id, adminPermissions(), version = 0)
             repository.create(deployment.id, adminPermissions())
 
             // takeouts reference deployments, so a purge that missed them would fail here

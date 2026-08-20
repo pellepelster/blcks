@@ -2,12 +2,16 @@ package de.solidblocks.cloud.backend.artifact
 
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
+import de.solidblocks.cloud.backend.error.ValidationErrorsException
 import de.solidblocks.cloud.backend.javaspring.JavaSpringController
 import de.solidblocks.cloud.backend.javaspring.model.CreateJavaSpringRequest
 import de.solidblocks.cloud.backend.javaspring.model.UpdateJavaSpringRequest
 import de.solidblocks.cloud.backend.jobs.DisableJobs
 import de.solidblocks.cloud.backend.register.TenantProvisioner
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
+import de.solidblocks.cloud.backend.service.distributionZipBytes
+import de.solidblocks.cloud.backend.service.executableJarBytes
+import de.solidblocks.cloud.backend.service.zipBytes
 import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.model.artifacts.ArtifactType
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
@@ -57,6 +61,12 @@ class ArtifactsControllerTest
         private fun jar(content: String = "jar bytes") =
             MockMultipartFile("file", "app.jar", "application/java-archive", content.toByteArray())
 
+        /** Real jar bytes: what a service is set to run has to have an entry point. */
+        private fun executableJar(marker: String = "bytecode") =
+            MockMultipartFile("file", "app.jar", "application/java-archive", executableJarBytes(marker))
+
+        private fun distribution() = MockMultipartFile("file", "app.zip", "application/zip", distributionZipBytes())
+
         private fun service(tenant: TenantEntity) =
             javaSpringController.create(principal(tenant), CreateJavaSpringRequest(randomName("checkout")))
 
@@ -77,7 +87,7 @@ class ArtifactsControllerTest
             artifact.filename shouldBe "app.jar"
             artifact.service shouldBe service.id
             artifact.sizeBytes shouldBe "jar bytes".length.toLong()
-            artifact.pinned shouldBe false
+            artifact.referenced shouldBe false
         }
 
         @Test
@@ -241,12 +251,64 @@ class ArtifactsControllerTest
             val id = UUID.fromString(service.id)
             val name = ArtifactType.JavaSpringJar.artifactName
 
-            val first = controller.upload(principal(tenant), id, name, jar("first"))
+            val first = controller.upload(principal(tenant), id, name, executableJar("first"))
             javaSpringController.update(principal(tenant), id, UpdateJavaSpringRequest(first.id))
 
             // a newer upload does not change what the service is set to run
-            controller.upload(principal(tenant), id, name, jar("second"))
+            controller.upload(principal(tenant), id, name, executableJar("second"))
             javaSpringController.get(principal(tenant), id).artifact shouldBe first.id
+        }
+
+        @Test
+        fun `selecting a generation that is not an archive is refused`() {
+            val tenant = provisionTenant()
+            val service = service(tenant)
+            val id = UUID.fromString(service.id)
+
+            val artifact = controller.upload(principal(tenant), id, ArtifactType.JavaSpringJar.artifactName, jar())
+
+            val error =
+                shouldThrow<ValidationErrorsException> {
+                    javaSpringController.update(principal(tenant), id, UpdateJavaSpringRequest(artifact.id))
+                }
+
+            error.errors.map { it.code } shouldBe listOf("INVALID_ARTIFACT")
+        }
+
+        @Test
+        fun `selecting a jar without a main class is refused`() {
+            val tenant = provisionTenant()
+            val service = service(tenant)
+            val id = UUID.fromString(service.id)
+            val library =
+                MockMultipartFile(
+                    "file",
+                    "app.jar",
+                    "application/java-archive",
+                    zipBytes("com/example/Library.class" to "bytecode"),
+                )
+
+            val artifact = controller.upload(principal(tenant), id, ArtifactType.JavaSpringJar.artifactName, library)
+
+            val error =
+                shouldThrow<ValidationErrorsException> {
+                    javaSpringController.update(principal(tenant), id, UpdateJavaSpringRequest(artifact.id))
+                }
+
+            error.errors.map { it.code } shouldBe listOf("UNRUNNABLE_ARTIFACT")
+        }
+
+        @Test
+        fun `a gradle distribution archive can be selected just like a jar`() {
+            val tenant = provisionTenant()
+            val service = service(tenant)
+            val id = UUID.fromString(service.id)
+
+            val artifact =
+                controller.upload(principal(tenant), id, ArtifactType.JavaSpringJar.artifactName, distribution())
+            javaSpringController.update(principal(tenant), id, UpdateJavaSpringRequest(artifact.id))
+
+            javaSpringController.get(principal(tenant), id).artifact shouldBe artifact.id
         }
 
         @Test

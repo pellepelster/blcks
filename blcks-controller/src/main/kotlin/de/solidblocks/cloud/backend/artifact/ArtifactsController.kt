@@ -126,7 +126,9 @@ class ArtifactsController(
             ArtifactType.serviceScoped(name)
                 ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "unknown artifact '$name'")
 
-        return artifactService.list(type, service.id, permissions).map { it.toResponse() }
+        // one lookup for the whole service, rather than asking per generation
+        val referenced = artifactService.referencedArtifacts(service.id)
+        return artifactService.list(type, service.id, permissions).map { it.toResponse(referenced.contains(it.id)) }
     }
 
     /**
@@ -177,7 +179,11 @@ class ArtifactsController(
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @ApiResponses(
         ApiResponse(responseCode = "204", description = "Artifact deleted"),
-        ApiResponse(responseCode = "409", description = "A deployment is still pinned to it", content = [Content()]),
+        ApiResponse(
+            responseCode = "409",
+            description = "A configuration version still references it",
+            content = [Content()],
+        ),
     )
     fun delete(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
@@ -221,7 +227,7 @@ class ArtifactsController(
             )
     }
 
-    private fun ArtifactEntity.toResponse() =
+    private fun ArtifactEntity.toResponse(referenced: Boolean = artifactService.isReferenced(this)) =
         ArtifactResponse(
             id = id.uuid.toString(),
             resourceId = resourceId.id,
@@ -233,6 +239,6 @@ class ArtifactsController(
             sizeBytes = sizeBytes,
             sha256 = sha256,
             created = created,
-            pinned = artifactService.isPinned(this),
+            referenced = referenced,
         )
 }

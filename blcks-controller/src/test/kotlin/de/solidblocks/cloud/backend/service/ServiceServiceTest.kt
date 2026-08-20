@@ -176,7 +176,7 @@ class ServiceServiceTest
                     publicDefault = false,
                     permissions = adminPermissions(),
                 )
-            modelTestbed.deploymentsRepository.create(service.id, environment.id, adminPermissions(), version = 1)
+            modelTestbed.deploymentsRepository.create(service.id, environment.id, adminPermissions(), version = 0)
 
             val exception =
                 shouldThrow<ValidationErrorsException> { serviceService.delete(service.id, permissions(tenant)) }

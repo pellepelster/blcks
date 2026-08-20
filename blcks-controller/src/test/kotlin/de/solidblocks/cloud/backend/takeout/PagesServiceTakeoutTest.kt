@@ -244,6 +244,7 @@ class PagesServiceTakeoutTest {
                 health = health(),
                 status = StatusEntity(StatusId(UUID.randomUUID()), UUID.randomUUID(), ServiceStatus.ok, NOW),
                 type = PagesService.TYPE,
+                version = 0,
                 created = NOW,
                 updated = null,
                 resourceGroup = resourceGroup(tenant),
@@ -294,7 +295,6 @@ class PagesServiceTakeoutTest {
             servers = emptyList(),
             version = 1,
             supersededBy = null,
-            artifact = null,
             environment =
                 EnvironmentEntityReference(
                     EnvironmentId(UUID.randomUUID()),

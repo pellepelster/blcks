@@ -9,7 +9,7 @@ import de.solidblocks.cloud.model.BaseNamedRepository
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
-import de.solidblocks.cloud.model.configuration.ConfigurationRepository
+import de.solidblocks.cloud.model.configuration.VersionedConfigurationsRepository
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
@@ -28,7 +28,7 @@ class ServicesRepository(
     dsl: DSLContext,
     val entityHealthRepository: EntityHealthRepository,
     val entityStatusRepository: EntityStatusRepository,
-    val configurationRepository: ConfigurationRepository,
+    val configurationRepository: ServiceConfigurationsRepository,
 ) : BaseNamedRepository<ServiceEntity, ServiceId, ServiceName>(dsl) {
     @Transactional
     fun create(
@@ -54,21 +54,30 @@ class ServicesRepository(
             ).values(id.uuid, newResourceId(), name, type, modelNow(), resourceGroup.uuid)
             .execute()
 
-        if (configuration != null) {
-            writeConfiguration(id, configuration)
-        } else {
-            configurationRepository.setValue(id)
-        }
+        // A service is born at version 0 (the row's column default), and the version's document
+        // is written with it - empty when the create gave none - so every service always has a
+        // deployable version, and the composite keys on deployments and artifact links always
+        // have a row to reference.
+        configurationRepository.write(id, 0, configuration ?: emptyMap())
 
         return checkNotNull(get(id, permissions)) {
             "created service ${id.uuid} is not visible with the given permissions"
         }
     }
 
-    private fun writeConfiguration(
-        id: ServiceId,
-        configuration: Map<String, Any>,
-    ) = configurationRepository.setValue(CONFIGURATION, id, configuration)
+    /**
+     * Allocates and returns the next configuration version of [id] by bumping the services row.
+     * The row lock is what serializes concurrent updates - no other locking is involved.
+     */
+    private fun allocateVersion(id: ServiceId): Int =
+        dsl
+            .update(SERVICES)
+            .set(SERVICES.VERSION, SERVICES.VERSION.plus(1))
+            .set(SERVICES.UPDATED, modelNow())
+            .where(SERVICES.ID.eq(id.uuid))
+            .returning(SERVICES.VERSION)
+            .fetchSingle()
+            .version!!
 
     override fun list(
         permissions: ResourcePermissions,
@@ -135,27 +144,41 @@ class ServicesRepository(
         permissions: ResourcePermissions,
     ) = list(permissions, TENANTS.ID.eq(id.uuid))
 
+    /**
+     * The service's stored configuration at [version] - the newest when it is null. Reading a
+     * version is what lets a deployment resolve the configuration it pinned rather than whatever
+     * the service points at now. Every version stores a full document, so this is an exact read,
+     * and every service has at least version 0.
+     */
     fun getConfiguration(
         id: ServiceId,
         permissions: ResourcePermissions,
+        version: Int? = null,
     ): Map<String, Any>? {
         if (get(id, permissions) == null) {
             return null
         }
 
-        val value = configurationRepository.latestMap(CONFIGURATION, id) ?: return emptyMap()
-
-        @Suppress("UNCHECKED_CAST")
-        return value as Map<String, Any>
+        // every service has at least version 0, so null only means "no such version"
+        return configurationRepository.read(id, version)
     }
+
+    /** The newest configuration version of the service - a column read off the services row. */
+    fun latestConfigurationVersion(id: ServiceId): Int? =
+        dsl
+            .select(SERVICES.VERSION)
+            .from(SERVICES)
+            .where(SERVICES.ID.eq(id.uuid))
+            .fetchOne()
+            ?.value1()
 
     /** The stored configuration versions of the service, oldest first, or null when [id] is not visible. */
     fun listConfigurationVersions(
         id: ServiceId,
         permissions: ResourcePermissions,
-    ): List<ConfigurationRepository.Version>? {
+    ): List<VersionedConfigurationsRepository.Version>? {
         get(id, permissions) ?: return null
-        return configurationRepository.listVersions(CONFIGURATION, id)
+        return configurationRepository.listVersions(id)
     }
 
     data class UpdateResult(
@@ -177,13 +200,17 @@ class ServicesRepository(
     ): UpdateResult? {
         get(id, permissions) ?: return null
 
-        dsl
-            .update(SERVICES)
-            .set(SERVICES.UPDATED, modelNow())
-            .where(SERVICES.ID.eq(id.uuid))
-            .execute()
-
-        val configurationVersion = configuration?.let { writeConfiguration(id, it) }
+        val configurationVersion =
+            if (configuration != null) {
+                allocateVersion(id).also { configurationRepository.write(id, it, configuration) }
+            } else {
+                dsl
+                    .update(SERVICES)
+                    .set(SERVICES.UPDATED, modelNow())
+                    .where(SERVICES.ID.eq(id.uuid))
+                    .execute()
+                null
+            }
 
         return get(id, permissions)?.let { UpdateResult(it, configurationVersion) }
     }
@@ -215,9 +242,5 @@ class ServicesRepository(
             .set(SERVICES.DELETED, modelNow())
             .where(SERVICES.ID.eq(id.uuid))
             .execute() == 1
-    }
-
-    companion object {
-        const val CONFIGURATION = "configuration"
     }
 }

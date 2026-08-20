@@ -4,12 +4,17 @@ import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
+import de.solidblocks.cloud.backend.service.JavaSpringService
+import de.solidblocks.cloud.backend.service.ServiceService
+import de.solidblocks.cloud.backend.service.executableJarBytes
+import de.solidblocks.cloud.model.artifacts.ArtifactType
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.services.ServicesRepository
+import de.solidblocks.core.artifact.ArtifactService
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
@@ -32,6 +37,8 @@ class DeploymentServiceTest
     constructor(
         private val deploymentService: DeploymentService,
         private val servicesRepository: ServicesRepository,
+        private val serviceService: ServiceService,
+        private val artifactService: ArtifactService,
         private val scheduler: Scheduler,
     ) {
         data class Fixture(
@@ -57,6 +64,48 @@ class DeploymentServiceTest
         }
 
         private fun diffJob(deployment: DeploymentEntity) = JobKey.jobKey("DeploymentDiffJob", deployment.id.toString())
+
+        /** Real jar bytes, because selecting one goes through JavaSpringService's content check. */
+        private fun storeJar(
+            service: ServiceId,
+            marker: String,
+        ) = artifactService.store(
+            ArtifactType.JavaSpringJar,
+            service,
+            filename = "app.jar",
+            contentType = "application/java-archive",
+            permissions = adminPermissions(),
+        ) { executableJarBytes(marker).inputStream() }
+
+        private fun javaSpringService(modelTestbed: ModelTestbed): Pair<ServiceId, EnvironmentId> {
+            val fixture = modelTestbed.resourceGroupFixture()
+            val service =
+                servicesRepository.create(
+                    fixture.resourceGroup.id,
+                    randomName("service"),
+                    JavaSpringService.TYPE,
+                    adminPermissions(),
+                )
+            return service.id to fixture.environment.id
+        }
+
+        /**
+         * Goes through ServiceService, not the repository: writing the configuration and linking
+         * the artifacts it references is one transaction there, and the link is what the test is
+         * about. Returns the version it wrote, so no test hard-codes the version sequence.
+         */
+        private fun writeConfiguration(
+            service: ServiceId,
+            artifact: String,
+            foo: String,
+        ): Int {
+            serviceService.update(
+                service,
+                mapOf(JavaSpringService.ARTIFACT to artifact, "foo" to foo),
+                adminPermissions(),
+            )
+            return servicesRepository.latestConfigurationVersion(service)!!
+        }
 
         @Test
         fun `create without a pinned version deploys the latest configuration version`(modelTestbed: ModelTestbed) {
@@ -106,13 +155,14 @@ class DeploymentServiceTest
             scheduler.checkExists(diffJob(elsewhere)) shouldBe true
         }
 
+        /** A service is born at version 0, so even one created without configuration can deploy. */
         @Test
-        fun `create rejects a service without configuration versions`(modelTestbed: ModelTestbed) {
+        fun `create deploys a service that was created without configuration at version 0`(modelTestbed: ModelTestbed) {
             val fixture = fixture(modelTestbed, withServiceConfig = false)
 
-            shouldThrow<IllegalArgumentException> {
-                deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
-            }
+            val deployment = deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
+
+            deployment.version shouldBe 0
         }
 
         @Test
@@ -122,6 +172,63 @@ class DeploymentServiceTest
             val deployment = deploymentService.create(fixture.service, fixture.environment, 0, adminPermissions())
 
             deployment.version shouldBe 0
+        }
+
+        /**
+         * The version is the whole of what a deployment says: version 1 was saved with one jar and
+         * one setting, version 2 with another, and deploying version 1 resolves to version 1's pair
+         * - not to whatever the service points at now. The deployment row itself names no artifact.
+         */
+        @Test
+        fun `the version a deployment pins determines the artifact it runs`(modelTestbed: ModelTestbed) {
+            val (service, environment) = javaSpringService(modelTestbed)
+
+            val first = storeJar(service, "abc")
+            val second = storeJar(service, "def")
+            val firstVersion = writeConfiguration(service, first.id.uuid.toString(), "bar")
+            writeConfiguration(service, second.id.uuid.toString(), "yolo")
+
+            val deployment = deploymentService.create(service, environment, firstVersion, adminPermissions())
+
+            deployment.version shouldBe firstVersion
+            val configuration = serviceService.getConfiguration(service, adminPermissions(), deployment.version)!!
+            configuration[JavaSpringService.ARTIFACT] shouldBe first.id.uuid.toString()
+            configuration["foo"] shouldBe "bar"
+        }
+
+        /**
+         * Saving a version is what protects its jar, not deploying one - so both saved jars survive
+         * here, while one that was only ever uploaded stays free to go. Every saved version keeps
+         * its jar alive, which is the deliberate cost of the link table.
+         */
+        @Test
+        fun `a jar a saved version references cannot be deleted`(modelTestbed: ModelTestbed) {
+            val (service, _) = javaSpringService(modelTestbed)
+
+            val first = storeJar(service, "abc")
+            val second = storeJar(service, "def")
+            val neverSelected = storeJar(service, "ghi")
+            writeConfiguration(service, first.id.uuid.toString(), "bar")
+            writeConfiguration(service, second.id.uuid.toString(), "yolo")
+
+            artifactService.isReferenced(first) shouldBe true
+            artifactService.isReferenced(second) shouldBe true
+            shouldThrow<IllegalStateException> { artifactService.delete(first) }
+
+            artifactService.isReferenced(neverSelected) shouldBe false
+            artifactService.delete(neverSelected) shouldBe true
+        }
+
+        @Test
+        fun `the configuration read for a pinned version is that version's`(modelTestbed: ModelTestbed) {
+            val (service, _) = javaSpringService(modelTestbed)
+
+            val firstVersion = writeConfiguration(service, storeJar(service, "abc").id.uuid.toString(), "bar")
+            val secondVersion = writeConfiguration(service, storeJar(service, "def").id.uuid.toString(), "yolo")
+
+            serviceService.getConfiguration(service, adminPermissions(), firstVersion)!!["foo"] shouldBe "bar"
+            serviceService.getConfiguration(service, adminPermissions(), secondVersion)!!["foo"] shouldBe "yolo"
+            serviceService.getConfiguration(service, adminPermissions())!!["foo"] shouldBe "yolo"
         }
 
         @Test

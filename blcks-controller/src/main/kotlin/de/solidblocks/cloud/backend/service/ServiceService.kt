@@ -10,10 +10,11 @@ import de.solidblocks.cloud.backend.error.throwIfInvalid
 import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
-import de.solidblocks.cloud.model.configuration.ConfigurationRepository
+import de.solidblocks.cloud.model.configuration.VersionedConfigurationsRepository
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.services.ServiceArtifactsRepository
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.services.ServicesRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class ServiceService(
     private val servicesRepository: ServicesRepository,
+    private val serviceArtifactsRepository: ServiceArtifactsRepository,
     private val resourceGroupService: ResourceGroupService,
     private val serviceManagerRegistry: ServiceManagerRegistry,
     private val jobManager: JobManager,
@@ -52,6 +54,7 @@ class ServiceService(
 
         return servicesRepository
             .create(resourceGroup.id, name, type, permissions, configuration)
+            .also { linkArtifacts(it.id, manager, configuration) }
             .also {
                 activityLogService.log(
                     it,
@@ -95,12 +98,22 @@ class ServiceService(
         permissions: ResourcePermissions,
     ): ServiceEntity? = servicesRepository.get(id, permissions)
 
+    /**
+     * The service's configuration as of [version], or the newest when it is null.
+     *
+     * [version] scopes the *stored* document only. A manager's [ServiceManager.configuration]
+     * overlay is deliberately current state read from elsewhere - `PagesService` overlays its live
+     * domain connections - and stays current here, because those connections are not part of a
+     * service's configuration history. So this is a versioned read of what the editor wrote, not a
+     * full snapshot of everything the service touched at the time.
+     */
     fun getConfiguration(
         id: ServiceId,
         permissions: ResourcePermissions,
+        version: Int? = null,
     ): Map<String, Any>? {
         val service = servicesRepository.get(id, permissions) ?: return null
-        val configuration = servicesRepository.getConfiguration(id, permissions) ?: return null
+        val configuration = servicesRepository.getConfiguration(id, permissions, version) ?: return null
         val manager = serviceManagerRegistry.byType(service.type) ?: return configuration
         return manager.configuration(service, configuration, permissions)
     }
@@ -109,7 +122,7 @@ class ServiceService(
     fun listConfigurationVersions(
         id: ServiceId,
         permissions: ResourcePermissions,
-    ): List<ConfigurationRepository.Version>? = servicesRepository.listConfigurationVersions(id, permissions)
+    ): List<VersionedConfigurationsRepository.Version>? = servicesRepository.listConfigurationVersions(id, permissions)
 
     @Transactional
     fun update(
@@ -123,6 +136,7 @@ class ServiceService(
 
         val updated = servicesRepository.update(id, configuration, permissions) ?: return null
         val service = updated.service
+        updated.configurationVersion?.let { serviceArtifactsRepository.link(id, it, manager.referencedArtifacts(configuration)) }
 
         // the hook's messages hang under the update entry: what changed reads as one tree,
         // and a hook that throws rolls the whole tree back with the update
@@ -178,6 +192,21 @@ class ServiceService(
     ) {
         val manager = requireManager(type)
         manager.validateStep(stepId, attributes).throwIfInvalid()
+    }
+
+    /**
+     * Records the artifacts a freshly written configuration references, in the same transaction
+     * that wrote it - the document and the link rows are one fact stored twice, so nothing may
+     * commit one without the other. The version is read back rather than assumed: it is whatever
+     * the configuration write allocated.
+     */
+    private fun linkArtifacts(
+        id: ServiceId,
+        manager: ServiceManager,
+        configuration: Map<String, Any>,
+    ) {
+        val version = servicesRepository.latestConfigurationVersion(id) ?: return
+        serviceArtifactsRepository.link(id, version, manager.referencedArtifacts(configuration))
     }
 
     private fun requireManager(type: String): ServiceManager =

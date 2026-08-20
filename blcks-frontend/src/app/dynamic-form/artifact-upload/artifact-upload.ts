@@ -12,13 +12,19 @@ import { DynamicFormModel } from '../dynamic-form-model';
 import { FieldShell } from '../field-shell/field-shell';
 
 /**
- * Control for an `artifact` option: the files stored for the edited service, and which of
- * them it runs.
+ * Control for an `artifact` option: the file the edited service runs.
  *
  * Picking a file uploads it straight away - an upload is its own act, stored as a new
  * generation beside the previous ones - while the bound control only holds the id of the
- * generation the service should use. Saving the form is therefore what switches over, and
- * an earlier generation can be picked again from the list.
+ * generation the service should use. Saving the form is therefore what switches over, by
+ * writing a new service configuration version that names the new file.
+ *
+ * There is deliberately no generation picker. The artifact is one value inside the service's
+ * versioned configuration, so a service version already determines which file it runs along
+ * with the settings it was saved with; rolling back means deploying an earlier service
+ * version, not re-selecting a file here. Generations still exist underneath - one immutable
+ * blob per upload, so a deployment keeps resolving to the bytes it rolled out - but they are
+ * content storage that configuration versions point into, not a second history to browse.
  *
  * Needs the service to exist, so it is only ever rendered in an editor; without a service
  * id it says so rather than offering an upload with nowhere to go.
@@ -54,7 +60,7 @@ export class ArtifactUpload implements OnInit {
 
   protected readonly id = `app-artifact-${nextId++}`;
 
-  /** The list is loaded once per service; an upload prepends its result rather than refetching. */
+  /** Loaded once per service, to resolve the selected id to a file name and size. */
   ngOnInit(): void {
     this.load();
   }
@@ -63,9 +69,15 @@ export class ArtifactUpload implements OnInit {
     return this.option().title || this.option().attribute;
   }
 
-  protected select(event: Event): void {
-    this.control().setValue((event.target as HTMLSelectElement).value);
-    this.control().markAsDirty();
+  /**
+   * The stored file the control currently points at - what the service runs once the form is
+   * saved. Read from the control rather than from the newest generation, so an upload that has
+   * not been saved yet shows as the pending choice and a saved older selection shows as itself.
+   * A method, not a computed: a FormControl's value is not a signal.
+   */
+  protected current(): ArtifactResponse | undefined {
+    const selected = this.control().value;
+    return selected ? this.generations().find((artifact) => artifact.id === selected) : undefined;
   }
 
   protected upload(event: Event): void {
@@ -90,7 +102,8 @@ export class ArtifactUpload implements OnInit {
       .subscribe({
         next: (artifact) => {
           this.uploading.set(false);
-          // the new generation becomes the selection, but only saving the form applies it
+          // the new generation becomes the selection, but only saving the form applies it -
+          // that save is what writes the service version naming this file
           this.generations.set([artifact, ...this.generations()]);
           this.control().setValue(artifact.id);
           this.control().markAsDirty();

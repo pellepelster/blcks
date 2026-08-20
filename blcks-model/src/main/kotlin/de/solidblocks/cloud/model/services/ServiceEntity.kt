@@ -26,6 +26,8 @@ data class ServiceEntity(
     val health: HealthEntity,
     val status: StatusEntity<ServiceStatus>,
     val type: String,
+    /** The newest configuration version; a service is born at 0, and each saved update bumps it. */
+    val version: Int,
     val created: Instant,
     val updated: Instant?,
     val resourceGroup: ResourceGroupEntityReference,
@@ -55,6 +57,7 @@ fun org.jooq.Record.toServiceEntity(
     health = entityHealthRepository.toHealthOrDefault(this, this.get(SERVICES.ID)!!),
     status = entityStatusRepository.toStatusOrDefault(this, this.get(SERVICES.ID)!!, ServiceStatus.unknown),
     type = this.get(SERVICES.TYPE)!!,
+    version = this.get(SERVICES.VERSION)!!,
     created = this.get(SERVICES.CREATED)!!.toInstant(),
     updated = this.get(SERVICES.UPDATED)?.toInstant(),
     resourceGroup =

@@ -47,7 +47,10 @@ class DeploymentApplyJob(
         val service =
             serviceService.get(entity.service.id, adminPermissions())
                 ?: throw RuntimeException("deployment ${entity.id.uuid} references unknown service ${entity.service.id.uuid}")
-        val configuration = serviceService.getConfiguration(entity.service.id, adminPermissions()).orEmpty()
+        // the version the deployment pinned, not the service's current one: what is rolled out has
+        // to be the configuration this deployment was created from, artifact included
+        val configuration =
+            serviceService.getConfiguration(entity.service.id, adminPermissions(), entity.version).orEmpty()
 
         serviceManager.afterDeploy(service, configuration, adminPermissions())
     }

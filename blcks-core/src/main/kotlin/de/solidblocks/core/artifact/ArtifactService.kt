@@ -2,6 +2,7 @@ package de.solidblocks.core.artifact
 
 import de.solidblocks.base.entities.ArtifactId
 import de.solidblocks.base.entities.EntityId
+import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.artifacts.ArtifactEntity
 import de.solidblocks.cloud.model.artifacts.ArtifactType
@@ -116,12 +117,18 @@ open class ArtifactService(
         permissions: ResourcePermissions,
     ) = repository.get(id, permissions)
 
-    /** Whether a deployment points at [artifact], which is what stops it being deleted. */
-    open fun isPinned(artifact: ArtifactEntity) = repository.isPinned(artifact.id)
+    /**
+     * Whether a configuration version of the owning service references [artifact], which is what
+     * stops it being deleted.
+     */
+    open fun isReferenced(artifact: ArtifactEntity) = repository.isReferenced(artifact.id)
+
+    /** Every artifact of [service] some configuration version references, in one query. */
+    open fun referencedArtifacts(service: ServiceId) = repository.referencedArtifacts(service)
 
     /**
-     * Removes the artifact and its blob; refused while a deployment pins it. The row goes
-     * first: a failure between the two leaves bytes nothing can address, which the tenant
+     * Removes the artifact and its blob; refused while a configuration version references it. The
+     * row goes first: a failure between the two leaves bytes nothing can address, which the tenant
      * wipe collects, whereas the other order would leave a row pointing at nothing.
      */
     @Transactional
@@ -131,7 +138,7 @@ open class ArtifactService(
         return true
     }
 
-    /** Drops every generation but [keep] that no deployment pinned. */
+    /** Drops every generation but [keep] that no configuration version references. */
     private fun <ID : EntityId> pruneHistory(
         type: ArtifactType<ID>,
         scope: ID,
@@ -139,7 +146,7 @@ open class ArtifactService(
         permissions: ResourcePermissions,
     ) = repository
         .list(type, scope, permissions)
-        .filter { it.id != keep && !repository.isPinned(it.id) }
+        .filter { it.id != keep && !repository.isReferenced(it.id) }
         .forEach { delete(it) }
 
     /**

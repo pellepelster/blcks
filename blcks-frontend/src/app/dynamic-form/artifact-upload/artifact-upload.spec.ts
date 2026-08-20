@@ -12,10 +12,10 @@ const OPTION: ArtifactConfigurationOption = {
   type: 'artifact',
   attribute: 'artifact',
   artifactType: 'application-jar',
-  title: 'Application JAR',
+  title: 'Application archive',
   required: false,
   readonly: false,
-  accept: '.jar',
+  accept: '.jar,.zip',
   maxSizeBytes: 100,
 };
 
@@ -30,7 +30,7 @@ function artifact(overrides: Partial<ArtifactResponse> = {}): ArtifactResponse {
     sizeBytes: 2048,
     sha256: 'a'.repeat(64),
     created: '2026-08-20T10:00:00Z',
-    pinned: false,
+    referenced: false,
     ...overrides,
   };
 }
@@ -60,8 +60,9 @@ describe('ArtifactUpload', () => {
     httpTesting = TestBed.inject(HttpTestingController);
   });
 
-  function render(artifacts: ArtifactResponse[]) {
+  function render(artifacts: ArtifactResponse[], selected = '') {
     const fixture = TestBed.createComponent(TestHost);
+    fixture.componentInstance.control.setValue(selected);
     fixture.detectChanges();
     httpTesting
       .match((req) => req.url.endsWith('/services/svc-1/artifacts/application-jar'))
@@ -70,13 +71,30 @@ describe('ArtifactUpload', () => {
     return fixture;
   }
 
-  it('lists the stored generations with their file name and size', () => {
-    const el = render([artifact({ generation: 2, filename: 'app.jar' }), artifact()])
+  it('shows the selected file with its version and size', () => {
+    const el = render([artifact({ id: 'artifact-2', generation: 2 }), artifact()], 'artifact-2')
       .nativeElement as HTMLElement;
 
     expect(el.textContent).toContain('Version 2');
     expect(el.textContent).toContain('app.jar');
     expect(el.textContent).toContain('2.0 KiB');
+  });
+
+  /** Rolling back is deploying an earlier service version, not re-picking a file here. */
+  it('offers no generation picker, only the file the service runs', () => {
+    const el = render([artifact({ id: 'artifact-2', generation: 2 }), artifact()], 'artifact-2')
+      .nativeElement as HTMLElement;
+
+    expect(el.querySelector('select')).toBeNull();
+    expect(el.textContent).not.toContain('Version 1');
+  });
+
+  it('shows the saved selection rather than the newest upload', () => {
+    const el = render([artifact({ id: 'artifact-2', generation: 2 }), artifact()], 'artifact-1')
+      .nativeElement as HTMLElement;
+
+    expect(el.textContent).toContain('Version 1');
+    expect(el.textContent).not.toContain('Version 2');
   });
 
   it('says nothing is uploaded yet when the service has no files', () => {
@@ -85,7 +103,7 @@ describe('ArtifactUpload', () => {
     expect(el.textContent).toContain('Nothing uploaded yet');
   });
 
-  it('selects the uploaded generation without saving it, so the form has to be submitted', () => {
+  it('shows the uploaded file without saving it, so the form has to be submitted', () => {
     const fixture = render([]);
     const host = fixture.componentInstance;
 
@@ -106,6 +124,7 @@ describe('ArtifactUpload', () => {
 
     expect(host.control.value).toBe('artifact-2');
     expect(host.control.dirty).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Version 2');
   });
 
   it('refuses a file larger than the option allows without uploading it', () => {
