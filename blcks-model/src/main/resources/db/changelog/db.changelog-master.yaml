@@ -1371,3 +1371,17 @@ databaseChangeLog:
             referencedTableName: service_configurations
             referencedColumnNames: service, version
             constraintName: fk_service_artifacts_configuration
+        # services.version is not just a counter: the version it names must exist as a
+        # service_configurations row. Deferred because the pair is circular with
+        # fk_service_configurations_service - within the writing transaction the services
+        # row is inserted (or bumped) first and the document second, and the check at
+        # commit sees both. Same technique as fk_deployments_superseded_by. RESTRICT
+        # composes with the pruning chain: the *current* version can never be pruned.
+        - addForeignKeyConstraint:
+            baseTableName: services
+            baseColumnNames: id, version
+            referencedTableName: service_configurations
+            referencedColumnNames: service, version
+            constraintName: fk_services_current_configuration
+            deferrable: true
+            initiallyDeferred: true

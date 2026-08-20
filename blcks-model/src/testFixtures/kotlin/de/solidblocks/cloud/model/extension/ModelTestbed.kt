@@ -61,8 +61,17 @@ class ModelTestbed(
     val secretsRepository = applicationContext.getBean(SecretsRepository::class.java)
     val domainsRepository = applicationContext.getBean(DomainsRepository::class.java)
 
+    /**
+     * One transaction with the deferrable checks pushed to its end: services and
+     * service_configurations reference each other (fk_services_current_configuration is
+     * deferred), so no per-table order satisfies both with statement-level commits. The
+     * order still has to satisfy the immediate foreign keys, which deferring leaves alone.
+     */
     fun cleanAllTables() {
-        TABLES_IN_DELETION_ORDER.forEach { dsl.deleteFrom(it).execute() }
+        dsl.transaction { tx ->
+            tx.dsl().execute("SET CONSTRAINTS ALL DEFERRED")
+            TABLES_IN_DELETION_ORDER.forEach { tx.dsl().deleteFrom(it).execute() }
+        }
     }
 
     fun tenantFixture(): TenantFixture {
