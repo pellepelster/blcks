@@ -3,12 +3,7 @@ import com.github.gradle.node.npm.task.NpmTask
 plugins {
     base
     id("de.solidblocks.spotless-conventions")
-    id("com.github.node-gradle.node") version "7.1.0"
-}
-
-node {
-    download.set(true)
-    version.set("22.22.3")
+    id("de.solidblocks.node-conventions")
 }
 
 // Keycloak base image bundled into the theme image; keep in sync with the rest

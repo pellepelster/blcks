@@ -3,8 +3,6 @@ plugins {
 }
 
 dependencies {
-    testImplementation(platform("org.junit:junit-bom:5.11.4"))
-    testImplementation("org.junit.jupiter:junit-jupiter")
     testImplementation("com.microsoft.playwright:playwright:1.50.0")
     testImplementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.18.2")
 }

@@ -1,8 +1,8 @@
 plugins {
     id("de.solidblocks.kotlin-conventions")
     id("de.solidblocks.testcontainers-conventions")
-    kotlin("plugin.spring") version "2.1.21"
-    id("org.springframework.boot") version "3.5.6"
+    kotlin("plugin.spring")
+    alias(libs.plugins.spring.boot)
     id("io.spring.dependency-management") version "1.1.7"
     id("org.springdoc.openapi-gradle-plugin") version "1.9.0"
     id("com.bmuschko.docker-spring-boot-application") version "9.4.0"

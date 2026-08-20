@@ -1,7 +1,7 @@
 plugins {
     application
     id("de.solidblocks.kotlin-conventions")
-    id("org.openapi.generator") version "7.14.0"
+    id("org.openapi.generator")
 }
 
 val openApiSpec = project(":blcks-controller").layout.buildDirectory.file("openapi/openapi.json")
@@ -38,7 +38,6 @@ dependencies {
     implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.18.2")
     implementation("com.fasterxml.jackson.core:jackson-databind:2.18.2")
 
-    testImplementation("org.junit.jupiter:junit-jupiter:5.12.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 }
 
