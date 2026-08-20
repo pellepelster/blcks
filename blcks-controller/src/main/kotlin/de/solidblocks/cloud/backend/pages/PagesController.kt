@@ -11,7 +11,6 @@ import de.solidblocks.cloud.backend.pages.model.*
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.service.PagesService
 import de.solidblocks.cloud.backend.service.ServiceService
-import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.victorialogs.VictoriaLogsException
@@ -32,7 +31,6 @@ import java.util.*
 @RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
 class PagesController(
     private val serviceService: ServiceService,
-    private val entityStatusService: EntityStatusService,
     private val caddyProxyManager: CaddyProxyManager,
     private val pagesService: PagesService,
     private val domainService: DomainService,
@@ -40,7 +38,7 @@ class PagesController(
     private val baseConfiguration: SolidblocksBaseConfiguration,
 ) {
     @Operation(operationId = "listPages")
-    @GetMapping(value = ["/pages"])
+    @GetMapping(value = ["/services/pages"])
     fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
     ): List<PageResponse> =
@@ -52,7 +50,7 @@ class PagesController(
             ).map { toResponse(it, principal.tenantName.name, principal.permissions()) }
 
     @Operation(operationId = "getPage")
-    @GetMapping(value = ["/pages/{id}"])
+    @GetMapping(value = ["/services/pages/{id}"])
     fun get(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @PathVariable id: UUID,
@@ -68,7 +66,7 @@ class PagesController(
     }
 
     @Operation(operationId = "getPageMetrics")
-    @GetMapping(value = ["/pages/{id}/metrics"])
+    @GetMapping(value = ["/services/pages/{id}/metrics"])
     @ApiResponses(
         ApiResponse(responseCode = "200", description = "Request counts for the page"),
         ApiResponse(responseCode = "503", description = "The log store is unavailable"),
@@ -96,7 +94,7 @@ class PagesController(
     }
 
     @Operation(operationId = "createPage")
-    @PostMapping(value = ["/pages"], consumes = [MediaType.APPLICATION_JSON_VALUE])
+    @PostMapping(value = ["/services/pages"], consumes = [MediaType.APPLICATION_JSON_VALUE])
     @ResponseStatus(HttpStatus.CREATED)
     @ApiResponses(
         ApiResponse(responseCode = "201", description = "Page created"),
@@ -120,7 +118,7 @@ class PagesController(
     }
 
     @Operation(operationId = "updatePage")
-    @PutMapping(value = ["/pages/{id}"], consumes = [MediaType.APPLICATION_JSON_VALUE])
+    @PutMapping(value = ["/services/pages/{id}"], consumes = [MediaType.APPLICATION_JSON_VALUE])
     @ApiResponses(
         ApiResponse(responseCode = "200", description = "Page updated"),
         ApiResponse(

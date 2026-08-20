@@ -10,7 +10,6 @@ import de.solidblocks.cloud.api.Success
 import de.solidblocks.cloud.api.diff.ResourceDiff
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.up_to_date
 import de.solidblocks.cloud.api.resources.ResourceGroup
-import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.provisioner.Provisioner
 import de.solidblocks.cloud.model.Repository
 import de.solidblocks.cloud.model.status.EntityStatusValue
@@ -44,7 +43,7 @@ abstract class BaseResourceGroupApplyJob<T, ID, NAME, RESOURCE, S>(
         jobData: JobDataMap,
     ): S {
         logger.info { "running apply for ${entity.logText()}" }
-        
+
         val resourceGroup = createResourceGroup(entity)
         if (resourceGroup == null) {
             logger.error { "failed to create resource group for ${entity.logText()}" }

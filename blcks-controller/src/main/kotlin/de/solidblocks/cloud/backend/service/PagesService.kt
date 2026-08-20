@@ -58,10 +58,6 @@ class PagesService(
 
     override val type = TYPE
 
-    // One shared instance: the valueOf/validate helpers resolve an option's json
-    // path by identity, so the editor definition and the hooks must use the same
-    // object. Its value is not part of the stored configuration - the connection
-    // lives on the domain side (domains.service) and is overlaid on read.
     private val domainsOption =
         EntityListConfigurationOption(
             attribute = DOMAINS,
@@ -70,8 +66,6 @@ class PagesService(
             description = "Custom domains serving this page.",
         )
 
-    // Built once: it is a constant, and the valueOf/validate helpers resolve an option by
-    // identity, so every caller has to see the same [domainsOption] instance anyway.
     override val frontendConfiguration =
         ServiceFrontendConfiguration(
             type,

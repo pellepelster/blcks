@@ -1,13 +1,16 @@
 package de.solidblocks.cloud.backend.domain
 
 import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.Constants.jobGroupName
 import de.solidblocks.cloud.backend.dns.DnsValidator
 import de.solidblocks.cloud.backend.jobs.DisableJobs
+import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.model.domains.DomainEntity
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
+import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -35,6 +38,7 @@ class DomainHealthCheckJobTest
     @Autowired
     constructor(
         private val domainService: DomainService,
+        private val activityLogService: ActivityLogService,
         private val job: DomainHealthCheckJob,
         private val scheduler: Scheduler,
         private val baseConfiguration: SolidblocksBaseConfiguration,
@@ -53,6 +57,30 @@ class DomainHealthCheckJobTest
         ) {
             `when`(dnsValidator.pointsTo(anyString(), anyList(), anyList())).thenReturn(pointsTo)
             job.executeForEntity(domain, JobDataMap())
+        }
+
+        @Test
+        fun `a health change is logged, an unchanged or first result is not`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+            val domain = domainService.create(tenant.id, "watched.example.com", adminPermissions())
+
+            // activity_log has no domain column, so the entries hang off the tenant's log
+            fun healthChanges() =
+                activityLogService
+                    .logs(adminPermissions(), tenant.id)
+                    .entries
+                    .filter { it.line.contains("health changed") }
+
+            runCheck(domain, pointsTo = false)
+            healthChanges() shouldBe emptyList()
+
+            runCheck(domain, pointsTo = false)
+            healthChanges() shouldBe emptyList()
+
+            runCheck(domain, pointsTo = true)
+            val entry = healthChanges().single()
+            entry.line shouldBe "${domain.logText()} health changed from unhealthy to healthy"
+            entry.severity shouldBe ActivityLogSeverity.info
         }
 
         @Test

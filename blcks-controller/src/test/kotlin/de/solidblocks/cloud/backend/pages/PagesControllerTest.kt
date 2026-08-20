@@ -61,7 +61,6 @@ class PagesControllerTest
         private val controller =
             PagesController(
                 serviceService,
-                entityStatusService,
                 caddyProxyManager,
                 pagesService,
                 domainService,

@@ -37,7 +37,7 @@ abstract class BaseHealthCheckJob<T : Entity<ID>, ID : EntityId>(
             logger.info { "${entity.logText()} changed to healthy" }
         }
 
-        entityHealthService.updateStatus(entity.id, health)
+        entityHealthService.updateStatus(entity, health)
 
         // Not healthy (including unknown) checks run at the faster failed cadence so
         // recovery is detected quickly; healthy entities back off to the normal one.

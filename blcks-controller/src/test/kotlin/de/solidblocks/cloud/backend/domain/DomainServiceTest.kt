@@ -3,10 +3,12 @@ package de.solidblocks.cloud.backend.domain
 import de.solidblocks.base.entities.DomainName
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.error.ValidationErrorsException
+import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -26,6 +28,7 @@ class DomainServiceTest
     @Autowired
     constructor(
         private val domainService: DomainService,
+        private val activityLogService: ActivityLogService,
         private val scheduler: Scheduler,
     ) {
         @Test
@@ -40,6 +43,17 @@ class DomainServiceTest
             val listed = domainService.list(tenant.id, adminPermissions())
             listed shouldHaveSize 1
             domainService.get(listed.single().id, adminPermissions())?.name shouldBe DomainName("example.com")
+        }
+
+        @Test
+        fun `create writes an activity log entry`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+
+            val domain = domainService.create(tenant.id, "logged.example.com", adminPermissions())
+
+            // activity_log has no domain column, so the entry hangs off the tenant's log
+            activityLogService.logs(adminPermissions(), tenant.id).entries.map { it.line } shouldContain
+                "domain 'logged.example.com' (${domain.resourceId.id}) created"
         }
 
         @Test

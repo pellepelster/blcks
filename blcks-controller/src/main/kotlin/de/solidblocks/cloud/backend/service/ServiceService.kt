@@ -11,6 +11,7 @@ import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
 import de.solidblocks.cloud.model.configuration.ConfigurationRepository
+import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
@@ -51,7 +52,13 @@ class ServiceService(
 
         return servicesRepository
             .create(resourceGroup.id, name, type, permissions, configuration)
-            .also { manager.afterCreate(it, configuration, permissions) }
+            .also {
+                activityLogService.log(
+                    it,
+                    ActivityLogSeverity.info,
+                    "service '${it.name.name}' (${it.resourceId.id}) created ($type)",
+                )
+            }.also { manager.afterCreate(it, configuration, permissions) }
             .also { createJobs(it) }
     }
 

@@ -332,10 +332,11 @@ class ServiceServiceTest
                     "configuration for service 'logged' was updated new version is 1",
                     "something was added",
                     "something went wrong",
+                    "service 'logged' (${service.resourceId.id}) created (validating)",
                 )
-            entries.map { it.parent } shouldBe listOf(null, entries.first().id, entries.first().id)
+            entries.map { it.parent } shouldBe listOf(null, entries.first().id, entries.first().id, null)
             entries.map { it.severity } shouldBe
-                listOf(ActivityLogSeverity.info, ActivityLogSeverity.info, ActivityLogSeverity.error)
+                listOf(ActivityLogSeverity.info, ActivityLogSeverity.info, ActivityLogSeverity.error, ActivityLogSeverity.info)
         }
 
         @Test
@@ -347,7 +348,11 @@ class ServiceServiceTest
             serviceService.update(service.id, mapOf("image" to "nginx"), permissions(tenant))
 
             val entries = activityLogService.logs(adminPermissions(), service.id).entries
-            entries.map { it.line } shouldBe listOf("configuration for service 'quiet' was updated new version is 1")
+            entries.map { it.line } shouldBe
+                listOf(
+                    "configuration for service 'quiet' was updated new version is 1",
+                    "service 'quiet' (${service.resourceId.id}) created (validating)",
+                )
         }
 
         @Test

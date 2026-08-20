@@ -10,9 +10,11 @@ import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.backend.error.ValidationErrorsException
 import de.solidblocks.cloud.backend.error.throwIfInvalid
 import de.solidblocks.cloud.backend.jobs.JobManager
+import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.validation.validateDomainName
 import de.solidblocks.cloud.model.domains.DomainEntity
 import de.solidblocks.cloud.model.domains.DomainsRepository
+import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -24,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional
 class DomainService(
     private val repository: DomainsRepository,
     private val jobManager: JobManager,
+    private val activityLogService: ActivityLogService,
     private val baseConfiguration: SolidblocksBaseConfiguration,
 ) {
     private val logger = KotlinLogging.logger {}
@@ -48,7 +51,15 @@ class DomainService(
             )
         }
 
-        return repository.create(tenant, canonicalName, permissions).also { createJobs(it) }
+        return repository
+            .create(tenant, canonicalName, permissions)
+            .also {
+                activityLogService.log(
+                    it,
+                    ActivityLogSeverity.info,
+                    "domain '${it.name.name}' (${it.resourceId.id}) created",
+                )
+            }.also { createJobs(it) }
     }
 
     @PostConstruct
