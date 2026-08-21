@@ -2,8 +2,8 @@ package de.solidblocks.cloud.backend.security
 
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
-import de.solidblocks.cloud.backend.register.TenantProvisioner
-import de.solidblocks.cloud.backend.tenant.TenantService
+import de.solidblocks.cloud.controller.tenant.TenantService
+import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions

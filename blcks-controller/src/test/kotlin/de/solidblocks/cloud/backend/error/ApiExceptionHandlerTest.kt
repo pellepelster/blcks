@@ -1,6 +1,8 @@
 package de.solidblocks.cloud.backend.error
 
 import de.solidblocks.base.ErrorMessage
+import de.solidblocks.cloud.controller.utils.ApiExceptionHandler
+import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 

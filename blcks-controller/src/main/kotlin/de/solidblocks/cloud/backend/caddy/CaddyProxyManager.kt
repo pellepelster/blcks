@@ -10,7 +10,7 @@ import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.service.PagesService
 import de.solidblocks.cloud.backend.service.ServiceService
-import de.solidblocks.cloud.backend.tenant.TenantService
+import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions

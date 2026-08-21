@@ -3,11 +3,11 @@ package de.solidblocks.cloud.backend.caddy
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.caddy.CaddyManager
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
-import de.solidblocks.cloud.backend.register.TenantProvisioner
 import de.solidblocks.cloud.backend.service.PageCredentials
 import de.solidblocks.cloud.backend.service.PagesService
 import de.solidblocks.cloud.backend.service.ServiceService
-import de.solidblocks.cloud.backend.tenant.TenantService
+import de.solidblocks.cloud.controller.tenant.TenantService
+import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions

@@ -9,8 +9,8 @@ import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.backend.status.EntityStatusService
-import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.controller.jobs.JobCleanupExtension
+import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.model.environments.EnvironmentStatus
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension

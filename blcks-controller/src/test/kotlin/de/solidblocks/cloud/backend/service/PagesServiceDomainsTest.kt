@@ -3,11 +3,11 @@ package de.solidblocks.cloud.backend.service
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.domain.DomainService
-import de.solidblocks.cloud.backend.error.ValidationErrorsException
 import de.solidblocks.cloud.backend.log.ActivityLogService
-import de.solidblocks.cloud.backend.register.TenantProvisioner
-import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
+import de.solidblocks.cloud.controller.tenant.TenantService
+import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
+import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions

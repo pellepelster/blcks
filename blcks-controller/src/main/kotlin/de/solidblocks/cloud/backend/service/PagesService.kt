@@ -19,7 +19,7 @@ import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationEd
 import de.solidblocks.cloud.backend.service.model.TextConfigurationOption
 import de.solidblocks.cloud.backend.service.model.valueOf
 import de.solidblocks.cloud.backend.takeout.TakeoutZipSink
-import de.solidblocks.cloud.backend.tenant.TenantService
+import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.secrets.SecretType

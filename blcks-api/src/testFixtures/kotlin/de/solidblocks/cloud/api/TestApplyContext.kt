@@ -33,8 +33,10 @@ open class TestProvisionerContext(
                 ?: throw RuntimeException("no lookup provider for '${lookup::class.qualifiedName}'")
 
         @Suppress("UNCHECKED_CAST")
+        // Resolved through this same context, not a stub: a provider whose lookup depends on
+        // another (a subnet on its network) has to reach the other providers too.
         return runBlocking {
-            (provider as AnyLookupProvider).lookup(lookup as AnyLookup, TestLookupContext)
+            (provider as AnyLookupProvider).lookup(lookup as AnyLookup, this@TestProvisionerContext)
         } as RuntimeType?
     }
 }

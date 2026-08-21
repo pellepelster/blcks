@@ -2,7 +2,7 @@ package de.solidblocks.cloud.backend.user
 
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
-import de.solidblocks.cloud.backend.error.ValidationErrorsException
+import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension

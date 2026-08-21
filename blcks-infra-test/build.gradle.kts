@@ -1,6 +1,9 @@
 plugins {
     `java-library`
     id("de.solidblocks.kotlin-conventions")
+    // the api/wire model is @Serializable; without the plugin the annotations compile but
+    // no serializer is generated and every response fails to deserialize at runtime
+    kotlin("plugin.serialization")
 }
 
 dependencies {

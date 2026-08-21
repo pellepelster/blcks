@@ -12,7 +12,7 @@ import de.solidblocks.cloud.backend.caddy.CaddyProxyManager.Page
 import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.service.ServiceService
-import de.solidblocks.cloud.backend.tenant.TenantService
+import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.keycloak.KeycloakProperties
 import de.solidblocks.s3.S3Properties
 import io.kotest.matchers.collections.shouldContain

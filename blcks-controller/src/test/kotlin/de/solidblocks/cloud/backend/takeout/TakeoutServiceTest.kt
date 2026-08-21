@@ -5,10 +5,10 @@ import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.deployment.DeploymentService
-import de.solidblocks.cloud.backend.error.ValidationErrorsException
 import de.solidblocks.cloud.backend.service.PagesService
 import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
+import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
@@ -64,8 +64,8 @@ class TakeoutServiceTest
         private val repository: TakeoutsRepository,
         private val storage: BinaryStorage,
         private val serviceService: ServiceService,
-        private val tenantProvisioner: de.solidblocks.cloud.backend.register.TenantProvisioner,
-        private val tenantService: de.solidblocks.cloud.backend.tenant.TenantService,
+        private val tenantProvisioner: de.solidblocks.cloud.controller.tenant.register.TenantProvisioner,
+        private val tenantService: de.solidblocks.cloud.controller.tenant.TenantService,
         private val deploymentService: DeploymentService,
         private val s3StorageBackend: S3StorageBackend,
     ) {

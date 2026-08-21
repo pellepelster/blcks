@@ -4,10 +4,8 @@ import de.solidblocks.base.entities.ProviderName
 import de.solidblocks.base.entities.ServerTypeName
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.provider.ProviderService
-import de.solidblocks.cloud.backend.register.RegistrationService
 import de.solidblocks.cloud.backend.security.SolidblocksAdminPrincipal
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
-import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.controller.admin.model.AdminCreateProviderRequest
 import de.solidblocks.cloud.controller.admin.model.AdminCreateServerTypeRequest
 import de.solidblocks.cloud.controller.admin.model.AdminProviderResponse
@@ -16,6 +14,8 @@ import de.solidblocks.cloud.controller.admin.model.AdminRegisterResponse
 import de.solidblocks.cloud.controller.admin.model.AdminServerTypeResponse
 import de.solidblocks.cloud.controller.admin.model.AdminTenantResponse
 import de.solidblocks.cloud.controller.admin.model.AdminWhoamiResponse
+import de.solidblocks.cloud.controller.tenant.TenantService
+import de.solidblocks.cloud.controller.tenant.register.RegistrationService
 import de.solidblocks.cloud.model.providers.ProviderEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
