@@ -29,11 +29,15 @@ trap 'kill $watcher 2>/dev/null' EXIT INT TERM
 """
 
 [tasks."dev:seed"]
-description = "Register the local test tenant"
-env = { BLCKS_TOKEN = "aaaa-bbbb-cccc" }
+description = "Register the local test tenant and the shared hetzner-cloud provider"
+env = {
+    BLCKS_TOKEN = "aaaa-bbbb-cccc",
+    BLCKS_HCLOUD_API_TOKEN = "{{ exec(command='pass hetzner/blcks/dev/hcloud_api_token') }}" }
 run = """
 ./gradlew -q :blcks-admin-cli:run --args="tenant register --name tenant1 --email tenant1@blcks.local --password password1"
-./gradlew -q :blcks-admin-cli:run --args="tenant register --name tenant1 --email tenant1@blcks.local --password password1"
+./gradlew -q :blcks-admin-cli:run --args="provider create-hetzner-cloud --name hetzner-cloud-shared"
+./gradlew -q :blcks-admin-cli:run --args="server-type create --name CX23 --provider hetzner-cloud-shared --cpus 2 --memory 4096 --disk-size 40 --disk-type nvme"
+./gradlew -q :blcks-admin-cli:run --args="server-type create --name CX33 --provider hetzner-cloud-shared --cpus 4 --memory 8192 --disk-size 80 --disk-type nvme"
 """
 
 
@@ -248,21 +252,21 @@ run = "mise run publish:ecr:prod -- blcks-controller controller_repository_url"
 [tasks."dev:publish:dev"]
 description = "Build and push all images to the dev environment"
 run = [
-  "mise run dev:frontend:build",
-  "mise run dev:controller:build",
-  "mise run dev:keycloak:build",
-  "mise run dev:keycloak:publish:dev",
-  "mise run dev:controller:publish:dev",
+    "mise run dev:frontend:build",
+    "mise run dev:controller:build",
+    "mise run dev:keycloak:build",
+    "mise run dev:keycloak:publish:dev",
+    "mise run dev:controller:publish:dev",
 ]
 
 [tasks."dev:publish:prod"]
 description = "Build and push all images to the prod environment"
 run = [
-  "mise run dev:frontend:build",
-  "mise run dev:controller:build",
-  "mise run dev:keycloak:build",
-  "mise run dev:keycloak:publish:prod",
-  "mise run dev:controller:publish:prod",
+    "mise run dev:frontend:build",
+    "mise run dev:controller:build",
+    "mise run dev:keycloak:build",
+    "mise run dev:keycloak:publish:prod",
+    "mise run dev:controller:publish:prod",
 ]
 
 [tasks."dev:run"]
@@ -325,34 +329,34 @@ run = "docker compose -f environments/local/docker-compose.core.yml down --volum
 [tasks."env:local:clean-start"]
 description = "Reset and start the full local environment"
 run = [
-  "mise run env:local:clean",
-  "mise run env:local:base:start",
-  "mise run env:local:base:provision",
-  "mise run dev:generate",
-  "mise run dev:keycloak:build",
-  "mise run env:local:core:start",
-  "mise run env:local:core:provision",
+    "mise run env:local:clean",
+    "mise run env:local:base:start",
+    "mise run env:local:base:provision",
+    "mise run dev:generate",
+    "mise run dev:keycloak:build",
+    "mise run env:local:core:start",
+    "mise run env:local:core:provision",
 ]
 
 [tasks."dev:preflight-check"]
 description = "Full pre-commit check: format, reset, generate, test"
 run = [
-  "mise run dev:*:install",
-  "mise run dev:lint",
-  "mise run format",
-  "mise run env:local:clean-start",
-  "mise run dev:generate",
-  "mise run dev:*:build",
-  "mise dev:controller:preflight-check",
-  "mise dev:frontend:preflight-check",
-  "mise dev:e2e:preflight-check"
+    "mise run dev:*:install",
+    "mise run dev:lint",
+    "mise run format",
+    "mise run env:local:clean-start",
+    "mise run dev:generate",
+    "mise run dev:*:build",
+    "mise dev:controller:preflight-check",
+    "mise dev:frontend:preflight-check",
+    "mise dev:e2e:preflight-check"
 ]
 
 [tasks."dev:frontend:preflight-check"]
 description = "Run the frontend unit and story tests"
 run = [
-  "mise dev:frontend:test",
-  "mise dev:frontend:test:e2e"
+    "mise dev:frontend:test",
+    "mise dev:frontend:test:e2e"
 ]
 
 [tasks."dev:controller:preflight-check"]
@@ -371,7 +375,7 @@ env = {
     SCW_ACCESS_KEY = "{{ exec(command='pass scaleway/solidblocks.de/blcks-dev/access_key_id') }}",
     SCW_SECRET_KEY = "{{ exec(command='pass scaleway/solidblocks.de/blcks-dev/secret_key') }}",
     TF_VAR_scaleway_project_id = "{{ exec(command='pass scaleway/solidblocks.de/blcks-dev/project_id') }}",
-    SCW_DEFAULT_ORGANIZATION_ID = "{{ exec(command='pass scaleway/solidblocks.de/organization_id') }}"  }
+    SCW_DEFAULT_ORGANIZATION_ID = "{{ exec(command='pass scaleway/solidblocks.de/organization_id') }}" }
 usage = '''
 arg "<stack>" help="terraform stack directory below environments/dev/"
 arg "<args>" var=#true help="arguments passed to terraform"
@@ -393,7 +397,7 @@ env = {
     SCW_ACCESS_KEY = "{{ exec(command='pass scaleway/solidblocks.de/blcks-prod/access_key_id') }}",
     SCW_SECRET_KEY = "{{ exec(command='pass scaleway/solidblocks.de/blcks-prod/secret_key') }}",
     TF_VAR_scaleway_project_id = "{{ exec(command='pass scaleway/solidblocks.de/blcks-prod/project_id') }}",
-    SCW_DEFAULT_ORGANIZATION_ID = "{{ exec(command='pass scaleway/solidblocks.de/organization_id') }}"  }
+    SCW_DEFAULT_ORGANIZATION_ID = "{{ exec(command='pass scaleway/solidblocks.de/organization_id') }}" }
 usage = '''
 arg "<stack>" help="terraform stack directory below environments/prod/"
 arg "<args>" var=#true help="arguments passed to terraform"
@@ -500,11 +504,11 @@ description = "Provision the dev environment end to end"
 # explicit inits: the tf helper no longer initializes implicitly, and provision
 # should work from a fresh checkout
 run = [
-  "mise run env:dev:tf:base:init",
-  "mise run env:dev:tf:base:apply",
-  "mise run env:dev:ansible:run",
-  "mise run env:dev:tf:config:init",
-  "mise run env:dev:tf:config:apply",
+    "mise run env:dev:tf:base:init",
+    "mise run env:dev:tf:base:apply",
+    "mise run env:dev:ansible:run",
+    "mise run env:dev:tf:config:init",
+    "mise run env:dev:tf:config:apply",
 ]
 
 [tasks."env:aws:clean"]
@@ -594,8 +598,8 @@ ansible-playbook \
 [tasks."env:local:clean"]
 description = "Stop both local stacks and delete their volumes"
 run = [
-  "mise run env:local:base:clean",
-  "mise run env:local:core:clean",
+    "mise run env:local:base:clean",
+    "mise run env:local:core:clean",
 ]
 
 [tasks."contrib:pages:hugo"]
@@ -608,10 +612,10 @@ run = "hugo"
 [tasks."format"]
 description = "Run all formatters: Spotless and Prettier"
 run = [
-  "./gradlew spotlessApply",
-  "npm --prefix blcks-frontend run format",
-  "npm --prefix blcks-keycloak-theme run format",
-  "npm --prefix blcks-theme run format",
+    "./gradlew spotlessApply",
+    "npm --prefix blcks-frontend run format",
+    "npm --prefix blcks-keycloak-theme run format",
+    "npm --prefix blcks-theme run format",
 ]
 
 [tasks."dev:lint"]

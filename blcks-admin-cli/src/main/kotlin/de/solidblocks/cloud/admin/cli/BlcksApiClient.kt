@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.admin.cli
 
 import de.solidblocks.cloud.admin.cli.api.AdminControllerApi
+import de.solidblocks.cloud.admin.cli.api.HetznerCloudProviderControllerApi
 import okhttp3.OkHttpClient
 
 class BlcksApiClient(
@@ -21,4 +22,5 @@ class BlcksApiClient(
             }.build()
 
     val admin = AdminControllerApi(baseUrl, httpClient)
+    val hetznerCloudProvider = HetznerCloudProviderControllerApi(baseUrl, httpClient)
 }

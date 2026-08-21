@@ -11,6 +11,7 @@ import de.solidblocks.cloud.admin.cli.api.infrastructure.ClientException
 import de.solidblocks.cloud.admin.cli.api.infrastructure.ServerException
 import de.solidblocks.cloud.admin.cli.provider.ProviderCommand
 import de.solidblocks.cloud.admin.cli.provider.ProviderCreateCommand
+import de.solidblocks.cloud.admin.cli.provider.ProviderCreateHetznerCloudCommand
 import de.solidblocks.cloud.admin.cli.provider.ProviderGetCommand
 import de.solidblocks.cloud.admin.cli.provider.ProviderListCommand
 import de.solidblocks.cloud.admin.cli.servertype.ServerTypeCommand
@@ -73,6 +74,11 @@ fun main(args: Array<String>) =
             LogoutCommand(),
             AdminCommand().subcommands(AdminWhoamiCommand()),
             TenantCommand().subcommands(TenantRegisterCommand(), TenantListCommand(), TenantDeleteCommand()),
-            ProviderCommand().subcommands(ProviderCreateCommand(), ProviderListCommand(), ProviderGetCommand()),
+            ProviderCommand().subcommands(
+                ProviderCreateCommand(),
+                ProviderCreateHetznerCloudCommand(),
+                ProviderListCommand(),
+                ProviderGetCommand(),
+            ),
             ServerTypeCommand().subcommands(ServerTypeCreateCommand(), ServerTypeListCommand(), ServerTypeGetCommand()),
         ).main(args)

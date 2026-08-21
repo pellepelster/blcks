@@ -8,6 +8,10 @@ plugins {
     id("com.bmuschko.docker-spring-boot-application") version "9.4.0"
 }
 
+// The Boot BOM pins jOOQ to 3.19.26, which would downgrade the runtime below the
+// 3.20.3 that blcks-model generates its classes with. Keep codegen and runtime aligned.
+extra["jooq.version"] = "3.20.3"
+
 kotlin {
     compilerOptions {
         freeCompilerArgs.add("-Xjsr305=strict")

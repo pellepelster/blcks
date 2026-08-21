@@ -15,16 +15,6 @@ repositories {
 	mavenCentral()
 }
 
-configurations.all {
-    // de.solidblocks:ssh drags in bcprov-ext-jdk18on:1.77, whose classes duplicate
-    // bcprov-jdk18on but under a different module id, so version conflict resolution
-    // cannot unify them. In the controller image both jars land on the classpath and
-    // the alphabetically-first 1.77 ext jar wins, breaking bcpkix 1.81
-    // (NoSuchFieldError: NISTObjectIdentifiers.id_ml_dsa_44). The plain bcprov is a
-    // full replacement, the ext build only adds exotic algorithms nothing uses.
-    exclude(group = "org.bouncycastle", module = "bcprov-ext-jdk18on")
-}
-
 // Mockito must be loaded as a Java agent instead of self-attaching at runtime
 // (self-attach is deprecated and will stop working in future JDKs). Version must
 // match the mockito-core managed by the Spring Boot BOM.
