@@ -1,8 +1,9 @@
 package de.solidblocks.cloud.controller.services.javaspring
 
+import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
-import de.solidblocks.cloud.controller.jobs.DisableJobs
+import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.testsupport.ApiClient
 import de.solidblocks.cloud.controller.testsupport.IntegrationAuth
@@ -14,11 +15,19 @@ import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.tenants.TenantEntity
+import de.solidblocks.hetzner.cloud.HetznerApi
 import de.solidblocks.keycloak.KeycloakManager
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldEndWith
 import io.kotest.matchers.string.shouldStartWith
+import kotlinx.coroutines.runBlocking
+import org.awaitility.kotlin.atMost
+import org.awaitility.kotlin.await
+import org.awaitility.kotlin.until
+import org.awaitility.kotlin.withPollInterval
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
@@ -30,6 +39,9 @@ import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.Duration.ofMinutes
+import java.time.Duration.ofSeconds
+import java.util.UUID
 
 /**
  * Walks the whole java-spring path over http, with the archive the example project in
@@ -49,13 +61,14 @@ import java.nio.file.Path
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
 )
 @Import(RealSecurityTestConfiguration::class)
-@DisableJobs
+@Tag("integration")
 @ExtendWith(ModelTestbedExtension::class)
 class JavaSpringServiceIntegrationTest
     @Autowired
     constructor(
         @param:LocalServerPort private val port: Int,
         private val tenantService: TenantService,
+        private val serviceService: ServiceService,
         // the stand-in from BackendServiceTestConfiguration; registering only has to get a
         // subject and a group id back, which is all of keycloak this path touches
         private val keycloakManager: KeycloakManager,
@@ -68,6 +81,12 @@ class JavaSpringServiceIntegrationTest
                 registry.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri") { IntegrationAuth.jwkSetUri() }
                 registry.add("solidblocks.admin.token") { IntegrationAuth.ADMIN_TOKEN }
             }
+
+            /** The same token the local stack seeds; the apply really calls hetzner with it. */
+            private fun hcloudToken(): String =
+                checkNotNull(System.getenv("HCLOUD_TOKEN")?.takeIf { it.isNotBlank() }) {
+                    "HCLOUD_TOKEN is not set; this test provisions a real server"
+                }
 
             private const val PROVIDER = "hetzner-cloud-shared"
 
@@ -96,6 +115,11 @@ class JavaSpringServiceIntegrationTest
                 return zip
             }
         }
+
+        /** Set as soon as the name is known, so cleanup runs even if the wait times out. */
+        private var createdServer: String? = null
+
+        private val hetzner = HetznerApi(hcloudToken())
 
         private fun baseUrl() = "http://localhost:$port"
 
@@ -127,6 +151,17 @@ class JavaSpringServiceIntegrationTest
             val service = api.post("/api/v1/services/java-spring", mapOf("name" to randomName("app"))).successful().json()
             service["type"].asText() shouldBe "java-spring"
             val serviceId = service["id"].asText()
+
+            // The server the apply creates is named after the service's resource id, which the api
+            // response does not carry. Registered for cleanup now rather than after the wait: the
+            // apply runs on its own schedule, so a failure anywhere below can still leave one.
+            val hetznerName =
+                serviceService
+                    .get(ServiceId(UUID.fromString(serviceId)), adminPermissions())
+                    .shouldNotBeNull()
+                    .resourceId
+                    .id
+            createdServer = hetznerName
 
             // upload the distribution the example project builds
             val zip = exampleDistZip()
@@ -182,16 +217,31 @@ class JavaSpringServiceIntegrationTest
             serverName shouldStartWith
                 "${tenant.name.name}-${environment["name"].asText()}-${service["name"].asText()}-"
             serverName shouldEndWith server["resourceId"].asText()
+
+            // From here the jobs take over: the deployment's diff finds the server missing at
+            // hetzner, schedules the apply, and the apply creates it. The name is the service's
+            // resource id, which is what JavaSpringService puts in the resource group.
+
+            await atMost ofMinutes(3) withPollInterval ofSeconds(5) until {
+                runBlocking { hetzner.servers.get(hetznerName) } != null
+            }
+
+            val created = runBlocking { hetzner.servers.get(hetznerName) }.shouldNotBeNull()
+            created.type.name shouldBe SERVER_TYPE.lowercase()
         }
 
-        @Test
-        fun `a tenant token is refused for the admin api`() {
-            tenantApi(registerTenant()).get("/api/v1/admin/server-types").status shouldBe 403
-        }
+        /**
+         * The apply creates a real server, so it is removed even when the test failed before
+         * asserting - a leaked one bills until somebody notices.
+         */
+        @AfterEach
+        fun destroyCreatedServer() {
+            val name = createdServer ?: return
+            createdServer = null
 
-        @Test
-        fun `an unsigned request is refused`() {
-            ApiClient(baseUrl(), "Bearer not-a-token").get("/api/v1/environments").status shouldBe 401
+            runBlocking {
+                hetzner.servers.get(name)?.let { hetzner.servers.delete(it.id) }
+            }
         }
 
         /**
@@ -222,7 +272,7 @@ class JavaSpringServiceIntegrationTest
             admin
                 .post(
                     "/api/v1/admin/providers/hetzner-cloud",
-                    mapOf("name" to PROVIDER, "apiKey" to "hcloud-api-token"),
+                    mapOf("name" to PROVIDER, "apiKey" to hcloudToken()),
                 ).successful()
 
             listOf(

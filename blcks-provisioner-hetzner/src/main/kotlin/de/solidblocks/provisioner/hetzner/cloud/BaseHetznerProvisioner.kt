@@ -6,11 +6,13 @@ import de.solidblocks.cloud.api.resources.BaseLabeledInfrastructureResourceRunti
 import de.solidblocks.hetzner.cloud.HetznerApi
 import de.solidblocks.provisioner.hetzner.HetznerConstants
 
+/**
+ * The api is owned by whoever constructed it, shared across the provisioners of one run and
+ * closed there - a provisioner never closes it, so one api can serve the whole set.
+ */
 open class BaseHetznerProvisioner(
-    val hcloudToken: String,
+    val api: HetznerApi,
 ) {
-    val api = HetznerApi(hcloudToken)
-
     fun createLabelDiff(
         resource: BaseLabeledInfrastructureResource<*>,
         runtime: BaseLabeledInfrastructureResourceRuntime,

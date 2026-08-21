@@ -10,7 +10,8 @@ import de.solidblocks.cloud.api.Success
 import de.solidblocks.cloud.api.diff.ResourceDiff
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.up_to_date
 import de.solidblocks.cloud.api.resources.ResourceGroup
-import de.solidblocks.cloud.controller.provisioner.Provisioner
+import de.solidblocks.cloud.controller.provisioner.ProviderCredentials
+import de.solidblocks.cloud.controller.provisioner.ProvisionerFactory
 import de.solidblocks.cloud.model.Repository
 import de.solidblocks.cloud.model.status.EntityStatusValue
 import de.solidblocks.cloud.model.status.HasEntityStatus
@@ -33,10 +34,16 @@ abstract class BaseResourceGroupApplyJob<T, ID, NAME, RESOURCE, S>(
           RESOURCE : EntityResourceId,
           S : Enum<S>,
           S : EntityStatusValue {
-    private val provisioner = applicationContext.getBean(Provisioner::class.java)
+    private val provisionerFactory = applicationContext.getBean(ProvisionerFactory::class.java)
 
     open fun afterApply(entity: T) {
     }
+
+    /**
+     * The credentials the providers of this entity's resources need; resolved here rather than
+     * injected because which provider is involved is a property of the entity, not of the job.
+     */
+    open fun credentials(entity: T): List<ProviderCredentials> = emptyList()
 
     override fun entityStatus(
         entity: T,
@@ -52,34 +59,36 @@ abstract class BaseResourceGroupApplyJob<T, ID, NAME, RESOURCE, S>(
 
         checkInterrupted("diff")
 
-        val resourceGroupDiffs =
-            when (val result = provisioner.diff(listOf(resourceGroup))) {
-                is Error<Map<ResourceGroup, List<ResourceDiff>>> -> {
-                    logger.error { "failed to create diff for ${entity.logText()}: ${result.error}" }
-                    return errorStatus
-                }
-
-                is Success<Map<ResourceGroup, List<ResourceDiff>>> -> result.data
-            }
-
-        for (resourceGroupDiff in resourceGroupDiffs) {
-            // Between groups, never inside one: a half-applied group is what the next run
-            // reconciles, an interrupted single resource is not.
-            checkInterrupted("apply")
-
-            if (resourceGroupDiff.value.any { it.status != up_to_date }) {
-                val result =
-                    runBlocking {
-                        provisioner.apply(resourceGroupDiff.value.map { it.resource })
-                    }
-                when (result) {
-                    is Error<Unit> -> {
-                        logger.error { "apply failed for ${entity.logText()}" }
+        provisionerFactory.provisioner(credentials(entity)).use { provisioner ->
+            val resourceGroupDiffs =
+                when (val result = provisioner.diff(listOf(resourceGroup))) {
+                    is Error<Map<ResourceGroup, List<ResourceDiff>>> -> {
+                        logger.error { "failed to create diff for ${entity.logText()}: ${result.error}" }
                         return errorStatus
                     }
 
-                    is Success<Unit> -> {
-                        logger.info { "apply finished for ${entity.logText()}" }
+                    is Success<Map<ResourceGroup, List<ResourceDiff>>> -> result.data
+                }
+
+            for (resourceGroupDiff in resourceGroupDiffs) {
+                // Between groups, never inside one: a half-applied group is what the next run
+                // reconciles, an interrupted single resource is not.
+                checkInterrupted("apply")
+
+                if (resourceGroupDiff.value.any { it.status != up_to_date }) {
+                    val result =
+                        runBlocking {
+                            provisioner.apply(resourceGroupDiff.value.map { it.resource })
+                        }
+                    when (result) {
+                        is Error<Unit> -> {
+                            logger.error { "apply failed for ${entity.logText()}" }
+                            return errorStatus
+                        }
+
+                        is Success<Unit> -> {
+                            logger.info { "apply finished for ${entity.logText()}" }
+                        }
                     }
                 }
             }

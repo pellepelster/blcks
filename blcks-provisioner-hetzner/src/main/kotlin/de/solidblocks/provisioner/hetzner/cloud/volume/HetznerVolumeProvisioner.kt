@@ -15,6 +15,7 @@ import de.solidblocks.cloud.api.diff.ResourceDiffItem
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.has_changes
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.missing
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.up_to_date
+import de.solidblocks.hetzner.cloud.HetznerApi
 import de.solidblocks.hetzner.cloud.resources.VolumeCreateRequest
 import de.solidblocks.hetzner.cloud.resources.VolumeFormat
 import de.solidblocks.hetzner.cloud.resources.VolumeUpdateRequest
@@ -23,11 +24,13 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlin.reflect.KClass
 
 class HetznerVolumeProvisioner(
-    hcloudToken: String,
-) : BaseHetznerProvisioner(hcloudToken),
+    api: HetznerApi,
+) : BaseHetznerProvisioner(api),
     ResourceLookupProvider<HetznerVolumeLookup, HetznerVolumeRuntime>,
     ResourceProvisioner<HetznerVolume, HetznerVolumeRuntime, HetznerVolumeLookup>,
     DestroyableResourceProvisioner<HetznerVolumeLookup> {
+    constructor(hcloudToken: String) : this(HetznerApi(hcloudToken))
+
     private val logger = KotlinLogging.logger {}
 
     override suspend fun lookup(

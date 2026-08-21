@@ -113,7 +113,7 @@ fun listQuery(
 
 public class HetznerApi(
     hcloudToken: String,
-) {
+) : AutoCloseable {
     val volumes = HetznerVolumesApi(this)
     val servers = HetznerServersApi(this)
     val serverTypes = HetznerServerTypesApi(this)
@@ -133,6 +133,12 @@ public class HetznerApi(
     val pricing = HetznerPricingApi(this)
 
     fun dnsRrSets(dnsZoneReference: String) = HetznerDnsRRSetsApi(this, dnsZoneReference)
+
+    /**
+     * Releases the underlying http client and its threads. An api constructed per unit of work
+     * (a provisioning run, say) has to be closed, or every run leaks a client.
+     */
+    override fun close() = client.close()
 
     internal val client =
         createHttpClient(

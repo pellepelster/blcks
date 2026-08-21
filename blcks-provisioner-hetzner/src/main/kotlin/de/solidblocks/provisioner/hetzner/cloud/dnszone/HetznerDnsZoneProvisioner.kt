@@ -3,13 +3,16 @@ package de.solidblocks.provisioner.hetzner.cloud.dnszone
 import de.solidblocks.cloud.api.ProvisionerLookupContext
 import de.solidblocks.cloud.api.ResourceLookupProvider
 import de.solidblocks.cloud.api.lookup.ListableResourceLookupProvider
+import de.solidblocks.hetzner.cloud.HetznerApi
 import de.solidblocks.provisioner.hetzner.cloud.BaseHetznerProvisioner
 
 class HetznerDnsZoneProvisioner(
-    hcloudToken: String,
-) : BaseHetznerProvisioner(hcloudToken),
+    api: HetznerApi,
+) : BaseHetznerProvisioner(api),
     ResourceLookupProvider<HetznerDnsZoneLookup, HetznerDnsZoneRuntime>,
     ListableResourceLookupProvider<HetznerDnsZoneLookup> {
+    constructor(hcloudToken: String) : this(HetznerApi(hcloudToken))
+
     override suspend fun lookup(
         lookup: HetznerDnsZoneLookup,
         context: ProvisionerLookupContext,

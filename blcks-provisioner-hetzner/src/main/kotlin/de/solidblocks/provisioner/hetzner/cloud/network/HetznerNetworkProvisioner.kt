@@ -13,6 +13,7 @@ import de.solidblocks.cloud.api.Success
 import de.solidblocks.cloud.api.diff.ResourceDiff
 import de.solidblocks.cloud.api.diff.ResourceDiffItem
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.*
+import de.solidblocks.hetzner.cloud.HetznerApi
 import de.solidblocks.hetzner.cloud.resources.NetworkCreateRequest
 import de.solidblocks.hetzner.cloud.resources.NetworkUpdateRequest
 import de.solidblocks.provisioner.hetzner.cloud.BaseHetznerProvisioner
@@ -20,11 +21,13 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlin.reflect.KClass
 
 class HetznerNetworkProvisioner(
-    hcloudToken: String,
-) : BaseHetznerProvisioner(hcloudToken),
+    api: HetznerApi,
+) : BaseHetznerProvisioner(api),
     ResourceLookupProvider<HetznerNetworkLookup, HetznerNetworkRuntime>,
     ResourceProvisioner<HetznerNetwork, HetznerNetworkRuntime, HetznerNetworkLookup>,
     DestroyableResourceProvisioner<HetznerNetworkLookup> {
+    constructor(hcloudToken: String) : this(HetznerApi(hcloudToken))
+
     private val logger = KotlinLogging.logger {}
 
     override suspend fun lookup(

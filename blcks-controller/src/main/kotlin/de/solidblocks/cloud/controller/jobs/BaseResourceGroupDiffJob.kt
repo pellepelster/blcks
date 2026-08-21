@@ -10,7 +10,8 @@ import de.solidblocks.cloud.api.Success
 import de.solidblocks.cloud.api.diff.ResourceDiff
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.up_to_date
 import de.solidblocks.cloud.api.resources.ResourceGroup
-import de.solidblocks.cloud.controller.provisioner.Provisioner
+import de.solidblocks.cloud.controller.provisioner.ProviderCredentials
+import de.solidblocks.cloud.controller.provisioner.ProvisionerFactory
 import de.solidblocks.cloud.model.Repository
 import de.solidblocks.cloud.model.status.EntityStatusValue
 import de.solidblocks.cloud.model.status.HasEntityStatus
@@ -44,8 +45,6 @@ abstract class BaseResourceGroupDiffJob<T, ID, NAME, RESOURCE, S>(
     ): S {
         logger.info { "running diff for ${entity.logText()}" }
 
-        val provisioner = applicationContext.getBean(Provisioner::class.java)
-
         val resourceGroup = createResourceGroup(entity)
         if (resourceGroup == null) {
             logger.error { "failed to create resource group for ${entity.logText()}" }
@@ -55,13 +54,15 @@ abstract class BaseResourceGroupDiffJob<T, ID, NAME, RESOURCE, S>(
         checkInterrupted("diff")
 
         val diffs =
-            when (val result = provisioner.diff(listOf(resourceGroup))) {
-                is Error<Map<ResourceGroup, List<ResourceDiff>>> -> {
-                    logger.error { "failed to create diff for ${entity.logText()}: ${result.error}" }
-                    return errorStatus
-                }
+            applicationContext.getBean(ProvisionerFactory::class.java).provisioner(credentials(entity)).use { provisioner ->
+                when (val result = provisioner.diff(listOf(resourceGroup))) {
+                    is Error<Map<ResourceGroup, List<ResourceDiff>>> -> {
+                        logger.error { "failed to create diff for ${entity.logText()}: ${result.error}" }
+                        return errorStatus
+                    }
 
-                is Success<Map<ResourceGroup, List<ResourceDiff>>> -> result.data
+                    is Success<Map<ResourceGroup, List<ResourceDiff>>> -> result.data
+                }
             }
 
         return if (diffs.entries.flatMap { it.value }.any { it.status != up_to_date }) {
@@ -75,6 +76,12 @@ abstract class BaseResourceGroupDiffJob<T, ID, NAME, RESOURCE, S>(
             okStatus
         }
     }
+
+    /**
+     * The credentials the providers of this entity's resources need; resolved here rather than
+     * injected because which provider is involved is a property of the entity, not of the job.
+     */
+    open fun credentials(entity: T): List<ProviderCredentials> = emptyList()
 
     abstract fun createResourceGroup(entity: T): ResourceGroup?
 

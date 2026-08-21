@@ -17,6 +17,7 @@ import de.solidblocks.cloud.api.diff.ResourceDiffStatus.missing
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.up_to_date
 import de.solidblocks.cloud.api.lookup.ListableResourceLookupProvider
 import de.solidblocks.cloud.api.onError
+import de.solidblocks.hetzner.cloud.HetznerApi
 import de.solidblocks.hetzner.cloud.model.HetznerApiErrorType
 import de.solidblocks.hetzner.cloud.model.HetznerApiException
 import de.solidblocks.hetzner.cloud.resources.ServerCreateRequest
@@ -35,12 +36,14 @@ import kotlin.reflect.KClass
 import kotlin.time.Duration.Companion.seconds
 
 class HetznerServerProvisioner(
-    hcloudToken: String,
-) : BaseHetznerProvisioner(hcloudToken),
+    api: HetznerApi,
+) : BaseHetznerProvisioner(api),
     ResourceLookupProvider<HetznerServerLookup, HetznerServerRuntime>,
     ResourceProvisioner<HetznerServer, HetznerServerRuntime, HetznerServerLookup>,
     DestroyableResourceProvisioner<HetznerServerLookup>,
     ListableResourceLookupProvider<HetznerServerLookup> {
+    constructor(hcloudToken: String) : this(HetznerApi(hcloudToken))
+
     private val logger = KotlinLogging.logger {}
 
     override suspend fun lookup(

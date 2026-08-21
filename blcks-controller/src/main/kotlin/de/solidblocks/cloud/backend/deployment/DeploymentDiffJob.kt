@@ -5,6 +5,7 @@ import de.solidblocks.base.entities.DeploymentName
 import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.controller.jobs.BaseResourceGroupDiffJob
+import de.solidblocks.cloud.controller.providers.ProviderCredentialsService
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.deployments.DeploymentsRepository
@@ -38,6 +39,9 @@ class DeploymentDiffJob(
     override fun createResourceGroup(entity: DeploymentEntity) = service.createResourceGroup(entity)
 
     override fun parentEntity(entity: DeploymentEntity): ParentStatusReference<*>? = null
+
+    override fun credentials(entity: DeploymentEntity) =
+        applicationContext.getBean(ProviderCredentialsService::class.java).forDeployment(entity)
 
     override fun entityId(uuid: UUID) = DeploymentId(uuid)
 

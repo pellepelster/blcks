@@ -10,6 +10,7 @@ import de.solidblocks.cloud.api.Success
 import de.solidblocks.cloud.api.diff.ResourceDiff
 import de.solidblocks.cloud.api.diff.ResourceDiffItem
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.*
+import de.solidblocks.hetzner.cloud.HetznerApi
 import de.solidblocks.hetzner.cloud.resources.*
 import de.solidblocks.provisioner.hetzner.cloud.BaseHetznerProvisioner
 import de.solidblocks.provisioner.hetzner.cloud.dnszone.HetznerDnsZoneRuntime
@@ -18,10 +19,12 @@ import de.solidblocks.provisioner.hetzner.utils.joinToStringOrEmpty
 import io.github.oshai.kotlinlogging.KotlinLogging
 
 class HetznerDnsRecordProvisioner(
-    hcloudToken: String,
-) : BaseHetznerProvisioner(hcloudToken),
+    api: HetznerApi,
+) : BaseHetznerProvisioner(api),
     ResourceLookupProvider<HetznerDnsRecordLookup, HetznerDnsRecordRuntime>,
     ResourceProvisioner<HetznerDnsRecord, HetznerDnsRecordRuntime, HetznerDnsRecordLookup> {
+    constructor(hcloudToken: String) : this(HetznerApi(hcloudToken))
+
     private val logger = KotlinLogging.logger {}
 
     override suspend fun lookup(

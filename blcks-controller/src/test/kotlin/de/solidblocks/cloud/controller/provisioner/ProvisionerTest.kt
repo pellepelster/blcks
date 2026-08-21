@@ -38,9 +38,11 @@ import org.springframework.test.context.ActiveProfiles
 class ProvisionerTest
     @Autowired
     constructor(
-        private val provisioner: Provisioner,
+        provisionerFactory: ProvisionerFactory,
         private val tenantService: TenantService,
     ) {
+        private val provisioner = provisionerFactory.provisioner()
+
         @Test
         fun `diff and apply flow`() {
             val tenant = tenantService.create(randomName("tenant"), ResourcePermissions.adminPermissions())

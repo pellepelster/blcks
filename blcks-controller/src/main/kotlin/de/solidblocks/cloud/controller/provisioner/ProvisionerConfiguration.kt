@@ -15,5 +15,8 @@ class ProvisionerConfiguration {
     ) = ProvisionersRegistry(lookupProviders, provisioners)
 
     @Bean
-    fun provisioner(registry: ProvisionersRegistry) = Provisioner(registry)
+    fun provisionerFactory(
+        lookupProviders: List<ResourceLookupProvider<*, *>>,
+        provisioners: List<ResourceProvisioner<*, *, *>>,
+    ) = ProvisionerFactory(lookupProviders, provisioners)
 }

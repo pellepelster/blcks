@@ -15,6 +15,7 @@ import de.solidblocks.cloud.api.diff.ResourceDiffItem
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.has_changes
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.missing
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.up_to_date
+import de.solidblocks.hetzner.cloud.HetznerApi
 import de.solidblocks.hetzner.cloud.model.HetznerApiErrorType
 import de.solidblocks.hetzner.cloud.model.HetznerApiException
 import de.solidblocks.hetzner.cloud.resources.FirewallApplyToResourcesRequest
@@ -29,11 +30,13 @@ import de.solidblocks.provisioner.hetzner.utils.joinToStringOrEmpty
 import kotlin.reflect.KClass
 
 class HetznerFirewallProvisioner(
-    hcloudToken: String,
-) : BaseHetznerProvisioner(hcloudToken),
+    api: HetznerApi,
+) : BaseHetznerProvisioner(api),
     ResourceLookupProvider<HetznerFirewallLookup, HetznerFirewallRuntime>,
     ResourceProvisioner<HetznerFirewall, HetznerFirewallRuntime, HetznerFirewallLookup>,
     DestroyableResourceProvisioner<HetznerFirewallLookup> {
+    constructor(hcloudToken: String) : this(HetznerApi(hcloudToken))
+
     override suspend fun lookup(
         lookup: HetznerFirewallLookup,
         context: ProvisionerLookupContext,

@@ -8,6 +8,11 @@ plugins {
     id("com.bmuschko.docker-spring-boot-application") version "9.4.0"
 }
 
+// blcks-hetzner-cloud's wire model is compiled against the serialization runtime ktor 3.1.2
+// brings (1.8.0); the Boot BOM would put 1.6.3 on the runtime classpath, where the generated
+// serializers fail with AbstractMethodError the first time a hetzner response is decoded.
+extra["kotlin-serialization.version"] = "1.8.0"
+
 // The Boot BOM pins jOOQ to 3.19.26, which would downgrade the runtime below the
 // 3.20.3 that blcks-model generates its classes with. Keep codegen and runtime aligned.
 extra["jooq.version"] = "3.20.3"
