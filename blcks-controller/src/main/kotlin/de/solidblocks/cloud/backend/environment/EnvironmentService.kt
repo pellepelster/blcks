@@ -6,9 +6,9 @@ import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.backend.error.throwIfInvalid
-import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.validation.validateName
+import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentsRepository
 import de.solidblocks.cloud.model.log.ActivityLogSeverity

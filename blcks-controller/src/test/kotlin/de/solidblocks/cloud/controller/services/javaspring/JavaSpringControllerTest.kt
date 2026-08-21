@@ -4,12 +4,12 @@ import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.deployment.DeploymentService
-import de.solidblocks.cloud.backend.jobs.DisableJobs
 import de.solidblocks.cloud.backend.register.TenantProvisioner
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.service.JavaSpringService
 import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.backend.tenant.TenantService
+import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.services.javaspring.model.CreateJavaSpringRequest
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName

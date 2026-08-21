@@ -2,7 +2,7 @@ package de.solidblocks.cloud.backend.environment
 
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.cloud.api.health.HealthStatus
-import de.solidblocks.cloud.backend.jobs.BaseHealthCheckJob
+import de.solidblocks.cloud.controller.jobs.BaseHealthCheckJob
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentsRepository
 import de.solidblocks.cloud.model.status.ParentStatusReference

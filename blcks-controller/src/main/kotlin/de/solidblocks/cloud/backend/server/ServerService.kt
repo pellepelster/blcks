@@ -11,9 +11,9 @@ import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.ansible.roles.CommonRole
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.environment.EnvironmentService
-import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
+import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
 import de.solidblocks.cloud.model.ModelConstants.serverResourceId
 import de.solidblocks.cloud.model.ModelConstants.serversResourceId

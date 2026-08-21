@@ -1,4 +1,4 @@
-package de.solidblocks.cloud.backend.jobs
+package de.solidblocks.cloud.controller.jobs
 
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.entities.Entity
@@ -31,6 +31,8 @@ abstract class BaseHealthCheckJob<T : Entity<ID>, ID : EntityId>(
         logger.info { "running health check for ${entity.logText()}" }
 
         val latestHealth = entityHealthService.latest(entity)
+
+        checkInterrupted("health check")
         val health = healthCheck(entity, jobData)
 
         if (health == HealthStatus.healthy && latestHealth?.status != health) {

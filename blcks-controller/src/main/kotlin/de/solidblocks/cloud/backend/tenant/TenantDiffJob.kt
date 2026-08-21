@@ -1,7 +1,7 @@
 package de.solidblocks.cloud.backend.tenant
 
 import de.solidblocks.base.entities.TenantId
-import de.solidblocks.cloud.backend.jobs.BaseEntityStatusJob
+import de.solidblocks.cloud.controller.jobs.BaseEntityStatusJob
 import de.solidblocks.cloud.model.status.ParentStatusReference
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.cloud.model.tenants.TenantStatus

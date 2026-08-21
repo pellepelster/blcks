@@ -1,4 +1,4 @@
-package de.solidblocks.cloud.backend.jobs
+package de.solidblocks.cloud.controller.jobs
 
 import de.solidblocks.base.entities.Entity
 import de.solidblocks.base.entities.EntityId
@@ -13,6 +13,7 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminP
 import de.solidblocks.cloud.model.status.ParentStatusReference
 import io.github.oshai.kotlinlogging.KotlinLogging
 import net.javacrumbs.shedlock.core.LockingTaskExecutor
+import org.quartz.InterruptableJob
 import org.quartz.Job
 import org.quartz.JobDataMap
 import org.quartz.JobExecutionContext
@@ -24,8 +25,36 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
     val applicationContext: ApplicationContext,
     val repository: Repository<T, ID>,
     loggerName: KClass<*>,
-) : Job {
+) : Job,
+    InterruptableJob {
     val logger = KotlinLogging.logger(loggerName.qualifiedName.toString())
+
+    /**
+     * Set from the scheduler thread while the job runs on a worker thread, hence volatile. The
+     * job factory builds a fresh instance per fire, so the flag is scoped to this one run.
+     */
+    @Volatile
+    private var interrupted = false
+
+    /** Whether the scheduler asked this run to stop; see [checkInterrupted] for the throwing form. */
+    protected val isInterrupted: Boolean get() = interrupted
+
+    /**
+     * Quartz only delivers this to jobs implementing [InterruptableJob], and only sets a flag -
+     * stopping is cooperative, so long-running work has to call [checkInterrupted] at points
+     * where abandoning the run leaves the entity in a state the next run can pick up from.
+     */
+    override fun interrupt() {
+        logger.info { "interrupt requested for ${javaClass.simpleName}" }
+        interrupted = true
+    }
+
+    /** Abandons the run via [JobInterruptedException] once the scheduler asked it to stop. */
+    protected fun checkInterrupted(step: String) {
+        if (interrupted) {
+            throw JobInterruptedException("job ${javaClass.simpleName} interrupted before '$step'")
+        }
+    }
 
     private val entityStatusService = applicationContext.getBean(EntityStatusService::class.java)
 
@@ -36,15 +65,15 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
     val jobManager = applicationContext.getBean(JobManager::class.java)
 
     override fun execute(context: JobExecutionContext) {
+        if (interrupted) {
+            return
+        }
+
         val id = entityId(UUID.fromString(context.jobDetail.jobDataMap.getString(JOB_DATA_ENTITY_ID_KEY)))
 
         val entity = repository.get(id, adminPermissions())
         if (entity == null) {
             logger.error { "entity with id '${id.uuid}' not found in repository '${repository::class.java.simpleName}'" }
-            return
-        }
-
-        if (skip(entity)) {
             return
         }
 
@@ -95,6 +124,7 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
             executor.executeWithLock(
                 LockingTaskExecutor.TaskWithResult {
                     try {
+                        checkInterrupted("execute")
                         if (executeForEntity(entity, context.mergedJobDataMap)) {
                             logger.debug { "entity job finished for ${entity.logText()}" }
                             true
@@ -102,6 +132,11 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
                             logger.error { "entity job failed for ${entity.logText()}" }
                             false
                         }
+                    } catch (e: JobInterruptedException) {
+                        // Not a failure: the entity was retired mid-run, so the run is abandoned
+                        // without a status of its own.
+                        logger.info { "entity job interrupted for ${entity.logText()}: ${e.message}" }
+                        true
                     } catch (e: Exception) {
                         logger.error(e) { "entity job failed with exception for ${entity.logText()}" }
                         false
@@ -114,8 +149,6 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
             logger.info { "skipped execution for ${entity.logText()} because it was locked" }
         }
     }
-
-    open fun skip(entity: T) = false
 
     open fun lockName(entity: T) = entity.id.toString()
 

@@ -1,4 +1,4 @@
-package de.solidblocks.cloud.backend.jobs
+package de.solidblocks.cloud.controller.jobs
 
 import de.solidblocks.base.entities.EntityId
 import de.solidblocks.base.entities.EntityName
@@ -50,6 +50,8 @@ abstract class BaseResourceGroupApplyJob<T, ID, NAME, RESOURCE, S>(
             return errorStatus
         }
 
+        checkInterrupted("diff")
+
         val resourceGroupDiffs =
             when (val result = provisioner.diff(listOf(resourceGroup))) {
                 is Error<Map<ResourceGroup, List<ResourceDiff>>> -> {
@@ -61,6 +63,10 @@ abstract class BaseResourceGroupApplyJob<T, ID, NAME, RESOURCE, S>(
             }
 
         for (resourceGroupDiff in resourceGroupDiffs) {
+            // Between groups, never inside one: a half-applied group is what the next run
+            // reconciles, an interrupted single resource is not.
+            checkInterrupted("apply")
+
             if (resourceGroupDiff.value.any { it.status != up_to_date }) {
                 val result =
                     runBlocking {
@@ -79,6 +85,7 @@ abstract class BaseResourceGroupApplyJob<T, ID, NAME, RESOURCE, S>(
             }
         }
 
+        checkInterrupted("afterApply")
         afterApply(entity)
 
         return okStatus

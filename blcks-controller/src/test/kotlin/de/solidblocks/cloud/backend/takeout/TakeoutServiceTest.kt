@@ -6,9 +6,9 @@ import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.error.ValidationErrorsException
-import de.solidblocks.cloud.backend.jobs.DisableJobs
 import de.solidblocks.cloud.backend.service.PagesService
 import de.solidblocks.cloud.backend.service.ServiceService
+import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.deployments.DeploymentEntity

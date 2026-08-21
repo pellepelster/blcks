@@ -6,8 +6,8 @@ import de.solidblocks.cloud.backend.dns.DnsValidator
 import de.solidblocks.cloud.backend.domain.model.DnsEntryHealth
 import de.solidblocks.cloud.backend.domain.model.DnsEntryResponse
 import de.solidblocks.cloud.backend.domain.model.DnsEntryType
-import de.solidblocks.cloud.backend.jobs.DisableJobs
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
+import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions

@@ -5,12 +5,12 @@ import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerName
 import de.solidblocks.cloud.ansible.events.AnsibleEvent
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
-import de.solidblocks.cloud.backend.jobs.JobCleanupExtension
-import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
+import de.solidblocks.cloud.controller.jobs.JobCleanupExtension
+import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.resources.ResourcePermissions

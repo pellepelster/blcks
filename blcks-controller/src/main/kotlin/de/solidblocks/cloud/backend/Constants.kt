@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.backend
 
 import de.solidblocks.base.entities.Entity
+import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import net.javacrumbs.shedlock.core.LockConfiguration
 import org.quartz.Job
 import java.time.Duration
@@ -16,7 +17,11 @@ object Constants {
 
     fun jobName(jobClazz: Class<out Job>) = jobClazz.simpleName
 
-    fun jobGroupName(entity: Entity<*>) = "${entity.id}"
+    fun jobGroupName(entity: Entity<*>): String =
+        when (entity) {
+            is DeploymentEntity -> "${entity.environment.tenant.resourceId}-${entity.environment.resourceId}-${entity.service.resourceId}"
+            else -> entity.id.uuid.toString()
+        }
 
     fun defaultLockConfig(lockName: String) =
         LockConfiguration(Instant.now(), lockName, Duration.ofMinutes(7), Duration.ofSeconds(0)).also {

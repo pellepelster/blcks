@@ -6,10 +6,10 @@ import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.environment.EnvironmentService
-import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.backend.service.ServiceService
+import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.model.ModelConstants.deploymentResourceId
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.deployments.DeploymentsRepository

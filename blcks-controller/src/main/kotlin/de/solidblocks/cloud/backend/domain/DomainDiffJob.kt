@@ -1,7 +1,7 @@
 package de.solidblocks.cloud.backend.domain
 
 import de.solidblocks.base.entities.DomainId
-import de.solidblocks.cloud.backend.jobs.BaseEntityStatusJob
+import de.solidblocks.cloud.controller.jobs.BaseEntityStatusJob
 import de.solidblocks.cloud.model.domains.DomainEntity
 import de.solidblocks.cloud.model.domains.DomainStatus
 import de.solidblocks.cloud.model.domains.DomainsRepository

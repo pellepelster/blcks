@@ -5,8 +5,8 @@ import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.Constants.jobGroupName
 import de.solidblocks.cloud.backend.dns.DnsValidator
-import de.solidblocks.cloud.backend.jobs.DisableJobs
 import de.solidblocks.cloud.backend.log.ActivityLogService
+import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.model.domains.DomainEntity
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension

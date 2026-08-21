@@ -1,4 +1,4 @@
-package de.solidblocks.cloud.backend.jobs
+package de.solidblocks.cloud.controller.jobs
 
 import de.solidblocks.base.entities.Entity
 import de.solidblocks.base.entities.EntityId
@@ -41,9 +41,15 @@ abstract class BaseEntityStatusJob<T, ID, S>(
             return true
         }
 
+        checkInterrupted("status")
+
         val status =
             try {
                 entityStatus(entity, jobData)
+            } catch (e: JobInterruptedException) {
+                // Rethrown rather than mapped to [errorStatus]: an interrupted run is abandoned,
+                // and recording an error would attribute a failure to an entity that was retired.
+                throw e
             } catch (e: Exception) {
                 logger.error(e) { "failed to execute job for ${entity.logText()}" }
                 errorStatus

@@ -2,8 +2,8 @@ package de.solidblocks.cloud.backend.takeout
 
 import de.solidblocks.base.entities.TakeoutId
 import de.solidblocks.cloud.backend.deployment.DeploymentService
-import de.solidblocks.cloud.backend.jobs.BaseEntityStatusJob
 import de.solidblocks.cloud.backend.service.ServiceManagerRegistry
+import de.solidblocks.cloud.controller.jobs.BaseEntityStatusJob
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.status.ParentStatusReference
 import de.solidblocks.cloud.model.status.asStatusParent

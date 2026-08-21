@@ -1,4 +1,4 @@
-package de.solidblocks.cloud.backend.jobs
+package de.solidblocks.cloud.controller.jobs
 
 import net.javacrumbs.shedlock.core.DefaultLockingTaskExecutor
 import net.javacrumbs.shedlock.provider.jdbc.JdbcLockProvider

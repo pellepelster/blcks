@@ -4,7 +4,7 @@ import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.entities.DomainId
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.dns.DnsValidator
-import de.solidblocks.cloud.backend.jobs.BaseHealthCheckJob
+import de.solidblocks.cloud.controller.jobs.BaseHealthCheckJob
 import de.solidblocks.cloud.model.domains.DomainEntity
 import de.solidblocks.cloud.model.domains.DomainsRepository
 import de.solidblocks.cloud.model.status.ParentStatusReference

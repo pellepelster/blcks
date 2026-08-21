@@ -9,9 +9,9 @@ import de.solidblocks.base.entities.TenantId
 import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.backend.error.ValidationErrorsException
 import de.solidblocks.cloud.backend.error.throwIfInvalid
-import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.validation.validateDomainName
+import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.model.domains.DomainEntity
 import de.solidblocks.cloud.model.domains.DomainsRepository
 import de.solidblocks.cloud.model.log.ActivityLogSeverity

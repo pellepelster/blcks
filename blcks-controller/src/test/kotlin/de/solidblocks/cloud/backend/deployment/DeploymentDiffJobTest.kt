@@ -1,8 +1,9 @@
 package de.solidblocks.cloud.backend.deployment
 
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
-import de.solidblocks.cloud.backend.jobs.DisableJobs
+import de.solidblocks.cloud.backend.Constants.jobGroupName
 import de.solidblocks.cloud.backend.status.EntityStatusService
+import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.extension.ModelTestbed
@@ -40,7 +41,7 @@ class DeploymentDiffJobTest
             )
         }
 
-        private fun applyJob(deployment: DeploymentEntity) = JobKey.jobKey("DeploymentApplyJob", deployment.id.toString())
+        private fun applyJob(deployment: DeploymentEntity) = JobKey.jobKey("DeploymentApplyJob", jobGroupName(deployment))
 
         @Test
         fun `onDiff applies a deployment that has no status yet`(modelTestbed: ModelTestbed) {

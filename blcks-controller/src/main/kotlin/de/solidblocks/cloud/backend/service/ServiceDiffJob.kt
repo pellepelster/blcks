@@ -1,7 +1,7 @@
 package de.solidblocks.cloud.backend.service
 
 import de.solidblocks.base.entities.ServiceId
-import de.solidblocks.cloud.backend.jobs.BaseEntityStatusJob
+import de.solidblocks.cloud.controller.jobs.BaseEntityStatusJob
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.services.ServiceStatus
 import de.solidblocks.cloud.model.services.ServicesRepository

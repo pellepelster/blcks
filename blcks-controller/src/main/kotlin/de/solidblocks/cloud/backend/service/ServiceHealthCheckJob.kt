@@ -2,7 +2,7 @@ package de.solidblocks.cloud.backend.service
 
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.api.health.HealthStatus
-import de.solidblocks.cloud.backend.jobs.BaseHealthCheckJob
+import de.solidblocks.cloud.controller.jobs.BaseHealthCheckJob
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.services.ServicesRepository
 import de.solidblocks.cloud.model.status.ParentStatusReference

@@ -3,7 +3,7 @@ package de.solidblocks.cloud.backend.server
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerName
 import de.solidblocks.base.entities.ServerResourceId
-import de.solidblocks.cloud.backend.jobs.BaseResourceGroupDiffJob
+import de.solidblocks.cloud.controller.jobs.BaseResourceGroupDiffJob
 import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import de.solidblocks.cloud.model.servers.EnvironmentServersRepository
 import de.solidblocks.cloud.model.servers.ServerStatus

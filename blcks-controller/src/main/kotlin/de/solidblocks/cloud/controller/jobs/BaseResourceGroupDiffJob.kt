@@ -1,4 +1,4 @@
-package de.solidblocks.cloud.backend.jobs
+package de.solidblocks.cloud.controller.jobs
 
 import de.solidblocks.base.entities.EntityId
 import de.solidblocks.base.entities.EntityName
@@ -52,6 +52,8 @@ abstract class BaseResourceGroupDiffJob<T, ID, NAME, RESOURCE, S>(
             return errorStatus
         }
 
+        checkInterrupted("diff")
+
         val diffs =
             when (val result = provisioner.diff(listOf(resourceGroup))) {
                 is Error<Map<ResourceGroup, List<ResourceDiff>>> -> {
@@ -64,6 +66,8 @@ abstract class BaseResourceGroupDiffJob<T, ID, NAME, RESOURCE, S>(
 
         return if (diffs.entries.flatMap { it.value }.any { it.status != up_to_date }) {
             logger.info { "diff for ${entity.logText()} has changes" }
+            // An interrupted diff must not hand work to an apply job the entity no longer owns.
+            checkInterrupted("scheduling apply")
             onDiff(entity, entityStatusService.latest(entity)?.status)
             pendingStatus
         } else {

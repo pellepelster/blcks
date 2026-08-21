@@ -1,7 +1,7 @@
 package de.solidblocks.cloud.backend.environment
 
 import de.solidblocks.base.entities.EnvironmentId
-import de.solidblocks.cloud.backend.jobs.BaseEntityStatusJob
+import de.solidblocks.cloud.controller.jobs.BaseEntityStatusJob
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentStatus
 import de.solidblocks.cloud.model.environments.EnvironmentsRepository

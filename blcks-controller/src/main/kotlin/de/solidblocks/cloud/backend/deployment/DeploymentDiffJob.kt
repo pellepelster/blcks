@@ -4,7 +4,7 @@ import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.DeploymentName
 import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.base.entities.logText
-import de.solidblocks.cloud.backend.jobs.BaseResourceGroupDiffJob
+import de.solidblocks.cloud.controller.jobs.BaseResourceGroupDiffJob
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.deployments.DeploymentsRepository
@@ -40,8 +40,6 @@ class DeploymentDiffJob(
     override fun parentEntity(entity: DeploymentEntity): ParentStatusReference<*>? = null
 
     override fun entityId(uuid: UUID) = DeploymentId(uuid)
-
-    override fun skip(entity: DeploymentEntity) = entity.supersededBy != null
 
     /**
      * Applies only what has not been applied before: a deployment that never reached a status, or

@@ -1,4 +1,4 @@
-package de.solidblocks.cloud.backend.jobs
+package de.solidblocks.cloud.controller.jobs
 
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.entities.Entity
@@ -140,41 +140,74 @@ class JobManager(
     }
 
     fun <T : Entity<ID>, ID : EntityId> deleteAllJobsForEntity(entity: T) {
-        deleteAllJobsFor(entity.id.uuid)
+        deleteAllJobsInGroup(jobGroupName(entity))
     }
 
     /** Deletes every job scheduled for the entity with [id]; the tenant wipe only has raw ids. */
     fun deleteAllJobsFor(id: UUID) {
-        scheduler.getJobKeys(GroupMatcher.jobGroupEquals(id.toString())).forEach {
+        deleteAllJobsInGroup(id.toString())
+    }
+
+    private fun deleteAllJobsInGroup(group: String) {
+        scheduler.getJobKeys(GroupMatcher.jobGroupEquals(group)).forEach {
             scheduler.deleteJob(it)
         }
     }
 
     /**
-     * Interrupts whatever is currently running for [entity] and removes its jobs from the
-     * scheduler, after the current transaction commits - the caller's reason for retiring them
-     * (a superseded deployment, say) is only true once it is committed.
+     * Removes every job of [entity] from the scheduler and waits for the runs still in flight to
+     * stop, returning whether the group was empty within [timeout]. A `false` means a run outlived
+     * the call and is still reconciling state the entity no longer owns.
      *
-     * Deleting a job leaves a run that already started alone, which for an entity that just
-     * handed its work to another one would keep reconciling state it no longer owns. The
-     * interrupt is best effort: a job that does not implement [org.quartz.InterruptableJob]
-     * refuses it, so a job that must not outlive its entity also guards itself
-     * (see [BaseEntityJob.skip]).
+     * Deleting a job only stops future fires, so the runs already started are interrupted through
+     * [org.quartz.InterruptableJob], which every [BaseEntityJob] implements. Interruption is
+     * cooperative: a job stops at its next [BaseEntityJob.checkInterrupted], so how promptly it
+     * drains is a property of where those checks sit, not of this method.
+     *
+     * Runs synchronously rather than after the current transaction commits: the drain is what
+     * makes the jobs gone, so the answer has to be available to the caller now. This is also why
+     * jobs no longer guard themselves against outliving their entity - a stopped job cannot race
+     * with the commit that retired it.
+     *
+     * Must not be called from inside a job of [entity]'s own group: the drain would be waiting for
+     * its own caller and could only time out.
      */
-    fun <T : Entity<ID>, ID : EntityId> stopAndDeleteAllJobsForEntity(entity: T) {
-        afterCommitOrNow {
-            logger.info { "stopping and deleting all jobs for ${entity.logText()}" }
+    fun <T : Entity<ID>, ID : EntityId> stopAndDeleteAllJobsForEntity(
+        entity: T,
+        timeout: Duration = DEFAULT_DRAIN_TIMEOUT,
+    ): Boolean {
+        logger.info { "stopping and deleting all jobs for ${entity.logText()}" }
 
-            val group = jobGroupName(entity)
-            scheduler.currentlyExecutingJobs
-                .filter { it.jobDetail.key.group == group }
-                .forEach { runCatching { scheduler.interrupt(it.fireInstanceId) } }
+        val group = jobGroupName(entity)
 
-            deleteAllJobsFor(entity.id.uuid)
+        // Deleted before the drain starts, so nothing can fire into the group while it empties.
+        deleteAllJobsInGroup(group)
+
+        val deadline = Instant.now().plus(timeout)
+        while (true) {
+            val running = scheduler.currentlyExecutingJobs.filter { it.jobDetail.key.group == group }
+            if (running.isEmpty()) {
+                return true
+            }
+
+            // Re-interrupted every round so a run that started just before the delete is still
+            // caught; setting the flag again on an already interrupted run costs nothing.
+            running.forEach { runCatching { scheduler.interrupt(it.fireInstanceId) } }
+
+            if (Instant.now().isAfter(deadline)) {
+                logger.error {
+                    "jobs for ${entity.logText()} still running after $timeout: ${running.joinToString {
+                        it.jobDetail.key.toString()
+                    }}"
+                }
+                return false
+            }
+
+            Thread.sleep(DRAIN_POLL_INTERVAL_MILLIS)
         }
     }
 
-    fun cancelAndRemoveAllJobs(timeout: Duration = Duration.ofSeconds(30)) {
+    fun cancelAndRemoveAllJobs(timeout: Duration = DEFAULT_DRAIN_TIMEOUT) {
         scheduler.standby()
         try {
             scheduler.clear()
@@ -192,7 +225,7 @@ class JobManager(
                         }}",
                     )
                 }
-                Thread.sleep(100)
+                Thread.sleep(DRAIN_POLL_INTERVAL_MILLIS)
             }
         } finally {
             // Never leave the scheduler in standby - everything scheduled afterwards would
@@ -291,5 +324,11 @@ class JobManager(
 
             scheduler.scheduleJobs(mapOf(ensureJob(jobClazz, entity) to setOf(trigger.build())), true)
         }
+    }
+
+    companion object {
+        private val DEFAULT_DRAIN_TIMEOUT: Duration = Duration.ofSeconds(30)
+
+        private const val DRAIN_POLL_INTERVAL_MILLIS = 100L
     }
 }

@@ -3,7 +3,7 @@ package de.solidblocks.cloud.backend.server
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.api.health.HealthStatus
-import de.solidblocks.cloud.backend.jobs.BaseHealthCheckJob
+import de.solidblocks.cloud.controller.jobs.BaseHealthCheckJob
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import de.solidblocks.cloud.model.servers.EnvironmentServersRepository
