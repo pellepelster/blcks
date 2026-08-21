@@ -10,7 +10,7 @@ import de.solidblocks.cloud.ansible.events.AnsibleEvent
 import de.solidblocks.cloud.ansible.events.AnsibleEventParser
 import de.solidblocks.cloud.ansible.extension.LibVirtVmExtension
 import de.solidblocks.cloud.ansible.roles.CommonRole
-import de.solidblocks.provider.libvirt.LibvirtWrapper
+import de.solidblocks.provisioner.libvirt.LibvirtWrapper
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.ints.shouldBeGreaterThan

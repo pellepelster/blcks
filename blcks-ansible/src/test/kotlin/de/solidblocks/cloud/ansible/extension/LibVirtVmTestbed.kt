@@ -1,7 +1,7 @@
 package de.solidblocks.cloud.ansible.extension
 
 import de.solidblocks.cloud.ansible.generateTestId
-import de.solidblocks.provider.libvirt.LibvirtWrapper
+import de.solidblocks.provisioner.libvirt.LibvirtWrapper
 import de.solidblocks.ssh.SSHKeyUtils
 import io.github.oshai.kotlinlogging.KotlinLogging
 

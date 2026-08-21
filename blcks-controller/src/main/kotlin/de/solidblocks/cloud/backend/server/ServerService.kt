@@ -29,9 +29,9 @@ import de.solidblocks.cloud.model.servers.ServersRepository
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
 import de.solidblocks.core.lookup.SecretLookup
 import de.solidblocks.core.secret.SecretService
-import de.solidblocks.provider.ansible.AnsibleHttpNotify
-import de.solidblocks.provider.ansible.AnsibleRoles
-import de.solidblocks.provider.libvirt.LibvirtVm
+import de.solidblocks.provisioner.ansible.AnsibleHttpNotify
+import de.solidblocks.provisioner.ansible.AnsibleRoles
+import de.solidblocks.provisioner.libvirt.LibvirtVm
 import de.solidblocks.ssh.SSHKeyUtils
 import de.solidblocks.ssh.toPem
 import io.github.oshai.kotlinlogging.KotlinLogging

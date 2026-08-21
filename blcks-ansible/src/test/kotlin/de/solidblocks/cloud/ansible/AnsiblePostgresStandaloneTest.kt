@@ -20,7 +20,7 @@ import de.solidblocks.cloud.ansible.kotest.shouldHaveServerMajorVersion
 import de.solidblocks.cloud.ansible.roles.PostgresStandaloneRole
 import de.solidblocks.pki.CaUtils
 import de.solidblocks.pki.CertificateWithKey
-import de.solidblocks.provider.libvirt.LibvirtWrapper
+import de.solidblocks.provisioner.libvirt.LibvirtWrapper
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.should
 import io.kotest.matchers.shouldBe

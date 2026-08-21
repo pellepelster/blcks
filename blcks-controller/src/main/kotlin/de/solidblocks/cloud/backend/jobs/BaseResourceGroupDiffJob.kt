@@ -10,7 +10,7 @@ import de.solidblocks.cloud.api.Success
 import de.solidblocks.cloud.api.diff.ResourceDiff
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.up_to_date
 import de.solidblocks.cloud.api.resources.ResourceGroup
-import de.solidblocks.cloud.backend.provisioner.Provisioner
+import de.solidblocks.cloud.controller.provisioner.Provisioner
 import de.solidblocks.cloud.model.Repository
 import de.solidblocks.cloud.model.status.EntityStatusValue
 import de.solidblocks.cloud.model.status.HasEntityStatus

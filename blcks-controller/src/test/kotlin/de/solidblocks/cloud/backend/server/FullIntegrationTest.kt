@@ -21,7 +21,7 @@ import de.solidblocks.cloud.model.servers.ServerStatus
 import de.solidblocks.cloud.model.servertypes.DiskType
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.cloud.model.tenants.TenantStatus
-import de.solidblocks.provider.libvirt.LibvirtCleanupExtension
+import de.solidblocks.provisioner.libvirt.LibvirtCleanupExtension
 import io.kotest.matchers.shouldBe
 import org.awaitility.kotlin.atMost
 import org.awaitility.kotlin.await

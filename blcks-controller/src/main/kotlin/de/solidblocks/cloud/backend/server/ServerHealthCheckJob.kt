@@ -9,7 +9,7 @@ import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import de.solidblocks.cloud.model.servers.EnvironmentServersRepository
 import de.solidblocks.cloud.model.status.ParentStatusReference
 import de.solidblocks.core.secret.SecretService
-import de.solidblocks.provider.libvirt.LibvirtWrapper.Companion.DEFAULT_USER
+import de.solidblocks.provisioner.libvirt.LibvirtWrapper.Companion.DEFAULT_USER
 import de.solidblocks.ssh.SSHClient
 import de.solidblocks.ssh.SSHKeyUtils
 import org.quartz.JobDataMap

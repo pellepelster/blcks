@@ -6,8 +6,7 @@ plugins {
 dependencies {
     api(platform(libs.spring.boot.dependencies))
     api("org.springframework.boot:spring-boot")
-    api("de.solidblocks:api:0.0.0")
-    api(project(":blcks-cloud-api"))
+    api(project(":blcks-api"))
     api(project(":blcks-model"))
     api(project(":blcks-storage"))
 

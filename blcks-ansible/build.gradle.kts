@@ -8,17 +8,17 @@ dependencies {
     implementation(project(":blcks-utils"))
     api(project(":blcks-pki"))
 
-    testImplementation(project(":blcks-provider-libvirt"))
+    testImplementation(project(":blcks-provisioner-libvirt"))
     testImplementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.18.2")
     testImplementation("org.wiremock:wiremock-standalone:3.9.2")
     testImplementation("org.postgresql:postgresql:42.7.4")
     // pgjdbc needs client keys as PKCS#8 DER; used to convert the PEM keys from blcks-pki.
     testImplementation("org.bouncycastle:bcpkix-jdk18on:1.81")
-    testImplementation("de.solidblocks:infra-test:0.0.0")
+    testImplementation(project(":blcks-infra-test"))
     // infra-test pulls the S3 client in at runtime only; tests that inspect
     // bucket contents themselves need it on the compile classpath.
     testImplementation("com.amazonaws:aws-java-sdk-s3:1.12.455")
-    testImplementation("de.solidblocks:ssh:0.0.0")
+    testImplementation(project(":blcks-ssh"))
 }
 
 tasks.processResources {

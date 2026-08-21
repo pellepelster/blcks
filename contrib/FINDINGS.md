@@ -158,7 +158,7 @@ Each needs a decision rather than a deletion.
   `domain-configuration`, `domain-verify`. Not a mechanical swap - some deliberately want
   null-on-error rather than an error flag, so this wants a `loadOrNull` variant.
 - **`ResourceProvisioner` declares a `LookupType` parameter that binds nothing**
-  (`blcks-cloud-api/.../ResourceProvisioner.kt:8`): the supertype takes no lookup type, so
+  (`blcks-api/.../ResourceProvisioner.kt:8`): the supertype takes no lookup type, so
   both implementations spell out a third type argument for no reason.
 - **The ssh-key tempfile helper is duplicated** between `AnsibleRolesProvisioner.apply`
   and `LibvirtWrapper.writePrivateKeyFile`. The ansible copy also lacks the trailing-newline

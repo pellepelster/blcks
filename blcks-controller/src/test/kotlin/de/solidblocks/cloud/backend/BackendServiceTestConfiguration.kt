@@ -10,8 +10,8 @@ import de.solidblocks.cloud.model.ModelConfiguration
 import de.solidblocks.core.CoreConfiguration
 import de.solidblocks.keycloak.KeycloakManager
 import de.solidblocks.keycloak.KeycloakProperties
-import de.solidblocks.provider.ansible.AnsibleProviderConfiguration
-import de.solidblocks.provider.libvirt.LibvirtConfiguration
+import de.solidblocks.provisioner.ansible.AnsibleProviderConfiguration
+import de.solidblocks.provisioner.libvirt.LibvirtConfiguration
 import de.solidblocks.s3.S3Properties
 import de.solidblocks.s3.storage.S3StorageBackend
 import de.solidblocks.storage.FilesystemBinaryStorage

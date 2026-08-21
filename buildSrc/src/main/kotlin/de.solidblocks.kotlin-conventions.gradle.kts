@@ -34,7 +34,7 @@ dependencies {
     mockitoAgent("org.mockito:mockito-core:5.17.0") { isTransitive = false }
 }
 
-// testFixtures implementing JUnit extensions (e.g. blcks-provider-libvirt's cleanup
+// testFixtures implementing JUnit extensions (e.g. blcks-provisioner-libvirt's cleanup
 // extension) need the Jupiter API on their own classpath.
 plugins.withId("java-test-fixtures") {
     dependencies {

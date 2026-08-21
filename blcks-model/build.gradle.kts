@@ -70,7 +70,7 @@ dependencies {
     api(platform(libs.spring.boot.dependencies))
 
     api(project(":blcks-base"))
-    implementation("de.solidblocks:api:0.0.0")
+    implementation(project(":blcks-api"))
 
     api("org.jooq:jooq:3.20.3")
     api("org.springframework.boot:spring-boot-starter-jooq")

@@ -2,10 +2,10 @@ package de.solidblocks.cloud.backend.secret
 
 import de.solidblocks.cloud.api.TestLookupContext
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
-import de.solidblocks.cloud.backend.provisioner.ProvisionersRegistry
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.secrets.SecretType
+import de.solidblocks.cloud.provisioner.ProvisionersRegistry
 import de.solidblocks.core.lookup.SecretLookup
 import de.solidblocks.core.lookup.SecretLookupProvider
 import de.solidblocks.core.lookup.SecretRuntime

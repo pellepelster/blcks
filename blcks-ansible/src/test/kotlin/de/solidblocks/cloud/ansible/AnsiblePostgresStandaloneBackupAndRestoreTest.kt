@@ -18,7 +18,7 @@ import de.solidblocks.cloud.ansible.roles.PgbackrestS3Config
 import de.solidblocks.cloud.ansible.roles.PostgresStandaloneRole
 import de.solidblocks.infra.test.SolidblocksTest
 import de.solidblocks.infra.test.SolidblocksTestContext
-import de.solidblocks.provider.libvirt.LibvirtWrapper
+import de.solidblocks.provisioner.libvirt.LibvirtWrapper
 import de.solidblocks.ssh.SSHKeyUtils
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.inspectors.forAll

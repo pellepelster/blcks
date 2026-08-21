@@ -17,7 +17,7 @@ import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import de.solidblocks.cloud.model.servertypes.DiskType
 import de.solidblocks.cloud.model.tenants.TenantEntity
-import de.solidblocks.provider.ansible.AnsibleRoles
+import de.solidblocks.provisioner.ansible.AnsibleRoles
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldNotBeNull

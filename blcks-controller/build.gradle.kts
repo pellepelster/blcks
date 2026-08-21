@@ -28,11 +28,11 @@ dependencies {
     implementation(project(":blcks-caddy"))
     implementation(project(":blcks-keycloak"))
     implementation(project(":blcks-model"))
-    implementation(project(":blcks-cloud-api"))
+    implementation(project(":blcks-api"))
     implementation(project(":blcks-core"))
     implementation(project(":blcks-pki"))
-    implementation(project(":blcks-provider-ansible"))
-    implementation(project(":blcks-provider-libvirt"))
+    implementation(project(":blcks-provisioner-ansible"))
+    implementation(project(":blcks-provisioner-libvirt"))
     implementation(project(":blcks-s3"))
     implementation(project(":blcks-victorialogs"))
     implementation("org.liquibase:liquibase-core")
@@ -43,18 +43,16 @@ dependencies {
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
 
-    implementation("de.solidblocks:ssh:0.0.0")
+    implementation(project(":blcks-ssh"))
 
-    implementation("de.solidblocks:api:0.0.0")
-    implementation("de.solidblocks:provisioner:0.0.0")
     implementation("net.javacrumbs.shedlock:shedlock-spring:6.0.2")
     implementation("net.javacrumbs.shedlock:shedlock-provider-jdbc:6.0.2")
     implementation("org.springframework.boot:spring-boot-starter-quartz")
 
     developmentOnly("org.springframework.boot:spring-boot-devtools")
-    testImplementation(testFixtures(project(":blcks-cloud-api")))
+    testImplementation(testFixtures(project(":blcks-api")))
     testImplementation(testFixtures(project(":blcks-model")))
-    testImplementation(testFixtures(project(":blcks-provider-libvirt")))
+    testImplementation(testFixtures(project(":blcks-provisioner-libvirt")))
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.awaitility:awaitility-kotlin:4.2.2")
     testImplementation(platform("software.amazon.awssdk:bom:2.46.7"))
@@ -115,11 +113,11 @@ tasks.named("forkedSpringBootRun") {
         ":blcks-base:jar",
         ":blcks-caddy:jar",
         ":blcks-keycloak:jar",
-        ":blcks-cloud-api:jar",
+        ":blcks-api:jar",
         ":blcks-core:jar",
         ":blcks-pki:jar",
-        ":blcks-provider-ansible:jar",
-        ":blcks-provider-libvirt:jar",
+        ":blcks-provisioner-ansible:jar",
+        ":blcks-provisioner-libvirt:jar",
         ":blcks-s3:jar",
         ":blcks-victorialogs:jar",
     )
