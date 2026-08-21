@@ -7,6 +7,7 @@ import de.solidblocks.cloud.backend.Constants.JOB_DATA_ENTITY_ID_KEY
 import de.solidblocks.cloud.backend.service.JavaSpringService
 import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.backend.service.executableJarBytes
+import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.controller.testsupport.hasJob
 import de.solidblocks.cloud.controller.testsupport.jobKeyFor
@@ -28,6 +29,10 @@ import org.springframework.beans.factory.annotation.Autowired
 import java.util.UUID
 
 @BackendServiceTest
+// The scheduler stays stopped: these tests assert which jobs were scheduled, never their
+// effect, and letting a diff and its apply run against the entities under test made this
+// class fail intermittently.
+@DisableJobs
 class DeploymentServiceTest
     @Autowired
     constructor(

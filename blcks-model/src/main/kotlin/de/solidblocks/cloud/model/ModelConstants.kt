@@ -40,7 +40,7 @@ object ModelConstants {
 
     fun environmentResourceId(entity: EnvironmentEntityReference) = "${tenantResourceId(entity.tenant)}-${entity.resourceId}"
 
-    fun deploymentResourceId(entity: DeploymentEntity) = "${environmentResourceId(entity.environment)}-${entity.resourceId}"
+    fun deploymentResourceId(entity: DeploymentEntity) = "deployment-${environmentResourceId(entity.environment)}-${entity.resourceId}"
 
     fun serversResourceId(entity: EnvironmentServerEntity) = "${environmentResourceId(entity.environment)}-${entity.resourceId}"
 

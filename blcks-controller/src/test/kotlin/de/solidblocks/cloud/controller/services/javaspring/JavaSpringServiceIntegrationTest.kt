@@ -19,7 +19,6 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldEndWith
 import io.kotest.matchers.string.shouldStartWith
-import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
@@ -51,7 +50,6 @@ import java.nio.file.Path
 )
 @Import(RealSecurityTestConfiguration::class)
 @DisableJobs
-@Tag("integration")
 @ExtendWith(ModelTestbedExtension::class)
 class JavaSpringServiceIntegrationTest
     @Autowired

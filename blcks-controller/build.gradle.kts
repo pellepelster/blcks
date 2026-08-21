@@ -97,6 +97,28 @@ tasks.processResources {
     }
 }
 
+// JavaSpringServiceIntegrationTest uploads the archive the example project builds. That project
+// is a build of its own (it has to keep working when copied out of the repository), so it is
+// invoked rather than wired in as a subproject; the declared inputs and outputs keep it from
+// re-running when nothing there changed.
+val javaSpringExampleDist by
+    tasks.registering(Exec::class) {
+        group = "build"
+        description = "Builds contrib/examples/java-spring into dist.zip."
+
+        val example = rootProject.layout.projectDirectory.dir("contrib/examples/java-spring")
+        workingDir = example.asFile
+        commandLine("./gradlew", "--quiet", "dist")
+
+        inputs.dir(example.dir("src"))
+        inputs.file(example.file("build.gradle.kts"))
+        outputs.file(example.file("build/distributions/dist.zip"))
+    }
+
+tasks.test {
+    dependsOn(javaSpringExampleDist)
+}
+
 tasks.register("generate") {
     group = "build"
     description = "Generates the OpenAPI specs by booting the application with the `openapi` profile."

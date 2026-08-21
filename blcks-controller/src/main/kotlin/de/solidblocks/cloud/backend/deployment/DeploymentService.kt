@@ -104,7 +104,8 @@ class DeploymentService(
                     )
                 }
 
-                val namePrefix = "${environmentEntity.tenant.name.name}-${environmentEntity.name.name}-${entity.name.name}"
+                val namePrefix =
+                    "${environmentEntity.tenant.name.name}-${environmentEntity.name.name}-${entity.name.name}"
                 serverService.createForDeployment(environment, namePrefix, serverType, permissions).server.id
             } else {
                 null
@@ -135,7 +136,11 @@ class DeploymentService(
      */
     @PostConstruct
     fun createJobs() =
-        jobManager.createJobsForExisting("deployment", { deploymentsRepository.activeDeployments(adminPermissions()) }, ::createJobs)
+        jobManager.createJobsForExisting(
+            "deployment",
+            { deploymentsRepository.activeDeployments(adminPermissions()) },
+            ::createJobs,
+        )
 
     private fun createJobs(deployment: DeploymentEntity) {
         logger.info { "creating jobs for ${deployment.logText()}" }
@@ -147,5 +152,5 @@ class DeploymentService(
      * not provisioned from here yet - so the diff reports the deployment as up to date; filling
      * this in is what turns [DeploymentDiffJob] into a real reconcile.
      */
-    fun createResourceGroup(deployment: DeploymentEntity) = ResourceGroup("deployment-${deploymentResourceId(deployment)}")
+    fun createResourceGroup(deployment: DeploymentEntity) = ResourceGroup(deploymentResourceId(deployment))
 }
