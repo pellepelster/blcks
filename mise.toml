@@ -9,12 +9,13 @@ python = "3.12"
 "ubi:gohugoio/hugo" = { version = "0.164.0", matching = "extended_withdeploy" }
 
 [tasks."dev:generate"]
-description = "Run all code generation: jOOQ model, OpenAPI spec, frontend API client"
+description = "Run all code generation: jOOQ model, OpenAPI spec, frontend and admin CLI API clients"
 run = """
 ./gradlew \
   :blcks-model:generateJooq \
   :blcks-controller:generateOpenApiDocs \
-  :blcks-frontend:openApiGenerate
+  :blcks-frontend:openApiGenerate \
+  :blcks-admin-cli:openApiGenerate
 """
 
 [tasks."dev:backend:run"]
@@ -99,9 +100,18 @@ fi
 description = "Seed VictoriaLogs with synthetic page access logs"
 run = "python3 contrib/seed-metrics.py"
 
+[tasks."dev:keycloak:install"]
+description = "Install the keycloak-theme npm dependencies"
+run = "./gradlew :blcks-keycloak-theme:npmInstall"
+
 [tasks."dev:frontend:install"]
 description = "Install the frontend npm dependencies"
 dir = "{{config_root}}/blcks-frontend"
+run = "npm install"
+
+[tasks."dev:theme:install"]
+description = "Install the theme npm dependencies"
+dir = "{{config_root}}/blcks-theme"
 run = "npm install"
 
 [tasks."dev:frontend:run"]
@@ -326,8 +336,9 @@ run = [
 [tasks."dev:preflight-check"]
 description = "Full pre-commit check: format, reset, generate, test"
 run = [
-  "mise run format",
+  "mise run dev:*:install",
   "mise run dev:lint",
+  "mise run format",
   "mise run env:local:clean-start",
   "mise run dev:generate",
   "mise run dev:*:build",

@@ -1,4 +1,4 @@
-package de.solidblocks.cloud.backend.admin.model
+package de.solidblocks.cloud.controller.admin.model
 
 data class AdminServerTypeResponse(
     val name: String,

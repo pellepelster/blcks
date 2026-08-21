@@ -1,4 +1,4 @@
-package de.solidblocks.cloud.backend.admin.model
+package de.solidblocks.cloud.controller.admin.model
 
 import de.solidblocks.cloud.model.status.StatusTone
 import de.solidblocks.cloud.model.tenants.TenantStatus

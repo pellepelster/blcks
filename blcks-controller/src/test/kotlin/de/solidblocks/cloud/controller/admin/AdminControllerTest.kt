@@ -1,4 +1,4 @@
-package de.solidblocks.cloud.backend.admin
+package de.solidblocks.cloud.controller.admin
 
 import de.solidblocks.base.entities.HealthId
 import de.solidblocks.base.entities.StatusId

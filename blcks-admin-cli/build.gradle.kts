@@ -30,6 +30,24 @@ sourceSets.named("main") {
     kotlin.srcDir(generatedDir.map { it.dir("src/main/kotlin") })
 }
 
+// The generated client is part of the CLI's own main source set, so it has to exist
+// before compiling. The spec it reads comes from `:blcks-controller:generateOpenApiDocs`,
+// which boots the application and therefore stays out of the compile path - it is run
+// explicitly by `generate` below and by `mise dev:generate`.
+tasks.named("compileKotlin") {
+    dependsOn("openApiGenerate")
+}
+
+tasks.named("openApiGenerate") {
+    mustRunAfter(":blcks-controller:generateOpenApiDocs")
+}
+
+tasks.register("generate") {
+    group = "build"
+    description = "Generates the admin CLI's API client from the backend's OpenAPI spec."
+    dependsOn(":blcks-controller:generateOpenApiDocs", "openApiGenerate")
+}
+
 dependencies {
     implementation("com.github.ajalt.clikt:clikt:4.4.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
