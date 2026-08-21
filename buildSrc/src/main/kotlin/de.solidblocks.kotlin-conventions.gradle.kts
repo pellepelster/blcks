@@ -69,7 +69,14 @@ tasks.test {
             "AWS_SECRET_ACCESS_KEY" to providers.of(PassSecretValueSource::class) {
                 this.parameters.path.set("aws/pelle/blcks-dev/admin/secret_access_key")
             }.get(),
-            "AWS_REGION" to "eu-central-1"
+            "AWS_REGION" to "eu-central-1",
+            // The same token mise hands the dev stack. Named after the variable itself, so an
+            // already exported HCLOUD_TOKEN (CI, or a shell mise set it in) is used as-is
+            // instead of shelling out to pass.
+            "HCLOUD_TOKEN" to providers.of(PassSecretValueSource::class) {
+                this.parameters.path.set("hetzner/blcks/dev/hcloud_api_token")
+                this.parameters.environment.set("HCLOUD_TOKEN")
+            }.get()
         )
     )
 
