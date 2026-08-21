@@ -1,16 +1,15 @@
 package de.solidblocks.cloud.backend.service
 
 import de.solidblocks.base.entities.TenantName
-import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
+import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
+import de.solidblocks.cloud.controller.testsupport.createPage
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.ModelConstants
-import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
-import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.cloud.model.tenants.TenantsRepository
@@ -18,9 +17,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
 import java.util.UUID
 
 /**
@@ -29,13 +26,8 @@ import java.util.UUID
  * create. Two pages can reach for one bucket name from within a tenant or across two,
  * and both are covered here.
  */
-@SpringBootTest(
-    classes = [
-        BackendServiceTestConfiguration::class,
-    ],
-)
+@BackendServiceTest
 @DisableJobs
-@ExtendWith(ModelTestbedExtension::class)
 class PagesServiceBucketNamesTest
     @Autowired
     constructor(
@@ -64,23 +56,12 @@ class PagesServiceBucketNamesTest
             return tenant
         }
 
-        private fun createPage(
-            tenant: TenantEntity,
-            name: String,
-        ) = serviceService.create(
-            tenant.id,
-            PagesService.TYPE,
-            name,
-            emptyMap(),
-            ResourcePermissions.tenantPermissions(tenant.name),
-        )
-
         @Test
         fun `a page name free of any other page's bucket is accepted`() {
             val tenant = provisionTenant()
 
             pagesService.validateOnCreate(tenant.toReference(), "my-site", emptyMap()).shouldBeEmpty()
-            createPage(tenant, "my-site")
+            createPage(serviceService, tenant, "my-site")
 
             pagesService.pageForBucket(PagesService.bucket(tenant.name.name, "my-site"))!!.name.name shouldBe "my-site"
         }
@@ -90,12 +71,12 @@ class PagesServiceBucketNamesTest
             // 'x-my-site' is 'x' plus page 'my-site' just as much as 'x-my' plus page 'site'
             val tenant = provisionTenant()
             val other = provisionLegacyTenantNamed("${tenant.name.name}-my")
-            createPage(tenant, "my-site")
+            createPage(serviceService, tenant, "my-site")
 
             val errors = pagesService.validateOnCreate(other.toReference(), "site", emptyMap())
             errors.single().code shouldBe "NAME_TAKEN"
 
-            shouldThrow<ValidationErrorsException> { createPage(other, "site") }
+            shouldThrow<ValidationErrorsException> { createPage(serviceService, other, "site") }
             // the first page still owns the bucket, rather than the two sharing it
             pagesService
                 .pageForBucket(PagesService.bucket(tenant.name.name, "my-site"))!!
@@ -107,9 +88,9 @@ class PagesServiceBucketNamesTest
             // the same pair the other way round: the longer tenant name gets there first
             val tenant = provisionTenant()
             val other = provisionLegacyTenantNamed("${tenant.name.name}-my")
-            createPage(other, "site")
+            createPage(serviceService, other, "site")
 
-            shouldThrow<ValidationErrorsException> { createPage(tenant, "my-site") }
+            shouldThrow<ValidationErrorsException> { createPage(serviceService, tenant, "my-site") }
             pagesService
                 .pageForBucket(PagesService.bucket(other.name.name, "site"))!!
                 .resourceGroup.tenant.id shouldBe other.id
@@ -118,8 +99,8 @@ class PagesServiceBucketNamesTest
         @Test
         fun `a page name already used within the tenant is refused as a validation error`() {
             val tenant = provisionTenant()
-            createPage(tenant, "my-site")
+            createPage(serviceService, tenant, "my-site")
 
-            shouldThrow<ValidationErrorsException> { createPage(tenant, "my-site") }
+            shouldThrow<ValidationErrorsException> { createPage(serviceService, tenant, "my-site") }
         }
     }

@@ -3,16 +3,15 @@ package de.solidblocks.cloud.backend.deployment
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantId
-import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.Constants.JOB_DATA_ENTITY_ID_KEY
-import de.solidblocks.cloud.backend.Constants.jobGroupName
 import de.solidblocks.cloud.backend.service.JavaSpringService
 import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.backend.service.executableJarBytes
+import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
+import de.solidblocks.cloud.controller.testsupport.hasJob
+import de.solidblocks.cloud.controller.testsupport.jobKeyFor
 import de.solidblocks.cloud.model.artifacts.ArtifactType
-import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.extension.ModelTestbed
-import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
@@ -24,19 +23,11 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.ExtendWith
-import org.quartz.JobKey
 import org.quartz.Scheduler
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
 import java.util.UUID
 
-@SpringBootTest(
-    classes = [
-        BackendServiceTestConfiguration::class,
-    ],
-)
-@ExtendWith(ModelTestbedExtension::class)
+@BackendServiceTest
 class DeploymentServiceTest
     @Autowired
     constructor(
@@ -67,8 +58,6 @@ class DeploymentServiceTest
                 )
             return Fixture(fixture.tenant.id, service.id, fixture.environment.id)
         }
-
-        private fun diffJob(deployment: DeploymentEntity) = JobKey.jobKey("DeploymentDiffJob", jobGroupName(deployment))
 
         /** Real jar bytes, because selecting one goes through JavaSpringService's content check. */
         private fun storeJar(
@@ -196,7 +185,7 @@ class DeploymentServiceTest
 
             val deployment = deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
 
-            scheduler.checkExists(diffJob(deployment)) shouldBe true
+            scheduler.hasJob("DeploymentDiffJob", deployment) shouldBe true
         }
 
         @Test
@@ -208,9 +197,9 @@ class DeploymentServiceTest
 
             // One job per service/environment pair, so the handover is visible in the entity the
             // job carries rather than in a second job key.
-            scheduler.checkExists(diffJob(deployment)) shouldBe true
+            scheduler.hasJob("DeploymentDiffJob", deployment) shouldBe true
             scheduler
-                .getJobDetail(diffJob(deployment))
+                .getJobDetail(jobKeyFor("DeploymentDiffJob", deployment))
                 .jobDataMap
                 .getString(JOB_DATA_ENTITY_ID_KEY) shouldBe deployment.id.uuid.toString()
             superseded.id shouldNotBe deployment.id
@@ -230,7 +219,7 @@ class DeploymentServiceTest
 
             deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
 
-            scheduler.checkExists(diffJob(elsewhere)) shouldBe true
+            scheduler.hasJob("DeploymentDiffJob", elsewhere) shouldBe true
         }
 
         /** A service is born at version 0, so even one created without configuration can deploy. */

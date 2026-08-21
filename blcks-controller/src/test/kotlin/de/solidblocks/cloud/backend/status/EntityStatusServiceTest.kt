@@ -1,10 +1,9 @@
 package de.solidblocks.cloud.backend.status
 
 import de.solidblocks.base.entities.logText
-import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.log.ActivityLogService
+import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.model.extension.ModelTestbed
-import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.servers.ServerStatus
@@ -15,16 +14,9 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
 
-@SpringBootTest(
-    classes = [
-        BackendServiceTestConfiguration::class,
-    ],
-)
-@ExtendWith(ModelTestbedExtension::class)
+@BackendServiceTest
 class EntityStatusServiceTest
     @Autowired
     constructor(

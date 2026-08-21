@@ -1,19 +1,16 @@
 package de.solidblocks.cloud.controller.admin
 
-import de.solidblocks.base.entities.HealthId
-import de.solidblocks.base.entities.StatusId
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.base.entities.TenantResourceId
-import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.backend.security.SolidblocksAdminPrincipal
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.tenant.register.RegistrationService
+import de.solidblocks.cloud.model.detachedHealth
+import de.solidblocks.cloud.model.detachedStatus
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
-import de.solidblocks.cloud.model.status.HealthEntity
-import de.solidblocks.cloud.model.status.StatusEntity
 import de.solidblocks.cloud.model.status.StatusTone
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.cloud.model.tenants.TenantStatus
@@ -21,7 +18,6 @@ import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.`when`
-import java.time.Instant
 import java.util.UUID
 
 class AdminControllerTest {
@@ -48,8 +44,8 @@ class AdminControllerTest {
                 id = TenantId(id),
                 name = TenantName("tenant1"),
                 resourceId = TenantResourceId("abcdefghijkl"),
-                health = HealthEntity(HealthId(UUID.randomUUID()), id, HealthStatus.healthy, Instant.now()),
-                status = StatusEntity(StatusId(UUID.randomUUID()), id, TenantStatus.ok, Instant.now()),
+                health = detachedHealth(id),
+                status = detachedStatus(TenantStatus.ok, id),
                 resourceGroups = emptyList(),
                 environments = emptyList(),
             )

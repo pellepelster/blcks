@@ -1,10 +1,9 @@
 package de.solidblocks.cloud.backend.environment
 
 import de.solidblocks.base.entities.EnvironmentId
-import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
+import de.solidblocks.cloud.controller.testsupport.BackendServiceTestWithRotatedKeys
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.extension.ModelTestbed
-import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
@@ -16,22 +15,11 @@ import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldMatch
 import io.kotest.matchers.string.shouldStartWith
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 
-@SpringBootTest(
-    classes = [
-        BackendServiceTestConfiguration::class,
-    ],
-    properties = [
-        "solidblocks.secret-keys.1=insecure-default-secret-key",
-        "solidblocks.secret-keys.2=the-rotated-key",
-    ],
-)
-@ExtendWith(ModelTestbedExtension::class)
+@BackendServiceTestWithRotatedKeys
 class EnvironmentServiceTest
     @Autowired
     constructor(

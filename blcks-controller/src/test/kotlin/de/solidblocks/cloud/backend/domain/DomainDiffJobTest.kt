@@ -1,29 +1,21 @@
 package de.solidblocks.cloud.backend.domain
 
-import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
+import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.model.domains.DomainStatus
 import de.solidblocks.cloud.model.extension.ModelTestbed
-import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.ExtendWith
 import org.quartz.JobDataMap
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
 
-@SpringBootTest(
-    classes = [
-        BackendServiceTestConfiguration::class,
-    ],
-)
+@BackendServiceTest
 @DisableJobs
-@ExtendWith(ModelTestbedExtension::class)
 class DomainDiffJobTest
     @Autowired
     constructor(

@@ -2,12 +2,10 @@ package de.solidblocks.cloud.controller.tenant
 
 import de.solidblocks.base.entities.EnvironmentName
 import de.solidblocks.base.entities.TenantName
-import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.environment.EnvironmentService
-import de.solidblocks.cloud.controller.jobs.JobCleanupExtension
+import de.solidblocks.cloud.controller.testsupport.BackendServiceTestWithJobs
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.ModelConstants.DEFAULT_ENVIRONMENT_NAME
-import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -15,16 +13,9 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
 
-@SpringBootTest(
-    classes = [
-        BackendServiceTestConfiguration::class,
-    ],
-)
-@ExtendWith(JobCleanupExtension::class, ModelTestbedExtension::class)
+@BackendServiceTestWithJobs
 class TenantServiceTest
     @Autowired
     constructor(

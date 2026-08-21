@@ -8,18 +8,15 @@ import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.EnvironmentName
 import de.solidblocks.base.entities.EnvironmentResourceId
-import de.solidblocks.base.entities.HealthId
 import de.solidblocks.base.entities.ResourceGroupId
 import de.solidblocks.base.entities.ResourceGroupName
 import de.solidblocks.base.entities.ResourceGroupResourceId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.ServiceName
 import de.solidblocks.base.entities.ServiceResourceId
-import de.solidblocks.base.entities.StatusId
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.base.entities.TenantResourceId
-import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.domain.DomainService
@@ -29,6 +26,8 @@ import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.deployments.DeploymentStatus
+import de.solidblocks.cloud.model.detachedHealth
+import de.solidblocks.cloud.model.detachedStatus
 import de.solidblocks.cloud.model.environments.EnvironmentEntityReference
 import de.solidblocks.cloud.model.resourcegroups.ResourceGroupEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -36,8 +35,6 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.tenant
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.services.ServiceEntityReference
 import de.solidblocks.cloud.model.services.ServiceStatus
-import de.solidblocks.cloud.model.status.HealthEntity
-import de.solidblocks.cloud.model.status.StatusEntity
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.cloud.model.tenants.TenantStatus
 import de.solidblocks.core.secret.SecretService
@@ -225,7 +222,7 @@ class PagesServiceTakeoutTest {
             name = TenantName(name),
             resourceId = TenantResourceId("tenant-$name"),
             health = health(),
-            status = StatusEntity(StatusId(UUID.randomUUID()), UUID.randomUUID(), TenantStatus.ok, NOW),
+            status = detachedStatus(TenantStatus.ok, timestamp = NOW),
             resourceGroups = emptyList(),
             environments = emptyList(),
         )
@@ -242,7 +239,7 @@ class PagesServiceTakeoutTest {
                 name = ServiceName(name),
                 resourceId = ServiceResourceId("service-${id.uuid}"),
                 health = health(),
-                status = StatusEntity(StatusId(UUID.randomUUID()), UUID.randomUUID(), ServiceStatus.ok, NOW),
+                status = detachedStatus(ServiceStatus.ok, timestamp = NOW),
                 type = PagesService.TYPE,
                 version = 0,
                 created = NOW,
@@ -267,7 +264,7 @@ class PagesServiceTakeoutTest {
         }
     }
 
-    private fun health() = HealthEntity(HealthId(UUID.randomUUID()), UUID.randomUUID(), HealthStatus.healthy, NOW)
+    private fun health() = detachedHealth(timestamp = NOW)
 
     private fun resourceGroup(tenant: TenantEntity) =
         ResourceGroupEntityReference(
@@ -304,7 +301,7 @@ class PagesServiceTakeoutTest {
                 ),
             created = NOW,
             health = health(),
-            status = StatusEntity(StatusId(UUID.randomUUID()), UUID.randomUUID(), DeploymentStatus.ok, NOW),
+            status = detachedStatus(DeploymentStatus.ok, timestamp = NOW),
         )
     }
 

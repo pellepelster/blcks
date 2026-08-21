@@ -1,15 +1,15 @@
 package de.solidblocks.cloud.backend.service
 
 import de.solidblocks.base.entities.TenantName
-import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
+import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
+import de.solidblocks.cloud.controller.testsupport.permissions
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.randomName
-import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import io.kotest.assertions.throwables.shouldThrow
@@ -17,18 +17,11 @@ import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
 import java.util.UUID
 
-@SpringBootTest(
-    classes = [
-        BackendServiceTestConfiguration::class,
-    ],
-)
+@BackendServiceTest
 @DisableJobs
-@ExtendWith(de.solidblocks.cloud.model.extension.ModelTestbedExtension::class)
 class PagesServiceDomainsTest
     @Autowired
     constructor(
@@ -44,40 +37,38 @@ class PagesServiceDomainsTest
             return tenantService.getByName(TenantName(name), adminPermissions())!!
         }
 
-        private fun permissions(tenant: TenantEntity) = ResourcePermissions.tenantPermissions(tenant.name)
-
         @Test
         fun `updating a page with selected domains connects them and deselection disconnects`() {
             val tenant = provisionTenant()
             val domain = domainService.create(tenant.id, "connected.example.com", adminPermissions())
-            val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), permissions(tenant))
+            val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), tenant.permissions)
 
             serviceService.update(
                 page.id,
                 mapOf("domains" to listOf(domain.id.uuid.toString())),
-                permissions(tenant),
+                tenant.permissions,
             )
 
             domainService.get(domain.id, adminPermissions())!!.service shouldBe page.id
             domainService.listForService(page.id, adminPermissions()).map { it.id } shouldBe listOf(domain.id)
             // the connection is overlaid on configuration reads, not stored in the config json
-            serviceService.getConfiguration(page.id, permissions(tenant))!!["domains"] shouldBe
+            serviceService.getConfiguration(page.id, tenant.permissions)!!["domains"] shouldBe
                 listOf(domain.id.uuid.toString())
 
-            serviceService.update(page.id, mapOf("domains" to emptyList<String>()), permissions(tenant))
+            serviceService.update(page.id, mapOf("domains" to emptyList<String>()), tenant.permissions)
 
             domainService.get(domain.id, adminPermissions())!!.service.shouldBeNull()
-            serviceService.getConfiguration(page.id, permissions(tenant))!!["domains"] shouldBe emptyList<String>()
+            serviceService.getConfiguration(page.id, tenant.permissions)!!["domains"] shouldBe emptyList<String>()
         }
 
         @Test
         fun `a configuration without the domains attribute leaves connections untouched`() {
             val tenant = provisionTenant()
             val domain = domainService.create(tenant.id, "untouched.example.com", adminPermissions())
-            val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), permissions(tenant))
-            serviceService.update(page.id, mapOf("domains" to listOf(domain.id.uuid.toString())), permissions(tenant))
+            val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), tenant.permissions)
+            serviceService.update(page.id, mapOf("domains" to listOf(domain.id.uuid.toString())), tenant.permissions)
 
-            serviceService.update(page.id, mapOf("other" to "value"), permissions(tenant))
+            serviceService.update(page.id, mapOf("other" to "value"), tenant.permissions)
 
             domainService.get(domain.id, adminPermissions())!!.service shouldBe page.id
         }
@@ -87,10 +78,10 @@ class PagesServiceDomainsTest
             val tenant = provisionTenant()
             val first = domainService.create(tenant.id, "first.example.com", adminPermissions())
             val second = domainService.create(tenant.id, "second.example.com", adminPermissions())
-            val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), permissions(tenant))
+            val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), tenant.permissions)
 
-            serviceService.update(page.id, mapOf("domains" to listOf(first.id.uuid.toString())), permissions(tenant))
-            serviceService.update(page.id, mapOf("domains" to listOf(second.id.uuid.toString())), permissions(tenant))
+            serviceService.update(page.id, mapOf("domains" to listOf(first.id.uuid.toString())), tenant.permissions)
+            serviceService.update(page.id, mapOf("domains" to listOf(second.id.uuid.toString())), tenant.permissions)
 
             // the page's log also holds the entries of the deployments each update triggers,
             // so only the update trees are looked at here
@@ -110,16 +101,16 @@ class PagesServiceDomainsTest
         fun `a domain connected to another service is rejected`() {
             val tenant = provisionTenant()
             val domain = domainService.create(tenant.id, "taken.example.com", adminPermissions())
-            val first = serviceService.create(tenant.id, "pages", "first", emptyMap(), permissions(tenant))
-            val second = serviceService.create(tenant.id, "pages", "second", emptyMap(), permissions(tenant))
-            serviceService.update(first.id, mapOf("domains" to listOf(domain.id.uuid.toString())), permissions(tenant))
+            val first = serviceService.create(tenant.id, "pages", "first", emptyMap(), tenant.permissions)
+            val second = serviceService.create(tenant.id, "pages", "second", emptyMap(), tenant.permissions)
+            serviceService.update(first.id, mapOf("domains" to listOf(domain.id.uuid.toString())), tenant.permissions)
 
             val exception =
                 shouldThrow<ValidationErrorsException> {
                     serviceService.update(
                         second.id,
                         mapOf("domains" to listOf(domain.id.uuid.toString())),
-                        permissions(tenant),
+                        tenant.permissions,
                     )
                 }
             exception.errors.single().code shouldBe "DOMAIN_IN_USE"
@@ -128,14 +119,14 @@ class PagesServiceDomainsTest
         @Test
         fun `an unknown domain id is rejected`() {
             val tenant = provisionTenant()
-            val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), permissions(tenant))
+            val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), tenant.permissions)
 
             val exception =
                 shouldThrow<ValidationErrorsException> {
                     serviceService.update(
                         page.id,
                         mapOf("domains" to listOf(UUID.randomUUID().toString())),
-                        permissions(tenant),
+                        tenant.permissions,
                     )
                 }
             exception.errors.single().code shouldBe "UNKNOWN_DOMAIN"
@@ -146,14 +137,14 @@ class PagesServiceDomainsTest
             val tenantA = provisionTenant()
             val tenantB = provisionTenant()
             val foreignDomain = domainService.create(tenantB.id, "foreign.example.com", adminPermissions())
-            val page = serviceService.create(tenantA.id, "pages", "site", emptyMap(), permissions(tenantA))
+            val page = serviceService.create(tenantA.id, "pages", "site", emptyMap(), tenantA.permissions)
 
             val exception =
                 shouldThrow<ValidationErrorsException> {
                     serviceService.update(
                         page.id,
                         mapOf("domains" to listOf(foreignDomain.id.uuid.toString())),
-                        permissions(tenantA),
+                        tenantA.permissions,
                     )
                 }
             exception.errors.single().code shouldBe "UNKNOWN_DOMAIN"

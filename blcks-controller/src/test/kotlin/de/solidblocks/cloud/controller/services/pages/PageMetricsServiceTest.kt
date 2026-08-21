@@ -1,25 +1,22 @@
 package de.solidblocks.cloud.controller.services.pages
 
 import com.sun.net.httpserver.HttpServer
-import de.solidblocks.base.entities.HealthId
 import de.solidblocks.base.entities.ResourceGroupId
 import de.solidblocks.base.entities.ResourceGroupName
 import de.solidblocks.base.entities.ResourceGroupResourceId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.ServiceName
 import de.solidblocks.base.entities.ServiceResourceId
-import de.solidblocks.base.entities.StatusId
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.base.entities.TenantResourceId
-import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.metrics.MetricsRange
 import de.solidblocks.cloud.backend.metrics.UserAgentGroup
+import de.solidblocks.cloud.model.detachedHealth
+import de.solidblocks.cloud.model.detachedStatus
 import de.solidblocks.cloud.model.resourcegroups.ResourceGroupEntityReference
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.services.ServiceStatus
-import de.solidblocks.cloud.model.status.HealthEntity
-import de.solidblocks.cloud.model.status.StatusEntity
 import de.solidblocks.cloud.model.tenants.TenantEntityReference
 import de.solidblocks.victorialogs.VictoriaLogsManager
 import io.kotest.assertions.throwables.shouldThrow
@@ -336,8 +333,8 @@ class PageMetricsServiceTest {
             id = ServiceId(UUID.randomUUID()),
             name = ServiceName("blog"),
             resourceId = ServiceResourceId(serviceResourceId),
-            health = HealthEntity(HealthId(UUID.randomUUID()), UUID.randomUUID(), HealthStatus.healthy, NOW),
-            status = StatusEntity(StatusId(UUID.randomUUID()), UUID.randomUUID(), ServiceStatus.ok, NOW),
+            health = detachedHealth(timestamp = NOW),
+            status = detachedStatus(ServiceStatus.ok, timestamp = NOW),
             type = "pages",
             version = 0,
             created = NOW,

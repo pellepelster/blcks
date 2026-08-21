@@ -1,6 +1,5 @@
 package de.solidblocks.cloud.backend.server
 
-import de.solidblocks.base.entities.ProviderName
 import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
@@ -11,15 +10,14 @@ import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.controller.jobs.JobCleanupExtension
 import de.solidblocks.cloud.controller.tenant.TenantService
+import de.solidblocks.cloud.controller.testsupport.permissions
+import de.solidblocks.cloud.controller.testsupport.seedServerType
 import de.solidblocks.cloud.model.environments.EnvironmentStatus
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
-import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.servers.ServerStatus
-import de.solidblocks.cloud.model.servertypes.DiskType
-import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.cloud.model.tenants.TenantStatus
 import de.solidblocks.provisioner.libvirt.LibvirtCleanupExtension
 import io.kotest.matchers.shouldBe
@@ -76,14 +74,6 @@ class FullIntegrationTest
             }
         }
 
-        private fun permissions(tenant: TenantEntity) = ResourcePermissions.tenantPermissions(tenant.name)
-
-        private fun seedServerType(name: String) {
-            providerService.getByName(ProviderName("libvirt"), adminPermissions())
-                ?: providerService.create("libvirt", "libvirt", adminPermissions())
-            serverTypeService.create(name, "libvirt", 2, 4096, 40, DiskType.SSD.literal, adminPermissions())
-        }
-
         @Test
         fun `server creation provisioning flow`(modelTestbed: ModelTestbed) {
             val tenant = tenantService.create(randomName("tenant"), adminPermissions())
@@ -100,9 +90,9 @@ class FullIntegrationTest
                     status == EnvironmentStatus.ok
                 }
 
-            seedServerType("cx21")
+            seedServerType(providerService, serverTypeService, "cx21")
 
-            val server = serverService.create(tenant.id, "web-1", "cx21", permissions(tenant))
+            val server = serverService.create(tenant.id, "web-1", "cx21", tenant.permissions)
 
             healthService.latest(server.server.id) shouldBe null
 

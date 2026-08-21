@@ -4,15 +4,13 @@ import de.solidblocks.base.entities.ProviderName
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerName
 import de.solidblocks.cloud.ansible.events.AnsibleEvent
-import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
-import de.solidblocks.cloud.controller.jobs.JobCleanupExtension
 import de.solidblocks.cloud.controller.jobs.JobManager
+import de.solidblocks.cloud.controller.testsupport.BackendServiceTestWithJobs
 import de.solidblocks.cloud.model.extension.ModelTestbed
-import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.servers.BaseServerEntity
@@ -20,19 +18,12 @@ import de.solidblocks.cloud.model.servertypes.DiskType
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.Mockito.mock
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import java.util.UUID
 
-@SpringBootTest(
-    classes = [
-        BackendServiceTestConfiguration::class,
-    ],
-)
-@ExtendWith(JobCleanupExtension::class, ModelTestbedExtension::class)
+@BackendServiceTestWithJobs
 class AnsibleEventsServiceTest
     @Autowired
     constructor(

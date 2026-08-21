@@ -1,29 +1,21 @@
 package de.solidblocks.cloud.backend.domain
 
 import de.solidblocks.base.entities.DomainName
-import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.log.ActivityLogService
+import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
+import de.solidblocks.cloud.controller.testsupport.hasJob
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.extension.ModelTestbed
-import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.ExtendWith
-import org.quartz.JobKey
 import org.quartz.Scheduler
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
 
-@SpringBootTest(
-    classes = [
-        BackendServiceTestConfiguration::class,
-    ],
-)
-@ExtendWith(ModelTestbedExtension::class)
+@BackendServiceTest
 class DomainServiceTest
     @Autowired
     constructor(
@@ -62,7 +54,7 @@ class DomainServiceTest
 
             val domain = domainService.create(tenant.id, "health-checked.example.com", adminPermissions())
 
-            scheduler.checkExists(JobKey.jobKey("DomainHealthCheckJob", domain.id.toString())) shouldBe true
+            scheduler.hasJob("DomainHealthCheckJob", domain) shouldBe true
         }
 
         @Test

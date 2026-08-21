@@ -1,6 +1,5 @@
 package de.solidblocks.cloud.backend.server
 
-import de.solidblocks.base.entities.ProviderName
 import de.solidblocks.base.entities.ServerTypeName
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.environment.EnvironmentService
@@ -8,15 +7,15 @@ import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.controller.jobs.JobCleanupExtension
 import de.solidblocks.cloud.controller.jobs.JobManager
+import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
+import de.solidblocks.cloud.controller.testsupport.permissions
+import de.solidblocks.cloud.controller.testsupport.seedServerType
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
-import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
-import de.solidblocks.cloud.model.servertypes.DiskType
-import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.provisioner.ansible.AnsibleRoles
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
@@ -31,8 +30,10 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.Mockito.mock
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 
+@ActiveProfiles(TEST_PROFILE)
 @SpringBootTest(
     classes = [
         BackendServiceTestConfiguration::class,
@@ -54,20 +55,12 @@ class ServerServiceTest
         @MockitoBean
         val jobManager: JobManager = mock()
 
-        private fun permissions(tenant: TenantEntity) = ResourcePermissions.tenantPermissions(tenant.name)
-
-        private fun seedServerType(name: String) {
-            providerService.getByName(ProviderName("libvirt"), adminPermissions())
-                ?: providerService.create("libvirt", "libvirt", adminPermissions())
-            serverTypeService.create(name, "libvirt", 2, 4096, 40, DiskType.SSD.literal, adminPermissions())
-        }
-
         @Test
         fun `create provisions a server from the server type in the tenant's default environment`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
-            seedServerType("cx21")
+            seedServerType(providerService, serverTypeService, "cx21")
 
-            val view = serverService.create(fixture.tenant.id, "web-1", "cx21", permissions(fixture.tenant))
+            val view = serverService.create(fixture.tenant.id, "web-1", "cx21", fixture.tenant.permissions)
 
             view.server.name.name shouldBe "web-1"
             view.serverType.name shouldBe ServerTypeName("cx21")
@@ -77,7 +70,7 @@ class ServerServiceTest
                 environmentService
                     .getDefault(
                         fixture.tenant.id,
-                        permissions(fixture.tenant),
+                        fixture.tenant.permissions,
                     )!!
                     .id
 
@@ -104,9 +97,9 @@ class ServerServiceTest
         @Test
         fun `resolveApiSecret returns the server owning the token and null for unknown tokens`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
-            seedServerType("cx21")
-            val serverA = serverService.create(fixture.tenant.id, "web-a", "cx21", permissions(fixture.tenant)).server
-            val serverB = serverService.create(fixture.tenant.id, "web-b", "cx21", permissions(fixture.tenant)).server
+            seedServerType(providerService, serverTypeService, "cx21")
+            val serverA = serverService.create(fixture.tenant.id, "web-a", "cx21", fixture.tenant.permissions).server
+            val serverB = serverService.create(fixture.tenant.id, "web-b", "cx21", fixture.tenant.permissions).server
 
             val tokenA = serverService.apiSecret(serverA.id, adminPermissions())!!
             val tokenB = serverService.apiSecret(serverB.id, adminPermissions())!!
@@ -119,10 +112,10 @@ class ServerServiceTest
         @Test
         fun `createResourceGroup wires the ansible roles to the events endpoint with the server's api secret`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
-            seedServerType("cx21")
+            seedServerType(providerService, serverTypeService, "cx21")
             val server =
                 serverService
-                    .create(fixture.tenant.id, "web-1", "cx21", permissions(fixture.tenant))
+                    .create(fixture.tenant.id, "web-1", "cx21", fixture.tenant.permissions)
                     .server
                     .shouldBeInstanceOf<EnvironmentServerEntity>()
 
@@ -146,16 +139,16 @@ class ServerServiceTest
             val fixture = modelTestbed.tenantFixture()
 
             shouldThrow<IllegalArgumentException> {
-                serverService.create(fixture.tenant.id, "web-1", "does-not-exist", permissions(fixture.tenant))
+                serverService.create(fixture.tenant.id, "web-1", "does-not-exist", fixture.tenant.permissions)
             }
 
-            serverService.list(fixture.tenant.id, permissions(fixture.tenant)) shouldHaveSize 0
+            serverService.list(fixture.tenant.id, fixture.tenant.permissions) shouldHaveSize 0
         }
 
         @Test
         fun `createForDeployment creates the server in the given environment under a derived unique name`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
-            seedServerType("cx21")
+            seedServerType(providerService, serverTypeService, "cx21")
             val otherEnvironment =
                 modelTestbed.environmentsRepository.create(
                     tenant = fixture.tenant.id,
@@ -169,7 +162,7 @@ class ServerServiceTest
                     otherEnvironment.id,
                     "tenant1-production-service1",
                     "cx21",
-                    permissions(fixture.tenant),
+                    fixture.tenant.permissions,
                 )
 
             val server = view.server.shouldBeInstanceOf<EnvironmentServerEntity>()
@@ -183,11 +176,11 @@ class ServerServiceTest
         fun `list returns only the caller's tenant servers enriched with the server type`(modelTestbed: ModelTestbed) {
             val fixtureA = modelTestbed.tenantFixture()
             val fixtureB = modelTestbed.tenantFixture()
-            seedServerType("cx21")
-            serverService.create(fixtureA.tenant.id, "web-a", "cx21", permissions(fixtureA.tenant))
-            serverService.create(fixtureB.tenant.id, "web-b", "cx21", permissions(fixtureB.tenant))
+            seedServerType(providerService, serverTypeService, "cx21")
+            serverService.create(fixtureA.tenant.id, "web-a", "cx21", fixtureA.tenant.permissions)
+            serverService.create(fixtureB.tenant.id, "web-b", "cx21", fixtureB.tenant.permissions)
 
-            val servers = serverService.list(fixtureA.tenant.id, permissions(fixtureA.tenant))
+            val servers = serverService.list(fixtureA.tenant.id, fixtureA.tenant.permissions)
 
             servers shouldHaveSize 1
             servers.single().serverType.cpus shouldBe 2

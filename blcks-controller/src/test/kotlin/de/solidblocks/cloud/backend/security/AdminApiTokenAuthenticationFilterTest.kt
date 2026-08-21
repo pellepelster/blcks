@@ -1,23 +1,20 @@
 package de.solidblocks.cloud.backend.security
 
+import de.solidblocks.cloud.controller.testsupport.ClearSecurityContextExtension
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.http.HttpHeaders
 import org.springframework.mock.web.MockFilterChain
 import org.springframework.mock.web.MockHttpServletRequest
 import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.security.core.context.SecurityContextHolder
 
+@ExtendWith(ClearSecurityContextExtension::class)
 class AdminApiTokenAuthenticationFilterTest {
     private val filter = AdminApiTokenAuthenticationFilter(AdminApiToken("s3cret"))
-
-    @AfterEach
-    fun clearContext() {
-        SecurityContextHolder.clearContext()
-    }
 
     @Test
     fun `authenticates the admin principal when the token matches`() {

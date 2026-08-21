@@ -1,33 +1,25 @@
 package de.solidblocks.cloud.controller.jobs
 
-import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.Constants.jobGroupName
 import de.solidblocks.cloud.backend.status.EntityStatusService
+import de.solidblocks.cloud.controller.testsupport.BackendServiceTestWithJobs
 import de.solidblocks.cloud.model.extension.ModelTestbed
-import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.ExtendWith
 import org.quartz.Scheduler
 import org.quartz.impl.matchers.GroupMatcher
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
 import java.time.Duration
 
 /**
  * The drain is what makes "the jobs are gone" true, so these run against the real scheduler: the
  * job executes on a quartz worker while the test drains it from its own thread.
  */
-@SpringBootTest(
-    classes = [
-        BackendServiceTestConfiguration::class,
-    ],
-)
-@ExtendWith(JobCleanupExtension::class, ModelTestbedExtension::class)
+@BackendServiceTestWithJobs
 class JobManagerTest
     @Autowired
     constructor(

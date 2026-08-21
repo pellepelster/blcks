@@ -3,12 +3,9 @@ package de.solidblocks.cloud.controller.services.pages
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantName
-import de.solidblocks.cloud.api.health.HealthStatus
-import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.health.EntityHealthService
-import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.service.PagesService
 import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.backend.status.EntityStatusService
@@ -17,10 +14,12 @@ import de.solidblocks.cloud.controller.services.pages.model.CreatePageRequest
 import de.solidblocks.cloud.controller.services.pages.model.UpdatePageRequest
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
+import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
+import de.solidblocks.cloud.controller.testsupport.permissions
+import de.solidblocks.cloud.controller.testsupport.seedOkStatus
+import de.solidblocks.cloud.controller.testsupport.tenantPrincipal
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
-import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
-import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.services.ServiceStatus
 import de.solidblocks.cloud.model.tenants.TenantEntity
@@ -31,20 +30,13 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
 import java.util.UUID
 
-@SpringBootTest(
-    classes = [
-        BackendServiceTestConfiguration::class,
-    ],
-)
+@BackendServiceTest
 @DisableJobs
-@ExtendWith(ModelTestbedExtension::class)
 class PagesControllerTest
     @Autowired
     constructor(
@@ -76,26 +68,14 @@ class PagesControllerTest
             return tenantService.getByName(TenantName(name), adminPermissions())!!
         }
 
-        private fun permissions(tenant: TenantEntity) = ResourcePermissions.tenantPermissions(tenant.name)
-
-        private fun principal(tenant: TenantEntity) =
-            SolidblocksJwtPrincipal(
-                subject = UUID.randomUUID().toString(),
-                email = "actor@blcks.local",
-                groups = listOf("/${tenant.name.name}"),
-                tenant = tenant.id,
-                tenantName = tenant.name,
-            )
-
         @Test
         fun `list returns page services with their latest status and health`() {
             val tenant = provisionTenant()
-            val page = serviceService.create(tenant.id, "pages", "with-status", emptyMap(), permissions(tenant))
-            serviceService.create(tenant.id, "pages", "without-status", emptyMap(), permissions(tenant))
-            entityStatusService.updateStatus(page, ServiceStatus.ok)
-            entityHealthService.updateStatus(page.id, HealthStatus.healthy)
+            val page = serviceService.create(tenant.id, "pages", "with-status", emptyMap(), tenant.permissions)
+            serviceService.create(tenant.id, "pages", "without-status", emptyMap(), tenant.permissions)
+            seedOkStatus(entityStatusService, entityHealthService, page, ServiceStatus.ok)
 
-            val pages = controller.list(principal(tenant)).associateBy { it.name }
+            val pages = controller.list(tenantPrincipal(tenant)).associateBy { it.name }
 
             pages.keys shouldBe setOf("with-status", "without-status")
             pages["with-status"]!!.status shouldBe ServiceStatus.ok
@@ -116,15 +96,15 @@ class PagesControllerTest
         fun `create answers with the created page and its publish coordinates`() {
             val tenant = provisionTenant()
 
-            val response = controller.create(principal(tenant), CreatePageRequest("fresh"))
+            val response = controller.create(tenantPrincipal(tenant), CreatePageRequest("fresh"))
 
             response.name shouldBe "fresh"
             response.type shouldBe PagesService.TYPE
             response.bucket shouldBe "${tenant.name.name}-fresh"
             response.domains.shouldBeEmpty()
-            val created = serviceService.get(ServiceId(UUID.fromString(response.id)), permissions(tenant))!!
+            val created = serviceService.get(ServiceId(UUID.fromString(response.id)), tenant.permissions)!!
             response.accessKey shouldBe pagesService.credentials(created.id)!!.accessKey
-            controller.list(principal(tenant)).map { it.name } shouldBe listOf("fresh")
+            controller.list(tenantPrincipal(tenant)).map { it.name } shouldBe listOf("fresh")
         }
 
         // the bucket a page publishes to is derived from its name, so the name has to stay
@@ -132,11 +112,11 @@ class PagesControllerTest
         @Test
         fun `create refuses a name another page already claims`() {
             val tenant = provisionTenant()
-            controller.create(principal(tenant), CreatePageRequest("taken"))
+            controller.create(tenantPrincipal(tenant), CreatePageRequest("taken"))
 
             val exception =
                 shouldThrow<ValidationErrorsException> {
-                    controller.create(principal(tenant), CreatePageRequest("taken"))
+                    controller.create(tenantPrincipal(tenant), CreatePageRequest("taken"))
                 }
 
             exception.errors.map { it.code } shouldBe listOf("NAME_TAKEN")
@@ -148,9 +128,9 @@ class PagesControllerTest
         fun `update connects the posted domains and answers with them`() {
             val tenant = provisionTenant()
             val domain = domainService.create(tenant.id, "posted.example.com", adminPermissions())
-            val page = serviceService.create(tenant.id, "pages", "connect", emptyMap(), permissions(tenant))
+            val page = serviceService.create(tenant.id, "pages", "connect", emptyMap(), tenant.permissions)
 
-            val response = controller.update(principal(tenant), page.id.uuid, UpdatePageRequest(listOf(domain.id.uuid)))
+            val response = controller.update(tenantPrincipal(tenant), page.id.uuid, UpdatePageRequest(listOf(domain.id.uuid)))
 
             response.domains.map { it.name } shouldBe listOf("posted.example.com")
             response.endpoints shouldContain "http://posted.example.com"
@@ -162,10 +142,10 @@ class PagesControllerTest
         fun `update with an empty domain list disconnects the page`() {
             val tenant = provisionTenant()
             val domain = domainService.create(tenant.id, "dropped.example.com", adminPermissions())
-            val page = serviceService.create(tenant.id, "pages", "disconnect", emptyMap(), permissions(tenant))
-            controller.update(principal(tenant), page.id.uuid, UpdatePageRequest(listOf(domain.id.uuid)))
+            val page = serviceService.create(tenant.id, "pages", "disconnect", emptyMap(), tenant.permissions)
+            controller.update(tenantPrincipal(tenant), page.id.uuid, UpdatePageRequest(listOf(domain.id.uuid)))
 
-            val response = controller.update(principal(tenant), page.id.uuid, UpdatePageRequest(emptyList()))
+            val response = controller.update(tenantPrincipal(tenant), page.id.uuid, UpdatePageRequest(emptyList()))
 
             response.domains.shouldBeEmpty()
             domainService.get(domain.id, adminPermissions())!!.service.shouldBeNull()
@@ -177,7 +157,7 @@ class PagesControllerTest
 
             val exception =
                 shouldThrow<ResponseStatusException> {
-                    controller.update(principal(tenant), UUID.randomUUID(), UpdatePageRequest(emptyList()))
+                    controller.update(tenantPrincipal(tenant), UUID.randomUUID(), UpdatePageRequest(emptyList()))
                 }
 
             exception.statusCode shouldBe HttpStatus.NOT_FOUND
@@ -188,9 +168,9 @@ class PagesControllerTest
         @Test
         fun `metrics answers a page without traffic with an all zero window`() {
             val tenant = provisionTenant()
-            val page = serviceService.create(tenant.id, "pages", "quiet", emptyMap(), permissions(tenant))
+            val page = serviceService.create(tenant.id, "pages", "quiet", emptyMap(), tenant.permissions)
 
-            val metrics = controller.metrics(principal(tenant), page.id.uuid, null)
+            val metrics = controller.metrics(tenantPrincipal(tenant), page.id.uuid, null)
 
             metrics.range shouldBe "24h"
             metrics.buckets shouldHaveSize 24
@@ -206,13 +186,13 @@ class PagesControllerTest
         @Test
         fun `metrics widens the bucket instead of the column count for the longer ranges`() {
             val tenant = provisionTenant()
-            val page = serviceService.create(tenant.id, "pages", "ranges", emptyMap(), permissions(tenant))
+            val page = serviceService.create(tenant.id, "pages", "ranges", emptyMap(), tenant.permissions)
 
-            controller.metrics(principal(tenant), page.id.uuid, "7d").let {
+            controller.metrics(tenantPrincipal(tenant), page.id.uuid, "7d").let {
                 it.buckets shouldHaveSize 28
                 it.stepSeconds shouldBe 21600
             }
-            controller.metrics(principal(tenant), page.id.uuid, "30d").let {
+            controller.metrics(tenantPrincipal(tenant), page.id.uuid, "30d").let {
                 it.buckets shouldHaveSize 30
                 it.stepSeconds shouldBe 86400
             }
@@ -221,10 +201,10 @@ class PagesControllerTest
         @Test
         fun `metrics rejects an unknown range`() {
             val tenant = provisionTenant()
-            val page = serviceService.create(tenant.id, "pages", "bad-range", emptyMap(), permissions(tenant))
+            val page = serviceService.create(tenant.id, "pages", "bad-range", emptyMap(), tenant.permissions)
 
             val exception =
-                shouldThrow<ResponseStatusException> { controller.metrics(principal(tenant), page.id.uuid, "1y") }
+                shouldThrow<ResponseStatusException> { controller.metrics(tenantPrincipal(tenant), page.id.uuid, "1y") }
 
             exception.statusCode shouldBe HttpStatus.BAD_REQUEST
         }
@@ -236,7 +216,7 @@ class PagesControllerTest
             val tenant = provisionTenant()
 
             val exception =
-                shouldThrow<ResponseStatusException> { controller.metrics(principal(tenant), UUID.randomUUID(), null) }
+                shouldThrow<ResponseStatusException> { controller.metrics(tenantPrincipal(tenant), UUID.randomUUID(), null) }
 
             exception.statusCode shouldBe HttpStatus.NOT_FOUND
         }
@@ -247,10 +227,10 @@ class PagesControllerTest
         fun `metrics answers not found for a page of another tenant`() {
             val owner = provisionTenant()
             val other = provisionTenant()
-            val page = serviceService.create(owner.id, "pages", "private", emptyMap(), permissions(owner))
+            val page = serviceService.create(owner.id, "pages", "private", emptyMap(), owner.permissions)
 
             val exception =
-                shouldThrow<ResponseStatusException> { controller.metrics(principal(other), page.id.uuid, null) }
+                shouldThrow<ResponseStatusException> { controller.metrics(tenantPrincipal(other), page.id.uuid, null) }
 
             exception.statusCode shouldBe HttpStatus.NOT_FOUND
         }

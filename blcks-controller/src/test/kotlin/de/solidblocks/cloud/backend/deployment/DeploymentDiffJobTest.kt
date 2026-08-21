@@ -1,29 +1,20 @@
 package de.solidblocks.cloud.backend.deployment
 
-import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
-import de.solidblocks.cloud.backend.Constants.jobGroupName
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
+import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
+import de.solidblocks.cloud.controller.testsupport.hasJob
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.extension.ModelTestbed
-import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.ExtendWith
-import org.quartz.JobKey
 import org.quartz.Scheduler
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
 
-@SpringBootTest(
-    classes = [
-        BackendServiceTestConfiguration::class,
-    ],
-)
+@BackendServiceTest
 @DisableJobs
-@ExtendWith(ModelTestbedExtension::class)
 class DeploymentDiffJobTest
     @Autowired
     constructor(
@@ -41,15 +32,13 @@ class DeploymentDiffJobTest
             )
         }
 
-        private fun applyJob(deployment: DeploymentEntity) = JobKey.jobKey("DeploymentApplyJob", jobGroupName(deployment))
-
         @Test
         fun `onDiff applies a deployment that has no status yet`(modelTestbed: ModelTestbed) {
             val deployment = deployment(modelTestbed)
 
             job.onDiff(deployment, null)
 
-            scheduler.checkExists(applyJob(deployment)) shouldBe true
+            scheduler.hasJob("DeploymentApplyJob", deployment) shouldBe true
         }
 
         @Test
@@ -59,7 +48,7 @@ class DeploymentDiffJobTest
 
             job.onDiff(deployment, DeploymentStatus.pending)
 
-            scheduler.checkExists(applyJob(deployment)) shouldBe true
+            scheduler.hasJob("DeploymentApplyJob", deployment) shouldBe true
         }
 
         @Test
@@ -69,6 +58,6 @@ class DeploymentDiffJobTest
 
             job.onDiff(deployment, DeploymentStatus.ok)
 
-            scheduler.checkExists(applyJob(deployment)) shouldBe false
+            scheduler.hasJob("DeploymentApplyJob", deployment) shouldBe false
         }
     }

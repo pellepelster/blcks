@@ -2,16 +2,16 @@ package de.solidblocks.cloud.backend.service
 
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.api.health.HealthStatus
-import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.health.EntityHealthService
-import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
-import de.solidblocks.cloud.model.extension.ModelTestbedExtension
+import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
+import de.solidblocks.cloud.controller.testsupport.createPage
+import de.solidblocks.cloud.controller.testsupport.seedOkStatus
+import de.solidblocks.cloud.controller.testsupport.tenantPrincipal
 import de.solidblocks.cloud.model.randomName
-import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.services.ServiceStatus
 import de.solidblocks.cloud.model.status.StatusTone
@@ -20,20 +20,13 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
 import java.util.UUID
 
-@SpringBootTest(
-    classes = [
-        BackendServiceTestConfiguration::class,
-    ],
-)
+@BackendServiceTest
 @DisableJobs
-@ExtendWith(ModelTestbedExtension::class)
 class ServicesControllerStatusTest
     @Autowired
     constructor(
@@ -52,30 +45,13 @@ class ServicesControllerStatusTest
             return tenantService.getByName(TenantName(name), adminPermissions())!!
         }
 
-        private fun permissions(tenant: TenantEntity) = ResourcePermissions.tenantPermissions(tenant.name)
-
-        private fun principal(tenant: TenantEntity) =
-            SolidblocksJwtPrincipal(
-                subject = UUID.randomUUID().toString(),
-                email = "actor@blcks.local",
-                groups = listOf("/${tenant.name.name}"),
-                tenant = tenant.id,
-                tenantName = tenant.name,
-            )
-
-        private fun pagesService(
-            tenant: TenantEntity,
-            name: String,
-        ) = serviceService.create(tenant.id, "pages", name, emptyMap(), permissions(tenant))
-
         @Test
         fun `getServiceStatus returns latest status and health for an owned service`() {
             val tenant = provisionTenant()
-            val service = pagesService(tenant, "my-service")
-            entityStatusService.updateStatus(service, ServiceStatus.ok)
-            entityHealthService.updateStatus(service.id, HealthStatus.healthy)
+            val service = createPage(serviceService, tenant, "my-service")
+            seedOkStatus(entityStatusService, entityHealthService, service, ServiceStatus.ok)
 
-            val response = controller.status(principal(tenant), service.id.uuid)
+            val response = controller.status(tenantPrincipal(tenant), service.id.uuid)
 
             response.status shouldBe ServiceStatus.ok
             response.statusTone shouldBe StatusTone.ok
@@ -86,9 +62,9 @@ class ServicesControllerStatusTest
         @Test
         fun `getServiceStatus defaults to unknown status and health for a fresh service`() {
             val tenant = provisionTenant()
-            val service = pagesService(tenant, "my-service")
+            val service = createPage(serviceService, tenant, "my-service")
 
-            val response = controller.status(principal(tenant), service.id.uuid)
+            val response = controller.status(tenantPrincipal(tenant), service.id.uuid)
 
             response.status shouldBe ServiceStatus.unknown
             response.statusTone shouldBe StatusTone.unknown
@@ -101,7 +77,7 @@ class ServicesControllerStatusTest
             val tenant = provisionTenant()
 
             val exception =
-                shouldThrow<ResponseStatusException> { controller.status(principal(tenant), UUID.randomUUID()) }
+                shouldThrow<ResponseStatusException> { controller.status(tenantPrincipal(tenant), UUID.randomUUID()) }
             exception.statusCode shouldBe HttpStatus.NOT_FOUND
         }
 
@@ -109,10 +85,10 @@ class ServicesControllerStatusTest
         fun `getServiceStatus returns 404 for another tenant's service`() {
             val tenantA = provisionTenant()
             val tenantB = provisionTenant()
-            val service = pagesService(tenantA, "service-a")
+            val service = createPage(serviceService, tenantA, "service-a")
 
             val exception =
-                shouldThrow<ResponseStatusException> { controller.status(principal(tenantB), service.id.uuid) }
+                shouldThrow<ResponseStatusException> { controller.status(tenantPrincipal(tenantB), service.id.uuid) }
             exception.statusCode shouldBe HttpStatus.NOT_FOUND
         }
     }

@@ -87,6 +87,8 @@ dependencies {
 
     // The test fixtures (ModelTestbed/ModelTestbedExtension) drive Spring test contexts, so
     // they need the JUnit Jupiter extension API, SpringExtension and ApplicationContext.
+    // the detached entity builders carry health and status, whose types live in the api
+    testFixturesImplementation(project(":blcks-api"))
     testFixturesImplementation("org.springframework.boot:spring-boot-starter-test")
     // ModelTestConfiguration wires the local `test` database, so every consumer of the
     // fixtures needs the driver at test runtime.

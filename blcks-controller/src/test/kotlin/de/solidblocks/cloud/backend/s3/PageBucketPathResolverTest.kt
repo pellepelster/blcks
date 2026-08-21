@@ -1,14 +1,14 @@
 package de.solidblocks.cloud.backend.s3
 
 import de.solidblocks.base.entities.TenantName
-import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
 import de.solidblocks.cloud.backend.service.PagesService
 import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
+import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
+import de.solidblocks.cloud.controller.testsupport.createPage
 import de.solidblocks.cloud.model.ModelConstants
-import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -18,17 +18,10 @@ import de.solidblocks.cloud.model.tenants.TenantsRepository
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
 import java.util.UUID
 
-@SpringBootTest(
-    classes = [
-        BackendServiceTestConfiguration::class,
-    ],
-)
-@ExtendWith(ModelTestbedExtension::class)
+@BackendServiceTest
 class PageBucketPathResolverTest
     @Autowired
     constructor(
@@ -58,17 +51,6 @@ class PageBucketPathResolverTest
             return tenant
         }
 
-        private fun createPage(
-            tenant: TenantEntity,
-            name: String,
-        ) = serviceService.create(
-            tenant.id,
-            PagesService.TYPE,
-            name,
-            emptyMap(),
-            ResourcePermissions.tenantPermissions(tenant.name),
-        )
-
         /**
          * A page whose bucket name is already claimed, which PagesService.validateOnCreate
          * refuses today - written straight to the model to reproduce the pair that could
@@ -86,7 +68,7 @@ class PageBucketPathResolverTest
         @Test
         fun `a page bucket resolves to the service's directory below its tenant`() {
             val tenant = provisionTenant()
-            val page = createPage(tenant, "my-page")
+            val page = createPage(serviceService, tenant, "my-page")
 
             val resolved = resolver.resolve(PagesService.bucket(tenant.name.name, "my-page"))
 
@@ -110,7 +92,7 @@ class PageBucketPathResolverTest
             val tenant = provisionTenant()
             val other = provisionLegacyTenantNamed("${tenant.name.name}-my")
 
-            createPage(tenant, "my-site")
+            createPage(serviceService, tenant, "my-site")
             createLegacyPage(other, "site")
 
             resolver.resolve("${tenant.name.name}-my-site").shouldBeNull()

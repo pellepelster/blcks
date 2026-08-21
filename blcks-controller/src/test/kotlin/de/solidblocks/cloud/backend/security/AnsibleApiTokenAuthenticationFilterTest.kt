@@ -7,12 +7,13 @@ import de.solidblocks.base.entities.ServerResourceId
 import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.ServerTypeName
 import de.solidblocks.cloud.backend.server.ServerService
+import de.solidblocks.cloud.controller.testsupport.ClearSecurityContextExtension
 import de.solidblocks.cloud.model.servers.ServerEntity
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.`when`
 import org.springframework.http.HttpHeaders
@@ -22,6 +23,7 @@ import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.security.core.context.SecurityContextHolder
 import java.util.UUID
 
+@ExtendWith(ClearSecurityContextExtension::class)
 class AnsibleApiTokenAuthenticationFilterTest {
     private val server =
         ServerEntity(
@@ -39,11 +41,6 @@ class AnsibleApiTokenAuthenticationFilterTest {
         }
 
     private val filter = AnsibleApiTokenAuthenticationFilter(serverService)
-
-    @AfterEach
-    fun clearContext() {
-        SecurityContextHolder.clearContext()
-    }
 
     @Test
     fun `authenticates the server principal when the token resolves on the events endpoint`() {

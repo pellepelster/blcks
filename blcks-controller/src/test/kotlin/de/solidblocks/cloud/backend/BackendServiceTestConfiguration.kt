@@ -38,7 +38,9 @@ import java.nio.file.Files
 @SpringBootConfiguration
 // bound (not a manual @Bean) so contexts that additionally import S3Configuration
 // (which enables the same binding) end up with a single S3Properties bean
-@EnableConfigurationProperties(S3Properties::class)
+// keycloak.* is bound from application.yml the way KeycloakConfig binds it; a hand-made
+// bean would be JavaBean-bound instead, which an immutable properties class rejects
+@EnableConfigurationProperties(S3Properties::class, KeycloakProperties::class)
 @EnableAutoConfiguration(
     exclude = [
         // needs an HttpSecurity bean, which the excluded security package would provide
@@ -123,15 +125,4 @@ class BackendServiceTestConfiguration {
     @Bean
     fun tenantStorageManager(): TenantStorageManager =
         spy(TenantStorageManager(FilesystemBinaryStorage(Files.createTempDirectory("tenant-storage-test"))))
-
-    // static stand-in for the KeycloakConfig-bound properties the tests never connect to
-    @Bean
-    fun keycloakProperties(): KeycloakProperties =
-        KeycloakProperties(
-            serverUrl = "http://localhost:8081",
-            realm = "blcks",
-            clientId = "blcks-frontend",
-            appRedirectUri = "http://localhost:4200",
-            admin = KeycloakProperties.Admin("master", "admin-cli", "admin", "admin"),
-        )
 }

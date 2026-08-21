@@ -1,16 +1,14 @@
 package de.solidblocks.cloud.backend.s3
 
 import de.solidblocks.base.entities.TenantName
-import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.service.PagesService
 import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
-import de.solidblocks.cloud.model.extension.ModelTestbedExtension
+import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
+import de.solidblocks.cloud.controller.testsupport.createPage
 import de.solidblocks.cloud.model.randomName
-import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
-import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.s3.S3AccessResult
 import de.solidblocks.s3.S3Operation
@@ -20,17 +18,10 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldNotBeBlank
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
 import java.util.UUID
 
-@SpringBootTest(
-    classes = [
-        BackendServiceTestConfiguration::class,
-    ],
-)
-@ExtendWith(ModelTestbedExtension::class)
+@BackendServiceTest
 class PageBucketAccessCallbackTest
     @Autowired
     constructor(
@@ -46,23 +37,11 @@ class PageBucketAccessCallbackTest
             return tenantService.getByName(TenantName(name), adminPermissions())!!
         }
 
-        private fun createPage(
-            tenant: TenantEntity,
-            name: String,
-        ): ServiceEntity =
-            serviceService.create(
-                tenant.id,
-                PagesService.TYPE,
-                name,
-                emptyMap(),
-                ResourcePermissions.tenantPermissions(tenant.name),
-            )
-
         @Test
         fun `creating a page stores a random access and secret key`() {
             val tenant = provisionTenant()
-            val page = createPage(tenant, "my-page")
-            val otherPage = createPage(tenant, "other-page")
+            val page = createPage(serviceService, tenant, "my-page")
+            val otherPage = createPage(serviceService, tenant, "other-page")
 
             val credentials = pagesService.credentials(page.id).shouldNotBeNull()
             credentials.accessKey.shouldNotBeBlank()
@@ -77,7 +56,7 @@ class PageBucketAccessCallbackTest
         @Test
         fun `resolveSecretKey returns the page secret key only for its bucket and key id`() {
             val tenant = provisionTenant()
-            val page = createPage(tenant, "my-page")
+            val page = createPage(serviceService, tenant, "my-page")
             val credentials = pagesService.credentials(page.id).shouldNotBeNull()
             val bucket = PagesService.bucket(tenant.name.name, "my-page")
 
@@ -90,8 +69,8 @@ class PageBucketAccessCallbackTest
         @Test
         fun `checkAccess grants a page's own key and rejects foreign keys and unknown buckets`() {
             val tenant = provisionTenant()
-            val page = createPage(tenant, "my-page")
-            createPage(tenant, "other-page")
+            val page = createPage(serviceService, tenant, "my-page")
+            createPage(serviceService, tenant, "other-page")
             val credentials = pagesService.credentials(page.id).shouldNotBeNull()
             val bucket = PagesService.bucket(tenant.name.name, "my-page")
             val otherBucket = PagesService.bucket(tenant.name.name, "other-page")

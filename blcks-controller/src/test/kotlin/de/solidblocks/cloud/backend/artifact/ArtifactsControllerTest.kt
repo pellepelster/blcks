@@ -1,8 +1,6 @@
 package de.solidblocks.cloud.backend.artifact
 
 import de.solidblocks.base.entities.TenantName
-import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
-import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.service.distributionZipBytes
 import de.solidblocks.cloud.backend.service.executableJarBytes
 import de.solidblocks.cloud.backend.service.zipBytes
@@ -12,9 +10,10 @@ import de.solidblocks.cloud.controller.services.javaspring.model.CreateJavaSprin
 import de.solidblocks.cloud.controller.services.javaspring.model.UpdateJavaSpringRequest
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
+import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
+import de.solidblocks.cloud.controller.testsupport.tenantPrincipal
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.artifacts.ArtifactType
-import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.tenants.TenantEntity
@@ -23,18 +22,15 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.mock.web.MockMultipartFile
 import org.springframework.web.server.ResponseStatusException
 import java.util.UUID
 
-@SpringBootTest(classes = [BackendServiceTestConfiguration::class])
+@BackendServiceTest
 @DisableJobs
-@ExtendWith(ModelTestbedExtension::class)
 class ArtifactsControllerTest
     @Autowired
     constructor(
@@ -49,15 +45,6 @@ class ArtifactsControllerTest
             return tenantService.getByName(TenantName(name), adminPermissions())!!
         }
 
-        private fun principal(tenant: TenantEntity) =
-            SolidblocksJwtPrincipal(
-                subject = UUID.randomUUID().toString(),
-                email = "actor@blcks.local",
-                groups = listOf("/${tenant.name.name}"),
-                tenant = tenant.id,
-                tenantName = tenant.name,
-            )
-
         private fun jar(content: String = "jar bytes") =
             MockMultipartFile("file", "app.jar", "application/java-archive", content.toByteArray())
 
@@ -68,7 +55,7 @@ class ArtifactsControllerTest
         private fun distribution() = MockMultipartFile("file", "app.zip", "application/zip", distributionZipBytes())
 
         private fun service(tenant: TenantEntity) =
-            javaSpringController.create(principal(tenant), CreateJavaSpringRequest(randomName("checkout")))
+            javaSpringController.create(tenantPrincipal(tenant), CreateJavaSpringRequest(randomName("checkout")))
 
         @Test
         fun `upload stores the jar as a generation of the service`() {
@@ -77,7 +64,7 @@ class ArtifactsControllerTest
 
             val artifact =
                 controller.upload(
-                    principal(tenant),
+                    tenantPrincipal(tenant),
                     UUID.fromString(service.id),
                     ArtifactType.JavaSpringJar.artifactName,
                     jar(),
@@ -97,10 +84,10 @@ class ArtifactsControllerTest
             val id = UUID.fromString(service.id)
             val name = ArtifactType.JavaSpringJar.artifactName
 
-            controller.upload(principal(tenant), id, name, jar("first"))
-            controller.upload(principal(tenant), id, name, jar("second"))
+            controller.upload(tenantPrincipal(tenant), id, name, jar("first"))
+            controller.upload(tenantPrincipal(tenant), id, name, jar("second"))
 
-            val listed = controller.list(principal(tenant), id, name)
+            val listed = controller.list(tenantPrincipal(tenant), id, name)
             listed shouldHaveSize 2
             listed.map { it.generation } shouldBe listOf(2, 1)
         }
@@ -112,7 +99,7 @@ class ArtifactsControllerTest
 
             val error =
                 shouldThrow<ResponseStatusException> {
-                    controller.upload(principal(tenant), UUID.fromString(service.id), "container-image", jar())
+                    controller.upload(tenantPrincipal(tenant), UUID.fromString(service.id), "container-image", jar())
                 }
 
             error.statusCode shouldBe HttpStatus.BAD_REQUEST
@@ -126,7 +113,7 @@ class ArtifactsControllerTest
             val error =
                 shouldThrow<ResponseStatusException> {
                     controller.upload(
-                        principal(tenant),
+                        tenantPrincipal(tenant),
                         UUID.fromString(service.id),
                         ArtifactType.JavaSpringJar.artifactName,
                         MockMultipartFile("file", "app.jar", "application/java-archive", ByteArray(0)),
@@ -142,7 +129,7 @@ class ArtifactsControllerTest
             val service = service(tenant)
             val artifact =
                 controller.upload(
-                    principal(tenant),
+                    tenantPrincipal(tenant),
                     UUID.fromString(service.id),
                     ArtifactType.JavaSpringJar.artifactName,
                     jar(),
@@ -151,7 +138,7 @@ class ArtifactsControllerTest
             val other = provisionTenant()
             val error =
                 shouldThrow<ResponseStatusException> {
-                    controller.download(principal(other), UUID.fromString(artifact.id), null)
+                    controller.download(tenantPrincipal(other), UUID.fromString(artifact.id), null)
                 }
 
             error.statusCode shouldBe HttpStatus.NOT_FOUND
@@ -163,13 +150,13 @@ class ArtifactsControllerTest
             val service = service(tenant)
             val artifact =
                 controller.upload(
-                    principal(tenant),
+                    tenantPrincipal(tenant),
                     UUID.fromString(service.id),
                     ArtifactType.JavaSpringJar.artifactName,
                     jar("the actual bytes"),
                 )
 
-            val response = controller.download(principal(tenant), UUID.fromString(artifact.id), null)
+            val response = controller.download(tenantPrincipal(tenant), UUID.fromString(artifact.id), null)
 
             response.statusCode shouldBe HttpStatus.OK
             response.body!!.inputStream.use { String(it.readBytes()) } shouldBe "the actual bytes"
@@ -181,13 +168,13 @@ class ArtifactsControllerTest
             val service = service(tenant)
             val artifact =
                 controller.upload(
-                    principal(tenant),
+                    tenantPrincipal(tenant),
                     UUID.fromString(service.id),
                     ArtifactType.JavaSpringJar.artifactName,
                     jar("0123456789"),
                 )
 
-            val response = controller.download(principal(tenant), UUID.fromString(artifact.id), "bytes=4-")
+            val response = controller.download(tenantPrincipal(tenant), UUID.fromString(artifact.id), "bytes=4-")
 
             response.statusCode shouldBe HttpStatus.PARTIAL_CONTENT
             response.headers.getFirst(HttpHeaders.CONTENT_RANGE) shouldBe "bytes 4-9/10"
@@ -200,13 +187,13 @@ class ArtifactsControllerTest
             val service = service(tenant)
             val artifact =
                 controller.upload(
-                    principal(tenant),
+                    tenantPrincipal(tenant),
                     UUID.fromString(service.id),
                     ArtifactType.JavaSpringJar.artifactName,
                     jar("0123456789"),
                 )
 
-            val response = controller.download(principal(tenant), UUID.fromString(artifact.id), "bytes=100-")
+            val response = controller.download(tenantPrincipal(tenant), UUID.fromString(artifact.id), "bytes=100-")
 
             response.statusCode shouldBe HttpStatus.REQUESTED_RANGE_NOT_SATISFIABLE
             response.headers.getFirst(HttpHeaders.CONTENT_RANGE) shouldBe "bytes */10"
@@ -218,13 +205,13 @@ class ArtifactsControllerTest
             val service = service(tenant)
             val artifact =
                 controller.upload(
-                    principal(tenant),
+                    tenantPrincipal(tenant),
                     UUID.fromString(service.id),
                     ArtifactType.JavaSpringJar.artifactName,
                     jar("0123456789"),
                 )
 
-            val response = controller.download(principal(tenant), UUID.fromString(artifact.id), "bytes=nonsense")
+            val response = controller.download(tenantPrincipal(tenant), UUID.fromString(artifact.id), "bytes=nonsense")
 
             response.statusCode shouldBe HttpStatus.OK
             response.body!!.inputStream.use { String(it.readBytes()) } shouldBe "0123456789"
@@ -236,11 +223,11 @@ class ArtifactsControllerTest
             val service = service(tenant)
             val id = UUID.fromString(service.id)
             val name = ArtifactType.JavaSpringJar.artifactName
-            val artifact = controller.upload(principal(tenant), id, name, jar())
+            val artifact = controller.upload(tenantPrincipal(tenant), id, name, jar())
 
-            controller.delete(principal(tenant), UUID.fromString(artifact.id))
+            controller.delete(tenantPrincipal(tenant), UUID.fromString(artifact.id))
 
-            controller.list(principal(tenant), id, name).shouldBeEmpty()
+            controller.list(tenantPrincipal(tenant), id, name).shouldBeEmpty()
         }
 
         /** The whole point of generations: selecting one and uploading a newer one both work. */
@@ -251,12 +238,12 @@ class ArtifactsControllerTest
             val id = UUID.fromString(service.id)
             val name = ArtifactType.JavaSpringJar.artifactName
 
-            val first = controller.upload(principal(tenant), id, name, executableJar("first"))
-            javaSpringController.update(principal(tenant), id, UpdateJavaSpringRequest(first.id))
+            val first = controller.upload(tenantPrincipal(tenant), id, name, executableJar("first"))
+            javaSpringController.update(tenantPrincipal(tenant), id, UpdateJavaSpringRequest(first.id))
 
             // a newer upload does not change what the service is set to run
-            controller.upload(principal(tenant), id, name, executableJar("second"))
-            javaSpringController.get(principal(tenant), id).artifact shouldBe first.id
+            controller.upload(tenantPrincipal(tenant), id, name, executableJar("second"))
+            javaSpringController.get(tenantPrincipal(tenant), id).artifact shouldBe first.id
         }
 
         @Test
@@ -265,11 +252,11 @@ class ArtifactsControllerTest
             val service = service(tenant)
             val id = UUID.fromString(service.id)
 
-            val artifact = controller.upload(principal(tenant), id, ArtifactType.JavaSpringJar.artifactName, jar())
+            val artifact = controller.upload(tenantPrincipal(tenant), id, ArtifactType.JavaSpringJar.artifactName, jar())
 
             val error =
                 shouldThrow<ValidationErrorsException> {
-                    javaSpringController.update(principal(tenant), id, UpdateJavaSpringRequest(artifact.id))
+                    javaSpringController.update(tenantPrincipal(tenant), id, UpdateJavaSpringRequest(artifact.id))
                 }
 
             error.errors.map { it.code } shouldBe listOf("INVALID_ARTIFACT")
@@ -288,11 +275,11 @@ class ArtifactsControllerTest
                     zipBytes("com/example/Library.class" to "bytecode"),
                 )
 
-            val artifact = controller.upload(principal(tenant), id, ArtifactType.JavaSpringJar.artifactName, library)
+            val artifact = controller.upload(tenantPrincipal(tenant), id, ArtifactType.JavaSpringJar.artifactName, library)
 
             val error =
                 shouldThrow<ValidationErrorsException> {
-                    javaSpringController.update(principal(tenant), id, UpdateJavaSpringRequest(artifact.id))
+                    javaSpringController.update(tenantPrincipal(tenant), id, UpdateJavaSpringRequest(artifact.id))
                 }
 
             error.errors.map { it.code } shouldBe listOf("UNRUNNABLE_ARTIFACT")
@@ -305,10 +292,10 @@ class ArtifactsControllerTest
             val id = UUID.fromString(service.id)
 
             val artifact =
-                controller.upload(principal(tenant), id, ArtifactType.JavaSpringJar.artifactName, distribution())
-            javaSpringController.update(principal(tenant), id, UpdateJavaSpringRequest(artifact.id))
+                controller.upload(tenantPrincipal(tenant), id, ArtifactType.JavaSpringJar.artifactName, distribution())
+            javaSpringController.update(tenantPrincipal(tenant), id, UpdateJavaSpringRequest(artifact.id))
 
-            javaSpringController.get(principal(tenant), id).artifact shouldBe artifact.id
+            javaSpringController.get(tenantPrincipal(tenant), id).artifact shouldBe artifact.id
         }
 
         @Test
@@ -319,7 +306,7 @@ class ArtifactsControllerTest
 
             val artifact =
                 controller.upload(
-                    principal(tenant),
+                    tenantPrincipal(tenant),
                     UUID.fromString(other.id),
                     ArtifactType.JavaSpringJar.artifactName,
                     jar(),
@@ -327,7 +314,7 @@ class ArtifactsControllerTest
 
             shouldThrow<Exception> {
                 javaSpringController.update(
-                    principal(tenant),
+                    tenantPrincipal(tenant),
                     UUID.fromString(service.id),
                     UpdateJavaSpringRequest(artifact.id),
                 )
@@ -341,7 +328,7 @@ class ArtifactsControllerTest
             val error =
                 shouldThrow<ResponseStatusException> {
                     controller.upload(
-                        principal(tenant),
+                        tenantPrincipal(tenant),
                         UUID.randomUUID(),
                         ArtifactType.JavaSpringJar.artifactName,
                         jar(),

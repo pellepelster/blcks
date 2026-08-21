@@ -1,0 +1,41 @@
+plugins {
+    java
+    // the standard gradle packaging plugin: `distZip` bundles the start scripts, the
+    // application jar and its runtime dependencies into one archive
+    application
+    id("org.springframework.boot") version "3.5.6"
+    id("io.spring.dependency-management") version "1.1.7"
+}
+
+group = "de.solidblocks.example"
+version = "1.0.0"
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation("org.springframework.boot:spring-boot-starter-web")
+}
+
+application {
+    mainClass = "de.solidblocks.example.javaspring.ExampleApplication"
+}
+
+// The deliverable is always `dist.zip`, whatever the project is called or versioned.
+tasks.named<Zip>("distZip") {
+    archiveFileName = "dist.zip"
+}
+
+// `dist` is the one task to remember; `build` still produces the same archive.
+tasks.register("dist") {
+    group = "distribution"
+    description = "Builds the distribution archive at build/distributions/dist.zip."
+    dependsOn(tasks.named("distZip"))
+}

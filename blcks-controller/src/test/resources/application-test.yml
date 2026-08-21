@@ -11,7 +11,22 @@ spring:
       # exhausts Postgres' max_connections once enough contexts have been created.
       maximum-pool-size: 2
 
+# The application's config leaves this without a default so a real deployment cannot start
+# without one; nothing in the tests connects to keycloak.
+keycloak:
+  admin:
+    password: test
+
 solidblocks:
   # CaddyProxyManager needs the s3 properties; service tests never touch the dir
   s3:
     data-dir: build/s3-data-test
+    # served from the same directory; the main value is an absolute path that only
+    # exists in a container
+    data-dir-web: build/s3-data-test
+
+# No actuator in tests: the main config pins it to 8090, which a locally running stack
+# already holds, and a fixed port collides between parallel test jvms anyway.
+management:
+  server:
+    port: -1

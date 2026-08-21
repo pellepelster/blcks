@@ -13,6 +13,7 @@ import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.controller.tenant.TenantService
+import de.solidblocks.cloud.controller.testsupport.anyArg
 import de.solidblocks.keycloak.KeycloakProperties
 import de.solidblocks.s3.S3Properties
 import io.kotest.matchers.collections.shouldContain
@@ -21,23 +22,12 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
-import org.mockito.ArgumentMatchers
 import org.mockito.Mockito.doThrow
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.reset
 import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
 import org.springframework.mock.env.MockEnvironment
-
-/**
- * Mockito's `any()` returns null, which Kotlin's call-site intrinsics reject for
- * non-null parameters; routing it through a Kotlin-typed helper skips the check.
- */
-@Suppress("UNCHECKED_CAST")
-private fun <T> anyArg(): T {
-    ArgumentMatchers.any<T>()
-    return null as T
-}
 
 class CaddyProxyManagerTest {
     private fun manager(

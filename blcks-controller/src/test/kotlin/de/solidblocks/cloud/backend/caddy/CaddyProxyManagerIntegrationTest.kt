@@ -8,6 +8,10 @@ import de.solidblocks.cloud.backend.service.PagesService
 import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
+import de.solidblocks.cloud.controller.testsupport.CONTAINER_PAGES_ROOT
+import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
+import de.solidblocks.cloud.controller.testsupport.caddyContainer
+import de.solidblocks.cloud.controller.testsupport.rawHttpGet
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -24,10 +28,9 @@ import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity
+import org.springframework.test.context.ActiveProfiles
 import org.testcontainers.Testcontainers
-import org.testcontainers.containers.BindMode
 import org.testcontainers.containers.GenericContainer
-import org.testcontainers.containers.wait.strategy.Wait
 import org.testcontainers.junit.jupiter.Container
 import software.amazon.awssdk.http.ContentStreamProvider
 import software.amazon.awssdk.http.SdkHttpMethod
@@ -48,9 +51,6 @@ private const val APPLICATION_PORT = 18099
 /** Fixed management port, so parallel test JVMs do not collide on the default. */
 private const val MANAGEMENT_PORT = 18098
 
-/** Where the S3 storage root is mounted inside the caddy container. */
-private const val CONTAINER_PAGES_ROOT = "/srv/pages"
-
 /**
  * End to end: on startup [CaddyProxyManager] registers `api.<root-domain>` in a real
  * Caddy, and a request carrying that host name is proxied through to this application.
@@ -61,6 +61,7 @@ private const val CONTAINER_PAGES_ROOT = "/srv/pages"
  * routes on (a raw socket is used because the JDK http clients block that header).
  */
 @TestcontainersExtension
+@ActiveProfiles(TEST_PROFILE)
 @SpringBootTest(
     classes = [
         BackendServiceTestConfiguration::class,
@@ -177,7 +178,7 @@ class CaddyProxyManagerIntegrationTest
 
             val headers = signedS3Headers(caddyProxyManager.s3Host, "/$bucket", credentials)
             val response =
-                get(
+                rawHttpGet(
                     caddy.host,
                     caddy.getMappedPort(80),
                     host = caddyProxyManager.s3Host,
@@ -284,14 +285,6 @@ class CaddyProxyManagerIntegrationTest
             @Container
             @JvmStatic
             val caddy: GenericContainer<*> =
-                GenericContainer("caddy:latest")
-                    .withCommand(
-                        "sh",
-                        "-c",
-                        """printf "{\n\tadmin 0.0.0.0:2019 {\n\t\torigins localhost 127.0.0.1\n\t}\n}\n" > /etc/caddy/Caddyfile && caddy run --config /etc/caddy/Caddyfile""",
-                    ).withExposedPorts(2019, 80)
-                    .withAccessToHost(true)
-                    .withFileSystemBind(pagesRoot.toString(), CONTAINER_PAGES_ROOT, BindMode.READ_ONLY)
-                    .waitingFor(Wait.forHttp("/config/").forPort(2019))
+                caddyContainer(pagesRoot, accessToHost = true)
         }
     }

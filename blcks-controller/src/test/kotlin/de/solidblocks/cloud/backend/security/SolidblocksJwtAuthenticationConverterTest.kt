@@ -1,13 +1,11 @@
 package de.solidblocks.cloud.backend.security
 
-import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
+import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
+import de.solidblocks.cloud.controller.testsupport.provisionTenant
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
-import de.solidblocks.cloud.model.randomName
-import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
-import de.solidblocks.cloud.model.tenants.TenantEntity
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -16,9 +14,11 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException
+import org.springframework.test.context.ActiveProfiles
 import java.time.Instant
 import java.util.UUID
 
+@ActiveProfiles(TEST_PROFILE)
 @SpringBootTest(
     classes = [
         BackendServiceTestConfiguration::class,
@@ -47,16 +47,11 @@ class SolidblocksJwtAuthenticationConverterTest
             .build()
 
         /** A tenant with one user, the way registration leaves it: a group here and a row there. */
-        private fun provisionTenant(subject: String): TenantEntity {
-            val name = randomName("tenant")
-            tenantProvisioner.provision(name, subject)
-            return tenantService.getByName(TenantName(name), adminPermissions())!!
-        }
 
         @Test
         fun `resolves the principal's tenant id from the group`() {
             val subject = UUID.randomUUID().toString()
-            val tenant = provisionTenant(subject)
+            val tenant = provisionTenant(tenantProvisioner, tenantService, subject = subject)
 
             val principal =
                 converter.convert(jwt(listOf("/${tenant.name.name}"), subject)).principal as SolidblocksJwtPrincipal
@@ -83,7 +78,7 @@ class SolidblocksJwtAuthenticationConverterTest
         fun `rejects a token for a subject this side has never seen`() {
             // a keycloak user put into the group by hand has no row here, and the row is
             // what says they are a member of the tenant
-            val tenant = provisionTenant(UUID.randomUUID().toString())
+            val tenant = provisionTenant(tenantProvisioner, tenantService, subject = UUID.randomUUID().toString())
 
             shouldThrow<InvalidBearerTokenException> {
                 converter.convert(jwt(listOf("/${tenant.name.name}"), UUID.randomUUID().toString()))
@@ -95,8 +90,8 @@ class SolidblocksJwtAuthenticationConverterTest
             // the group is what a keycloak-side move would change, so a token can name a
             // tenant the user was never registered for - it must not read that tenant
             val subject = UUID.randomUUID().toString()
-            provisionTenant(subject)
-            val other = provisionTenant(UUID.randomUUID().toString())
+            provisionTenant(tenantProvisioner, tenantService, subject = subject)
+            val other = provisionTenant(tenantProvisioner, tenantService, subject = UUID.randomUUID().toString())
 
             shouldThrow<InvalidBearerTokenException> {
                 converter.convert(jwt(listOf("/${other.name.name}"), subject))

@@ -2,9 +2,8 @@ package de.solidblocks.cloud.backend.secret
 
 import de.solidblocks.base.EncryptedSecret
 import de.solidblocks.base.SolidblocksBaseConfiguration.Companion.INSECURE_DEFAULT_SECRET_KEY
-import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
+import de.solidblocks.cloud.controller.testsupport.BackendServiceTestWithRotatedKeys
 import de.solidblocks.cloud.model.extension.ModelTestbed
-import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.core.secret.SecretService
 import io.kotest.assertions.throwables.shouldThrow
@@ -12,20 +11,9 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
 
-@SpringBootTest(
-    classes = [
-        BackendServiceTestConfiguration::class,
-    ],
-    properties = [
-        "solidblocks.secret-keys.1=insecure-default-secret-key",
-        "solidblocks.secret-keys.2=the-rotated-key",
-    ],
-)
-@ExtendWith(ModelTestbedExtension::class)
+@BackendServiceTestWithRotatedKeys
 class SecretServiceTest
     @Autowired
     constructor(
