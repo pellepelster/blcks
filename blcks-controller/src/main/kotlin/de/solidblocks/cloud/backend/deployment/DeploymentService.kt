@@ -153,18 +153,15 @@ class DeploymentService(
 
     /**
      * What the deployment provisions, which is whatever the manager of its service type says a
-     * deployment of that service needs. The deployment carries only a reference to its service, so
-     * the entity is read back here rather than passed along by the caller.
+     * deployment of that service needs. A manager gets the deployment and nothing else: it already
+     * carries the service reference, and reading the entity back from inside a manager would make
+     * the registry's own members depend on the service that owns the registry.
      */
     fun createResourceGroup(deployment: DeploymentEntity): ResourceGroup {
         val manager =
             serviceManagerRegistry.byType(deployment.service.type)
                 ?: throw IllegalStateException("no manager for service type '${deployment.service.type}'")
 
-        val service =
-            serviceService.get(deployment.service.id, adminPermissions())
-                ?: throw IllegalStateException("deployment ${deployment.id.uuid} references unknown service ${deployment.service.id.uuid}")
-
-        return manager.createResourceGroup(service)
+        return manager.createResourceGroup(deployment)
     }
 }

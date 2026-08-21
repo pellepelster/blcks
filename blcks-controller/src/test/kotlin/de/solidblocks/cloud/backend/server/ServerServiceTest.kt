@@ -16,8 +16,8 @@ import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
-import de.solidblocks.provisioner.ansible.AnsibleRoles
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -110,7 +110,7 @@ class ServerServiceTest
         }
 
         @Test
-        fun `createResourceGroup wires the ansible roles to the events endpoint with the server's api secret`(modelTestbed: ModelTestbed) {
+        fun `a server provisions nothing of its own`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
             seedServerType(providerService, serverTypeService, "cx21")
             val server =
@@ -119,19 +119,8 @@ class ServerServiceTest
                     .server
                     .shouldBeInstanceOf<EnvironmentServerEntity>()
 
-            val group = serverService.createResourceGroup(server)
-
-            val ansibleRoles =
-                group.resources
-                    .filterIsInstance<AnsibleRoles>()
-                    .single()
-
-            val httpNotify = ansibleRoles.httpNotify!!
-            httpNotify.url shouldBe "http://localhost:8080/api/v1/ansible/events"
-            httpNotify.token!!.type shouldBe SecretType.ServerApiSecret
-            httpNotify.token!!.scope shouldBe server.id
-
-            ansibleRoles.eventMetadata shouldBe mapOf("server-resource-id" to server.resourceId.id)
+            // the machine and what runs on it belong to the deployment's group now
+            serverService.createResourceGroup(server).resources.shouldBeEmpty()
         }
 
         @Test

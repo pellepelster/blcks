@@ -1,15 +1,16 @@
 package de.solidblocks.cloud.controller.services.javaspring
 
-import de.solidblocks.base.entities.ServiceId
+import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
-import de.solidblocks.cloud.backend.service.ServiceService
+import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.testsupport.ApiClient
 import de.solidblocks.cloud.controller.testsupport.IntegrationAuth
 import de.solidblocks.cloud.controller.testsupport.RealSecurityTestConfiguration
 import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
 import de.solidblocks.cloud.controller.testsupport.stubRegistration
+import de.solidblocks.cloud.model.ModelConstants.serverName
 import de.solidblocks.cloud.model.artifacts.ArtifactType
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
@@ -27,7 +28,6 @@ import org.awaitility.kotlin.await
 import org.awaitility.kotlin.until
 import org.awaitility.kotlin.withPollInterval
 import org.junit.jupiter.api.AfterEach
-import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
@@ -61,14 +61,14 @@ import java.util.UUID
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
 )
 @Import(RealSecurityTestConfiguration::class)
-@Tag("integration")
+// @Tag("integration")
 @ExtendWith(ModelTestbedExtension::class)
 class JavaSpringServiceIntegrationTest
     @Autowired
     constructor(
         @param:LocalServerPort private val port: Int,
         private val tenantService: TenantService,
-        private val serviceService: ServiceService,
+        private val deploymentService: DeploymentService,
         // the stand-in from BackendServiceTestConfiguration; registering only has to get a
         // subject and a group id back, which is all of keycloak this path touches
         private val keycloakManager: KeycloakManager,
@@ -152,17 +152,6 @@ class JavaSpringServiceIntegrationTest
             service["type"].asText() shouldBe "java-spring"
             val serviceId = service["id"].asText()
 
-            // The server the apply creates is named after the service's resource id, which the api
-            // response does not carry. Registered for cleanup now rather than after the wait: the
-            // apply runs on its own schedule, so a failure anywhere below can still leave one.
-            val hetznerName =
-                serviceService
-                    .get(ServiceId(UUID.fromString(serviceId)), adminPermissions())
-                    .shouldNotBeNull()
-                    .resourceId
-                    .id
-            createdServer = hetznerName
-
             // upload the distribution the example project builds
             val zip = exampleDistZip()
             val uploaded =
@@ -218,9 +207,20 @@ class JavaSpringServiceIntegrationTest
                 "${tenant.name.name}-${environment["name"].asText()}-${service["name"].asText()}-"
             serverName shouldEndWith server["resourceId"].asText()
 
+            // What the machine is called at hetzner, from the one function that decides that -
+            // the api reports the display name, which is a different string. Registered for
+            // cleanup as soon as it is known, before the wait: the apply runs on its own
+            // schedule, so a failure below can still leave a server behind.
+            val hetznerName =
+                deploymentService
+                    .get(DeploymentId(UUID.fromString(deployment["id"].asText())), adminPermissions())
+                    .shouldNotBeNull()
+                    .let { serverName(it) }
+                    .shouldNotBeNull()
+            createdServer = hetznerName
+
             // From here the jobs take over: the deployment's diff finds the server missing at
-            // hetzner, schedules the apply, and the apply creates it. The name is the service's
-            // resource id, which is what JavaSpringService puts in the resource group.
+            // hetzner, schedules the apply, and the apply creates it.
 
             await atMost ofMinutes(3) withPollInterval ofSeconds(5) until {
                 runBlocking { hetzner.servers.get(hetznerName) } != null
@@ -231,8 +231,9 @@ class JavaSpringServiceIntegrationTest
         }
 
         /**
-         * The apply creates a real server, so it is removed even when the test failed before
-         * asserting - a leaked one bills until somebody notices.
+         * The apply creates a real server and the ssh key it was handed, both named the same, so
+         * both go even when the test failed before asserting - a leaked server bills until
+         * somebody notices, and a leaked key just piles up.
          */
         @AfterEach
         fun destroyCreatedServer() {
@@ -241,6 +242,7 @@ class JavaSpringServiceIntegrationTest
 
             runBlocking {
                 hetzner.servers.get(name)?.let { hetzner.servers.delete(it.id) }
+                hetzner.sshKeys.get(name)?.let { hetzner.sshKeys.delete(it.id) }
             }
         }
 

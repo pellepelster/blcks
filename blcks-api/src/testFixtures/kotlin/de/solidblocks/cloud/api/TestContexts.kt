@@ -3,7 +3,7 @@ package de.solidblocks.cloud.api
 import de.solidblocks.cloud.api.log.LogContext
 import de.solidblocks.cloud.api.log.TimingLogContext
 import de.solidblocks.cloud.api.resources.BaseResource
-import de.solidblocks.cloud.api.resources.InfrastructureResourceLookup
+import de.solidblocks.cloud.api.resources.BaseResourceLookup
 
 object TestLogContext : LogContext {
     override val indent: Int get() = 0
@@ -32,15 +32,11 @@ object TestLogContext : LogContext {
 // Nested lookups resolve to "not found"; tests that need real lookups bring their own
 // context (see TestApplyContext for a lookup-provider-driven implementation).
 object TestLookupContext : ProvisionerLookupContext {
-    override fun <RuntimeType, ResourceLookupType : InfrastructureResourceLookup<RuntimeType>> lookup(
-        lookup: ResourceLookupType,
-    ): RuntimeType? = null
+    override fun <RuntimeType, ResourceLookupType : BaseResourceLookup<RuntimeType>> lookup(lookup: ResourceLookupType): RuntimeType? = null
 }
 
 object TestDiffContext : ProvisionerDiffContext {
-    override fun <RuntimeType, ResourceLookupType : InfrastructureResourceLookup<RuntimeType>> lookup(
-        lookup: ResourceLookupType,
-    ): RuntimeType? = null
+    override fun <RuntimeType, ResourceLookupType : BaseResourceLookup<RuntimeType>> lookup(lookup: ResourceLookupType): RuntimeType? = null
 
     override val log: LogContext get() = TestLogContext
 
@@ -48,9 +44,7 @@ object TestDiffContext : ProvisionerDiffContext {
 }
 
 object TestDestroyContext : ProvisionerDestroyContext {
-    override fun <RuntimeType, ResourceLookupType : InfrastructureResourceLookup<RuntimeType>> lookup(
-        lookup: ResourceLookupType,
-    ): RuntimeType? = null
+    override fun <RuntimeType, ResourceLookupType : BaseResourceLookup<RuntimeType>> lookup(lookup: ResourceLookupType): RuntimeType? = null
 
     override val log: LogContext get() = TestLogContext
 }

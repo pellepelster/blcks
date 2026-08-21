@@ -69,7 +69,10 @@ abstract class BaseResourceGroupDiffJob<T, ID, NAME, RESOURCE, S>(
             logger.info { "diff for ${entity.logText()} has changes" }
             // An interrupted diff must not hand work to an apply job the entity no longer owns.
             checkInterrupted("scheduling apply")
-            onDiff(entity, entityStatusService.latest(entity)?.status)
+            // The status this diff found the entity in, read before the pending status below
+            // replaces it - the scheduling itself waits for the lock this run holds.
+            val currentStatus = entityStatusService.latest(entity)?.status
+            afterUnlock { onDiff(entity, currentStatus) }
             pendingStatus
         } else {
             logger.info { "diff for ${entity.logText()} has no changes" }

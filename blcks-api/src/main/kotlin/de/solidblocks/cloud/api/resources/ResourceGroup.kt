@@ -69,7 +69,7 @@ private fun List<BaseResource>.createResourceGraph(): Graph<BaseResource, Defaul
     val infrastructureResources =
         allResources.filterIsInstance<BaseInfrastructureResource<*>>().toSet()
     val infrastructureLookupResources =
-        allResources.filterIsInstance<InfrastructureResourceLookup<*>>().toSet()
+        allResources.filterIsInstance<BaseResourceLookup<*>>().toSet()
 
     val lookupMappings =
         infrastructureLookupResources.associateWith { lookup ->
@@ -81,7 +81,7 @@ private fun List<BaseResource>.createResourceGraph(): Graph<BaseResource, Defaul
         resource.dependsOn.forEach { target ->
             when (target) {
                 is BaseInfrastructureResource<*> -> graph.addEdge(resource, target)
-                is InfrastructureResourceLookup<*> -> {
+                is BaseResourceLookup<*> -> {
                     if (lookupMappings[target] != null) {
                         graph.addEdge(resource, lookupMappings[target])
                     }

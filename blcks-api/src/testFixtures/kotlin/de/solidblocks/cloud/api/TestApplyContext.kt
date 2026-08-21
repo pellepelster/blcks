@@ -3,10 +3,10 @@ package de.solidblocks.cloud.api
 import de.solidblocks.cloud.api.log.LogContext
 import de.solidblocks.cloud.api.resources.BaseInfrastructureResourceRuntime
 import de.solidblocks.cloud.api.resources.BaseResource
-import de.solidblocks.cloud.api.resources.InfrastructureResourceLookup
+import de.solidblocks.cloud.api.resources.BaseResourceLookup
 import kotlinx.coroutines.runBlocking
 
-private typealias AnyLookup = InfrastructureResourceLookup<BaseInfrastructureResourceRuntime>
+private typealias AnyLookup = BaseResourceLookup<BaseInfrastructureResourceRuntime>
 
 private typealias AnyLookupProvider = ResourceLookupProvider<AnyLookup, BaseInfrastructureResourceRuntime>
 
@@ -25,9 +25,7 @@ open class TestProvisionerContext(
 
     override fun hasPendingChange(resource: BaseResource) = false
 
-    override fun <RuntimeType, ResourceLookupType : InfrastructureResourceLookup<RuntimeType>> lookup(
-        lookup: ResourceLookupType,
-    ): RuntimeType? {
+    override fun <RuntimeType, ResourceLookupType : BaseResourceLookup<RuntimeType>> lookup(lookup: ResourceLookupType): RuntimeType? {
         val provider =
             lookupProviders.singleOrNull { it.supportedLookupType == lookup::class }
                 ?: throw RuntimeException("no lookup provider for '${lookup::class.qualifiedName}'")

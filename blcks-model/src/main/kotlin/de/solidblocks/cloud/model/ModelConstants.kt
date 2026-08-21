@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.model
 
 import com.github.f4b6a3.uuid.UuidCreator
+import de.solidblocks.base.entities.ServerResourceId
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentEntityReference
@@ -8,7 +9,6 @@ import de.solidblocks.cloud.model.servers.BaseServerEntity
 import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import de.solidblocks.cloud.model.servers.ServerEntity
 import de.solidblocks.cloud.model.servers.TenantServerEntity
-import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.cloud.model.tenants.TenantEntityReference
 import java.time.OffsetDateTime
@@ -42,13 +42,29 @@ object ModelConstants {
 
     fun deploymentResourceId(entity: DeploymentEntity) = "deployment-${environmentResourceId(entity.environment)}-${entity.resourceId}"
 
-    fun serversResourceId(entity: EnvironmentServerEntity) = "${environmentResourceId(entity.environment)}-${entity.resourceId}"
+    /**
+     * What a server is called at the provider it runs on. Every tenant's machines share one
+     * provider account, so a name has to be unique across all of them - display names are only
+     * unique inside their own environment - and it has to stay put for the machine's whole life,
+     * which is what resource ids give.
+     *
+     * The single definition of that name: a deployment carries its server only as a reference, so
+     * the environment comes from whoever holds it, but both sides name the same server the same.
+     */
+    fun serverName(
+        environment: EnvironmentEntityReference,
+        server: ServerResourceId,
+    ) = "${environmentResourceId(environment)}-$server"
+
+    fun serverName(entity: EnvironmentServerEntity) = serverName(entity.environment, entity.resourceId)
+
+    fun serverName(deployment: DeploymentEntity) = deployment.server?.let { serverName(deployment.environment, it.resourceId) }
 
     fun serverResourceId(entity: BaseServerEntity) =
         when (entity) {
             is ServerEntity -> entity.resourceId.id
             is TenantServerEntity -> "${tenantResourceId(entity.tenant)}-${entity.resourceId}"
-            is EnvironmentServerEntity -> "${environmentResourceId(entity.environment)}-${entity.resourceId}"
+            is EnvironmentServerEntity -> serverName(entity)
         }
 
     /** All of a tenant's data below the storage root - one recursive delete wipes the tenant. */
@@ -81,6 +97,4 @@ object ModelConstants {
         tenantResourceId: String,
         serviceResourceId: String,
     ) = "${tenantDataDir(tenantResourceId)}/services/$serviceResourceId/$SERVICE_S3_DATA_DIRECTORY"
-
-    fun serviceS3DataDir(entity: ServiceEntity) = serviceS3DataDir(entity.resourceGroup.tenant.resourceId.id, entity.resourceId.id)
 }

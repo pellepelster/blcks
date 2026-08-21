@@ -1,9 +1,9 @@
 package de.solidblocks.provisioner.hetzner.cloud.ssh
 
-import de.solidblocks.cloud.api.resources.InfrastructureResourceLookup
+import de.solidblocks.cloud.api.resources.BaseResourceLookup
 
 class HetznerSSHKeyLookup(
     name: String,
-) : InfrastructureResourceLookup<HetznerSSHKeyRuntime>(name, emptySet()) {
+) : BaseResourceLookup<HetznerSSHKeyRuntime>(name, emptySet()) {
     override fun logText() = "SSH key '$name'"
 }

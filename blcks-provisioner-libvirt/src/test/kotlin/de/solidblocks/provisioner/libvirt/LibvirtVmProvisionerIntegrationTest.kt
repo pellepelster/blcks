@@ -96,7 +96,7 @@ open class LibvirtVmProvisionerIntegrationTest
                     val applied = provisioner.apply(resource, applyContext)
                     applied.shouldBeInstanceOf<Success<LibvirtVmRuntime>>()
                     applied.data.running shouldBe true
-                    applied.data.ip.shouldNotBeNull()
+                    applied.data.ipAddress.shouldNotBeNull()
 
                     val runtime =
                         provisioner.lookup(

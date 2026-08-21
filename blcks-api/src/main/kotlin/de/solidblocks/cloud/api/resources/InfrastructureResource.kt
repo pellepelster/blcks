@@ -10,7 +10,7 @@ abstract class BaseInfrastructureResource<RuntimeType>(
 ) : BaseResource(name, dependsOn) {
     abstract val lookupType: KClass<*>
 
-    abstract fun asLookup(): InfrastructureResourceLookup<*>
+    abstract fun asLookup(): BaseResourceLookup<*>
 }
 
 abstract class BaseLabeledInfrastructureResource<RuntimeType>(

@@ -15,8 +15,8 @@ import de.solidblocks.cloud.api.endpoint.Endpoint
 import de.solidblocks.cloud.api.resources.BaseInfrastructureResource
 import de.solidblocks.cloud.api.resources.BaseInfrastructureResourceRuntime
 import de.solidblocks.cloud.api.resources.BaseResource
+import de.solidblocks.cloud.api.resources.BaseResourceLookup
 import de.solidblocks.cloud.api.resources.EndpointResourceRuntime
-import de.solidblocks.cloud.api.resources.InfrastructureResourceLookup
 
 class EndpointResourceRuntimeImpl(
     val name: String,
@@ -26,7 +26,7 @@ class EndpointResourceRuntimeImpl(
 
 class EndpointResourceLookup(
     name: String,
-) : InfrastructureResourceLookup<EndpointResourceRuntimeImpl>(name, emptySet())
+) : BaseResourceLookup<EndpointResourceRuntimeImpl>(name, emptySet())
 
 class EndpointResource(
     name: String,

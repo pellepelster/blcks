@@ -22,8 +22,8 @@ import de.solidblocks.cloud.api.log.TimingLogContext
 import de.solidblocks.cloud.api.resources.BaseInfrastructureResource
 import de.solidblocks.cloud.api.resources.BaseInfrastructureResourceRuntime
 import de.solidblocks.cloud.api.resources.BaseResource
+import de.solidblocks.cloud.api.resources.BaseResourceLookup
 import de.solidblocks.cloud.api.resources.EndpointResourceRuntime
-import de.solidblocks.cloud.api.resources.InfrastructureResourceLookup
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.api.resources.hierarchicalResourceList
 import de.solidblocks.cloud.provisioner.ProvisionersRegistry
@@ -81,7 +81,7 @@ open class Provisioner(
     // Nested lookups resolve through the registry with this same context.
     private fun lookupContext(): ProvisionerLookupContext =
         object : ProvisionerLookupContext {
-            override fun <RuntimeType, ResourceLookupType : InfrastructureResourceLookup<RuntimeType>> lookup(lookup: ResourceLookupType) =
+            override fun <RuntimeType, ResourceLookupType : BaseResourceLookup<RuntimeType>> lookup(lookup: ResourceLookupType) =
                 registry.lookup(lookup, this)
         }
 
@@ -93,7 +93,7 @@ open class Provisioner(
             // The backend diffs every resource itself, so nothing is ever pending.
             override fun hasPendingChange(resource: BaseResource) = false
 
-            override fun <RuntimeType, ResourceLookupType : InfrastructureResourceLookup<RuntimeType>> lookup(lookup: ResourceLookupType) =
+            override fun <RuntimeType, ResourceLookupType : BaseResourceLookup<RuntimeType>> lookup(lookup: ResourceLookupType) =
                 lookupContext.lookup(lookup)
         }
     }
@@ -103,7 +103,7 @@ open class Provisioner(
         return object : ProvisionerApplyContext {
             override val log = nullLogger
 
-            override fun <RuntimeType, ResourceLookupType : InfrastructureResourceLookup<RuntimeType>> lookup(lookup: ResourceLookupType) =
+            override fun <RuntimeType, ResourceLookupType : BaseResourceLookup<RuntimeType>> lookup(lookup: ResourceLookupType) =
                 lookupContext.lookup(lookup)
         }
     }
@@ -113,7 +113,7 @@ open class Provisioner(
         return object : ProvisionerDestroyContext {
             override val log = nullLogger
 
-            override fun <RuntimeType, ResourceLookupType : InfrastructureResourceLookup<RuntimeType>> lookup(lookup: ResourceLookupType) =
+            override fun <RuntimeType, ResourceLookupType : BaseResourceLookup<RuntimeType>> lookup(lookup: ResourceLookupType) =
                 lookupContext.lookup(lookup)
         }
     }
@@ -384,7 +384,7 @@ fun BaseInfrastructureResource<*>.dependsOnAnyOf(missing: Set<BaseInfrastructure
     this.dependsOn.any { dependency ->
         when (dependency) {
             is BaseInfrastructureResource<*> -> dependency in missing
-            is InfrastructureResourceLookup<*> -> missing.any { it.lookupType == dependency::class }
+            is BaseResourceLookup<*> -> missing.any { it.lookupType == dependency::class }
             else -> false
         }
     }

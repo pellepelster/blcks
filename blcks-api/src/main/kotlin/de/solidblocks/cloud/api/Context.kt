@@ -2,15 +2,14 @@ package de.solidblocks.cloud.api
 
 import de.solidblocks.cloud.api.log.LogContext
 import de.solidblocks.cloud.api.resources.BaseResource
-import de.solidblocks.cloud.api.resources.InfrastructureResourceLookup
+import de.solidblocks.cloud.api.resources.BaseResourceLookup
 
 interface ProvisionerLookupContext {
-    fun <RuntimeType, ResourceLookupType : InfrastructureResourceLookup<RuntimeType>> lookup(lookup: ResourceLookupType): RuntimeType?
+    fun <RuntimeType, ResourceLookupType : BaseResourceLookup<RuntimeType>> lookup(lookup: ResourceLookupType): RuntimeType?
 }
 
-fun <RuntimeType, ResourceLookupType : InfrastructureResourceLookup<RuntimeType>> ProvisionerLookupContext.ensureLookup(
-    lookup: ResourceLookupType,
-) = lookup(lookup) ?: throw RuntimeException("${lookup.logText()} not found")
+fun <RuntimeType, ResourceLookupType : BaseResourceLookup<RuntimeType>> ProvisionerLookupContext.ensureLookup(lookup: ResourceLookupType) =
+    lookup(lookup) ?: throw RuntimeException("${lookup.logText()} not found")
 
 interface ProvisionerLogContext {
     val log: LogContext

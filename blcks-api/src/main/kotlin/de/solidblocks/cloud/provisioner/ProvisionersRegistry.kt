@@ -13,19 +13,20 @@ import de.solidblocks.cloud.api.lookup.ListableResourceLookupProvider
 import de.solidblocks.cloud.api.resources.BaseInfrastructureResource
 import de.solidblocks.cloud.api.resources.BaseInfrastructureResourceRuntime
 import de.solidblocks.cloud.api.resources.BaseResource
+import de.solidblocks.cloud.api.resources.BaseResourceLookup
 import de.solidblocks.cloud.api.resources.InfrastructureResourceLookup
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.runBlocking
 import kotlin.reflect.KClass
 
 private typealias AnyLookupProvider =
-    ResourceLookupProvider<InfrastructureResourceLookup<BaseInfrastructureResourceRuntime>, BaseInfrastructureResourceRuntime>
+    ResourceLookupProvider<BaseResourceLookup<BaseInfrastructureResourceRuntime>, BaseInfrastructureResourceRuntime>
 
 private typealias AnyProvisioner =
     ResourceProvisioner<
         BaseInfrastructureResource<BaseInfrastructureResourceRuntime>,
         BaseInfrastructureResourceRuntime,
-        InfrastructureResourceLookup<BaseInfrastructureResourceRuntime>,
+        BaseResourceLookup<BaseInfrastructureResourceRuntime>,
     >
 
 /**
@@ -96,13 +97,13 @@ class ProvisionersRegistry(
     ): Result<ResourceDiff> = provisioner(resource).diff(resource as BaseInfrastructureResource<BaseInfrastructureResourceRuntime>, context)
 
     @Suppress("UNCHECKED_CAST")
-    suspend fun <LookupType : InfrastructureResourceLookup<*>> destroy(
+    suspend fun <LookupType : BaseResourceLookup<*>> destroy(
         lookup: LookupType,
         context: ProvisionerDestroyContext,
     ): Boolean {
         val provisioner = provisioner(lookup)
         return if (provisioner is DestroyableResourceProvisioner<*>) {
-            (provisioner as DestroyableResourceProvisioner<InfrastructureResourceLookup<*>>).destroy(
+            (provisioner as DestroyableResourceProvisioner<BaseResourceLookup<*>>).destroy(
                 lookup,
                 context,
             )
@@ -123,13 +124,13 @@ class ProvisionersRegistry(
 
             @Suppress("UNCHECKED_CAST")
             provider.lookup(
-                lookup as InfrastructureResourceLookup<BaseInfrastructureResourceRuntime>,
+                lookup as BaseResourceLookup<BaseInfrastructureResourceRuntime>,
                 context,
             ) as RuntimeType?
         }
 
     @Suppress("UNCHECKED_CAST")
-    suspend fun <LookupType : InfrastructureResourceLookup<RuntimeType>, RuntimeType : BaseInfrastructureResourceRuntime> list(
+    suspend fun <LookupType : BaseResourceLookup<RuntimeType>, RuntimeType : BaseInfrastructureResourceRuntime> list(
         clazz: KClass<*>,
     ): List<LookupType> {
         val provider =

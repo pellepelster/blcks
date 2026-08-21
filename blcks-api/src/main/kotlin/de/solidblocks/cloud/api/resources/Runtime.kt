@@ -10,6 +10,18 @@ abstract class BaseInfrastructureResourceRuntime {
     open fun logText(): String = this.toString()
 }
 
+/**
+ * A runtime describing a machine something can be applied to over ssh. How the address is come by
+ * differs per provider - a libvirt domain reports one once it has booted, a hetzner server carries
+ * its public one - but everything applied on top only needs to know where to connect.
+ */
+interface ServerResourceRuntime {
+    /** Where the server is reachable, or null while it has no address yet. */
+    val ipAddress: String?
+
+    val sshPort: Int get() = 22
+}
+
 interface EndpointResourceRuntime {
     val endpoints: List<Endpoint>
 }

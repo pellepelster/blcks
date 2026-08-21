@@ -11,7 +11,7 @@ import de.solidblocks.cloud.api.TestLogContext
 import de.solidblocks.cloud.api.TestLookupContext
 import de.solidblocks.cloud.api.diff.ResourceDiff
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus
-import de.solidblocks.cloud.api.resources.InfrastructureResourceLookup
+import de.solidblocks.cloud.api.resources.BaseResourceLookup
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.core.lookup.SecretLookup
@@ -59,7 +59,7 @@ class AnsibleRolesProvisionerIntegrationTest {
                 object : ProvisionerApplyContext {
                     override val log = TestLogContext
 
-                    override fun <RuntimeType, ResourceLookupType : InfrastructureResourceLookup<RuntimeType>> lookup(
+                    override fun <RuntimeType, ResourceLookupType : BaseResourceLookup<RuntimeType>> lookup(
                         lookup: ResourceLookupType,
                     ): RuntimeType? =
                         when (lookup) {
@@ -84,9 +84,9 @@ class AnsibleRolesProvisionerIntegrationTest {
             try {
                 val appliedVm = libvirtProvisioner.apply(vm, applyContext)
                 appliedVm.shouldBeInstanceOf<Success<LibvirtVmRuntime>>()
-                val ip = appliedVm.data.ip.shouldNotBeNull()
+                val ip = appliedVm.data.ipAddress.shouldNotBeNull()
 
-                val resource = AnsibleRoles(vm, listOf(PostgresStandaloneRole("test", "/data", "secret")))
+                val resource = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, listOf(PostgresStandaloneRole("test", "/data", "secret")))
 
                 // no plan mode: the diff is up to date even though the roles never ran
                 val diff = provisioner.diff(resource, TestDiffContext)

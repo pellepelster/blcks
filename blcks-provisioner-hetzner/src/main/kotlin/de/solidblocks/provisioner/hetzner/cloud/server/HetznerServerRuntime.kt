@@ -5,6 +5,7 @@ import de.solidblocks.cloud.api.endpoint.Endpoint
 import de.solidblocks.cloud.api.endpoint.EndpointProtocol
 import de.solidblocks.cloud.api.resources.BaseLabeledInfrastructureResourceRuntime
 import de.solidblocks.cloud.api.resources.EndpointResourceRuntime
+import de.solidblocks.cloud.api.resources.ServerResourceRuntime
 import de.solidblocks.hetzner.cloud.HetznerApi
 import de.solidblocks.hetzner.cloud.model.HetznerLocation
 import de.solidblocks.hetzner.cloud.model.HetznerServerType
@@ -25,9 +26,13 @@ class HetznerServerRuntime(
     val privateIpv4: String?,
     val publicIpv4: String?,
     override val endpoints: List<Endpoint>,
-    val sshPort: Int = 22,
+    override val sshPort: Int = 22,
 ) : BaseLabeledInfrastructureResourceRuntime(labels),
-    EndpointResourceRuntime {
+    EndpointResourceRuntime,
+    ServerResourceRuntime {
+    /** The private address is only reachable from inside the network, so ssh uses the public one. */
+    override val ipAddress: String? get() = publicIpv4
+
     override fun logText() = "server '$name'"
 }
 

@@ -2,6 +2,7 @@ package de.solidblocks.cloud.backend.service
 
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.entities.ArtifactId
+import de.solidblocks.cloud.ansible.roles.CommonRole
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.service.model.ArtifactConfigurationOption
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainer
@@ -11,13 +12,20 @@ import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationCr
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationEditor
 import de.solidblocks.cloud.backend.service.model.TextConfigurationOption
 import de.solidblocks.cloud.backend.service.model.valueOf
+import de.solidblocks.cloud.model.ModelConstants.serverName
 import de.solidblocks.cloud.model.artifacts.ArtifactType
+import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
+import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.core.artifact.ArtifactService
+import de.solidblocks.core.lookup.SecretLookup
+import de.solidblocks.core.secret.SecretService
 import de.solidblocks.hetzner.cloud.model.HetznerLocation
 import de.solidblocks.hetzner.cloud.model.HetznerServerType
+import de.solidblocks.provisioner.ansible.AnsibleRoles
 import de.solidblocks.provisioner.hetzner.cloud.server.HetznerServer
+import de.solidblocks.provisioner.hetzner.cloud.ssh.HetznerSSHKey
 import org.springframework.stereotype.Component
 import java.util.UUID
 
@@ -35,6 +43,7 @@ import java.util.UUID
 @Component
 class JavaSpringService(
     private val artifactService: ArtifactService,
+    private val secretService: SecretService,
 ) : ServiceManager {
     override val type = TYPE
 
@@ -76,25 +85,47 @@ class JavaSpringService(
         )
 
     /**
-     * A single server to run the application on. Its name is the service's resource id, so the
-     * server a deployment reconciles is identifiable as this service's without consulting the
-     * database, and re-running the diff finds the same one rather than creating another.
+     * The machine the application runs on, with the common role applied to it.
      *
-     * Size and location are fixed for now: nothing in the editor asks for them yet, so a value
-     * here is the only value there is.
+     * The server entity the deployment targets is what everything here is named and keyed by: its
+     * ssh key pair was minted when it was created, so the public half is installed on the machine
+     * at creation (hetzner takes keys only then) and the private half is handed to ansible as a
+     * lookup, resolved when the roles are applied rather than read here.
+     *
+     * A deployment without a server provisions nothing - there is nowhere to put it yet.
      */
-    override fun createResourceGroup(service: ServiceEntity): ResourceGroup =
-        ResourceGroup(
-            service.resourceId.id,
-            listOf(
-                HetznerServer(
-                    service.resourceId.id,
-                    DEFAULT_LOCATION,
-                    DEFAULT_SERVER_TYPE,
-                    userData = "",
-                ),
-            ),
-        )
+    override fun createResourceGroup(deployment: DeploymentEntity): ResourceGroup {
+        val groupName = deployment.service.resourceId.id
+
+        val server = deployment.server ?: return ResourceGroup(groupName)
+        val name = serverName(deployment.environment, server.resourceId)
+
+        val publicKey =
+            secretService.get(SecretType.ServerSshPublicKey, server.id)
+                ?: throw IllegalStateException("server '${server.name.name}' has no ssh public key")
+
+        val sshKey = HetznerSSHKey(name, publicKey, emptyMap())
+
+        val hetznerServer =
+            HetznerServer(
+                name,
+                DEFAULT_LOCATION,
+                DEFAULT_SERVER_TYPE,
+                userData = "",
+                sshKeys = setOf(sshKey.asLookup()),
+                dependsOn = setOf(sshKey),
+            )
+
+        val roles =
+            AnsibleRoles(
+                hetznerServer.asLookup(),
+                SecretLookup(SecretType.ServerSshPrivateKey, server.id),
+                listOf(CommonRole()),
+                dependsOn = setOf(hetznerServer),
+            )
+
+        return ResourceGroup(groupName, listOf(sshKey, hetznerServer, roles))
+    }
 
     /**
      * The selected generation has to be one of this service's own uploads - the id arrives from the

@@ -37,7 +37,7 @@ class AnsibleRolesProvisionerTest {
     @Test
     fun `diff always returns up to date`() {
         runBlocking {
-            val resource = AnsibleRoles(vm, listOf(CommonRole()))
+            val resource = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, listOf(CommonRole()))
 
             val diff = provisioner.diff(resource, TestDiffContext)
             diff.shouldBeInstanceOf<Success<ResourceDiff>>()

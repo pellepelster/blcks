@@ -23,13 +23,7 @@ interface ServiceManager {
      */
     val frontendConfiguration: ServiceFrontendConfiguration
 
-    /**
-     * What a deployment of [service] provisions. The default is empty, which reports the
-     * deployment as up to date and provisions nothing - a manager that has infrastructure of its
-     * own overrides this, and everything it returns is reconciled by the deployment's diff and
-     * apply jobs.
-     */
-    fun createResourceGroup(service: ServiceEntity): ResourceGroup = ResourceGroup(service.resourceId.id)
+    fun createResourceGroup(deployment: DeploymentEntity): ResourceGroup = ResourceGroup(deployment.service.resourceId.id)
 
     fun validateOnCreate(
         tenant: TenantEntityReference,

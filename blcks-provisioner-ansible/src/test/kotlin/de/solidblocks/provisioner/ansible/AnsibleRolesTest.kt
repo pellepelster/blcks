@@ -5,7 +5,7 @@ import de.solidblocks.cloud.ansible.roles.CommonRole
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.core.lookup.SecretLookup
 import de.solidblocks.provisioner.libvirt.LibvirtVm
-import io.kotest.matchers.collections.shouldContain
+import de.solidblocks.provisioner.libvirt.LibvirtVmLookup
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.util.UUID
@@ -24,12 +24,16 @@ class AnsibleRolesTest {
         )
 
     @Test
-    fun `derives name and lookup from the vm`() {
-        val resource = AnsibleRoles(vm, listOf(CommonRole()))
+    fun `derives name and lookup from the server it applies to`() {
+        val resource = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, listOf(CommonRole()))
 
         resource.name shouldBe "server1-ansible-roles"
         resource.lookupType shouldBe AnsibleRolesLookup::class
         resource.asLookup().isLookupFor(resource) shouldBe true
-        resource.dependsOn shouldContain vm
+        // the roles wait for the machine; lookups carry no identity, so the name is what links them
+        resource.dependsOn
+            .filterIsInstance<LibvirtVmLookup>()
+            .single()
+            .name shouldBe vm.name
     }
 }

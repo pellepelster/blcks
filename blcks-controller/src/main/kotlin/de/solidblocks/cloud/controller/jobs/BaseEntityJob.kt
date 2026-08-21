@@ -39,6 +39,9 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
     /** Whether the scheduler asked this run to stop; see [checkInterrupted] for the throwing form. */
     protected val isInterrupted: Boolean get() = interrupted
 
+    /** What the locked run handed back to be done once the lock is gone; see [afterUnlock]. */
+    private val afterUnlock = mutableListOf<() -> Unit>()
+
     /**
      * Quartz only delivers this to jobs implementing [InterruptableJob], and only sets a flag -
      * stopping is cooperative, so long-running work has to call [checkInterrupted] at points
@@ -148,6 +151,22 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
         if (!result.wasExecuted()) {
             logger.info { "skipped execution for ${entity.logText()} because it was locked" }
         }
+
+        // Only after the lock is gone: a follow-up job shares this entity's lock name, and quartz
+        // fires it as soon as it is scheduled, so scheduling one from inside the locked run hands
+        // it a lock it cannot take. It is then skipped, and the next round repeats it - on a busy
+        // controller the follow-up never runs at all.
+        val deferred = afterUnlock.toList()
+        afterUnlock.clear()
+        deferred.forEach { it() }
+    }
+
+    /**
+     * Runs [action] once this run's lock is released. A job instance serves a single fire, so this
+     * needs no synchronization.
+     */
+    protected fun afterUnlock(action: () -> Unit) {
+        afterUnlock.add(action)
     }
 
     open fun lockName(entity: T) = entity.id.toString()

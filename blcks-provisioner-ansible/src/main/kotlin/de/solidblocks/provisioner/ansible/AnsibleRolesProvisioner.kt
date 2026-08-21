@@ -45,9 +45,9 @@ class AnsibleRolesProvisioner(
         resource: AnsibleRoles,
         context: ProvisionerApplyContext,
     ): Result<AnsibleRolesRuntime> {
-        val vmRuntime = context.ensureLookup(resource.vm.asLookup())
-        val ip = vmRuntime.ip ?: return Error("${resource.vm.logText()} has no ip address")
-        val sshPrivateKey = context.ensureLookup(resource.vm.sshPrivateKey)
+        val serverRuntime = context.ensureLookup(resource.server)
+        val ip = serverRuntime.ipAddress ?: return Error("${resource.server.logText()} has no ip address")
+        val sshPrivateKey = context.ensureLookup(resource.sshPrivateKey)
 
         val keyFile =
             Files.createTempFile(
@@ -63,9 +63,9 @@ class AnsibleRolesProvisioner(
 
             val httpNotifyToken = resource.httpNotify?.token?.let { context.ensureLookup(it).value }
 
-            logger.info { "applying roles ${resource.roles.map { it.name }} to ${resource.vm.logText()} ($ip)" }
+            logger.info { "applying roles ${resource.roles.map { it.name }} to ${resource.server.logText()} ($ip)" }
             ansible.applyRoles(
-                Ansible.Host(ip, resource.vm.user, keyFile),
+                Ansible.Host(ip, resource.user, keyFile),
                 resource.roles,
                 httpNotifyUrl = resource.httpNotify?.url,
                 httpNotifyToken = httpNotifyToken,
@@ -74,7 +74,7 @@ class AnsibleRolesProvisioner(
 
             Success(AnsibleRolesRuntime(resource.roles.map { it.name }))
         } catch (e: Exception) {
-            Error("applying roles to ${resource.vm.logText()} failed: ${e.message}")
+            Error("applying roles to ${resource.server.logText()} failed: ${e.message}")
         } finally {
             keyFile.deleteIfExists()
         }

@@ -1,7 +1,7 @@
 package de.solidblocks.cloud.controller.provisioner.mock
 
-import de.solidblocks.cloud.api.resources.InfrastructureResourceLookup
+import de.solidblocks.cloud.api.resources.BaseResourceLookup
 
 class Resource1Lookup(
     name: String,
-) : InfrastructureResourceLookup<Resource1Runtime>(name, emptySet())
+) : BaseResourceLookup<Resource1Runtime>(name, emptySet())

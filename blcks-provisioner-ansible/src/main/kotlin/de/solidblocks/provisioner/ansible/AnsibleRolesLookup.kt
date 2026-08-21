@@ -1,7 +1,7 @@
 package de.solidblocks.provisioner.ansible
 
-import de.solidblocks.cloud.api.resources.InfrastructureResourceLookup
+import de.solidblocks.cloud.api.resources.BaseResourceLookup
 
 class AnsibleRolesLookup(
     name: String,
-) : InfrastructureResourceLookup<AnsibleRolesRuntime>(name, emptySet())
+) : BaseResourceLookup<AnsibleRolesRuntime>(name, emptySet())

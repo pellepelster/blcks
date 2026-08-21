@@ -8,7 +8,6 @@ import de.solidblocks.base.entities.ServerName
 import de.solidblocks.base.entities.ServerTypeName
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.base.entities.logText
-import de.solidblocks.cloud.ansible.roles.CommonRole
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.log.ActivityLogService
@@ -16,7 +15,6 @@ import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
 import de.solidblocks.cloud.model.ModelConstants.serverResourceId
-import de.solidblocks.cloud.model.ModelConstants.serversResourceId
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -27,11 +25,7 @@ import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import de.solidblocks.cloud.model.servers.EnvironmentServersRepository
 import de.solidblocks.cloud.model.servers.ServersRepository
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
-import de.solidblocks.core.lookup.SecretLookup
 import de.solidblocks.core.secret.SecretService
-import de.solidblocks.provisioner.ansible.AnsibleHttpNotify
-import de.solidblocks.provisioner.ansible.AnsibleRoles
-import de.solidblocks.provisioner.libvirt.LibvirtVm
 import de.solidblocks.ssh.SSHKeyUtils
 import de.solidblocks.ssh.toPem
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -170,41 +164,14 @@ class ServerService(
         )
     }
 
-    fun createResourceGroup(entity: EnvironmentServerEntity): ResourceGroup {
-        val sshPrivateKey = SecretLookup(SecretType.EnvironmentSshPrivateKey, entity.environment.id)
-        val sshPublicKey = SecretLookup(SecretType.EnvironmentSshPublicKey, entity.environment.id)
-
-        val vm =
-            LibvirtVm(
-                serversResourceId(entity),
-                sshPrivateKey,
-                sshPublicKey,
-                cpu = 1,
-                memory = 1,
-                disk = 4,
-                onCreateCallback = {
-                    this.updateIpAddresses(entity.id, it.ip, null, adminPermissions())
-                },
-            )
-        val roles =
-            AnsibleRoles(
-                vm,
-                listOf(CommonRole()),
-                AnsibleHttpNotify(
-                    baseConfiguration.ansibleEventsUrl,
-                    SecretLookup(SecretType.ServerApiSecret, entity.id),
-                ),
-                eventMetadata = mapOf("server-resource-id" to entity.resourceId.id),
-            )
-
-        return ResourceGroup(
-            "server-${serverResourceId(entity)}",
-            listOf(
-                vm,
-                roles,
-            ),
-        )
-    }
+    /**
+     * A server provisions nothing of its own. What the machine is - its size, its provider, the
+     * roles applied to it - belongs to the deployment that runs on it, so its resource group is
+     * where all of that lives (see [de.solidblocks.cloud.backend.service.ServiceManager]). This
+     * stays as the entity's own group so its diff has something to report, and reports it as up
+     * to date.
+     */
+    fun createResourceGroup(entity: EnvironmentServerEntity) = ResourceGroup("server-${serverResourceId(entity)}")
 
     @Transactional
     fun updateIpAddresses(
