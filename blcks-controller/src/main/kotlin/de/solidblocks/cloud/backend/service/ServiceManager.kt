@@ -2,6 +2,7 @@ package de.solidblocks.cloud.backend.service
 
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.entities.ArtifactId
+import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.log.ActivityLogMessage
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfiguration
 import de.solidblocks.cloud.backend.takeout.TakeoutZipSink
@@ -21,6 +22,14 @@ interface ServiceManager {
      * caller sees the same instance.
      */
     val frontendConfiguration: ServiceFrontendConfiguration
+
+    /**
+     * What a deployment of [service] provisions. The default is empty, which reports the
+     * deployment as up to date and provisions nothing - a manager that has infrastructure of its
+     * own overrides this, and everything it returns is reconciled by the deployment's diff and
+     * apply jobs.
+     */
+    fun createResourceGroup(service: ServiceEntity): ResourceGroup = ResourceGroup(service.resourceId.id)
 
     fun validateOnCreate(
         tenant: TenantEntityReference,

@@ -2,6 +2,7 @@ package de.solidblocks.cloud.backend.service
 
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.entities.ArtifactId
+import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.service.model.ArtifactConfigurationOption
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainer
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainerType
@@ -14,6 +15,9 @@ import de.solidblocks.cloud.model.artifacts.ArtifactType
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.core.artifact.ArtifactService
+import de.solidblocks.hetzner.cloud.model.HetznerLocation
+import de.solidblocks.hetzner.cloud.model.HetznerServerType
+import de.solidblocks.provisioner.hetzner.cloud.server.HetznerServer
 import org.springframework.stereotype.Component
 import java.util.UUID
 
@@ -67,6 +71,27 @@ class JavaSpringService(
                                 artifactOption,
                             ),
                     ),
+                ),
+            ),
+        )
+
+    /**
+     * A single server to run the application on. Its name is the service's resource id, so the
+     * server a deployment reconciles is identifiable as this service's without consulting the
+     * database, and re-running the diff finds the same one rather than creating another.
+     *
+     * Size and location are fixed for now: nothing in the editor asks for them yet, so a value
+     * here is the only value there is.
+     */
+    override fun createResourceGroup(service: ServiceEntity): ResourceGroup =
+        ResourceGroup(
+            service.resourceId.id,
+            listOf(
+                HetznerServer(
+                    service.resourceId.id,
+                    DEFAULT_LOCATION,
+                    DEFAULT_SERVER_TYPE,
+                    userData = "",
                 ),
             ),
         )
@@ -130,6 +155,11 @@ class JavaSpringService(
         )
 
     companion object {
+        /** Nothing selects these yet; they are the one size and place a service can run. */
+        private val DEFAULT_LOCATION = HetznerLocation.nbg1
+
+        private val DEFAULT_SERVER_TYPE = HetznerServerType.cx23
+
         const val TYPE = "java-spring"
 
         /** Configuration attribute the selected artifact's id is stored under. */

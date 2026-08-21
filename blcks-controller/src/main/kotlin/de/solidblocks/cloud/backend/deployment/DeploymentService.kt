@@ -8,9 +8,9 @@ import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.server.ServerService
+import de.solidblocks.cloud.backend.service.ServiceManagerRegistry
 import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.controller.jobs.JobManager
-import de.solidblocks.cloud.model.ModelConstants.deploymentResourceId
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.deployments.DeploymentsRepository
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
@@ -18,6 +18,7 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
+import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -35,6 +36,9 @@ import org.springframework.transaction.annotation.Transactional
 class DeploymentService(
     private val deploymentsRepository: DeploymentsRepository,
     private val serviceService: ServiceService,
+    // lazy: the registry holds the managers, and PagesService is one of them and depends on
+    // this service - eager injection would be a cycle
+    @param:Lazy private val serviceManagerRegistry: ServiceManagerRegistry,
     private val serverService: ServerService,
     private val environmentService: EnvironmentService,
     private val activityLogService: ActivityLogService,
@@ -148,9 +152,19 @@ class DeploymentService(
     }
 
     /**
-     * The resources a deployment provisions. Empty for now - what a service runs on its servers is
-     * not provisioned from here yet - so the diff reports the deployment as up to date; filling
-     * this in is what turns [DeploymentDiffJob] into a real reconcile.
+     * What the deployment provisions, which is whatever the manager of its service type says a
+     * deployment of that service needs. The deployment carries only a reference to its service, so
+     * the entity is read back here rather than passed along by the caller.
      */
-    fun createResourceGroup(deployment: DeploymentEntity) = ResourceGroup(deploymentResourceId(deployment))
+    fun createResourceGroup(deployment: DeploymentEntity): ResourceGroup {
+        val manager =
+            serviceManagerRegistry.byType(deployment.service.type)
+                ?: throw IllegalStateException("no manager for service type '${deployment.service.type}'")
+
+        val service =
+            serviceService.get(deployment.service.id, adminPermissions())
+                ?: throw IllegalStateException("deployment ${deployment.id.uuid} references unknown service ${deployment.service.id.uuid}")
+
+        return manager.createResourceGroup(service)
+    }
 }
