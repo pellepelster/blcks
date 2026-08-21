@@ -8,6 +8,7 @@ import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.log.ActivityLogService
+import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.model.ModelConstants.deploymentResourceId
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
@@ -18,10 +19,13 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminP
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 
 /**
- * A deployment targets a service at one of its configuration versions into an environment; servers
- * attach to a deployment from the server side.
+ * A deployment targets a service at one of its configuration versions into an environment, and
+ * points at the server it runs on. The server is chosen once, on the first deployment of a
+ * service/environment pair - every later deployment of the pair inherits it, so a service stays
+ * on its server in an environment.
  *
  * The version is the whole of what a deployment says about the service: the settings and the
  * artifact both live in that version's configuration document, so there is nothing else to
@@ -31,6 +35,7 @@ import org.springframework.stereotype.Service
 class DeploymentService(
     private val deploymentsRepository: DeploymentsRepository,
     private val serviceService: ServiceService,
+    private val serverService: ServerService,
     private val environmentService: EnvironmentService,
     private val activityLogService: ActivityLogService,
     private val jobManager: JobManager,
@@ -63,18 +68,21 @@ class DeploymentService(
      * update bumps by one), so validating against the service row suffices; the composite foreign
      * key on the deployments table is the backstop.
      */
+    @Transactional
     fun create(
         service: ServiceId,
         environment: EnvironmentId,
         version: Int?,
         permissions: ResourcePermissions,
+        serverType: String? = null,
     ): DeploymentEntity {
         val entity =
             serviceService.get(service, permissions)
                 ?: throw IllegalArgumentException("unknown service '${service.uuid}'")
 
-        environmentService.get(environment, permissions)
-            ?: throw IllegalArgumentException("unknown environment '${environment.uuid}'")
+        val environmentEntity =
+            environmentService.get(environment, permissions)
+                ?: throw IllegalArgumentException("unknown environment '${environment.uuid}'")
 
         val effectiveVersion =
             if (version != null) {
@@ -86,7 +94,23 @@ class DeploymentService(
                 entity.version
             }
 
-        val deployment = deploymentsRepository.create(service, environment, permissions, effectiveVersion)
+        // The target server is chosen exactly once, on the first deployment of the pair; later
+        // deployments inherit it inside the repository create.
+        val server =
+            if (serverType != null) {
+                if (deploymentsRepository.hasActiveDeployment(environment, service, permissions)) {
+                    throw IllegalArgumentException(
+                        "service '${service.uuid}' already has an active deployment in environment '${environment.uuid}'; the server is inherited",
+                    )
+                }
+
+                val namePrefix = "${environmentEntity.tenant.name.name}-${environmentEntity.name.name}-${entity.name.name}"
+                serverService.createForDeployment(environment, namePrefix, serverType, permissions).server.id
+            } else {
+                null
+            }
+
+        val deployment = deploymentsRepository.create(service, environment, permissions, effectiveVersion, server)
         activityLogService.log(
             deployment,
             ActivityLogSeverity.info,

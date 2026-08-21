@@ -13,10 +13,12 @@ import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.services.ServicesRepository
 import de.solidblocks.core.artifact.ArtifactService
 import io.kotest.assertions.throwables.shouldThrow
-import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -114,8 +116,75 @@ class DeploymentServiceTest
             val deployment = deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
 
             deployment.environment.id shouldBe fixture.environment
-            deployment.servers.shouldBeEmpty()
+            deployment.server.shouldBeNull()
             deployment.version shouldBe 0
+        }
+
+        @Test
+        fun `create with a server type creates the server and links the deployment`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.resourceGroupFixture()
+            val serverType = modelTestbed.serverTypeFixture()
+            val service =
+                servicesRepository.create(fixture.resourceGroup.id, randomName("service"), "pages", adminPermissions())
+
+            val deployment =
+                deploymentService.create(
+                    service.id,
+                    fixture.environment.id,
+                    null,
+                    adminPermissions(),
+                    serverType.serverType.name.name,
+                )
+
+            val serverReference = deployment.server.shouldNotBeNull()
+            serverReference.name.name shouldBe
+                "${fixture.tenant.name.name}-${fixture.environment.name.name}-${service.name.name}-${serverReference.resourceId.id}"
+
+            val server =
+                modelTestbed.environmentServersRepository
+                    .get(serverReference.id, adminPermissions())
+                    .shouldNotBeNull()
+            server.environment.id shouldBe fixture.environment.id
+            modelTestbed.secretsRepository.get(SecretType.ServerSshPrivateKey, server.id).shouldNotBeNull()
+        }
+
+        @Test
+        fun `create rejects a server type when an active deployment exists`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.resourceGroupFixture()
+            val serverType = modelTestbed.serverTypeFixture()
+            val service =
+                servicesRepository.create(fixture.resourceGroup.id, randomName("service"), "pages", adminPermissions())
+            deploymentService.create(service.id, fixture.environment.id, null, adminPermissions(), serverType.serverType.name.name)
+
+            shouldThrow<IllegalArgumentException> {
+                deploymentService.create(
+                    service.id,
+                    fixture.environment.id,
+                    null,
+                    adminPermissions(),
+                    serverType.serverType.name.name,
+                )
+            }
+        }
+
+        @Test
+        fun `a redeployment keeps the previous deployment's server`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.resourceGroupFixture()
+            val serverType = modelTestbed.serverTypeFixture()
+            val service =
+                servicesRepository.create(fixture.resourceGroup.id, randomName("service"), "pages", adminPermissions())
+            val first =
+                deploymentService.create(
+                    service.id,
+                    fixture.environment.id,
+                    null,
+                    adminPermissions(),
+                    serverType.serverType.name.name,
+                )
+
+            val second = deploymentService.create(service.id, fixture.environment.id, null, adminPermissions())
+
+            second.server.shouldNotBeNull().id shouldBe first.server!!.id
         }
 
         @Test

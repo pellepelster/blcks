@@ -5,9 +5,8 @@ import de.solidblocks.base.entities.DeploymentName
 import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.base.entities.NamedResourceEntity
 import de.solidblocks.base.entities.ResourceEntityReference
-import de.solidblocks.base.entities.ServerId
-import de.solidblocks.base.entities.ServerResourceId
 import de.solidblocks.cloud.model.environments.EnvironmentEntityReference
+import de.solidblocks.cloud.model.servers.ServerEntityReference
 import de.solidblocks.cloud.model.services.ServiceEntityReference
 import de.solidblocks.cloud.model.status.HasEntityStatus
 import de.solidblocks.cloud.model.status.HealthEntity
@@ -19,7 +18,8 @@ data class DeploymentEntity(
     override val resourceId: DeploymentResourceId,
     override val name: DeploymentName,
     val service: ServiceEntityReference,
-    val servers: List<ResourceEntityReference<ServerId, ServerResourceId>>,
+    /** The server this deployment targets; null for deployments that run nowhere yet (e.g. pages). */
+    val server: ServerEntityReference?,
     /**
      * The service configuration version this deployment rolled out, and with it everything it runs
      * - settings and artifact alike, since the artifact is a value in that version's document.

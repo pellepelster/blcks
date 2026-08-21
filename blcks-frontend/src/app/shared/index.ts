@@ -26,4 +26,5 @@ export { formatMemory, formatDisk, formatCount, formatPercent, formatBytes } fro
 // re-exported here: this barrel is imported by eagerly reachable routes in every feature
 // area, and chart.js must stay inside the lazy chunks that actually use it.
 export { FailedImages } from './failed-images';
+export { ServerTypePicker, type ServerTypeOption } from './server-type-picker/server-type-picker';
 export { stepNav, type StepNav } from './step-nav';

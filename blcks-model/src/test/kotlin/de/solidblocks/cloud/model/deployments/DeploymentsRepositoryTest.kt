@@ -42,7 +42,7 @@ class DeploymentsRepositoryTest
 
             created.service.id shouldBe fixture.service.id
             created.environment.id shouldBe fixture.environment.id
-            created.servers.shouldBeEmpty()
+            created.server.shouldBeNull()
             created.version shouldBe 0
             created.supersededBy.shouldBeNull()
 
@@ -227,27 +227,88 @@ class DeploymentsRepositoryTest
         }
 
         @Test
-        fun `a deployment lists the servers assigned to it`(modelTestbed: ModelTestbed) {
+        fun `create links the deployment to its target server`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
-            val secondServer =
-                modelTestbed.environmentServersRepository.create(
-                    fixture.serverType.id,
-                    "second-server",
+
+            val deployment =
+                repository.create(
+                    fixture.service.id,
                     fixture.environment.id,
                     adminPermissions(),
+                    version = 0,
+                    server = fixture.server.id,
                 )
 
-            val deployment = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
-            val other = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+            val fetched = repository.get(deployment.id, adminPermissions())!!
+            fetched.server.shouldNotBeNull().id shouldBe fixture.server.id
+            fetched.server!!.name shouldBe fixture.server.name
+        }
 
-            modelTestbed.serversRepository.updateDeployment(fixture.server.id, deployment.id, adminPermissions())
-            modelTestbed.serversRepository.updateDeployment(secondServer.id, deployment.id, adminPermissions())
+        @Test
+        fun `a redeployment inherits the superseded deployment's server`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val first =
+                repository.create(
+                    fixture.service.id,
+                    fixture.environment.id,
+                    adminPermissions(),
+                    version = 0,
+                    server = fixture.server.id,
+                )
 
+            val second = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+
+            second.server.shouldNotBeNull().id shouldBe fixture.server.id
             repository
-                .get(deployment.id, adminPermissions())!!
-                .servers
-                .map { it.id } shouldContainExactly listOf(fixture.server.id, secondServer.id)
-            repository.get(other.id, adminPermissions())!!.servers.shouldBeEmpty()
+                .get(first.id, adminPermissions())!!
+                .server
+                .shouldNotBeNull()
+                .id shouldBe fixture.server.id
+        }
+
+        @Test
+        fun `create rejects a server when superseding an active deployment`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            repository.create(
+                fixture.service.id,
+                fixture.environment.id,
+                adminPermissions(),
+                version = 0,
+                server = fixture.server.id,
+            )
+
+            shouldThrow<IllegalStateException> {
+                repository.create(
+                    fixture.service.id,
+                    fixture.environment.id,
+                    adminPermissions(),
+                    version = 0,
+                    server = fixture.server.id,
+                )
+            }
+        }
+
+        @Test
+        fun `a server cannot be targeted by two active deployments`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val otherService = modelTestbed.serviceFixture()
+            repository.create(
+                fixture.service.id,
+                fixture.environment.id,
+                adminPermissions(),
+                version = 0,
+                server = fixture.server.id,
+            )
+
+            shouldThrow<DataIntegrityViolationException> {
+                repository.create(
+                    otherService.service.id,
+                    otherService.environment.id,
+                    adminPermissions(),
+                    version = 0,
+                    server = fixture.server.id,
+                )
+            }
         }
 
         @Test

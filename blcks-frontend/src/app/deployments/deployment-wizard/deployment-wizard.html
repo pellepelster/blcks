@@ -93,6 +93,33 @@
             </div>
           }
         }
+        @case (3) {
+          @if (activeDeployment(); as deployment) {
+            <h2 class="h6 mb-3">{{ t().deployments.wizard.step.server }}</h2>
+            @if (deployment.server; as server) {
+              <p class="text-muted">{{ t().deployments.wizard.currentServer }}</p>
+              <div class="option-list">
+                <div class="option selected">
+                  <span class="fw-semibold">{{ server.name }}</span>
+                  <span class="font-mono text-secondary">{{ server.resourceId }}</span>
+                </div>
+              </div>
+            } @else {
+              <p class="text-muted mb-0">{{ t().deployments.wizard.noServerAssigned }}</p>
+            }
+          } @else {
+            <h2 class="h6 mb-3">{{ t().deployments.wizard.selectServerType }}</h2>
+            @if (serverTypes().length === 0) {
+              <p class="text-muted mb-0">{{ t().deployments.wizard.noServerTypes }}</p>
+            } @else {
+              <blcks-server-type-picker
+                [serverTypes]="serverTypes()"
+                [selected]="selectedServerType()"
+                (serverTypeSelected)="selectServerType($event)"
+              />
+            }
+          }
+        }
       }
 
       <button

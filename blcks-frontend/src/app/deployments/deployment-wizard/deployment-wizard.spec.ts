@@ -4,7 +4,12 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { DeploymentWizard } from './deployment-wizard';
-import { EnvironmentResponse, ServiceResponse } from '../../api';
+import {
+  DeploymentResponse,
+  EnvironmentResponse,
+  ServerTypeResponse,
+  ServiceResponse,
+} from '../../api';
 
 describe('DeploymentWizard', () => {
   let httpTesting: HttpTestingController;
@@ -38,7 +43,30 @@ describe('DeploymentWizard', () => {
     publicDefault: true,
   };
 
-  function boot(): ComponentFixture<DeploymentWizard> {
+  const serverType: ServerTypeResponse = {
+    name: 'cx23',
+    providerName: 'hetzner',
+    providerType: 'hetzner-cloud',
+    cpus: 2,
+    memory: 4096,
+    diskSize: 40,
+    diskType: 'nvme',
+  };
+
+  const activeDeployment: DeploymentResponse = {
+    id: 'dep1',
+    resourceId: 'depres',
+    service: { id: 'svc1', name: 'alpha', type: 'docker' },
+    server: { id: 'srv-1', resourceId: 'srvres', name: 'tenant1-default-alpha-srvres' },
+    environment: { id: 'env1', name: 'default', tenant: 'tenant1' },
+    version: 0,
+    status: 'ok',
+    statusTone: 'ok',
+    health: 'healthy',
+    created: '2026-08-09T10:00:00Z',
+  };
+
+  function boot(deployments: DeploymentResponse[] = []): ComponentFixture<DeploymentWizard> {
     const fixture = TestBed.createComponent(DeploymentWizard);
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services'))
@@ -46,6 +74,12 @@ describe('DeploymentWizard', () => {
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/environments'))
       .flush([environment]);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/deployments'))
+      .flush(deployments);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/server-types'))
+      .flush([serverType]);
     fixture.detectChanges();
     return fixture;
   }
@@ -54,8 +88,7 @@ describe('DeploymentWizard', () => {
     return el.querySelector('.card-footer .btn-primary') as HTMLButtonElement;
   }
 
-  it('walks service → version → environment and posts the deployment with the pinned version', () => {
-    const fixture = boot();
+  function walkToServerStep(fixture: ComponentFixture<DeploymentWizard>): HTMLElement {
     const el = fixture.nativeElement as HTMLElement;
 
     // Step 1: select the service, which loads its configuration versions.
@@ -76,8 +109,42 @@ describe('DeploymentWizard', () => {
     // Step 3: select the environment.
     (el.querySelector('.option') as HTMLButtonElement).click();
     fixture.detectChanges();
+    primary(el).click(); // continue to server step
+    fixture.detectChanges();
+
+    return el;
+  }
+
+  it('walks service → version → environment → server and posts the deployment with the chosen server type', () => {
+    const fixture = boot();
+    const el = walkToServerStep(fixture);
+
+    // First deployment of the pair: the server type chooser is offered.
+    (el.querySelector('.server-type-option') as HTMLButtonElement).click();
+    fixture.detectChanges();
 
     primary(el).click(); // create
+
+    const post = httpTesting.expectOne(
+      (req) => req.method === 'POST' && req.url.endsWith('/deployments'),
+    );
+    expect(post.request.body).toEqual({
+      service: 'svc1',
+      environment: 'env1',
+      version: 1,
+      serverType: 'cx23',
+    });
+    post.flush({});
+  });
+
+  it('shows the current server instead of the chooser when the pair already has an active deployment', () => {
+    const fixture = boot([activeDeployment]);
+    const el = walkToServerStep(fixture);
+
+    expect(el.querySelector('.server-type-option')).toBeNull();
+    expect(el.textContent).toContain('tenant1-default-alpha-srvres');
+
+    primary(el).click(); // create without a server type
 
     const post = httpTesting.expectOne(
       (req) => req.method === 'POST' && req.url.endsWith('/deployments'),
@@ -97,6 +164,12 @@ describe('DeploymentWizard', () => {
         environment,
         { ...environment, id: 'env2', resourceId: 'stgres', name: 'staging', publicDefault: false },
       ]);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/deployments'))
+      .flush([]);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/server-types'))
+      .flush([]);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
 

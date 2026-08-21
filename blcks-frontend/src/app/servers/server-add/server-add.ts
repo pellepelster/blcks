@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -8,18 +8,18 @@ import { Input } from '../../dynamic-form/input/input';
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
-import { FailedImages, formatDisk, formatMemory, loaded } from '../../shared';
-
-interface ProviderGroup {
-  providerType: string;
-  serverTypes: ServerTypeResponse[];
-}
+import {
+  formatDisk,
+  formatMemory,
+  loaded,
+  ServerTypePicker,
+  type ServerTypeOption,
+} from '../../shared';
 
 @Component({
   selector: 'blcks-server-add',
-  imports: [RouterLink, ReactiveFormsModule, PageHeader, FormErrors, Input],
+  imports: [RouterLink, ReactiveFormsModule, PageHeader, FormErrors, Input, ServerTypePicker],
   templateUrl: './server-add.html',
-  styleUrl: './server-add.css',
 })
 export class ServerAdd {
   protected readonly t = inject(Translations).messages;
@@ -32,39 +32,22 @@ export class ServerAdd {
     name: ['', Validators.required],
   });
 
-  protected readonly selected = signal<ServerTypeResponse | null>(null);
+  protected readonly selected = signal<ServerTypeOption | null>(null);
   protected readonly submitting = signal(false);
   protected readonly errors = signal<ErrorMessageResponse[]>([]);
 
-  private readonly serverTypes = loaded<ServerTypeResponse[]>(
+  private readonly serverTypesLoad = loaded<ServerTypeResponse[]>(
     this.serverService.listServerTypes(),
     [],
   );
-  protected readonly loading = this.serverTypes.loading;
-  protected readonly loadError = this.serverTypes.error;
-
-  protected readonly logos = new FailedImages();
+  protected readonly loading = this.serverTypesLoad.loading;
+  protected readonly loadError = this.serverTypesLoad.error;
+  protected readonly serverTypes = this.serverTypesLoad.value;
 
   protected readonly formatMemory = formatMemory;
   protected readonly formatDisk = formatDisk;
 
-  protected readonly groups = computed<ProviderGroup[]>(() => {
-    const byProvider = new Map<string, ServerTypeResponse[]>();
-    for (const serverType of this.serverTypes.value()) {
-      const group = byProvider.get(serverType.providerType) ?? [];
-      group.push(serverType);
-      byProvider.set(serverType.providerType, group);
-    }
-    return [...byProvider.entries()]
-      .map(([providerType, serverTypes]) => ({ providerType, serverTypes }))
-      .sort((a, b) => a.providerType.localeCompare(b.providerType));
-  });
-
-  protected logoUrl(providerType: string): string {
-    return `providers/${providerType}.png`;
-  }
-
-  protected select(serverType: ServerTypeResponse): void {
+  protected select(serverType: ServerTypeOption): void {
     this.selected.set(serverType);
   }
 

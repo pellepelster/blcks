@@ -2,7 +2,7 @@ package de.solidblocks.cloud.backend.server
 
 import de.solidblocks.base.RandomSecrets
 import de.solidblocks.base.SolidblocksBaseConfiguration
-import de.solidblocks.base.entities.DeploymentId
+import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerName
 import de.solidblocks.base.entities.ServerTypeName
@@ -10,11 +10,11 @@ import de.solidblocks.base.entities.TenantId
 import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.ansible.roles.CommonRole
 import de.solidblocks.cloud.api.resources.ResourceGroup
-import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
+import de.solidblocks.cloud.model.ModelConstants.newResourceId
 import de.solidblocks.cloud.model.ModelConstants.serverResourceId
 import de.solidblocks.cloud.model.ModelConstants.serversResourceId
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
@@ -52,7 +52,6 @@ class ServerService(
     private val environmentServersRepository: EnvironmentServersRepository,
     private val serverTypeService: ServerTypeService,
     private val environmentService: EnvironmentService,
-    private val deploymentService: DeploymentService,
     private val activityLogService: ActivityLogService,
     private val secretService: SecretService,
     private val jobManager: JobManager,
@@ -86,15 +85,53 @@ class ServerService(
         serverType: String,
         permissions: ResourcePermissions,
     ): ServerView {
-        val resolvedServerType =
-            serverTypeService.getByName(ServerTypeName(serverType), permissions)
-                ?: throw IllegalArgumentException("unknown server type '$serverType'")
-
         val environment =
             environmentService.getDefault(tenant, permissions)
                 ?: throw IllegalStateException("tenant ${tenant.uuid} has no default environment")
 
-        val server = environmentServersRepository.create(resolvedServerType.id, name, environment.id, permissions)
+        return create(environment.id, name, serverType, permissions)
+    }
+
+    /**
+     * Creates a server in [environment] under a derived, unique name: the server's resource id is
+     * minted up front and appended to [namePrefix]. Used by the deployment create path, where the
+     * name is `<tenant>-<env>-<service>-<resource id>` and never chosen by the user.
+     */
+    @Transactional
+    fun createForDeployment(
+        environment: EnvironmentId,
+        namePrefix: String,
+        serverType: String,
+        permissions: ResourcePermissions,
+    ): ServerView {
+        val resourceId = newResourceId()
+        return create(environment, "$namePrefix-$resourceId", serverType, permissions, resourceId)
+    }
+
+    @Transactional
+    fun create(
+        environment: EnvironmentId,
+        name: String,
+        serverType: String,
+        permissions: ResourcePermissions,
+        resourceId: String = newResourceId(),
+    ): ServerView {
+        val resolvedServerType =
+            serverTypeService.getByName(ServerTypeName(serverType), permissions)
+                ?: throw IllegalArgumentException("unknown server type '$serverType'")
+
+        val resolvedEnvironment =
+            environmentService.get(environment, permissions)
+                ?: throw IllegalArgumentException("unknown environment '${environment.uuid}'")
+
+        val server =
+            environmentServersRepository.create(
+                resolvedServerType.id,
+                name,
+                resolvedEnvironment.id,
+                permissions,
+                resourceId,
+            )
         activityLogService.log(
             server,
             ActivityLogSeverity.info,
@@ -117,7 +154,7 @@ class ServerService(
 
         createJobs(server)
 
-        return ServerView(server, resolvedServerType, environment)
+        return ServerView(server, resolvedServerType, resolvedEnvironment)
     }
 
     @PostConstruct
@@ -167,61 +204,6 @@ class ServerService(
                 roles,
             ),
         )
-    }
-
-    @Transactional
-    fun assignDeployment(
-        id: ServerId,
-        deployment: DeploymentId,
-        permissions: ResourcePermissions,
-    ): ServerView {
-        val server =
-            repository.get(id, permissions)
-                ?: throw IllegalArgumentException("unknown server '${id.uuid}'")
-
-        if (server !is EnvironmentServerEntity) {
-            throw IllegalArgumentException("server '${id.uuid}' is not attached to an environment")
-        }
-
-        val deploymentEntity =
-            deploymentService.get(deployment, permissions)
-                ?: throw IllegalArgumentException("unknown deployment '${deployment.uuid}'")
-
-        if (deploymentEntity.environment.id != server.environment.id) {
-            throw IllegalArgumentException(
-                "deployment '${deployment.uuid}' is not in the environment of server '${id.uuid}'",
-            )
-        }
-
-        if (deploymentEntity.supersededBy != null) {
-            throw IllegalArgumentException("deployment '${deployment.uuid}' is superseded")
-        }
-
-        val updated = repository.updateDeployment(id, deployment, permissions)!!
-        activityLogService.log(
-            updated,
-            ActivityLogSeverity.info,
-            "deployment '${deploymentEntity.resourceId.id}' assigned to server '${updated.name.name}'",
-        )
-        return updated.toView(permissions)
-    }
-
-    @Transactional
-    fun unassignDeployment(
-        id: ServerId,
-        permissions: ResourcePermissions,
-    ): ServerView {
-        val server =
-            repository.get(id, permissions)
-                ?: throw IllegalArgumentException("unknown server '${id.uuid}'")
-
-        val updated = repository.updateDeployment(server.id, null, permissions)!!
-        activityLogService.log(
-            updated,
-            ActivityLogSeverity.info,
-            "deployment unassigned from server '${updated.name.name}'",
-        )
-        return updated.toView(permissions)
     }
 
     @Transactional

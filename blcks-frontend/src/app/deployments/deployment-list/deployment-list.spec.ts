@@ -22,7 +22,7 @@ describe('DeploymentList', () => {
       id: 'dep-1',
       resourceId: 'res1',
       service: { id: 'svc-1', name: 'alpha', type: 'docker' },
-      servers: [{ id: 'srv-1', resourceId: 'abc123' }],
+      server: { id: 'srv-1', resourceId: 'abc123', name: 'server-1' },
       environment: { id: 'env-1', name: 'default', tenant: 'acme' },
       version: 2,
       status: 'unknown',

@@ -4,22 +4,32 @@ import { Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 
 import {
+  DeploymentResponse,
   DeploymentsControllerService,
   EnvironmentResponse,
   EnvironmentsControllerService,
   ErrorMessageResponse,
+  ServersControllerService,
   ServiceResponse,
   ServicesControllerService,
   ServiceVersionResponse,
+  ServerTypeResponse,
 } from '../../api';
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
-import { loaded, LocalDateTimePipe, stepNav, WizardShell } from '../../shared';
+import {
+  loaded,
+  LocalDateTimePipe,
+  ServerTypePicker,
+  stepNav,
+  WizardShell,
+  type ServerTypeOption,
+} from '../../shared';
 
 @Component({
   selector: 'blcks-deployment-wizard',
-  imports: [RouterLink, PageHeader, FormErrors, LocalDateTimePipe, WizardShell],
+  imports: [RouterLink, PageHeader, FormErrors, LocalDateTimePipe, WizardShell, ServerTypePicker],
   templateUrl: './deployment-wizard.html',
 })
 export class DeploymentWizard {
@@ -28,11 +38,12 @@ export class DeploymentWizard {
   private readonly deploymentService = inject(DeploymentsControllerService);
   private readonly servicesService = inject(ServicesControllerService);
   private readonly environmentsService = inject(EnvironmentsControllerService);
+  private readonly serversService = inject(ServersControllerService);
   private readonly router = inject(Router);
 
   protected readonly steps = computed(() => {
     const step = this.t().deployments.wizard.step;
-    return [step.service, step.version, step.environment];
+    return [step.service, step.version, step.environment, step.server];
   });
   private readonly nav = stepNav(computed(() => this.steps().length));
   protected readonly stepIndex = this.nav.index;
@@ -40,25 +51,48 @@ export class DeploymentWizard {
   protected readonly submitting = signal(false);
   protected readonly errors = signal<ErrorMessageResponse[]>([]);
 
-  /** Services and environments are independent, so they load in one parallel request. */
+  /** The four sources are independent, so they load in one parallel request. */
   private readonly choices = loaded<{
     services: ServiceResponse[];
     environments: EnvironmentResponse[];
+    deployments: DeploymentResponse[];
+    serverTypes: ServerTypeResponse[];
   }>(
     forkJoin({
       services: this.servicesService.list(),
       environments: this.environmentsService.listEnvironments(),
+      deployments: this.deploymentService.listDeployments(),
+      serverTypes: this.serversService.listServerTypes(),
     }),
-    { services: [], environments: [] },
+    { services: [], environments: [], deployments: [], serverTypes: [] },
   );
 
   protected readonly loading = this.choices.loading;
   protected readonly loadError = this.choices.error;
   protected readonly services = computed(() => this.choices.value().services);
   protected readonly environments = computed(() => this.choices.value().environments);
+  protected readonly serverTypes = computed(() => this.choices.value().serverTypes);
+
+  /**
+   * The active deployment of the chosen service/environment pair. When it exists the
+   * service stays on that deployment's server, so the server step is display-only;
+   * the server type chooser appears only on the first deployment of the pair.
+   */
+  protected readonly activeDeployment = computed(
+    () =>
+      this.choices
+        .value()
+        .deployments.find(
+          (deployment) =>
+            !deployment.supersededBy &&
+            deployment.service.id === this.selectedService()?.id &&
+            deployment.environment.id === this.selectedEnvironment()?.id,
+        ) ?? null,
+  );
 
   protected readonly selectedService = signal<ServiceResponse | null>(null);
   protected readonly selectedEnvironment = signal<EnvironmentResponse | null>(null);
+  protected readonly selectedServerType = signal<ServerTypeOption | null>(null);
 
   protected readonly versions = signal<ServiceVersionResponse[]>([]);
   protected readonly versionsLoading = signal(false);
@@ -74,6 +108,8 @@ export class DeploymentWizard {
         return this.versions().length === 0 || this.selectedVersion() !== null;
       case 2:
         return this.selectedEnvironment() !== null;
+      case 3:
+        return this.activeDeployment() !== null || this.selectedServerType() !== null;
       default:
         return false;
     }
@@ -117,6 +153,10 @@ export class DeploymentWizard {
     this.selectedEnvironment.set(environment);
   }
 
+  protected selectServerType(serverType: ServerTypeOption): void {
+    this.selectedServerType.set(serverType);
+  }
+
   protected goTo(index: number): void {
     if (index <= this.stepIndex()) {
       this.stepIndex.set(index);
@@ -148,6 +188,9 @@ export class DeploymentWizard {
         service: service.id,
         environment: environment.id,
         version: this.selectedVersion() ?? undefined,
+        // Only the first deployment of a service/environment pair brings a server;
+        // afterwards the backend inherits the superseded deployment's server.
+        serverType: this.activeDeployment() ? undefined : this.selectedServerType()?.name,
       })
       .subscribe({
         next: () => this.router.navigate(['/deployments']),

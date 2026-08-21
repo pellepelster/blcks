@@ -11,6 +11,7 @@ import de.solidblocks.base.entities.ResourceGroupId
 import de.solidblocks.base.entities.ResourceGroupName
 import de.solidblocks.base.entities.ResourceGroupResourceId
 import de.solidblocks.base.entities.ServerId
+import de.solidblocks.base.entities.ServerName
 import de.solidblocks.base.entities.ServerResourceId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.ServiceName
@@ -30,6 +31,7 @@ import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.environments.EnvironmentEntityReference
 import de.solidblocks.cloud.model.resourcegroups.ResourceGroupEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
+import de.solidblocks.cloud.model.servers.ServerEntityReference
 import de.solidblocks.cloud.model.services.ServiceEntityReference
 import de.solidblocks.cloud.model.status.EntityHealthRepository
 import de.solidblocks.cloud.model.status.EntityStatusRepository
@@ -53,6 +55,7 @@ class DeploymentsRepository(
         environment: EnvironmentId,
         permissions: ResourcePermissions,
         version: Int,
+        server: ServerId? = null,
     ): DeploymentEntity {
         // Mirrors the soft-delete guard in ServicesRepository.markDeleted: deployments may only
         // target current services.
@@ -67,15 +70,23 @@ class DeploymentsRepository(
         // Supersede the currently active deployment before inserting the new one, so
         // idx_deployments_service_environment_active never sees two active rows; the
         // deferred superseded_by FK is only checked at commit, when the new row exists.
-        dsl
-            .update(DEPLOYMENTS)
-            .set(DEPLOYMENTS.SUPERSEDED_BY, id.uuid)
-            .where(
-                DEPLOYMENTS.SERVICE
-                    .eq(service.uuid)
-                    .and(DEPLOYMENTS.ENVIRONMENT.eq(environment.uuid))
-                    .and(DEPLOYMENTS.SUPERSEDED_BY.isNull),
-            ).execute()
+        // The superseded row's server carries over: a service stays on its server in an
+        // environment, so a redeployment inherits it and must never bring its own.
+        val supersededServer =
+            dsl
+                .update(DEPLOYMENTS)
+                .set(DEPLOYMENTS.SUPERSEDED_BY, id.uuid)
+                .where(
+                    DEPLOYMENTS.SERVICE
+                        .eq(service.uuid)
+                        .and(DEPLOYMENTS.ENVIRONMENT.eq(environment.uuid))
+                        .and(DEPLOYMENTS.SUPERSEDED_BY.isNull),
+                ).returning(DEPLOYMENTS.SERVER)
+                .fetchOne()
+
+        check(supersededServer == null || server == null) {
+            "a redeployment inherits its server and must not pass one"
+        }
 
         dsl
             .insertInto(DEPLOYMENTS)
@@ -87,6 +98,7 @@ class DeploymentsRepository(
                 DEPLOYMENTS.VERSION,
                 DEPLOYMENTS.CREATED,
                 DEPLOYMENTS.SUPERSEDED_BY,
+                DEPLOYMENTS.SERVER,
             ).values(
                 id.uuid,
                 newResourceId(),
@@ -95,6 +107,7 @@ class DeploymentsRepository(
                 version,
                 modelNow(),
                 null,
+                server?.uuid ?: supersededServer?.get(DEPLOYMENTS.SERVER),
             ).execute()
 
         return checkNotNull(get(id, permissions)) {
@@ -128,7 +141,7 @@ class DeploymentsRepository(
                 .join(TENANTS)
                 .on(ENVIRONMENTS.TENANT.eq(TENANTS.ID))
                 .leftJoin(SERVERS)
-                .on(SERVERS.DEPLOYMENT.eq(DEPLOYMENTS.ID))
+                .on(DEPLOYMENTS.SERVER.eq(SERVERS.ID))
                 .leftJoin(superseded)
                 .on(DEPLOYMENTS.SUPERSEDED_BY.eq(superseded.ID))
                 .leftJoin(healthRepository.latestPerEntity)
@@ -150,32 +163,13 @@ class DeploymentsRepository(
                     ),
                 )
 
-        // The servers left join multiplies rows per assigned server, so a plain SQL limit would
-        // cut server rows, not deployments; a distinct subselect picks the first [limit]
-        // deployment ids instead and the outer query is restricted to them.
-        val limitedWhere =
-            limit?.let {
-                val limited =
-                    dsl
-                        .selectDistinct(DEPLOYMENTS.ID, DEPLOYMENTS.CREATED)
-                        .from(joins)
-                        .where(where)
-                        .orderBy(DEPLOYMENTS.CREATED.asc())
-                        .limit(it)
-                        .asTable("limited")
-                where.and(DEPLOYMENTS.ID.`in`(dsl.select(limited.field(DEPLOYMENTS.ID)).from(limited)))
-            } ?: where
-
         return dsl
             .selectFrom(joins)
-            .where(limitedWhere)
-            .orderBy(DEPLOYMENTS.CREATED.asc(), SERVERS.CREATED.asc())
-            // The servers left join multiplies rows per assigned server, so deployments are
-            // grouped after fetching.
-            .fetchGroups(DEPLOYMENTS.ID)
-            .values
-            .map { records ->
-                val it = records.first()
+            .where(where)
+            .orderBy(DEPLOYMENTS.CREATED.asc())
+            .apply { limit?.let { this.limit(it) } }
+            .fetch()
+            .map {
                 DeploymentEntity(
                     id = DeploymentId(it.get(DEPLOYMENTS.ID)!!),
                     name = DeploymentName(it.get(DEPLOYMENTS.RESOURCE_ID)!!),
@@ -195,14 +189,13 @@ class DeploymentsRepository(
                                 it.toTenantEntityReference(resourceGroupTenants),
                             ),
                         ),
-                    servers =
-                        records.mapNotNull { record ->
-                            record.get(SERVERS.ID)?.let { serverId ->
-                                ResourceEntityReference(
-                                    ServerId(serverId),
-                                    ServerResourceId(record.get(SERVERS.RESOURCE_ID)!!),
-                                )
-                            }
+                    server =
+                        it.get(SERVERS.ID)?.let { serverId ->
+                            ServerEntityReference(
+                                ServerId(serverId),
+                                ServerResourceId(it.get(SERVERS.RESOURCE_ID)!!),
+                                ServerName(it.get(SERVERS.NAME)!!),
+                            )
                         },
                     version = it.get(DEPLOYMENTS.VERSION)!!,
                     created = it.get(DEPLOYMENTS.CREATED)!!.toInstant(),

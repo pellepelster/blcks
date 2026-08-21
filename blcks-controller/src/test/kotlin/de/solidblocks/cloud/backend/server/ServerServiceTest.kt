@@ -1,7 +1,5 @@
 package de.solidblocks.cloud.backend.server
 
-import de.solidblocks.base.entities.DeploymentId
-import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ProviderName
 import de.solidblocks.base.entities.ServerTypeName
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
@@ -10,7 +8,6 @@ import de.solidblocks.cloud.backend.jobs.JobCleanupExtension
 import de.solidblocks.cloud.backend.jobs.JobManager
 import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
-import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
@@ -23,7 +20,6 @@ import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.provider.ansible.AnsibleRoles
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
-import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -36,7 +32,6 @@ import org.mockito.Mockito.mock
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.test.context.bean.override.mockito.MockitoBean
-import java.util.UUID
 
 @SpringBootTest(
     classes = [
@@ -65,18 +60,6 @@ class ServerServiceTest
             providerService.getByName(ProviderName("libvirt"), adminPermissions())
                 ?: providerService.create("libvirt", "libvirt", adminPermissions())
             serverTypeService.create(name, "libvirt", 2, 4096, 40, DiskType.SSD.literal, adminPermissions())
-        }
-
-        private fun createDeployment(
-            modelTestbed: ModelTestbed,
-            fixture: ModelTestbed.TenantFixture,
-            environment: EnvironmentId = fixture.environment.id,
-        ): DeploymentEntity {
-            val resourceGroup =
-                modelTestbed.resourceGroupsRepository.create(fixture.tenant.id, randomName("resource-group"), adminPermissions())
-            val service =
-                modelTestbed.servicesRepository.create(resourceGroup.id, randomName("service"), "pages", adminPermissions())
-            return modelTestbed.deploymentsRepository.create(service.id, environment, adminPermissions(), version = 0)
         }
 
         @Test
@@ -170,30 +153,9 @@ class ServerServiceTest
         }
 
         @Test
-        fun `assignDeployment attaches an environment server to a deployment in the same environment`(modelTestbed: ModelTestbed) {
+        fun `createForDeployment creates the server in the given environment under a derived unique name`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
             seedServerType("cx21")
-            val server = serverService.create(fixture.tenant.id, "web-1", "cx21", permissions(fixture.tenant)).server
-            val deployment = createDeployment(modelTestbed, fixture)
-
-            val view = serverService.assignDeployment(server.id, deployment.id, permissions(fixture.tenant))
-
-            view.server
-                .shouldBeInstanceOf<EnvironmentServerEntity>()
-                .deployment
-                .shouldNotBeNull()
-                .id shouldBe deployment.id
-            modelTestbed.deploymentsRepository
-                .get(deployment.id, adminPermissions())!!
-                .servers
-                .map { it.id } shouldBe listOf(server.id)
-        }
-
-        @Test
-        fun `assignDeployment rejects a deployment from a different environment`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.tenantFixture()
-            seedServerType("cx21")
-            val server = serverService.create(fixture.tenant.id, "web-1", "cx21", permissions(fixture.tenant)).server
             val otherEnvironment =
                 modelTestbed.environmentsRepository.create(
                     tenant = fixture.tenant.id,
@@ -201,68 +163,20 @@ class ServerServiceTest
                     publicDefault = false,
                     permissions = adminPermissions(),
                 )
-            val deployment = createDeployment(modelTestbed, fixture, otherEnvironment.id)
 
-            shouldThrow<IllegalArgumentException> {
-                serverService.assignDeployment(server.id, deployment.id, permissions(fixture.tenant))
-            }
-        }
+            val view =
+                serverService.createForDeployment(
+                    otherEnvironment.id,
+                    "tenant1-production-service1",
+                    "cx21",
+                    permissions(fixture.tenant),
+                )
 
-        @Test
-        fun `assignDeployment rejects a server that is not attached to an environment`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.tenantFixture()
-            val serverType = modelTestbed.serverTypeFixture().serverType
-            val tenantServer =
-                modelTestbed.serversRepository.create(serverType.id, "tenant-server", fixture.tenant.id, adminPermissions())
-            val deployment = createDeployment(modelTestbed, fixture)
-
-            shouldThrow<IllegalArgumentException> {
-                serverService.assignDeployment(tenantServer.id, deployment.id, permissions(fixture.tenant))
-            }
-        }
-
-        @Test
-        fun `assignDeployment rejects an unknown deployment`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.tenantFixture()
-            seedServerType("cx21")
-            val server = serverService.create(fixture.tenant.id, "web-1", "cx21", permissions(fixture.tenant)).server
-
-            shouldThrow<IllegalArgumentException> {
-                serverService.assignDeployment(server.id, DeploymentId(UUID.randomUUID()), permissions(fixture.tenant))
-            }
-        }
-
-        @Test
-        fun `assignDeployment rejects a superseded deployment`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.tenantFixture()
-            seedServerType("cx21")
-            val server = serverService.create(fixture.tenant.id, "web-1", "cx21", permissions(fixture.tenant)).server
-            val resourceGroup =
-                modelTestbed.resourceGroupsRepository.create(fixture.tenant.id, randomName("resource-group"), adminPermissions())
-            val service =
-                modelTestbed.servicesRepository.create(resourceGroup.id, randomName("service"), "pages", adminPermissions())
-            val superseded = modelTestbed.deploymentsRepository.create(service.id, fixture.environment.id, adminPermissions(), version = 0)
-            modelTestbed.deploymentsRepository.create(service.id, fixture.environment.id, adminPermissions(), version = 0)
-
-            shouldThrow<IllegalArgumentException> {
-                serverService.assignDeployment(server.id, superseded.id, permissions(fixture.tenant))
-            }
-        }
-
-        @Test
-        fun `unassignDeployment clears the assignment`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.tenantFixture()
-            seedServerType("cx21")
-            val server = serverService.create(fixture.tenant.id, "web-1", "cx21", permissions(fixture.tenant)).server
-            val deployment = createDeployment(modelTestbed, fixture)
-            serverService.assignDeployment(server.id, deployment.id, permissions(fixture.tenant))
-
-            val view = serverService.unassignDeployment(server.id, permissions(fixture.tenant))
-
-            view.server
-                .shouldBeInstanceOf<EnvironmentServerEntity>()
-                .deployment
-                .shouldBeNull()
+            val server = view.server.shouldBeInstanceOf<EnvironmentServerEntity>()
+            server.environment.id shouldBe otherEnvironment.id
+            server.name.name shouldBe "tenant1-production-service1-${server.resourceId.id}"
+            modelTestbed.secretsRepository.get(SecretType.ServerSshPrivateKey, server.id).shouldNotBeNull()
+            modelTestbed.secretsRepository.get(SecretType.ServerApiSecret, server.id).shouldNotBeNull()
         }
 
         @Test

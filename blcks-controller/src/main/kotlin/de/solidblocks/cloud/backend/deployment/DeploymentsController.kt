@@ -52,15 +52,20 @@ class DeploymentsController(
         @RequestBody request: CreateDeploymentRequest,
     ): DeploymentResponse =
         deploymentService
-            .create(ServiceId(request.service), EnvironmentId(request.environment), request.version, principal.permissions())
-            .toResponse()
+            .create(
+                ServiceId(request.service),
+                EnvironmentId(request.environment),
+                request.version,
+                principal.permissions(),
+                request.serverType,
+            ).toResponse()
 
     private fun DeploymentEntity.toResponse() =
         DeploymentResponse(
             id = id.uuid.toString(),
             resourceId = resourceId.id,
             service = DeploymentServiceResponse(service.id.uuid.toString(), service.name.name, service.type),
-            servers = servers.map { DeploymentServerResponse(it.id.uuid.toString(), it.resourceId.id) },
+            server = server?.let { DeploymentServerResponse(it.id.uuid.toString(), it.resourceId.id, it.name.name) },
             environment =
                 DeploymentEnvironmentResponse(
                     environment.id.uuid.toString(),

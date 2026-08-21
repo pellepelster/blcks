@@ -42,6 +42,11 @@ export const storyRoutes: Routes = [
       import('./time-series-chart-stories').then((m) => m.TimeSeriesChartStories),
   },
   {
+    path: 'stories/server-type-picker',
+    loadComponent: () =>
+      import('./server-type-picker-stories').then((m) => m.ServerTypePickerStories),
+  },
+  {
     path: 'stories/i18n',
     loadComponent: () => import('./i18n-stories').then((m) => m.I18nStories),
   },

@@ -5,6 +5,7 @@ import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerResourceId
 import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.TenantId
+import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.Repository
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.SERVERS
@@ -29,8 +30,16 @@ class EnvironmentServersRepository(
         name: String,
         environment: EnvironmentId,
         permissions: ResourcePermissions,
+        resourceId: String = ModelConstants.newResourceId(),
     ): EnvironmentServerEntity =
-        servers.create(serverType, name, tenant = null, environment = environment, permissions) as EnvironmentServerEntity
+        servers.create(
+            serverType,
+            name,
+            tenant = null,
+            environment = environment,
+            permissions,
+            resourceId,
+        ) as EnvironmentServerEntity
 
     override fun list(
         permissions: ResourcePermissions,

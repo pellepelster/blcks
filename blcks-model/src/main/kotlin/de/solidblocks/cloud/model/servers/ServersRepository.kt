@@ -1,13 +1,10 @@
 package de.solidblocks.cloud.model.servers
 
-import de.solidblocks.base.entities.DeploymentId
-import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.base.entities.EntityName
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.EnvironmentName
 import de.solidblocks.base.entities.EnvironmentResourceId
 import de.solidblocks.base.entities.NamedEntityReference
-import de.solidblocks.base.entities.ResourceEntityReference
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerName
 import de.solidblocks.base.entities.ServerResourceId
@@ -18,7 +15,6 @@ import de.solidblocks.cloud.model.BaseRepository
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
-import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVER_TYPES
@@ -69,6 +65,7 @@ class ServersRepository(
         tenant: TenantId?,
         environment: EnvironmentId?,
         permissions: ResourcePermissions,
+        resourceId: String = newResourceId(),
     ): BaseServerEntity {
         EntityName.requireValid(name)
 
@@ -86,7 +83,7 @@ class ServersRepository(
                 SERVERS.CREATED,
             ).values(
                 id.uuid,
-                newResourceId(),
+                resourceId,
                 name,
                 serverType.uuid,
                 tenant?.uuid,
@@ -112,8 +109,6 @@ class ServersRepository(
         .on(SERVERS.ENVIRONMENT.eq(ENVIRONMENTS.ID))
         .leftJoin(TENANTS)
         .on(TENANTS.ID.eq(DSL.coalesce(SERVERS.TENANT, ENVIRONMENTS.TENANT)))
-        .leftJoin(DEPLOYMENTS)
-        .on(SERVERS.DEPLOYMENT.eq(DEPLOYMENTS.ID))
         .where(
             DSL
                 .noCondition()
@@ -139,13 +134,6 @@ class ServersRepository(
                 )
             val ipAddressV4 = it.get(SERVERS.IP_ADDRESS_V4)
             val ipAddressV6 = it.get(SERVERS.IP_ADDRESS_V6)
-            val deployment =
-                it.get(DEPLOYMENTS.ID)?.let { deploymentId ->
-                    ResourceEntityReference(
-                        DeploymentId(deploymentId),
-                        DeploymentResourceId(it.get(DEPLOYMENTS.RESOURCE_ID)!!),
-                    )
-                }
             val tenant = it.get(TENANTS.ID)?.let { _ -> it.toTenantEntityReference() }
 
             when {
@@ -163,7 +151,6 @@ class ServersRepository(
                             EnvironmentName(it.get(ENVIRONMENTS.NAME)!!),
                             tenant!!,
                         ),
-                        deployment,
                     )
 
                 it.get(SERVERS.TENANT) != null ->
@@ -172,24 +159,6 @@ class ServersRepository(
                 else -> ServerEntity(id, resourceId, name, serverType, ipAddressV4, ipAddressV6)
             }
         }
-
-    @Transactional
-    fun updateDeployment(
-        id: ServerId,
-        deployment: DeploymentId?,
-        permissions: ResourcePermissions,
-    ): BaseServerEntity? {
-        get(id, permissions) ?: return null
-
-        dsl
-            .update(SERVERS)
-            .set(SERVERS.DEPLOYMENT, deployment?.uuid)
-            .set(SERVERS.UPDATED, modelNow())
-            .where(SERVERS.ID.eq(id.uuid))
-            .execute()
-
-        return get(id, permissions)
-    }
 
     @Transactional
     fun updateIpAddresses(

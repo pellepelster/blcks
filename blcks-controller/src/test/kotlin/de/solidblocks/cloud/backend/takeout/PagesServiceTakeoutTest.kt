@@ -292,7 +292,7 @@ class PagesServiceTakeoutTest {
                     PagesService.TYPE,
                     resourceGroup,
                 ),
-            servers = emptyList(),
+            server = null,
             version = 1,
             supersededBy = null,
             environment =

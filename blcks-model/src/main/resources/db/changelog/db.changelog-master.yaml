@@ -1385,3 +1385,59 @@ databaseChangeLog:
             constraintName: fk_services_current_configuration
             deferrable: true
             initiallyDeferred: true
+
+  - changeSet:
+      id: deployment-owned-server-link
+      author: pelle
+      changes:
+        # The server link moves to the owning deployment: a deployment points at its
+        # target server, a server can accumulate deployments over time (the supersede
+        # chain). The old servers.deployment pointer went stale on every redeploy
+        # because superseding never moved it.
+        - addColumn:
+            tableName: deployments
+            columns:
+              - column:
+                  name: server
+                  type: uuid
+                  constraints:
+                    nullable: true
+        # Carry existing links over before the old column is dropped. The old model is
+        # a single pointer per server, so at most one deployment per server gets the
+        # link; a deployment that had several servers keeps one - inherent to the
+        # to-one flip. Links to superseded deployments are carried as history.
+        - sql:
+            sql: >-
+              UPDATE deployments SET server = s.id
+              FROM servers s WHERE s.deployment = deployments.id
+        - addForeignKeyConstraint:
+            constraintName: fk_deployments_server
+            baseTableName: deployments
+            baseColumnNames: server
+            referencedTableName: servers
+            referencedColumnNames: id
+        - createIndex:
+            columns:
+              - column:
+                  name: server
+            indexName: idx_deployments_server
+            tableName: deployments
+        # Once a service is deployed to a server in an environment it stays there, and
+        # no other service/environment pair may claim that server: at most one active
+        # (not superseded) deployment per server. A full unique index over
+        # (service, environment, server) cannot hold - every redeploy repeats the same
+        # triple across the supersede chain, which is exactly the history the flip
+        # allows. Same technique as idx_deployments_service_environment_active.
+        - sql:
+            sql: >-
+              CREATE UNIQUE INDEX idx_deployments_server_active
+              ON deployments (server) WHERE superseded_by IS NULL
+        - dropForeignKeyConstraint:
+            baseTableName: servers
+            constraintName: fk_servers_deployment
+        - dropIndex:
+            indexName: idx_servers_deployment
+            tableName: servers
+        - dropColumn:
+            tableName: servers
+            columnName: deployment

@@ -13,10 +13,4 @@ data class ServerResponse(
     val diskType: String,
     val environment: String?,
     val environmentId: String?,
-    val deployment: ServerDeploymentResponse?,
-)
-
-data class ServerDeploymentResponse(
-    val id: String,
-    val resourceId: String,
 )

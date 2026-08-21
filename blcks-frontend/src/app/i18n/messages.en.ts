@@ -174,11 +174,12 @@ export const en = {
     wizard: {
       title: 'New deployment',
       subtitle: 'Deploy a service to an environment',
-      errorText: 'Could not load services or environments.',
+      errorText: 'Could not load the deployment options.',
       step: {
         service: 'Service',
         version: 'Version',
         environment: 'Environment',
+        server: 'Server',
       },
       selectService: 'Select a service',
       noServices: 'No services available. Create a service first.',
@@ -189,6 +190,11 @@ export const en = {
       selectEnvironment: 'Select an environment',
       noEnvironments: 'No environments available.',
       defaultEnvironment: 'default',
+      selectServerType: 'Select a server type for the new server',
+      noServerTypes: 'No server types available.',
+      currentServer:
+        'This service is already deployed in this environment and stays on its server:',
+      noServerAssigned: 'This deployment runs without a server.',
       submit: 'Create deployment',
       failed: 'Could not create deployment.',
     },
@@ -388,16 +394,6 @@ export const en = {
         memory: 'Memory',
         disk: 'Disk',
         deployment: 'Deployment',
-      },
-      assign: {
-        action: 'Assign',
-        unassign: 'Unassign',
-        title: 'Assign deployment',
-        noneAvailable: 'No active deployments available in the environment of server {name}.',
-        prompt: 'Select a deployment for server {name}:',
-        currentVersion: 'current',
-        submitting: 'Assigning…',
-        failed: 'Could not assign deployment.',
       },
     },
     add: {

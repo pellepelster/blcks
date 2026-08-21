@@ -158,11 +158,12 @@ export const de: Messages = {
     wizard: {
       title: 'Neues Deployment',
       subtitle: 'Einen Service in einer Umgebung bereitstellen',
-      errorText: 'Services oder Umgebungen konnten nicht geladen werden.',
+      errorText: 'Die Deployment-Optionen konnten nicht geladen werden.',
       step: {
         service: 'Service',
         version: 'Version',
         environment: 'Umgebung',
+        server: 'Server',
       },
       selectService: 'Service auswählen',
       noServices: 'Keine Services vorhanden. Erstelle zuerst einen Service.',
@@ -173,6 +174,11 @@ export const de: Messages = {
       selectEnvironment: 'Umgebung auswählen',
       noEnvironments: 'Keine Umgebungen vorhanden.',
       defaultEnvironment: 'Standard',
+      selectServerType: 'Servertyp für den neuen Server auswählen',
+      noServerTypes: 'Keine Servertypen vorhanden.',
+      currentServer:
+        'Dieser Service ist in dieser Umgebung bereits bereitgestellt und bleibt auf seinem Server:',
+      noServerAssigned: 'Dieses Deployment läuft ohne Server.',
       submit: 'Deployment erstellen',
       failed: 'Deployment konnte nicht erstellt werden.',
     },
@@ -373,16 +379,6 @@ export const de: Messages = {
         memory: 'Arbeitsspeicher',
         disk: 'Speicher',
         deployment: 'Deployment',
-      },
-      assign: {
-        action: 'Zuweisen',
-        unassign: 'Zuweisung aufheben',
-        title: 'Deployment zuweisen',
-        noneAvailable: 'Keine aktiven Deployments in der Umgebung von Server {name} verfügbar.',
-        prompt: 'Wähle ein Deployment für Server {name}:',
-        currentVersion: 'aktuell',
-        submitting: 'Wird zugewiesen…',
-        failed: 'Das Deployment konnte nicht zugewiesen werden.',
       },
     },
     add: {

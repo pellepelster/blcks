@@ -185,9 +185,10 @@ class ModelTestbed(
             listOf(
                 SECRETS,
                 ACTIVITY_LOG,
-                SERVERS,
                 TAKEOUTS,
+                // deployments own the server link (fk_deployments_server), so they go before servers
                 DEPLOYMENTS,
+                SERVERS,
                 SERVICE_ARTIFACTS,
                 ARTIFACTS,
                 SERVICE_CONFIGURATIONS,
