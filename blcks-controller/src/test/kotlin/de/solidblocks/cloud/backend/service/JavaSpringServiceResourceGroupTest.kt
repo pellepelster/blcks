@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.backend.service
 
 import de.solidblocks.cloud.ansible.roles.CommonRole
+import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.model.ModelConstants.serverName
@@ -10,8 +11,10 @@ import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.core.secret.SecretService
 import de.solidblocks.provisioner.ansible.AnsibleRoles
 import de.solidblocks.provisioner.libvirt.LibvirtVm
+import de.solidblocks.provisioner.libvirt.LibvirtVmRuntime
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
@@ -30,6 +33,7 @@ class JavaSpringServiceResourceGroupTest
     constructor(
         private val javaSpringService: JavaSpringService,
         private val secretService: SecretService,
+        private val serverService: ServerService,
     ) {
         @Test
         fun `a deployment without a server provisions nothing`(modelTestbed: ModelTestbed) {
@@ -73,6 +77,13 @@ class JavaSpringServiceResourceGroupTest
             // cloud-init installs the public half when the domain boots, so it stays a lookup
             vm.sshPublicKey.type shouldBe SecretType.ServerSshPublicKey
             vm.sshPublicKey.scope shouldBe fixture.server.id
+
+            // the machine reports its address back to the server entity when it is applied
+            vm.onCreateCallback.shouldNotBeNull().invoke(LibvirtVmRuntime(name, true, "192.0.2.10", 2, 4, 40))
+            serverService
+                .get(fixture.server.id, adminPermissions())
+                .shouldNotBeNull()
+                .server.ipAddressV4 shouldBe "192.0.2.10"
 
             val roles = group.resources.filterIsInstance<AnsibleRoles>().single()
             roles.roles.single().shouldBeInstanceOf<CommonRole>()

@@ -4,9 +4,13 @@ import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.DeploymentResourceId
+import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.TenantName
+import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.deployment.DeploymentService
+import de.solidblocks.cloud.backend.health.EntityHealthService
+import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.testsupport.ApiClient
 import de.solidblocks.cloud.controller.testsupport.IntegrationAuth
@@ -82,6 +86,8 @@ class JavaSpringServiceIntegrationTest
         @param:LocalServerPort private val port: Int,
         private val tenantService: TenantService,
         private val deploymentService: DeploymentService,
+        private val serverService: ServerService,
+        private val entityHealthService: EntityHealthService,
         private val ansibleEventsRepository: AnsibleEventsRepository,
         // the stand-in from BackendServiceTestConfiguration; registering only has to get a
         // subject and a group id back, which is all of keycloak this path touches
@@ -261,6 +267,21 @@ class JavaSpringServiceIntegrationTest
             val recap = ansibleRecap(machineName).shouldNotBeNull()
             recap shouldContain "unreachable=0"
             recap shouldContain "failed=0"
+
+            // The apply wrote the machine's address back to the server entity - which is where the
+            // health check and everything else learns how to reach it.
+            val provisioned =
+                serverService
+                    .get(ServerId(UUID.fromString(server["id"].asText())), adminPermissions())
+                    .shouldNotBeNull()
+                    .server
+            provisioned.ipAddressV4.shouldNotBeNull()
+
+            // And with the address known the health check can reach the machine - per-server key,
+            // the provider's login - which is the whole chain the write-back exists for.
+            await atMost ofMinutes(2) withPollInterval ofSeconds(5) until {
+                entityHealthService.latest(provisioned.id)?.status == HealthStatus.healthy
+            }
 
             // The machine reported what it did back over the api, and the controller filed it: the
             // callback authenticated as the server, the metadata named this deployment, and one

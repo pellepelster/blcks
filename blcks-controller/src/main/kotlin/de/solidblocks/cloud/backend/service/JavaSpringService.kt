@@ -123,6 +123,7 @@ class JavaSpringService(
                 .create(
                     ServerRequest(
                         name,
+                        server.id,
                         view.serverType,
                         sshPublicKey = publicKey,
                         sshPublicKeyLookup = SecretLookup(SecretType.ServerSshPublicKey, server.id),

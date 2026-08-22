@@ -194,6 +194,9 @@ class HetznerServerProvisioner(
 
         return lookup(resource.asLookup(), context)?.let {
             context.log.debug("${resource.logText()} has public ip ${it.publicIpv4 ?: "<none>"}")
+            // on every apply, not only creation: a re-created machine carries a new address, and
+            // whoever attached the callback wants the current one
+            resource.onApply?.invoke(it)
             Success(it)
         } ?: Error<HetznerServerRuntime>("error creating ${resource.logText()}")
     }

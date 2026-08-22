@@ -25,6 +25,8 @@ class HetznerServer(
     val privateIp: String? = null,
     val floatingIp: HetznerFloatingIpLookup? = null,
     val preApplyHook: ((LogContext) -> Result<Unit>)? = null,
+    /** Invoked with the runtime every apply resolves - where a caller learns the machine's address. */
+    val onApply: ((HetznerServerRuntime) -> Unit)? = null,
 ) : BaseLabeledInfrastructureResource<HetznerServerRuntime>(
         name,
         setOfNotNull(subnet, floatingIp) + volumes + sshKeys + dependsOn,

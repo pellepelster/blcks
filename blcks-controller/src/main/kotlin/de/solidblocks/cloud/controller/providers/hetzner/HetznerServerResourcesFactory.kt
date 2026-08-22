@@ -1,8 +1,10 @@
 package de.solidblocks.cloud.controller.providers.hetzner
 
+import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.controller.providers.ServerRequest
 import de.solidblocks.cloud.controller.providers.ServerResources
 import de.solidblocks.cloud.controller.providers.ServerResourcesFactory
+import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.hetzner.cloud.model.HetznerLocation
 import de.solidblocks.hetzner.cloud.model.HetznerServerType
 import de.solidblocks.provisioner.hetzner.cloud.server.HetznerServer
@@ -17,8 +19,13 @@ import org.springframework.stereotype.Component
  * at hetzner, not something to be asked for separately.
  */
 @Component
-class HetznerServerResourcesFactory : ServerResourcesFactory {
+class HetznerServerResourcesFactory(
+    private val serverService: ServerService,
+) : ServerResourcesFactory {
     override val providerType = HetznerCloudProviderService.PROVIDER_TYPE
+
+    /** Hetzner installs the server's keys for root; its images create no other account. */
+    override val sshUser = "root"
 
     override fun create(request: ServerRequest): ServerResources {
         val sshKey = HetznerSSHKey(request.name, request.sshPublicKey, emptyMap())
@@ -34,6 +41,11 @@ class HetznerServerResourcesFactory : ServerResourcesFactory {
                 userData = "",
                 sshKeys = setOf(sshKey.asLookup()),
                 dependsOn = setOf(sshKey),
+                // every apply reports the machine's address back to the entity it belongs to,
+                // which is what the health check and everything else reads it from
+                onApply = { runtime ->
+                    serverService.updateIpAddresses(request.serverId, runtime.ipAddress, null, adminPermissions())
+                },
             )
 
         return ServerResources(listOf(sshKey, server), server.asLookup())

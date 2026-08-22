@@ -22,6 +22,7 @@ import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
+import org.mockito.Mockito.mock
 
 /**
  * What each provider turns a request for a machine into. Built without touching either provider -
@@ -49,6 +50,7 @@ class ServerResourcesFactoryTest {
         providerType: String,
     ) = ServerRequest(
         name,
+        serverId,
         serverType(typeName, providerType),
         sshPublicKey = "ssh-ed25519 AAAA public",
         sshPublicKeyLookup = SecretLookup(SecretType.ServerSshPublicKey, serverId),
@@ -57,7 +59,7 @@ class ServerResourcesFactoryTest {
 
     @Test
     fun `hetzner builds the server and the key it has to exist before`() {
-        val resources = HetznerServerResourcesFactory().create(request("machine", "CX23", "hetzner-cloud"))
+        val resources = HetznerServerResourcesFactory(mock()).create(request("machine", "CX23", "hetzner-cloud"))
 
         val key = resources.resources.filterIsInstance<HetznerSSHKey>().single()
         key.name shouldBe "machine"
@@ -77,7 +79,7 @@ class ServerResourcesFactoryTest {
 
     @Test
     fun `libvirt builds one domain sized from the server type`() {
-        val resources = LibvirtServerResourcesFactory().create(request("machine", "small", "libvirt"))
+        val resources = LibvirtServerResourcesFactory(mock()).create(request("machine", "small", "libvirt"))
 
         val vm = resources.resources.filterIsInstance<LibvirtVm>().single()
         vm.name shouldBe "machine"
@@ -95,13 +97,13 @@ class ServerResourcesFactoryTest {
     @Test
     fun `a server type naming no hetzner size is refused rather than provisioned`() {
         shouldThrow<IllegalArgumentException> {
-            HetznerServerResourcesFactory().create(request("machine", "not-a-size", "hetzner-cloud"))
+            HetznerServerResourcesFactory(mock()).create(request("machine", "not-a-size", "hetzner-cloud"))
         }
     }
 
     @Test
     fun `the registry resolves a factory by the provider's type`() {
-        val registry = ServerResourcesFactoryRegistry(listOf(HetznerServerResourcesFactory(), LibvirtServerResourcesFactory()))
+        val registry = ServerResourcesFactoryRegistry(listOf(HetznerServerResourcesFactory(mock()), LibvirtServerResourcesFactory(mock())))
 
         registry.byType("hetzner-cloud").shouldNotBeNull()
         registry.byType("libvirt").shouldNotBeNull()

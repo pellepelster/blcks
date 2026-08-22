@@ -1,9 +1,12 @@
 package de.solidblocks.cloud.controller.providers.libvirt
 
+import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.controller.providers.ServerRequest
 import de.solidblocks.cloud.controller.providers.ServerResources
 import de.solidblocks.cloud.controller.providers.ServerResourcesFactory
+import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.provisioner.libvirt.LibvirtVm
+import de.solidblocks.provisioner.libvirt.LibvirtWrapper
 import org.springframework.stereotype.Component
 
 /**
@@ -12,8 +15,13 @@ import org.springframework.stereotype.Component
  * install, the private one for whatever connects afterwards.
  */
 @Component
-class LibvirtServerResourcesFactory : ServerResourcesFactory {
+class LibvirtServerResourcesFactory(
+    private val serverService: ServerService,
+) : ServerResourcesFactory {
     override val providerType = LibvirtProviderService.PROVIDER_TYPE
+
+    /** The debian cloud images the domains boot create this account through cloud-init. */
+    override val sshUser = LibvirtWrapper.DEFAULT_USER
 
     override fun create(request: ServerRequest): ServerResources {
         val vm =
@@ -25,6 +33,11 @@ class LibvirtServerResourcesFactory : ServerResourcesFactory {
                 // a server type records memory in MiB, a domain is defined in GiB
                 memory = (request.serverType.memory / MIB_PER_GIB).toInt().coerceAtLeast(1),
                 disk = request.serverType.diskSize.toInt(),
+                // every apply reports the machine's address back to the entity it belongs to,
+                // which is what the health check and everything else reads it from
+                onCreateCallback = { runtime ->
+                    serverService.updateIpAddresses(request.serverId, runtime.ipAddress, null, adminPermissions())
+                },
             )
 
         return ServerResources(listOf(vm), vm.asLookup())

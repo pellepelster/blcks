@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.providers
 
+import de.solidblocks.base.entities.ServerId
 import de.solidblocks.cloud.api.resources.BaseInfrastructureResource
 import de.solidblocks.cloud.api.resources.BaseResourceLookup
 import de.solidblocks.cloud.api.resources.ServerResourceRuntime
@@ -27,6 +28,8 @@ data class ServerResources(
  */
 data class ServerRequest(
     val name: String,
+    /** The server entity the machine belongs to - what the applied runtime is written back to. */
+    val serverId: ServerId,
     val serverType: ServerTypeEntity,
     val sshPublicKey: String,
     val sshPublicKeyLookup: SecretLookup<*>,
@@ -40,6 +43,9 @@ data class ServerRequest(
  */
 interface ServerResourcesFactory {
     val providerType: String
+
+    /** The account this provider's images accept the server's key for; ssh health checks use it. */
+    val sshUser: String
 
     fun create(request: ServerRequest): ServerResources
 }
