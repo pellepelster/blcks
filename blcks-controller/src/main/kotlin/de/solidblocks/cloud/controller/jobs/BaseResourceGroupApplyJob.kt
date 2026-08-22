@@ -16,7 +16,6 @@ import de.solidblocks.cloud.controller.provisioner.ProvisionerFactory
 import de.solidblocks.cloud.model.Repository
 import de.solidblocks.cloud.model.status.EntityStatusValue
 import de.solidblocks.cloud.model.status.HasEntityStatus
-import kotlinx.coroutines.runBlocking
 import org.quartz.JobDataMap
 import org.springframework.context.ApplicationContext
 import kotlin.reflect.KClass
@@ -84,13 +83,15 @@ abstract class BaseResourceGroupApplyJob<T, ID, NAME, RESOURCE, S>(
                 checkInterrupted("apply")
 
                 if (resourceGroupDiff.value.any { it.status != up_to_date }) {
-                    val result =
-                        runBlocking {
-                            provisioner.apply(resourceGroupDiff.value.map { it.resource })
-                        }
+                    // The diff-driven overload, not the bare resource list: it is what destroys a
+                    // resource whose change needs a re-create before applying it again, refuses to
+                    // touch a group holding a duplicate, and skips what is already up to date -
+                    // the bare list would re-apply everything and leave re-creates undone while
+                    // still reporting ok.
+                    val result = provisioner.apply(mapOf(resourceGroupDiff.key to resourceGroupDiff.value))
                     when (result) {
                         is Error<Unit> -> {
-                            logger.error { "apply failed for ${entity.logText()}" }
+                            logger.error { "apply failed for ${entity.logText()}: ${result.error}" }
                             return errorStatus
                         }
 
