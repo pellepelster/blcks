@@ -51,18 +51,22 @@ class ServiceService(
             resourceGroupService.getDefault(tenant, permissions)
                 ?: throw IllegalStateException("tenant ${tenant.uuid} has no default resource group")
 
-        manager.validateOnCreate(resourceGroup.tenant, name, configuration).throwIfInvalid()
+        // what the manager seeds is part of the service from its first version on, so it is
+        // validated, stored and reported like anything the caller sent
+        val effective = manager.defaultConfiguration(configuration)
+
+        manager.validateOnCreate(resourceGroup.tenant, name, effective).throwIfInvalid()
 
         return servicesRepository
-            .create(resourceGroup.id, name, type, permissions, configuration)
-            .also { linkArtifacts(it.id, manager, configuration) }
+            .create(resourceGroup.id, name, type, permissions, effective)
+            .also { linkArtifacts(it.id, manager, effective) }
             .also {
                 activityLogService.log(
                     it,
                     ActivityLogSeverity.info,
                     "service '${it.name.name}' (${it.resourceId.id}) created ($type)",
                 )
-            }.also { manager.afterCreate(it, configuration, permissions) }
+            }.also { manager.afterCreate(it, effective, permissions) }
             .also { createJobs(it) }
     }
 

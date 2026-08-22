@@ -1,4 +1,4 @@
-package de.solidblocks.cloud.backend.service
+    package de.solidblocks.cloud.backend.service
 
 import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
@@ -9,8 +9,14 @@ import de.solidblocks.cloud.ansible.roles.RoleFile
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.backend.service.model.ArtifactConfigurationOption
+import de.solidblocks.cloud.backend.service.model.ChoiceConfigurationOption
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainer
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainerType
+import de.solidblocks.cloud.backend.service.model.DropdownChoice
+import de.solidblocks.cloud.backend.service.model.ListConfigurationOption
+import de.solidblocks.cloud.backend.service.model.NumberConfigurationOption
+import de.solidblocks.cloud.backend.service.model.RangeValidator
+import de.solidblocks.cloud.backend.service.model.RequiredValidator
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfiguration
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationCreateWizard
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationEditor
@@ -65,6 +71,42 @@ class JavaSpringService(
             maxSizeBytes = MAX_JAR_SIZE_BYTES,
         )
 
+    /**
+     * The ports the application listens on. A list rather than a single port: an application may
+     * serve http and a management or metrics port beside it, and each carries its own protocol.
+     */
+    private val portsOption =
+        ListConfigurationOption(
+            attribute = PORTS,
+            options =
+                listOf(
+                    NumberConfigurationOption(
+                        "port",
+                        required = true,
+                        title = "Port",
+                        validators = listOf(RequiredValidator(), RangeValidator(min = 1, max = MAX_PORT)),
+                    ),
+                    // what is spoken on the port, not just how it is carried: a spring
+                    // application serves http, and knowing that is what lets anything in front
+                    // of it (a proxy, a health check) treat the port as more than an open socket
+                    ChoiceConfigurationOption.dropdown(
+                        "protocol",
+                        choices =
+                            listOf(
+                                DropdownChoice("HTTP", "http"),
+                                DropdownChoice("HTTPS", "https"),
+                                DropdownChoice("TCP", "tcp"),
+                                DropdownChoice("UDP", "udp"),
+                            ),
+                        required = true,
+                        title = "Protocol",
+                    ),
+                ),
+            title = "Ports",
+            description = "The ports the application listens on.",
+            summary = "{port}/{protocol}",
+        )
+
     override val frontendConfiguration =
         ServiceFrontendConfiguration(
             type,
@@ -87,6 +129,13 @@ class JavaSpringService(
                                 TextConfigurationOption("name", title = "Name", readonly = true),
                                 artifactOption,
                             ),
+                    ),
+                    // its own container: what the application is reached on, beside what it runs
+                    ConfigurationOptionContainer(
+                        id = "network",
+                        type = ConfigurationOptionContainerType.vertical,
+                        title = "Ports",
+                        options = listOf(portsOption),
                     ),
                 ),
             ),
@@ -192,13 +241,45 @@ class JavaSpringService(
     }
 
     /**
+     * A new service listens where a spring boot application listens unless it is told otherwise,
+     * so the common case needs no trip through the editor. Only an untouched attribute is seeded:
+     * a create that named its own ports - an empty list included - keeps them.
+     */
+    override fun defaultConfiguration(configuration: Map<String, Any>): Map<String, Any> =
+        if (configuration.containsKey(PORTS)) {
+            configuration
+        } else {
+            configuration + (PORTS to listOf(mapOf("port" to "$DEFAULT_PORT", "protocol" to DEFAULT_PROTOCOL)))
+        }
+
+    override fun validateOnUpdate(
+        existing: ServiceEntity,
+        configuration: Map<String, Any>,
+    ): List<ErrorMessage> = duplicatePorts(configuration) + validateSelectedArtifact(existing, configuration)
+
+    /**
+     * Each port on its own is checked by the option; that two entries name the same one is a rule
+     * only this service can state - the machine cannot listen twice on one port and protocol.
+     */
+    private fun duplicatePorts(configuration: Map<String, Any>): List<ErrorMessage> =
+        frontendConfiguration.editor
+            .valueOf(configuration, portsOption)
+            .orEmpty()
+            .map { "${it["port"]}/${it["protocol"]}" }
+            .groupingBy { it }
+            .eachCount()
+            .filterValues { it > 1 }
+            .keys
+            .map { ErrorMessage(ErrorCodes.DUPLICATE_VALUE, portsOption.attribute, "port '$it' is listed more than once") }
+
+    /**
      * The selected generation has to be one of this service's own uploads - the id arrives from the
      * client, and one naming another service's artifact would otherwise run that service's code
      * here - and its bytes have to be something that can actually be started. Selecting is the act
      * that decides what runs, so it is where the content is checked; an upload on its own only
      * parks a generation beside the others.
      */
-    override fun validateOnUpdate(
+    private fun validateSelectedArtifact(
         existing: ServiceEntity,
         configuration: Map<String, Any>,
     ): List<ErrorMessage> {
@@ -240,6 +321,17 @@ class JavaSpringService(
 
         /** Configuration attribute the selected artifact's id is stored under. */
         const val ARTIFACT = "artifact"
+
+        /** Configuration attribute the listen ports are stored under. */
+        const val PORTS = "ports"
+
+        /** Highest port a machine can listen on. */
+        const val MAX_PORT = 65535
+
+        /** Where a spring boot application listens unless it was configured otherwise. */
+        const val DEFAULT_PORT = 8080
+
+        const val DEFAULT_PROTOCOL = "http"
 
         /** 512 MiB; a fat jar is large, but an upload past this is a mistake. */
         const val MAX_JAR_SIZE_BYTES = 512L * 1024 * 1024

@@ -12,6 +12,7 @@ import de.solidblocks.cloud.admin.cli.api.infrastructure.ServerException
 import de.solidblocks.cloud.admin.cli.provider.ProviderCommand
 import de.solidblocks.cloud.admin.cli.provider.ProviderCreateCommand
 import de.solidblocks.cloud.admin.cli.provider.ProviderCreateHetznerCloudCommand
+import de.solidblocks.cloud.admin.cli.provider.ProviderCreateLibvirtCommand
 import de.solidblocks.cloud.admin.cli.provider.ProviderGetCommand
 import de.solidblocks.cloud.admin.cli.provider.ProviderListCommand
 import de.solidblocks.cloud.admin.cli.servertype.ServerTypeCommand
@@ -77,6 +78,7 @@ fun main(args: Array<String>) =
             ProviderCommand().subcommands(
                 ProviderCreateCommand(),
                 ProviderCreateHetznerCloudCommand(),
+                ProviderCreateLibvirtCommand(),
                 ProviderListCommand(),
                 ProviderGetCommand(),
             ),

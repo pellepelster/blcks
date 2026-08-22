@@ -29,7 +29,7 @@ trap 'kill $watcher 2>/dev/null' EXIT INT TERM
 """
 
 [tasks."dev:seed"]
-description = "Register the local test tenant and the shared hetzner-cloud provider"
+description = "Register the local test tenant and the hetzner-cloud and libvirt providers"
 env = {
     BLCKS_TOKEN = "aaaa-bbbb-cccc",
     BLCKS_HCLOUD_API_TOKEN = "{{ exec(command='pass hetzner/blcks/dev/hcloud_api_token') }}" }
@@ -38,6 +38,13 @@ run = """
 ./gradlew -q :blcks-admin-cli:run --args="provider create-hetzner-cloud --name hetzner-cloud-shared"
 ./gradlew -q :blcks-admin-cli:run --args="server-type create --name CX23 --provider hetzner-cloud-shared --cpus 2 --memory 4096 --disk-size 40 --disk-type nvme"
 ./gradlew -q :blcks-admin-cli:run --args="server-type create --name CX33 --provider hetzner-cloud-shared --cpus 4 --memory 8192 --disk-size 80 --disk-type nvme"
+
+# libvirt runs its machines on this host, so a deployment onto these types boots a
+# real local domain - no cloud account involved. Same provider and shapes the
+# service integration tests seed (see JavaSpringServiceIntegrationTest).
+./gradlew -q :blcks-admin-cli:run --args="provider create-libvirt --name libvirt-local"
+./gradlew -q :blcks-admin-cli:run --args="server-type create --name small --provider libvirt-local --cpus 2 --memory 2048 --disk-size 8 --disk-type ssd"
+./gradlew -q :blcks-admin-cli:run --args="server-type create --name large --provider libvirt-local --cpus 4 --memory 4096 --disk-size 16 --disk-type ssd"
 """
 
 

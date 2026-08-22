@@ -5,6 +5,7 @@ import { ErrorMessageResponse, ListConfigurationOption } from '../../api';
 import { Translations } from '../../i18n';
 import { ConfigOption } from '../config-option/config-option';
 import { buildListItemGroup, optionId, optionTitle } from '../wizard-form';
+import { listItemSummary } from './list-summary';
 
 /**
  * Renders a list option as a stack of cards. Each card is one item (a group of
@@ -42,14 +43,11 @@ export class ListOption {
   );
 
   protected summary(item: FormGroup): string {
-    return this.option()
-      .options.map((sub) => {
-        const value = item.get(optionId(sub.attribute))?.value;
-        // booleans render as true/false; a bare `value || '-'` would swallow `false`
-        const rendered = typeof value === 'boolean' ? String(value) : value || '-';
-        return `${sub.attribute}: ${rendered}`;
-      })
-      .join(', ');
+    const option = this.option();
+    const values = Object.fromEntries(
+      option.options.map((sub) => [sub.attribute, item.get(optionId(sub.attribute))?.value]),
+    );
+    return listItemSummary(option, values);
   }
 
   protected openModal(): void {

@@ -164,4 +164,71 @@ class ConfigurationOptionValidationTest {
     fun `a non-required typed key value option accepts an empty map`() {
         settings.validate(emptyMap<String, Any?>()).shouldBeEmpty()
     }
+
+    private val ports =
+        ListConfigurationOption(
+            "ports",
+            options =
+                listOf(
+                    NumberConfigurationOption(
+                        "port",
+                        required = true,
+                        validators = listOf(RequiredValidator(), RangeValidator(min = 1, max = 65535)),
+                    ),
+                    ChoiceConfigurationOption.dropdown(
+                        "protocol",
+                        listOf(DropdownChoice("TCP", "tcp"), DropdownChoice("UDP", "udp")),
+                        required = true,
+                    ),
+                ),
+        )
+
+    @Test
+    fun `a list option accepts items built from its own options`() {
+        ports
+            .validate(listOf(mapOf("port" to "8080", "protocol" to "tcp"), mapOf("port" to "9090", "protocol" to "udp")))
+            .shouldBeEmpty()
+    }
+
+    @Test
+    fun `a list option validates each item against the sub options`() {
+        val errors = ports.validate(listOf(mapOf("port" to "70000", "protocol" to "tcp")))
+        errors shouldHaveSize 1
+        errors.first().code shouldBe ErrorCodes.MAX
+        errors.first().field shouldBe "port"
+    }
+
+    @Test
+    fun `a list option reports a missing required value of an item`() {
+        val errors = ports.validate(listOf(mapOf("protocol" to "tcp")))
+        errors shouldHaveSize 1
+        errors.first().code shouldBe ErrorCodes.REQUIRED
+    }
+
+    @Test
+    fun `a list option rejects an unknown key in an item`() {
+        val errors = ports.validate(listOf(mapOf("port" to "8080", "protocol" to "tcp", "bogus" to "x")))
+        errors shouldHaveSize 1
+        errors.first().code shouldBe ErrorCodes.UNKNOWN_KEY
+        errors.first().field shouldBe "ports"
+    }
+
+    @Test
+    fun `a list option rejects an item that is not an object`() {
+        val errors = ports.validate(listOf("8080"))
+        errors shouldHaveSize 1
+        errors.first().code shouldBe ErrorCodes.INVALID_VALUE
+    }
+
+    @Test
+    fun `a list option rejects a value that is not a list`() {
+        val errors = ports.validate(mapOf("port" to "8080"))
+        errors shouldHaveSize 1
+        errors.first().code shouldBe ErrorCodes.INVALID_VALUE
+    }
+
+    @Test
+    fun `a non-required list option accepts an empty list`() {
+        ports.validate(emptyList<Map<String, Any?>>()).shouldBeEmpty()
+    }
 }

@@ -25,6 +25,14 @@ interface ServiceManager {
 
     fun createResourceGroup(deployment: DeploymentEntity): ResourceGroup = ResourceGroup(deployment.service.resourceId.id)
 
+    /**
+     * The configuration a new service starts with, given what the create dialog posted: a manager
+     * can seed attributes the wizard does not ask for, so a service is usable before its editor
+     * has ever been opened. An attribute the caller supplied is never overwritten, and the result
+     * is what gets validated, stored and handed to [afterCreate].
+     */
+    fun defaultConfiguration(configuration: Map<String, Any>): Map<String, Any> = configuration
+
     fun validateOnCreate(
         tenant: TenantEntityReference,
         name: String,

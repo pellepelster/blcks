@@ -335,9 +335,37 @@ class ListConfigurationOption(
     required: Boolean = false,
     title: String? = null,
     description: String? = null,
+    /**
+     * How an item's card is labelled: `{attribute}` placeholders are replaced with that
+     * sub-option's value (e.g. `"{port}/{protocol}"`). Null lists every sub-option as
+     * `attribute: value`, which stays readable for items the caller has no phrasing for.
+     */
+    val summary: String? = null,
 ) : ConfigurationOption(attribute, required, title, description),
     Typed<List<Map<String, Any?>>> {
     override val type = "list"
+
+    /**
+     * Items are validated by the sub-options they are made of, so a rule declared once holds on
+     * the client and here. Rules *across* items - no duplicates, no overlap - belong to the
+     * service that knows what the items mean.
+     */
+    override fun validateValue(value: Any?): List<ErrorMessage> {
+        if (value !is List<*>) {
+            return listOf(ErrorMessage(ErrorCodes.INVALID_VALUE, attribute, "'$attribute' must be a json array"))
+        }
+        return value.flatMapIndexed { index, item ->
+            if (item !is Map<*, *>) {
+                listOf(ErrorMessage(ErrorCodes.INVALID_VALUE, attribute, "item ${index + 1} of '$attribute' must be a json object"))
+            } else {
+                val known = options.map { it.attribute }.toSet()
+                options.flatMap { it.validate(item[it.attribute]) } +
+                    item.keys.map { it.toString() }.filter { it !in known }.map {
+                        ErrorMessage(ErrorCodes.UNKNOWN_KEY, attribute, "'$it' is not a valid key for '$attribute'")
+                    }
+            }
+        }
+    }
 }
 
 /**

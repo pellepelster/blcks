@@ -35,6 +35,9 @@ enum class ErrorCodes {
     /** The configuration carried an attribute the option set does not define. */
     UNKNOWN_KEY,
 
+    /** A list carries the same entry twice where each has to be distinct. */
+    DUPLICATE_VALUE,
+
     /** A name that has to be unique is already in use. */
     NAME_TAKEN,
 
