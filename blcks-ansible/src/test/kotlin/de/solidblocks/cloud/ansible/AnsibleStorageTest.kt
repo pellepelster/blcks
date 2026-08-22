@@ -131,4 +131,58 @@ class AnsibleStorageTest {
         }
         singleFailure().msg.shouldNotBeNull() shouldContain "is not a block device"
     }
+
+    // path, type, permissions, ownership, size, symlink target and mtime of
+    // everything below the dir, plus a checksum per regular file - proves a
+    // copy kept the data byte for byte along with its attributes
+    private fun fingerprint(
+        vm: LibvirtWrapper.LibVirtVm,
+        dir: String,
+    ): String =
+        ssh(
+            vm,
+            "sudo find $dir -mindepth 1 -printf '%P %y %m %u %g %s %l %TY-%Tm-%TdT%TH:%TM:%.2TS\\n' | sort && " +
+                "cd $dir && sudo find . -type f -exec md5sum {} + | sort -k 2",
+        )
+
+    @Test
+    fun `snapshots the local storage and restores it into an empty local dir`(testbed: LibVirtVmTestbed) {
+        val vm = testbed.createVM(dataDisk = 1)
+        ssh(
+            vm,
+            "sudo mkdir -p /storage/local/sub && " +
+                "echo data | sudo tee /storage/local/sub/file.txt > /dev/null && " +
+                "sudo chown nobody:nogroup /storage/local/sub/file.txt && " +
+                "sudo chmod 640 /storage/local/sub/file.txt && " +
+                "sudo ln -s sub/file.txt /storage/local/link",
+        )
+        val localBefore = fingerprint(vm, "/storage/local")
+
+        apply(vm, StorageRole(LibvirtWrapper.DATA_DISK_DEVICE, localSnapshot = true))
+        fingerprint(vm, "/storage/volume/snapshot") shouldBe localBefore
+
+        // a run without the flag must not restore over a local dir that holds data
+        ssh(vm, "echo changed | sudo tee /storage/local/sub/file.txt > /dev/null")
+        apply(vm, StorageRole(LibvirtWrapper.DATA_DISK_DEVICE))
+        ssh(vm, "sudo cat /storage/local/sub/file.txt") shouldBe "changed"
+
+        // the ephemeral local disk is gone on the replacement host
+        ssh(vm, "sudo rm -rf /storage/local")
+        apply(vm, StorageRole(LibvirtWrapper.DATA_DISK_DEVICE))
+
+        fingerprint(vm, "/storage/local") shouldBe localBefore
+    }
+
+    @Test
+    fun `refuses to snapshot when the volume already holds a snapshot`(testbed: LibVirtVmTestbed) {
+        val vm = testbed.createVM(dataDisk = 1)
+        ssh(vm, "sudo mkdir -p /storage/local")
+        apply(vm, StorageRole(LibvirtWrapper.DATA_DISK_DEVICE, localSnapshot = true))
+
+        wiremock.resetRequests()
+        shouldThrow<IllegalStateException> {
+            apply(vm, StorageRole(LibvirtWrapper.DATA_DISK_DEVICE, localSnapshot = true))
+        }
+        singleFailure().msg.shouldNotBeNull() shouldContain "already exists"
+    }
 }
