@@ -133,7 +133,7 @@ class HetznerServerProvisionerTest {
                     it.changes shouldHaveSize 1
                     it.changes[0].name shouldBe "image"
                     it.changes[0].expectedValue shouldBe "debian-99"
-                    it.changes[0].actualValue shouldBe "debian-12"
+                    it.changes[0].actualValue shouldBe "debian-13"
                 }
 
                 assertSoftly(

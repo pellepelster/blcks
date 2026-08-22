@@ -19,7 +19,7 @@ class HetznerServer(
     val sshKeys: Set<HetznerSSHKeyLookup> = emptySet(),
     dependsOn: Set<BaseInfrastructureResource<*>> = emptySet(),
     labels: Map<String, String> = emptyMap(),
-    val image: String = "debian-12",
+    val image: String = "debian-13",
     val subnet: HetznerSubnetLookup? = null,
     val privateIp: String? = null,
     val floatingIp: HetznerFloatingIpLookup? = null,
