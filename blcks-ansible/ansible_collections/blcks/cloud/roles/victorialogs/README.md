@@ -79,8 +79,8 @@ See `meta/argument_specs.yml` for the full specification.
   roles:
     - role: blcks.cloud.storage
       vars:
-        storage_device: /dev/disk/by-id/scsi-0HC_Volume_123
-        storage_mount_point: /storage/data
+        storage_volume_device: /dev/disk/by-id/scsi-0HC_Volume_123
+        storage_volume_dir: /storage/data
 
     - role: blcks.cloud.victorialogs
       vars:

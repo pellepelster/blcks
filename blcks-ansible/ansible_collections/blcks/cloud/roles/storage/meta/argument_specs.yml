@@ -8,24 +8,32 @@ argument_specs:
       - An existing filesystem is never overwritten, so applying the role to a
         host whose volume already holds data leaves that data untouched.
     options:
-      storage_device:
+      storage_volume_device:
         type: str
         required: true
         description: >-
           Block device to mount, e.g. C(/dev/disk/by-id/scsi-0HC_Volume_123). Prefer
           a stable by-id path over C(/dev/sdX), which may change across reboots.
-      storage_mount_point:
+      storage_volume_dir:
         type: str
-        default: /mount/storage
-        description: Directory the device is mounted at.
-      storage_filesystem:
+        default: /storage/volume
+        description: >-
+          Directory the device is mounted at. Must not lie inside
+          C(storage_local_dir) or vice versa.
+      storage_local_dir:
+        type: str
+        default: /storage/local
+        description: >-
+          Directory for data that stays on the host's local disk. Must not lie
+          inside C(storage_volume_dir) or vice versa.
+      storage_volume_filesystem:
         type: str
         default: ext4
         choices:
           - ext4
           - xfs
         description: Filesystem created on the device when it does not have one yet.
-      storage_mount_options:
+      storage_volume_mount_options:
         type: str
         default: defaults,noatime
         description: Mount options written to C(/etc/fstab).

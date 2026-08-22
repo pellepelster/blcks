@@ -15,7 +15,7 @@
   gather_facts: true
 
   vars:
-    caddy_dir: "{{ storage_mount_point }}/caddy"
+    caddy_dir: "{{ storage_volume_dir }}/caddy"
     blcks_debug: "{{ lookup('env', 'BLCKS_DEBUG') | length > 0 }}"
     # prod runs the pre-built image (augmentation frozen at image build, see the
     # theme Dockerfile): faster boots, and none of start-dev's relaxed hostname
@@ -44,7 +44,7 @@
     - name: Ensure the tenant data directory exists
       become: true
       ansible.builtin.file:
-        path: "{{ storage_mount_point }}/tenants"
+        path: "{{ storage_volume_dir }}/tenants"
         state: directory
         owner: root
         group: root
@@ -241,7 +241,7 @@
             # directory at the same path, so the pushed file_server roots need
             # no remapping
             volumes:
-              - "{{ storage_mount_point }}/tenants:/storage/data/tenants"
+              - "{{ storage_volume_dir }}/tenants:/storage/data/tenants"
 
           - name: caddy
             image: docker.io/library/caddy:2.10.2
@@ -266,7 +266,7 @@
               # writable, unlike the mounts around it: caddy writes the access log
               # the controller configures here (see CaddyProxyManager)
               - "{{ caddy_dir }}/logs:/var/log/caddy"
-              - "{{ storage_mount_point }}/tenants:/storage/data/tenants:ro"
+              - "{{ storage_volume_dir }}/tenants:/storage/data/tenants:ro"
 
     # Ships caddy's access logs to the environment's logs server, over the
     # private network. Deployed after the container stack, because caddy's log
@@ -276,6 +276,6 @@
         name: blcks.cloud.vector
       vars:
         vector_caddy_access_log_dir: "{{ caddy_dir }}/logs"
-        vector_data_dir: "{{ storage_mount_point }}/vector"
+        vector_data_dir: "{{ storage_volume_dir }}/vector"
         vector_victorialogs_url: "{{ blcks_victorialogs_url }}"
         vector_victorialogs_password: "{{ blcks_victorialogs_ingest_password }}"

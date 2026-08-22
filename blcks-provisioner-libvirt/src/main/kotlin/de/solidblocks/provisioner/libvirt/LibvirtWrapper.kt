@@ -40,6 +40,8 @@ class LibvirtWrapper(
         cpu: Int = 1,
         memory: Int = 1,
         disk: Int = 4,
+        // Size of an optional second, empty disk, attached as [DATA_DISK_DEVICE].
+        dataDisk: Int? = null,
         sshPrivateKey: String,
         sshPublicKey: String,
         image: String = DEFAULT_IMAGE,
@@ -55,11 +57,13 @@ class LibvirtWrapper(
         val base = ensureBaseImage(image)
         val overlay = File(imagesDir, "$name.qcow2")
         val seed = File(imagesDir, "$name-seed.iso")
+        val dataDiskFile = dataDisk?.let { File(imagesDir, "$name-data.qcow2") }
         val domainXml = Files.createTempFile("blcks-test-", ".xml").toFile()
         try {
             createOverlay(base, overlay, disk)
+            dataDiskFile?.let { createDataDisk(it, dataDisk) }
             buildSeedIso(name, user, sshPublicKey, seed)
-            domainXml.writeText(renderDomainXml(name, memory * 1024, cpu, overlay, seed, network))
+            domainXml.writeText(renderDomainXml(name, memory * 1024, cpu, overlay, seed, network, dataDiskFile))
             virsh("define", domainXml.absolutePath)
             virsh("start", name)
 
@@ -136,6 +140,7 @@ class LibvirtWrapper(
         virsh("undefine", name, check = false)
         File(imagesDir, "$name.qcow2").delete()
         File(imagesDir, "$name-seed.iso").delete()
+        File(imagesDir, "$name-data.qcow2").delete()
     }
 
     private fun ensureBaseImage(image: String): File {
@@ -191,6 +196,16 @@ class LibvirtWrapper(
                 overlay.absolutePath,
                 "${diskGib}G",
             ),
+            timeout = 120,
+        )
+    }
+
+    private fun createDataDisk(
+        dataDisk: File,
+        diskGib: Int,
+    ) {
+        exec(
+            listOf("qemu-img", "create", "-f", "qcow2", dataDisk.absolutePath, "${diskGib}G"),
             timeout = 120,
         )
     }
@@ -312,6 +327,7 @@ class LibvirtWrapper(
         }
         overlay.delete()
         seed.delete()
+        File(imagesDir, "$name-data.qcow2").delete()
     }
 
     private fun domainExists(name: String): Boolean = virsh("dominfo", name, check = false).exitCode == 0
@@ -342,6 +358,7 @@ class LibvirtWrapper(
         disk: File,
         seed: File,
         network: String,
+        dataDisk: File? = null,
     ): String =
         """
         <domain type='kvm'>
@@ -373,7 +390,7 @@ class LibvirtWrapper(
               <source file='${seed.absolutePath}'/>
               <target dev='vdb' bus='virtio'/>
               <readonly/>
-            </disk>
+            </disk>${dataDiskXml(dataDisk)}
             <interface type='network'>
               <source network='$network'/>
               <model type='virtio'/>
@@ -394,6 +411,23 @@ class LibvirtWrapper(
           </devices>
         </domain>
         """.trimIndent() + "\n"
+
+    // The serial makes the disk addressable as /dev/disk/by-id/virtio-<serial>
+    // in the guest, mirroring the stable by-id paths used in production.
+    private fun dataDiskXml(dataDisk: File?): String =
+        if (dataDisk == null) {
+            ""
+        } else {
+            "\n" +
+                """
+                <disk type='file' device='disk'>
+                  <driver name='qemu' type='qcow2'/>
+                  <source file='${dataDisk.absolutePath}'/>
+                  <target dev='vdc' bus='virtio'/>
+                  <serial>$DATA_DISK_SERIAL</serial>
+                </disk>
+                """.trimIndent().prependIndent("            ")
+        }
 
     private fun virsh(
         vararg args: String,
@@ -422,6 +456,11 @@ class LibvirtWrapper(
         // debian-12 boots fine under libvirt (unresolved, see AnsibleDockerQuadletTest).
         const val DEFAULT_IMAGE = "debian-12"
         const val DEFAULT_USER = "debian"
+
+        private const val DATA_DISK_SERIAL = "data"
+
+        /** Stable in-guest path of the data disk attached via [create]'s `dataDisk`. */
+        const val DATA_DISK_DEVICE = "/dev/disk/by-id/virtio-$DATA_DISK_SERIAL"
 
         private const val DEFAULT_SSH_TIMEOUT_SECONDS = 180L
         private const val REBOOT_SETTLE_SECONDS = 5L

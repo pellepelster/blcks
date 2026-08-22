@@ -38,9 +38,9 @@ locals {
   known_hosts_file  = abspath("${local.ssh_dir}/known_hosts")
   ssh_config_file   = abspath("${local.ssh_dir}/config")
   inventory_file    = "${local.ansible_dir}/inventory.yml"
-  postgres_data_dir = "${var.storage_mount_point}/postgres"
+  postgres_data_dir = "${var.storage_volume_dir}/postgres"
 
-  victorialogs_data_dir = "${var.storage_mount_point}/victorialogs"
+  victorialogs_data_dir = "${var.storage_volume_dir}/victorialogs"
   logs_server_type      = var.logs_server_type != "" ? var.logs_server_type : var.server_type
 }
 
@@ -276,7 +276,7 @@ resource "local_sensitive_file" "ansible_inventory" {
         ansible_ssh_private_key_file = local.private_key_file
         ansible_ssh_common_args      = "-F ${local.ssh_config_file}"
 
-        storage_mount_point = var.storage_mount_point
+        storage_volume_dir = var.storage_volume_dir
       }
     }
 
@@ -289,7 +289,7 @@ resource "local_sensitive_file" "ansible_inventory" {
         }
       }
       vars = {
-        storage_device = hcloud_volume.data.linux_device
+        storage_volume_device = hcloud_volume.data.linux_device
 
         # no dash: systemd unescapes it to "/" in the postgresql@ unit instance name
         postgres_standalone_instance_id        = "blcks_${var.name}"
@@ -343,7 +343,7 @@ resource "local_sensitive_file" "ansible_inventory" {
         }
       }
       vars = {
-        storage_device = hcloud_volume.logs_data.linux_device
+        storage_volume_device = hcloud_volume.logs_data.linux_device
 
         victorialogs_base_data_dir = local.victorialogs_data_dir
         # published on the private address only: VictoriaLogs has no

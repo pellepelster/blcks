@@ -7,41 +7,79 @@
       the storage role only supports Debian-family systems
       (found {{ ansible_facts['os_family'] | default('unknown') }})
 
-- name: Mount {{ storage_device }} at {{ storage_mount_point }}
+# one inside the other and the volume mount would shadow local data (or the
+# local dir end up on the volume)
+- name: Ensure the local and the volume directory do not nest
+  vars:
+    storage_local_dir_normalized: "{{ storage_local_dir | regex_replace('/+$', '') ~ '/' }}"
+    storage_volume_dir_normalized: "{{ storage_volume_dir | regex_replace('/+$', '') ~ '/' }}"
+  ansible.builtin.assert:
+    that:
+      - not storage_local_dir_normalized.startswith(storage_volume_dir_normalized)
+      - not storage_volume_dir_normalized.startswith(storage_local_dir_normalized)
+    fail_msg: >-
+      storage_local_dir ('{{ storage_local_dir }}') and storage_volume_dir
+      ('{{ storage_volume_dir }}') must not lie inside each other
+
+- name: Mount {{ storage_volume_device }} at {{ storage_volume_dir }}
   become: true
   block:
     - name: Ensure the device exists
       ansible.builtin.stat:
-        path: "{{ storage_device }}"
+        path: "{{ storage_volume_device }}"
         follow: true
-      register: storage_device_stat
+      register: storage_volume_device_stat
 
     - name: Fail when the device is missing
       ansible.builtin.assert:
         that:
-          - storage_device_stat.stat.exists
-          - storage_device_stat.stat.isblk
-        fail_msg: "'{{ storage_device }}' is not a block device on this host"
+          - storage_volume_device_stat.stat.exists
+          - storage_volume_device_stat.stat.isblk
+        fail_msg: "'{{ storage_volume_device }}' is not a block device on this host"
 
     # never reformat: a volume that already carries a filesystem holds data
-    - name: Create a {{ storage_filesystem }} filesystem when the device has none
+    - name: Create a {{ storage_volume_filesystem }} filesystem when the device has none
       community.general.filesystem:
-        fstype: "{{ storage_filesystem }}"
-        dev: "{{ storage_device }}"
+        fstype: "{{ storage_volume_filesystem }}"
+        dev: "{{ storage_volume_device }}"
         force: false
 
     - name: Mount the device and persist it in /etc/fstab
       ansible.posix.mount:
-        path: "{{ storage_mount_point }}"
-        src: "{{ storage_device }}"
-        fstype: "{{ storage_filesystem }}"
-        opts: "{{ storage_mount_options }}"
+        path: "{{ storage_volume_dir }}"
+        src: "{{ storage_volume_device }}"
+        fstype: "{{ storage_volume_filesystem }}"
+        opts: "{{ storage_volume_mount_options }}"
         state: mounted
 
     - name: Set ownership and permissions of the mount point
       ansible.builtin.file:
-        path: "{{ storage_mount_point }}"
+        path: "{{ storage_volume_dir }}"
         owner: "{{ storage_owner }}"
         group: "{{ storage_group }}"
         mode: "{{ storage_mode }}"
         state: directory
+
+    # the mount module goes by fstab bookkeeping: with the entry in place and
+    # anything mounted at the dir (e.g. a foreign filesystem shadowing it), it
+    # reports ok without mounting the volume - verify the outcome, not the
+    # module's word
+    - name: Read what is mounted at {{ storage_volume_dir }}
+      ansible.builtin.command:
+        argv:
+          - findmnt
+          - --source
+          - "{{ storage_volume_device }}"
+          - --mountpoint
+          - "{{ storage_volume_dir }}"
+      register: storage_volume_mount
+      changed_when: false
+      failed_when: false
+
+    - name: Ensure {{ storage_volume_dir }} is a mounted filesystem
+      ansible.builtin.assert:
+        that:
+          - storage_volume_mount.rc == 0
+        fail_msg: >-
+          '{{ storage_volume_dir }}' is not a mounted filesystem backed by
+          '{{ storage_volume_device }}'

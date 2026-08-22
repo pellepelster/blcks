@@ -7,6 +7,7 @@ import io.kotest.assertions.assertSoftly
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -175,6 +176,45 @@ class LibvirtWrapperTest {
         val qemuImg = executor.invocations.map { it.command }.single { it.take(2) == listOf("qemu-img", "create") }
         qemuImg shouldContain baseImage().absolutePath
         qemuImg.last() shouldBe "8G"
+    }
+
+    @Test
+    fun `create attaches a data disk when requested`() {
+        var defined = false
+        var domainXml: String? = null
+
+        executor.onVirsh("dominfo") { if (defined) ok(DOMINFO) else failed("domain not found") }
+        executor.on({ it.take(2) == listOf("qemu-img", "create") }) { ok() }
+        executor.on({ it.firstOrNull() == "genisoimage" }) { ok() }
+        executor.onVirsh("define") { invocation ->
+            domainXml = File(invocation.command.last()).readText()
+            defined = true
+            ok()
+        }
+        executor.onVirsh("start") { ok() }
+        executor.onVirsh("domifaddr") { ok(domifaddr("192.168.122.50")) }
+        executor.on({ it.firstOrNull() == "ssh" }) { ok() }
+
+        wrapper.create(
+            "some-vm",
+            dataDisk = 1,
+            sshPrivateKey = PRIVATE_KEY,
+            sshPublicKey = PUBLIC_KEY,
+            image = baseImage().absolutePath,
+        )
+
+        val dataDiskFile = File(imagesDir, "some-vm-data.qcow2")
+        val xml = domainXml.shouldNotBeNull()
+        xml shouldContain dataDiskFile.absolutePath
+        xml shouldContain "<target dev='vdc' bus='virtio'/>"
+        xml shouldContain "<serial>data</serial>"
+
+        val qemuImgCreates = executor.invocations.map { it.command }.filter { it.take(2) == listOf("qemu-img", "create") }
+        qemuImgCreates shouldHaveSize 2
+        // the data disk is a fresh empty image, not an overlay of the base image
+        val dataDiskCreate = qemuImgCreates.single { it.contains(dataDiskFile.absolutePath) }
+        dataDiskCreate.last() shouldBe "1G"
+        dataDiskCreate shouldNotContain "-b"
     }
 
     @Test
