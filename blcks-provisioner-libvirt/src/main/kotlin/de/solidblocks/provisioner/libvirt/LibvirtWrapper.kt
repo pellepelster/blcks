@@ -158,7 +158,9 @@ class LibvirtWrapper(
         val dest = File(baseDir, url.substringAfterLast('/'))
         if (dest.isFile) return dest
 
-        val tmp = File(baseDir, "${dest.name}.tmp")
+        // a unique temp file per download: concurrent test jvms may race for a
+        // missing base image, and each verified download moves into place on its own
+        val tmp = Files.createTempFile(baseDir.toPath(), dest.name, ".tmp").toFile()
         try {
             val connection = URI(url).toURL().openConnection()
             val expectedBytes = connection.contentLengthLong

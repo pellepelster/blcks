@@ -4,6 +4,8 @@ import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.entities.ArtifactId
 import de.solidblocks.cloud.ansible.roles.CommonRole
+import de.solidblocks.cloud.ansible.roles.JavaServiceRole
+import de.solidblocks.cloud.ansible.roles.RoleFile
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.backend.service.model.ArtifactConfigurationOption
@@ -27,6 +29,7 @@ import de.solidblocks.core.artifact.ArtifactService
 import de.solidblocks.core.lookup.SecretLookup
 import de.solidblocks.core.secret.SecretService
 import de.solidblocks.provisioner.ansible.AnsibleRoles
+import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Component
 import java.util.UUID
 
@@ -47,6 +50,8 @@ class JavaSpringService(
     private val secretService: SecretService,
     private val serverService: ServerService,
     private val serverResourcesFactoryRegistry: ServerResourcesFactoryRegistry,
+    // lazy: it collects all managers, this one included
+    @Lazy private val serviceService: ServiceService,
 ) : ServiceManager {
     override val type = TYPE
 
@@ -135,11 +140,55 @@ class JavaSpringService(
             AnsibleRoles(
                 machine.server,
                 privateKey,
-                listOf(CommonRole()),
+                listOfNotNull(CommonRole(), javaServiceRole(deployment)),
                 dependsOn = machine.resources.toSet(),
             )
 
         return ResourceGroup(groupName, machine.resources + roles)
+    }
+
+    /**
+     * The role that runs the application, or null while the deployment has none to run - a service
+     * whose artifact was never selected deploys the bare machine rather than failing.
+     *
+     * The artifact comes from the configuration version the deployment pinned, so a deployment
+     * keeps rolling out what it was created with even after a newer generation was selected. Its
+     * bytes stay in the blob store: [RoleFile] hands the role a reader, and the provisioner stages
+     * them beside the playbook for the run that needs them.
+     */
+    private fun javaServiceRole(deployment: DeploymentEntity): JavaServiceRole? {
+        val service = deployment.service
+        val permissions = ResourcePermissions.tenantPermissions(service.resourceGroup.tenant.name)
+
+        val configuration = serviceService.getConfiguration(service.id, permissions, deployment.version) ?: return null
+        val selected =
+            frontendConfiguration.editor
+                .valueOf(configuration, artifactOption)
+                ?.takeIf { it.isNotBlank() }
+                ?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+                ?: return null
+
+        val artifact = artifactService.get(ArtifactId(selected), permissions) ?: return null
+
+        // read once to decide how it is started; the role reads it again to upload it
+        val fileType =
+            artifactService.open(artifact)?.use { detectFileType(it) }
+                ?: throw IllegalStateException("artifact ${artifact.id.uuid} of service '${service.name.name}' has no content")
+
+        val file =
+            RoleFile(artifact.filename) {
+                artifactService.open(artifact)
+                    ?: throw IllegalStateException("artifact ${artifact.id.uuid} of service '${service.name.name}' has no content")
+            }
+
+        return when (fileType) {
+            is JavaSpringFileType.Jar -> JavaServiceRole(service.resourceId.id, jar = file)
+            is JavaSpringFileType.Dist -> JavaServiceRole(service.resourceId.id, zip = file, zipBin = fileType.bin)
+            // selecting it checked this, so bytes that cannot be started here are a changed
+            // artifact or a storage fault - either way the deployment must not silently skip it
+            is JavaSpringFileType.Error ->
+                throw IllegalStateException("'${artifact.filename}' of service '${service.name.name}' ${fileType.message}")
+        }
     }
 
     /**
@@ -168,26 +217,12 @@ class JavaSpringService(
 
         // a row that outlived its bytes is a storage fault, not a bad selection; the download
         // endpoint is where that surfaces
-        val layout = artifactService.open(artifact)?.use { javaSpringArtifactLayout(it) } ?: return emptyList()
+        val fileType = artifactService.open(artifact)?.use { detectFileType(it) } ?: return emptyList()
 
-        return when (layout) {
-            JavaSpringArtifactLayout.ExecutableJar, JavaSpringArtifactLayout.Distribution -> emptyList()
-            JavaSpringArtifactLayout.NotAnArchive ->
-                listOf(
-                    ErrorMessage(
-                        ErrorCodes.INVALID_ARTIFACT,
-                        artifactOption.attribute,
-                        "'${artifact.filename}' is not a jar or zip archive",
-                    ),
-                )
-            JavaSpringArtifactLayout.NoEntryPoint ->
-                listOf(
-                    ErrorMessage(
-                        ErrorCodes.UNRUNNABLE_ARTIFACT,
-                        artifactOption.attribute,
-                        "'${artifact.filename}' names no Main-Class in its manifest and is not a distribution archive",
-                    ),
-                )
+        return when (fileType) {
+            is JavaSpringFileType.Jar, is JavaSpringFileType.Dist -> emptyList()
+            is JavaSpringFileType.Error ->
+                listOf(ErrorMessage(fileType.code, artifactOption.attribute, "'${artifact.filename}' ${fileType.message}"))
         }
     }
 

@@ -5,6 +5,7 @@ import de.solidblocks.utils.CommandExecutor
 import de.solidblocks.utils.ProcessResult
 import io.kotest.assertions.assertSoftly
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.collections.shouldNotContain
@@ -284,7 +285,12 @@ class LibvirtWrapperTest {
 
         assertSoftly {
             File(imagesDir, "base/image.qcow2").exists() shouldBe false
-            File(imagesDir, "base/image.qcow2.tmp").exists() shouldBe false
+            // no half-downloaded temp file is left behind either
+            File(imagesDir, "base")
+                .listFiles()
+                .orEmpty()
+                .toList()
+                .shouldBeEmpty()
         }
     }
 

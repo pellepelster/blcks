@@ -45,13 +45,26 @@ class Ansible(
                 }.render(),
             )
 
+            // staged beside the playbook and gone with the workdir: throwaway working state for
+            // the ansible process, which needs a real path for content the caller holds as bytes
+            val filesDir = File(workdir, "files").apply { mkdirs() }
+            val stagedFiles =
+                roles.mapIndexed { index, role ->
+                    role.files.mapValues { (key, file) ->
+                        File(filesDir, "$index-$key-${file.filename}").also { staged ->
+                            file.open().use { content -> staged.outputStream().use(content::copyTo) }
+                        }
+                    }
+                }
+
             val playbookFile = File(workdir, "playbook.yml")
             playbookFile.writeText(
                 playbook {
                     play("all") {
-                        roles.forEach {
+                        roles.forEachIndexed { index, it ->
                             role(it.name) {
-                                it.vars.forEach { (key, value) -> key to value }
+                                (it.vars + stagedFiles[index].mapValues { (_, file) -> file.absolutePath })
+                                    .forEach { (key, value) -> key to value }
                             }
                         }
                     }

@@ -59,6 +59,8 @@ dependencies {
     testImplementation(testFixtures(project(":blcks-api")))
     testImplementation(testFixtures(project(":blcks-model")))
     testImplementation(testFixtures(project(":blcks-provisioner-libvirt")))
+    // builds the contrib/examples/java-spring artifacts the service tests deploy
+    testImplementation(project(":blcks-infra-test"))
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.awaitility:awaitility-kotlin:4.2.2")
     testImplementation(platform("software.amazon.awssdk:bom:2.46.7"))

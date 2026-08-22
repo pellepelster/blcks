@@ -21,6 +21,12 @@ dependencies {
     testImplementation(project(":blcks-ssh"))
 }
 
+// the integration tests spend their time waiting on qemu vms, one vm per test;
+// separate jvm forks run the test classes concurrently
+tasks.test {
+    maxParallelForks = 5
+}
+
 tasks.processResources {
     from(layout.projectDirectory.dir("ansible_collections")) {
         into("ansible_collections")

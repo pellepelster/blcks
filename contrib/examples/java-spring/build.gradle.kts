@@ -33,6 +33,11 @@ tasks.named<Zip>("distZip") {
     archiveFileName = "dist.zip"
 }
 
+// Same idea for the standalone jar: always `app.jar`.
+tasks.named<org.springframework.boot.gradle.tasks.bundling.BootJar>("bootJar") {
+    archiveFileName = "app.jar"
+}
+
 // `dist` is the one task to remember; `build` still produces the same archive.
 tasks.register("dist") {
     group = "distribution"

@@ -67,5 +67,6 @@ class LibVirtVmTestbed {
             libVirtWrapper.destroy(it.name)
             logger.info { "destroyed vm '${it.name}' (${it.ip})" }
         }
+        vms.clear()
     }
 }

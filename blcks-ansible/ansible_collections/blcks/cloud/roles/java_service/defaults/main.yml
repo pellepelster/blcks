@@ -1,0 +1,12 @@
+---
+# Debian OpenJDK release installed as the runtime (openjdk-<version>-jre-headless).
+java_service_java_version: "21"
+# Controller-local path of a standalone (fat) jar started with `java -jar`.
+# Exactly one of java_service_jar_file and java_service_zip must be set.
+java_service_jar_file: ""
+# Controller-local path of an application zip extracted below /opt/<id>.
+java_service_zip: ""
+# Start script inside the zip, relative to the zip root (e.g. dist/bin/my-service).
+java_service_zip_bin: ""
+# Required, no default (see meta/argument_specs.yml):
+#   java_service_id   name of the service, its user/group and its /opt directory

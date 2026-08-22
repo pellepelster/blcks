@@ -1,0 +1,19 @@
+# {{ ansible_managed }}
+[Unit]
+Description={{ java_service_id }} java service
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User={{ java_service_id }}
+Group={{ java_service_id }}
+WorkingDirectory=/opt/{{ java_service_id }}
+{% if java_service_jar_file | length > 0 %}
+ExecStart=/usr/bin/java -jar /opt/{{ java_service_id }}/service.jar
+{% else %}
+ExecStart=/opt/{{ java_service_id }}/{{ java_service_zip_bin }}
+{% endif %}
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

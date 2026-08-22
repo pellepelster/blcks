@@ -1,0 +1,108 @@
+---
+- name: Ensure the target is a Debian-family system
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == 'Debian'
+    fail_msg: >-
+      the java_service role only supports Debian-family systems
+      (found {{ ansible_facts['os_family'] | default('unknown') }})
+
+- name: Ensure the java_service settings for {{ java_service_id }} are usable
+  ansible.builtin.assert:
+    that:
+      # the id names the systemd unit, the user and group and the /opt directory
+      - java_service_id is match('^[a-z0-9][a-z0-9-]*\Z')
+      - (java_service_jar_file | length > 0) != (java_service_zip | length > 0)
+      - java_service_zip | length == 0 or java_service_zip_bin | length > 0
+      # relative to the zip root, so it stays below /opt/<id>
+      - java_service_zip_bin is not match('^/')
+    fail_msg: >-
+      java_service_id must be a lowercase name ([a-z0-9-]), exactly one of
+      java_service_jar_file and java_service_zip must be set, and
+      java_service_zip needs java_service_zip_bin as a path relative to the
+      zip root
+
+- name: Set up the {{ java_service_id }} service
+  become: true
+  block:
+    # fresh cloud images ship without apt package lists, so installing
+    # anything needs a cache update first. unzip is what the unarchive module
+    # needs for a zip; the cloud image has no unzip and no zipinfo.
+    - name: Install the java {{ java_service_java_version }} runtime and its unpack tools
+      ansible.builtin.apt:
+        name: >-
+          {{
+            ['openjdk-' ~ java_service_java_version ~ '-jre-headless']
+            + (['unzip'] if java_service_zip | length > 0 else [])
+          }}
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Create the {{ java_service_id }} group
+      ansible.builtin.group:
+        name: "{{ java_service_id }}"
+        system: true
+
+    - name: Create the {{ java_service_id }} user
+      ansible.builtin.user:
+        name: "{{ java_service_id }}"
+        group: "{{ java_service_id }}"
+        system: true
+        home: "/opt/{{ java_service_id }}"
+        create_home: false
+        shell: /usr/sbin/nologin
+
+    # root-owned on purpose: the service user runs the application but must
+    # not be able to replace it
+    - name: Ensure /opt/{{ java_service_id }} exists
+      ansible.builtin.file:
+        path: "/opt/{{ java_service_id }}"
+        state: directory
+        owner: root
+        group: "{{ java_service_id }}"
+        mode: "0750"
+
+    - name: Copy the jar to /opt/{{ java_service_id }}/service.jar
+      when: java_service_jar_file | length > 0
+      ansible.builtin.copy:
+        src: "{{ java_service_jar_file }}"
+        dest: "/opt/{{ java_service_id }}/service.jar"
+        owner: root
+        group: "{{ java_service_id }}"
+        mode: "0640"
+      register: java_service_jar_copy
+
+    - name: Extract the zip below /opt/{{ java_service_id }}
+      when: java_service_zip | length > 0
+      ansible.builtin.unarchive:
+        src: "{{ java_service_zip }}"
+        dest: "/opt/{{ java_service_id }}"
+        owner: root
+        group: "{{ java_service_id }}"
+      register: java_service_zip_extract
+
+    - name: Install the {{ java_service_id }} systemd unit
+      ansible.builtin.template:
+        src: java-service.service.j2
+        dest: "/etc/systemd/system/{{ java_service_id }}.service"
+        owner: root
+        group: root
+        mode: "0644"
+      register: java_service_unit
+
+    - name: Enable and start {{ java_service_id }}
+      ansible.builtin.systemd:
+        name: "{{ java_service_id }}.service"
+        daemon_reload: "{{ java_service_unit is changed }}"
+        enabled: true
+        # a changed unit or application must be picked up by the running
+        # service, not only on the next boot
+        state: >-
+          {{
+            'restarted'
+            if java_service_unit is changed
+              or java_service_jar_copy is changed
+              or java_service_zip_extract is changed
+            else 'started'
+          }}

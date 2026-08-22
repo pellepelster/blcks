@@ -12,7 +12,6 @@ import de.solidblocks.cloud.ansible.extension.LibVirtVmExtension
 import de.solidblocks.cloud.ansible.extension.LibVirtVmTestbed
 import de.solidblocks.cloud.ansible.roles.StorageRole
 import de.solidblocks.provisioner.libvirt.LibvirtWrapper
-import de.solidblocks.utils.runProcess
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -22,7 +21,6 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
-import kotlin.io.path.absolutePathString
 
 @ExtendWith(LibVirtVmExtension::class)
 @Tag("integration")
@@ -59,30 +57,6 @@ class AnsibleStorageTest {
             .map { AnsibleEventParser.parse(it.bodyAsString).event }
             .filterIsInstance<AnsibleEvent.Failed>()
             .single()
-
-    private fun ssh(
-        vm: LibvirtWrapper.LibVirtVm,
-        command: String,
-    ): String {
-        val result =
-            runProcess(
-                listOf(
-                    "ssh",
-                    "-i",
-                    vm.sshPrivateKeyFile.absolutePathString(),
-                    "-o",
-                    "BatchMode=yes",
-                    "-o",
-                    "StrictHostKeyChecking=no",
-                    "-o",
-                    "UserKnownHostsFile=/dev/null",
-                    "${vm.user}@${vm.ip}",
-                    command,
-                ),
-            )
-        result.exitCode shouldBe 0
-        return result.stdout.trim()
-    }
 
     @Test
     fun `mounts the volume device at the volume dir`(testbed: LibVirtVmTestbed) {

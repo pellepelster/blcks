@@ -1,10 +1,18 @@
 package de.solidblocks.cloud.backend.service
 
+import de.solidblocks.base.ErrorCodes
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
 import java.io.ByteArrayInputStream
 
-class JavaSpringArtifactLayoutTest {
+private fun JavaSpringFileType.shouldBeUnrunnable() =
+    shouldBeInstanceOf<JavaSpringFileType.Error>().code shouldBe ErrorCodes.UNRUNNABLE_ARTIFACT
+
+private fun JavaSpringFileType.shouldBeNoArchive() =
+    shouldBeInstanceOf<JavaSpringFileType.Error>().code shouldBe ErrorCodes.INVALID_ARTIFACT
+
+class JavaSpringFileTypeTest {
     @Test
     fun `a jar whose manifest names a main class is an executable jar`() {
         val jar =
@@ -14,7 +22,7 @@ class JavaSpringArtifactLayoutTest {
                 "com/example/Application.class" to "bytecode",
             )
 
-        javaSpringArtifactLayout(jar) shouldBe JavaSpringArtifactLayout.ExecutableJar
+        detectFileType(jar) shouldBe JavaSpringFileType.Jar("com.example.Application")
     }
 
     @Test
@@ -30,7 +38,7 @@ class JavaSpringArtifactLayoutTest {
                 "BOOT-INF/lib/spring-core.jar" to "nested jar",
             )
 
-        javaSpringArtifactLayout(jar) shouldBe JavaSpringArtifactLayout.ExecutableJar
+        detectFileType(jar) shouldBe JavaSpringFileType.Jar("org.springframework.boot.loader.launch.JarLauncher")
     }
 
     @Test
@@ -41,13 +49,12 @@ class JavaSpringArtifactLayoutTest {
                 "com/example/Library.class" to "bytecode",
             )
 
-        javaSpringArtifactLayout(jar) shouldBe JavaSpringArtifactLayout.NoEntryPoint
+        detectFileType(jar).shouldBeUnrunnable()
     }
 
     @Test
     fun `a jar without a manifest has no entry point`() {
-        javaSpringArtifactLayout(zip("com/example/Library.class" to "bytecode")) shouldBe
-            JavaSpringArtifactLayout.NoEntryPoint
+        detectFileType(zip("com/example/Library.class" to "bytecode")).shouldBeUnrunnable()
     }
 
     @Test
@@ -62,7 +69,7 @@ class JavaSpringArtifactLayoutTest {
                 "myapp-1.2.3/lib/myapp-1.2.3.jar" to "jar",
             )
 
-        javaSpringArtifactLayout(dist) shouldBe JavaSpringArtifactLayout.Distribution
+        detectFileType(dist) shouldBe JavaSpringFileType.Dist("myapp-1.2.3/bin/myapp")
     }
 
     @Test
@@ -73,7 +80,7 @@ class JavaSpringArtifactLayoutTest {
                 "myapp/lib/myapp.jar" to "jar",
             )
 
-        javaSpringArtifactLayout(dist) shouldBe JavaSpringArtifactLayout.Distribution
+        detectFileType(dist) shouldBe JavaSpringFileType.Dist("myapp/bin/myapp")
     }
 
     @Test
@@ -84,13 +91,12 @@ class JavaSpringArtifactLayoutTest {
                 "myapp/lib/myapp.jar" to "jar",
             )
 
-        javaSpringArtifactLayout(dist) shouldBe JavaSpringArtifactLayout.NoEntryPoint
+        detectFileType(dist).shouldBeUnrunnable()
     }
 
     @Test
     fun `a distribution without a lib directory has no entry point`() {
-        javaSpringArtifactLayout(zip("myapp/bin/myapp" to "#!/bin/sh")) shouldBe
-            JavaSpringArtifactLayout.NoEntryPoint
+        detectFileType(zip("myapp/bin/myapp" to "#!/bin/sh")).shouldBeUnrunnable()
     }
 
     @Test
@@ -101,17 +107,16 @@ class JavaSpringArtifactLayoutTest {
                 "other/lib/myapp.jar" to "jar",
             )
 
-        javaSpringArtifactLayout(archive) shouldBe JavaSpringArtifactLayout.NoEntryPoint
+        detectFileType(archive).shouldBeUnrunnable()
     }
 
     @Test
     fun `content that is not a zip is not an archive`() {
-        javaSpringArtifactLayout(ByteArrayInputStream("jar bytes".toByteArray())) shouldBe
-            JavaSpringArtifactLayout.NotAnArchive
+        detectFileType(ByteArrayInputStream("jar bytes".toByteArray())).shouldBeNoArchive()
     }
 
     @Test
     fun `an archive without entries is not an archive`() {
-        javaSpringArtifactLayout(zip()) shouldBe JavaSpringArtifactLayout.NotAnArchive
+        detectFileType(zip()).shouldBeNoArchive()
     }
 }

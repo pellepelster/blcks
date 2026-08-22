@@ -107,10 +107,14 @@
           '{{ storage_volume_dir }}/snapshot' already exists: refusing to
           overwrite an existing snapshot
 
+    # fresh cloud images ship without apt package lists, so installing
+    # anything needs a cache update first
     - name: Install rsync
       ansible.builtin.apt:
         name: rsync
         state: present
+        update_cache: true
+        cache_valid_time: 3600
 
     - name: Copy {{ storage_local_dir }} to {{ storage_volume_dir }}/snapshot
       ansible.builtin.command:
@@ -180,6 +184,8 @@
           ansible.builtin.apt:
             name: rsync
             state: present
+            update_cache: true
+            cache_valid_time: 3600
 
         - name: Copy {{ storage_volume_dir }}/snapshot to {{ storage_local_dir }}
           ansible.builtin.command:

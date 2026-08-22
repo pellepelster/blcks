@@ -1,0 +1,41 @@
+---
+argument_specs:
+  main:
+    short_description: Run a java application as a systemd service.
+    description:
+      - Installs a JRE, creates a system user and group named after the service
+        id, deploys either a standalone jar or an application zip below
+        C(/opt/<id>), and runs it as a systemd service under that user.
+    options:
+      java_service_id:
+        type: str
+        required: true
+        description: >-
+          Name of the service. Names the systemd unit, the user and group the
+          service runs as, and the C(/opt/<id>) directory holding the
+          application.
+      java_service_java_version:
+        type: str
+        default: "21"
+        description: >-
+          Debian OpenJDK release installed as the runtime
+          (C(openjdk-<version>-jre-headless)).
+      java_service_jar_file:
+        type: str
+        default: ""
+        description: >-
+          Controller-local path of a standalone (fat) jar, deployed to
+          C(/opt/<id>/service.jar) and started with C(java -jar). Exactly one
+          of C(java_service_jar_file) and C(java_service_zip) must be set.
+      java_service_zip:
+        type: str
+        default: ""
+        description: >-
+          Controller-local path of an application zip, extracted below
+          C(/opt/<id>) and started via C(java_service_zip_bin).
+      java_service_zip_bin:
+        type: str
+        default: ""
+        description: >-
+          Start script inside the zip, relative to the zip root
+          (e.g. C(dist/bin/my-service)); required with C(java_service_zip).

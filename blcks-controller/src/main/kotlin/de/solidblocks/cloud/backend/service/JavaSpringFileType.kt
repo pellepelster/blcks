@@ -1,23 +1,35 @@
 package de.solidblocks.cloud.backend.service
 
+import de.solidblocks.base.ErrorCodes
 import java.io.IOException
 import java.io.InputStream
 import java.util.jar.Manifest
 import java.util.zip.ZipInputStream
 
-/** What an uploaded java-spring artifact turned out to be. */
-internal enum class JavaSpringArtifactLayout {
+/**
+ * What an uploaded java-spring artifact turned out to be - and with it how to start it, which is
+ * why selecting one and deploying it ask the same question of the same bytes.
+ */
+internal sealed interface JavaSpringFileType {
     /** A jar whose manifest names a `Main-Class` - a plain one or a Spring Boot fat jar. */
-    ExecutableJar,
+    data class Jar(
+        val mainClass: String,
+    ) : JavaSpringFileType
 
     /** A Gradle `distZip`: one top-level directory holding a start script and its jars. */
-    Distribution,
+    data class Dist(
+        /** The start script relative to the archive root, which is its path once unpacked. */
+        val bin: String,
+    ) : JavaSpringFileType
 
-    /** An archive, but nothing in it says how to start it. */
-    NoEntryPoint,
-
-    /** Not a zip at all, or one with no entries. */
-    NotAnArchive,
+    /**
+     * Nothing that can be started. [message] states what is wrong with the file, phrased to follow
+     * its name, and [code] is the api error code that goes with it.
+     */
+    data class Error(
+        val code: ErrorCodes,
+        val message: String,
+    ) : JavaSpringFileType
 }
 
 private const val MANIFEST_ENTRY = "META-INF/MANIFEST.MF"
@@ -36,11 +48,11 @@ private const val MAIN_CLASS = "Main-Class"
  * A distribution is recognised once a single top-level directory, a start script and a jar
  * directory have all been seen; entries after that cannot take the recognition back.
  */
-internal fun javaSpringArtifactLayout(content: InputStream): JavaSpringArtifactLayout {
+internal fun detectFileType(content: InputStream): JavaSpringFileType {
     var sawEntry = false
     var root: String? = null
     var oneRoot = true
-    var startScript = false
+    var startScript: String? = null
     var libEntry = false
 
     try {
@@ -50,7 +62,7 @@ internal fun javaSpringArtifactLayout(content: InputStream): JavaSpringArtifactL
                 sawEntry = true
 
                 if (entry.name == MANIFEST_ENTRY && !entry.isDirectory) {
-                    if (mainClass(zip) != null) return JavaSpringArtifactLayout.ExecutableJar
+                    mainClass(zip)?.let { return JavaSpringFileType.Jar(it) }
                     continue
                 }
 
@@ -61,18 +73,28 @@ internal fun javaSpringArtifactLayout(content: InputStream): JavaSpringArtifactL
                 if (segments.first() != root) oneRoot = false
 
                 // the start script carries no extension, so the `.bat` sibling alone does not count
-                if (segments.size == 3 && segments[1] == "bin" && !segments[2].contains('.')) startScript = true
+                if (segments.size == 3 && segments[1] == "bin" && !segments[2].contains('.')) {
+                    startScript = segments.joinToString("/")
+                }
                 if (segments.size >= 3 && segments[1] == "lib") libEntry = true
 
-                if (oneRoot && startScript && libEntry) return JavaSpringArtifactLayout.Distribution
+                if (oneRoot && libEntry) startScript?.let { return JavaSpringFileType.Dist(it) }
             }
         }
     } catch (_: IOException) {
-        return JavaSpringArtifactLayout.NotAnArchive
+        return notAnArchive()
     }
 
-    return if (sawEntry) JavaSpringArtifactLayout.NoEntryPoint else JavaSpringArtifactLayout.NotAnArchive
+    return if (sawEntry) noEntryPoint() else notAnArchive()
 }
+
+private fun notAnArchive() = JavaSpringFileType.Error(ErrorCodes.INVALID_ARTIFACT, "is not a jar or zip archive")
+
+private fun noEntryPoint() =
+    JavaSpringFileType.Error(
+        ErrorCodes.UNRUNNABLE_ARTIFACT,
+        "names no Main-Class in its manifest and is not a distribution archive",
+    )
 
 /** A manifest that cannot be parsed names no main class, which is all this has to decide. */
 private fun mainClass(content: InputStream): String? =

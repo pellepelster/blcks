@@ -24,6 +24,7 @@ import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.tenants.TenantEntity
+import de.solidblocks.infra.test.examples.JavaSpringExample
 import de.solidblocks.keycloak.KeycloakManager
 import de.solidblocks.provisioner.ansible.AnsibleRolesProvisioner
 import de.solidblocks.provisioner.libvirt.LibvirtWrapper
@@ -51,6 +52,10 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import java.net.ServerSocket
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Duration.ofMinutes
@@ -128,19 +133,7 @@ class JavaSpringServiceIntegrationTest
              * Built by the example's own gradle build, so it is a real distribution rather than a
              * hand-assembled zip - which is the point of uploading it here.
              */
-            private fun exampleDistZip(): Path {
-                val zip =
-                    Path
-                        .of(System.getProperty("user.dir"))
-                        .parent
-                        .resolve("contrib/examples/java-spring/build/distributions/dist.zip")
-
-                check(Files.exists(zip)) {
-                    "$zip does not exist, build it with './gradlew dist' in contrib/examples/java-spring"
-                }
-
-                return zip
-            }
+            private fun exampleDistZip(): Path = JavaSpringExample.ensureBuilt().distZip
         }
 
         /** Set as soon as the name is known, so cleanup runs even if the wait times out. */
@@ -297,7 +290,27 @@ class JavaSpringServiceIntegrationTest
                 .successful()
                 .json()["status"]
                 .asText() shouldBe "ok"
+
+            // The point of the whole path: the uploaded distribution is not just on the machine,
+            // it is running. The java_service role installed it under the service and started it,
+            // so the example answers on its port - and it took a few seconds after the role
+            // finished for spring to finish booting.
+            val address = provisioned.ipAddressV4.shouldNotBeNull()
+            await atMost ofMinutes(2) withPollInterval ofSeconds(5) until {
+                runCatching { httpGet("http://$address:8080/") }.getOrNull()?.statusCode() == 200
+            }
+            httpGet("http://$address:8080/").body() shouldContain "visited"
         }
+
+        private fun httpGet(url: String): HttpResponse<String> =
+            HttpClient
+                .newBuilder()
+                .connectTimeout(ofSeconds(5))
+                .build()
+                .send(
+                    HttpRequest.newBuilder(URI(url)).timeout(ofSeconds(5)).build(),
+                    HttpResponse.BodyHandlers.ofString(),
+                )
 
         /**
          * The playbook's own summary line for [server], from what the provisioner logged - the

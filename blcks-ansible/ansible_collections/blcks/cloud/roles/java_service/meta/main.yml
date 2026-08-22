@@ -1,0 +1,16 @@
+---
+galaxy_info:
+  role_name: java_service
+  author: Solidblocks
+  description: Run a java application as a systemd service under its own user.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - trixie
+  galaxy_tags:
+    - debian
+    - java
+    - systemd
+dependencies: []
