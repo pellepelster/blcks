@@ -20,6 +20,8 @@ import de.solidblocks.core.lookup.SecretLookupProvider
 import de.solidblocks.core.secret.SecretService
 import de.solidblocks.ssh.SSHKeyUtils
 import de.solidblocks.ssh.toPem
+import de.solidblocks.storage.BinaryStorage
+import de.solidblocks.storage.FilesystemBinaryStorage
 import io.kotest.assertions.assertSoftly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
@@ -32,6 +34,9 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.context.TestConfiguration
+import org.springframework.context.annotation.Bean
+import java.nio.file.Files
 
 private fun Result<ResourceDiff>.diffData(): ResourceDiff =
     when (this) {
@@ -39,12 +44,21 @@ private fun Result<ResourceDiff>.diffData(): ResourceDiff =
         is Error<ResourceDiff> -> throw AssertionError("expected diff to succeed but was error: $error")
     }
 
+// CoreConfiguration's artifact service wants a BinaryStorage; artifacts play no
+// role in these tests, so a throwaway store satisfies the wiring.
+@TestConfiguration
+open class LibvirtTestStorageConfiguration {
+    @Bean
+    open fun binaryStorage(): BinaryStorage = FilesystemBinaryStorage(Files.createTempDirectory("libvirt-test-storage-"))
+}
+
 @Tag("integration")
 @SpringBootTest(
     classes = [
         LibvirtConfiguration::class,
         ModelTestConfiguration::class,
         CoreConfiguration::class,
+        LibvirtTestStorageConfiguration::class,
     ],
 )
 @ExtendWith(LibvirtCleanupExtension::class)

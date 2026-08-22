@@ -113,13 +113,13 @@ class AnsibleStorageTest {
     @Test
     fun `refuses local and volume directories that lie inside each other`(vm: LibvirtWrapper.LibVirtVm) {
         shouldThrow<IllegalStateException> {
-            apply(vm, StorageRole("/dev/vdb", volumeDir = "/storage/volume", localDir = "/storage/volume/local"))
+            apply(vm, StorageRole("/dev/vdz", volumeDir = "/storage/volume", localDir = "/storage/volume/local"))
         }
         singleFailure().msg.shouldNotBeNull() shouldContain "must not lie inside each other"
 
         wiremock.resetRequests()
         shouldThrow<IllegalStateException> {
-            apply(vm, StorageRole("/dev/vdb", volumeDir = "/storage/local/volume", localDir = "/storage/local"))
+            apply(vm, StorageRole("/dev/vdz", volumeDir = "/storage/local/volume", localDir = "/storage/local"))
         }
         singleFailure().msg.shouldNotBeNull() shouldContain "must not lie inside each other"
 
@@ -127,7 +127,7 @@ class AnsibleStorageTest {
         // and only fail later on the device this VM does not have
         wiremock.resetRequests()
         shouldThrow<IllegalStateException> {
-            apply(vm, StorageRole("/dev/vdb", volumeDir = "/storage/volume", localDir = "/storage/volume-local"))
+            apply(vm, StorageRole("/dev/vdz", volumeDir = "/storage/volume", localDir = "/storage/volume-local"))
         }
         singleFailure().msg.shouldNotBeNull() shouldContain "is not a block device"
     }

@@ -137,7 +137,7 @@ class LibvirtWrapper(
     fun destroy(name: String) {
         if (!domainExists(name)) return
         if (domainRunning(name)) virsh("destroy", name, check = false)
-        virsh("undefine", name, check = false)
+        virsh("undefine", name, "--nvram", check = false)
         File(imagesDir, "$name.qcow2").delete()
         File(imagesDir, "$name-seed.iso").delete()
         File(imagesDir, "$name-data.qcow2").delete()
@@ -322,7 +322,7 @@ class LibvirtWrapper(
         runCatching {
             if (domainExists(name)) {
                 if (domainRunning(name)) virsh("destroy", name, check = false)
-                virsh("undefine", name, check = false)
+                virsh("undefine", name, "--nvram", check = false)
             }
         }
         overlay.delete()
@@ -366,7 +366,7 @@ class LibvirtWrapper(
           <memory unit='MiB'>$memoryMib</memory>
           <currentMemory unit='MiB'>$memoryMib</currentMemory>
           <vcpu placement='static'>$vcpus</vcpu>
-          <os>
+          <os firmware='efi'>
             <type arch='x86_64' machine='q35'>hvm</type>
             <boot dev='hd'/>
           </os>
@@ -451,10 +451,10 @@ class LibvirtWrapper(
     }
 
     companion object {
-        // Debian 13 does not boot under libvirt with this domain definition: it
-        // loops in GRUB, while the same image boots fine under plain qemu and
-        // debian-12 boots fine under libvirt (unresolved, see AnsibleDockerQuadletTest).
-        const val DEFAULT_IMAGE = "debian-12"
+        // The domain boots via UEFI (firmware='efi', backed by OVMF): the
+        // debian-13 genericcloud image loops forever in GRUB under SeaBIOS,
+        // while both debian-12 and debian-13 boot fine via UEFI.
+        const val DEFAULT_IMAGE = "debian-13"
         const val DEFAULT_USER = "debian"
 
         private const val DATA_DISK_SERIAL = "data"

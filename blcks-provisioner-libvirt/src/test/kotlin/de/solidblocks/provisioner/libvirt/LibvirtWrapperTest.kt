@@ -160,6 +160,7 @@ class LibvirtWrapperTest {
             metaData.shouldNotBeNull() shouldContain "instance-id: some-vm"
 
             val xml = domainXml.shouldNotBeNull()
+            xml shouldContain "<os firmware='efi'>"
             xml shouldContain "<name>some-vm</name>"
             xml shouldContain "<memory unit='MiB'>2048</memory>"
             xml shouldContain "<vcpu placement='static'>2</vcpu>"

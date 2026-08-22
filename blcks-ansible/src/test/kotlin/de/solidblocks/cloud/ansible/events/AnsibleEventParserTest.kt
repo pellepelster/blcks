@@ -49,6 +49,19 @@ class AnsibleEventParserTest {
     }
 
     @Test
+    fun `parses a failed event with a null ignore_errors`() {
+        val event =
+            AnsibleEventParser
+                .parse(
+                    """
+                    {"meta": {}, "event":
+                        {"event": "failed", "host": "10.0.0.5", "task": "Boom", "ignore_errors": null, "msg": "kaboom"}}
+                    """.trimIndent(),
+                ).event
+        event.shouldBeInstanceOf<AnsibleEvent.Failed>().ignoreErrors shouldBe false
+    }
+
+    @Test
     fun `parses a skipped event`() {
         val event =
             AnsibleEventParser.parse("""{"meta": {}, "event": {"event": "skipped", "host": "10.0.0.5", "task": "Skip"}}""").event

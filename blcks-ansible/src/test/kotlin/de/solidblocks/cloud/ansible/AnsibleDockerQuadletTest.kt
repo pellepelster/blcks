@@ -15,7 +15,6 @@ import de.solidblocks.cloud.ansible.roles.DockerQuadletRole
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
-import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -27,7 +26,6 @@ import java.time.Duration
 
 @ExtendWith(LibVirtVmExtension::class)
 @Tag("integration")
-@Disabled
 class AnsibleDockerQuadletTest {
     val wiremock = WireMockServer(options().dynamicPort())
 
@@ -38,9 +36,7 @@ class AnsibleDockerQuadletTest {
 
     val notifyUrl = "http://localhost:${wiremock.port()}/ansible/events"
 
-    // Quadlets need podman 4.4 and Debian 12 ships 4.3, so these need Debian 13 -
-    // which currently does not boot under libvirt (it loops in GRUB), so every test
-    // in this class fails on VM creation until that is resolved.
+    // Quadlets need podman 4.4 and Debian 12 ships 4.3, so these need Debian 13.
     private fun quadletVm(testbed: LibVirtVmTestbed) = testbed.createVM(image = "debian-13")
 
     private val whoami =
