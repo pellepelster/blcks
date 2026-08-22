@@ -1,9 +1,13 @@
 package de.solidblocks.cloud.controller.provisioner
 
+import de.solidblocks.cloud.ansible.Ansible
 import de.solidblocks.cloud.api.ResourceLookupProvider
 import de.solidblocks.cloud.api.ResourceProvisioner
+import de.solidblocks.cloud.model.ModelConstants.newResourceId
 import de.solidblocks.cloud.provisioner.ProvisionersRegistry
 import de.solidblocks.hetzner.cloud.HetznerApi
+import de.solidblocks.provisioner.ansible.AnsibleRolesProvisioner
+import de.solidblocks.provisioner.ansible.AnsibleRun
 import de.solidblocks.provisioner.hetzner.cloud.dnsrecord.HetznerDnsRecordProvisioner
 import de.solidblocks.provisioner.hetzner.cloud.dnszone.HetznerDnsZoneProvisioner
 import de.solidblocks.provisioner.hetzner.cloud.firewall.HetznerFirewallProvisioner
@@ -36,16 +40,31 @@ class ScopedProvisioner(
 class ProvisionerFactory(
     private val lookupProviders: List<ResourceLookupProvider<*, *>>,
     private val provisioners: List<ResourceProvisioner<*, *, *>>,
+    private val ansible: Ansible,
+    private val ansibleEventsUrl: String,
 ) {
-    fun provisioner(credentials: List<ProviderCredentials> = emptyList()): ScopedProvisioner {
+    /**
+     * The provisioner for one run. [ansibleTarget] is what the ansible provisioner reports under:
+     * the run id is minted here, because "one run" is exactly the scope of this call - a second
+     * call gets a second id, and everything one run reports shares one.
+     */
+    fun provisioner(
+        credentials: List<ProviderCredentials> = emptyList(),
+        ansibleTarget: AnsibleTarget? = null,
+    ): ScopedProvisioner {
         val apis = credentials.map { credentialedApi(it) }
         val credentialedLookupProviders = apis.flatMap { it.lookupProviders }
         val credentialedProvisioners = apis.flatMap { it.provisioners }
 
+        val run =
+            ansibleTarget?.let {
+                AnsibleRun(ansibleEventsUrl, it.notifyToken, it.deploymentResourceId, newResourceId())
+            }
+
         return ScopedProvisioner(
             ProvisionersRegistry(
                 lookupProviders + credentialedLookupProviders,
-                provisioners + credentialedProvisioners,
+                provisioners + credentialedProvisioners + AnsibleRolesProvisioner(ansible, run),
             ),
             apis.map { it.api },
         )

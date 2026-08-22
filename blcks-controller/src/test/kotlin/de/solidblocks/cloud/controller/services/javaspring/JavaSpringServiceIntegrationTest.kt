@@ -18,15 +18,14 @@ import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.tenants.TenantEntity
-import de.solidblocks.hetzner.cloud.HetznerApi
 import de.solidblocks.keycloak.KeycloakManager
 import de.solidblocks.provisioner.ansible.AnsibleRolesProvisioner
+import de.solidblocks.provisioner.libvirt.LibvirtWrapper
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldEndWith
 import io.kotest.matchers.string.shouldStartWith
-import kotlinx.coroutines.runBlocking
 import org.awaitility.kotlin.atMost
 import org.awaitility.kotlin.await
 import org.awaitility.kotlin.until
@@ -89,15 +88,10 @@ class JavaSpringServiceIntegrationTest
                 registry.add("solidblocks.admin.token") { IntegrationAuth.ADMIN_TOKEN }
             }
 
-            /** The same token the local stack seeds; the apply really calls hetzner with it. */
-            private fun hcloudToken(): String =
-                checkNotNull(System.getenv("HCLOUD_TOKEN")?.takeIf { it.isNotBlank() }) {
-                    "HCLOUD_TOKEN is not set; this test provisions a real server"
-                }
+            private const val PROVIDER = "libvirt-local"
 
-            private const val PROVIDER = "hetzner-cloud-shared"
-
-            private const val SERVER_TYPE = "CX23"
+            /** Small on purpose: the domain is booted and upgraded for real on this machine. */
+            private const val SERVER_TYPE = "small"
 
             /** Issuer and audience the real decoder enforces, from the same properties it reads. */
             private const val ISSUER = "http://localhost:8081/realms/blcks"
@@ -129,7 +123,7 @@ class JavaSpringServiceIntegrationTest
         /** Every line the ansible provisioner logged, the playbook's own output included. */
         private val ansibleLog = ListAppender<ILoggingEvent>()
 
-        private val hetzner = HetznerApi(hcloudToken())
+        private val libvirt = LibvirtWrapper()
 
         private fun baseUrl() = "http://localhost:$port"
 
@@ -217,27 +211,24 @@ class JavaSpringServiceIntegrationTest
                 "${tenant.name.name}-${environment["name"].asText()}-${service["name"].asText()}-"
             serverName shouldEndWith server["resourceId"].asText()
 
-            // What the machine is called at hetzner, from the one function that decides that -
-            // the api reports the display name, which is a different string. Registered for
-            // cleanup as soon as it is known, before the wait: the apply runs on its own
-            // schedule, so a failure below can still leave a server behind.
-            val hetznerName =
+            // What the machine is called at its provider, from the one function that decides
+            // that - the api reports the display name, which is a different string. Registered
+            // for cleanup as soon as it is known, before the wait: the apply runs on its own
+            // schedule, so a failure below can still leave a domain behind.
+            val machineName =
                 deploymentService
                     .get(DeploymentId(UUID.fromString(deployment["id"].asText())), adminPermissions())
                     .shouldNotBeNull()
                     .let { serverName(it) }
                     .shouldNotBeNull()
-            createdServer = hetznerName
+            createdServer = machineName
 
-            // From here the jobs take over: the deployment's diff finds the server missing at
-            // hetzner, schedules the apply, and the apply creates it.
+            // From here the jobs take over: the deployment's diff finds the domain missing on the
+            // libvirt host, schedules the apply, and the apply defines and boots it.
 
-            await atMost ofMinutes(3) withPollInterval ofSeconds(5) until {
-                runBlocking { hetzner.servers.get(hetznerName) } != null
+            await atMost ofMinutes(5) withPollInterval ofSeconds(5) until {
+                libvirt.list().contains(machineName)
             }
-
-            val created = runBlocking { hetzner.servers.get(hetznerName) }.shouldNotBeNull()
-            created.type.name shouldBe SERVER_TYPE.lowercase()
 
             // The machine existing is not the role having been applied: the common role still runs
             // over ssh afterwards, and it upgrades the whole system. Asserted on ansible's own
@@ -245,10 +236,10 @@ class JavaSpringServiceIntegrationTest
             // the deployment reporting ok, because the roles always diff as up-to-date and the
             // next diff overwrites the failed apply's error.
             await atMost ofMinutes(12) withPollInterval ofSeconds(10) until {
-                ansibleRecap(hetznerName) != null
+                ansibleRecap(machineName) != null
             }
 
-            val recap = ansibleRecap(hetznerName).shouldNotBeNull()
+            val recap = ansibleRecap(machineName).shouldNotBeNull()
             recap shouldContain "unreachable=0"
             recap shouldContain "failed=0"
 
@@ -287,14 +278,17 @@ class JavaSpringServiceIntegrationTest
             ansibleLog.stop()
         }
 
+        /**
+         * The apply defines a real domain, so it goes even when the test failed before asserting -
+         * one left behind keeps its disk image and its name, and nothing else will clean it up.
+         */
         @AfterEach
         fun destroyCreatedServer() {
             val name = createdServer ?: return
             createdServer = null
 
-            runBlocking {
-                hetzner.servers.get(name)?.let { hetzner.servers.delete(it.id) }
-                hetzner.sshKeys.get(name)?.let { hetzner.sshKeys.delete(it.id) }
+            if (libvirt.list().contains(name)) {
+                libvirt.destroy(name)
             }
         }
 
@@ -324,14 +318,12 @@ class JavaSpringServiceIntegrationTest
             val admin = adminApi()
 
             admin
-                .post(
-                    "/api/v1/admin/providers/hetzner-cloud",
-                    mapOf("name" to PROVIDER, "apiKey" to hcloudToken()),
-                ).successful()
+                .post("/api/v1/admin/providers/libvirt", mapOf("name" to PROVIDER))
+                .successful()
 
             listOf(
-                mapOf("name" to SERVER_TYPE, "provider" to PROVIDER, "cpus" to 2, "memory" to 4096, "diskSize" to 40, "diskType" to "nvme"),
-                mapOf("name" to "CX33", "provider" to PROVIDER, "cpus" to 4, "memory" to 8192, "diskSize" to 80, "diskType" to "nvme"),
+                mapOf("name" to SERVER_TYPE, "provider" to PROVIDER, "cpus" to 2, "memory" to 2048, "diskSize" to 8, "diskType" to "ssd"),
+                mapOf("name" to "large", "provider" to PROVIDER, "cpus" to 4, "memory" to 4096, "diskSize" to 16, "diskType" to "ssd"),
             ).forEach { admin.post("/api/v1/admin/server-types", it).successful() }
         }
     }

@@ -4,11 +4,14 @@ import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.DeploymentName
 import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.base.entities.logText
+import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.controller.jobs.BaseResourceGroupDiffJob
 import de.solidblocks.cloud.controller.providers.ProviderCredentialsService
+import de.solidblocks.cloud.controller.provisioner.AnsibleTarget
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.deployments.DeploymentsRepository
+import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.status.ParentStatusReference
 import org.springframework.context.ApplicationContext
 import org.springframework.stereotype.Component
@@ -42,6 +45,19 @@ class DeploymentDiffJob(
 
     override fun credentials(entity: DeploymentEntity) =
         applicationContext.getBean(ProviderCredentialsService::class.java).forDeployment(entity)
+
+    /**
+     * The events of this deployment's run authenticate as its target server, so a deployment with
+     * no server has nothing to report and gets no target.
+     */
+    override fun ansibleTarget(entity: DeploymentEntity): AnsibleTarget? {
+        val server = entity.server ?: return null
+        val token =
+            applicationContext.getBean(ServerService::class.java).apiSecret(server.id, adminPermissions())
+                ?: throw IllegalStateException("server '${server.name.name}' has no api secret to report ansible events with")
+
+        return AnsibleTarget(entity.resourceId.id, token)
+    }
 
     override fun entityId(uuid: UUID) = DeploymentId(uuid)
 

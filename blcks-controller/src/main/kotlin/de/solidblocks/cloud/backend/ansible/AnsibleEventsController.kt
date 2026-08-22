@@ -17,8 +17,9 @@ import org.springframework.web.server.ResponseStatusException
  * Receives event callbacks from the `http_notify` ansible plugin, authenticated
  * with the emitting server's api secret (see [SolidblocksAnsiblePrincipal]). The
  * body is the plugin's own wire format, parsed by [AnsibleEventParser] instead of
- * a request DTO. Hidden from the OpenAPI spec: this is a machine-to-machine
- * endpoint that no generated client should ever call.
+ * a request DTO - the body is handed on as it arrived as well, because that is what
+ * gets recorded. Hidden from the OpenAPI spec: this is a machine-to-machine endpoint
+ * that no generated client should ever call.
  */
 @Hidden
 @RestController
@@ -40,6 +41,6 @@ class AnsibleEventsController(
                 throw ResponseStatusException(HttpStatus.BAD_REQUEST, "unparseable ansible event", e)
             }
 
-        ansibleEventsService.handle(principal.server, principal.serverName, envelope.event, envelope.meta)
+        ansibleEventsService.handle(principal.server, principal.serverName, envelope.event, envelope.meta, body)
     }
 }

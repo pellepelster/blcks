@@ -5,14 +5,17 @@ import de.solidblocks.base.entities.ServerName
 import de.solidblocks.cloud.ansible.events.AnsibleEvent
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.server.ServerService
+import de.solidblocks.cloud.model.ansible.AnsibleEventsRepository
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.provisioner.ansible.AnsibleRun
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Service
 
 /**
  * Receives the ansible events POSTed by the `http_notify` callback plugin during
- * provisioning runs. Task starts are recorded in the server's activity log. The
+ * provisioning runs. Every event is recorded raw against the deployment and run its
+ * metadata names; task starts additionally show up in the server's activity log. The
  * caller was already authenticated as the server itself, so the entity lookup is
  * admin-scoped (no tenant context exists here).
  */
@@ -20,16 +23,24 @@ import org.springframework.stereotype.Service
 class AnsibleEventsService(
     private val serverService: ServerService,
     private val activityLogService: ActivityLogService,
+    private val ansibleEventsRepository: AnsibleEventsRepository,
 ) {
     private val logger = KotlinLogging.logger {}
 
+    /**
+     * [rawEvent] is the body exactly as the plugin sent it - what gets stored, so nothing is lost
+     * to a parser that only knows the events it was taught.
+     */
     fun handle(
         server: ServerId,
         serverName: ServerName,
         event: AnsibleEvent,
         meta: Map<String, String>,
+        rawEvent: String,
     ) {
         logger.info { "ansible event for server '${serverName.name}' (${server.uuid}, meta $meta): $event" }
+
+        record(serverName, meta, rawEvent)
 
         if (event is AnsibleEvent.TaskStart) {
             val entity = serverService.get(server, adminPermissions())?.server
@@ -39,5 +50,31 @@ class AnsibleEventsService(
             }
             activityLogService.log(entity, ActivityLogSeverity.info, "ansible task '${event.task}' started")
         }
+    }
+
+    /**
+     * An event belongs to a run of a deployment, and the run says so in its metadata - under the
+     * keys [AnsibleRun] writes, so the two sides cannot drift. Without both ids there is nothing to
+     * file it under, so it is reported rather than stored: the run was built without a target,
+     * which is a fault in whatever built it.
+     */
+    private fun record(
+        serverName: ServerName,
+        meta: Map<String, String>,
+        rawEvent: String,
+    ) {
+        val deployment = meta[AnsibleRun.DEPLOYMENT_RESOURCE_ID]
+        val run = meta[AnsibleRun.PROVISIONER_RUN_RESOURCE_ID]
+
+        if (deployment.isNullOrBlank() || run.isNullOrBlank()) {
+            logger.error {
+                "ansible event from server '${serverName.name}' carries no " +
+                    "'${AnsibleRun.DEPLOYMENT_RESOURCE_ID}' and '${AnsibleRun.PROVISIONER_RUN_RESOURCE_ID}' " +
+                    "metadata (got $meta), not recorded"
+            }
+            return
+        }
+
+        ansibleEventsRepository.create(deployment, run, rawEvent)
     }
 }

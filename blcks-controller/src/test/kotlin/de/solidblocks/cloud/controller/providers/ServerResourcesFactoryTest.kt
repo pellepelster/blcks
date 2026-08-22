@@ -1,0 +1,114 @@
+package de.solidblocks.cloud.controller.providers
+
+import de.solidblocks.base.entities.ProviderId
+import de.solidblocks.base.entities.ProviderName
+import de.solidblocks.base.entities.ServerId
+import de.solidblocks.base.entities.ServerTypeId
+import de.solidblocks.base.entities.ServerTypeName
+import de.solidblocks.cloud.controller.providers.hetzner.HetznerServerResourcesFactory
+import de.solidblocks.cloud.controller.providers.libvirt.LibvirtServerResourcesFactory
+import de.solidblocks.cloud.model.ModelConstants.newId
+import de.solidblocks.cloud.model.providers.ProviderEntity
+import de.solidblocks.cloud.model.secrets.SecretType
+import de.solidblocks.cloud.model.servertypes.DiskType
+import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
+import de.solidblocks.core.lookup.SecretLookup
+import de.solidblocks.hetzner.cloud.model.HetznerServerType
+import de.solidblocks.provisioner.hetzner.cloud.server.HetznerServer
+import de.solidblocks.provisioner.hetzner.cloud.ssh.HetznerSSHKey
+import de.solidblocks.provisioner.libvirt.LibvirtVm
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.Test
+
+/**
+ * What each provider turns a request for a machine into. Built without touching either provider -
+ * a resource is a description, and the request carries everything the factory is allowed to know.
+ */
+class ServerResourcesFactoryTest {
+    private val serverId = ServerId(newId())
+
+    private fun serverType(
+        name: String,
+        providerType: String,
+    ) = ServerTypeEntity(
+        ServerTypeId(newId()),
+        ServerTypeName(name),
+        ProviderEntity(ProviderId(newId()), ProviderName(providerType), providerType),
+        cpus = 2,
+        memory = 4096,
+        diskSize = 40,
+        diskType = DiskType.SSD,
+    )
+
+    private fun request(
+        name: String,
+        typeName: String,
+        providerType: String,
+    ) = ServerRequest(
+        name,
+        serverType(typeName, providerType),
+        sshPublicKey = "ssh-ed25519 AAAA public",
+        sshPublicKeyLookup = SecretLookup(SecretType.ServerSshPublicKey, serverId),
+        sshPrivateKey = SecretLookup(SecretType.ServerSshPrivateKey, serverId),
+    )
+
+    @Test
+    fun `hetzner builds the server and the key it has to exist before`() {
+        val resources = HetznerServerResourcesFactory().create(request("machine", "CX23", "hetzner-cloud"))
+
+        val key = resources.resources.filterIsInstance<HetznerSSHKey>().single()
+        key.name shouldBe "machine"
+        // uploaded as its own resource, so the value is needed while the group is built
+        key.publicKey shouldBe "ssh-ed25519 AAAA public"
+
+        val server = resources.resources.filterIsInstance<HetznerServer>().single()
+        server.name shouldBe "machine"
+        // hetzner installs keys only at creation, so the key has to come first
+        server.dependsOn shouldContain key
+        server.sshKeys.single().name shouldBe "machine"
+        // the server type's name is the hetzner size, whatever case it was registered in
+        server.type shouldBe HetznerServerType.cx23
+
+        resources.server.isLookupFor(server) shouldBe true
+    }
+
+    @Test
+    fun `libvirt builds one domain sized from the server type`() {
+        val resources = LibvirtServerResourcesFactory().create(request("machine", "small", "libvirt"))
+
+        val vm = resources.resources.filterIsInstance<LibvirtVm>().single()
+        vm.name shouldBe "machine"
+        vm.cpu shouldBe 2
+        // the server type's 4096 MiB, as the GiB a domain is defined in
+        vm.memory shouldBe 4
+        vm.disk shouldBe 40
+        // cloud-init installs it at boot, so both halves stay lookups
+        vm.sshPublicKey.type shouldBe SecretType.ServerSshPublicKey
+        vm.sshPrivateKey.type shouldBe SecretType.ServerSshPrivateKey
+
+        resources.server.isLookupFor(vm) shouldBe true
+    }
+
+    @Test
+    fun `a server type naming no hetzner size is refused rather than provisioned`() {
+        shouldThrow<IllegalArgumentException> {
+            HetznerServerResourcesFactory().create(request("machine", "not-a-size", "hetzner-cloud"))
+        }
+    }
+
+    @Test
+    fun `the registry resolves a factory by the provider's type`() {
+        val registry = ServerResourcesFactoryRegistry(listOf(HetznerServerResourcesFactory(), LibvirtServerResourcesFactory()))
+
+        registry.byType("hetzner-cloud").shouldNotBeNull()
+        registry.byType("libvirt").shouldNotBeNull()
+
+        // a provider that provisions no servers is a configuration fault, not an empty group
+        shouldThrow<IllegalStateException> {
+            registry.forProvider(ProviderEntity(ProviderId(newId()), ProviderName("dns"), "dns-only"))
+        }
+    }
+}

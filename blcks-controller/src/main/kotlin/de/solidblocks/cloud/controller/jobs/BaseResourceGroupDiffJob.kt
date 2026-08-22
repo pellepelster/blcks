@@ -10,6 +10,7 @@ import de.solidblocks.cloud.api.Success
 import de.solidblocks.cloud.api.diff.ResourceDiff
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.up_to_date
 import de.solidblocks.cloud.api.resources.ResourceGroup
+import de.solidblocks.cloud.controller.provisioner.AnsibleTarget
 import de.solidblocks.cloud.controller.provisioner.ProviderCredentials
 import de.solidblocks.cloud.controller.provisioner.ProvisionerFactory
 import de.solidblocks.cloud.model.Repository
@@ -53,8 +54,10 @@ abstract class BaseResourceGroupDiffJob<T, ID, NAME, RESOURCE, S>(
 
         checkInterrupted("diff")
 
+        val provisionerFactory = applicationContext.getBean(ProvisionerFactory::class.java)
+
         val diffs =
-            applicationContext.getBean(ProvisionerFactory::class.java).provisioner(credentials(entity)).use { provisioner ->
+            provisionerFactory.provisioner(credentials(entity), ansibleTarget(entity)).use { provisioner ->
                 when (val result = provisioner.diff(listOf(resourceGroup))) {
                     is Error<Map<ResourceGroup, List<ResourceDiff>>> -> {
                         logger.error { "failed to create diff for ${entity.logText()}: ${result.error}" }
@@ -85,6 +88,13 @@ abstract class BaseResourceGroupDiffJob<T, ID, NAME, RESOURCE, S>(
      * injected because which provider is involved is a property of the entity, not of the job.
      */
     open fun credentials(entity: T): List<ProviderCredentials> = emptyList()
+
+    /**
+     * Where an ansible run of this entity reports its events, and whose deployment they belong to.
+     * Null when the entity provisions nothing ansible touches; the run's own id is minted by the
+     * factory, so two runs of the same entity are still told apart.
+     */
+    open fun ansibleTarget(entity: T): AnsibleTarget? = null
 
     abstract fun createResourceGroup(entity: T): ResourceGroup?
 

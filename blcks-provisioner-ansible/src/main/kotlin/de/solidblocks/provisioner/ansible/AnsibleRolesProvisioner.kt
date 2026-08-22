@@ -13,7 +13,6 @@ import de.solidblocks.cloud.api.diff.ResourceDiff
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.up_to_date
 import de.solidblocks.cloud.api.ensureLookup
 import io.github.oshai.kotlinlogging.KotlinLogging
-import org.springframework.stereotype.Component
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.nio.file.Files
@@ -25,9 +24,18 @@ import kotlin.io.path.deleteIfExists
 import kotlin.io.path.writeText
 import kotlin.reflect.KClass
 
-@Component
+/**
+ * Applies roles and reports what ansible did back to the controller.
+ *
+ * Where to report and what to file it under are the run's properties, not the resource's: one
+ * provisioning run covers a whole resource group, every event it produces belongs to the same
+ * deployment, and the callback authenticates as that deployment's machine. So they are constructor
+ * arguments, handed in by whoever built this provisioner for the run
+ * (`ProvisionerFactory`), and a resource says only which roles to apply.
+ */
 class AnsibleRolesProvisioner(
     private val ansible: Ansible,
+    val run: AnsibleRun? = null,
 ) : ResourceLookupProvider<AnsibleRolesLookup, AnsibleRolesRuntime>,
     ResourceProvisioner<AnsibleRoles, AnsibleRolesRuntime, AnsibleRolesLookup> {
     private val logger = KotlinLogging.logger {}
@@ -72,15 +80,13 @@ class AnsibleRolesProvisioner(
         return try {
             keyFile.writeText(sshPrivateKey.value)
 
-            val httpNotifyToken = resource.httpNotify?.token?.let { context.ensureLookup(it).value }
-
             logger.info { "applying roles ${resource.roles.map { it.name }} to ${resource.server.logText()} ($ip)" }
             ansible.applyRoles(
                 Ansible.Host(ip, resource.user ?: serverRuntime.sshUser, keyFile),
                 resource.roles,
-                httpNotifyUrl = resource.httpNotify?.url,
-                httpNotifyToken = httpNotifyToken,
-                eventMetadata = resource.eventMetadata,
+                httpNotifyUrl = run?.notifyUrl,
+                httpNotifyToken = run?.notifyToken,
+                eventMetadata = run?.eventMetadata().orEmpty(),
                 // Every playbook line under the machine it ran against: several servers apply
                 // roles at once, and the run is only findable in the log if its lines say which.
                 log = { line -> logger.info { "[${resource.server.name}] $line" } },

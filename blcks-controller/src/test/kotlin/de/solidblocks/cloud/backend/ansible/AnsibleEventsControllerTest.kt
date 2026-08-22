@@ -21,16 +21,18 @@ class AnsibleEventsControllerTest {
 
     @Test
     fun `parses the event and hands it to the service attributed to the calling server`() {
-        controller.receive(
-            principal,
-            """{"meta": {"server-id": "123"}, "event": {"event": "ok", "host": "10.0.0.5", "task": "Update", "changed": true}}""",
-        )
+        val body =
+            """{"meta": {"server-id": "123"}, "event": {"event": "ok", "host": "10.0.0.5", "task": "Update", "changed": true}}"""
+
+        controller.receive(principal, body)
 
         verify(ansibleEventsService).handle(
             principal.server,
             principal.serverName,
             AnsibleEvent.Ok("10.0.0.5", "Update", changed = true),
             mapOf("server-id" to "123"),
+            // handed on unparsed as well: what is recorded is what ansible sent
+            body,
         )
     }
 

@@ -5,6 +5,7 @@ import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.entities.ArtifactId
 import de.solidblocks.cloud.ansible.roles.CommonRole
 import de.solidblocks.cloud.api.resources.ResourceGroup
+import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.backend.service.model.ArtifactConfigurationOption
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainer
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainerType
@@ -13,20 +14,19 @@ import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationCr
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationEditor
 import de.solidblocks.cloud.backend.service.model.TextConfigurationOption
 import de.solidblocks.cloud.backend.service.model.valueOf
+import de.solidblocks.cloud.controller.providers.ServerRequest
+import de.solidblocks.cloud.controller.providers.ServerResourcesFactoryRegistry
 import de.solidblocks.cloud.model.ModelConstants.serverName
 import de.solidblocks.cloud.model.artifacts.ArtifactType
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
+import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.core.artifact.ArtifactService
 import de.solidblocks.core.lookup.SecretLookup
 import de.solidblocks.core.secret.SecretService
-import de.solidblocks.hetzner.cloud.model.HetznerLocation
-import de.solidblocks.hetzner.cloud.model.HetznerServerType
 import de.solidblocks.provisioner.ansible.AnsibleRoles
-import de.solidblocks.provisioner.hetzner.cloud.server.HetznerServer
-import de.solidblocks.provisioner.hetzner.cloud.ssh.HetznerSSHKey
 import org.springframework.stereotype.Component
 import java.util.UUID
 
@@ -45,6 +45,8 @@ import java.util.UUID
 class JavaSpringService(
     private val artifactService: ArtifactService,
     private val secretService: SecretService,
+    private val serverService: ServerService,
+    private val serverResourcesFactoryRegistry: ServerResourcesFactoryRegistry,
 ) : ServiceManager {
     override val type = TYPE
 
@@ -88,10 +90,14 @@ class JavaSpringService(
     /**
      * The machine the application runs on, with the common role applied to it.
      *
-     * The server entity the deployment targets is what everything here is named and keyed by: its
-     * ssh key pair was minted when it was created, so the public half is installed on the machine
-     * at creation (hetzner takes keys only then) and the private half is handed to ansible as a
-     * lookup, resolved when the roles are applied rather than read here.
+     * The server entity the deployment targets is what everything here is named and keyed by, and
+     * its provider decides what the machine actually is - a hetzner server, a libvirt domain. This
+     * asks that provider's factory for one and applies the roles to whatever comes back, so
+     * nothing here is specific to where the deployment lands.
+     *
+     * The key pair was minted when the server was created: the public half goes to the provider so
+     * the machine comes up with it installed, the private half stays a lookup that ansible
+     * resolves when it connects.
      *
      * A deployment without a server provisions nothing - there is nowhere to put it yet.
      */
@@ -101,31 +107,38 @@ class JavaSpringService(
         val server = deployment.server ?: return ResourceGroup(groupName)
         val name = serverName(deployment.environment, server.resourceId)
 
+        val view =
+            serverService.get(server.id, adminPermissions())
+                ?: throw IllegalStateException("deployment ${deployment.id.uuid} references unknown server ${server.id.uuid}")
+
         val publicKey =
             secretService.get(SecretType.ServerSshPublicKey, server.id)
                 ?: throw IllegalStateException("server '${server.name.name}' has no ssh public key")
 
-        val sshKey = HetznerSSHKey(name, publicKey, emptyMap())
+        val privateKey = SecretLookup(SecretType.ServerSshPrivateKey, server.id)
 
-        val hetznerServer =
-            HetznerServer(
-                name,
-                DEFAULT_LOCATION,
-                DEFAULT_SERVER_TYPE,
-                userData = "",
-                sshKeys = setOf(sshKey.asLookup()),
-                dependsOn = setOf(sshKey),
-            )
+        val machine =
+            serverResourcesFactoryRegistry
+                .forProvider(view.serverType.provider)
+                .create(
+                    ServerRequest(
+                        name,
+                        view.serverType,
+                        sshPublicKey = publicKey,
+                        sshPublicKeyLookup = SecretLookup(SecretType.ServerSshPublicKey, server.id),
+                        sshPrivateKey = privateKey,
+                    ),
+                )
 
         val roles =
             AnsibleRoles(
-                hetznerServer.asLookup(),
-                SecretLookup(SecretType.ServerSshPrivateKey, server.id),
+                machine.server,
+                privateKey,
                 listOf(CommonRole()),
-                dependsOn = setOf(hetznerServer),
+                dependsOn = machine.resources.toSet(),
             )
 
-        return ResourceGroup(groupName, listOf(sshKey, hetznerServer, roles))
+        return ResourceGroup(groupName, machine.resources + roles)
     }
 
     /**
@@ -187,11 +200,6 @@ class JavaSpringService(
         )
 
     companion object {
-        /** Nothing selects these yet; they are the one size and place a service can run. */
-        private val DEFAULT_LOCATION = HetznerLocation.nbg1
-
-        private val DEFAULT_SERVER_TYPE = HetznerServerType.cx23
-
         const val TYPE = "java-spring"
 
         /** Configuration attribute the selected artifact's id is stored under. */

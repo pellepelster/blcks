@@ -10,6 +10,7 @@ import de.solidblocks.cloud.api.Success
 import de.solidblocks.cloud.api.diff.ResourceDiff
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.up_to_date
 import de.solidblocks.cloud.api.resources.ResourceGroup
+import de.solidblocks.cloud.controller.provisioner.AnsibleTarget
 import de.solidblocks.cloud.controller.provisioner.ProviderCredentials
 import de.solidblocks.cloud.controller.provisioner.ProvisionerFactory
 import de.solidblocks.cloud.model.Repository
@@ -45,6 +46,13 @@ abstract class BaseResourceGroupApplyJob<T, ID, NAME, RESOURCE, S>(
      */
     open fun credentials(entity: T): List<ProviderCredentials> = emptyList()
 
+    /**
+     * Where an ansible run of this entity reports its events, and whose deployment they belong to.
+     * Null when the entity provisions nothing ansible touches; the run's own id is minted by the
+     * factory, so two runs of the same entity are still told apart.
+     */
+    open fun ansibleTarget(entity: T): AnsibleTarget? = null
+
     override fun entityStatus(
         entity: T,
         jobData: JobDataMap,
@@ -59,7 +67,7 @@ abstract class BaseResourceGroupApplyJob<T, ID, NAME, RESOURCE, S>(
 
         checkInterrupted("diff")
 
-        provisionerFactory.provisioner(credentials(entity)).use { provisioner ->
+        provisionerFactory.provisioner(credentials(entity), ansibleTarget(entity)).use { provisioner ->
             val resourceGroupDiffs =
                 when (val result = provisioner.diff(listOf(resourceGroup))) {
                     is Error<Map<ResourceGroup, List<ResourceDiff>>> -> {

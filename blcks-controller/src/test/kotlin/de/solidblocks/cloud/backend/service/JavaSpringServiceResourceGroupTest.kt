@@ -9,8 +9,7 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminP
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.core.secret.SecretService
 import de.solidblocks.provisioner.ansible.AnsibleRoles
-import de.solidblocks.provisioner.hetzner.cloud.server.HetznerServer
-import de.solidblocks.provisioner.hetzner.cloud.ssh.HetznerSSHKey
+import de.solidblocks.provisioner.libvirt.LibvirtVm
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
@@ -19,8 +18,10 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 
 /**
- * What a deployment of a java-spring service provisions. The resources are only built here, never
- * applied - reaching hetzner is what the integration test does.
+ * What a deployment of a java-spring service provisions. The fixture's server type sits on the
+ * libvirt provider, so that is the machine that comes out; which resources each provider
+ * contributes is [ServerResourcesFactory][de.solidblocks.cloud.controller.providers.ServerResourcesFactory]'s
+ * own business and covered beside it. The resources are only built here, never applied.
  */
 @BackendServiceTest
 @DisableJobs
@@ -42,7 +43,7 @@ class JavaSpringServiceResourceGroupTest
         @Test
         fun `a deployment on a server provisions it with its key and the common role`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
-            // the key pair a server gets when it is created; the public half is what hetzner installs
+            // the key pair a server gets when it is created
             secretService.create(SecretType.ServerSshPublicKey, fixture.server.id, "ssh-ed25519 AAAA public")
             secretService.create(SecretType.ServerSshPrivateKey, fixture.server.id, "the-private-key")
 
@@ -57,25 +58,27 @@ class JavaSpringServiceResourceGroupTest
 
             val group = javaSpringService.createResourceGroup(deployment)
 
-            // what the machine is called at hetzner: tenant, environment, then the server itself
+            // what the machine is called at its provider: tenant, environment, then the server
             val name = serverName(fixture.environment.toReference(), fixture.server.resourceId)
             name shouldBe
                 "${fixture.environment.tenant.resourceId}-${fixture.environment.resourceId}-${fixture.server.resourceId}"
-            val sshKey = group.resources.filterIsInstance<HetznerSSHKey>().single()
-            sshKey.name shouldBe name
-            sshKey.publicKey shouldBe "ssh-ed25519 AAAA public"
 
-            val server = group.resources.filterIsInstance<HetznerServer>().single()
-            server.name shouldBe name
-            // hetzner installs keys at creation, so the key has to exist before the server
-            server.dependsOn shouldContain sshKey
-            server.sshKeys.single().name shouldBe name
+            val vm = group.resources.filterIsInstance<LibvirtVm>().single()
+            vm.name shouldBe name
+            // sized from the server type the deployment's server was created with
+            vm.cpu shouldBe 2
+            // 4096 MiB on the server type, GiB on the domain
+            vm.memory shouldBe 4
+            vm.disk shouldBe 40
+            // cloud-init installs the public half when the domain boots, so it stays a lookup
+            vm.sshPublicKey.type shouldBe SecretType.ServerSshPublicKey
+            vm.sshPublicKey.scope shouldBe fixture.server.id
 
             val roles = group.resources.filterIsInstance<AnsibleRoles>().single()
             roles.roles.single().shouldBeInstanceOf<CommonRole>()
             // lookups carry no identity of their own; the name is what resolves them
-            roles.server.isLookupFor(server) shouldBe true
-            roles.dependsOn shouldContain server
+            roles.server.isLookupFor(vm) shouldBe true
+            roles.dependsOn shouldContain vm
             // resolved when the roles run, not read while the group is built
             roles.sshPrivateKey.type shouldBe SecretType.ServerSshPrivateKey
             roles.sshPrivateKey.scope shouldBe fixture.server.id

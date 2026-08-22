@@ -1441,3 +1441,59 @@ databaseChangeLog:
         - dropColumn:
             tableName: servers
             columnName: deployment
+
+  - changeSet:
+      id: ansible-events
+      author: pelle
+      changes:
+        # Every event the http_notify callback plugin posts, kept raw. The event is
+        # stored as jsonb rather than parsed columns because what is worth querying is
+        # not decided yet - the parsed form only has to be good enough to log with,
+        # while the row keeps everything ansible said.
+        #
+        # Both resource ids come from the event's own metadata, which is what ties an
+        # event to the deployment it belongs to and to the single run within it. They
+        # are plain resource ids, not foreign keys: an event is a record of what
+        # happened, and it must not disappear or block a delete when the deployment
+        # it describes goes away.
+        - createTable:
+            tableName: ansible_events
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: deployment_resource_id
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: run_resource_id
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: event
+                  type: jsonb
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        # Reading back means "the events of this deployment", newest first, and within
+        # it "the events of this run" - one index serves both.
+        - createIndex:
+            columns:
+              - column:
+                  name: deployment_resource_id
+              - column:
+                  name: run_resource_id
+              - column:
+                  name: created
+            indexName: idx_ansible_events_deployment_run
+            tableName: ansible_events
