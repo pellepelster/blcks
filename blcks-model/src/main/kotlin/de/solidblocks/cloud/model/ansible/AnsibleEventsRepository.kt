@@ -1,5 +1,7 @@
 package de.solidblocks.cloud.model.ansible
 
+import de.solidblocks.base.entities.DeploymentResourceId
+import de.solidblocks.base.entities.ProvisionerRunResourceId
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.db.tables.references.ANSIBLE_EVENTS
@@ -19,8 +21,8 @@ class AnsibleEventsRepository(
     private val dsl: DSLContext,
 ) {
     fun create(
-        deploymentResourceId: String,
-        provisionerRunResourceId: String,
+        deploymentResourceId: DeploymentResourceId,
+        provisionerRunResourceId: ProvisionerRunResourceId,
         event: String,
     ): AnsibleEventEntity {
         val id = newId()
@@ -29,8 +31,8 @@ class AnsibleEventsRepository(
         dsl
             .insertInto(ANSIBLE_EVENTS)
             .set(ANSIBLE_EVENTS.ID, id)
-            .set(ANSIBLE_EVENTS.DEPLOYMENT_RESOURCE_ID, deploymentResourceId)
-            .set(ANSIBLE_EVENTS.PROVISIONER_RUN_RESOURCE_ID, provisionerRunResourceId)
+            .set(ANSIBLE_EVENTS.DEPLOYMENT_RESOURCE_ID, deploymentResourceId.id)
+            .set(ANSIBLE_EVENTS.PROVISIONER_RUN_RESOURCE_ID, provisionerRunResourceId.id)
             .set(ANSIBLE_EVENTS.EVENT, JSONB.valueOf(event))
             .set(ANSIBLE_EVENTS.CREATED, created)
             .execute()
@@ -39,22 +41,22 @@ class AnsibleEventsRepository(
     }
 
     /** Everything the deployment's runs reported, oldest first - the order they happened in. */
-    fun list(deploymentResourceId: String): List<AnsibleEventEntity> =
+    fun list(deploymentResourceId: DeploymentResourceId): List<AnsibleEventEntity> =
         dsl
             .selectFrom(ANSIBLE_EVENTS)
-            .where(ANSIBLE_EVENTS.DEPLOYMENT_RESOURCE_ID.eq(deploymentResourceId))
+            .where(ANSIBLE_EVENTS.DEPLOYMENT_RESOURCE_ID.eq(deploymentResourceId.id))
             .orderBy(ANSIBLE_EVENTS.CREATED.asc())
             .fetch()
             .map { it.toAnsibleEventEntity() }
 
     fun list(
-        deploymentResourceId: String,
-        provisionerRunResourceId: String,
+        deploymentResourceId: DeploymentResourceId,
+        provisionerRunResourceId: ProvisionerRunResourceId,
     ): List<AnsibleEventEntity> =
         dsl
             .selectFrom(ANSIBLE_EVENTS)
-            .where(ANSIBLE_EVENTS.DEPLOYMENT_RESOURCE_ID.eq(deploymentResourceId))
-            .and(ANSIBLE_EVENTS.PROVISIONER_RUN_RESOURCE_ID.eq(provisionerRunResourceId))
+            .where(ANSIBLE_EVENTS.DEPLOYMENT_RESOURCE_ID.eq(deploymentResourceId.id))
+            .and(ANSIBLE_EVENTS.PROVISIONER_RUN_RESOURCE_ID.eq(provisionerRunResourceId.id))
             .orderBy(ANSIBLE_EVENTS.CREATED.asc())
             .fetch()
             .map { it.toAnsibleEventEntity() }
@@ -63,8 +65,8 @@ class AnsibleEventsRepository(
 fun Record.toAnsibleEventEntity() =
     AnsibleEventEntity(
         id = get(ANSIBLE_EVENTS.ID)!!,
-        deploymentResourceId = get(ANSIBLE_EVENTS.DEPLOYMENT_RESOURCE_ID)!!,
-        provisionerRunResourceId = get(ANSIBLE_EVENTS.PROVISIONER_RUN_RESOURCE_ID)!!,
+        deploymentResourceId = DeploymentResourceId(get(ANSIBLE_EVENTS.DEPLOYMENT_RESOURCE_ID)!!),
+        provisionerRunResourceId = ProvisionerRunResourceId(get(ANSIBLE_EVENTS.PROVISIONER_RUN_RESOURCE_ID)!!),
         event = get(ANSIBLE_EVENTS.EVENT)!!.data(),
         created = get(ANSIBLE_EVENTS.CREATED)!!.withOffsetSameInstant(ZoneOffset.UTC).toInstant(),
     )

@@ -1,6 +1,8 @@
 package de.solidblocks.cloud.backend.ansible
 
+import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.base.entities.ProviderName
+import de.solidblocks.base.entities.ProvisionerRunResourceId
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerName
 import de.solidblocks.cloud.ansible.events.AnsibleEvent
@@ -95,8 +97,8 @@ class AnsibleEventsServiceTest
                 """{"event":"task_start","task":"Install docker"}""",
             )
 
-            val recorded = ansibleEventsRepository.list(deployment).single()
-            recorded.provisionerRunResourceId shouldBe "run-1"
+            val recorded = ansibleEventsRepository.list(DeploymentResourceId(deployment)).single()
+            recorded.provisionerRunResourceId shouldBe ProvisionerRunResourceId("run-1")
             // kept as it arrived, not as the parser understood it
             recorded.event shouldContain "Install docker"
         }
@@ -114,7 +116,7 @@ class AnsibleEventsServiceTest
             ansibleEventsService.handle(server.id, server.name, AnsibleEvent.Ok("10.0.0.5", "Install docker"), meta, """{"event":"ok"}""")
             ansibleEventsService.handle(server.id, server.name, AnsibleEvent.PlayStart("all"), meta, """{"event":"play_start"}""")
 
-            ansibleEventsRepository.list(deployment, "run-2") shouldHaveSize 2
+            ansibleEventsRepository.list(DeploymentResourceId(deployment), ProvisionerRunResourceId("run-2")) shouldHaveSize 2
         }
 
         @Test
@@ -139,7 +141,7 @@ class AnsibleEventsServiceTest
                 "{}",
             )
 
-            ansibleEventsRepository.list(deployment).shouldBeEmpty()
+            ansibleEventsRepository.list(DeploymentResourceId(deployment)).shouldBeEmpty()
             // the task start is still logged; only the recording is skipped
             activityLogService.logs(adminPermissions(), server.id).entries.map { it.line } shouldContain
                 "ansible task 'Install docker' started"

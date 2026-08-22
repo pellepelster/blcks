@@ -3,6 +3,7 @@ package de.solidblocks.cloud.controller.services.javaspring
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import de.solidblocks.base.entities.DeploymentId
+import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.deployment.DeploymentService
@@ -265,7 +266,7 @@ class JavaSpringServiceIntegrationTest
             // The machine reported what it did back over the api, and the controller filed it: the
             // callback authenticated as the server, the metadata named this deployment, and one
             // run put everything under a single run id.
-            val recorded = ansibleEventsRepository.list(deployment["resourceId"].asText())
+            val recorded = ansibleEventsRepository.list(DeploymentResourceId(deployment["resourceId"].asText()))
             recorded.shouldNotBeEmpty()
             recorded.map { it.provisionerRunResourceId }.toSet() shouldHaveSize 1
             // stored as it arrived, not as the parser understood it

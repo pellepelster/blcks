@@ -1,5 +1,7 @@
 package de.solidblocks.cloud.backend.ansible
 
+import de.solidblocks.base.entities.DeploymentResourceId
+import de.solidblocks.base.entities.ProvisionerRunResourceId
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerName
 import de.solidblocks.cloud.ansible.events.AnsibleEvent
@@ -75,6 +77,6 @@ class AnsibleEventsService(
             return
         }
 
-        ansibleEventsRepository.create(deployment, run, rawEvent)
+        ansibleEventsRepository.create(DeploymentResourceId(deployment), ProvisionerRunResourceId(run), rawEvent)
     }
 }
