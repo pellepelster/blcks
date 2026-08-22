@@ -34,12 +34,25 @@ describe('SideBar', () => {
     configure(true, { authenticated: true, username: 'dk' });
     const el = create();
     expect(el.textContent).toContain('Home');
+    expect(el.textContent).toContain('Services');
     expect(el.textContent).toContain('Pages');
     expect(el.textContent).toContain('Domains');
     expect(el.textContent).toContain('Java Spring');
     expect(el.textContent).toContain('Environments');
     expect(el.textContent).toContain('Deployments');
-    expect(el.textContent).not.toContain('Services');
+  });
+
+  it('nests the service types under the services item', () => {
+    configure(true, { authenticated: true, username: 'dk' });
+    const el = create();
+
+    const services = el.querySelector('a[href="/services"]');
+    expect(services?.textContent).toContain('Services');
+    // the parent is a top level item, the types below it are not
+    expect(services?.classList.contains('nav-sub-item')).toBe(false);
+    for (const type of ['/services/pages', '/services/java-spring']) {
+      expect(el.querySelector(`a[href="${type}"]`)?.classList.contains('nav-sub-item')).toBe(true);
+    }
   });
 
   it('hides the navigation links when not authenticated', () => {

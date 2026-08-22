@@ -44,6 +44,17 @@ interface ServiceManager {
         configuration: Map<String, Any>,
     ): List<ErrorMessage> = emptyList()
 
+    /**
+     * Whether the service can be deployed as [configuration] describes it - the version the
+     * deployment would pin, not necessarily the newest. A manager states here what a service needs
+     * before it can run at all (java-spring: something to run); returned messages abort the
+     * deployment, so nothing is created that could only fail on the machine.
+     */
+    fun validateOnDeploy(
+        service: ServiceEntity,
+        configuration: Map<String, Any>,
+    ): List<ErrorMessage> = emptyList()
+
     fun afterCreate(
         service: ServiceEntity,
         configuration: Map<String, Any>,

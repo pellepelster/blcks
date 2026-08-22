@@ -57,13 +57,17 @@ class AnsibleEventsServiceTest
         }
 
         @Test
-        fun `handle records a task start in the server's activity log`(modelTestbed: ModelTestbed) {
+        fun `handle keeps a task start out of the server's activity log`(modelTestbed: ModelTestbed) {
             val server = createServer(modelTestbed)
 
             ansibleEventsService.handle(server.id, server.name, AnsibleEvent.TaskStart("Install docker"), emptyMap(), "{}")
 
-            activityLogService.logs(adminPermissions(), server.id).entries.map { it.line } shouldContain
-                "ansible task 'Install docker' started"
+            // a run reports a line per task; the activity log records what someone did, not
+            // the play-by-play of the machine being provisioned
+            activityLogService
+                .logs(adminPermissions(), server.id)
+                .entries
+                .none { it.line.contains("ansible") } shouldBe true
         }
 
         @Test
@@ -143,9 +147,6 @@ class AnsibleEventsServiceTest
             )
 
             ansibleEventsRepository.list(DeploymentResourceId(deployment)).shouldBeEmpty()
-            // the task start is still logged; only the recording is skipped
-            activityLogService.logs(adminPermissions(), server.id).entries.map { it.line } shouldContain
-                "ansible task 'Install docker' started"
         }
 
         private fun statsEvent(

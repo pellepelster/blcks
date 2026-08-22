@@ -137,11 +137,19 @@ class ServiceService(
     ): ServiceEntity? {
         val existing = servicesRepository.get(id, permissions) ?: return null
         val manager = requireManager(existing.type)
-        manager.validateOnUpdate(existing, configuration).throwIfInvalid()
 
-        val updated = servicesRepository.update(id, configuration, permissions) ?: return null
+        // Merged over the stored document rather than replacing it: a type-scoped endpoint posts
+        // only the attributes it is about (java-spring's carries the selected artifact), and a
+        // replace would drop every attribute the caller did not mention - the ports a service
+        // listens on among them. An attribute that is posted wins, empty value included, so
+        // clearing one still works.
+        val merged = (servicesRepository.getConfiguration(id, permissions) ?: emptyMap()) + configuration
+
+        manager.validateOnUpdate(existing, merged).throwIfInvalid()
+
+        val updated = servicesRepository.update(id, merged, permissions) ?: return null
         val service = updated.service
-        updated.configurationVersion?.let { serviceArtifactsRepository.link(id, it, manager.referencedArtifacts(configuration)) }
+        updated.configurationVersion?.let { serviceArtifactsRepository.link(id, it, manager.referencedArtifacts(merged)) }
 
         // the hook's messages hang under the update entry: what changed reads as one tree,
         // and a hook that throws rolls the whole tree back with the update
@@ -149,7 +157,7 @@ class ServiceService(
             service,
             "configuration for service '${service.name.name}' was updated new version is ${updated.configurationVersion}",
         ) { scope ->
-            manager.afterUpdate(service, configuration, permissions).forEach {
+            manager.afterUpdate(service, merged, permissions).forEach {
                 scope.log(it.severity, it.message)
             }
         }

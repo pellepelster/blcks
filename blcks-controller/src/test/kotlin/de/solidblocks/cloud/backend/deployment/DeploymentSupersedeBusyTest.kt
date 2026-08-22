@@ -37,12 +37,14 @@ class DeploymentSupersedeBusyTest
                 servicesRepository.create(fixture.resourceGroup.id, randomName("service"), "pages", adminPermissions())
 
             val first = deploymentService.create(service.id, fixture.environment.id, version = 0, adminPermissions())
+            // an environment refuses the version it already runs, so the supersede is of a newer one
+            servicesRepository.update(service.id, mapOf("image" to "nginx:1.27"), adminPermissions())
 
             // the run of the first deployment refuses to stop within the drain
             `when`(jobManager.stopAndDeleteAllJobsForEntity(anyArg<DeploymentEntity>(), anyArg())).thenReturn(false)
 
             shouldThrow<DeploymentBusyException> {
-                deploymentService.create(service.id, fixture.environment.id, version = 0, adminPermissions())
+                deploymentService.create(service.id, fixture.environment.id, version = 1, adminPermissions())
             }
 
             // rolled back: the first deployment is still the active one, nothing superseded it
@@ -58,10 +60,12 @@ class DeploymentSupersedeBusyTest
                 servicesRepository.create(fixture.resourceGroup.id, randomName("service"), "pages", adminPermissions())
 
             val first = deploymentService.create(service.id, fixture.environment.id, version = 0, adminPermissions())
+            // an environment refuses the version it already runs, so the supersede is of a newer one
+            servicesRepository.update(service.id, mapOf("image" to "nginx:1.27"), adminPermissions())
 
             `when`(jobManager.stopAndDeleteAllJobsForEntity(anyArg<DeploymentEntity>(), anyArg())).thenReturn(true)
 
-            val second = deploymentService.create(service.id, fixture.environment.id, version = 0, adminPermissions())
+            val second = deploymentService.create(service.id, fixture.environment.id, version = 1, adminPermissions())
 
             deploymentService
                 .listActive(service.id, adminPermissions())

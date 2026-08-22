@@ -67,6 +67,9 @@ enum class ErrorCodes {
     /** The service cannot be changed this way while it is deployed. */
     SERVICE_DEPLOYED,
 
+    /** The environment already runs exactly this version of the service. */
+    ALREADY_DEPLOYED,
+
     /** The previous deployment is still being reconciled; deploying again has to wait for it. */
     DEPLOYMENT_BUSY,
 

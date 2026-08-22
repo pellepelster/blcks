@@ -1,5 +1,7 @@
 package de.solidblocks.cloud.backend.deployment
 
+import de.solidblocks.base.ErrorCodes
+import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.base.entities.EnvironmentId
@@ -13,6 +15,8 @@ import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.backend.service.ServiceManagerRegistry
 import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.controller.jobs.JobManager
+import de.solidblocks.cloud.controller.utils.ValidationErrorsException
+import de.solidblocks.cloud.controller.utils.throwIfInvalid
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.deployments.DeploymentsRepository
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
@@ -100,6 +104,30 @@ class DeploymentService(
             } else {
                 entity.version
             }
+
+        // Redeploying what is already running would supersede a healthy deployment, drain its
+        // jobs and reprovision the machine, all to arrive where the environment already is.
+        deploymentsRepository.activeDeployment(environment, service, permissions)?.let {
+            if (it.version == effectiveVersion) {
+                throw ValidationErrorsException(
+                    listOf(
+                        ErrorMessage(
+                            ErrorCodes.ALREADY_DEPLOYED,
+                            "",
+                            "service '${entity.name.name}' already runs version $effectiveVersion in environment " +
+                                "'${environmentEntity.name.name}'",
+                        ),
+                    ),
+                )
+            }
+        }
+
+        // What the service needs before it can run is the manager's to state, and the version the
+        // deployment would pin is what has to satisfy it - not whatever was configured since.
+        serviceManagerRegistry.byType(entity.type)?.let { manager ->
+            val configuration = serviceService.getConfiguration(service, permissions, effectiveVersion).orEmpty()
+            manager.validateOnDeploy(entity, configuration).throwIfInvalid()
+        }
 
         // The target server is chosen exactly once, on the first deployment of the pair; later
         // deployments inherit it inside the repository create.

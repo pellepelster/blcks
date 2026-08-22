@@ -83,6 +83,7 @@ export const de: Messages = {
   sideBar: {
     section: 'Navigation',
     home: 'Start',
+    services: 'Services',
     pages: 'Pages',
     domains: 'Domains',
     deployments: 'Deployments',
@@ -400,6 +401,13 @@ export const de: Messages = {
     },
   },
   services: {
+    list: {
+      title: 'Services',
+      subtitle: 'Alles, was du auf blcks betreibst, unabhängig vom Typ.',
+      errorText: 'Services konnten nicht geladen werden.',
+      emptyText: 'Noch keine Services. Erstelle deinen ersten.',
+      action: 'Neuer Service',
+    },
     listOverview: {
       title: 'Services',
       subtitle: 'verwaltete Service-Instanzen',

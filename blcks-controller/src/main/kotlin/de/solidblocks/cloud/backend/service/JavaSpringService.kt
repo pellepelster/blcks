@@ -1,4 +1,4 @@
-    package de.solidblocks.cloud.backend.service
+package de.solidblocks.cloud.backend.service
 
 import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
@@ -91,13 +91,7 @@ class JavaSpringService(
                     // of it (a proxy, a health check) treat the port as more than an open socket
                     ChoiceConfigurationOption.dropdown(
                         "protocol",
-                        choices =
-                            listOf(
-                                DropdownChoice("HTTP", "http"),
-                                DropdownChoice("HTTPS", "https"),
-                                DropdownChoice("TCP", "tcp"),
-                                DropdownChoice("UDP", "udp"),
-                            ),
+                        choices = listOf(DropdownChoice("HTTP", "http"), DropdownChoice("TCP", "tcp")),
                         required = true,
                         title = "Protocol",
                     ),
@@ -256,6 +250,28 @@ class JavaSpringService(
         existing: ServiceEntity,
         configuration: Map<String, Any>,
     ): List<ErrorMessage> = duplicatePorts(configuration) + validateSelectedArtifact(existing, configuration)
+
+    /**
+     * There is nothing to run without an application. Selecting one already checked that it is
+     * this service's own and that it can be started, so a deployable version is one that names an
+     * artifact which still passes that check - a generation whose bytes went missing does not.
+     */
+    override fun validateOnDeploy(
+        service: ServiceEntity,
+        configuration: Map<String, Any>,
+    ): List<ErrorMessage> {
+        val selected = frontendConfiguration.editor.valueOf(configuration, artifactOption)
+        if (selected.isNullOrBlank()) {
+            return listOf(
+                ErrorMessage(
+                    ErrorCodes.REQUIRED,
+                    artifactOption.attribute,
+                    "service '${service.name.name}' has no application selected to deploy",
+                ),
+            )
+        }
+        return validateSelectedArtifact(service, configuration)
+    }
 
     /**
      * Each port on its own is checked by the option; that two entries name the same one is a rule

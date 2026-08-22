@@ -1,0 +1,38 @@
+<blcks-resource-list-page
+  [title]="t().services.list.title"
+  [subtitle]="t().services.list.subtitle"
+  [loading]="services.loading()"
+  [error]="services.error()"
+  [empty]="services.value().length === 0"
+  [errorText]="t().services.list.errorText"
+  [emptyText]="t().services.list.emptyText"
+>
+  <a pageAction routerLink="/services/create" class="btn btn-primary">
+    + {{ t().services.list.action }}
+  </a>
+  <thead>
+    <tr>
+      <th scope="col" class="label-mono">{{ t().common.column.name }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.type }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.status }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.health }}</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (service of services.value(); track service.id) {
+      <tr>
+        <td>
+          <a
+            class="font-mono fw-semibold text-decoration-none"
+            [routerLink]="['/services', service.type, service.id]"
+          >
+            {{ service.name }}
+          </a>
+        </td>
+        <td class="font-mono text-secondary">{{ service.type }}</td>
+        <td blcksStatusCell [status]="service.status" [tone]="service.statusTone"></td>
+        <td blcksHealthCell [health]="service.health"></td>
+      </tr>
+    }
+  </tbody>
+</blcks-resource-list-page>

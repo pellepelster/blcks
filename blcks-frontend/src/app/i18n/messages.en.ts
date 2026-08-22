@@ -100,6 +100,7 @@ export const en = {
   sideBar: {
     section: 'Manage',
     home: 'Home',
+    services: 'Services',
     pages: 'Pages',
     domains: 'Domains',
     deployments: 'Deployments',
@@ -415,6 +416,13 @@ export const en = {
     },
   },
   services: {
+    list: {
+      title: 'Services',
+      subtitle: 'Everything you run on blcks, whatever its type.',
+      errorText: 'Could not load services.',
+      emptyText: 'No services yet. Create your first one.',
+      action: 'New service',
+    },
     listOverview: {
       title: 'Services',
       subtitle: 'managed service instances',

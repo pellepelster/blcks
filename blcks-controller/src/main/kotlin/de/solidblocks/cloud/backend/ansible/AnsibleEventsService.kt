@@ -6,26 +6,19 @@ import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerName
 import de.solidblocks.cloud.ansible.events.AnsibleEvent
 import de.solidblocks.cloud.ansible.events.AnsibleEventParser
-import de.solidblocks.cloud.backend.log.ActivityLogService
-import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.model.ansible.AnsibleEventsRepository
-import de.solidblocks.cloud.model.log.ActivityLogSeverity
-import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.provisioner.ansible.AnsibleRun
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Service
 
 /**
  * Receives the ansible events POSTed by the `http_notify` callback plugin during
- * provisioning runs. Every event is recorded raw against the deployment and run its
- * metadata names; task starts additionally show up in the server's activity log. The
- * caller was already authenticated as the server itself, so the entity lookup is
- * admin-scoped (no tenant context exists here).
+ * provisioning runs. Every event is recorded raw against the deployment and run its metadata
+ * names, and nowhere else: a run's play-by-play belongs to the run, not to the activity log,
+ * which records what someone did to the environment.
  */
 @Service
 class AnsibleEventsService(
-    private val serverService: ServerService,
-    private val activityLogService: ActivityLogService,
     private val ansibleEventsRepository: AnsibleEventsRepository,
 ) {
     private val logger = KotlinLogging.logger {}
@@ -43,16 +36,10 @@ class AnsibleEventsService(
     ) {
         logger.info { "ansible event for server '${serverName.name}' (${server.uuid}, meta $meta): $event" }
 
+        // Recorded, not logged as activity: a run reports a line per task, which buries what a
+        // person did to the environment under machine chatter. The rows below stay queryable, and
+        // the deployment's own entries say a provisioning run happened.
         record(serverName, meta, rawEvent)
-
-        if (event is AnsibleEvent.TaskStart) {
-            val entity = serverService.get(server, adminPermissions())?.server
-            if (entity == null) {
-                logger.warn { "server ${server.uuid} not found, dropping ansible event" }
-                return
-            }
-            activityLogService.log(entity, ActivityLogSeverity.info, "ansible task '${event.task}' started")
-        }
     }
 
     /**

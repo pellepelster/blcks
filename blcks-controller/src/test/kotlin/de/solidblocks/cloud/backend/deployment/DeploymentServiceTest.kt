@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.deployment
 
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantId
@@ -11,6 +12,7 @@ import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.controller.testsupport.hasJob
 import de.solidblocks.cloud.controller.testsupport.jobKeyFor
+import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.artifacts.ArtifactType
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.randomName
@@ -106,6 +108,17 @@ class DeploymentServiceTest
             return servicesRepository.latestConfigurationVersion(service)!!
         }
 
+        /**
+         * A new configuration version straight through the repository: the tests below need the
+         * version to differ (an environment refuses the version it already runs), not the managers'
+         * update hooks - PagesService deploys from its own, which would be the redeployment under
+         * test.
+         */
+        private fun bumpVersion(service: ServiceId): Int {
+            servicesRepository.update(service, mapOf("image" to randomName("nginx")), adminPermissions())
+            return servicesRepository.latestConfigurationVersion(service)!!
+        }
+
         @Test
         fun `create without a pinned version deploys the latest configuration version`(modelTestbed: ModelTestbed) {
             val fixture = fixture(modelTestbed)
@@ -152,6 +165,7 @@ class DeploymentServiceTest
             val service =
                 servicesRepository.create(fixture.resourceGroup.id, randomName("service"), "pages", adminPermissions())
             deploymentService.create(service.id, fixture.environment.id, null, adminPermissions(), serverType.serverType.name.name)
+            bumpVersion(service.id)
 
             shouldThrow<IllegalArgumentException> {
                 deploymentService.create(
@@ -179,6 +193,7 @@ class DeploymentServiceTest
                     serverType.serverType.name.name,
                 )
 
+            bumpVersion(service.id)
             val second = deploymentService.create(service.id, fixture.environment.id, null, adminPermissions())
 
             second.server.shouldNotBeNull().id shouldBe first.server!!.id
@@ -197,6 +212,7 @@ class DeploymentServiceTest
         fun `create hands the diff job over from the deployment it supersedes`(modelTestbed: ModelTestbed) {
             val fixture = fixture(modelTestbed)
             val superseded = deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
+            bumpVersion(fixture.service)
 
             val deployment = deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
 
@@ -328,5 +344,74 @@ class DeploymentServiceTest
             shouldThrow<IllegalArgumentException> {
                 deploymentService.create(ServiceId(UUID.randomUUID()), fixture.environment, null, adminPermissions())
             }
+        }
+
+        @Test
+        fun `deploying the version an environment already runs is refused`(modelTestbed: ModelTestbed) {
+            val fixture = fixture(modelTestbed)
+            deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
+
+            val error =
+                shouldThrow<ValidationErrorsException> {
+                    deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
+                }
+
+            error.errors.single().code shouldBe ErrorCodes.ALREADY_DEPLOYED
+        }
+
+        @Test
+        fun `a new configuration version can be deployed over the running one`(modelTestbed: ModelTestbed) {
+            val fixture = fixture(modelTestbed)
+            deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
+
+            val version = bumpVersion(fixture.service)
+
+            deploymentService.create(fixture.service, fixture.environment, null, adminPermissions()).version shouldBe version
+        }
+
+        @Test
+        fun `the same version can be deployed to another environment`(modelTestbed: ModelTestbed) {
+            val fixture = fixture(modelTestbed)
+            val other =
+                modelTestbed.environmentsRepository.create(fixture.tenant, randomName("env"), false, adminPermissions())
+            deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
+
+            deploymentService.create(fixture.service, other.id, null, adminPermissions()).version shouldBe 0
+        }
+
+        @Test
+        fun `a java-spring service without a selected application cannot be deployed`(modelTestbed: ModelTestbed) {
+            val (service, environment) = javaSpringService(modelTestbed)
+
+            val error =
+                shouldThrow<ValidationErrorsException> {
+                    deploymentService.create(service, environment, null, adminPermissions())
+                }
+
+            error.errors.single().code shouldBe ErrorCodes.REQUIRED
+        }
+
+        @Test
+        fun `a java-spring service with a selected application can be deployed`(modelTestbed: ModelTestbed) {
+            val (service, environment) = javaSpringService(modelTestbed)
+            val artifact = storeJar(service, "first")
+            val version = writeConfiguration(service, artifact.id.uuid.toString(), "bar")
+
+            deploymentService.create(service, environment, null, adminPermissions()).version shouldBe version
+        }
+
+        @Test
+        fun `a java-spring version that had no application yet cannot be deployed by pinning it`(modelTestbed: ModelTestbed) {
+            val (service, environment) = javaSpringService(modelTestbed)
+            val artifact = storeJar(service, "first")
+            writeConfiguration(service, artifact.id.uuid.toString(), "bar")
+
+            // version 0 is the service as created: no application selected
+            val error =
+                shouldThrow<ValidationErrorsException> {
+                    deploymentService.create(service, environment, 0, adminPermissions())
+                }
+
+            error.errors.single().code shouldBe ErrorCodes.REQUIRED
         }
     }

@@ -1,17 +1,18 @@
 import { Routes } from '@angular/router';
 
 import { SectionOutlet } from '../shared';
+import { ServiceList } from './service-list/service-list';
 import { ServiceWizard } from './service-wizard/service-wizard';
 
-// The services list lives on the home view (embedded ServiceListOverview) and
-// the editor under its type's section (e.g. /services/pages/:id); /services itself only hosts
-// the create wizard.
+// /services lists every service whatever its type, and hosts the create wizard; a
+// single service is viewed and edited under its own type's section (e.g.
+// /services/pages/:id), which is what the list's names link to.
 export const servicesRoutes: Routes = [
   {
     path: '',
     component: SectionOutlet,
     children: [
-      { path: '', redirectTo: '/home', pathMatch: 'full' },
+      { path: '', component: ServiceList },
       { path: 'create', component: ServiceWizard },
     ],
   },
