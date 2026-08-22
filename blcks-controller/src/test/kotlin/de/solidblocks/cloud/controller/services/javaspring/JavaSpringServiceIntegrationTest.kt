@@ -13,6 +13,7 @@ import de.solidblocks.cloud.controller.testsupport.RealSecurityTestConfiguration
 import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
 import de.solidblocks.cloud.controller.testsupport.stubRegistration
 import de.solidblocks.cloud.model.ModelConstants.serverName
+import de.solidblocks.cloud.model.ansible.AnsibleEventsRepository
 import de.solidblocks.cloud.model.artifacts.ArtifactType
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
@@ -21,6 +22,8 @@ import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.keycloak.KeycloakManager
 import de.solidblocks.provisioner.ansible.AnsibleRolesProvisioner
 import de.solidblocks.provisioner.libvirt.LibvirtWrapper
+import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -42,6 +45,7 @@ import org.springframework.context.annotation.Import
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
+import java.net.ServerSocket
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Duration.ofMinutes
@@ -64,7 +68,9 @@ import ch.qos.logback.classic.Logger as LogbackLogger
 @ActiveProfiles(TEST_PROFILE)
 @SpringBootTest(
     classes = [BackendServiceTestConfiguration::class],
-    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    // a fixed (but free) port rather than a random one: the machine has to be told where to post
+    // its ansible events before the context exists, so the port cannot be discovered afterwards
+    webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT,
 )
 @Import(RealSecurityTestConfiguration::class)
 // @Tag("integration")
@@ -75,17 +81,30 @@ class JavaSpringServiceIntegrationTest
         @param:LocalServerPort private val port: Int,
         private val tenantService: TenantService,
         private val deploymentService: DeploymentService,
+        private val ansibleEventsRepository: AnsibleEventsRepository,
         // the stand-in from BackendServiceTestConfiguration; registering only has to get a
         // subject and a group id back, which is all of keycloak this path touches
         private val keycloakManager: KeycloakManager,
     ) {
         companion object {
+            /**
+             * Claimed before the context starts, so the ansible events url can name it. The socket
+             * is closed again right away - a port free now is free a moment later on a machine
+             * running one test.
+             */
+            private val serverPort = ServerSocket(0).use { it.localPort }
+
             @JvmStatic
             @DynamicPropertySource
             fun jwkSetUri(registry: DynamicPropertyRegistry) {
                 // the only thing standing in for keycloak: where the decoder fetches its keys
                 registry.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri") { IntegrationAuth.jwkSetUri() }
                 registry.add("solidblocks.admin.token") { IntegrationAuth.ADMIN_TOKEN }
+                registry.add("server.port") { serverPort }
+                // Where the events go. The callback plugin runs on the control node - this
+                // machine, beside the test - not on the machine being provisioned, so localhost
+                // is right; what the default gets wrong here is only the port.
+                registry.add("solidblocks.ansible-events-url") { "http://localhost:$serverPort/api/v1/ansible/events" }
             }
 
             private const val PROVIDER = "libvirt-local"
@@ -242,6 +261,15 @@ class JavaSpringServiceIntegrationTest
             val recap = ansibleRecap(machineName).shouldNotBeNull()
             recap shouldContain "unreachable=0"
             recap shouldContain "failed=0"
+
+            // The machine reported what it did back over the api, and the controller filed it: the
+            // callback authenticated as the server, the metadata named this deployment, and one
+            // run put everything under a single run id.
+            val recorded = ansibleEventsRepository.list(deployment["resourceId"].asText())
+            recorded.shouldNotBeEmpty()
+            recorded.map { it.provisionerRunResourceId }.toSet() shouldHaveSize 1
+            // stored as it arrived, not as the parser understood it
+            recorded.map { it.event }.any { it.contains("play_start") } shouldBe true
 
             api
                 .get("/api/v1/deployments/${deployment["id"].asText()}")

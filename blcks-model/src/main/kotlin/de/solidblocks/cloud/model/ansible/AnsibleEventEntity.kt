@@ -10,7 +10,7 @@ import java.util.UUID
 data class AnsibleEventEntity(
     val id: UUID,
     val deploymentResourceId: String,
-    val runResourceId: String,
+    val provisionerRunResourceId: String,
     val event: String,
     val created: Instant,
 )

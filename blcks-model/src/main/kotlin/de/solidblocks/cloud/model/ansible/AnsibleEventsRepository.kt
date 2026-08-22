@@ -20,7 +20,7 @@ class AnsibleEventsRepository(
 ) {
     fun create(
         deploymentResourceId: String,
-        runResourceId: String,
+        provisionerRunResourceId: String,
         event: String,
     ): AnsibleEventEntity {
         val id = newId()
@@ -30,12 +30,12 @@ class AnsibleEventsRepository(
             .insertInto(ANSIBLE_EVENTS)
             .set(ANSIBLE_EVENTS.ID, id)
             .set(ANSIBLE_EVENTS.DEPLOYMENT_RESOURCE_ID, deploymentResourceId)
-            .set(ANSIBLE_EVENTS.RUN_RESOURCE_ID, runResourceId)
+            .set(ANSIBLE_EVENTS.PROVISIONER_RUN_RESOURCE_ID, provisionerRunResourceId)
             .set(ANSIBLE_EVENTS.EVENT, JSONB.valueOf(event))
             .set(ANSIBLE_EVENTS.CREATED, created)
             .execute()
 
-        return AnsibleEventEntity(id, deploymentResourceId, runResourceId, event, created.toInstant())
+        return AnsibleEventEntity(id, deploymentResourceId, provisionerRunResourceId, event, created.toInstant())
     }
 
     /** Everything the deployment's runs reported, oldest first - the order they happened in. */
@@ -49,12 +49,12 @@ class AnsibleEventsRepository(
 
     fun list(
         deploymentResourceId: String,
-        runResourceId: String,
+        provisionerRunResourceId: String,
     ): List<AnsibleEventEntity> =
         dsl
             .selectFrom(ANSIBLE_EVENTS)
             .where(ANSIBLE_EVENTS.DEPLOYMENT_RESOURCE_ID.eq(deploymentResourceId))
-            .and(ANSIBLE_EVENTS.RUN_RESOURCE_ID.eq(runResourceId))
+            .and(ANSIBLE_EVENTS.PROVISIONER_RUN_RESOURCE_ID.eq(provisionerRunResourceId))
             .orderBy(ANSIBLE_EVENTS.CREATED.asc())
             .fetch()
             .map { it.toAnsibleEventEntity() }
@@ -64,7 +64,7 @@ fun Record.toAnsibleEventEntity() =
     AnsibleEventEntity(
         id = get(ANSIBLE_EVENTS.ID)!!,
         deploymentResourceId = get(ANSIBLE_EVENTS.DEPLOYMENT_RESOURCE_ID)!!,
-        runResourceId = get(ANSIBLE_EVENTS.RUN_RESOURCE_ID)!!,
+        provisionerRunResourceId = get(ANSIBLE_EVENTS.PROVISIONER_RUN_RESOURCE_ID)!!,
         event = get(ANSIBLE_EVENTS.EVENT)!!.data(),
         created = get(ANSIBLE_EVENTS.CREATED)!!.withOffsetSameInstant(ZoneOffset.UTC).toInstant(),
     )

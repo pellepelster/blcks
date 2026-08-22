@@ -1471,7 +1471,7 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
-                  name: run_resource_id
+                  name: provisioner_run_resource_id
                   type: varchar(64)
                   constraints:
                     nullable: false
@@ -1492,7 +1492,7 @@ databaseChangeLog:
               - column:
                   name: deployment_resource_id
               - column:
-                  name: run_resource_id
+                  name: provisioner_run_resource_id
               - column:
                   name: created
             indexName: idx_ansible_events_deployment_run

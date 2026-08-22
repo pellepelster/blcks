@@ -96,7 +96,7 @@ class AnsibleEventsServiceTest
             )
 
             val recorded = ansibleEventsRepository.list(deployment).single()
-            recorded.runResourceId shouldBe "run-1"
+            recorded.provisionerRunResourceId shouldBe "run-1"
             // kept as it arrived, not as the parser understood it
             recorded.event shouldContain "Install docker"
         }
