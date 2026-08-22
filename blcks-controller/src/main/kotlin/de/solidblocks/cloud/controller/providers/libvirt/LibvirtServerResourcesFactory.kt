@@ -35,7 +35,7 @@ class LibvirtServerResourcesFactory(
                 disk = request.serverType.diskSize.toInt(),
                 // every apply reports the machine's address back to the entity it belongs to,
                 // which is what the health check and everything else reads it from
-                onCreateCallback = { runtime ->
+                afterApplyCallback = { runtime ->
                     serverService.updateIpAddresses(request.serverId, runtime.ipAddress, null, adminPermissions())
                 },
             )

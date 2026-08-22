@@ -2,6 +2,7 @@ package de.solidblocks.provisioner.libvirt
 
 import de.solidblocks.cloud.api.resources.BaseInfrastructureResource
 import de.solidblocks.cloud.api.resources.BaseResource
+import de.solidblocks.cloud.api.resources.InfrastructureServerResource
 import de.solidblocks.core.lookup.SecretLookup
 import de.solidblocks.provisioner.libvirt.LibvirtWrapper.Companion.DEFAULT_IMAGE
 import de.solidblocks.provisioner.libvirt.LibvirtWrapper.Companion.DEFAULT_USER
@@ -17,8 +18,9 @@ class LibvirtVm(
     val user: String = DEFAULT_USER,
     val network: String = "default",
     dependsOn: Set<BaseResource> = emptySet(),
-    val onCreateCallback: ((LibvirtVmRuntime) -> Unit)? = null,
-) : BaseInfrastructureResource<LibvirtVmRuntime>(name, dependsOn, taintRequiresRecreate = true) {
+    override val afterApplyCallback: ((LibvirtVmRuntime) -> Unit)? = null,
+) : BaseInfrastructureResource<LibvirtVmRuntime>(name, dependsOn, taintRequiresRecreate = true),
+    InfrastructureServerResource<LibvirtVmRuntime> {
     override val lookupType = LibvirtVmLookup::class
 
     override fun asLookup() = LibvirtVmLookup(name)

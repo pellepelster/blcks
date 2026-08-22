@@ -28,24 +28,24 @@ openApiGenerate {
   cleanupOutput.set(true)
 }
 
-tasks.named("openApiGenerate") {
-  dependsOn(":blcks-controller:generateOpenApiDocs")
-}
-
 // The generated client lives inside spotless' `src/**` scan; order the tasks so
 // Gradle doesn't flag the undeclared producer/consumer relationship.
 tasks.named("spotlessKotlin") {
   mustRunAfter("openApiGenerate")
 }
 
+// Client generation is explicit, never part of the build cycle: the spec comes from
+// `:blcks-controller:generateOpenApiDocs`, which boots the whole application - far too heavy to
+// hang off `assemble` - and the generated client only changes when the API does. `mise
+// dev:generate` is the entry point; the build compiles whatever was generated last.
 tasks.register("generate") {
   group = "build"
   description = "Generates the Angular API client from the backend's OpenAPI spec."
-  dependsOn("openApiGenerate")
+  dependsOn(":blcks-controller:generateOpenApiDocs", "openApiGenerate")
 }
 
 tasks.register<NpmTask>("ngBuild") {
-  dependsOn("npmInstall", "openApiGenerate")
+  dependsOn("npmInstall")
   args.set(listOf("run", "build"))
   inputs.dir("src")
   // Shared design system consumed via the blcks-theme npm package (file: dependency).

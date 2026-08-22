@@ -79,7 +79,7 @@ class JavaSpringServiceResourceGroupTest
             vm.sshPublicKey.scope shouldBe fixture.server.id
 
             // the machine reports its address back to the server entity when it is applied
-            vm.onCreateCallback.shouldNotBeNull().invoke(LibvirtVmRuntime(name, true, "192.0.2.10", 2, 4, 40))
+            vm.afterApplyCallback.shouldNotBeNull().invoke(LibvirtVmRuntime(name, true, "192.0.2.10", 2, 4, 40))
             serverService
                 .get(fixture.server.id, adminPermissions())
                 .shouldNotBeNull()

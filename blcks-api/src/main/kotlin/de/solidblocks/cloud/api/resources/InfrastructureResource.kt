@@ -19,3 +19,7 @@ abstract class BaseLabeledInfrastructureResource<RuntimeType>(
     val labels: Map<String, String>,
     taintRequiresRecreate: Boolean = false,
 ) : BaseInfrastructureResource<RuntimeType>(name, dependsOn, true, taintRequiresRecreate)
+
+interface InfrastructureServerResource<RuntimeType> {
+    val afterApplyCallback: ((runtime: RuntimeType) -> Unit)?
+}

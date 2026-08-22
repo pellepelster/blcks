@@ -64,7 +64,7 @@ class LibvirtVmProvisioner(
         }
 
         return lookupInternal(resource.name)?.let {
-            resource.onCreateCallback?.invoke(it)
+            resource.afterApplyCallback?.invoke(it)
             Success(it)
         } ?: Error("error creating ${resource.logText()}")
     }

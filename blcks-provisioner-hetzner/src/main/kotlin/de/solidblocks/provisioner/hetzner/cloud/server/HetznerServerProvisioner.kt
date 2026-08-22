@@ -16,7 +16,6 @@ import de.solidblocks.cloud.api.diff.ResourceDiffStatus.has_changes
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.missing
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.up_to_date
 import de.solidblocks.cloud.api.lookup.ListableResourceLookupProvider
-import de.solidblocks.cloud.api.onError
 import de.solidblocks.hetzner.cloud.HetznerApi
 import de.solidblocks.hetzner.cloud.model.HetznerApiErrorType
 import de.solidblocks.hetzner.cloud.model.HetznerApiException
@@ -60,10 +59,6 @@ class HetznerServerProvisioner(
         resource: HetznerServer,
         context: ProvisionerApplyContext,
     ): Result<HetznerServerRuntime> {
-        if (resource.preApplyHook != null) {
-            resource.preApplyHook(context.log).onError { return Error(it.error, it.cause) }
-        }
-
         var server = lookup(resource.asLookup(), context)
         val sshKeys =
             resource.sshKeys.map {
@@ -196,9 +191,9 @@ class HetznerServerProvisioner(
             context.log.debug("${resource.logText()} has public ip ${it.publicIpv4 ?: "<none>"}")
             // on every apply, not only creation: a re-created machine carries a new address, and
             // whoever attached the callback wants the current one
-            resource.onApply?.invoke(it)
+            resource.afterApplyCallback?.invoke(it)
             Success(it)
-        } ?: Error<HetznerServerRuntime>("error creating ${resource.logText()}")
+        } ?: Error("error creating ${resource.logText()}")
     }
 
     override suspend fun diff(

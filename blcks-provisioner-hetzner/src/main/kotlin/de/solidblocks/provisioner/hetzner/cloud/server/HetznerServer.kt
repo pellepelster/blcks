@@ -1,9 +1,8 @@
 package de.solidblocks.provisioner.hetzner.cloud.server
 
-import de.solidblocks.cloud.api.Result
-import de.solidblocks.cloud.api.log.LogContext
 import de.solidblocks.cloud.api.resources.BaseInfrastructureResource
 import de.solidblocks.cloud.api.resources.BaseLabeledInfrastructureResource
+import de.solidblocks.cloud.api.resources.InfrastructureServerResource
 import de.solidblocks.hetzner.cloud.model.HetznerLocation
 import de.solidblocks.hetzner.cloud.model.HetznerServerType
 import de.solidblocks.provisioner.hetzner.cloud.floatingip.HetznerFloatingIpLookup
@@ -24,15 +23,14 @@ class HetznerServer(
     val subnet: HetznerSubnetLookup? = null,
     val privateIp: String? = null,
     val floatingIp: HetznerFloatingIpLookup? = null,
-    val preApplyHook: ((LogContext) -> Result<Unit>)? = null,
-    /** Invoked with the runtime every apply resolves - where a caller learns the machine's address. */
-    val onApply: ((HetznerServerRuntime) -> Unit)? = null,
+    override val afterApplyCallback: ((HetznerServerRuntime) -> Unit)? = null,
 ) : BaseLabeledInfrastructureResource<HetznerServerRuntime>(
         name,
         setOfNotNull(subnet, floatingIp) + volumes + sshKeys + dependsOn,
         labels,
         taintRequiresRecreate = true,
-    ) {
+    ),
+    InfrastructureServerResource<HetznerServerRuntime> {
     override fun asLookup() = HetznerServerLookup(name, dependsOn)
 
     override fun logText() =

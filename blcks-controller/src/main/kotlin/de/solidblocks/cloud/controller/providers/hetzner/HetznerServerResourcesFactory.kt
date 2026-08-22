@@ -43,7 +43,7 @@ class HetznerServerResourcesFactory(
                 dependsOn = setOf(sshKey),
                 // every apply reports the machine's address back to the entity it belongs to,
                 // which is what the health check and everything else reads it from
-                onApply = { runtime ->
+                afterApplyCallback = { runtime ->
                     serverService.updateIpAddresses(request.serverId, runtime.ipAddress, null, adminPermissions())
                 },
             )
