@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.provisioner
 
+import de.solidblocks.base.entities.ProvisionerRunResourceId
 import de.solidblocks.cloud.ansible.Ansible
 import de.solidblocks.cloud.api.ResourceLookupProvider
 import de.solidblocks.cloud.api.ResourceProvisioner
@@ -58,7 +59,7 @@ class ProvisionerFactory(
 
         val run =
             ansibleTarget?.let {
-                AnsibleRun(ansibleEventsUrl, it.notifyToken, it.deploymentResourceId, newResourceId())
+                AnsibleRun(ansibleEventsUrl, it.notifyToken, it.deploymentResourceId, ProvisionerRunResourceId(newResourceId()))
             }
 
         return ScopedProvisioner(

@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.provisioner
 
+import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.cloud.ansible.Ansible
 import de.solidblocks.provisioner.ansible.AnsibleRolesProvisioner
 import de.solidblocks.provisioner.ansible.AnsibleRun
@@ -49,7 +50,7 @@ class ProvisionerFactoryTest {
         factory.provisioner().use {
             it.registry.resourceProvisioners.count { p -> p is AnsibleRolesProvisioner } shouldBe 1
         }
-        factory.provisioner(ansibleTarget = AnsibleTarget("deploy-1", "notify-token")).use {
+        factory.provisioner(ansibleTarget = AnsibleTarget(DeploymentResourceId("deploy-1"), "notify-token")).use {
             it.registry.resourceProvisioners.count { p -> p is AnsibleRolesProvisioner } shouldBe 1
         }
     }
@@ -58,7 +59,7 @@ class ProvisionerFactoryTest {
     fun `every run gets its own run id, under the deployment it was given`() {
         val runs =
             (1..3).map {
-                factory.provisioner(ansibleTarget = AnsibleTarget("deploy-1", "notify-token")).use { provisioner ->
+                factory.provisioner(ansibleTarget = AnsibleTarget(DeploymentResourceId("deploy-1"), "notify-token")).use { provisioner ->
                     provisioner.registry.resourceProvisioners
                         .filterIsInstance<AnsibleRolesProvisioner>()
                         .single()
@@ -67,15 +68,15 @@ class ProvisionerFactoryTest {
                 }
             }
 
-        runs.map { it.deploymentResourceId }.toSet() shouldBe setOf("deploy-1")
+        runs.map { it.deploymentResourceId.id }.toSet() shouldBe setOf("deploy-1")
         runs.map { it.notifyToken }.toSet() shouldBe setOf("notify-token")
         // what makes it a run id: a second run of the same deployment is a different one
-        runs.map { it.runResourceId }.toSet() shouldHaveSize 3
+        runs.map { it.runResourceId.id }.toSet() shouldHaveSize 3
 
         runs.first().eventMetadata() shouldBe
             mapOf(
                 AnsibleRun.DEPLOYMENT_RESOURCE_ID to "deploy-1",
-                AnsibleRun.PROVISIONER_RUN_RESOURCE_ID to runs.first().runResourceId,
+                AnsibleRun.PROVISIONER_RUN_RESOURCE_ID to runs.first().runResourceId.id,
             )
     }
 

@@ -1,5 +1,8 @@
 package de.solidblocks.provisioner.ansible
 
+import de.solidblocks.base.entities.DeploymentResourceId
+import de.solidblocks.base.entities.ProvisionerRunResourceId
+
 /**
  * One provisioning run, as the events it produces describe themselves.
  *
@@ -10,13 +13,13 @@ package de.solidblocks.provisioner.ansible
 data class AnsibleRun(
     val notifyUrl: String,
     val notifyToken: String,
-    val deploymentResourceId: String,
-    val runResourceId: String,
+    val deploymentResourceId: DeploymentResourceId,
+    val runResourceId: ProvisionerRunResourceId,
 ) {
     fun eventMetadata() =
         mapOf(
-            DEPLOYMENT_RESOURCE_ID to deploymentResourceId,
-            PROVISIONER_RUN_RESOURCE_ID to runResourceId,
+            DEPLOYMENT_RESOURCE_ID to deploymentResourceId.id,
+            PROVISIONER_RUN_RESOURCE_ID to runResourceId.id,
         )
 
     companion object {

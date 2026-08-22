@@ -45,6 +45,15 @@ class ServerResourceId(
     id: String,
 ) : EntityResourceId(id)
 
+/**
+ * One run of the provisioner. Unlike the others this names no stored entity: it is minted when a
+ * provisioner is built and identifies everything that run reported, so a run can be told from the
+ * one before it.
+ */
+class ProvisionerRunResourceId(
+    id: String,
+) : EntityResourceId(id)
+
 class DomainResourceId(
     id: String,
 ) : EntityResourceId(id)

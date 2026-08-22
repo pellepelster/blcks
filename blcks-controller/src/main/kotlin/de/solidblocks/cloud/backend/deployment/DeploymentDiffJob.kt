@@ -56,7 +56,7 @@ class DeploymentDiffJob(
             applicationContext.getBean(ServerService::class.java).apiSecret(server.id, adminPermissions())
                 ?: throw IllegalStateException("server '${server.name.name}' has no api secret to report ansible events with")
 
-        return AnsibleTarget(entity.resourceId.id, token)
+        return AnsibleTarget(entity.resourceId, token)
     }
 
     override fun entityId(uuid: UUID) = DeploymentId(uuid)
