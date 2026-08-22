@@ -10,5 +10,7 @@ storage_volume_mount_options: defaults,noatime
 storage_owner: root
 storage_group: root
 storage_mode: "0755"
+# Migration switch for hosts whose local storage is ephemeral (see README).
+storage_local_snapshot: false
 # Required, no default (see meta/argument_specs.yml):
 #   storage_volume_device   block device to mount

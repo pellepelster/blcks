@@ -49,3 +49,15 @@ argument_specs:
         type: str
         default: "0755"
         description: Permissions of the mount point.
+      storage_local_snapshot:
+        type: bool
+        default: false
+        description: >-
+          Migration switch for hosts whose local storage is ephemeral. When
+          true, the content of C(storage_local_dir) is copied to
+          C(storage_volume_dir)/snapshot preserving file attributes, and a
+          separate checksum pass verifies the snapshot is byte identical; the
+          run fails when that snapshot directory already exists, so a snapshot
+          is never overwritten. When false and C(storage_local_dir) is empty or
+          missing, an existing snapshot is restored into it and verified the
+          same way; a local directory that holds data is never touched.

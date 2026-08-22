@@ -20,4 +20,23 @@ Key behaviours:
   the role refuses to run otherwise, because the volume mount would shadow
   local data (or the local dir end up on the volume).
 
+## Ephemeral local storage migration
+
+When the host's local disk does not survive a rebuild, `storage_local_snapshot`
+migrates `storage_local_dir` via the volume:
+
+- `storage_local_snapshot: true` copies all data from `storage_local_dir` to
+  `<storage_volume_dir>/snapshot` with `rsync --archive --hard-links --acls
+  --xattrs --numeric-ids`, preserving permissions, ownership, timestamps, hard
+  links, ACLs and extended attributes. A separate `rsync --checksum --dry-run`
+  pass then re-reads every byte on both sides and the role fails unless the
+  snapshot is identical. The role **fails when the snapshot directory already
+  exists**: a snapshot may be the only copy that survives the host, so it is
+  taken exactly once and never overwritten. Run this before the host goes away.
+- `storage_local_snapshot: false` (the default) restores the snapshot into
+  `storage_local_dir` when the volume holds one **and** the local directory is
+  empty or missing - i.e. on the replacement host the volume was moved to - and
+  verifies the restore with the same checksum pass. A local directory that
+  already holds data is never touched; the snapshot stays on the volume.
+
 See `meta/argument_specs.yml` for all variables.
