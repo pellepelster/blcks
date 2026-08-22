@@ -1,19 +1,38 @@
 package de.solidblocks.cloud.controller.provisioner
 
 import de.solidblocks.base.entities.DeploymentResourceId
+import de.solidblocks.base.entities.ServerId
 import de.solidblocks.cloud.ansible.Ansible
+import de.solidblocks.cloud.ansible.roles.CommonRole
+import de.solidblocks.cloud.api.ProvisionerApplyContext
+import de.solidblocks.cloud.api.ProvisionerDiffContext
+import de.solidblocks.cloud.api.ResourceProvisioner
+import de.solidblocks.cloud.api.Result
+import de.solidblocks.cloud.api.Success
+import de.solidblocks.cloud.api.attribute
+import de.solidblocks.cloud.api.diff.ResourceDiff
+import de.solidblocks.cloud.api.diff.ResourceDiffStatus
+import de.solidblocks.cloud.api.resources.ResourceGroup
+import de.solidblocks.cloud.model.secrets.SecretType
+import de.solidblocks.core.lookup.SecretLookup
+import de.solidblocks.provisioner.ansible.AnsibleRoles
+import de.solidblocks.provisioner.ansible.AnsibleRolesLookup
 import de.solidblocks.provisioner.ansible.AnsibleRolesProvisioner
+import de.solidblocks.provisioner.ansible.AnsibleRolesRuntime
 import de.solidblocks.provisioner.ansible.AnsibleRun
 import de.solidblocks.provisioner.hetzner.cloud.server.HetznerServer
 import de.solidblocks.provisioner.hetzner.cloud.server.HetznerServerProvisioner
 import de.solidblocks.provisioner.hetzner.cloud.volume.HetznerVolume
+import de.solidblocks.provisioner.libvirt.LibvirtVm
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
+import java.util.UUID
 
 class ProvisionerFactoryTest {
-    private val factory = ProvisionerFactory(emptyList(), emptyList(), Ansible(), "http://localhost:8080/api/v1/ansible/events")
+    private val factory = ProvisionerFactory(emptyList(), emptyList(), "http://localhost:8080/api/v1/ansible/events")
 
     @Test
     fun `without credentials no hetzner provisioner is registered`() {
@@ -45,26 +64,64 @@ class ProvisionerFactoryTest {
         }
     }
 
-    @Test
-    fun `an ansible provisioner is registered whether or not there is a target`() {
-        factory.provisioner().use {
-            it.registry.resourceProvisioners.count { p -> p is AnsibleRolesProvisioner } shouldBe 1
-        }
-        factory.provisioner(ansibleTarget = AnsibleTarget(DeploymentResourceId("deploy-1"), "notify-token")).use {
-            it.registry.resourceProvisioners.count { p -> p is AnsibleRolesProvisioner } shouldBe 1
+    private val vm =
+        LibvirtVm(
+            "server1",
+            SecretLookup(SecretType.ServerSshPrivateKey, ServerId(UUID.randomUUID())),
+            SecretLookup(SecretType.ServerSshPublicKey, ServerId(UUID.randomUUID())),
+            cpu = 1,
+            memory = 1,
+            disk = 4,
+        )
+
+    /** What a diff of a lone roles resource reports, through the whole scoped provisioner. */
+    private fun rolesDiffStatus(
+        outcome: Boolean?,
+        target: AnsibleTarget?,
+        lastRunSuccessful: (DeploymentResourceId) -> Boolean? = { outcome },
+    ): ResourceDiffStatus {
+        val factory =
+            ProvisionerFactory(
+                emptyList(),
+                listOf(AnsibleRolesProvisioner(Ansible())),
+                "http://localhost:8080/api/v1/ansible/events",
+                lastRunSuccessful,
+            )
+
+        return factory.provisioner(ansibleTarget = target).use { provisioner ->
+            val roles = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, listOf(CommonRole()))
+            val result = provisioner.diff(listOf(ResourceGroup("group", listOf(roles))))
+            result.shouldBeInstanceOf<Success<Map<ResourceGroup, List<ResourceDiff>>>>()
+            result.data.values
+                .flatten()
+                .single()
+                .status
         }
     }
 
     @Test
+    fun `the previous run's outcome decides the roles diff`() {
+        val target = AnsibleTarget(DeploymentResourceId("deploy-1"), "token")
+
+        rolesDiffStatus(null, target) shouldBe ResourceDiffStatus.missing
+        rolesDiffStatus(false, target) shouldBe ResourceDiffStatus.has_changes
+        rolesDiffStatus(true, target) shouldBe ResourceDiffStatus.up_to_date
+    }
+
+    @Test
     fun `every run gets its own run id, under the deployment it was given`() {
+        val target = AnsibleTarget(DeploymentResourceId("deploy-1"), "notify-token")
+
+        // read the attribute the way a provisioner does: through the context of a run
         val runs =
             (1..3).map {
-                factory.provisioner(ansibleTarget = AnsibleTarget(DeploymentResourceId("deploy-1"), "notify-token")).use { provisioner ->
-                    provisioner.registry.resourceProvisioners
-                        .filterIsInstance<AnsibleRolesProvisioner>()
-                        .single()
-                        .run
-                        .shouldNotBeNull()
+                val probe = RunProbe()
+                val probingFactory =
+                    ProvisionerFactory(emptyList(), listOf(probe), "http://localhost:8080/api/v1/ansible/events")
+                probingFactory.provisioner(ansibleTarget = target).use { provisioner ->
+                    val roles = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, listOf(CommonRole()))
+                    provisioner.diff(listOf(ResourceGroup("group", listOf(roles))))
+                    probe.seen.shouldNotBeNull()
                 }
             }
 
@@ -78,6 +135,37 @@ class ProvisionerFactoryTest {
                 AnsibleRun.DEPLOYMENT_RESOURCE_ID to "deploy-1",
                 AnsibleRun.PROVISIONER_RUN_RESOURCE_ID to runs.first().runResourceId.id,
             )
+    }
+
+    @Test
+    fun `without a target the history is not even asked for`() {
+        rolesDiffStatus(
+            outcome = null,
+            target = null,
+            lastRunSuccessful = { error("no deployment, nothing to look up") },
+        ) shouldBe ResourceDiffStatus.up_to_date
+    }
+
+    /** Registered instead of the real ansible provisioner; captures the run its context serves. */
+    private class RunProbe : ResourceProvisioner<AnsibleRoles, AnsibleRolesRuntime, AnsibleRolesLookup> {
+        var seen: AnsibleRun? = null
+
+        override suspend fun diff(
+            resource: AnsibleRoles,
+            context: ProvisionerDiffContext,
+        ): Result<ResourceDiff> {
+            seen = context.attribute<AnsibleRun>()
+            return Success(ResourceDiff(resource, ResourceDiffStatus.up_to_date))
+        }
+
+        override suspend fun apply(
+            resource: AnsibleRoles,
+            context: ProvisionerApplyContext,
+        ): Result<AnsibleRolesRuntime> = Success(AnsibleRolesRuntime(emptyList()))
+
+        override val supportedLookupType = AnsibleRolesLookup::class
+
+        override val supportedResourceType = AnsibleRoles::class
     }
 
     @Test

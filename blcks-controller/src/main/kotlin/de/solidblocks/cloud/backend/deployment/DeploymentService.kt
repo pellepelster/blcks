@@ -1,10 +1,12 @@
 package de.solidblocks.cloud.backend.deployment
 
 import de.solidblocks.base.entities.DeploymentId
+import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.api.resources.ResourceGroup
+import de.solidblocks.cloud.backend.ansible.AnsibleEventsService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.server.ServerService
@@ -43,6 +45,7 @@ class DeploymentService(
     private val environmentService: EnvironmentService,
     private val activityLogService: ActivityLogService,
     private val jobManager: JobManager,
+    private val ansibleEventsService: AnsibleEventsService,
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -150,6 +153,14 @@ class DeploymentService(
         logger.info { "creating jobs for ${deployment.logText()}" }
         jobManager.createAndScheduleDiffJob(deployment, DeploymentDiffJob::class.java)
     }
+
+    /**
+     * Whether this deployment's most recent provisioning run went through, judged by the ansible
+     * events it reported; null when none was ever recorded. Answered through the events service,
+     * which owns the recorded runs - this is the deployment-side door to that question.
+     */
+    fun lastProvisionerRunSuccessful(deploymentResourceId: DeploymentResourceId): Boolean? =
+        ansibleEventsService.lastRunSuccessful(deploymentResourceId)
 
     /**
      * What the deployment provisions, which is whatever the manager of its service type says a

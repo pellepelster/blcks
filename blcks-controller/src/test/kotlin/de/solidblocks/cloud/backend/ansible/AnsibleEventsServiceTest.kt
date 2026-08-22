@@ -23,6 +23,7 @@ import de.solidblocks.provisioner.ansible.AnsibleRun
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
@@ -145,6 +146,63 @@ class AnsibleEventsServiceTest
             // the task start is still logged; only the recording is skipped
             activityLogService.logs(adminPermissions(), server.id).entries.map { it.line } shouldContain
                 "ansible task 'Install docker' started"
+        }
+
+        private fun statsEvent(
+            failures: Int = 0,
+            unreachable: Int = 0,
+        ) =
+            """{"meta": {}, "event": {"event": "stats", "hosts": {"10.0.0.5": {"ok": 3, "failures": $failures, "unreachable": $unreachable}}}}"""
+
+        @Test
+        fun `lastRunSuccessful is null when no run was ever recorded`() {
+            ansibleEventsService.lastRunSuccessful(DeploymentResourceId(randomName("deploy"))).shouldBeNull()
+        }
+
+        @Test
+        fun `lastRunSuccessful is true for a clean recap and false for failures or unreachable hosts`() {
+            val clean = DeploymentResourceId(randomName("deploy"))
+            ansibleEventsRepository.create(clean, ProvisionerRunResourceId("run-1"), statsEvent())
+            ansibleEventsService.lastRunSuccessful(clean) shouldBe true
+
+            val failed = DeploymentResourceId(randomName("deploy"))
+            ansibleEventsRepository.create(failed, ProvisionerRunResourceId("run-1"), statsEvent(failures = 1))
+            ansibleEventsService.lastRunSuccessful(failed) shouldBe false
+
+            val unreachable = DeploymentResourceId(randomName("deploy"))
+            ansibleEventsRepository.create(unreachable, ProvisionerRunResourceId("run-1"), statsEvent(unreachable = 1))
+            ansibleEventsService.lastRunSuccessful(unreachable) shouldBe false
+        }
+
+        @Test
+        fun `a run that died before its recap counts as failed`() {
+            val deployment = DeploymentResourceId(randomName("deploy"))
+            ansibleEventsRepository.create(
+                deployment,
+                ProvisionerRunResourceId("run-1"),
+                """{"meta": {}, "event": {"event": "task_start", "task": "Install docker"}}""",
+            )
+
+            ansibleEventsService.lastRunSuccessful(deployment) shouldBe false
+        }
+
+        @Test
+        fun `only the most recent run counts`() {
+            val deployment = DeploymentResourceId(randomName("deploy"))
+            // an old failure followed by a clean retry: the deployment is fine now
+            ansibleEventsRepository.create(deployment, ProvisionerRunResourceId("run-1"), statsEvent(failures = 1))
+            ansibleEventsRepository.create(deployment, ProvisionerRunResourceId("run-2"), statsEvent())
+
+            ansibleEventsService.lastRunSuccessful(deployment) shouldBe true
+        }
+
+        @Test
+        fun `one dirty recap fails a run with several plays`() {
+            val deployment = DeploymentResourceId(randomName("deploy"))
+            ansibleEventsRepository.create(deployment, ProvisionerRunResourceId("run-1"), statsEvent())
+            ansibleEventsRepository.create(deployment, ProvisionerRunResourceId("run-1"), statsEvent(failures = 2))
+
+            ansibleEventsService.lastRunSuccessful(deployment) shouldBe false
         }
 
         @Test

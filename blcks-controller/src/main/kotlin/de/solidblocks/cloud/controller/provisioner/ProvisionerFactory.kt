@@ -1,14 +1,14 @@
 package de.solidblocks.cloud.controller.provisioner
 
+import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.base.entities.ProvisionerRunResourceId
-import de.solidblocks.cloud.ansible.Ansible
 import de.solidblocks.cloud.api.ResourceLookupProvider
 import de.solidblocks.cloud.api.ResourceProvisioner
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
 import de.solidblocks.cloud.provisioner.ProvisionersRegistry
 import de.solidblocks.hetzner.cloud.HetznerApi
-import de.solidblocks.provisioner.ansible.AnsibleRolesProvisioner
 import de.solidblocks.provisioner.ansible.AnsibleRun
+import de.solidblocks.provisioner.ansible.PreviousRun
 import de.solidblocks.provisioner.hetzner.cloud.dnsrecord.HetznerDnsRecordProvisioner
 import de.solidblocks.provisioner.hetzner.cloud.dnszone.HetznerDnsZoneProvisioner
 import de.solidblocks.provisioner.hetzner.cloud.firewall.HetznerFirewallProvisioner
@@ -26,7 +26,8 @@ import de.solidblocks.provisioner.hetzner.cloud.volume.HetznerVolumeProvisioner
 class ScopedProvisioner(
     registry: ProvisionersRegistry,
     private val closeables: List<AutoCloseable>,
-) : Provisioner(registry),
+    attributes: List<Any> = emptyList(),
+) : Provisioner(registry, attributes),
     AutoCloseable {
     override fun close() = closeables.forEach { it.close() }
 }
@@ -41,8 +42,9 @@ class ScopedProvisioner(
 class ProvisionerFactory(
     private val lookupProviders: List<ResourceLookupProvider<*, *>>,
     private val provisioners: List<ResourceProvisioner<*, *, *>>,
-    private val ansible: Ansible,
     private val ansibleEventsUrl: String,
+    /** Whether the deployment's previous run went through (null: never ran); asked per build. */
+    private val lastRunSuccessful: (DeploymentResourceId) -> Boolean? = { null },
 ) {
     /**
      * The provisioner for one run. [ansibleTarget] is what the ansible provisioner reports under:
@@ -57,17 +59,35 @@ class ProvisionerFactory(
         val credentialedLookupProviders = apis.flatMap { it.lookupProviders }
         val credentialedProvisioners = apis.flatMap { it.provisioners }
 
-        val run =
-            ansibleTarget?.let {
-                AnsibleRun(ansibleEventsUrl, it.notifyToken, it.deploymentResourceId, ProvisionerRunResourceId(newResourceId()))
-            }
+        // Resolved when the provisioner is built, which is immediately before it diffs: the
+        // previous run cannot change in between, because runs of one deployment never overlap.
+        // Both travel to the ansible provisioner as run attributes on the contexts; without a
+        // target neither is present, and the provisioner falls back to its untracked behaviour.
+        val attributes =
+            ansibleTarget
+                ?.let { target ->
+                    listOf(
+                        AnsibleRun(
+                            ansibleEventsUrl,
+                            target.notifyToken,
+                            target.deploymentResourceId,
+                            ProvisionerRunResourceId(newResourceId()),
+                        ),
+                        when (lastRunSuccessful(target.deploymentResourceId)) {
+                            null -> PreviousRun.NONE
+                            true -> PreviousRun.SUCCEEDED
+                            false -> PreviousRun.FAILED
+                        },
+                    )
+                }.orEmpty()
 
         return ScopedProvisioner(
             ProvisionersRegistry(
                 lookupProviders + credentialedLookupProviders,
-                provisioners + credentialedProvisioners + AnsibleRolesProvisioner(ansible, run),
+                provisioners + credentialedProvisioners,
             ),
             apis.map { it.api },
+            attributes,
         )
     }
 

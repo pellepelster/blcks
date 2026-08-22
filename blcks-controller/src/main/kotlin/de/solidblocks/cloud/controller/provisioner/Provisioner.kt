@@ -29,6 +29,7 @@ import de.solidblocks.cloud.api.resources.hierarchicalResourceList
 import de.solidblocks.cloud.provisioner.ProvisionersRegistry
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.runBlocking
+import kotlin.reflect.KClass
 
 /**
  * Rolls resource groups out: diffs every resource against its live state, destroys what
@@ -36,7 +37,11 @@ import kotlinx.coroutines.runBlocking
  */
 open class Provisioner(
     val registry: ProvisionersRegistry,
+    /** Per-run data served to every provisioner through the contexts; see [ProvisionerRunContext]. */
+    private val attributes: List<Any> = emptyList(),
 ) {
+    private fun <T : Any> attribute(type: KClass<T>): T? = attributes.firstOrNull { type.java.isInstance(it) }?.let { type.java.cast(it) }
+
     private val logger = KotlinLogging.logger {}
 
     val nullLogger =
@@ -90,6 +95,8 @@ open class Provisioner(
         return object : ProvisionerDiffContext {
             override val log = nullLogger
 
+            override fun <T : Any> attribute(type: KClass<T>) = this@Provisioner.attribute(type)
+
             // The backend diffs every resource itself, so nothing is ever pending.
             override fun hasPendingChange(resource: BaseResource) = false
 
@@ -103,6 +110,8 @@ open class Provisioner(
         return object : ProvisionerApplyContext {
             override val log = nullLogger
 
+            override fun <T : Any> attribute(type: KClass<T>) = this@Provisioner.attribute(type)
+
             override fun <RuntimeType, ResourceLookupType : BaseResourceLookup<RuntimeType>> lookup(lookup: ResourceLookupType) =
                 lookupContext.lookup(lookup)
         }
@@ -112,6 +121,8 @@ open class Provisioner(
         val lookupContext = lookupContext()
         return object : ProvisionerDestroyContext {
             override val log = nullLogger
+
+            override fun <T : Any> attribute(type: KClass<T>) = this@Provisioner.attribute(type)
 
             override fun <RuntimeType, ResourceLookupType : BaseResourceLookup<RuntimeType>> lookup(lookup: ResourceLookupType) =
                 lookupContext.lookup(lookup)

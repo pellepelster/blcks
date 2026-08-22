@@ -5,6 +5,7 @@ import de.solidblocks.base.entities.ProvisionerRunResourceId
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerName
 import de.solidblocks.cloud.ansible.events.AnsibleEvent
+import de.solidblocks.cloud.ansible.events.AnsibleEventParser
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.model.ansible.AnsibleEventsRepository
@@ -52,6 +53,31 @@ class AnsibleEventsService(
             }
             activityLogService.log(entity, ActivityLogSeverity.info, "ansible task '${event.task}' started")
         }
+    }
+
+    /**
+     * Whether the deployment's most recent recorded run went through: null when no run was ever
+     * recorded, false when its recap reported a failed or unreachable host - or when there is no
+     * recap at all, which is a run that died before finishing - and true only for a clean recap.
+     * A run with several plays has several recaps; all of them have to be clean.
+     */
+    fun lastRunSuccessful(deploymentResourceId: DeploymentResourceId): Boolean? {
+        val events = ansibleEventsRepository.listLatestRun(deploymentResourceId)
+        if (events.isEmpty()) return null
+
+        val stats =
+            events
+                .mapNotNull { entity ->
+                    // an event that no longer parses is no evidence of success either way; the
+                    // raw row stays queryable, this evaluation just cannot use it
+                    runCatching { AnsibleEventParser.parse(entity.event).event }
+                        .onFailure { logger.warn(it) { "unparseable recorded ansible event ${entity.id}" } }
+                        .getOrNull()
+                }.filterIsInstance<AnsibleEvent.Stats>()
+
+        if (stats.isEmpty()) return false
+
+        return stats.all { recap -> recap.hosts.values.all { it.failures == 0 && it.unreachable == 0 } }
     }
 
     /**

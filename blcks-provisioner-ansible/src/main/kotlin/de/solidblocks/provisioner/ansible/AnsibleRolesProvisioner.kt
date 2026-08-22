@@ -9,10 +9,14 @@ import de.solidblocks.cloud.api.ResourceLookupProvider
 import de.solidblocks.cloud.api.ResourceProvisioner
 import de.solidblocks.cloud.api.Result
 import de.solidblocks.cloud.api.Success
+import de.solidblocks.cloud.api.attribute
 import de.solidblocks.cloud.api.diff.ResourceDiff
+import de.solidblocks.cloud.api.diff.ResourceDiffStatus.has_changes
+import de.solidblocks.cloud.api.diff.ResourceDiffStatus.missing
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.up_to_date
 import de.solidblocks.cloud.api.ensureLookup
 import io.github.oshai.kotlinlogging.KotlinLogging
+import org.springframework.stereotype.Component
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.nio.file.Files
@@ -27,15 +31,15 @@ import kotlin.reflect.KClass
 /**
  * Applies roles and reports what ansible did back to the controller.
  *
- * Where to report and what to file it under are the run's properties, not the resource's: one
- * provisioning run covers a whole resource group, every event it produces belongs to the same
- * deployment, and the callback authenticates as that deployment's machine. So they are constructor
- * arguments, handed in by whoever built this provisioner for the run
- * (`ProvisionerFactory`), and a resource says only which roles to apply.
+ * Where to report and what to file it under are the run's properties, not the resource's or this
+ * provisioner's: one provisioning run covers a whole resource group, every event it produces
+ * belongs to the same deployment, and the callback authenticates as that deployment's machine. So
+ * both arrive as run attributes on the contexts - [AnsibleRun] for the reporting, [PreviousRun]
+ * for the diff - and a resource says only which roles to apply.
  */
+@Component
 class AnsibleRolesProvisioner(
     private val ansible: Ansible,
-    val run: AnsibleRun? = null,
 ) : ResourceLookupProvider<AnsibleRolesLookup, AnsibleRolesRuntime>,
     ResourceProvisioner<AnsibleRoles, AnsibleRolesRuntime, AnsibleRolesLookup> {
     private val logger = KotlinLogging.logger {}
@@ -46,12 +50,28 @@ class AnsibleRolesProvisioner(
         context: ProvisionerLookupContext,
     ): AnsibleRolesRuntime? = null
 
-    // ansible-playbook has no plan mode; the roles are idempotent and re-applied
-    // whenever the surrounding resource group is applied.
+    /**
+     * Ansible-playbook has no plan mode, so the machine's state cannot be diffed - but whether the
+     * last application went through can. A clean previous run is up to date; a failed one has
+     * changes, so a failed apply gets retried instead of the next diff papering over it; no run at
+     * all means the roles are missing outright. Without run tracking the roles stay up to date and
+     * ride along whenever the surrounding group is applied, as they always did.
+     */
     override suspend fun diff(
         resource: AnsibleRoles,
         context: ProvisionerDiffContext,
-    ): Result<ResourceDiff> = Success(ResourceDiff(resource, up_to_date))
+    ): Result<ResourceDiff> =
+        Success(
+            ResourceDiff(
+                resource,
+                when (context.attribute<PreviousRun>() ?: PreviousRun.UNKNOWN) {
+                    PreviousRun.NONE -> missing
+                    PreviousRun.FAILED -> has_changes
+                    PreviousRun.SUCCEEDED -> up_to_date
+                    PreviousRun.UNKNOWN -> up_to_date
+                },
+            ),
+        )
 
     override suspend fun apply(
         resource: AnsibleRoles,
@@ -79,6 +99,8 @@ class AnsibleRolesProvisioner(
 
         return try {
             keyFile.writeText(sshPrivateKey.value)
+
+            val run = context.attribute<AnsibleRun>()
 
             logger.info { "applying roles ${resource.roles.map { it.name }} to ${resource.server.logText()} ($ip)" }
             ansible.applyRoles(

@@ -5,6 +5,7 @@ import de.solidblocks.cloud.api.resources.BaseInfrastructureResourceRuntime
 import de.solidblocks.cloud.api.resources.BaseResource
 import de.solidblocks.cloud.api.resources.BaseResourceLookup
 import kotlinx.coroutines.runBlocking
+import kotlin.reflect.KClass
 
 private typealias AnyLookup = BaseResourceLookup<BaseInfrastructureResourceRuntime>
 
@@ -17,6 +18,7 @@ private typealias AnyLookupProvider = ResourceLookupProvider<AnyLookup, BaseInfr
  */
 open class TestProvisionerContext(
     private val lookupProviders: List<ResourceLookupProvider<*, *>>,
+    private val attributes: List<Any> = emptyList(),
 ) : ProvisionerLookupContext,
     ProvisionerDiffContext,
     ProvisionerApplyContext,
@@ -24,6 +26,8 @@ open class TestProvisionerContext(
     override val log: LogContext get() = TestLogContext
 
     override fun hasPendingChange(resource: BaseResource) = false
+
+    override fun <T : Any> attribute(type: KClass<T>): T? = attributes.firstOrNull { type.java.isInstance(it) }?.let { type.java.cast(it) }
 
     override fun <RuntimeType, ResourceLookupType : BaseResourceLookup<RuntimeType>> lookup(lookup: ResourceLookupType): RuntimeType? {
         val provider =

@@ -49,6 +49,24 @@ class AnsibleEventsRepository(
             .fetch()
             .map { it.toAnsibleEventEntity() }
 
+    /**
+     * The events of the deployment's most recent run - the one the newest event belongs to. Runs
+     * do not overlap (a deployment's apply holds the entity's lock), so the newest event's run id
+     * bounds a complete run. Empty when nothing was ever recorded.
+     */
+    fun listLatestRun(deploymentResourceId: DeploymentResourceId): List<AnsibleEventEntity> {
+        val latestRun =
+            dsl
+                .select(ANSIBLE_EVENTS.PROVISIONER_RUN_RESOURCE_ID)
+                .from(ANSIBLE_EVENTS)
+                .where(ANSIBLE_EVENTS.DEPLOYMENT_RESOURCE_ID.eq(deploymentResourceId.id))
+                .orderBy(ANSIBLE_EVENTS.CREATED.desc())
+                .limit(1)
+                .fetchOne(ANSIBLE_EVENTS.PROVISIONER_RUN_RESOURCE_ID) ?: return emptyList()
+
+        return list(deploymentResourceId, ProvisionerRunResourceId(latestRun))
+    }
+
     fun list(
         deploymentResourceId: DeploymentResourceId,
         provisionerRunResourceId: ProvisionerRunResourceId,

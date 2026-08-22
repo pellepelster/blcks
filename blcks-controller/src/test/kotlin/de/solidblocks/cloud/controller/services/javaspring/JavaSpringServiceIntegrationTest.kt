@@ -252,9 +252,8 @@ class JavaSpringServiceIntegrationTest
 
             // The machine existing is not the role having been applied: the common role still runs
             // over ssh afterwards, and it upgrades the whole system. Asserted on ansible's own
-            // recap rather than on the deployment status - a failed role application still leaves
-            // the deployment reporting ok, because the roles always diff as up-to-date and the
-            // next diff overwrites the failed apply's error.
+            // recap - the roles now diff against the recorded outcome of the previous run, but the
+            // recap is the primary evidence and stays the thing this test waits for.
             await atMost ofMinutes(12) withPollInterval ofSeconds(10) until {
                 ansibleRecap(machineName) != null
             }
