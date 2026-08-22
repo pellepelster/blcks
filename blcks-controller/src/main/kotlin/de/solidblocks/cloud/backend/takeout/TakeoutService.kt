@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.takeout
 
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.entities.DeploymentId
@@ -57,7 +58,7 @@ class TakeoutService(
         val deployment =
             deploymentService.listActive(service, permissions).maxByOrNull { it.created }
                 ?: throw ValidationErrorsException(
-                    listOf(ErrorMessage("NO_ACTIVE_DEPLOYMENT", "service", "service has no active deployment")),
+                    listOf(ErrorMessage(ErrorCodes.NO_ACTIVE_DEPLOYMENT, "service", "service has no active deployment")),
                 )
 
         return request(deployment.id, permissions)
@@ -78,20 +79,20 @@ class TakeoutService(
         val entity =
             deploymentService.get(deployment, permissions)
                 ?: throw ValidationErrorsException(
-                    listOf(ErrorMessage("UNKNOWN_DEPLOYMENT", "deployment", "unknown deployment")),
+                    listOf(ErrorMessage(ErrorCodes.UNKNOWN_DEPLOYMENT, "deployment", "unknown deployment")),
                 )
 
         val manager =
             serviceManagerRegistry.byType(entity.service.type)
                 ?: throw ValidationErrorsException(
-                    listOf(ErrorMessage("UNKNOWN_TYPE", "deployment", "unknown service type '${entity.service.type}'")),
+                    listOf(ErrorMessage(ErrorCodes.UNKNOWN_TYPE, "deployment", "unknown service type '${entity.service.type}'")),
                 )
 
         if (!manager.supportsTakeout) {
             throw ValidationErrorsException(
                 listOf(
                     ErrorMessage(
-                        "TAKEOUT_NOT_SUPPORTED",
+                        ErrorCodes.TAKEOUT_NOT_SUPPORTED,
                         "deployment",
                         "service type '${entity.service.type}' cannot export its data",
                     ),

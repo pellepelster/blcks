@@ -27,7 +27,8 @@ class AnsibleRoles(
     val server: BaseResourceLookup<out ServerResourceRuntime>,
     val sshPrivateKey: SecretLookup<*>,
     val roles: List<TypedRole>,
-    val user: String = DEFAULT_USER,
+    /** Overrides the account [ServerResourceRuntime.sshUser] names; null uses whatever the image takes. */
+    val user: String? = null,
     val httpNotify: AnsibleHttpNotify? = null,
     val eventMetadata: Map<String, String> = emptyMap(),
     dependsOn: Set<BaseResource> = emptySet(),
@@ -38,6 +39,5 @@ class AnsibleRoles(
 
     companion object {
         /** Both providers' images ship the same unprivileged login. */
-        const val DEFAULT_USER = "debian"
     }
 }

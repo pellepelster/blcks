@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.service
 
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.entities.ResourceGroupName
 import de.solidblocks.base.entities.ServiceId
@@ -178,7 +179,7 @@ class ServiceServiceTest
 
             val exception =
                 shouldThrow<ValidationErrorsException> { serviceService.delete(service.id, tenant.permissions) }
-            exception.errors.single().code shouldBe "SERVICE_DEPLOYED"
+            exception.errors.single().code shouldBe ErrorCodes.SERVICE_DEPLOYED
             exception.errors.single().field shouldBe ""
 
             serviceService.get(service.id, tenant.permissions).shouldNotBeNull()
@@ -487,7 +488,7 @@ class ValidatingServiceManager : ServiceManager {
 
     private fun rejectionErrors(attributes: Map<String, Any>) =
         if (attributes.containsKey("reject")) {
-            listOf(ErrorMessage("REJECTED", "configuration", "configuration was rejected"))
+            listOf(ErrorMessage(ErrorCodes.REJECTED, "configuration", "configuration was rejected"))
         } else {
             emptyList()
         }

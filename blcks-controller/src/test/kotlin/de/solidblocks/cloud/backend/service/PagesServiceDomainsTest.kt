@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.service
 
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.log.ActivityLogService
@@ -113,7 +114,7 @@ class PagesServiceDomainsTest
                         tenant.permissions,
                     )
                 }
-            exception.errors.single().code shouldBe "DOMAIN_IN_USE"
+            exception.errors.single().code shouldBe ErrorCodes.DOMAIN_IN_USE
         }
 
         @Test
@@ -129,7 +130,7 @@ class PagesServiceDomainsTest
                         tenant.permissions,
                     )
                 }
-            exception.errors.single().code shouldBe "UNKNOWN_DOMAIN"
+            exception.errors.single().code shouldBe ErrorCodes.UNKNOWN_DOMAIN
         }
 
         @Test
@@ -147,6 +148,6 @@ class PagesServiceDomainsTest
                         tenantA.permissions,
                     )
                 }
-            exception.errors.single().code shouldBe "UNKNOWN_DOMAIN"
+            exception.errors.single().code shouldBe ErrorCodes.UNKNOWN_DOMAIN
         }
     }

@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.tenant
 
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.entities.EnvironmentName
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.environment.EnvironmentService
@@ -29,10 +30,10 @@ class TenantServiceTest
 
         @Test
         fun `validateName reports the field error for each rule`() {
-            tenantService.validate("").first().code shouldBe "REQUIRED"
-            tenantService.validate("ab").first().code shouldBe "MIN_LENGTH"
-            tenantService.validate("a".repeat(65)).first().code shouldBe "MAX_LENGTH"
-            tenantService.validate("Invalid_Name").first().code shouldBe "PATTERN"
+            tenantService.validate("").first().code shouldBe ErrorCodes.REQUIRED
+            tenantService.validate("ab").first().code shouldBe ErrorCodes.MIN_LENGTH
+            tenantService.validate("a".repeat(65)).first().code shouldBe ErrorCodes.MAX_LENGTH
+            tenantService.validate("Invalid_Name").first().code shouldBe ErrorCodes.PATTERN
         }
 
         @Test
@@ -62,8 +63,8 @@ class TenantServiceTest
             // 'my-site' and 'valid-tenant-my' with page 'site' would name the same bucket
             tenantService.create("valid-tenant", adminPermissions())
 
-            tenantService.validateAvailability("valid-tenant-my").first().code shouldBe "NAME_TAKEN"
-            tenantService.validateAvailability("valid").first().code shouldBe "NAME_TAKEN"
+            tenantService.validateAvailability("valid-tenant-my").first().code shouldBe ErrorCodes.NAME_TAKEN
+            tenantService.validateAvailability("valid").first().code shouldBe ErrorCodes.NAME_TAKEN
         }
 
         @Test

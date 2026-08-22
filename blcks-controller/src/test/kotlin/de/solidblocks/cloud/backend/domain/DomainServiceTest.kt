@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.domain
 
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.entities.DomainName
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
@@ -65,7 +66,7 @@ class DomainServiceTest
                 shouldThrow<ValidationErrorsException> {
                     domainService.create(tenant.id, "not_a_domain", adminPermissions())
                 }
-            exception.errors.single().code shouldBe "PATTERN"
+            exception.errors.single().code shouldBe ErrorCodes.PATTERN
         }
 
         @Test
@@ -79,6 +80,6 @@ class DomainServiceTest
                 shouldThrow<ValidationErrorsException> {
                     domainService.create(tenant2.id, "example.com", adminPermissions())
                 }
-            exception.errors.single().code shouldBe "NAME_TAKEN"
+            exception.errors.single().code shouldBe ErrorCodes.NAME_TAKEN
         }
     }

@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.service
 
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.RandomSecrets
 import de.solidblocks.base.entities.DomainId
@@ -112,7 +113,7 @@ class PagesService(
         if (pagesClaimingBucket(bucket(tenant.name.name, name)).isEmpty()) {
             emptyList()
         } else {
-            listOf(ErrorMessage("NAME_TAKEN", "name", "a page with this name already exists"))
+            listOf(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "a page with this name already exists"))
         }
 
     /**
@@ -130,13 +131,13 @@ class PagesService(
             val uuid =
                 runCatching { UUID.fromString(raw) }.getOrNull()
                     ?: return@flatMap listOf(
-                        ErrorMessage("INVALID_DOMAIN", domainsOption.attribute, "'$raw' is not a valid domain id"),
+                        ErrorMessage(ErrorCodes.INVALID_DOMAIN, domainsOption.attribute, "'$raw' is not a valid domain id"),
                     )
             val domain =
                 domainService.get(DomainId(uuid), permissions)
                     ?: return@flatMap listOf(
                         ErrorMessage(
-                            "UNKNOWN_DOMAIN",
+                            ErrorCodes.UNKNOWN_DOMAIN,
                             domainsOption.attribute,
                             "'$raw' is not one of the tenant's domains",
                         ),
@@ -144,7 +145,7 @@ class PagesService(
             if (domain.service != null && domain.service != existing.id) {
                 listOf(
                     ErrorMessage(
-                        "DOMAIN_IN_USE",
+                        ErrorCodes.DOMAIN_IN_USE,
                         domainsOption.attribute,
                         "'${domain.name.name}' is already connected to another service",
                     ),

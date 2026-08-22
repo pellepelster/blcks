@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.services.pages
 
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantName
@@ -119,7 +120,7 @@ class PagesControllerTest
                     controller.create(tenantPrincipal(tenant), CreatePageRequest("taken"))
                 }
 
-            exception.errors.map { it.code } shouldBe listOf("NAME_TAKEN")
+            exception.errors.map { it.code } shouldBe listOf(ErrorCodes.NAME_TAKEN)
         }
 
         // the request carries the domain ids explicitly, and this is the only place that

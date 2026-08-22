@@ -2,6 +2,7 @@ package de.solidblocks.cloud.backend.service.model
 
 import com.fasterxml.jackson.annotation.JsonSubTypes
 import com.fasterxml.jackson.annotation.JsonTypeInfo
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
 import io.swagger.v3.oas.annotations.media.ArraySchema
 import io.swagger.v3.oas.annotations.media.DiscriminatorMapping
@@ -57,7 +58,7 @@ sealed class ConfigurationOption(
     fun validate(value: Any?): List<ErrorMessage> =
         buildList {
             if (value.isEmptyConfigValue()) {
-                if (required) add(ErrorMessage("REQUIRED", attribute, "'$attribute' is required"))
+                if (required) add(ErrorMessage(ErrorCodes.REQUIRED, attribute, "'$attribute' is required"))
                 return@buildList
             }
             validators.orEmpty().forEach { it.validate(attribute, value)?.let(::add) }
@@ -243,7 +244,7 @@ class BooleanConfigurationOption(
         if (value is Boolean) {
             emptyList()
         } else {
-            listOf(ErrorMessage("INVALID_BOOLEAN", attribute, "'$attribute' must be a boolean"))
+            listOf(ErrorMessage(ErrorCodes.INVALID_BOOLEAN, attribute, "'$attribute' must be a boolean"))
         }
 }
 
@@ -289,7 +290,7 @@ class ChoiceConfigurationOption<out T> private constructor(
         val allowed = choices.map { it.name }.toSet()
         val selected = if (value is List<*>) value.map { it.toString() } else listOf(value.toString())
         return selected.filter { it !in allowed }.map {
-            ErrorMessage("INVALID_CHOICE", attribute, "'$it' is not a valid choice for '$attribute'")
+            ErrorMessage(ErrorCodes.INVALID_CHOICE, attribute, "'$it' is not a valid choice for '$attribute'")
         }
     }
 
@@ -374,12 +375,12 @@ class TypedKeyValueConfigurationOption(
 
     override fun validateValue(value: Any?): List<ErrorMessage> {
         if (value !is Map<*, *>) {
-            return listOf(ErrorMessage("INVALID_VALUE", attribute, "'$attribute' must be a json object"))
+            return listOf(ErrorMessage(ErrorCodes.INVALID_VALUE, attribute, "'$attribute' must be a json object"))
         }
         val byAttribute = keys.associateBy { it.attribute }
         return value.entries.flatMap { (key, entryValue) ->
             byAttribute[key.toString()]?.validate(entryValue)
-                ?: listOf(ErrorMessage("UNKNOWN_KEY", attribute, "'$key' is not a valid key for '$attribute'"))
+                ?: listOf(ErrorMessage(ErrorCodes.UNKNOWN_KEY, attribute, "'$key' is not a valid key for '$attribute'"))
         }
     }
 }

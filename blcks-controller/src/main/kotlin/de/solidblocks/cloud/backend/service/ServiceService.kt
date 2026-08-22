@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.service
 
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.entities.ServiceId
@@ -176,7 +177,7 @@ class ServiceService(
             throw ValidationErrorsException(
                 listOf(
                     ErrorMessage(
-                        "SERVICE_DEPLOYED",
+                        ErrorCodes.SERVICE_DEPLOYED,
                         "",
                         "service '${service.name.name}' cannot be deleted because it still has an active deployment",
                     ),
@@ -212,6 +213,6 @@ class ServiceService(
     private fun requireManager(type: String): ServiceManager =
         serviceManagerRegistry.byType(type)
             ?: throw ValidationErrorsException(
-                listOf(ErrorMessage("UNKNOWN_TYPE", "type", "unknown service type '$type'")),
+                listOf(ErrorMessage(ErrorCodes.UNKNOWN_TYPE, "type", "unknown service type '$type'")),
             )
 }

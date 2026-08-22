@@ -1,5 +1,7 @@
 package de.solidblocks.cloud.controller.services.javaspring
 
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
@@ -18,8 +20,10 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminP
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.hetzner.cloud.HetznerApi
 import de.solidblocks.keycloak.KeycloakManager
+import de.solidblocks.provisioner.ansible.AnsibleRolesProvisioner
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldEndWith
 import io.kotest.matchers.string.shouldStartWith
 import kotlinx.coroutines.runBlocking
@@ -28,8 +32,10 @@ import org.awaitility.kotlin.await
 import org.awaitility.kotlin.until
 import org.awaitility.kotlin.withPollInterval
 import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.web.server.LocalServerPort
@@ -42,6 +48,7 @@ import java.nio.file.Path
 import java.time.Duration.ofMinutes
 import java.time.Duration.ofSeconds
 import java.util.UUID
+import ch.qos.logback.classic.Logger as LogbackLogger
 
 /**
  * Walks the whole java-spring path over http, with the archive the example project in
@@ -118,6 +125,9 @@ class JavaSpringServiceIntegrationTest
 
         /** Set as soon as the name is known, so cleanup runs even if the wait times out. */
         private var createdServer: String? = null
+
+        /** Every line the ansible provisioner logged, the playbook's own output included. */
+        private val ansibleLog = ListAppender<ILoggingEvent>()
 
         private val hetzner = HetznerApi(hcloudToken())
 
@@ -228,13 +238,55 @@ class JavaSpringServiceIntegrationTest
 
             val created = runBlocking { hetzner.servers.get(hetznerName) }.shouldNotBeNull()
             created.type.name shouldBe SERVER_TYPE.lowercase()
+
+            // The machine existing is not the role having been applied: the common role still runs
+            // over ssh afterwards, and it upgrades the whole system. Asserted on ansible's own
+            // recap rather than on the deployment status - a failed role application still leaves
+            // the deployment reporting ok, because the roles always diff as up-to-date and the
+            // next diff overwrites the failed apply's error.
+            await atMost ofMinutes(12) withPollInterval ofSeconds(10) until {
+                ansibleRecap(hetznerName) != null
+            }
+
+            val recap = ansibleRecap(hetznerName).shouldNotBeNull()
+            recap shouldContain "unreachable=0"
+            recap shouldContain "failed=0"
+
+            api
+                .get("/api/v1/deployments/${deployment["id"].asText()}")
+                .successful()
+                .json()["status"]
+                .asText() shouldBe "ok"
         }
+
+        /**
+         * The playbook's own summary line for [server], from what the provisioner logged - the
+         * roles leave nothing queryable behind, so what ansible reported is the evidence that they
+         * ran. Null until a run finishes.
+         */
+        private fun ansibleRecap(server: String): String? =
+            runCatching { ansibleLog.list.toList() }
+                .getOrDefault(emptyList())
+                .map { it.formattedMessage }
+                .lastOrNull { it.startsWith("[$server] ") && it.contains("unreachable=") && it.contains("failed=") }
 
         /**
          * The apply creates a real server and the ssh key it was handed, both named the same, so
          * both go even when the test failed before asserting - a leaked server bills until
          * somebody notices, and a leaked key just piles up.
          */
+        @BeforeEach
+        fun captureAnsibleOutput() {
+            ansibleLog.start()
+            (LoggerFactory.getLogger(AnsibleRolesProvisioner::class.java) as LogbackLogger).addAppender(ansibleLog)
+        }
+
+        @AfterEach
+        fun stopCapturingAnsibleOutput() {
+            (LoggerFactory.getLogger(AnsibleRolesProvisioner::class.java) as LogbackLogger).detachAppender(ansibleLog)
+            ansibleLog.stop()
+        }
+
         @AfterEach
         fun destroyCreatedServer() {
             val name = createdServer ?: return

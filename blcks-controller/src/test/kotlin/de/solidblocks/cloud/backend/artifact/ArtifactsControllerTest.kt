@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.artifact
 
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.service.distributionZipBytes
 import de.solidblocks.cloud.backend.service.executableJarBytes
@@ -259,7 +260,7 @@ class ArtifactsControllerTest
                     javaSpringController.update(tenantPrincipal(tenant), id, UpdateJavaSpringRequest(artifact.id))
                 }
 
-            error.errors.map { it.code } shouldBe listOf("INVALID_ARTIFACT")
+            error.errors.map { it.code } shouldBe listOf(ErrorCodes.INVALID_ARTIFACT)
         }
 
         @Test
@@ -282,7 +283,7 @@ class ArtifactsControllerTest
                     javaSpringController.update(tenantPrincipal(tenant), id, UpdateJavaSpringRequest(artifact.id))
                 }
 
-            error.errors.map { it.code } shouldBe listOf("UNRUNNABLE_ARTIFACT")
+            error.errors.map { it.code } shouldBe listOf(ErrorCodes.UNRUNNABLE_ARTIFACT)
         }
 
         @Test

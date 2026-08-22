@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.domain
 
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.entities.DomainId
@@ -47,7 +48,7 @@ class DomainService(
         // Uniqueness is global across all tenants, only meaningful once the input is well-formed.
         if (repository.existsAnywhere(DomainName(canonicalName))) {
             throw ValidationErrorsException(
-                listOf(ErrorMessage("NAME_TAKEN", "name", "this domain is already registered")),
+                listOf(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "this domain is already registered")),
             )
         }
 

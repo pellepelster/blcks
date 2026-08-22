@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.controller.utils
 
 import com.fasterxml.jackson.databind.exc.MismatchedInputException
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.model.toResponse
@@ -33,7 +34,7 @@ class ApiExceptionHandler {
     fun handleIllegalArgument(exception: IllegalArgumentException): ValidationErrorResponse =
         ValidationErrorResponse(
             listOf(
-                ErrorMessage("INVALID_REQUEST", "", exception.message ?: "invalid request").toResponse(),
+                ErrorMessage(ErrorCodes.INVALID_REQUEST, "", exception.message ?: "invalid request").toResponse(),
             ),
         )
 
@@ -43,14 +44,14 @@ class ApiExceptionHandler {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     fun handleUserExists(exception: UserAlreadyExistsException): ValidationErrorResponse =
         ValidationErrorResponse(
-            listOf(ErrorMessage("USER_EXISTS", "email", "a user with this email already exists").toResponse()),
+            listOf(ErrorMessage(ErrorCodes.USER_EXISTS, "email", "a user with this email already exists").toResponse()),
         )
 
     @ExceptionHandler(TenantAlreadyExistsException::class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     fun handleTenantExists(exception: TenantAlreadyExistsException): ValidationErrorResponse =
         ValidationErrorResponse(
-            listOf(ErrorMessage("NAME_TAKEN", "name", "an organization with this name already exists").toResponse()),
+            listOf(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "an organization with this name already exists").toResponse()),
         )
 
     // A required request field that is missing or null fails Jackson deserialization
@@ -62,7 +63,7 @@ class ApiExceptionHandler {
         return ValidationErrorResponse(
             listOf(
                 ErrorMessage(
-                    "MISSING_FIELD",
+                    ErrorCodes.MISSING_FIELD,
                     field ?: "body",
                     "${field ?: "request body"} is required",
                 ).toResponse(),

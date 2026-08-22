@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.controller.tenant.register
 
 import de.solidblocks.base.BaseConstants
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.base.entities.UserResourceId
@@ -108,7 +109,7 @@ class RegistrationService(
 
     private fun validatePassword(password: String): List<ErrorMessage> =
         if (password.isBlank()) {
-            listOf(ErrorMessage("MISSING_PASSWORD", "password", "password must not be blank"))
+            listOf(ErrorMessage(ErrorCodes.MISSING_PASSWORD, "password", "password must not be blank"))
         } else {
             emptyList()
         }

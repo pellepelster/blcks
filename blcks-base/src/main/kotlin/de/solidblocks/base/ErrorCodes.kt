@@ -1,0 +1,76 @@
+package de.solidblocks.base
+
+/**
+ * Every code an [ErrorMessage] can carry. These reach the client as the `code` of a validation
+ * error and are what it branches on to phrase a message, so a name here is a wire contract:
+ * renaming one changes the api. Adding a code is free; removing one needs the frontend checked
+ * for it first.
+ */
+enum class ErrorCodes {
+    /** A required value was absent or blank. */
+    REQUIRED,
+
+    /** A field the request had to carry was not sent at all. */
+    MISSING_FIELD,
+
+    /** The request itself could not be read - malformed body, wrong type. */
+    INVALID_REQUEST,
+
+    /** The value is shorter than the minimum, or longer than the maximum. */
+    MIN_LENGTH,
+    MAX_LENGTH,
+
+    /** The value is below the minimum, or above the maximum. */
+    MIN,
+    MAX,
+
+    /** The value does not match the pattern the field accepts. */
+    PATTERN,
+
+    /** The value is not one this field takes. */
+    INVALID_VALUE,
+    INVALID_BOOLEAN,
+    INVALID_CHOICE,
+
+    /** The configuration carried an attribute the option set does not define. */
+    UNKNOWN_KEY,
+
+    /** A name that has to be unique is already in use. */
+    NAME_TAKEN,
+
+    /** Registration was refused because the account already exists. */
+    USER_EXISTS,
+
+    /** The registration carried no email, or one that is not an address. */
+    MISSING_EMAIL,
+    INVALID_EMAIL,
+
+    /** The registration carried no password. */
+    MISSING_PASSWORD,
+
+    /** The named type has no implementation behind it. */
+    UNKNOWN_TYPE,
+
+    /** The domain is not a domain, is not known, or is already serving another service. */
+    INVALID_DOMAIN,
+    UNKNOWN_DOMAIN,
+    DOMAIN_IN_USE,
+
+    /** The selected artifact is not this service's, is not an archive, or holds nothing runnable. */
+    UNKNOWN_ARTIFACT,
+    INVALID_ARTIFACT,
+    UNRUNNABLE_ARTIFACT,
+
+    /** The service cannot be changed this way while it is deployed. */
+    SERVICE_DEPLOYED,
+
+    /** There is nothing deployed to take out, or the named deployment is not known. */
+    NO_ACTIVE_DEPLOYMENT,
+    UNKNOWN_DEPLOYMENT,
+
+    /** The service type has no takeout of its own. */
+    TAKEOUT_NOT_SUPPORTED,
+
+    /** A service manager refused the value; used where the reason is the manager's own. */
+    REJECTED,
+}

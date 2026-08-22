@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.tenant
 
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.entities.TenantName
@@ -60,7 +61,7 @@ class TenantService(
      */
     fun validateAvailability(name: String): List<ErrorMessage> =
         if (repository.list(adminPermissions()).any { it.name.name.sharesBucketNamespaceWith(name) }) {
-            listOf(ErrorMessage("NAME_TAKEN", "name", "this name is too close to the name of an existing organization"))
+            listOf(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "this name is too close to the name of an existing organization"))
         } else {
             emptyList()
         }

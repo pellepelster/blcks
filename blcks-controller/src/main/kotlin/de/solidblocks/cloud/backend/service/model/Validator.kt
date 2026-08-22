@@ -3,6 +3,7 @@ package de.solidblocks.cloud.backend.service.model
 import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonSubTypes
 import com.fasterxml.jackson.annotation.JsonTypeInfo
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
 import io.swagger.v3.oas.annotations.media.DiscriminatorMapping
 import io.swagger.v3.oas.annotations.media.Schema
@@ -68,14 +69,14 @@ class LengthValidator(
         return when {
             min != null && length < min ->
                 ErrorMessage(
-                    "MIN_LENGTH",
+                    ErrorCodes.MIN_LENGTH,
                     attribute,
                     "'$attribute' must be at least $min characters",
                 )
 
             max != null && length > max ->
                 ErrorMessage(
-                    "MAX_LENGTH",
+                    ErrorCodes.MAX_LENGTH,
                     attribute,
                     "'$attribute' must be at most $max characters",
                 )
@@ -97,7 +98,7 @@ class RequiredValidator : Validator() {
         when {
             value == null || value.toString().isBlank() ->
                 ErrorMessage(
-                    "REQUIRED",
+                    ErrorCodes.REQUIRED,
                     attribute,
                     "'$attribute' must be set",
                 )
@@ -117,7 +118,7 @@ class RegexValidator(
         value: Any?,
     ): ErrorMessage? {
         val string = value as? String ?: return null
-        return if (Regex(pattern).matches(string)) null else ErrorMessage("PATTERN", attribute, message)
+        return if (Regex(pattern).matches(string)) null else ErrorMessage(ErrorCodes.PATTERN, attribute, message)
     }
 }
 
@@ -133,8 +134,8 @@ class RangeValidator(
     ): ErrorMessage? {
         val number = (value as? String)?.toIntOrNull() ?: return null
         return when {
-            min != null && number < min -> ErrorMessage("MIN", attribute, "'$attribute' must be at least $min")
-            max != null && number > max -> ErrorMessage("MAX", attribute, "'$attribute' must be at most $max")
+            min != null && number < min -> ErrorMessage(ErrorCodes.MIN, attribute, "'$attribute' must be at least $min")
+            max != null && number > max -> ErrorMessage(ErrorCodes.MAX, attribute, "'$attribute' must be at most $max")
             else -> null
         }
     }

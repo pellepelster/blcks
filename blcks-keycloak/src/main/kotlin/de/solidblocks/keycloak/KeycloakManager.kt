@@ -1,5 +1,6 @@
 package de.solidblocks.keycloak
 
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.base.entities.TenantResourceId
@@ -21,9 +22,9 @@ class KeycloakManager(
     fun validateEmail(email: String): List<ErrorMessage> =
         buildList {
             if (email.isBlank()) {
-                add(ErrorMessage("MISSING_EMAIL", "email", "email must not be blank"))
+                add(ErrorMessage(ErrorCodes.MISSING_EMAIL, "email", "email must not be blank"))
             } else if (!EMAIL_PATTERN.matches(email)) {
-                add(ErrorMessage("INVALID_EMAIL", "email", "email must be a valid email address"))
+                add(ErrorMessage(ErrorCodes.INVALID_EMAIL, "email", "email must be a valid email address"))
             }
         }
 
@@ -33,10 +34,10 @@ class KeycloakManager(
     ): List<ErrorMessage> =
         buildList {
             if (findUserId(email) != null) {
-                add(ErrorMessage("USER_EXISTS", "email", "a user with this email already exists"))
+                add(ErrorMessage(ErrorCodes.USER_EXISTS, "email", "a user with this email already exists"))
             }
             if (findGroupId(name) != null) {
-                add(ErrorMessage("NAME_TAKEN", "name", "an organization with this name already exists"))
+                add(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "an organization with this name already exists"))
             }
         }
 

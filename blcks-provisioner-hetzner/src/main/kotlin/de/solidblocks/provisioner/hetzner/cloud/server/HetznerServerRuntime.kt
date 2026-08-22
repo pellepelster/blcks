@@ -33,6 +33,9 @@ class HetznerServerRuntime(
     /** The private address is only reachable from inside the network, so ssh uses the public one. */
     override val ipAddress: String? get() = publicIpv4
 
+    /** Hetzner installs the server's keys for root; its images create no other account. */
+    override val sshUser = "root"
+
     override fun logText() = "server '$name'"
 }
 

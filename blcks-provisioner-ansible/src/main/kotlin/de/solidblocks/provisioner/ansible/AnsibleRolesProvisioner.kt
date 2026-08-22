@@ -14,9 +14,13 @@ import de.solidblocks.cloud.api.diff.ResourceDiffStatus.up_to_date
 import de.solidblocks.cloud.api.ensureLookup
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Component
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermission
 import java.nio.file.attribute.PosixFilePermissions
+import java.time.Duration
+import java.time.Instant
 import kotlin.io.path.deleteIfExists
 import kotlin.io.path.writeText
 import kotlin.reflect.KClass
@@ -49,6 +53,13 @@ class AnsibleRolesProvisioner(
         val ip = serverRuntime.ipAddress ?: return Error("${resource.server.logText()} has no ip address")
         val sshPrivateKey = context.ensureLookup(resource.sshPrivateKey)
 
+        // A machine that was just created answers on its address long before sshd does, and
+        // ansible has no wait of its own: it reports the host unreachable and the whole apply
+        // fails. Nothing retries that - the roles diff as up-to-date - so the wait belongs here.
+        if (!awaitSsh(ip, serverRuntime.sshPort, resource.server.logText())) {
+            return Error("${resource.server.logText()} did not accept ssh on port ${serverRuntime.sshPort} within $SSH_WAIT")
+        }
+
         val keyFile =
             Files.createTempFile(
                 "blcks-ansible-key-",
@@ -65,11 +76,14 @@ class AnsibleRolesProvisioner(
 
             logger.info { "applying roles ${resource.roles.map { it.name }} to ${resource.server.logText()} ($ip)" }
             ansible.applyRoles(
-                Ansible.Host(ip, resource.user, keyFile),
+                Ansible.Host(ip, resource.user ?: serverRuntime.sshUser, keyFile),
                 resource.roles,
                 httpNotifyUrl = resource.httpNotify?.url,
                 httpNotifyToken = httpNotifyToken,
                 eventMetadata = resource.eventMetadata,
+                // Every playbook line under the machine it ran against: several servers apply
+                // roles at once, and the run is only findable in the log if its lines say which.
+                log = { line -> logger.info { "[${resource.server.name}] $line" } },
             )
 
             Success(AnsibleRolesRuntime(resource.roles.map { it.name }))
@@ -80,7 +94,42 @@ class AnsibleRolesProvisioner(
         }
     }
 
+    /** Polls until the machine accepts a tcp connection on its ssh port, or [SSH_WAIT] passes. */
+    private fun awaitSsh(
+        host: String,
+        port: Int,
+        logText: String,
+    ): Boolean {
+        val deadline = Instant.now().plus(SSH_WAIT)
+        var reported = false
+
+        while (Instant.now().isBefore(deadline)) {
+            val reachable =
+                runCatching {
+                    Socket().use { it.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MILLIS) }
+                }.isSuccess
+
+            if (reachable) return true
+
+            if (!reported) {
+                logger.info { "waiting for $logText to accept ssh on $host:$port" }
+                reported = true
+            }
+            Thread.sleep(POLL_INTERVAL_MILLIS)
+        }
+
+        return false
+    }
+
     override val supportedLookupType: KClass<*> = AnsibleRolesLookup::class
 
     override val supportedResourceType: KClass<*> = AnsibleRoles::class
+
+    companion object {
+        private val SSH_WAIT: Duration = Duration.ofMinutes(5)
+
+        private const val CONNECT_TIMEOUT_MILLIS = 5_000
+
+        private const val POLL_INTERVAL_MILLIS = 2_000L
+    }
 }

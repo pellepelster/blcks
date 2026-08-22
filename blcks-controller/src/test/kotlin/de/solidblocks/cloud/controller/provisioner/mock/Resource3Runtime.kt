@@ -7,4 +7,6 @@ data class Resource3Runtime(
     val name: String,
     override val ipAddress: String?,
 ) : BaseInfrastructureResourceRuntime(),
-    ServerResourceRuntime
+    ServerResourceRuntime {
+    override val sshUser = "root"
+}

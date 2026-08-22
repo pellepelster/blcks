@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.service.model
 
+import de.solidblocks.base.ErrorCodes
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
@@ -28,7 +29,7 @@ class ConfigurationOptionValidationTest {
     fun `an unknown dropdown choice is rejected`() {
         val errors = version.validate("99")
         errors shouldHaveSize 1
-        errors.first().code shouldBe "INVALID_CHOICE"
+        errors.first().code shouldBe ErrorCodes.INVALID_CHOICE
         errors.first().field shouldBe "version"
     }
 
@@ -48,21 +49,21 @@ class ConfigurationOptionValidationTest {
     fun `an unknown card choice is rejected`() {
         val errors = networkAccess.validate("vpn")
         errors shouldHaveSize 1
-        errors.first().code shouldBe "INVALID_CHOICE"
+        errors.first().code shouldBe ErrorCodes.INVALID_CHOICE
         errors.first().field shouldBe "networkAccess"
     }
 
     @Test
     fun `a missing required value is rejected`() {
-        version.validate(null).first().code shouldBe "REQUIRED"
-        version.validate("").first().code shouldBe "REQUIRED"
+        version.validate(null).first().code shouldBe ErrorCodes.REQUIRED
+        version.validate("").first().code shouldBe ErrorCodes.REQUIRED
     }
 
     @Test
     fun `a multi-select flags only the unknown names`() {
         val errors = libraries.validate(listOf("pgaudit", "bogus"))
         errors shouldHaveSize 1
-        errors.first().code shouldBe "INVALID_CHOICE"
+        errors.first().code shouldBe ErrorCodes.INVALID_CHOICE
     }
 
     @Test
@@ -72,7 +73,7 @@ class ConfigurationOptionValidationTest {
 
     @Test
     fun `a required text option rejects a blank value`() {
-        TextConfigurationOption("image", required = true).validate("   ").first().code shouldBe "REQUIRED"
+        TextConfigurationOption("image", required = true).validate("   ").first().code shouldBe ErrorCodes.REQUIRED
     }
 
     private val name =
@@ -83,8 +84,8 @@ class ConfigurationOptionValidationTest {
 
     @Test
     fun `declared validators run on a non-empty value`() {
-        name.validate("db").first().code shouldBe "MIN_LENGTH"
-        name.validate("DB-name").first().code shouldBe "PATTERN"
+        name.validate("db").first().code shouldBe ErrorCodes.MIN_LENGTH
+        name.validate("DB-name").first().code shouldBe ErrorCodes.PATTERN
         name.validate("database").shouldBeEmpty()
     }
 
@@ -105,13 +106,13 @@ class ConfigurationOptionValidationTest {
     fun `a boolean option rejects a non-boolean value`() {
         val errors = tls.validate("yes")
         errors shouldHaveSize 1
-        errors.first().code shouldBe "INVALID_BOOLEAN"
+        errors.first().code shouldBe ErrorCodes.INVALID_BOOLEAN
         errors.first().field shouldBe "tls"
     }
 
     @Test
     fun `a required boolean option rejects a missing value`() {
-        BooleanConfigurationOption("tls", required = true).validate(null).first().code shouldBe "REQUIRED"
+        BooleanConfigurationOption("tls", required = true).validate(null).first().code shouldBe ErrorCodes.REQUIRED
     }
 
     private val settings =
@@ -137,7 +138,7 @@ class ConfigurationOptionValidationTest {
     fun `a typed key value option rejects an unknown key`() {
         val errors = settings.validate(mapOf("bogus" to "x"))
         errors shouldHaveSize 1
-        errors.first().code shouldBe "UNKNOWN_KEY"
+        errors.first().code shouldBe ErrorCodes.UNKNOWN_KEY
         errors.first().field shouldBe "settings"
     }
 
@@ -145,18 +146,18 @@ class ConfigurationOptionValidationTest {
     fun `a typed key value option delegates value validation to the key's option`() {
         val choiceErrors = settings.validate(mapOf("logLevel" to "trace"))
         choiceErrors shouldHaveSize 1
-        choiceErrors.first().code shouldBe "INVALID_CHOICE"
+        choiceErrors.first().code shouldBe ErrorCodes.INVALID_CHOICE
         choiceErrors.first().field shouldBe "logLevel"
 
         val booleanErrors = settings.validate(mapOf("debug" to "yes"))
         booleanErrors shouldHaveSize 1
-        booleanErrors.first().code shouldBe "INVALID_BOOLEAN"
+        booleanErrors.first().code shouldBe ErrorCodes.INVALID_BOOLEAN
         booleanErrors.first().field shouldBe "debug"
     }
 
     @Test
     fun `a typed key value option rejects a non-object value`() {
-        settings.validate("debug=true").first().code shouldBe "INVALID_VALUE"
+        settings.validate("debug=true").first().code shouldBe ErrorCodes.INVALID_VALUE
     }
 
     @Test

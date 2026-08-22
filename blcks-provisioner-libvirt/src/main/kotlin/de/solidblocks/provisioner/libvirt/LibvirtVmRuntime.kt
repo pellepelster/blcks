@@ -11,4 +11,6 @@ class LibvirtVmRuntime(
     val memory: Int,
     val disk: Int,
 ) : BaseInfrastructureResourceRuntime(),
-    ServerResourceRuntime
+    ServerResourceRuntime {
+    override val sshUser = "debian"
+}

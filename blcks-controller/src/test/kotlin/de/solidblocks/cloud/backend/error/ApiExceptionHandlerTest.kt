@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.error
 
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.cloud.controller.utils.ApiExceptionHandler
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
@@ -13,10 +14,11 @@ class ApiExceptionHandlerTest {
     fun `validation errors are rendered with their field and code`() {
         val response =
             handler.handleValidation(
-                ValidationErrorsException(listOf(ErrorMessage("NAME_TAKEN", "name", "already taken"))),
+                ValidationErrorsException(listOf(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "already taken"))),
             )
 
-        response.errors.single().code shouldBe "NAME_TAKEN"
+        // the response is the wire format, where the code is the enum's name
+        response.errors.single().code shouldBe ErrorCodes.NAME_TAKEN.name
         response.errors.single().field shouldBe "name"
         response.errors.single().message shouldBe "already taken"
     }
@@ -25,7 +27,8 @@ class ApiExceptionHandlerTest {
     fun `a rejected argument is rendered as an unbound validation error`() {
         val response = handler.handleIllegalArgument(IllegalArgumentException("unknown server type 'nope'"))
 
-        response.errors.single().code shouldBe "INVALID_REQUEST"
+        // the response is the wire format, where the code is the enum's name
+        response.errors.single().code shouldBe ErrorCodes.INVALID_REQUEST.name
         response.errors.single().field shouldBe ""
         response.errors.single().message shouldBe "unknown server type 'nope'"
     }

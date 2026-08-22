@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.service
 
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
@@ -74,7 +75,7 @@ class PagesServiceBucketNamesTest
             createPage(serviceService, tenant, "my-site")
 
             val errors = pagesService.validateOnCreate(other.toReference(), "site", emptyMap())
-            errors.single().code shouldBe "NAME_TAKEN"
+            errors.single().code shouldBe ErrorCodes.NAME_TAKEN
 
             shouldThrow<ValidationErrorsException> { createPage(serviceService, other, "site") }
             // the first page still owns the bucket, rather than the two sharing it

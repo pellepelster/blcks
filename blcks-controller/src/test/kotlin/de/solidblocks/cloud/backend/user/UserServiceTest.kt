@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.user
 
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
@@ -26,10 +27,10 @@ class UserServiceTest
 
         @Test
         fun `validateName reports the field error for each rule`() {
-            userService.validate("").first().code shouldBe "REQUIRED"
-            userService.validate("ab").first().code shouldBe "MIN_LENGTH"
-            userService.validate("a".repeat(65)).first().code shouldBe "MAX_LENGTH"
-            userService.validate("Invalid_Name").first().code shouldBe "PATTERN"
+            userService.validate("").first().code shouldBe ErrorCodes.REQUIRED
+            userService.validate("ab").first().code shouldBe ErrorCodes.MIN_LENGTH
+            userService.validate("a".repeat(65)).first().code shouldBe ErrorCodes.MAX_LENGTH
+            userService.validate("Invalid_Name").first().code shouldBe ErrorCodes.PATTERN
         }
 
         @Test

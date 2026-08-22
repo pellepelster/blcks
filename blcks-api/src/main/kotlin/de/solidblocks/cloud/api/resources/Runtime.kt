@@ -20,6 +20,13 @@ interface ServerResourceRuntime {
     val ipAddress: String?
 
     val sshPort: Int get() = 22
+
+    /**
+     * The account the provider's image accepts the server's key for - a hetzner image takes root,
+     * the debian cloud images libvirt boots take `debian`. Whoever applies something over ssh has
+     * no way of knowing that, so the runtime says.
+     */
+    val sshUser: String
 }
 
 interface EndpointResourceRuntime {

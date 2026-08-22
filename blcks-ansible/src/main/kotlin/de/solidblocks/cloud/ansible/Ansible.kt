@@ -24,6 +24,7 @@ class Ansible(
         httpNotifyUrl: String? = null,
         httpNotifyToken: String? = null,
         eventMetadata: Map<String, String> = emptyMap(),
+        log: (String) -> Unit = ::println,
     ) {
         val workdir = Files.createTempDirectory("blcks-ansible-").toFile()
 
@@ -57,7 +58,7 @@ class Ansible(
                 }.render(),
             )
 
-            runPlaybook(inventoryFile, playbookFile, httpNotifyUrl, httpNotifyToken, eventMetadata)
+            runPlaybook(inventoryFile, playbookFile, httpNotifyUrl, httpNotifyToken, eventMetadata, log)
         } finally {
             workdir.deleteRecursively()
         }
@@ -69,6 +70,7 @@ class Ansible(
         httpNotifyUrl: String?,
         httpNotifyToken: String?,
         eventMetadata: Map<String, String>,
+        log: (String) -> Unit,
     ) {
         val environment =
             buildMap {
@@ -95,6 +97,7 @@ class Ansible(
                     ),
                 directory = collectionsRoot.toFile(),
                 environment = environment,
+                log = log,
             )
         if (result.exitCode != 0) {
             error("ansible-playbook failed (exit ${result.exitCode})")

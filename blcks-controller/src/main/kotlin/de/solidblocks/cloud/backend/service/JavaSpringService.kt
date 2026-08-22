@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.service
 
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.entities.ArtifactId
 import de.solidblocks.cloud.ansible.roles.CommonRole
@@ -148,7 +149,7 @@ class JavaSpringService(
                 ?.let { artifactService.get(ArtifactId(it), permissions) }
 
         if (artifact == null || artifact.scope != existing.id || artifact.type != ArtifactType.JavaSpringJar) {
-            return listOf(ErrorMessage("UNKNOWN_ARTIFACT", artifactOption.attribute, "'$selected' is not a jar of this service"))
+            return listOf(ErrorMessage(ErrorCodes.UNKNOWN_ARTIFACT, artifactOption.attribute, "'$selected' is not a jar of this service"))
         }
 
         // a row that outlived its bytes is a storage fault, not a bad selection; the download
@@ -160,7 +161,7 @@ class JavaSpringService(
             JavaSpringArtifactLayout.NotAnArchive ->
                 listOf(
                     ErrorMessage(
-                        "INVALID_ARTIFACT",
+                        ErrorCodes.INVALID_ARTIFACT,
                         artifactOption.attribute,
                         "'${artifact.filename}' is not a jar or zip archive",
                     ),
@@ -168,7 +169,7 @@ class JavaSpringService(
             JavaSpringArtifactLayout.NoEntryPoint ->
                 listOf(
                     ErrorMessage(
-                        "UNRUNNABLE_ARTIFACT",
+                        ErrorCodes.UNRUNNABLE_ARTIFACT,
                         artifactOption.attribute,
                         "'${artifact.filename}' names no Main-Class in its manifest and is not a distribution archive",
                     ),

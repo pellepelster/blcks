@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.service.model
 
+import de.solidblocks.base.ErrorCodes
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -69,12 +70,12 @@ class ConfigurationOptionValueTest {
 
     @Test
     fun `validate descends the nesting and rejects an invalid value`() {
-        nestedChoice.validate(mapOf("db" to mapOf("engine" to "mysql")), engine).first().code shouldBe "INVALID_CHOICE"
+        nestedChoice.validate(mapOf("db" to mapOf("engine" to "mysql")), engine).first().code shouldBe ErrorCodes.INVALID_CHOICE
     }
 
     @Test
     fun `validate flags a required option whose nested section is absent`() {
-        nestedChoice.validate(emptyMap(), engine).first().code shouldBe "REQUIRED"
+        nestedChoice.validate(emptyMap(), engine).first().code shouldBe ErrorCodes.REQUIRED
     }
 
     // a text option carrying declarative validators, nested under the "db" container attribute
@@ -92,7 +93,7 @@ class ConfigurationOptionValueTest {
 
     @Test
     fun `validate runs declared validators on the resolved nested value`() {
-        nestedText.validate(mapOf("db" to mapOf("name" to "DB")), dbName).first().code shouldBe "PATTERN"
+        nestedText.validate(mapOf("db" to mapOf("name" to "DB")), dbName).first().code shouldBe ErrorCodes.PATTERN
         nestedText.validate(mapOf("db" to mapOf("name" to "db")), dbName).shouldBeEmpty()
     }
 
