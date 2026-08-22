@@ -3,6 +3,7 @@ package de.solidblocks.cloud.controller.utils
 import com.fasterxml.jackson.databind.exc.MismatchedInputException
 import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
+import de.solidblocks.cloud.backend.deployment.DeploymentBusyException
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.model.toResponse
 import de.solidblocks.keycloak.TenantAlreadyExistsException
@@ -35,6 +36,17 @@ class ApiExceptionHandler {
         ValidationErrorResponse(
             listOf(
                 ErrorMessage(ErrorCodes.INVALID_REQUEST, "", exception.message ?: "invalid request").toResponse(),
+            ),
+        )
+
+    // A conflict, not a bad request: the superseded deployment's run is still in flight and the
+    // same call succeeds once it stopped.
+    @ExceptionHandler(DeploymentBusyException::class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    fun handleDeploymentBusy(exception: DeploymentBusyException): ValidationErrorResponse =
+        ValidationErrorResponse(
+            listOf(
+                ErrorMessage(ErrorCodes.DEPLOYMENT_BUSY, "", exception.message ?: "the previous deployment is still busy").toResponse(),
             ),
         )
 

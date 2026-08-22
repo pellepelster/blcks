@@ -2,6 +2,7 @@ package de.solidblocks.cloud.backend.error
 
 import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
+import de.solidblocks.cloud.backend.deployment.DeploymentBusyException
 import de.solidblocks.cloud.controller.utils.ApiExceptionHandler
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import io.kotest.matchers.shouldBe
@@ -38,5 +39,13 @@ class ApiExceptionHandlerTest {
         val response = handler.handleIllegalArgument(IllegalArgumentException())
 
         response.errors.single().message shouldBe "invalid request"
+    }
+
+    @Test
+    fun `a busy supersede is a conflict the caller can retry`() {
+        val response = handler.handleDeploymentBusy(DeploymentBusyException("still applying"))
+
+        response.errors.single().code shouldBe ErrorCodes.DEPLOYMENT_BUSY.name
+        response.errors.single().message shouldBe "still applying"
     }
 }

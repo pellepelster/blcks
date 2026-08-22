@@ -64,6 +64,9 @@ enum class ErrorCodes {
     /** The service cannot be changed this way while it is deployed. */
     SERVICE_DEPLOYED,
 
+    /** The previous deployment is still being reconciled; deploying again has to wait for it. */
+    DEPLOYMENT_BUSY,
+
     /** There is nothing deployed to take out, or the named deployment is not known. */
     NO_ACTIVE_DEPLOYMENT,
     UNKNOWN_DEPLOYMENT,

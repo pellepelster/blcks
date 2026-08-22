@@ -78,6 +78,23 @@ class JobManagerTest
         }
 
         @Test
+        fun `a failed drain hands the jobs back instead of leaving the entity without them`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+            jobManager.createAndScheduleJob(tenant, StubbornTestJob::class.java, interval = 3600)
+            DrainTestJobState.awaitStarted() shouldBe true
+
+            jobManager.stopAndDeleteAllJobsForEntity(tenant, timeout = Duration.ofMillis(500)) shouldBe false
+
+            // a caller aborting on `false` relies on this: the entity is still owned by its jobs
+            jobKeys(tenant).shouldNotBeEmptyGroup()
+
+            // and once the run lets go, the same drain succeeds and the group really empties
+            DrainTestJobState.release.countDown()
+            jobManager.stopAndDeleteAllJobsForEntity(tenant) shouldBe true
+            jobKeys(tenant).shouldBeEmpty()
+        }
+
+        @Test
         fun `draining one entity leaves the jobs of another alone`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant
             val other = modelTestbed.tenantFixture().tenant

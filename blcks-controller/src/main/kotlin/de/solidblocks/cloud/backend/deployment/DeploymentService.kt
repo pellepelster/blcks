@@ -127,9 +127,16 @@ class DeploymentService(
 
         // The jobs follow the service/environment pair, not the single deployment: the deployment
         // this one supersedes hands them over, so exactly one diff job runs per pair and always on
-        // the latest deployment.
+        // the latest deployment. The handover only happens when the old jobs really stopped - a
+        // run that outlives the drain would reconcile resources this deployment now owns, so the
+        // create is rolled back instead and the caller retries. A failed drain leaves the old
+        // jobs scheduled, so the deployment that stays active keeps being reconciled.
         deploymentsRepository.previousDeployment(deployment.id, permissions)?.let {
-            jobManager.stopAndDeleteAllJobsForEntity(it)
+            if (!jobManager.stopAndDeleteAllJobsForEntity(it)) {
+                throw DeploymentBusyException(
+                    "a provisioning run of the deployment '${it.resourceId.id}' this would supersede is still in flight; retry once it finished",
+                )
+            }
         }
         createJobs(deployment)
 

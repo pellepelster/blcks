@@ -159,7 +159,7 @@ class JobManager(
      * stop, returning whether the group was empty within [timeout]. A `false` means a run outlived
      * the call and is still reconciling state the entity no longer owns.
      *
-     * Deleting a job only stops future fires, so the runs already started are interrupted through
+     * Pausing a job only stops future fires, so the runs already started are interrupted through
      * [org.quartz.InterruptableJob], which every [BaseEntityJob] implements. Interruption is
      * cooperative: a job stops at its next [BaseEntityJob.checkInterrupted], so how promptly it
      * drains is a property of where those checks sit, not of this method.
@@ -180,17 +180,21 @@ class JobManager(
 
         val group = jobGroupName(entity)
 
-        // Deleted before the drain starts, so nothing can fire into the group while it empties.
-        deleteAllJobsInGroup(group)
+        // Paused rather than deleted while the drain runs: nothing fires into the group while it
+        // empties, but a timed-out drain can hand the group back untouched. Deleting up front
+        // could not - a caller that aborts on `false` (a supersede that rolls back) would leave a
+        // still-active entity without its jobs, and nothing but a restart would bring them back.
+        scheduler.pauseJobs(GroupMatcher.jobGroupEquals(group))
 
         val deadline = Instant.now().plus(timeout)
         while (true) {
             val running = scheduler.currentlyExecutingJobs.filter { it.jobDetail.key.group == group }
             if (running.isEmpty()) {
+                deleteAllJobsInGroup(group)
                 return true
             }
 
-            // Re-interrupted every round so a run that started just before the delete is still
+            // Re-interrupted every round so a run that started just before the pause is still
             // caught; setting the flag again on an already interrupted run costs nothing.
             running.forEach { runCatching { scheduler.interrupt(it.fireInstanceId) } }
 
@@ -200,6 +204,7 @@ class JobManager(
                         it.jobDetail.key.toString()
                     }}"
                 }
+                scheduler.resumeJobs(GroupMatcher.jobGroupEquals(group))
                 return false
             }
 
