@@ -1,6 +1,5 @@
 package de.solidblocks.infra.test.command
 
-import de.solidblocks.cloud.api.log.LogContext
 import de.solidblocks.infra.test.output.OutputMatcher
 import de.solidblocks.infra.test.output.TimestampedOutputLine
 import de.solidblocks.infra.test.output.waitForOutputMatcher
@@ -11,7 +10,6 @@ import java.io.Closeable
 import kotlin.time.Duration
 
 class CommandRunAssertion(
-    private val context: LogContext,
     private val commandRunner: CommandRunner,
     private val stdin: Channel<String>,
     private val output: List<TimestampedOutputLine>,
@@ -22,7 +20,7 @@ class CommandRunAssertion(
         timeout: Duration = defaultWaitForOutput,
         answer: (() -> String)? = null,
     ) = runBlocking {
-        waitForOutputMatcher(context, OutputMatcher(regex.toRegex(), timeout, answer), output, stdin)
+        waitForOutputMatcher(OutputMatcher(regex.toRegex(), timeout, answer), output, stdin)
     }
 
     fun fileExists(file: String) =
@@ -76,7 +74,6 @@ interface CommandRunner : Closeable {
 }
 
 class CommandRun(
-    private val context: LogContext,
     private val commandRunner: CommandRunner,
     private val stdin: Channel<String>,
     private val result: Deferred<ProcessResult>,
@@ -99,6 +96,6 @@ class CommandRun(
         timeout: Duration = this@CommandRun.timeout,
         answer: (() -> String)? = null,
     ) = runBlocking {
-        waitForOutputMatcher(context, OutputMatcher(regex.toRegex(), timeout, answer), output, stdin)
+        waitForOutputMatcher(OutputMatcher(regex.toRegex(), timeout, answer), output, stdin)
     }
 }

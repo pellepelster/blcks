@@ -18,7 +18,6 @@ import de.solidblocks.infra.test.command.ProcessResult
 import de.solidblocks.infra.test.createDockerClient
 import de.solidblocks.infra.test.files.tempDir
 import de.solidblocks.infra.test.output.TimestampedOutputLine
-import de.solidblocks.utils.log.ConsoleLogContext
 import de.solidblocks.utils.logInfo
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
@@ -146,7 +145,7 @@ class DockerCommandBuilder(
                             .withTty(false)
                             .exec()
 
-                    val context = ConsoleLogContext.withTiming()
+                    val start = TimeSource.Monotonic.markNow()
                     logInfo("starting command '${command.joinToString(" ")}'")
 
                     launch {
@@ -169,7 +168,7 @@ class DockerCommandBuilder(
                                 .execStartCmd(exec.id)
                                 .withStdIn(stdinStream)
                                 .exec(
-                                    object : BaseDockerResultCallback(context, output) {
+                                    object : BaseDockerResultCallback(output) {
                                         override fun onError(throwable: Throwable?) {
                                             cancel("reading output failed", throwable)
                                         }
@@ -182,19 +181,19 @@ class DockerCommandBuilder(
 
                             ProcessResult(
                                 waitForExitCode(dockerClient, exec.id).exitCodeLong.toInt(),
-                                end.minus(context.start),
+                                end.minus(start),
                             )
                         }
                     } catch (e: TimeoutCancellationException) {
                         logInfo(
                             "timeout for command exceeded ($timeout)",
-                            context = context,
+                            duration = TimeSource.Monotonic.markNow() - start,
                         )
                         dockerClient.killContainerCmd(createContainer.id).exec()
 
                         ProcessResult(
                             waitForExitCode(dockerClient, exec.id).exitCodeLong.toInt(),
-                            end.minus(context.start),
+                            end.minus(start),
                         )
                     } finally {
                         stdin.close()

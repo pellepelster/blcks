@@ -1,7 +1,5 @@
 package de.solidblocks.infra.test.files
 
-import de.solidblocks.cloud.api.log.LogContext
-import de.solidblocks.utils.log.ConsoleLogContext
 import de.solidblocks.utils.logInfo
 import java.io.File
 import java.io.FileOutputStream
@@ -10,6 +8,7 @@ import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermission
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlin.time.TimeSource
 
 class FileBuilder(
     private val path: Path,
@@ -50,9 +49,9 @@ data class ZipFile(
 class ZipFileBuilder(
     private val path: Path,
     private val name: String,
-    private val context: LogContext = ConsoleLogContext.withTiming(),
 ) {
     private val entries = mutableMapOf<String, ByteArray>()
+    private val start = TimeSource.Monotonic.markNow()
 
     fun entry(
         file: String,
@@ -81,7 +80,7 @@ class ZipFileBuilder(
             "created '${zipFile.toFile().absolutePath}' with ${entries.size} entries (${
                 entries.map { it.key }.joinToString(", ")
             })",
-            context = context,
+            duration = TimeSource.Monotonic.markNow() - start,
         )
 
         return ZipFile(zipFile)

@@ -1,6 +1,5 @@
 package de.solidblocks.infra.test.output
 
-import de.solidblocks.cloud.api.log.LogContext
 import de.solidblocks.utils.logInfo
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.SendChannel
@@ -37,7 +36,6 @@ data class OutputMatcherResult(
 )
 
 suspend fun waitForOutputMatcher(
-    context: LogContext,
     outputMatcher: OutputMatcher,
     output: List<TimestampedOutputLine>,
     stdin: SendChannel<String>,
@@ -67,10 +65,7 @@ suspend fun waitForOutputMatcher(
     } catch (e: TimeoutCancellationException) {
         val message =
             "timeout of ${outputMatcher.timeout} exceeded waiting for log line '${outputMatcher.regex}'"
-        logInfo(
-            message,
-            context = context,
-        )
+        logInfo(message)
 
         throw RuntimeException(message)
     }

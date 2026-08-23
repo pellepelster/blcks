@@ -7,7 +7,6 @@ import de.solidblocks.infra.test.command.ProcessResult
 import de.solidblocks.infra.test.local.LocalScriptBuilder
 import de.solidblocks.infra.test.output.OutputType
 import de.solidblocks.infra.test.output.TimestampedOutputLine
-import de.solidblocks.utils.log.ConsoleLogContext
 import de.solidblocks.utils.logInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -66,7 +65,7 @@ class LocalCommandBuilder(
                     val process = processBuilder.start()
                     val stdinWriter = process.outputWriter()
 
-                    val context = ConsoleLogContext.withTiming()
+                    val start = TimeSource.Monotonic.markNow()
                     logInfo("starting command '${command.joinToString(" ")}'")
 
                     launch {
@@ -118,7 +117,7 @@ class LocalCommandBuilder(
                         if (!process.waitFor(timeout.inWholeSeconds, TimeUnit.SECONDS)) {
                             logInfo(
                                 "timeout for command exceeded ($timeout)",
-                                context = context,
+                                duration = TimeSource.Monotonic.markNow() - start,
                             )
                         }
 
@@ -133,7 +132,7 @@ class LocalCommandBuilder(
 
                         ProcessResult(
                             exitCode = process.exitValue(),
-                            runtime = end.minus(context.start),
+                            runtime = end.minus(start),
                         )
                     } finally {
                         killProcessAndWait(process)

@@ -18,7 +18,6 @@ import de.solidblocks.cloud.api.diff.ResourceDiffStatus.up_to_date
 import de.solidblocks.cloud.api.diff.logText
 import de.solidblocks.cloud.api.endpoint.Endpoint
 import de.solidblocks.cloud.api.log.LogContext
-import de.solidblocks.cloud.api.log.TimingLogContext
 import de.solidblocks.cloud.api.resources.BaseInfrastructureResource
 import de.solidblocks.cloud.api.resources.BaseInfrastructureResourceRuntime
 import de.solidblocks.cloud.api.resources.BaseResource
@@ -51,13 +50,6 @@ open class Provisioner(
 
             override fun indent(): LogContext = this
 
-            override fun unindent(): LogContext = this
-
-            // Nothing in the backend's provisioning path asks for timings; the CLI's log
-            // context is what implements them.
-            override fun withTiming(): TimingLogContext =
-                throw UnsupportedOperationException("the backend log context does not record timings")
-
             override fun info(message: String) {
                 logger.info { message }
             }
@@ -72,10 +64,6 @@ open class Provisioner(
 
             override fun error(message: String) {
                 logger.error { message }
-            }
-
-            override fun success(message: String) {
-                logger.info { message }
             }
 
             override fun bold(message: String) = message

@@ -1,11 +1,9 @@
 package de.solidblocks.utils
 
 import de.solidblocks.cloud.api.log.LogContext
-import de.solidblocks.cloud.api.log.TimingLogContext
 import de.solidblocks.utils.Constants.durationFormatter
 import java.text.DecimalFormat
 import kotlin.time.Duration
-import kotlin.time.TimeSource
 
 object Constants {
     val durationFormatter = DecimalFormat("000.000")
@@ -46,13 +44,6 @@ fun logError(
     duration: Duration? = null,
     context: LogContext? = null,
 ) = log(message, LogLevel.ERROR, source, duration, context)
-
-fun logSuccess(
-    message: String,
-    source: LogSource? = null,
-    duration: Duration? = null,
-    context: LogContext? = null,
-) = log(message, LogLevel.SUCCESS, source, duration, context)
 
 fun logWarning(
     message: String,
@@ -98,19 +89,8 @@ fun log(
             "[$source]"
         }
 
-    val d =
-        duration
-            ?: when (context) {
-                is TimingLogContext -> TimeSource.Monotonic.markNow() - context.start
-                else -> null
-            }
-
     val formattedDuration =
-        if (d == null) {
-            null
-        } else {
-            "[${durationFormatter.format(d.inWholeMilliseconds / 1000f)}s]"
-        }
+        duration?.let { "[${durationFormatter.format(it.inWholeMilliseconds / 1000f)}s]" }
 
     val formattedParts =
         listOfNotNull(formattedSource, formattedDuration, formattedMessage).joinToString(" ")

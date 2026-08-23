@@ -1,7 +1,6 @@
 package de.solidblocks.cloud.api
 
 import de.solidblocks.cloud.api.log.LogContext
-import de.solidblocks.cloud.api.log.TimingLogContext
 import de.solidblocks.cloud.api.resources.BaseResource
 import de.solidblocks.cloud.api.resources.BaseResourceLookup
 
@@ -10,10 +9,6 @@ object TestLogContext : LogContext {
 
     override fun indent(): LogContext = this
 
-    override fun unindent(): LogContext = this
-
-    override fun withTiming(): TimingLogContext = throw UnsupportedOperationException("the test log context does not record timings")
-
     override fun info(message: String) = Unit
 
     override fun warning(message: String) = Unit
@@ -21,8 +16,6 @@ object TestLogContext : LogContext {
     override fun debug(message: String) = Unit
 
     override fun error(message: String) = Unit
-
-    override fun success(message: String) = Unit
 
     override fun bold(message: String) = message
 

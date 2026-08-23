@@ -4,7 +4,6 @@ import de.solidblocks.infra.test.output.OutputLine
 import de.solidblocks.infra.test.output.OutputType
 import de.solidblocks.infra.test.output.TimestampedOutputLine
 import de.solidblocks.utils.LogSource
-import de.solidblocks.utils.log.ConsoleLogContext
 import de.solidblocks.utils.logInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -15,6 +14,7 @@ import java.io.Closeable
 import java.nio.file.Path
 import java.util.*
 import kotlin.time.Duration
+import kotlin.time.TimeSource
 
 data class CommandResult<O : OutputLine>(
     val exitCode: Int,
@@ -73,13 +73,13 @@ abstract class CommandBuilder(
             val stdin = Channel<String>()
 
             val commandRunner = createCommandRunner()
+            val start = TimeSource.Monotonic.markNow()
 
-            val context = ConsoleLogContext.default().withTiming()
             val assertionsResult =
                 async {
                     assertions.map {
                         it.invoke(
-                            CommandRunAssertion(context, commandRunner, stdin, output, timeout),
+                            CommandRunAssertion(commandRunner, stdin, output, timeout),
                         )
                     }
                 }
@@ -93,12 +93,11 @@ abstract class CommandBuilder(
                             OutputType.STDOUT -> LogSource.STDOUT
                             OutputType.STDERR -> LogSource.STDERR
                         },
-                        context,
+                        TimeSource.Monotonic.markNow() - start,
                     )
                 }
 
             CommandRun(
-                context,
                 commandRunner,
                 stdin,
                 result,
