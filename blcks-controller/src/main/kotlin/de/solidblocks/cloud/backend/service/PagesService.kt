@@ -33,6 +33,8 @@ import de.solidblocks.s3.storage.S3StorageBackend
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Component
+import org.springframework.transaction.support.TransactionSynchronization
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.Instant
 import java.util.UUID
 
@@ -177,14 +179,34 @@ class PagesService(
         secretService.create(SecretType.ServiceAccessKey, service.id, RandomSecrets.urlSafeToken())
         secretService.create(SecretType.ServiceSecretKey, service.id, RandomSecrets.urlSafeToken())
         deploy(service, permissions)
+        reconcileAfterCommit()
     }
 
-    override fun afterDeploy(
-        service: ServiceEntity,
-        configuration: Map<String, Any>,
-        permissions: ResourcePermissions,
-    ) {
-        caddyProxyManager.reconcile()
+    /**
+     * A page's routes follow its service row and the domains pointed at it - not anything a
+     * deployment provisions. A pages deployment has no resources, so its diff never finds changes
+     * and no apply job runs, which is why this cannot hang off `afterDeploy`: the page would stay
+     * unreachable until the next periodic reconcile.
+     *
+     * Pushed once the creating or updating transaction commits, so caddy is never handed a route
+     * for a page whose row rolled back.
+     */
+    private fun reconcileAfterCommit() {
+        if (!TransactionSynchronizationManager.isActualTransactionActive()) {
+            caddyProxyManager.reconcile()
+            return
+        }
+
+        TransactionSynchronizationManager.registerSynchronization(
+            object : TransactionSynchronization {
+                // must not throw: the row is committed, and failing here would report an
+                // operation that succeeded as a failure
+                override fun afterCommit() {
+                    runCatching { caddyProxyManager.reconcile() }
+                        .onFailure { logger.error(it) { "reconciling caddy after commit failed" } }
+                }
+            },
+        )
     }
 
     override fun afterUpdate(
@@ -194,6 +216,7 @@ class PagesService(
     ): List<ActivityLogMessage> {
         val messages = changeLog(service, configuration, permissions)
         deploy(service, permissions)
+        reconcileAfterCommit()
         return messages
     }
 

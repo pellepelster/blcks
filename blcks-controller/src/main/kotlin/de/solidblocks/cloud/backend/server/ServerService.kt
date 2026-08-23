@@ -162,6 +162,11 @@ class ServerService(
         logger.info { "creating jobs for ${entity.logText()}" }
         jobManager.createAndScheduleJob(
             entity,
+            ServerDiffJob::class.java,
+            baseConfiguration.diffCheckInterval,
+        )
+        jobManager.createAndScheduleJob(
+            entity,
             ServerHealthCheckJob::class.java,
             baseConfiguration.healthCheckInterval,
         )

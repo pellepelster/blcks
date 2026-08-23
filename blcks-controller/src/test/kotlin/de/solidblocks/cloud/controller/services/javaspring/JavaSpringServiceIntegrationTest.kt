@@ -4,7 +4,9 @@ import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.DeploymentResourceId
+import de.solidblocks.base.entities.EnvironmentName
 import de.solidblocks.base.entities.ServerId
+import de.solidblocks.base.entities.ServiceName
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
@@ -33,8 +35,6 @@ import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
-import io.kotest.matchers.string.shouldEndWith
-import io.kotest.matchers.string.shouldStartWith
 import org.awaitility.kotlin.atMost
 import org.awaitility.kotlin.await
 import org.awaitility.kotlin.until
@@ -232,9 +232,12 @@ class JavaSpringServiceIntegrationTest
             // the deployment owns its server, named after the pair it belongs to
             val server = deployment["server"].shouldNotBeNull()
             val serverName = server["name"].asText()
-            serverName shouldStartWith
-                "${tenant.name.name}-${environment["name"].asText()}-${service["name"].asText()}-"
-            serverName shouldEndWith server["resourceId"].asText()
+            serverName shouldBe
+                serverName(
+                    TenantName(tenant.name.name),
+                    EnvironmentName(environment["name"].asText()),
+                    ServiceName(service["name"].asText()),
+                )
 
             // What the machine is called at its provider, from the one function that decides
             // that - the api reports the display name, which is a different string. Registered

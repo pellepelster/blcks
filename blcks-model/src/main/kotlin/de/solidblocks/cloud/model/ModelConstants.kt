@@ -43,19 +43,6 @@ object ModelConstants {
         index: Int = 0,
     ) = "${tenant.name}-${environment.name}-${service.name}-$role-$index"
 
-    /*
-    fun serverName(entity: BaseServerEntity) =
-        when (entity) {
-            is EnvironmentServerEntity -> serverName(
-                entity.environment.tenant.name,
-                entity.environment.name,
-                entity.name
-            )
-
-            else -> throw IllegalArgumentException("Server type ${entity::class.simpleName} is not supported")
-        }
-*/
-
     fun resourceGroupName(entity: DeploymentEntity) = "deployment-${entity.resourceId}"
 
     fun resourceGroupName(entity: EnvironmentEntity) = "environment-${entity.resourceId}"

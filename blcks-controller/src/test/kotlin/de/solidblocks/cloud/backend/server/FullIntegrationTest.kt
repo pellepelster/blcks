@@ -1,6 +1,5 @@
 package de.solidblocks.cloud.backend.server
 
-import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.log.ActivityLogService
@@ -74,7 +73,7 @@ class FullIntegrationTest
         }
 
         @Test
-        fun `server creation provisioning flow`(modelTestbed: ModelTestbed) {
+        fun `a created tenant, its environment and a server in it all reach ok`(modelTestbed: ModelTestbed) {
             val tenant = tenantService.create(randomName("tenant"), adminPermissions())
 
             await withPollInterval (ofSeconds(1)) atMost (20.seconds.toJavaDuration()) until {
@@ -95,32 +94,15 @@ class FullIntegrationTest
 
             healthService.latest(server.server.id) shouldBe null
 
+            // A server provisions nothing of its own any more: the machine, its size and the roles
+            // applied to it belong to the deployment that runs on it, so the server's own job only
+            // reports the row as ok and there is no pending/apply cycle to wait through. What a
+            // deployment does to a real machine - ansible running, its events landing in the
+            // activity log - is covered by JavaSpringServiceIntegrationTest.
             await withPollInterval (ofSeconds(1)) atMost (ofMinutes(1)) until {
                 val status = statusService.latest(server.server.id, ServerStatus::class)?.status
                 println("${server.server.logText()}: $status")
-                status == ServerStatus.pending
-            }
-
-            await withPollInterval (ofSeconds(5)) atMost (ofMinutes(4)) until {
-                val status = statusService.latest(server.server.id, ServerStatus::class)?.status
-                println("${server.server.logText()}: $status")
                 status == ServerStatus.ok
-            }
-
-            // the http_notify callback POSTs each event synchronously before ansible-playbook
-            // exits, so once the apply reports ok the task events have been received over
-            // HTTP (authenticated with the server's api secret) and recorded in the
-            // server's activity log
-            await withPollInterval (ofSeconds(1)) atMost (20.seconds.toJavaDuration()) until {
-                activityLogService
-                    .logs(adminPermissions(), server.server.id)
-                    .entries
-                    .any { it.line.startsWith("ansible task '") }
-            }
-
-            // await withPollInterval (ofSeconds(1)) atMost (ofMinutes(5)) until {
-            await until {
-                healthService.latest(server.server.id)?.status == HealthStatus.healthy
             }
         }
     }

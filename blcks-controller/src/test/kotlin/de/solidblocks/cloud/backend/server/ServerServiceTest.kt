@@ -20,7 +20,6 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminP
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import io.kotest.assertions.throwables.shouldThrow
-import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -154,7 +153,7 @@ class ServerServiceTest
             server.environment.id shouldBe otherEnvironment.id
             server.name.name shouldBe ModelConstants.serverName(otherEnvironment.tenant.name, otherEnvironment.name, service.name)
             server.name.name shouldBe
-                "${fixture.tenant.name.name}-${otherEnvironment.name.name}-${service.name.name}-${server.resourceId.id}"
+                "${fixture.tenant.name.name}-${otherEnvironment.name.name}-${service.name.name}-default-0"
             modelTestbed.secretsRepository.get(SecretType.ServerSshPrivateKey, server.id).shouldNotBeNull()
             modelTestbed.secretsRepository.get(SecretType.ServerApiSecret, server.id).shouldNotBeNull()
         }

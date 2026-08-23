@@ -62,10 +62,10 @@ class JavaSpringServiceResourceGroupTest
 
             val group = javaSpringService.createResourceGroup(deployment)
 
-            // what the machine is called at its provider: tenant, environment, then the server
+            // what the machine is called at its provider: the name the deployment's pair derives
             val name = serverName(fixture.environment.tenant.name, fixture.environment.name, fixture.service.name)
             name shouldBe
-                "${fixture.environment.tenant.resourceId}-${fixture.environment.resourceId}-${fixture.server.resourceId}"
+                "${fixture.environment.tenant.name.name}-${fixture.environment.name.name}-${fixture.service.name.name}-default-0"
 
             val vm = group.resources.filterIsInstance<LibvirtVm>().single()
             vm.name shouldBe name

@@ -148,7 +148,7 @@ class DeploymentServiceTest
 
             val serverReference = deployment.server.shouldNotBeNull()
             serverReference.name.name shouldBe
-                "${fixture.tenant.name.name}-${fixture.environment.name.name}-${service.name.name}-${serverReference.resourceId.id}"
+                "${fixture.tenant.name.name}-${fixture.environment.name.name}-${service.name.name}-default-0"
 
             val server =
                 modelTestbed.environmentServersRepository
