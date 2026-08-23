@@ -1,8 +1,6 @@
 package de.solidblocks.cloud.api.log
 
 interface LogContext {
-    val indent: Int
-
     fun indent(): LogContext
 
     fun info(message: String)

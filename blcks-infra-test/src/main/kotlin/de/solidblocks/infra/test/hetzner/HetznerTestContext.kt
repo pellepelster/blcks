@@ -13,12 +13,12 @@ import de.solidblocks.hetzner.cloud.resources.VolumeFormat
 import de.solidblocks.infra.test.TestContext
 import de.solidblocks.infra.test.cloudinit.cloudInitTestContext
 import de.solidblocks.infra.test.host.hostTestContext
+import de.solidblocks.infra.test.output.logInfo
+import de.solidblocks.infra.test.output.logWarning
 import de.solidblocks.infra.test.ssh.sshTestContext
 import de.solidblocks.infra.test.testLabels
 import de.solidblocks.ssh.SSHKeyUtils
 import de.solidblocks.ssh.toPem
-import de.solidblocks.utils.logInfo
-import de.solidblocks.utils.logWarning
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.nio.file.Files

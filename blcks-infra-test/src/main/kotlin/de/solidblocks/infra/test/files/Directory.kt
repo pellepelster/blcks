@@ -1,6 +1,6 @@
 package de.solidblocks.infra.test.files
 
-import de.solidblocks.utils.logInfo
+import de.solidblocks.infra.test.output.logInfo
 import java.io.Closeable
 import java.nio.file.Files
 import java.nio.file.Path

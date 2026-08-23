@@ -1,8 +1,8 @@
 package de.solidblocks.infra.test.terraform
 
 import de.solidblocks.infra.test.detectGolangPlatform
-import de.solidblocks.utils.LogSource
-import de.solidblocks.utils.logInfo
+import de.solidblocks.infra.test.output.LogSource
+import de.solidblocks.infra.test.output.logInfo
 import de.solidblocks.utils.sha256MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

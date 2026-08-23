@@ -6,9 +6,9 @@ import com.amazonaws.services.s3.model.BucketTaggingConfiguration
 import com.amazonaws.services.s3.model.SetBucketTaggingConfigurationRequest
 import com.amazonaws.services.s3.model.TagSet
 import de.solidblocks.infra.test.TestContext
+import de.solidblocks.infra.test.output.logInfo
+import de.solidblocks.infra.test.output.logWarning
 import de.solidblocks.infra.test.testLabels
-import de.solidblocks.utils.logInfo
-import de.solidblocks.utils.logWarning
 
 fun awsTestContext(testId: String? = null) = AwsTestContext(testId)
 

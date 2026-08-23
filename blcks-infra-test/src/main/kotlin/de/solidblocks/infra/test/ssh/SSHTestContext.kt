@@ -2,8 +2,8 @@ package de.solidblocks.infra.test.ssh
 
 import de.solidblocks.infra.test.TestContext
 import de.solidblocks.infra.test.cloudinit.cloudInitTestContext
+import de.solidblocks.infra.test.output.logInfo
 import de.solidblocks.ssh.SSHKeyUtils
-import de.solidblocks.utils.logInfo
 import java.nio.file.Path
 import java.security.KeyPair
 

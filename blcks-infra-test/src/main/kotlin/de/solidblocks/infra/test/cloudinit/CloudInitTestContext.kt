@@ -1,12 +1,12 @@
 package de.solidblocks.infra.test.cloudinit
 
 import de.solidblocks.infra.test.TestContext
+import de.solidblocks.infra.test.output.LogSource
+import de.solidblocks.infra.test.output.logError
+import de.solidblocks.infra.test.output.logInfo
+import de.solidblocks.infra.test.output.logWarning
 import de.solidblocks.infra.test.ssh.sshTestContext
 import de.solidblocks.ssh.SSHKeyUtils
-import de.solidblocks.utils.LogSource
-import de.solidblocks.utils.logError
-import de.solidblocks.utils.logInfo
-import de.solidblocks.utils.logWarning
 import kotlinx.serialization.json.Json
 import java.security.KeyPair
 

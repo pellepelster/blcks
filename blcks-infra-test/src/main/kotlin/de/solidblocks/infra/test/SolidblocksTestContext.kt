@@ -7,10 +7,10 @@ import de.solidblocks.infra.test.docker.dockerTestContext
 import de.solidblocks.infra.test.files.tempDir
 import de.solidblocks.infra.test.hetzner.hetznerTestContext
 import de.solidblocks.infra.test.host.hostTestContext
+import de.solidblocks.infra.test.output.logInfo
 import de.solidblocks.infra.test.ssh.sshTestContext
 import de.solidblocks.infra.test.terraform.terraformTestContext
 import de.solidblocks.ssh.SSHKeyUtils
-import de.solidblocks.utils.logInfo
 import localTestContext
 import java.io.Closeable
 import java.nio.file.Path

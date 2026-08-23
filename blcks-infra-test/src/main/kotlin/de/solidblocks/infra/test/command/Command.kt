@@ -1,10 +1,10 @@
 package de.solidblocks.infra.test.command
 
+import de.solidblocks.infra.test.output.LogSource
 import de.solidblocks.infra.test.output.OutputLine
 import de.solidblocks.infra.test.output.OutputType
 import de.solidblocks.infra.test.output.TimestampedOutputLine
-import de.solidblocks.utils.LogSource
-import de.solidblocks.utils.logInfo
+import de.solidblocks.infra.test.output.logInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel

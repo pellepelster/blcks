@@ -1,6 +1,6 @@
 package de.solidblocks.infra.test.output
 
-import de.solidblocks.utils.logInfo
+import de.solidblocks.infra.test.output.logInfo
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.withTimeout

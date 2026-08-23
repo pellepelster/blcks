@@ -45,9 +45,6 @@ open class Provisioner(
 
     val nullLogger =
         object : LogContext {
-            override val indent: Int
-                get() = 1
-
             override fun indent(): LogContext = this
 
             override fun info(message: String) {

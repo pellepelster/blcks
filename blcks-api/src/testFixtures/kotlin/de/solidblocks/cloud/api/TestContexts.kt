@@ -5,8 +5,6 @@ import de.solidblocks.cloud.api.resources.BaseResource
 import de.solidblocks.cloud.api.resources.BaseResourceLookup
 
 object TestLogContext : LogContext {
-    override val indent: Int get() = 0
-
     override fun indent(): LogContext = this
 
     override fun info(message: String) = Unit
