@@ -17,7 +17,6 @@ import de.solidblocks.cloud.api.diff.ResourceDiffStatus.unknown
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.up_to_date
 import de.solidblocks.cloud.api.diff.logText
 import de.solidblocks.cloud.api.endpoint.Endpoint
-import de.solidblocks.cloud.api.log.LogContext
 import de.solidblocks.cloud.api.resources.BaseInfrastructureResource
 import de.solidblocks.cloud.api.resources.BaseInfrastructureResourceRuntime
 import de.solidblocks.cloud.api.resources.BaseResource
@@ -43,31 +42,6 @@ open class Provisioner(
 
     private val logger = KotlinLogging.logger {}
 
-    val nullLogger =
-        object : LogContext {
-            override fun indent(): LogContext = this
-
-            override fun info(message: String) {
-                logger.info { message }
-            }
-
-            override fun warning(message: String) {
-                logger.warn { message }
-            }
-
-            override fun debug(message: String) {
-                logger.debug { message }
-            }
-
-            override fun error(message: String) {
-                logger.error { message }
-            }
-
-            override fun bold(message: String) = message
-
-            override fun dim(message: String) = message
-        }
-
     // Nested lookups resolve through the registry with this same context.
     private fun lookupContext(): ProvisionerLookupContext =
         object : ProvisionerLookupContext {
@@ -78,8 +52,6 @@ open class Provisioner(
     private fun diffContext(): ProvisionerDiffContext {
         val lookupContext = lookupContext()
         return object : ProvisionerDiffContext {
-            override val log = nullLogger
-
             override fun <T : Any> attribute(type: KClass<T>) = this@Provisioner.attribute(type)
 
             // The backend diffs every resource itself, so nothing is ever pending.
@@ -93,8 +65,6 @@ open class Provisioner(
     private fun applyContext(): ProvisionerApplyContext {
         val lookupContext = lookupContext()
         return object : ProvisionerApplyContext {
-            override val log = nullLogger
-
             override fun <T : Any> attribute(type: KClass<T>) = this@Provisioner.attribute(type)
 
             override fun <RuntimeType, ResourceLookupType : BaseResourceLookup<RuntimeType>> lookup(lookup: ResourceLookupType) =
@@ -105,8 +75,6 @@ open class Provisioner(
     private fun destroyContext(): ProvisionerDestroyContext {
         val lookupContext = lookupContext()
         return object : ProvisionerDestroyContext {
-            override val log = nullLogger
-
             override fun <T : Any> attribute(type: KClass<T>) = this@Provisioner.attribute(type)
 
             override fun <RuntimeType, ResourceLookupType : BaseResourceLookup<RuntimeType>> lookup(lookup: ResourceLookupType) =
@@ -115,16 +83,17 @@ open class Provisioner(
     }
 
     fun diff(resourceGroups: List<ResourceGroup>): Result<Map<ResourceGroup, List<ResourceDiff>>> =
-        diff(resourceGroups, { false }, nullLogger)
+        diff(resourceGroups, { false }, ActivityLogContext.loggerOnly())
 
     suspend fun apply(resources: List<BaseInfrastructureResource<*>>): Result<Unit> = applyResources(resources)
 
-    fun apply(resourceGroupDiffs: Map<ResourceGroup, List<ResourceDiff>>): Result<Unit> = apply(resourceGroupDiffs, nullLogger)
+    fun apply(resourceGroupDiffs: Map<ResourceGroup, List<ResourceDiff>>): Result<Unit> =
+        apply(resourceGroupDiffs, ActivityLogContext.loggerOnly())
 
     fun diff(
         resourceGroups: List<ResourceGroup>,
         taintCallback: (BaseInfrastructureResource<*>) -> Boolean,
-        log: LogContext,
+        log: ActivityLogContext,
     ): Result<Map<ResourceGroup, List<ResourceDiff>>> {
         val changedResources = mutableListOf<BaseInfrastructureResource<*>>()
         val taintedResources = mutableSetOf<BaseInfrastructureResource<*>>()
@@ -134,7 +103,7 @@ open class Provisioner(
                 .map { resourceGroup ->
                     val resourceGroupLogContext = log.indent()
 
-                    resourceGroupLogContext.info(log.bold("planning changes for resource group ${resourceGroup.name}"))
+                    resourceGroupLogContext.info("planning changes for resource group ${resourceGroup.name}")
                     val diffLogContext = resourceGroupLogContext.indent()
 
                     val diffs =
@@ -159,18 +128,18 @@ open class Provisioner(
                         when (it.status) {
                             unknown -> log.warning("could not determine status for $resource")
 
-                            missing -> diffLogContext.info(log.bold("will create $resource"))
+                            missing -> diffLogContext.info("will create $resource")
 
-                            up_to_date -> diffLogContext.info(log.dim("$resource is up-to-date"))
+                            up_to_date -> diffLogContext.info("$resource is up-to-date")
 
                             has_changes -> {
                                 if (it.needsRecreate()) {
-                                    diffLogContext.info(log.bold("$resource has breaking changes and needs to be re-created"))
+                                    diffLogContext.info("$resource has breaking changes and needs to be re-created")
                                 } else {
-                                    diffLogContext.info(log.bold("$resource has pending changes"))
+                                    diffLogContext.info("$resource has pending changes")
                                 }
                                 it.changes.forEach { change ->
-                                    diffLogContext.indent().info(log.bold("- ${change.logText()}"))
+                                    diffLogContext.indent().info("- ${change.logText()}")
                                 }
                             }
 
@@ -181,7 +150,7 @@ open class Provisioner(
                                 return Error(message ?: "<unknown duplicate error message for $resource>")
                             }
 
-                            tainted -> diffLogContext.info(log.bold("$resource is tainted"))
+                            tainted -> diffLogContext.info("$resource is tainted")
                         }
                     }
 
@@ -196,7 +165,7 @@ open class Provisioner(
         context: ProvisionerDiffContext,
         taintCallback: (BaseInfrastructureResource<*>) -> Boolean,
         taintedResources: MutableSet<BaseInfrastructureResource<*>>,
-        log: LogContext,
+        log: ActivityLogContext,
     ): Result<List<ResourceDiff>> =
         runBlocking {
             logger.info { "creating diff for ${resourceGroup.logText()}" }
@@ -291,7 +260,7 @@ open class Provisioner(
 
     fun apply(
         resourceGroupDiffs: Map<ResourceGroup, List<ResourceDiff>>,
-        log: LogContext,
+        log: ActivityLogContext,
     ): Result<Unit> {
         val applyContext = applyContext()
 
@@ -372,7 +341,7 @@ open class Provisioner(
     open suspend fun waitForEndpoint(
         it: Endpoint,
         context: ProvisionerApplyContext,
-        log: LogContext,
+        log: ActivityLogContext,
     ): Result<Unit> = Success(Unit)
 }
 

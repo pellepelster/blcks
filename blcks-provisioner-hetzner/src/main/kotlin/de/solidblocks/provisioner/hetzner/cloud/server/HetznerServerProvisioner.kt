@@ -82,7 +82,7 @@ class HetznerServerProvisioner(
         if (server == null) {
             logger.info { "server '${resource.name}' not found, creating" }
 
-            context.log.debug(
+            logger.debug(
                 "using ssh key(s): ${
                     sshKeys.let {
                         if (it.isEmpty()) {
@@ -93,7 +93,7 @@ class HetznerServerProvisioner(
                     }
                 }",
             )
-            context.log.debug(
+            logger.debug(
                 "using volume(s): ${
                     volumes.let {
                         if (it.isEmpty()) {
@@ -134,7 +134,7 @@ class HetznerServerProvisioner(
 
             if (
                 !api.servers.waitForAction(createRequest.action) {
-                    context.log.info("waiting for creation of ${resource.logText()}")
+                    logger.info("waiting for creation of ${resource.logText()}")
                 }
             ) {
                 return Error(
@@ -164,7 +164,7 @@ class HetznerServerProvisioner(
                             ServerNetworkAttachRequest(subnet.network, resource.privateIp),
                         )
                     api.networks.waitForAction(action) {
-                        context.log.info("waiting for attachment to ${subnet.logText()}")
+                        logger.info("waiting for attachment to ${subnet.logText()}")
                     }
                 } catch (e: HetznerApiException) {
                     if (e.error.code != HetznerApiErrorType.SERVER_ALREADY_ATTACHED) {
@@ -182,13 +182,13 @@ class HetznerServerProvisioner(
             if (floatingIp.assigneeId != server.id) {
                 val action = api.floatingIps.assign(floatingIp.id, server.id)
                 api.floatingIps.waitForAction(action) {
-                    context.log.info("waiting for assignment of ${resource.floatingIp.logText()} to ${resource.logText()}")
+                    logger.info("waiting for assignment of ${resource.floatingIp.logText()} to ${resource.logText()}")
                 }
             }
         }
 
         return lookup(resource.asLookup(), context)?.let {
-            context.log.debug("${resource.logText()} has public ip ${it.publicIpv4 ?: "<none>"}")
+            logger.debug("${resource.logText()} has public ip ${it.publicIpv4 ?: "<none>"}")
             // on every apply, not only creation: a re-created machine carries a new address, and
             // whoever attached the callback wants the current one
             resource.afterApplyCallback?.invoke(it)
@@ -335,11 +335,11 @@ class HetznerServerProvisioner(
     ) = lookupInternal(lookup, context)?.let {
         val delete = api.servers.delete(it.id)
         api.servers.waitForAction(delete) {
-            context.log.info("waiting for deletion of ${lookup.logText()}")
+            logger.info("waiting for deletion of ${lookup.logText()}")
         }
 
         WaitConfig(10, 2.seconds).waitForCondition {
-            context.log.info("waiting for deletion of ${lookup.logText()}")
+            logger.info("waiting for deletion of ${lookup.logText()}")
             api.volumes.list().none { it.server == it.id }
         }
     } ?: false

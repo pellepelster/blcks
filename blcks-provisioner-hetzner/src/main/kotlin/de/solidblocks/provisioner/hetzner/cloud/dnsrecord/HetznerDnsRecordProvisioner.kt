@@ -110,7 +110,7 @@ class HetznerDnsRecordProvisioner(
                 }
 
                 if (runtime?.publicIpv4 == null) {
-                    context.log.warning("server ${it.logText()} has no public ip address")
+                    logger.warn("server ${it.logText()} has no public ip address")
                 }
 
                 runtime?.publicIpv4
@@ -137,7 +137,7 @@ class HetznerDnsRecordProvisioner(
                         .dnsRrSets(zone.name)
                         .updateTTL(resource.name, resource.type, DnsRRSetsTTLUpdateRequest(resource.ttl))
                 api.dnsRrSets(zone.name).waitForAction(ttlUpdateResult.action) {
-                    context.log.info("waiting for TTL update on ${resource.logText()}")
+                    logger.info("waiting for TTL update on ${resource.logText()}")
                 }
             }
 
@@ -162,7 +162,7 @@ class HetznerDnsRecordProvisioner(
                             ),
                         )
                 api.dnsRrSets(zone.name).waitForAction(ttlUpdateResult.action) {
-                    context.log.info("waiting for record update on ${resource.logText()}")
+                    logger.info("waiting for record update on ${resource.logText()}")
                 }
             }
         } else {

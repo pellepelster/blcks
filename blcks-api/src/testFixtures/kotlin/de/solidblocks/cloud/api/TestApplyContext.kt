@@ -1,6 +1,5 @@
 package de.solidblocks.cloud.api
 
-import de.solidblocks.cloud.api.log.LogContext
 import de.solidblocks.cloud.api.resources.BaseInfrastructureResourceRuntime
 import de.solidblocks.cloud.api.resources.BaseResource
 import de.solidblocks.cloud.api.resources.BaseResourceLookup
@@ -23,8 +22,6 @@ open class TestProvisionerContext(
     ProvisionerDiffContext,
     ProvisionerApplyContext,
     ProvisionerDestroyContext {
-    override val log: LogContext get() = TestLogContext
-
     override fun hasPendingChange(resource: BaseResource) = false
 
     override fun <T : Any> attribute(type: KClass<T>): T? = attributes.firstOrNull { type.java.isInstance(it) }?.let { type.java.cast(it) }

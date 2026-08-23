@@ -244,7 +244,7 @@ class JavaSpringServiceIntegrationTest
                 deploymentService
                     .get(DeploymentId(UUID.fromString(deployment["id"].asText())), adminPermissions())
                     .shouldNotBeNull()
-                    .let { serverName(it) }
+                    .let { serverName(it.environment.tenant.name, it.environment.name, it.service.name) }
                     .shouldNotBeNull()
             createdServer = machineName
 

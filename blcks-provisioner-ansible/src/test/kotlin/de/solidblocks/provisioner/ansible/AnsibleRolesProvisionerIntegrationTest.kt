@@ -7,7 +7,6 @@ import de.solidblocks.cloud.api.ProvisionerApplyContext
 import de.solidblocks.cloud.api.Success
 import de.solidblocks.cloud.api.TestDestroyContext
 import de.solidblocks.cloud.api.TestDiffContext
-import de.solidblocks.cloud.api.TestLogContext
 import de.solidblocks.cloud.api.TestLookupContext
 import de.solidblocks.cloud.api.diff.ResourceDiff
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus
@@ -57,8 +56,6 @@ class AnsibleRolesProvisionerIntegrationTest {
 
             val applyContext =
                 object : ProvisionerApplyContext {
-                    override val log = TestLogContext
-
                     override fun <RuntimeType, ResourceLookupType : BaseResourceLookup<RuntimeType>> lookup(
                         lookup: ResourceLookupType,
                     ): RuntimeType? =

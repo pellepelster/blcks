@@ -6,7 +6,6 @@ import de.solidblocks.cloud.api.Result
 import de.solidblocks.cloud.api.Success
 import de.solidblocks.cloud.api.TestProvisionerContext
 import de.solidblocks.cloud.api.endpoint.Endpoint
-import de.solidblocks.cloud.api.log.LogContext
 import de.solidblocks.cloud.provisioner.ProvisionersRegistry
 
 /**
@@ -15,8 +14,8 @@ import de.solidblocks.cloud.provisioner.ProvisionersRegistry
  */
 fun testContext(vararg lookupProviders: ResourceLookupProvider<*, *>) = TestProvisionerContext(lookupProviders.toList())
 
-/** Stands in for the backend's null logger in the flow tests. */
-val TEST_LOG = Provisioner(ProvisionersRegistry()).nullLogger
+/** A run that belongs to no entity: every line reaches the application log, none is recorded. */
+val TEST_LOG = ActivityLogContext.loggerOnly()
 
 /**
  * The provisioner under test, with the endpoint wait stubbed so the tests can drive the
@@ -30,6 +29,6 @@ class TestableProvisioner(
     override suspend fun waitForEndpoint(
         it: Endpoint,
         context: ProvisionerApplyContext,
-        log: LogContext,
+        log: ActivityLogContext,
     ) = waitForEndpointResult(it)
 }

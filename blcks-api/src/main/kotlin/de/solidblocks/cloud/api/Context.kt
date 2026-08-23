@@ -1,6 +1,5 @@
 package de.solidblocks.cloud.api
 
-import de.solidblocks.cloud.api.log.LogContext
 import de.solidblocks.cloud.api.resources.BaseResource
 import de.solidblocks.cloud.api.resources.BaseResourceLookup
 import kotlin.reflect.KClass
@@ -11,10 +10,6 @@ interface ProvisionerLookupContext {
 
 fun <RuntimeType, ResourceLookupType : BaseResourceLookup<RuntimeType>> ProvisionerLookupContext.ensureLookup(lookup: ResourceLookupType) =
     lookup(lookup) ?: throw RuntimeException("${lookup.logText()} not found")
-
-interface ProvisionerLogContext {
-    val log: LogContext
-}
 
 /**
  * Per-run data the run's owner handed every provisioner, keyed by type - the identity an ansible
@@ -32,7 +27,6 @@ inline fun <reified T : Any> ProvisionerRunContext.attribute(): T? = attribute(T
 
 interface ProvisionerDiffContext :
     ProvisionerLookupContext,
-    ProvisionerLogContext,
     ProvisionerRunContext {
     /**
      * Whether an earlier diff in the same run already found changes for [resource] - a
@@ -43,10 +37,8 @@ interface ProvisionerDiffContext :
 
 interface ProvisionerApplyContext :
     ProvisionerLookupContext,
-    ProvisionerLogContext,
     ProvisionerRunContext
 
 interface ProvisionerDestroyContext :
     ProvisionerLookupContext,
-    ProvisionerLogContext,
     ProvisionerRunContext

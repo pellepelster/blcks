@@ -30,7 +30,6 @@ class EnvironmentServersRepository(
         name: String,
         environment: EnvironmentId,
         permissions: ResourcePermissions,
-        resourceId: String = ModelConstants.newResourceId(),
     ): EnvironmentServerEntity =
         servers.create(
             serverType,
@@ -38,7 +37,7 @@ class EnvironmentServersRepository(
             tenant = null,
             environment = environment,
             permissions,
-            resourceId,
+            ModelConstants.newResourceId(),
         ) as EnvironmentServerEntity
 
     override fun list(

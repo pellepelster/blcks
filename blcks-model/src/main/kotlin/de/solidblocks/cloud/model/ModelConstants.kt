@@ -1,17 +1,13 @@
 package de.solidblocks.cloud.model
 
 import com.github.f4b6a3.uuid.UuidCreator
-import de.solidblocks.base.entities.ServerResourceId
+import de.solidblocks.base.entities.EnvironmentName
+import de.solidblocks.base.entities.ServiceName
+import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.references.EnvironmentEntityReference
 import de.solidblocks.cloud.model.references.TenantEntityReference
-import de.solidblocks.cloud.model.servers.BaseServerEntity
-import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
-import de.solidblocks.cloud.model.servers.ServerEntity
-import de.solidblocks.cloud.model.servers.TenantServerEntity
-import de.solidblocks.cloud.model.services.ServiceEntity
-import de.solidblocks.cloud.model.tenants.TenantEntity
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
@@ -33,65 +29,36 @@ object ModelConstants {
 
     const val DEFAULT_RESOURCE_GROUP_NAME = "default"
 
-    fun tenantResourceId(entity: TenantEntity) = tenantResourceId(entity.toReference())
-
     fun tenantResourceId(entity: TenantEntityReference) = entity.resourceId
-
-    fun environmentResourceId(entity: EnvironmentEntity) = environmentResourceId(entity.toReference())
 
     fun environmentResourceId(entity: EnvironmentEntityReference) = "${tenantResourceId(entity.tenant)}-${entity.resourceId}"
 
     fun deploymentResourceId(entity: DeploymentEntity) = "deployment-${environmentResourceId(entity.environment)}-${entity.resourceId}"
 
-    /**
-     * What a server is called at the provider it runs on. Every tenant's machines share one
-     * provider account, so a name has to be unique across all of them - display names are only
-     * unique inside their own environment - and it has to stay put for the machine's whole life,
-     * which is what resource ids give.
-     *
-     * The single definition of that name: a deployment carries its server only as a reference, so
-     * the environment comes from whoever holds it, but both sides name the same server the same.
-     */
     fun serverName(
-        environment: EnvironmentEntityReference,
-        server: ServerResourceId,
-    ) = "${environmentResourceId(environment)}-$server"
+        tenant: TenantName,
+        environment: EnvironmentName,
+        service: ServiceName,
+        role: String = "default",
+        index: Int = 0,
+    ) = "${tenant.name}-${environment.name}-${service.name}-$role-$index"
 
-    fun serverName(entity: EnvironmentServerEntity) = serverName(entity.environment, entity.resourceId)
-
-    /**
-     * What the server a deployment runs on is called in the console: where it belongs spelled out
-     * - tenant, environment, service - with its own resource id making it unique. The user never
-     * picks this name, so it is composed here and nowhere else; a prefix assembled at a call site
-     * and completed somewhere else is a name no single place can be read off.
-     */
-    fun serverName(
-        environment: EnvironmentEntity,
-        service: ServiceEntity,
-        server: String,
-    ) = "${environment.tenant.name.name}-${environment.name.name}-${service.name.name}-$server"
-
-    fun serverName(deployment: DeploymentEntity) = deployment.server?.let { serverName(deployment.environment, it.resourceId) }
-
-    fun serverResourceId(entity: BaseServerEntity) =
+    /*
+    fun serverName(entity: BaseServerEntity) =
         when (entity) {
-            is ServerEntity -> entity.resourceId.id
-            is TenantServerEntity -> "${tenantResourceId(entity.tenant)}-${entity.resourceId}"
-            is EnvironmentServerEntity -> serverName(entity)
+            is EnvironmentServerEntity -> serverName(
+                entity.environment.tenant.name,
+                entity.environment.name,
+                entity.name
+            )
+
+            else -> throw IllegalArgumentException("Server type ${entity::class.simpleName} is not supported")
         }
+*/
 
-    /**
-     * What a resource group is called, for every entity that provisions one. The name is what the
-     * provisioner reconciles against, so it has to name the same group on every run - which is why
-     * it is derived here, once per entity kind, and never assembled at the call site.
-     *
-     * A deployment's group is named after its service: the deployments of a service in an
-     * environment supersede one another, and the machine and roles they own are the same group
-     * throughout.
-     */
-    fun resourceGroupName(entity: DeploymentEntity) = entity.service.resourceId.id
+    fun resourceGroupName(entity: DeploymentEntity) = "deployment-${entity.resourceId}"
 
-    fun resourceGroupName(entity: EnvironmentServerEntity) = "server-${serverResourceId(entity)}"
+    fun resourceGroupName(entity: EnvironmentEntity) = "environment-${entity.resourceId}"
 
     /** All of a tenant's data below the storage root - one recursive delete wipes the tenant. */
     fun tenantDataDir(tenantResourceId: String) = "tenants/$tenantResourceId"

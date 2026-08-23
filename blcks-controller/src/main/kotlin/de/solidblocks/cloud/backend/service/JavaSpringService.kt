@@ -154,7 +154,7 @@ class JavaSpringService(
         val groupName = ModelConstants.resourceGroupName(deployment)
 
         val server = deployment.server ?: return ResourceGroup(groupName)
-        val name = serverName(deployment.environment, server.resourceId)
+        val serverName = serverName(deployment.environment.tenant.name, deployment.environment.name, deployment.service.name)
 
         val view =
             serverService.get(server.id, adminPermissions())
@@ -171,7 +171,7 @@ class JavaSpringService(
                 .forProvider(view.serverType.provider)
                 .create(
                     ServerRequest(
-                        name,
+                        serverName,
                         server.id,
                         view.serverType,
                         sshPublicKey = publicKey,

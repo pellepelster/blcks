@@ -113,20 +113,6 @@ class ServerServiceTest
         }
 
         @Test
-        fun `a server provisions nothing of its own`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.tenantFixture()
-            val serverType = seedServerType(providerService, serverTypeService, "cx21")
-            val server =
-                serverService
-                    .create(fixture.tenant.id, "web-1", serverType.id, fixture.tenant.permissions)
-                    .server
-                    .shouldBeInstanceOf<EnvironmentServerEntity>()
-
-            // the machine and what runs on it belong to the deployment's group now
-            serverService.createResourceGroup(server).resources.shouldBeEmpty()
-        }
-
-        @Test
         fun `create rejects an unknown server type`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
 
@@ -166,7 +152,7 @@ class ServerServiceTest
 
             val server = view.server.shouldBeInstanceOf<EnvironmentServerEntity>()
             server.environment.id shouldBe otherEnvironment.id
-            server.name.name shouldBe ModelConstants.serverName(otherEnvironment, service, server.resourceId.id)
+            server.name.name shouldBe ModelConstants.serverName(otherEnvironment.tenant.name, otherEnvironment.name, service.name)
             server.name.name shouldBe
                 "${fixture.tenant.name.name}-${otherEnvironment.name.name}-${service.name.name}-${server.resourceId.id}"
             modelTestbed.secretsRepository.get(SecretType.ServerSshPrivateKey, server.id).shouldNotBeNull()

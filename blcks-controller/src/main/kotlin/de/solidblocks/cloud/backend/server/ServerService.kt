@@ -7,13 +7,11 @@ import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerName
 import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.TenantId
-import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.model.ModelConstants
-import de.solidblocks.cloud.model.ModelConstants.newResourceId
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -97,16 +95,13 @@ class ServerService(
         service: ServiceEntity,
         serverType: ServerTypeId,
         permissions: ResourcePermissions,
-    ): ServerView {
-        val resourceId = newResourceId()
-        return create(
+    ): ServerView =
+        create(
             environment.id,
-            ModelConstants.serverName(environment, service, resourceId),
+            ModelConstants.serverName(environment.tenant.name, environment.name, service.name),
             serverType,
             permissions,
-            resourceId,
         )
-    }
 
     @Transactional
     fun create(
@@ -114,7 +109,6 @@ class ServerService(
         name: String,
         serverType: ServerTypeId,
         permissions: ResourcePermissions,
-        resourceId: String = newResourceId(),
     ): ServerView {
         val resolvedServerType =
             serverTypeService.get(serverType, permissions)
@@ -130,7 +124,6 @@ class ServerService(
                 name,
                 resolvedEnvironment.id,
                 permissions,
-                resourceId,
             )
         activityLogService.log(
             server,
@@ -158,26 +151,21 @@ class ServerService(
     }
 
     @PostConstruct
-    fun createJobs() = jobManager.createJobsForExisting("server", { environmentServersRepository.list(adminPermissions()) }, ::createJobs)
+    fun createJobs() =
+        jobManager.createJobsForExisting(
+            "server",
+            { environmentServersRepository.list(adminPermissions()) },
+            ::createJobs,
+        )
 
     private fun createJobs(entity: EnvironmentServerEntity) {
         logger.info { "creating jobs for ${entity.logText()}" }
-        jobManager.createAndScheduleDiffJob(entity, ServerDiffJob::class.java)
         jobManager.createAndScheduleJob(
             entity,
             ServerHealthCheckJob::class.java,
             baseConfiguration.healthCheckInterval,
         )
     }
-
-    /**
-     * A server provisions nothing of its own. What the machine is - its size, its provider, the
-     * roles applied to it - belongs to the deployment that runs on it, so its resource group is
-     * where all of that lives (see [de.solidblocks.cloud.backend.service.ServiceManager]). This
-     * stays as the entity's own group so its diff has something to report, and reports it as up
-     * to date.
-     */
-    fun createResourceGroup(entity: EnvironmentServerEntity) = ResourceGroup(ModelConstants.resourceGroupName(entity))
 
     @Transactional
     fun updateIpAddresses(

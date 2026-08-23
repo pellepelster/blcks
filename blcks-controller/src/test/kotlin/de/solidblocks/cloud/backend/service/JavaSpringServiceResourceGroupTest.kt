@@ -63,7 +63,7 @@ class JavaSpringServiceResourceGroupTest
             val group = javaSpringService.createResourceGroup(deployment)
 
             // what the machine is called at its provider: tenant, environment, then the server
-            val name = serverName(fixture.environment.toReference(), fixture.server.resourceId)
+            val name = serverName(fixture.environment.tenant.name, fixture.environment.name, fixture.service.name)
             name shouldBe
                 "${fixture.environment.tenant.resourceId}-${fixture.environment.resourceId}-${fixture.server.resourceId}"
 
