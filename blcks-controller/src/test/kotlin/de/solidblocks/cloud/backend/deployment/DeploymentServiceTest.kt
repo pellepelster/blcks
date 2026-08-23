@@ -143,7 +143,7 @@ class DeploymentServiceTest
                     fixture.environment.id,
                     null,
                     adminPermissions(),
-                    serverType.serverType.name.name,
+                    serverType.serverType.id,
                 )
 
             val serverReference = deployment.server.shouldNotBeNull()
@@ -164,7 +164,7 @@ class DeploymentServiceTest
             val serverType = modelTestbed.serverTypeFixture()
             val service =
                 servicesRepository.create(fixture.resourceGroup.id, randomName("service"), "pages", adminPermissions())
-            deploymentService.create(service.id, fixture.environment.id, null, adminPermissions(), serverType.serverType.name.name)
+            deploymentService.create(service.id, fixture.environment.id, null, adminPermissions(), serverType.serverType.id)
             bumpVersion(service.id)
 
             shouldThrow<IllegalArgumentException> {
@@ -173,7 +173,7 @@ class DeploymentServiceTest
                     fixture.environment.id,
                     null,
                     adminPermissions(),
-                    serverType.serverType.name.name,
+                    serverType.serverType.id,
                 )
             }
         }
@@ -190,7 +190,7 @@ class DeploymentServiceTest
                     fixture.environment.id,
                     null,
                     adminPermissions(),
-                    serverType.serverType.name.name,
+                    serverType.serverType.id,
                 )
 
             bumpVersion(service.id)

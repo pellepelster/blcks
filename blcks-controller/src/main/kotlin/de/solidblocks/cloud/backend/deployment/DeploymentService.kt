@@ -5,8 +5,8 @@ import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.base.entities.EnvironmentId
+import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.ServiceId
-import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.ansible.AnsibleEventsService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
@@ -85,7 +85,7 @@ class DeploymentService(
         environment: EnvironmentId,
         version: Int?,
         permissions: ResourcePermissions,
-        serverType: String? = null,
+        serverType: ServerTypeId? = null,
     ): DeploymentEntity {
         val entity =
             serviceService.get(service, permissions)
@@ -139,9 +139,7 @@ class DeploymentService(
                     )
                 }
 
-                val namePrefix =
-                    "${environmentEntity.tenant.name.name}-${environmentEntity.name.name}-${entity.name.name}"
-                serverService.createForDeployment(environment, namePrefix, serverType, permissions).server.id
+                serverService.createForDeployment(environmentEntity, entity, serverType, permissions).server.id
             } else {
                 null
             }

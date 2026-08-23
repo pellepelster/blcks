@@ -13,4 +13,6 @@ data class ServerTypeEntity(
     val memory: Long,
     val diskSize: Long,
     val diskType: DiskType,
-) : NamedEntity<ServerTypeId, ServerTypeName>
+) : NamedEntity<ServerTypeId, ServerTypeName> {
+    override fun logText() = "server type '${name.name}'"
+}

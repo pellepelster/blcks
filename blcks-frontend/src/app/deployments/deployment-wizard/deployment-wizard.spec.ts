@@ -44,6 +44,7 @@ describe('DeploymentWizard', () => {
   };
 
   const serverType: ServerTypeResponse = {
+    id: 'st1',
     name: 'cx23',
     providerName: 'hetzner',
     providerType: 'hetzner-cloud',
@@ -132,7 +133,7 @@ describe('DeploymentWizard', () => {
       service: 'svc1',
       environment: 'env1',
       version: 1,
-      serverType: 'cx23',
+      serverType: 'st1',
     });
     post.flush({});
   });

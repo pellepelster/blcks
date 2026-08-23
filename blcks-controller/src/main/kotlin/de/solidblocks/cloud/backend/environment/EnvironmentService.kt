@@ -4,7 +4,6 @@ import de.solidblocks.base.RandomSecrets
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.TenantId
-import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.controller.utils.throwIfInvalid
@@ -77,7 +76,7 @@ class EnvironmentService(
         secretService.create(SecretType.EnvironmentServerCaPrivateKey, environment.id, serverRootCa.privateKeyPem)
         secretService.create(SecretType.EnvironmentServerCaCertificate, environment.id, serverRootCa.certificatePem)
         secretService.create(SecretType.BackupEncryptionKey, environment.id, RandomSecrets.hexKey())
-        activityLogService.log(environment, ActivityLogSeverity.info, "environment '${environment.name.name}' created")
+        activityLogService.log(environment, ActivityLogSeverity.info, "${environment.logText()} created")
 
         createJobs(environment)
 

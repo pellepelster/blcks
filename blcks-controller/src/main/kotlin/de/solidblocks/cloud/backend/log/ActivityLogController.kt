@@ -1,8 +1,6 @@
 package de.solidblocks.cloud.backend.log
 
-import de.solidblocks.base.entities.EntityId
-import de.solidblocks.base.entities.NamedResourceEntityReference
-import de.solidblocks.base.entities.ResourceEntityReference
+import de.solidblocks.base.entities.AnyEntityId
 import de.solidblocks.cloud.backend.log.model.ActivityLogPageResponse
 import de.solidblocks.cloud.backend.log.model.ActivityLogResponse
 import de.solidblocks.cloud.backend.model.NamedResourceReferenceResponse
@@ -10,6 +8,8 @@ import de.solidblocks.cloud.backend.model.ResourceReferenceResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.model.log.ActivityLogEntity
 import de.solidblocks.cloud.model.log.ActivityLogPage
+import de.solidblocks.cloud.model.references.NamedResourceEntityReference
+import de.solidblocks.cloud.model.references.ResourceEntityReference
 import io.swagger.v3.oas.annotations.Operation
 import org.springframework.http.MediaType
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -55,7 +55,7 @@ class ActivityLogController(
         activityLogService
             .logs(
                 permissions = principal.permissions(),
-                id = EntityId(entityId),
+                id = AnyEntityId(entityId),
                 page = page ?: ActivityLogService.DEFAULT_PAGE,
                 pageSize = pageSize ?: ActivityLogService.DEFAULT_PAGE_SIZE,
                 since = since,
@@ -80,7 +80,11 @@ class ActivityLogController(
             resourceGroup = resourceGroup?.toResponse(),
             environment = environment?.toResponse(),
             service = service?.toResponse(),
-            deployment = deployment?.toResponse(),
+            // the response shape is the same for all six columns; a deployment has no name
+            deployment =
+                deployment?.let {
+                    NamedResourceReferenceResponse(id = it.id.uuid.toString(), resourceId = it.resourceId.id, name = null)
+                },
             server = server?.toResponse(),
             actor = actor?.uuid?.toString(),
         )

@@ -207,6 +207,12 @@ class JavaSpringServiceIntegrationTest
                     .successful()
                     .json()
                     .single()
+            val serverType =
+                api
+                    .get("/api/v1/server-types")
+                    .successful()
+                    .json()
+                    .single { it["name"].asText() == SERVER_TYPE }
             val deployment =
                 api
                     .post(
@@ -215,7 +221,7 @@ class JavaSpringServiceIntegrationTest
                             "service" to serviceId,
                             "environment" to environment["id"].asText(),
                             "version" to null,
-                            "serverType" to SERVER_TYPE,
+                            "serverType" to serverType["id"].asText(),
                         ),
                     ).successful()
                     .json()

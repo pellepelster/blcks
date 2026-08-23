@@ -73,7 +73,7 @@ export class ServerAdd {
     this.errors.set([]);
 
     this.serverService
-      .createServer({ name: this.form.getRawValue().name, serverType: serverType.name })
+      .createServer({ name: this.form.getRawValue().name, serverType: serverType.id })
       .subscribe({
         next: () => this.router.navigate(['/servers']),
         error: (error: HttpErrorResponse) => {

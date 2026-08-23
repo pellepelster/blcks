@@ -5,21 +5,22 @@ description: Verify changes end-to-end against the real local stack in the blcks
 
 # verify-e2e
 
-Verify changes end-to-end by exercising the real app from a clean state. Always run these steps **in order**:
+Exercise the real app from a clean state. Run the steps **in order**.
 
-## 1. Kill all running dev instances
+## 1. Kill running dev instances
 
-Start from a clean slate so stale processes don't cause port conflicts or misleading results:
+Stale processes cause port conflicts and misleading results:
 
 ```bash
 eval "$(mise activate zsh)"
-./gradlew --stop                     # stop gradle daemons
-pkill -f "bootRun" || true           # backend
-pkill -f "ng serve" || true          # frontend dev server
+./gradlew --stop
+pkill -f "bootRun" || true      # backend
+pkill -f "ng serve" || true     # frontend
 pkill -f "npm start" || true
 ```
 
-Also stop any leftover app containers from a previous run (`mise env:local:clean-start` begins with `env:local:clean`, which tears down the compose stacks, so this is mostly about stray host processes).
+Containers need no separate step - `mise env:local:clean-start` begins with `env:local:clean`,
+which tears down the compose stacks.
 
 ## 2. Start the local environment
 
@@ -27,17 +28,17 @@ Also stop any leftover app containers from a previous run (`mise env:local:clean
 mise env:local:clean-start
 ```
 
-This cleans, regenerates, builds the Keycloak image, and brings up the base + core docker stacks (`--wait` for health).
+Cleans, regenerates, builds the Keycloak image and brings up the base + core stacks (`--wait`).
 
 ## 3. Run the app
 
-`mise dev:run` runs the backend (`bootRun`) and frontend (`npm start`) dev servers - both long-running. **Start it in the background** so the session stays free, then wait until the backend and frontend are healthy before proceeding.
+`mise dev:run` starts the backend (`bootRun`) and frontend (`npm start`) dev servers - both
+long-running, so **start it in the background** and wait until both are healthy.
 
-```bash
-mise dev:run   # run in background; wait for backend + frontend to be up
-```
-
-If the test or feature needs seed data (the `libvirt` provider + `cx11`/`cx21` server types and the `tenant1` user), run `mise dev:seed` once the backend is healthy.
+If the change needs seed data, run `mise dev:seed` once the backend is up. It registers the
+`tenant1` user, the `hetzner-cloud-shared` and `libvirt-local` providers, and the `CX23`/`CX33`
+(hetzner) and `small`/`large` (libvirt) server types. It reads a hcloud token from `pass`, so it
+fails without that entry.
 
 ## 4. Run the e2e tests
 
@@ -45,4 +46,4 @@ If the test or feature needs seed data (the `libvirt` provider + `cx11`/`cx21` s
 mise dev:test:e2e
 ```
 
-Report the outcome faithfully: if e2e fails, surface the failing output; if a step was skipped, say so.
+Report the outcome faithfully: surface failing output, and say so if a step was skipped.

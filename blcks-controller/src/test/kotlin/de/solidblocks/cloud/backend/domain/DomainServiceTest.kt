@@ -46,7 +46,7 @@ class DomainServiceTest
 
             // activity_log has no domain column, so the entry hangs off the tenant's log
             activityLogService.logs(adminPermissions(), tenant.id).entries.map { it.line } shouldContain
-                "domain 'logged.example.com' (${domain.resourceId.id}) created"
+                "${domain.logText()} created"
         }
 
         @Test

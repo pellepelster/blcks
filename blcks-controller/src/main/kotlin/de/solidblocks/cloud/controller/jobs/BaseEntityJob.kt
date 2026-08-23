@@ -2,7 +2,6 @@ package de.solidblocks.cloud.controller.jobs
 
 import de.solidblocks.base.entities.Entity
 import de.solidblocks.base.entities.EntityId
-import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.Constants.JOB_DATA_ENTITY_ID_KEY
 import de.solidblocks.cloud.backend.Constants.defaultLockConfig

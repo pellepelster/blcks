@@ -1,9 +1,7 @@
 package de.solidblocks.cloud.backend.deployment
 
 import de.solidblocks.base.entities.DeploymentId
-import de.solidblocks.base.entities.DeploymentName
 import de.solidblocks.base.entities.DeploymentResourceId
-import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.controller.jobs.BaseResourceGroupDiffJob
 import de.solidblocks.cloud.controller.providers.ProviderCredentialsService
@@ -31,7 +29,7 @@ class DeploymentDiffJob(
     applicationContext: ApplicationContext,
     repository: DeploymentsRepository,
     val service: DeploymentService,
-) : BaseResourceGroupDiffJob<DeploymentEntity, DeploymentId, DeploymentName, DeploymentResourceId, DeploymentStatus>(
+) : BaseResourceGroupDiffJob<DeploymentEntity, DeploymentId, DeploymentResourceId, DeploymentStatus>(
         applicationContext,
         repository,
         DeploymentDiffJob::class,

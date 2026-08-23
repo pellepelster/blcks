@@ -9,7 +9,9 @@ data class ProviderEntity(
     override val id: ProviderId,
     override val name: ProviderName,
     val type: String,
-) : NamedEntity<ProviderId, ProviderName>
+) : NamedEntity<ProviderId, ProviderName> {
+    override fun logText() = "provider '${name.name}'"
+}
 
 fun org.jooq.Record.toProviderEntity(): ProviderEntity =
     ProviderEntity(

@@ -190,7 +190,7 @@ export class DeploymentWizard {
         version: this.selectedVersion() ?? undefined,
         // Only the first deployment of a service/environment pair brings a server;
         // afterwards the backend inherits the superseded deployment's server.
-        serverType: this.activeDeployment() ? undefined : this.selectedServerType()?.name,
+        serverType: this.activeDeployment() ? undefined : this.selectedServerType()?.id,
       })
       .subscribe({
         next: () => this.router.navigate(['/deployments']),

@@ -90,11 +90,11 @@ class PagesServiceDomainsTest
             val subEntries = entries.filter { it.parent != null }.groupBy { it.parent }
 
             entries
-                .filter { it.line.startsWith("configuration for service 'site' was updated") }
+                .filter { it.line.startsWith("configuration for ${page.logText()} was updated") }
                 .map { root -> subEntries[root.id].orEmpty().map { it.line } }
                 .shouldContainExactlyInAnyOrder(
-                    listOf("domain 'first.example.com' was added"),
-                    listOf("domain 'first.example.com' was removed", "domain 'second.example.com' was added"),
+                    listOf("${first.logText()} was added"),
+                    listOf("${first.logText()} was removed", "${second.logText()} was added"),
                 )
         }
 

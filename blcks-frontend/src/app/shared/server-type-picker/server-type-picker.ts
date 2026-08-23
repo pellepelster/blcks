@@ -5,6 +5,7 @@ import { formatDisk, formatMemory } from '../format';
 
 /** Structural view of a server type; the generated ServerTypeResponse satisfies it. */
 export interface ServerTypeOption {
+  id: string;
   name: string;
   providerType: string;
   cpus: number;

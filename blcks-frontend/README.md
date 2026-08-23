@@ -16,7 +16,7 @@ npm start
 
 Serves on `http://localhost:4200`. Requests to `/api` are proxied to the backend
 at `http://localhost:8080` (see `proxy.conf.json`); start the local stack with
-`mise env:local:start` so the backend and Keycloak are reachable.
+`mise env:local:clean-start` so the backend and Keycloak are reachable.
 
 ## Build
 

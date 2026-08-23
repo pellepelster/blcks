@@ -22,10 +22,10 @@ import de.solidblocks.cloud.backend.service.model.valueOf
 import de.solidblocks.cloud.backend.takeout.TakeoutZipSink
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
+import de.solidblocks.cloud.model.references.TenantEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.services.ServiceEntity
-import de.solidblocks.cloud.model.tenants.TenantEntityReference
 import de.solidblocks.core.secret.SecretService
 import de.solidblocks.s3.storage.BinaryStorageS3Backend
 import de.solidblocks.s3.storage.NoSuchBucketException
@@ -216,13 +216,13 @@ class PagesService(
                 .filter { it.id !in selected }
                 .mapNotNull { domain ->
                     domainService.assignService(domain.id, null, permissions)?.let {
-                        ActivityLogMessage("domain '${domain.name.name}' was removed")
+                        ActivityLogMessage("${domain.logText()} was removed")
                     }
                 }
         val added =
             (selected - current.map { it.id }.toSet()).mapNotNull { id ->
                 domainService.assignService(id, service.id, permissions)?.let {
-                    ActivityLogMessage("domain '${it.name.name}' was added")
+                    ActivityLogMessage("${it.logText()} was added")
                 }
             }
 
@@ -241,7 +241,7 @@ class PagesService(
         val environment = environmentService.getDefault(service.resourceGroup.tenant.id, permissions)
         if (environment == null) {
             logger.warn {
-                "not deploying page '${service.name.name}': tenant has no default environment"
+                "not deploying ${service.logText()}: tenant has no default environment"
             }
             return
         }
@@ -359,7 +359,7 @@ class PagesService(
                 startAfter = listing.nextContinuationToken?.let { BinaryStorageS3Backend.decodeToken(it) }
             } while (listing.isTruncated && startAfter != null)
         } catch (e: NoSuchBucketException) {
-            logger.info { "page '${service.name.name}' has no stored data yet, taking out an empty archive" }
+            logger.info { "${service.logText()} has no stored data yet, taking out an empty archive" }
         }
 
         zip.json(

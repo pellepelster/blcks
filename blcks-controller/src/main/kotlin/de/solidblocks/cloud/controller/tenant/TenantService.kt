@@ -5,7 +5,6 @@ import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.base.entities.TenantResourceId
-import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.log.ActivityLogService
@@ -78,7 +77,7 @@ class TenantService(
         (validate(name) + validateAvailability(name)).throwIfInvalid()
 
         val tenant = repository.create(name, permissions, resourceId)
-        activityLogService.log(tenant, ActivityLogSeverity.info, "tenant '${tenant.name.name}' created")
+        activityLogService.log(tenant, ActivityLogSeverity.info, "${tenant.logText()} created")
         createJobs(tenant)
 
         resourceGroupService.create(tenant.id, DEFAULT_RESOURCE_GROUP_NAME, adminPermissions())

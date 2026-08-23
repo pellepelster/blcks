@@ -11,4 +11,6 @@ data class HealthEntity(
     val entity: UUID,
     val status: HealthStatus,
     val timestamp: Instant,
-) : Entity<HealthId>
+) : Entity<HealthId> {
+    override fun logText() = "health (${id.uuid})"
+}

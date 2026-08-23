@@ -5,7 +5,6 @@ import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantId
-import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
 import de.solidblocks.cloud.controller.jobs.JobManager
@@ -64,7 +63,7 @@ class ServiceService(
                 activityLogService.log(
                     it,
                     ActivityLogSeverity.info,
-                    "service '${it.name.name}' (${it.resourceId.id}) created ($type)",
+                    "${it.logText()} created ($type)",
                 )
             }.also { manager.afterCreate(it, effective, permissions) }
             .also { createJobs(it) }
@@ -155,7 +154,7 @@ class ServiceService(
         // and a hook that throws rolls the whole tree back with the update
         activityLogService.scope(
             service,
-            "configuration for service '${service.name.name}' was updated new version is ${updated.configurationVersion}",
+            "configuration for ${service.logText()} was updated new version is ${updated.configurationVersion}",
         ) { scope ->
             manager.afterUpdate(service, merged, permissions).forEach {
                 scope.log(it.severity, it.message)

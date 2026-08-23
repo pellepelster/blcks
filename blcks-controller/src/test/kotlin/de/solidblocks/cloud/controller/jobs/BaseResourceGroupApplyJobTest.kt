@@ -1,7 +1,6 @@
 package de.solidblocks.cloud.controller.jobs
 
 import de.solidblocks.base.entities.TenantId
-import de.solidblocks.base.entities.TenantName
 import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.controller.provisioner.mock.DiffBehaviour
@@ -47,7 +46,7 @@ class BaseResourceGroupApplyJobTest
         /** An apply job over tenants, provisioning whatever the test says a tenant is made of. */
         private inner class TestApplyJob(
             private val resources: List<Resource2>,
-        ) : BaseResourceGroupApplyJob<TenantEntity, TenantId, TenantName, TenantResourceId, TenantStatus>(
+        ) : BaseResourceGroupApplyJob<TenantEntity, TenantId, TenantResourceId, TenantStatus>(
                 applicationContext,
                 tenantsRepository,
                 TestApplyJob::class,

@@ -1,7 +1,6 @@
 package de.solidblocks.cloud.backend.server
 
 import de.solidblocks.base.entities.ServerId
-import de.solidblocks.base.entities.ServerName
 import de.solidblocks.base.entities.ServerResourceId
 import de.solidblocks.cloud.controller.jobs.BaseResourceGroupDiffJob
 import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
@@ -17,7 +16,7 @@ class ServerDiffJob(
     applicationContext: ApplicationContext,
     repository: EnvironmentServersRepository,
     val service: ServerService,
-) : BaseResourceGroupDiffJob<EnvironmentServerEntity, ServerId, ServerName, ServerResourceId, ServerStatus>(
+) : BaseResourceGroupDiffJob<EnvironmentServerEntity, ServerId, ServerResourceId, ServerStatus>(
         applicationContext,
         repository,
         ServerDiffJob::class,

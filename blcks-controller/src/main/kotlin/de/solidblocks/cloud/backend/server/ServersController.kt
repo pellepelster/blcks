@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.server
 
+import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.server.model.CreateServerRequest
 import de.solidblocks.cloud.backend.server.model.ServerResponse
@@ -32,7 +33,10 @@ class ServersController(
     fun create(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @RequestBody request: CreateServerRequest,
-    ): ServerResponse = serverService.create(principal.tenant, request.name, request.serverType, principal.permissions()).toResponse()
+    ): ServerResponse =
+        serverService
+            .create(principal.tenant, request.name, ServerTypeId(request.serverType), principal.permissions())
+            .toResponse()
 
     @Operation(operationId = "listServerTypes")
     @GetMapping(value = ["/server-types"])
@@ -58,6 +62,7 @@ class ServersController(
 
     private fun ServerTypeEntity.toResponse() =
         ServerTypeResponse(
+            id = id.uuid.toString(),
             name = name.name,
             providerName = provider.name.name,
             providerType = provider.type,

@@ -1,31 +1,18 @@
 package de.solidblocks.base.entities
 
+/** Named, so the name is the handle - it is what a person picked and what they recognise. */
 interface NamedEntity<ID : EntityId, NAME : EntityName> : Entity<ID> {
     val name: NAME
 }
 
-interface NamedResourceEntity<ID : EntityId, RESOURCE : EntityResourceId, NAME : EntityName> : NamedEntity<ID, NAME> {
+/**
+ * Addressed by a resource id: short, stable, and what a person quotes when reporting something.
+ * Without a name it is the best handle there is.
+ */
+interface ResourceEntity<ID : EntityId, RESOURCE : EntityResourceId> : Entity<ID> {
     val resourceId: RESOURCE
 }
 
-open class NamedResourceEntityReference<ID : EntityId, RESOURCE : EntityResourceId, NAME : EntityName>(
-    val id: ID,
-    val resourceId: RESOURCE,
-    val name: NAME,
-) {
-    override fun toString(): String = "${id.uuid}/${resourceId.id} (${name.name})"
-}
-
-open class NamedEntityReference<ID : EntityId, NAME : EntityName>(
-    val id: ID,
-    val name: NAME,
-) {
-    override fun toString(): String = "${id.uuid} (${name.name})"
-}
-
-open class ResourceEntityReference<ID : EntityId, RESOURCE : EntityResourceId>(
-    val id: ID,
-    val resourceId: RESOURCE,
-) {
-    override fun toString(): String = "${id.uuid}/${resourceId.id}"
-}
+interface NamedResourceEntity<ID : EntityId, RESOURCE : EntityResourceId, NAME : EntityName> :
+    NamedEntity<ID, NAME>,
+    ResourceEntity<ID, RESOURCE>

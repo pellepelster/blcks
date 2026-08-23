@@ -2,7 +2,6 @@ package de.solidblocks.cloud.model.takeouts
 
 import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.DeploymentResourceId
-import de.solidblocks.base.entities.ResourceEntityReference
 import de.solidblocks.base.entities.ResourceGroupId
 import de.solidblocks.base.entities.ResourceGroupName
 import de.solidblocks.base.entities.ResourceGroupResourceId
@@ -21,9 +20,10 @@ import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
 import de.solidblocks.cloud.model.db.tables.references.TAKEOUTS
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
-import de.solidblocks.cloud.model.resourcegroups.ResourceGroupEntityReference
+import de.solidblocks.cloud.model.references.DeploymentEntityReference
+import de.solidblocks.cloud.model.references.ResourceGroupEntityReference
+import de.solidblocks.cloud.model.references.ServiceEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
-import de.solidblocks.cloud.model.services.ServiceEntityReference
 import de.solidblocks.cloud.model.tenants.toTenantEntityReference
 import org.jooq.Condition
 import org.jooq.DSLContext
@@ -226,7 +226,7 @@ fun org.jooq.Record.toTakeoutEntity(): TakeoutEntity =
         id = TakeoutId(get(TAKEOUTS.ID)!!),
         resourceId = TakeoutResourceId(get(TAKEOUTS.RESOURCE_ID)!!),
         deployment =
-            ResourceEntityReference(
+            DeploymentEntityReference(
                 DeploymentId(get(DEPLOYMENTS.ID)!!),
                 DeploymentResourceId(get(DEPLOYMENTS.RESOURCE_ID)!!),
             ),

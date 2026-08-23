@@ -4,6 +4,7 @@ import { ServerTypePicker, type ServerTypeOption } from '../shared';
 
 const SERVER_TYPES: ServerTypeOption[] = [
   {
+    id: '11111111-1111-1111-1111-111111111111',
     name: 'cx23',
     providerType: 'hetzner-cloud',
     cpus: 2,
@@ -12,6 +13,7 @@ const SERVER_TYPES: ServerTypeOption[] = [
     diskType: 'nvme',
   },
   {
+    id: '22222222-2222-2222-2222-222222222222',
     name: 'cx33',
     providerType: 'hetzner-cloud',
     cpus: 4,
@@ -19,7 +21,15 @@ const SERVER_TYPES: ServerTypeOption[] = [
     diskSize: 80,
     diskType: 'nvme',
   },
-  { name: 'small', providerType: 'libvirt', cpus: 2, memory: 2048, diskSize: 20, diskType: 'ssd' },
+  {
+    id: '33333333-3333-3333-3333-333333333333',
+    name: 'small',
+    providerType: 'libvirt',
+    cpus: 2,
+    memory: 2048,
+    diskSize: 20,
+    diskType: 'ssd',
+  },
 ];
 
 /** Visual story for the shared server type picker, exercised by the Playwright spec. */

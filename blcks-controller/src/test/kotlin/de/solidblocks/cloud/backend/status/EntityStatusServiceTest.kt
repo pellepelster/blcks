@@ -1,6 +1,5 @@
 package de.solidblocks.cloud.backend.status
 
-import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.model.extension.ModelTestbed

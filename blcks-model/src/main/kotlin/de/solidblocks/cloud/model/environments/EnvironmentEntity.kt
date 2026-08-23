@@ -4,11 +4,11 @@ import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.EnvironmentName
 import de.solidblocks.base.entities.EnvironmentResourceId
 import de.solidblocks.base.entities.NamedResourceEntity
-import de.solidblocks.base.entities.NamedResourceEntityReference
+import de.solidblocks.cloud.model.references.EnvironmentEntityReference
+import de.solidblocks.cloud.model.references.TenantEntityReference
 import de.solidblocks.cloud.model.status.HasEntityStatus
 import de.solidblocks.cloud.model.status.HealthEntity
 import de.solidblocks.cloud.model.status.StatusEntity
-import de.solidblocks.cloud.model.tenants.TenantEntityReference
 import java.time.Instant
 
 data class EnvironmentEntity(
@@ -24,12 +24,7 @@ data class EnvironmentEntity(
     HasEntityStatus<EnvironmentStatus> {
     override val statusType get() = EnvironmentStatus::class
 
+    override fun logText() = "environment '${name.name}'"
+
     fun toReference() = EnvironmentEntityReference(this.id, this.resourceId, this.name, this.tenant)
 }
-
-class EnvironmentEntityReference(
-    id: EnvironmentId,
-    resourceId: EnvironmentResourceId,
-    name: EnvironmentName,
-    val tenant: TenantEntityReference,
-) : NamedResourceEntityReference<EnvironmentId, EnvironmentResourceId, EnvironmentName>(id, resourceId, name)

@@ -1,10 +1,10 @@
 # Dead code audit - open findings
 
-Whole-repository review for unused code and simplifications. Every item below was
-verified by repo-wide search (excluding generated jOOQ/OpenAPI code) before being
-written down, but none of it is applied yet - the deletions that were safe and
-uncontroversial went in with PR #16, and what is left needs a judgement call about
-whether the code is a leftover or a caller that has not been written yet.
+Whole-repository review for unused code and simplifications. Every item was verified by
+repo-wide search (excluding generated jOOQ/OpenAPI code) when written, but this is a
+snapshot: the safe, uncontroversial deletions went in with PR #16, and what is left needs
+a judgement call about whether the code is a leftover or a caller not yet written. Re-check
+an item before acting on it - the codebase has moved since.
 
 Two things to know when reading this:
 
@@ -35,12 +35,12 @@ Around 30 `get`/`list` overloads across eleven repositories. Production callers 
 listed so it is clear what would remain:
 
 - `DeploymentsRepository` (production uses `create`, `get(id)`, `list(permissions)`,
-  `activeDeployments(service)`, `activeDeployments(permissions)`, `previousDeployment`):
-  `runningDeployments` (a 44-line join, and the only user of
-  `DeploymentStatus.IN_PROGRESS`), `isActive`, `hasActiveDeployment` and the
-  `activeDeployment` it alone calls, the environment- and tenant-scoped
+  `activeDeployments(service)`, `activeDeployments(permissions)`, `previousDeployment`,
+  and - since the deployment create path took a server type - `activeDeployment` and
+  `hasActiveDeployment`): `runningDeployments` (a 44-line join, and the only user of
+  `DeploymentStatus.IN_PROGRESS`), `isActive`, the environment- and tenant-scoped
   `activeDeployments` overloads, `get(DeploymentResourceId)`, and the service,
-  environment and tenant `list` overloads. About 120 lines, the biggest single item.
+  environment and tenant `list` overloads.
 - `ServersRepository`: both non-environment `create` overloads - so the whole
   `TenantServerEntity` creation path is test-only, `ServerService` only ever creates
   environment servers - plus `get(ServerResourceId)`, `list(serverType)`, `list(tenant)`.

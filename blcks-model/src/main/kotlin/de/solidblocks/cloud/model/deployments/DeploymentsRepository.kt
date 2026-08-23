@@ -1,12 +1,10 @@
 package de.solidblocks.cloud.model.deployments
 
 import de.solidblocks.base.entities.DeploymentId
-import de.solidblocks.base.entities.DeploymentName
 import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.EnvironmentName
 import de.solidblocks.base.entities.EnvironmentResourceId
-import de.solidblocks.base.entities.ResourceEntityReference
 import de.solidblocks.base.entities.ResourceGroupId
 import de.solidblocks.base.entities.ResourceGroupName
 import de.solidblocks.base.entities.ResourceGroupResourceId
@@ -28,11 +26,12 @@ import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
-import de.solidblocks.cloud.model.environments.EnvironmentEntityReference
-import de.solidblocks.cloud.model.resourcegroups.ResourceGroupEntityReference
+import de.solidblocks.cloud.model.references.DeploymentEntityReference
+import de.solidblocks.cloud.model.references.EnvironmentEntityReference
+import de.solidblocks.cloud.model.references.ResourceGroupEntityReference
+import de.solidblocks.cloud.model.references.ServerEntityReference
+import de.solidblocks.cloud.model.references.ServiceEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
-import de.solidblocks.cloud.model.servers.ServerEntityReference
-import de.solidblocks.cloud.model.services.ServiceEntityReference
 import de.solidblocks.cloud.model.status.EntityHealthRepository
 import de.solidblocks.cloud.model.status.EntityStatusRepository
 import de.solidblocks.cloud.model.tenants.toTenantEntityReference
@@ -172,7 +171,6 @@ class DeploymentsRepository(
             .map {
                 DeploymentEntity(
                     id = DeploymentId(it.get(DEPLOYMENTS.ID)!!),
-                    name = DeploymentName(it.get(DEPLOYMENTS.RESOURCE_ID)!!),
                     health = healthRepository.toHealthOrDefault(it, it.get(DEPLOYMENTS.ID)!!),
                     status = statusRepository.toStatusOrDefault(it, it.get(DEPLOYMENTS.ID)!!, DeploymentStatus.unknown),
                     resourceId = DeploymentResourceId(it.get(DEPLOYMENTS.RESOURCE_ID)!!),
@@ -201,7 +199,7 @@ class DeploymentsRepository(
                     created = it.get(DEPLOYMENTS.CREATED)!!.toInstant(),
                     supersededBy =
                         it.get(superseded.ID)?.let { _ ->
-                            ResourceEntityReference(
+                            DeploymentEntityReference(
                                 DeploymentId(it.get(superseded.ID)!!),
                                 DeploymentResourceId(it.get(superseded.RESOURCE_ID)!!),
                             )

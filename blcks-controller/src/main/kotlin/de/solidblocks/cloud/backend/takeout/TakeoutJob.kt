@@ -49,7 +49,7 @@ class TakeoutJob(
         // claim it: the row only leaves `created` once, so a second runner finds nothing
         // to do even if it got past the lock
         if (!takeouts.markRunning(entity.id)) {
-            logger.info { "takeout ${entity.resourceId.id} is no longer waiting to run" }
+            logger.info { "${entity.logText()} is no longer waiting to run" }
             return TakeoutStatus.finished
         }
 
@@ -77,7 +77,7 @@ class TakeoutJob(
                 }
 
             takeouts.markFinished(entity.id, path.toString(), info.size, digest.digest().toHex())
-            logger.info { "takeout ${entity.resourceId.id} finished (${info.size} bytes)" }
+            logger.info { "${entity.logText()} finished (${info.size} bytes)" }
             TakeoutStatus.finished
         } catch (e: Exception) {
             fail(entity, e.message ?: e::class.java.simpleName)
@@ -89,7 +89,7 @@ class TakeoutJob(
         reason: String,
     ): TakeoutStatus {
         takeouts.markFailed(entity.id, reason)
-        logger.error { "takeout ${entity.resourceId.id} failed: $reason" }
+        logger.error { "${entity.logText()} failed: $reason" }
         return TakeoutStatus.failed
     }
 

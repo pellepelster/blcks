@@ -1,10 +1,8 @@
 package de.solidblocks.cloud.controller.jobs
 
 import de.solidblocks.base.entities.EntityId
-import de.solidblocks.base.entities.EntityName
 import de.solidblocks.base.entities.EntityResourceId
-import de.solidblocks.base.entities.NamedResourceEntity
-import de.solidblocks.base.entities.logText
+import de.solidblocks.base.entities.ResourceEntity
 import de.solidblocks.cloud.api.Error
 import de.solidblocks.cloud.api.Success
 import de.solidblocks.cloud.api.diff.ResourceDiff
@@ -25,7 +23,7 @@ import kotlin.reflect.KClass
  * subclass that has not spelled them out is then a compile error instead of a boot-time surprise,
  * and an enum is free to carry more than one entry per tone.
  */
-abstract class BaseResourceGroupDiffJob<T, ID, NAME, RESOURCE, S>(
+abstract class BaseResourceGroupDiffJob<T, ID, RESOURCE, S>(
     applicationContext: ApplicationContext,
     repository: Repository<T, ID>,
     loggerName: KClass<*>,
@@ -33,10 +31,9 @@ abstract class BaseResourceGroupDiffJob<T, ID, NAME, RESOURCE, S>(
     private val pendingStatus: S,
     errorStatus: S,
 ) : BaseEntityStatusJob<T, ID, S>(applicationContext, repository, loggerName, errorStatus)
-    where T : NamedResourceEntity<ID, RESOURCE, NAME>,
+    where T : ResourceEntity<ID, RESOURCE>,
           T : HasEntityStatus<S>,
           ID : EntityId,
-          NAME : EntityName,
           RESOURCE : EntityResourceId,
           S : Enum<S>,
           S : EntityStatusValue {

@@ -51,26 +51,7 @@ endpoints. The loopback is what makes it safe, which is why the bind address is
 hardcoded rather than exposed as a variable: only `victorialogs_loopback_port` can
 be changed, never the address it binds to.
 
-## Role variables
-
-| Variable | Default | Description |
-| --- | --- | --- |
-| `victorialogs_base_data_dir` | _(required)_ | Base directory; the storage lives in `<base>/data`. Must be absolute. |
-| `victorialogs_users` | _(required)_ | Accounts vmauth accepts; each entry has `username`, `password` and `paths`. |
-| `victorialogs_image` | `docker.io/victoriametrics/victoria-logs:v1.52.0` | VictoriaLogs image. |
-| `victorialogs_vmauth_image` | `docker.io/victoriametrics/vmauth:v1.149.0` | vmauth image. |
-| `victorialogs_container_name` | `victorialogs` | Container name, and the name vmauth proxies to. |
-| `victorialogs_vmauth_container_name` | `vmauth` | Container name and systemd unit name of the proxy. |
-| `victorialogs_network` | `victorialogs` | Podman network both containers join. |
-| `victorialogs_listen_address` | `127.0.0.1` | Host address vmauth is published on. |
-| `victorialogs_port` | `9428` | Published port, and the port VictoriaLogs listens on internally. |
-| `victorialogs_loopback_port` | `9429` | Host port VictoriaLogs is published on, on `127.0.0.1` only, bypassing vmauth. |
-| `victorialogs_config_dir` | `/etc/victorialogs` | Where the generated vmauth configuration is written. |
-| `victorialogs_retention_period` | `35d` | How long logs are kept. |
-| `victorialogs_max_disk_usage` | `""` | Disk space cap (e.g. `25GB`); empty means uncapped. |
-| `victorialogs_extra_args` | `[]` | Additional VictoriaLogs flags, appended verbatim. |
-
-See `meta/argument_specs.yml` for the full specification.
+See `meta/argument_specs.yml` for all variables.
 
 ## Example playbook
 

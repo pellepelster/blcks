@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.server
 
+import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.ServerTypeName
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.environment.EnvironmentService
@@ -10,6 +11,8 @@ import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
 import de.solidblocks.cloud.controller.testsupport.permissions
 import de.solidblocks.cloud.controller.testsupport.seedServerType
+import de.solidblocks.cloud.model.ModelConstants
+import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
@@ -58,9 +61,9 @@ class ServerServiceTest
         @Test
         fun `create provisions a server from the server type in the tenant's default environment`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
-            seedServerType(providerService, serverTypeService, "cx21")
+            val serverType = seedServerType(providerService, serverTypeService, "cx21")
 
-            val view = serverService.create(fixture.tenant.id, "web-1", "cx21", fixture.tenant.permissions)
+            val view = serverService.create(fixture.tenant.id, "web-1", serverType.id, fixture.tenant.permissions)
 
             view.server.name.name shouldBe "web-1"
             view.serverType.name shouldBe ServerTypeName("cx21")
@@ -97,9 +100,9 @@ class ServerServiceTest
         @Test
         fun `resolveApiSecret returns the server owning the token and null for unknown tokens`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
-            seedServerType(providerService, serverTypeService, "cx21")
-            val serverA = serverService.create(fixture.tenant.id, "web-a", "cx21", fixture.tenant.permissions).server
-            val serverB = serverService.create(fixture.tenant.id, "web-b", "cx21", fixture.tenant.permissions).server
+            val serverType = seedServerType(providerService, serverTypeService, "cx21")
+            val serverA = serverService.create(fixture.tenant.id, "web-a", serverType.id, fixture.tenant.permissions).server
+            val serverB = serverService.create(fixture.tenant.id, "web-b", serverType.id, fixture.tenant.permissions).server
 
             val tokenA = serverService.apiSecret(serverA.id, adminPermissions())!!
             val tokenB = serverService.apiSecret(serverB.id, adminPermissions())!!
@@ -112,10 +115,10 @@ class ServerServiceTest
         @Test
         fun `a server provisions nothing of its own`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
-            seedServerType(providerService, serverTypeService, "cx21")
+            val serverType = seedServerType(providerService, serverTypeService, "cx21")
             val server =
                 serverService
-                    .create(fixture.tenant.id, "web-1", "cx21", fixture.tenant.permissions)
+                    .create(fixture.tenant.id, "web-1", serverType.id, fixture.tenant.permissions)
                     .server
                     .shouldBeInstanceOf<EnvironmentServerEntity>()
 
@@ -128,7 +131,7 @@ class ServerServiceTest
             val fixture = modelTestbed.tenantFixture()
 
             shouldThrow<IllegalArgumentException> {
-                serverService.create(fixture.tenant.id, "web-1", "does-not-exist", fixture.tenant.permissions)
+                serverService.create(fixture.tenant.id, "web-1", ServerTypeId(newId()), fixture.tenant.permissions)
             }
 
             serverService.list(fixture.tenant.id, fixture.tenant.permissions) shouldHaveSize 0
@@ -136,8 +139,15 @@ class ServerServiceTest
 
         @Test
         fun `createForDeployment creates the server in the given environment under a derived unique name`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.tenantFixture()
-            seedServerType(providerService, serverTypeService, "cx21")
+            val fixture = modelTestbed.resourceGroupFixture()
+            val serverType = seedServerType(providerService, serverTypeService, "cx21")
+            val service =
+                modelTestbed.servicesRepository.create(
+                    fixture.resourceGroup.id,
+                    randomName("service"),
+                    "pages",
+                    adminPermissions(),
+                )
             val otherEnvironment =
                 modelTestbed.environmentsRepository.create(
                     tenant = fixture.tenant.id,
@@ -148,15 +158,17 @@ class ServerServiceTest
 
             val view =
                 serverService.createForDeployment(
-                    otherEnvironment.id,
-                    "tenant1-production-service1",
-                    "cx21",
+                    otherEnvironment,
+                    service,
+                    serverType.id,
                     fixture.tenant.permissions,
                 )
 
             val server = view.server.shouldBeInstanceOf<EnvironmentServerEntity>()
             server.environment.id shouldBe otherEnvironment.id
-            server.name.name shouldBe "tenant1-production-service1-${server.resourceId.id}"
+            server.name.name shouldBe ModelConstants.serverName(otherEnvironment, service, server.resourceId.id)
+            server.name.name shouldBe
+                "${fixture.tenant.name.name}-${otherEnvironment.name.name}-${service.name.name}-${server.resourceId.id}"
             modelTestbed.secretsRepository.get(SecretType.ServerSshPrivateKey, server.id).shouldNotBeNull()
             modelTestbed.secretsRepository.get(SecretType.ServerApiSecret, server.id).shouldNotBeNull()
         }
@@ -165,9 +177,9 @@ class ServerServiceTest
         fun `list returns only the caller's tenant servers enriched with the server type`(modelTestbed: ModelTestbed) {
             val fixtureA = modelTestbed.tenantFixture()
             val fixtureB = modelTestbed.tenantFixture()
-            seedServerType(providerService, serverTypeService, "cx21")
-            serverService.create(fixtureA.tenant.id, "web-a", "cx21", fixtureA.tenant.permissions)
-            serverService.create(fixtureB.tenant.id, "web-b", "cx21", fixtureB.tenant.permissions)
+            val serverType = seedServerType(providerService, serverTypeService, "cx21")
+            serverService.create(fixtureA.tenant.id, "web-a", serverType.id, fixtureA.tenant.permissions)
+            serverService.create(fixtureB.tenant.id, "web-b", serverType.id, fixtureB.tenant.permissions)
 
             val servers = serverService.list(fixtureA.tenant.id, fixtureA.tenant.permissions)
 

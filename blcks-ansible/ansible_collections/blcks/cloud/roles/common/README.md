@@ -6,17 +6,12 @@ are no longer required.
 
 The role only supports Debian-family systems and fails fast on anything else.
 
-## Role variables
-
-| Variable | Default | Description |
-| --- | --- | --- |
-| `common_apt_upgrade` | `dist` | apt upgrade strategy (`safe`, `full`, `dist`, `yes`). |
-| `common_apt_autoremove` | `true` | Autoremove/autoclean unused packages after upgrading. |
+See `meta/argument_specs.yml` for all variables.
 
 ## Example playbook
 
 ```yaml
 - hosts: all
   roles:
-    - role: cloud.blcks.common
+    - role: blcks.cloud.common
 ```

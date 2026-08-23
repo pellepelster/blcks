@@ -67,7 +67,13 @@ class ProviderName(
     name: String,
 ) : EntityName(name)
 
-class DeploymentName(
+/** The artifact type's name, e.g. `application-jar` - what the `artifacts.name` column holds. */
+class ArtifactName(
+    name: String,
+) : EntityName(name)
+
+/** The name of the service the takeout exports; a takeout is never named by a person. */
+class TakeoutName(
     name: String,
 ) : EntityName(name)
 

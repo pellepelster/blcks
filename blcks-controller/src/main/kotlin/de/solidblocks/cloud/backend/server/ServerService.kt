@@ -5,16 +5,15 @@ import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerName
-import de.solidblocks.base.entities.ServerTypeName
+import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.TenantId
-import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.controller.jobs.JobManager
+import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
-import de.solidblocks.cloud.model.ModelConstants.serverResourceId
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -25,6 +24,7 @@ import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import de.solidblocks.cloud.model.servers.EnvironmentServersRepository
 import de.solidblocks.cloud.model.servers.ServersRepository
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
+import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.core.secret.SecretService
 import de.solidblocks.ssh.SSHKeyUtils
 import de.solidblocks.ssh.toPem
@@ -76,7 +76,7 @@ class ServerService(
     fun create(
         tenant: TenantId,
         name: String,
-        serverType: String,
+        serverType: ServerTypeId,
         permissions: ResourcePermissions,
     ): ServerView {
         val environment =
@@ -87,32 +87,38 @@ class ServerService(
     }
 
     /**
-     * Creates a server in [environment] under a derived, unique name: the server's resource id is
-     * minted up front and appended to [namePrefix]. Used by the deployment create path, where the
-     * name is `<tenant>-<env>-<service>-<resource id>` and never chosen by the user.
+     * Creates the server [service] runs on in [environment], under the name
+     * [ModelConstants.serverName] derives for that pair. The resource id is minted up front
+     * because the name is built from it; the user never chooses it.
      */
     @Transactional
     fun createForDeployment(
-        environment: EnvironmentId,
-        namePrefix: String,
-        serverType: String,
+        environment: EnvironmentEntity,
+        service: ServiceEntity,
+        serverType: ServerTypeId,
         permissions: ResourcePermissions,
     ): ServerView {
         val resourceId = newResourceId()
-        return create(environment, "$namePrefix-$resourceId", serverType, permissions, resourceId)
+        return create(
+            environment.id,
+            ModelConstants.serverName(environment, service, resourceId),
+            serverType,
+            permissions,
+            resourceId,
+        )
     }
 
     @Transactional
     fun create(
         environment: EnvironmentId,
         name: String,
-        serverType: String,
+        serverType: ServerTypeId,
         permissions: ResourcePermissions,
         resourceId: String = newResourceId(),
     ): ServerView {
         val resolvedServerType =
-            serverTypeService.getByName(ServerTypeName(serverType), permissions)
-                ?: throw IllegalArgumentException("unknown server type '$serverType'")
+            serverTypeService.get(serverType, permissions)
+                ?: throw IllegalArgumentException("unknown server type '${serverType.uuid}'")
 
         val resolvedEnvironment =
             environmentService.get(environment, permissions)
@@ -129,7 +135,7 @@ class ServerService(
         activityLogService.log(
             server,
             ActivityLogSeverity.info,
-            "server '${server.name}' (${server.resourceId.id}) created (${resolvedServerType.name.name})",
+            "${server.logText()} created (${resolvedServerType.logText()})",
         )
 
         val sshKey = SSHKeyUtils.ED25519.generate().toPem()
@@ -171,7 +177,7 @@ class ServerService(
      * stays as the entity's own group so its diff has something to report, and reports it as up
      * to date.
      */
-    fun createResourceGroup(entity: EnvironmentServerEntity) = ResourceGroup("server-${serverResourceId(entity)}")
+    fun createResourceGroup(entity: EnvironmentServerEntity) = ResourceGroup(ModelConstants.resourceGroupName(entity))
 
     @Transactional
     fun updateIpAddresses(

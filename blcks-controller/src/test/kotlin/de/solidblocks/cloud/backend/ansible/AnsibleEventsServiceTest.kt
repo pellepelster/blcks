@@ -50,9 +50,10 @@ class AnsibleEventsServiceTest
             val fixture = modelTestbed.tenantFixture()
             providerService.getByName(ProviderName("libvirt"), adminPermissions())
                 ?: providerService.create("libvirt", "libvirt", adminPermissions())
-            serverTypeService.create("cx21", "libvirt", 2, 4096, 40, DiskType.SSD.literal, adminPermissions())
+            val serverType =
+                serverTypeService.create("cx21", "libvirt", 2, 4096, 40, DiskType.SSD.literal, adminPermissions())
             return serverService
-                .create(fixture.tenant.id, "web-1", "cx21", ResourcePermissions.tenantPermissions(fixture.tenant.name))
+                .create(fixture.tenant.id, "web-1", serverType.id, ResourcePermissions.tenantPermissions(fixture.tenant.name))
                 .server
         }
 

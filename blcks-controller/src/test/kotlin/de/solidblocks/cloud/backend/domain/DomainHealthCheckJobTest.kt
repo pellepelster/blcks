@@ -1,7 +1,6 @@
 package de.solidblocks.cloud.backend.domain
 
 import de.solidblocks.base.SolidblocksBaseConfiguration
-import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.backend.Constants.jobGroupName
 import de.solidblocks.cloud.backend.dns.DnsValidator
 import de.solidblocks.cloud.backend.log.ActivityLogService

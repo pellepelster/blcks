@@ -1,6 +1,6 @@
 package de.solidblocks.cloud.model
 
-import de.solidblocks.base.entities.NamedEntity
+import de.solidblocks.base.entities.NamedResourceEntity
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.base.entities.UserId
 import de.solidblocks.base.entities.UserName
@@ -10,8 +10,10 @@ import java.time.Instant
 data class User(
     override val id: UserId,
     override val name: UserName,
-    val resourceId: UserResourceId,
+    override val resourceId: UserResourceId,
     val keycloakSub: String,
     val tenant: TenantId,
     val created: Instant,
-) : NamedEntity<UserId, UserName>
+) : NamedResourceEntity<UserId, UserResourceId, UserName> {
+    override fun logText() = "user '${name.name}'"
+}

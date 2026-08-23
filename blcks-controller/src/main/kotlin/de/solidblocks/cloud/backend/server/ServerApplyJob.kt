@@ -1,7 +1,6 @@
 package de.solidblocks.cloud.backend.server
 
 import de.solidblocks.base.entities.ServerId
-import de.solidblocks.base.entities.ServerName
 import de.solidblocks.base.entities.ServerResourceId
 import de.solidblocks.cloud.controller.jobs.BaseResourceGroupApplyJob
 import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
@@ -16,7 +15,7 @@ class ServerApplyJob(
     applicationContext: ApplicationContext,
     repository: EnvironmentServersRepository,
     val service: ServerService,
-) : BaseResourceGroupApplyJob<EnvironmentServerEntity, ServerId, ServerName, ServerResourceId, ServerStatus>(
+) : BaseResourceGroupApplyJob<EnvironmentServerEntity, ServerId, ServerResourceId, ServerStatus>(
         applicationContext,
         repository,
         ServerApplyJob::class,

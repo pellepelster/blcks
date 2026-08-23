@@ -3,10 +3,8 @@ package de.solidblocks.cloud.controller.jobs
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.entities.Entity
 import de.solidblocks.base.entities.EntityId
-import de.solidblocks.base.entities.EntityName
 import de.solidblocks.base.entities.EntityResourceId
-import de.solidblocks.base.entities.NamedResourceEntity
-import de.solidblocks.base.entities.logText
+import de.solidblocks.base.entities.ResourceEntity
 import de.solidblocks.cloud.backend.Constants.JOB_DATA_ENTITY_ID_KEY
 import de.solidblocks.cloud.backend.Constants.jobGroupName
 import de.solidblocks.cloud.backend.Constants.jobName
@@ -306,13 +304,12 @@ class JobManager(
             ).build()
     }
 
-    fun <T, ID, NAME, RESOURCE, S> createAndScheduleDiffJob(
+    fun <T, ID, RESOURCE, S> createAndScheduleDiffJob(
         entity: T,
-        jobClazz: Class<out BaseResourceGroupDiffJob<T, ID, NAME, RESOURCE, S>>,
-    ) where T : NamedResourceEntity<ID, RESOURCE, NAME>,
+        jobClazz: Class<out BaseResourceGroupDiffJob<T, ID, RESOURCE, S>>,
+    ) where T : ResourceEntity<ID, RESOURCE>,
             T : HasEntityStatus<S>,
             ID : EntityId,
-            NAME : EntityName,
             RESOURCE : EntityResourceId,
             S : Enum<S>,
             S : EntityStatusValue {

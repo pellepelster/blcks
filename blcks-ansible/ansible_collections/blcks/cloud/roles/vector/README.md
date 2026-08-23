@@ -48,22 +48,7 @@ journal, and Vector's `journald` source needs the host's `journalctl` binary bin
 mounted into the container to read it - brittle enough that it is deliberately
 left out.
 
-## Role variables
-
-| Variable | Default | Description |
-| --- | --- | --- |
-| `vector_data_dir` | _(required)_ | Host directory for the file checkpoints; must survive restarts. |
-| `vector_caddy_access_log_dir` | _(required)_ | Host directory with caddy's json access logs; must already exist. |
-| `vector_victorialogs_url` | _(required)_ | Base url of the VictoriaLogs instance. |
-| `vector_victorialogs_password` | _(required)_ | Password of `vector_victorialogs_user`. |
-| `vector_victorialogs_user` | `ingestion` | Account the logs are shipped with. |
-| `vector_image` | `docker.io/timberio/vector:0.57.0-debian` | Vector image. |
-| `vector_container_name` | `vector` | Container and systemd unit name. |
-| `vector_config_dir` | `/etc/vector` | Where the generated configuration is written. |
-| `vector_stream_fields` | tenant/environment/service ids, `scope` | Fields identifying a VictoriaLogs stream. |
-| `vector_ignore_older_secs` | `604800` | Ignore log files untouched for longer than this. |
-
-See `meta/argument_specs.yml` for the full specification.
+See `meta/argument_specs.yml` for all variables.
 
 ## Example playbook
 

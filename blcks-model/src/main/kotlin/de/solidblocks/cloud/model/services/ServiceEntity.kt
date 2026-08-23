@@ -1,7 +1,6 @@
 package de.solidblocks.cloud.model.services
 
 import de.solidblocks.base.entities.NamedResourceEntity
-import de.solidblocks.base.entities.NamedResourceEntityReference
 import de.solidblocks.base.entities.ResourceGroupId
 import de.solidblocks.base.entities.ResourceGroupName
 import de.solidblocks.base.entities.ResourceGroupResourceId
@@ -10,7 +9,7 @@ import de.solidblocks.base.entities.ServiceName
 import de.solidblocks.base.entities.ServiceResourceId
 import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
-import de.solidblocks.cloud.model.resourcegroups.ResourceGroupEntityReference
+import de.solidblocks.cloud.model.references.ResourceGroupEntityReference
 import de.solidblocks.cloud.model.status.EntityHealthRepository
 import de.solidblocks.cloud.model.status.EntityStatusRepository
 import de.solidblocks.cloud.model.status.HasEntityStatus
@@ -34,17 +33,8 @@ data class ServiceEntity(
 ) : NamedResourceEntity<ServiceId, ServiceResourceId, ServiceName>,
     HasEntityStatus<ServiceStatus> {
     override val statusType get() = ServiceStatus::class
-}
 
-class ServiceEntityReference(
-    id: ServiceId,
-    resourceId: ServiceResourceId,
-    name: ServiceName,
-    val type: String,
-    val resourceGroup: ResourceGroupEntityReference,
-) : NamedResourceEntityReference<ServiceId, ServiceResourceId, ServiceName>(id, resourceId, name),
-    HasEntityStatus<ServiceStatus> {
-    override val statusType get() = ServiceStatus::class
+    override fun logText() = "service '${name.name}'"
 }
 
 fun org.jooq.Record.toServiceEntity(

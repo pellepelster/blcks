@@ -2,7 +2,6 @@ package de.solidblocks.cloud.backend.health
 
 import de.solidblocks.base.entities.Entity
 import de.solidblocks.base.entities.EntityId
-import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.model.log.ActivityLogSeverity

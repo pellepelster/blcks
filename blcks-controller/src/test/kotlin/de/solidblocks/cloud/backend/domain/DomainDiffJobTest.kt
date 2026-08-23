@@ -66,7 +66,7 @@ class DomainDiffJobTest
                     .entries
                     .first { it.line.contains("status changed") }
 
-            entry.line shouldBe "domain '${domain.name.name}' (${domain.resourceId.id}) status changed from error to ok"
+            entry.line shouldBe "${domain.logText()} status changed from error to ok"
             entry.tenant?.id shouldBe domain.tenant
         }
     }

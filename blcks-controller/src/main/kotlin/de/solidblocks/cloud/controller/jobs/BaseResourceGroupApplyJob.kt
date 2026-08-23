@@ -1,10 +1,8 @@
 package de.solidblocks.cloud.controller.jobs
 
 import de.solidblocks.base.entities.EntityId
-import de.solidblocks.base.entities.EntityName
 import de.solidblocks.base.entities.EntityResourceId
-import de.solidblocks.base.entities.NamedResourceEntity
-import de.solidblocks.base.entities.logText
+import de.solidblocks.base.entities.ResourceEntity
 import de.solidblocks.cloud.api.Error
 import de.solidblocks.cloud.api.Success
 import de.solidblocks.cloud.api.diff.ResourceDiff
@@ -20,17 +18,16 @@ import org.quartz.JobDataMap
 import org.springframework.context.ApplicationContext
 import kotlin.reflect.KClass
 
-abstract class BaseResourceGroupApplyJob<T, ID, NAME, RESOURCE, S>(
+abstract class BaseResourceGroupApplyJob<T, ID, RESOURCE, S>(
     applicationContext: ApplicationContext,
     repository: Repository<T, ID>,
     loggerName: KClass<*>,
     private val okStatus: S,
     errorStatus: S,
 ) : BaseEntityStatusJob<T, ID, S>(applicationContext, repository, loggerName, errorStatus)
-    where T : NamedResourceEntity<ID, RESOURCE, NAME>,
+    where T : ResourceEntity<ID, RESOURCE>,
           T : HasEntityStatus<S>,
           ID : EntityId,
-          NAME : EntityName,
           RESOURCE : EntityResourceId,
           S : Enum<S>,
           S : EntityStatusValue {

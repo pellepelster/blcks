@@ -2,7 +2,6 @@ package de.solidblocks.cloud.controller.jobs
 
 import de.solidblocks.base.entities.Entity
 import de.solidblocks.base.entities.EntityId
-import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.model.Repository
 import de.solidblocks.cloud.model.status.EntityStatusValue

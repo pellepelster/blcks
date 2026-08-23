@@ -1,7 +1,6 @@
 package de.solidblocks.cloud.backend.deployment
 
 import de.solidblocks.base.entities.DeploymentId
-import de.solidblocks.base.entities.DeploymentName
 import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.backend.service.ServiceManagerRegistry
@@ -26,7 +25,7 @@ class DeploymentApplyJob(
     applicationContext: ApplicationContext,
     repository: DeploymentsRepository,
     val service: DeploymentService,
-) : BaseResourceGroupApplyJob<DeploymentEntity, DeploymentId, DeploymentName, DeploymentResourceId, DeploymentStatus>(
+) : BaseResourceGroupApplyJob<DeploymentEntity, DeploymentId, DeploymentResourceId, DeploymentStatus>(
         applicationContext,
         repository,
         DeploymentApplyJob::class,

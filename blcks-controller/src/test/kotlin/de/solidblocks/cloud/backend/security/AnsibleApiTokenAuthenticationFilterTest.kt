@@ -1,6 +1,5 @@
 package de.solidblocks.cloud.backend.security
 
-import de.solidblocks.base.entities.NamedEntityReference
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerName
 import de.solidblocks.base.entities.ServerResourceId
@@ -8,6 +7,7 @@ import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.ServerTypeName
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.controller.testsupport.ClearSecurityContextExtension
+import de.solidblocks.cloud.model.references.ServerTypeEntityReference
 import de.solidblocks.cloud.model.servers.ServerEntity
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -30,7 +30,7 @@ class AnsibleApiTokenAuthenticationFilterTest {
             ServerId(UUID.randomUUID()),
             ServerResourceId("srv12345"),
             ServerName("web-1"),
-            NamedEntityReference(ServerTypeId(UUID.randomUUID()), ServerTypeName("cx21")),
+            ServerTypeEntityReference(ServerTypeId(UUID.randomUUID()), ServerTypeName("cx21")),
             null,
             null,
         )

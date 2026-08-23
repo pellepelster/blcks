@@ -4,7 +4,6 @@ import de.solidblocks.base.entities.EntityName
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.EnvironmentName
 import de.solidblocks.base.entities.EnvironmentResourceId
-import de.solidblocks.base.entities.NamedEntityReference
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerName
 import de.solidblocks.base.entities.ServerResourceId
@@ -19,7 +18,8 @@ import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVER_TYPES
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
-import de.solidblocks.cloud.model.environments.EnvironmentEntityReference
+import de.solidblocks.cloud.model.references.EnvironmentEntityReference
+import de.solidblocks.cloud.model.references.ServerTypeEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.tenants.toTenantEntityReference
 import org.jooq.Condition
@@ -128,7 +128,7 @@ class ServersRepository(
             val resourceId = ServerResourceId(it.get(SERVERS.RESOURCE_ID)!!)
             val name = ServerName(it.get(SERVERS.NAME)!!)
             val serverType =
-                NamedEntityReference(
+                ServerTypeEntityReference(
                     ServerTypeId(it.get(SERVERS.SERVER_TYPE)!!),
                     ServerTypeName(it.get(SERVER_TYPES.NAME)!!),
                 )

@@ -15,4 +15,6 @@ data class SecretEntity(
     val retired: Instant?,
     val created: Instant,
     val updated: Instant?,
-) : Entity<SecretId>
+) : Entity<SecretId> {
+    override fun logText() = "secret (${id.uuid})"
+}

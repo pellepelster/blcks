@@ -7,6 +7,7 @@ import de.solidblocks.cloud.backend.service.PagesService
 import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.servertypes.DiskType
+import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.tenants.TenantEntity
 
@@ -28,11 +29,11 @@ fun seedServerType(
     cpus: Int = 2,
     memory: Long = 4096,
     diskSize: Long = 40,
-) {
+): ServerTypeEntity {
     providerService.getByName(ProviderName(LIBVIRT), adminPermissions())
         ?: providerService.create(LIBVIRT, LIBVIRT, adminPermissions())
 
-    serverTypeService.create(name, LIBVIRT, cpus, memory, diskSize, DiskType.SSD.literal, adminPermissions())
+    return serverTypeService.create(name, LIBVIRT, cpus, memory, diskSize, DiskType.SSD.literal, adminPermissions())
 }
 
 private const val LIBVIRT = "libvirt"

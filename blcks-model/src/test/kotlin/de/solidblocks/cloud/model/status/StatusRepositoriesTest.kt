@@ -1,6 +1,6 @@
 package de.solidblocks.cloud.model.status
 
-import de.solidblocks.base.entities.EntityId
+import de.solidblocks.base.entities.AnyEntityId
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.model.ModelTestConfiguration
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_STATUS
@@ -26,7 +26,7 @@ class StatusRepositoriesTest
     ) {
         @Test
         fun `latest health returns the most recently written status`() {
-            val id = EntityId(UUID.randomUUID())
+            val id = AnyEntityId(UUID.randomUUID())
 
             healthRepository.latest(id).shouldBeNull()
 
@@ -38,7 +38,7 @@ class StatusRepositoriesTest
 
         @Test
         fun `health list returns most recent first and honours the limit even when timestamps tie`() {
-            val id = EntityId(UUID.randomUUID())
+            val id = AnyEntityId(UUID.randomUUID())
 
             // Written in the same tick; the UUIDv7 id tie-breaks by insertion order.
             healthRepository.updateStatus(id, HealthStatus.unknown)
@@ -52,7 +52,7 @@ class StatusRepositoriesTest
 
         @Test
         fun `latest status returns the most recently written status as its stored name`() {
-            val id = EntityId(UUID.randomUUID())
+            val id = AnyEntityId(UUID.randomUUID())
 
             statusRepository.latest(id.uuid).shouldBeNull()
 
@@ -67,8 +67,8 @@ class StatusRepositoriesTest
 
         @Test
         fun `the table holds every entity's own vocabulary side by side`() {
-            val service = EntityId(UUID.randomUUID())
-            val tenant = EntityId(UUID.randomUUID())
+            val service = AnyEntityId(UUID.randomUUID())
+            val tenant = AnyEntityId(UUID.randomUUID())
 
             statusRepository.updateStatus(service, ServiceStatus.ok)
             statusRepository.updateStatus(tenant, TenantStatus.pending)
@@ -79,7 +79,7 @@ class StatusRepositoriesTest
 
         @Test
         fun `latest status honours the condition filter`() {
-            val id = EntityId(UUID.randomUUID())
+            val id = AnyEntityId(UUID.randomUUID())
             statusRepository.updateStatus(id, ServiceStatus.error)
             statusRepository.updateStatus(id, ServiceStatus.ok)
 
@@ -90,7 +90,7 @@ class StatusRepositoriesTest
 
         @Test
         fun `cleanupEphemeralData removes all status rows but leaves health untouched`() {
-            val id = EntityId(UUID.randomUUID())
+            val id = AnyEntityId(UUID.randomUUID())
             healthRepository.updateStatus(id, HealthStatus.healthy)
             statusRepository.updateStatus(id, ServiceStatus.ok)
 

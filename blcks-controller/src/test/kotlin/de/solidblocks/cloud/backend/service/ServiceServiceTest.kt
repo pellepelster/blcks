@@ -29,11 +29,11 @@ import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.randomName
+import de.solidblocks.cloud.model.references.TenantEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.tenants.TenantEntity
-import de.solidblocks.cloud.model.tenants.TenantEntityReference
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
@@ -328,10 +328,10 @@ class ServiceServiceTest
             val entries = activityLogService.logs(adminPermissions(), service.id).entries
             entries.map { it.line } shouldBe
                 listOf(
-                    "configuration for service 'logged' was updated new version is 1",
+                    "configuration for ${service.logText()} was updated new version is 1",
                     "something was added",
                     "something went wrong",
-                    "service 'logged' (${service.resourceId.id}) created (validating)",
+                    "${service.logText()} created (validating)",
                 )
             entries.map { it.parent } shouldBe listOf(null, entries.first().id, entries.first().id, null)
             entries.map { it.severity } shouldBe
@@ -349,8 +349,8 @@ class ServiceServiceTest
             val entries = activityLogService.logs(adminPermissions(), service.id).entries
             entries.map { it.line } shouldBe
                 listOf(
-                    "configuration for service 'quiet' was updated new version is 1",
-                    "service 'quiet' (${service.resourceId.id}) created (validating)",
+                    "configuration for ${service.logText()} was updated new version is 1",
+                    "${service.logText()} created (validating)",
                 )
         }
 

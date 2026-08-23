@@ -1,6 +1,5 @@
 package de.solidblocks.cloud.backend.server
 
-import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.health.EntityHealthService
@@ -90,9 +89,9 @@ class FullIntegrationTest
                     status == EnvironmentStatus.ok
                 }
 
-            seedServerType(providerService, serverTypeService, "cx21")
+            val serverType = seedServerType(providerService, serverTypeService, "cx21")
 
-            val server = serverService.create(tenant.id, "web-1", "cx21", tenant.permissions)
+            val server = serverService.create(tenant.id, "web-1", serverType.id, tenant.permissions)
 
             healthService.latest(server.server.id) shouldBe null
 

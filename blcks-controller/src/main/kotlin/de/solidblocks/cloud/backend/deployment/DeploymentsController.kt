@@ -2,6 +2,7 @@ package de.solidblocks.cloud.backend.deployment
 
 import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.EnvironmentId
+import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.backend.deployment.model.CreateDeploymentRequest
 import de.solidblocks.cloud.backend.deployment.model.DeploymentEnvironmentResponse
@@ -57,7 +58,7 @@ class DeploymentsController(
                 EnvironmentId(request.environment),
                 request.version,
                 principal.permissions(),
-                request.serverType,
+                request.serverType?.let { ServerTypeId(it) },
             ).toResponse()
 
     private fun DeploymentEntity.toResponse() =

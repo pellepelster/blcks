@@ -1,10 +1,11 @@
 package de.solidblocks.cloud.model.artifacts
 
 import de.solidblocks.base.entities.ArtifactId
+import de.solidblocks.base.entities.ArtifactName
 import de.solidblocks.base.entities.ArtifactResourceId
-import de.solidblocks.base.entities.Entity
 import de.solidblocks.base.entities.EntityId
-import de.solidblocks.cloud.model.services.ServiceEntityReference
+import de.solidblocks.base.entities.NamedResourceEntity
+import de.solidblocks.cloud.model.references.ServiceEntityReference
 import java.time.Instant
 
 /**
@@ -18,7 +19,7 @@ import java.time.Instant
  */
 data class ArtifactEntity(
     override val id: ArtifactId,
-    val resourceId: ArtifactResourceId,
+    override val resourceId: ArtifactResourceId,
     val type: ArtifactType<*>,
     val scope: EntityId,
     /** The scope entity resolved, carried because the blob path is built from its tenant. */
@@ -30,4 +31,12 @@ data class ArtifactEntity(
     /** Hex sha256 of the stored bytes, computed while streaming the upload in. */
     val sha256: String,
     val created: Instant,
-) : Entity<ArtifactId>
+) : NamedResourceEntity<ArtifactId, ArtifactResourceId, ArtifactName> {
+    /**
+     * The type's name, which is what the `artifacts.name` column holds - derived rather than
+     * stored twice, since [type] was resolved from that very column.
+     */
+    override val name get() = ArtifactName(type.artifactName)
+
+    override fun logText() = "artifact '${name.name}'"
+}

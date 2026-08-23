@@ -1,12 +1,11 @@
 package de.solidblocks.cloud.model.takeouts
 
-import de.solidblocks.base.entities.DeploymentId
-import de.solidblocks.base.entities.DeploymentResourceId
-import de.solidblocks.base.entities.Entity
-import de.solidblocks.base.entities.ResourceEntityReference
+import de.solidblocks.base.entities.NamedResourceEntity
 import de.solidblocks.base.entities.TakeoutId
+import de.solidblocks.base.entities.TakeoutName
 import de.solidblocks.base.entities.TakeoutResourceId
-import de.solidblocks.cloud.model.services.ServiceEntityReference
+import de.solidblocks.cloud.model.references.DeploymentEntityReference
+import de.solidblocks.cloud.model.references.ServiceEntityReference
 import de.solidblocks.cloud.model.status.HasEntityStatus
 import java.time.Instant
 
@@ -21,8 +20,8 @@ import java.time.Instant
  */
 data class TakeoutEntity(
     override val id: TakeoutId,
-    val resourceId: TakeoutResourceId,
-    val deployment: ResourceEntityReference<DeploymentId, DeploymentResourceId>,
+    override val resourceId: TakeoutResourceId,
+    val deployment: DeploymentEntityReference,
     val service: ServiceEntityReference,
     val status: TakeoutStatus,
     val path: String?,
@@ -34,9 +33,17 @@ data class TakeoutEntity(
     val started: Instant?,
     val finished: Instant?,
     val updated: Instant?,
-) : Entity<TakeoutId>,
+) : NamedResourceEntity<TakeoutId, TakeoutResourceId, TakeoutName>,
     HasEntityStatus<TakeoutStatus> {
     override val statusType get() = TakeoutStatus::class
+
+    override fun logText() = "takeout '${name.name}'"
+
+    /**
+     * A takeout is never named by a person - it is named after the service it exports, which is
+     * what identifies it to whoever requested it. Derived, so nothing has to keep it in step.
+     */
+    override val name get() = TakeoutName(service.name.name)
 
     val tenant get() = service.resourceGroup.tenant
 

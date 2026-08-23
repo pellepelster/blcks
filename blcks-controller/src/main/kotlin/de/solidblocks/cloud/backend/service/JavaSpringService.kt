@@ -24,6 +24,7 @@ import de.solidblocks.cloud.backend.service.model.TextConfigurationOption
 import de.solidblocks.cloud.backend.service.model.valueOf
 import de.solidblocks.cloud.controller.providers.ServerRequest
 import de.solidblocks.cloud.controller.providers.ServerResourcesFactoryRegistry
+import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.ModelConstants.serverName
 import de.solidblocks.cloud.model.artifacts.ArtifactType
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
@@ -150,7 +151,7 @@ class JavaSpringService(
      * A deployment without a server provisions nothing - there is nowhere to put it yet.
      */
     override fun createResourceGroup(deployment: DeploymentEntity): ResourceGroup {
-        val groupName = deployment.service.resourceId.id
+        val groupName = ModelConstants.resourceGroupName(deployment)
 
         val server = deployment.server ?: return ResourceGroup(groupName)
         val name = serverName(deployment.environment, server.resourceId)

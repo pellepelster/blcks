@@ -3,7 +3,6 @@ package de.solidblocks.cloud.backend.takeout
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
 import de.solidblocks.base.entities.DeploymentId
-import de.solidblocks.base.entities.DeploymentName
 import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.EnvironmentName
@@ -28,12 +27,12 @@ import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.detachedHealth
 import de.solidblocks.cloud.model.detachedStatus
-import de.solidblocks.cloud.model.environments.EnvironmentEntityReference
-import de.solidblocks.cloud.model.resourcegroups.ResourceGroupEntityReference
+import de.solidblocks.cloud.model.references.EnvironmentEntityReference
+import de.solidblocks.cloud.model.references.ResourceGroupEntityReference
+import de.solidblocks.cloud.model.references.ServiceEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.tenantPermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
-import de.solidblocks.cloud.model.services.ServiceEntityReference
 import de.solidblocks.cloud.model.services.ServiceStatus
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.cloud.model.tenants.TenantStatus
@@ -280,7 +279,6 @@ class PagesServiceTakeoutTest {
         return DeploymentEntity(
             id = DeploymentId(UUID.randomUUID()),
             resourceId = DeploymentResourceId("deploy000001"),
-            name = DeploymentName("deploy000001"),
             service =
                 ServiceEntityReference(
                     page.service.id,

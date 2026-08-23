@@ -6,10 +6,11 @@ import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.log.ActivityLogMessage
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfiguration
 import de.solidblocks.cloud.backend.takeout.TakeoutZipSink
+import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
+import de.solidblocks.cloud.model.references.TenantEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
-import de.solidblocks.cloud.model.tenants.TenantEntityReference
 
 interface ServiceManager {
     /** Identifies the service type this manager handles (e.g. `docker`, `postgresql`). */
@@ -23,7 +24,7 @@ interface ServiceManager {
      */
     val frontendConfiguration: ServiceFrontendConfiguration
 
-    fun createResourceGroup(deployment: DeploymentEntity): ResourceGroup = ResourceGroup(deployment.service.resourceId.id)
+    fun createResourceGroup(deployment: DeploymentEntity): ResourceGroup = ResourceGroup(ModelConstants.resourceGroupName(deployment))
 
     /**
      * The configuration a new service starts with, given what the create dialog posted: a manager

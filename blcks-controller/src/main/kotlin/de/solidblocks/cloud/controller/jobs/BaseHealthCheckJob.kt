@@ -3,7 +3,6 @@ package de.solidblocks.cloud.controller.jobs
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.entities.Entity
 import de.solidblocks.base.entities.EntityId
-import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.model.Repository

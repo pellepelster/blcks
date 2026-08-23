@@ -2,14 +2,12 @@ package de.solidblocks.cloud.model.log
 
 import de.solidblocks.base.entities.ActivityLogId
 import de.solidblocks.base.entities.DeploymentId
-import de.solidblocks.base.entities.DeploymentName
 import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.base.entities.Entity
 import de.solidblocks.base.entities.EntityId
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.EnvironmentName
 import de.solidblocks.base.entities.EnvironmentResourceId
-import de.solidblocks.base.entities.NamedResourceEntityReference
 import de.solidblocks.base.entities.ResourceGroupId
 import de.solidblocks.base.entities.ResourceGroupName
 import de.solidblocks.base.entities.ResourceGroupResourceId
@@ -34,6 +32,12 @@ import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
+import de.solidblocks.cloud.model.references.DeploymentEntityReference
+import de.solidblocks.cloud.model.references.EnvironmentEntityReference
+import de.solidblocks.cloud.model.references.ResourceGroupEntityReference
+import de.solidblocks.cloud.model.references.ServerEntityReference
+import de.solidblocks.cloud.model.references.ServiceEntityReference
+import de.solidblocks.cloud.model.references.TenantEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import org.jooq.DSLContext
 import org.jooq.Record
@@ -250,6 +254,25 @@ class ActivityLogsRepository(
             .leftJoin(SERVERS)
             .on(ACTIVITY_LOG.SERVER.eq(SERVERS.ID))
 
+    private fun Record.tenantReference() =
+        get(TENANTS.ID)?.let {
+            TenantEntityReference(
+                TenantId(it),
+                TenantResourceId(get(TENANTS.RESOURCE_ID)!!),
+                TenantName(get(TENANTS.NAME)!!),
+            )
+        }
+
+    private fun Record.resourceGroupReference() =
+        get(RESOURCE_GROUPS.ID)?.let {
+            ResourceGroupEntityReference(
+                ResourceGroupId(it),
+                ResourceGroupResourceId(get(RESOURCE_GROUPS.RESOURCE_ID)!!),
+                ResourceGroupName(get(RESOURCE_GROUPS.NAME)!!),
+                tenantReference()!!,
+            )
+        }
+
     private fun Record.toActivityLogEntity() =
         ActivityLogEntity(
             id = ActivityLogId(get(ACTIVITY_LOG.ID)!!),
@@ -257,49 +280,39 @@ class ActivityLogsRepository(
             severity = ActivityLogSeverity.valueOf(get(ACTIVITY_LOG.SEVERITY)!!),
             timestamp = get(ACTIVITY_LOG.TIMESTAMP)!!.toInstant(),
             parent = get(ACTIVITY_LOG.PARENT)?.let { ActivityLogId(it) },
-            tenant =
-                get(TENANTS.ID)?.let {
-                    NamedResourceEntityReference(
-                        TenantId(it),
-                        TenantResourceId(get(TENANTS.RESOURCE_ID)!!),
-                        TenantName(get(TENANTS.NAME)!!),
-                    )
-                },
-            resourceGroup =
-                get(RESOURCE_GROUPS.ID)?.let {
-                    NamedResourceEntityReference(
-                        ResourceGroupId(it),
-                        ResourceGroupResourceId(get(RESOURCE_GROUPS.RESOURCE_ID)!!),
-                        ResourceGroupName(get(RESOURCE_GROUPS.NAME)!!),
-                    )
-                },
+            tenant = tenantReference(),
+            // `expand` fills a row's parent columns together with the entity's own, so whenever
+            // a resource group is set its tenant is, and whenever a service is set both are.
+            resourceGroup = resourceGroupReference(),
             environment =
                 get(ENVIRONMENTS.ID)?.let {
-                    NamedResourceEntityReference(
+                    EnvironmentEntityReference(
                         EnvironmentId(it),
                         EnvironmentResourceId(get(ENVIRONMENTS.RESOURCE_ID)!!),
                         EnvironmentName(get(ENVIRONMENTS.NAME)!!),
+                        tenantReference()!!,
                     )
                 },
             service =
                 get(SERVICES.ID)?.let {
-                    NamedResourceEntityReference(
+                    ServiceEntityReference(
                         ServiceId(it),
                         ServiceResourceId(get(SERVICES.RESOURCE_ID)!!),
                         ServiceName(get(SERVICES.NAME)!!),
+                        get(SERVICES.TYPE)!!,
+                        resourceGroupReference()!!,
                     )
                 },
             deployment =
                 get(DEPLOYMENTS.ID)?.let {
-                    NamedResourceEntityReference(
+                    DeploymentEntityReference(
                         DeploymentId(it),
                         DeploymentResourceId(get(DEPLOYMENTS.RESOURCE_ID)!!),
-                        DeploymentName(get(DEPLOYMENTS.RESOURCE_ID)!!),
                     )
                 },
             server =
                 get(SERVERS.ID)?.let {
-                    NamedResourceEntityReference(
+                    ServerEntityReference(
                         ServerId(it),
                         ServerResourceId(get(SERVERS.RESOURCE_ID)!!),
                         ServerName(get(SERVERS.NAME)!!),

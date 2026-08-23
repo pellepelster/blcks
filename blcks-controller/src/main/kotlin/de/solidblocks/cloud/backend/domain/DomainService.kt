@@ -7,7 +7,6 @@ import de.solidblocks.base.entities.DomainId
 import de.solidblocks.base.entities.DomainName
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantId
-import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
@@ -58,7 +57,7 @@ class DomainService(
                 activityLogService.log(
                     it,
                     ActivityLogSeverity.info,
-                    "domain '${it.name.name}' (${it.resourceId.id}) created",
+                    "${it.logText()} created",
                 )
             }.also { createJobs(it) }
     }

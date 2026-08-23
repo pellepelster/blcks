@@ -1,7 +1,6 @@
 package de.solidblocks.cloud.backend.server
 
 import de.solidblocks.base.entities.ServerId
-import de.solidblocks.base.entities.logText
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.controller.jobs.BaseHealthCheckJob
 import de.solidblocks.cloud.controller.providers.ServerResourcesFactoryRegistry

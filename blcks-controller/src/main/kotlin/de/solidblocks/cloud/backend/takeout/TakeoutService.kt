@@ -154,7 +154,7 @@ class TakeoutService(
         takeout.path ?: return null
 
         if (storage.stat(takeoutBlobPath(takeout)) == null) {
-            logger.warn { "takeout ${takeout.resourceId.id} claims an archive the store does not have" }
+            logger.warn { "${takeout.logText()} claims an archive the store does not have" }
             return null
         }
         return takeout
@@ -203,13 +203,13 @@ class TakeoutService(
             // whereas the other order would strand the archive with no row pointing at it
             takeout.path?.let { storage.delete(takeoutBlobPath(takeout)) }
             repository.markExpired(takeout.id)
-            logger.info { "expired takeout ${takeout.resourceId.id}" }
+            logger.info { "expired ${takeout.logText()}" }
         }
 
         val stale = repository.listStaleRunning(staleBefore, adminPermissions())
         stale.forEach { takeout ->
             repository.markFailed(takeout.id, "abandoned: no result after ${baseConfiguration.takeoutStaleMinutes} minutes")
-            logger.warn { "reclaimed abandoned takeout ${takeout.resourceId.id}" }
+            logger.warn { "reclaimed abandoned ${takeout.logText()}" }
         }
     }
 

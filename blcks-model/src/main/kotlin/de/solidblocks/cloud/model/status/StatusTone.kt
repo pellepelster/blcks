@@ -1,6 +1,6 @@
 package de.solidblocks.cloud.model.status
 
-import de.solidblocks.base.entities.NamedResourceEntityReference
+import de.solidblocks.cloud.model.references.NamedResourceEntityReference
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlin.reflect.KClass
 

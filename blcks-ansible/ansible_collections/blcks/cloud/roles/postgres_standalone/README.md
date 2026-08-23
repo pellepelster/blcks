@@ -97,32 +97,7 @@ When enabled, `postgres_standalone_pgbackrest_s3_bucket`,
 `postgres_standalone_pgbackrest_cipher_pass` are required. For S3-compatible
 stores (MinIO, localstack) override `…_s3_endpoint` and set `…_s3_uri_style: path`.
 
-## Role variables
-
-| Variable | Default | Description |
-| --- | --- | --- |
-| `postgres_standalone_instance_id` | _(required)_ | Name of the cluster/instance to create. |
-| `postgres_standalone_base_data_dir` | _(required)_ | Base dir; data lives in `<base>/<instance_id>/<version>`. |
-| `postgres_standalone_superuser_password` | _(required)_ | Password for the superuser role. |
-| `postgres_standalone_superuser_name` | `rds` | Name of the superuser role to create. |
-| `postgres_standalone_version` | `18` | PostgreSQL major version to install. |
-| `postgres_standalone_port` | `5432` | TCP port the instance listens on. |
-| `postgres_standalone_listen_address` | `*` | `listen_addresses` value; `*` binds all interfaces. |
-| `postgres_standalone_server_certificate` | `""` | PEM server certificate; when set (with the key), remote connections require TLS. |
-| `postgres_standalone_server_certificate_key` | `""` | PEM private key for the server certificate. |
-| `postgres_standalone_client_ca_certificate` | `""` | PEM client CA; when set, remote TLS connections require a client cert signed by it. |
-| `postgres_standalone_pgbackrest_enabled` | `false` | Set up pgBackRest backups to S3 (see above). |
-| `postgres_standalone_pgbackrest_s3_bucket` | _(required if enabled)_ | Target S3 bucket. |
-| `postgres_standalone_pgbackrest_s3_key` | _(required if enabled)_ | S3 access key id. |
-| `postgres_standalone_pgbackrest_s3_key_secret` | _(required if enabled)_ | S3 secret access key. |
-| `postgres_standalone_pgbackrest_cipher_pass` | _(required if enabled)_ | Passphrase for the repository encryption; fixed for the repository's lifetime. |
-| `postgres_standalone_pgbackrest_s3_region` | `eu-central-1` | S3 region. |
-| `postgres_standalone_pgbackrest_s3_endpoint` | `s3.<region>.amazonaws.com` | S3 endpoint host. |
-| `postgres_standalone_pgbackrest_s3_uri_style` | `host` | S3 addressing; `path` for most S3-compatible stores. |
-| `postgres_standalone_pgbackrest_repo_path` | `/pgbackrest/<instance_id>/<version>` | Path prefix inside the bucket. |
-| `postgres_standalone_pgbackrest_retention_full` | `2` | Number of full backups to retain. |
-| `postgres_standalone_pgbackrest_full_on_calendar` | `*-*-* 02:00:00` | OnCalendar for the daily full backup. |
-| `postgres_standalone_pgbackrest_incr_on_calendar` | `*-*-* *:30:00` | OnCalendar for the hourly incremental backup. |
+See `meta/argument_specs.yml` for all variables.
 
 ## Example playbook
 

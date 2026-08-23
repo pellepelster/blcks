@@ -44,35 +44,7 @@ Every generated unit references the auth file with `AuthFile=` and carries the
 AWS file locations as `Environment=`, because a system service has no `$HOME`
 and would otherwise find no credentials when it has to pull at boot.
 
-## Role variables
-
-| Variable | Default | Description |
-| --- | --- | --- |
-| `docker_quadlet_containers` | `[]` | Containers to deploy (see below). |
-| `docker_quadlet_unit_dir` | `/etc/containers/systemd` | Directory the generator reads units from. |
-| `docker_quadlet_restart` | `always` | Default `Restart=` for the generated services. |
-| `docker_quadlet_network` | `""` | Shared podman network all containers join; empty disables it. |
-| `docker_quadlet_pull_always` | `false` | Restart containers whose image changed under an unchanged tag. |
-| `docker_quadlet_ecr_registries` | `[]` | ECR registries to pull from: `{registry, region}` entries. |
-| `docker_quadlet_ecr_access_key` | `""` | Access key id for the credential helper. |
-| `docker_quadlet_ecr_secret_key` | `""` | Secret access key for the credential helper. |
-| `docker_quadlet_ecr_role_arn` | `""` | Role the credentials assume before talking to ECR. |
-| `docker_quadlet_auth_file` | `/etc/containers/blcks-auth.json` | Registry auth file referenced by every unit. |
-| `docker_quadlet_aws_dir` | `/etc/containers/aws` | Directory holding the helper's AWS credentials and config. |
-
-Each entry of `docker_quadlet_containers` takes:
-
-| Key | Required | Description |
-| --- | --- | --- |
-| `name` | yes | Unit and container name; `[a-zA-Z0-9][a-zA-Z0-9_-]*`. |
-| `image` | yes | Fully qualified image reference. |
-| `ports` | no | List of `PublishPort` values, e.g. `"8080:80"`. |
-| `environment` | no | Mapping of environment variables. |
-| `volumes` | no | List of `Volume` values, e.g. `"/srv/data:/data"`. |
-| `command` | no | Arguments replacing the image's default command. |
-| `network` | no | Raw `Network` value for the container; overrides `docker_quadlet_network`. |
-| `podman_args` | no | List of raw podman arguments. |
-| `restart` | no | Overrides `docker_quadlet_restart` for this container. |
+See `meta/argument_specs.yml` for all variables.
 
 ## Example playbook
 

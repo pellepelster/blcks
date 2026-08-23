@@ -27,6 +27,8 @@ data class DomainEntity(
 ) : NamedResourceEntity<DomainId, DomainResourceId, DomainName>,
     HasEntityStatus<DomainStatus> {
     override val statusType get() = DomainStatus::class
+
+    override fun logText() = "domain '${name.name}'"
 }
 
 fun org.jooq.Record.toDomainEntity(
