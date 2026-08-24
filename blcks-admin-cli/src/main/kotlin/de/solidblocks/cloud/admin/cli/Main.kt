@@ -15,6 +15,9 @@ import de.solidblocks.cloud.admin.cli.provider.ProviderCreateHetznerCloudCommand
 import de.solidblocks.cloud.admin.cli.provider.ProviderCreateLibvirtCommand
 import de.solidblocks.cloud.admin.cli.provider.ProviderGetCommand
 import de.solidblocks.cloud.admin.cli.provider.ProviderListCommand
+import de.solidblocks.cloud.admin.cli.server.ServerCommand
+import de.solidblocks.cloud.admin.cli.server.ServerConnectCommand
+import de.solidblocks.cloud.admin.cli.server.ServerConnectSshCommand
 import de.solidblocks.cloud.admin.cli.servertype.ServerTypeCommand
 import de.solidblocks.cloud.admin.cli.servertype.ServerTypeCreateCommand
 import de.solidblocks.cloud.admin.cli.servertype.ServerTypeGetCommand
@@ -83,4 +86,5 @@ fun main(args: Array<String>) =
                 ProviderGetCommand(),
             ),
             ServerTypeCommand().subcommands(ServerTypeCreateCommand(), ServerTypeListCommand(), ServerTypeGetCommand()),
+            ServerCommand().subcommands(ServerConnectCommand().subcommands(ServerConnectSshCommand())),
         ).main(args)

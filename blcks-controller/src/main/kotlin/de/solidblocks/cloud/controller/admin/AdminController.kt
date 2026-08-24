@@ -1,16 +1,19 @@
 package de.solidblocks.cloud.controller.admin
 
 import de.solidblocks.base.entities.ProviderName
+import de.solidblocks.base.entities.ServerName
 import de.solidblocks.base.entities.ServerTypeName
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.backend.security.SolidblocksAdminPrincipal
+import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.controller.admin.model.AdminCreateProviderRequest
 import de.solidblocks.cloud.controller.admin.model.AdminCreateServerTypeRequest
 import de.solidblocks.cloud.controller.admin.model.AdminProviderResponse
 import de.solidblocks.cloud.controller.admin.model.AdminRegisterRequest
 import de.solidblocks.cloud.controller.admin.model.AdminRegisterResponse
+import de.solidblocks.cloud.controller.admin.model.AdminServerSshResponse
 import de.solidblocks.cloud.controller.admin.model.AdminServerTypeResponse
 import de.solidblocks.cloud.controller.admin.model.AdminTenantResponse
 import de.solidblocks.cloud.controller.admin.model.AdminWhoamiResponse
@@ -48,6 +51,7 @@ class AdminController(
     private val providerService: ProviderService,
     private val serverTypeService: ServerTypeService,
     private val tenantService: TenantService,
+    private val serverService: ServerService,
 ) {
     @Operation(operationId = "adminWhoami")
     @GetMapping(value = ["/whoami"], produces = [MediaType.APPLICATION_JSON_VALUE])
@@ -160,6 +164,29 @@ class AdminController(
     ): AdminServerTypeResponse =
         serverTypeService.getByName(ServerTypeName(name), adminPermissions())?.toResponse()
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+    /**
+     * Hands out the server's private key: this is the admin token's business, the one place a
+     * human at a terminal is trusted with what opens every machine.
+     */
+    @Operation(operationId = "adminServerSsh")
+    @GetMapping(value = ["/servers/{name}/ssh"], produces = [MediaType.APPLICATION_JSON_VALUE])
+    fun serverSsh(
+        @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
+        @PathVariable name: String,
+    ): AdminServerSshResponse {
+        val server =
+            serverService.getByName(ServerName(name), adminPermissions())
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        val access = serverService.sshAccess(server)
+
+        return AdminServerSshResponse(
+            name = server.name.name,
+            host = access?.host,
+            user = access?.user,
+            privateKey = access?.privateKey,
+        )
+    }
 
     private fun ProviderEntity.toResponse() = AdminProviderResponse(name = name.name, type = type)
 

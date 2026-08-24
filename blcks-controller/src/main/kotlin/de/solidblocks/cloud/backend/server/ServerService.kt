@@ -43,6 +43,13 @@ data class ServerView(
     val environment: EnvironmentEntity?,
 )
 
+/** What opens an ssh session to a server: where it listens, who logs in, and with which key. */
+data class ServerSshAccess(
+    val host: String,
+    val user: String,
+    val privateKey: String,
+)
+
 @Service
 class ServerService(
     private val repository: ServersRepository,
@@ -240,6 +247,34 @@ class ServerService(
         ipAddressV6: String?,
         permissions: ResourcePermissions,
     ) = repository.updateIpAddresses(id, ipAddressV4, ipAddressV6, permissions)
+
+    fun getByName(
+        name: ServerName,
+        permissions: ResourcePermissions,
+    ): BaseServerEntity? = repository.get(name, permissions)
+
+    /**
+     * How to reach [server] over ssh, or null while something is missing: the machine has no
+     * address yet, its provider names no login, or no key was ever installed. A server created
+     * for a deployment carries its own key pair; older environment-scoped servers only have the
+     * environment's - whichever was installed on the machine is the one that opens it. The login
+     * is the provider's business: root on hetzner images, debian on the libvirt ones.
+     */
+    fun sshAccess(server: BaseServerEntity): ServerSshAccess? {
+        val host = server.ipAddressV4 ?: return null
+        val user =
+            serverTypeService
+                .get(server.serverType.id, adminPermissions())
+                ?.provider
+                ?.let { serverResourcesFactoryRegistry.byType(it.type)?.sshUser }
+                ?: return null
+        val privateKey =
+            secretService.get(SecretType.ServerSshPrivateKey, server.id)
+                ?: (server as? EnvironmentServerEntity)?.let { secretService.get(SecretType.EnvironmentSshPrivateKey, it.environment.id) }
+                ?: return null
+
+        return ServerSshAccess(host, user, privateKey)
+    }
 
     /**
      * A secret of the server, or null when [id] is not visible with [permissions] - the

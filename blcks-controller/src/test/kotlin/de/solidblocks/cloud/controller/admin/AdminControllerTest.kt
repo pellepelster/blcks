@@ -5,6 +5,7 @@ import de.solidblocks.base.entities.TenantName
 import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.backend.security.SolidblocksAdminPrincipal
+import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.tenant.register.RegistrationService
@@ -29,6 +30,7 @@ class AdminControllerTest {
             mock(ProviderService::class.java),
             mock(ServerTypeService::class.java),
             tenantService,
+            mock(ServerService::class.java),
         )
 
     @Test

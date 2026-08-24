@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.server
 
+import de.solidblocks.base.entities.ServerName
 import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.ServerTypeName
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
@@ -23,6 +24,7 @@ import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -117,6 +119,31 @@ class ServerServiceTest
                 anyMap<String, String>() ?: emptyMap(),
             )
             scheduled.value.id shouldBe fixture.environment.id
+        }
+
+        @Test
+        fun `sshAccess names the machine's address, the provider's login and the server's key`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.tenantFixture()
+            val serverType = seedServerType(providerService, serverTypeService, "cx21")
+            val server = serverService.create(fixture.tenant.id, "web-1", serverType.id, fixture.tenant.permissions).server
+            serverService.updateIpAddresses(server.id, "192.0.2.10", null, adminPermissions())
+
+            val access = serverService.sshAccess(serverService.getByName(ServerName("web-1"), adminPermissions())!!)
+
+            access.shouldNotBeNull()
+            access.host shouldBe "192.0.2.10"
+            // the seeded server type sits on the libvirt provider, whose images log in as debian
+            access.user shouldBe "debian"
+            access.privateKey shouldBe serverService.sshPrivateKey(server.id, adminPermissions())
+        }
+
+        @Test
+        fun `sshAccess is null until the machine has an address`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.tenantFixture()
+            val serverType = seedServerType(providerService, serverTypeService, "cx21")
+            val server = serverService.create(fixture.tenant.id, "web-1", serverType.id, fixture.tenant.permissions).server
+
+            serverService.sshAccess(server).shouldBeNull()
         }
 
         @Test
