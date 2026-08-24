@@ -11,6 +11,7 @@ import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.deployments.DeploymentsRepository
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.status.ParentStatusReference
+import de.solidblocks.cloud.model.status.asStatusParent
 import org.springframework.context.ApplicationContext
 import org.springframework.stereotype.Component
 import java.util.UUID
@@ -39,7 +40,8 @@ class DeploymentDiffJob(
     ) {
     override fun createResourceGroup(entity: DeploymentEntity) = service.createResourceGroup(entity)
 
-    override fun parentEntity(entity: DeploymentEntity): ParentStatusReference<*>? = null
+    /** No provisioning onto a machine the server has not reconciled yet; serverless stays ungated. */
+    override fun parentEntity(entity: DeploymentEntity): ParentStatusReference<*>? = entity.server?.asStatusParent()
 
     override fun credentials(entity: DeploymentEntity) =
         applicationContext.getBean(ProviderCredentialsService::class.java).forDeployment(entity)

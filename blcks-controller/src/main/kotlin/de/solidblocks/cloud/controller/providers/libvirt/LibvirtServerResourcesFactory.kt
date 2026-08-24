@@ -6,6 +6,7 @@ import de.solidblocks.cloud.controller.providers.ServerResources
 import de.solidblocks.cloud.controller.providers.ServerResourcesFactory
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.provisioner.libvirt.LibvirtVm
+import de.solidblocks.provisioner.libvirt.LibvirtVmLookup
 import de.solidblocks.provisioner.libvirt.LibvirtWrapper
 import org.springframework.stereotype.Component
 
@@ -42,6 +43,8 @@ class LibvirtServerResourcesFactory(
 
         return ServerResources(listOf(vm), vm.asLookup())
     }
+
+    override fun lookup(name: String) = LibvirtVmLookup(name)
 
     companion object {
         private const val MIB_PER_GIB = 1024

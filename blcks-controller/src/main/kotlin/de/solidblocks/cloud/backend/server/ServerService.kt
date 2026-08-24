@@ -7,10 +7,13 @@ import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerName
 import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.TenantId
+import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.controller.jobs.JobManager
+import de.solidblocks.cloud.controller.providers.ServerRequest
+import de.solidblocks.cloud.controller.providers.ServerResourcesFactoryRegistry
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
@@ -23,11 +26,13 @@ import de.solidblocks.cloud.model.servers.EnvironmentServersRepository
 import de.solidblocks.cloud.model.servers.ServersRepository
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
 import de.solidblocks.cloud.model.services.ServiceEntity
+import de.solidblocks.core.lookup.SecretLookup
 import de.solidblocks.core.secret.SecretService
 import de.solidblocks.ssh.SSHKeyUtils
 import de.solidblocks.ssh.toPem
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
+import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.security.MessageDigest
@@ -48,6 +53,8 @@ class ServerService(
     private val secretService: SecretService,
     private val jobManager: JobManager,
     private val baseConfiguration: SolidblocksBaseConfiguration,
+    // lazy: the factories report applied addresses back through this service
+    @Lazy private val serverResourcesFactoryRegistry: ServerResourcesFactoryRegistry,
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -160,16 +167,46 @@ class ServerService(
 
     private fun createJobs(entity: EnvironmentServerEntity) {
         logger.info { "creating jobs for ${entity.logText()}" }
-        jobManager.createAndScheduleJob(
-            entity,
-            ServerDiffJob::class.java,
-            baseConfiguration.diffCheckInterval,
-        )
+        jobManager.createAndScheduleDiffJob(entity, ServerDiffJob::class.java)
         jobManager.createAndScheduleJob(
             entity,
             ServerHealthCheckJob::class.java,
             baseConfiguration.healthCheckInterval,
         )
+    }
+
+    /**
+     * The machine this server is at its provider - the group the server's own diff and apply jobs
+     * reconcile. A deployment landing on the server references the machine only through a lookup.
+     *
+     * The key pair was minted when the server was created: the public half goes to the provider so
+     * the machine comes up with it installed, the private half stays a lookup that is resolved by
+     * whatever connects later.
+     */
+    fun createResourceGroup(server: EnvironmentServerEntity): ResourceGroup {
+        val serverType =
+            serverTypeService.get(server.serverType.id, adminPermissions())
+                ?: throw IllegalStateException("${server.logText()} references unknown server type ${server.serverType.id.uuid}")
+
+        val publicKey =
+            secretService.get(SecretType.ServerSshPublicKey, server.id)
+                ?: throw IllegalStateException("${server.logText()} has no ssh public key")
+
+        val machine =
+            serverResourcesFactoryRegistry
+                .forProvider(serverType.provider)
+                .create(
+                    ServerRequest(
+                        server.name.name,
+                        server.id,
+                        serverType,
+                        sshPublicKey = publicKey,
+                        sshPublicKeyLookup = SecretLookup(SecretType.ServerSshPublicKey, server.id),
+                        sshPrivateKey = SecretLookup(SecretType.ServerSshPrivateKey, server.id),
+                    ),
+                )
+
+        return ResourceGroup(ModelConstants.resourceGroupName(server), machine.resources)
     }
 
     @Transactional

@@ -22,10 +22,8 @@ import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationCr
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationEditor
 import de.solidblocks.cloud.backend.service.model.TextConfigurationOption
 import de.solidblocks.cloud.backend.service.model.valueOf
-import de.solidblocks.cloud.controller.providers.ServerRequest
 import de.solidblocks.cloud.controller.providers.ServerResourcesFactoryRegistry
 import de.solidblocks.cloud.model.ModelConstants
-import de.solidblocks.cloud.model.ModelConstants.serverName
 import de.solidblocks.cloud.model.artifacts.ArtifactType
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -34,7 +32,6 @@ import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.core.artifact.ArtifactService
 import de.solidblocks.core.lookup.SecretLookup
-import de.solidblocks.core.secret.SecretService
 import de.solidblocks.provisioner.ansible.AnsibleRoles
 import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Component
@@ -54,7 +51,6 @@ import java.util.UUID
 @Component
 class JavaSpringService(
     private val artifactService: ArtifactService,
-    private val secretService: SecretService,
     private val serverService: ServerService,
     private val serverResourcesFactoryRegistry: ServerResourcesFactoryRegistry,
     // lazy: it collects all managers, this one included
@@ -137,16 +133,10 @@ class JavaSpringService(
         )
 
     /**
-     * The machine the application runs on, with the common role applied to it.
-     *
-     * The server entity the deployment targets is what everything here is named and keyed by, and
-     * its provider decides what the machine actually is - a hetzner server, a libvirt domain. This
-     * asks that provider's factory for one and applies the roles to whatever comes back, so
-     * nothing here is specific to where the deployment lands.
-     *
-     * The key pair was minted when the server was created: the public half goes to the provider so
-     * the machine comes up with it installed, the private half stays a lookup that ansible
-     * resolves when it connects.
+     * The roles applied to the machine the application runs on. The machine itself is the server
+     * entity's own resource group; here it is only referenced, through the lookup its provider's
+     * factory hands out, and resolved when ansible connects. The deployment jobs are gated on the
+     * server being ok, so the machine exists by the time this group is applied.
      *
      * A deployment without a server provisions nothing - there is nowhere to put it yet.
      */
@@ -154,41 +144,24 @@ class JavaSpringService(
         val groupName = ModelConstants.resourceGroupName(deployment)
 
         val server = deployment.server ?: return ResourceGroup(groupName)
-        val serverName = serverName(deployment.environment.tenant.name, deployment.environment.name, deployment.service.name)
 
         val view =
             serverService.get(server.id, adminPermissions())
                 ?: throw IllegalStateException("deployment ${deployment.id.uuid} references unknown server ${server.id.uuid}")
 
-        val publicKey =
-            secretService.get(SecretType.ServerSshPublicKey, server.id)
-                ?: throw IllegalStateException("server '${server.name.name}' has no ssh public key")
-
-        val privateKey = SecretLookup(SecretType.ServerSshPrivateKey, server.id)
-
         val machine =
             serverResourcesFactoryRegistry
                 .forProvider(view.serverType.provider)
-                .create(
-                    ServerRequest(
-                        serverName,
-                        server.id,
-                        view.serverType,
-                        sshPublicKey = publicKey,
-                        sshPublicKeyLookup = SecretLookup(SecretType.ServerSshPublicKey, server.id),
-                        sshPrivateKey = privateKey,
-                    ),
-                )
+                .lookup(server.name.name)
 
         val roles =
             AnsibleRoles(
-                machine.server,
-                privateKey,
+                machine,
+                SecretLookup(SecretType.ServerSshPrivateKey, server.id),
                 listOfNotNull(CommonRole(), javaServiceRole(deployment)),
-                dependsOn = machine.resources.toSet(),
             )
 
-        return ResourceGroup(groupName, machine.resources + roles)
+        return ResourceGroup(groupName, listOf(roles))
     }
 
     /**

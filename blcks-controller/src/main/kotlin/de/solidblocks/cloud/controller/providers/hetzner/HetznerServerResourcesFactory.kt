@@ -8,6 +8,7 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminP
 import de.solidblocks.hetzner.cloud.model.HetznerLocation
 import de.solidblocks.hetzner.cloud.model.HetznerServerType
 import de.solidblocks.provisioner.hetzner.cloud.server.HetznerServer
+import de.solidblocks.provisioner.hetzner.cloud.server.HetznerServerLookup
 import de.solidblocks.provisioner.hetzner.cloud.ssh.HetznerSSHKey
 import org.springframework.stereotype.Component
 
@@ -50,6 +51,8 @@ class HetznerServerResourcesFactory(
 
         return ServerResources(listOf(sshKey, server), server.asLookup())
     }
+
+    override fun lookup(name: String) = HetznerServerLookup(name)
 
     companion object {
         val DEFAULT_LOCATION = HetznerLocation.nbg1

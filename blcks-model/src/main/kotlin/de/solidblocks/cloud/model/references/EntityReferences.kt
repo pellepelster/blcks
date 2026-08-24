@@ -25,6 +25,7 @@ import de.solidblocks.base.entities.ServiceResourceId
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.base.entities.TenantResourceId
+import de.solidblocks.cloud.model.servers.ServerStatus
 import de.solidblocks.cloud.model.services.ServiceStatus
 import de.solidblocks.cloud.model.status.HasEntityStatus
 
@@ -102,7 +103,10 @@ class ServerEntityReference(
     id: ServerId,
     resourceId: ServerResourceId,
     name: ServerName,
-) : NamedResourceEntityReference<ServerId, ServerResourceId, ServerName>(id, resourceId, name) {
+) : NamedResourceEntityReference<ServerId, ServerResourceId, ServerName>(id, resourceId, name),
+    HasEntityStatus<ServerStatus> {
+    override val statusType get() = ServerStatus::class
+
     override fun logText() = "server '${name.name}'"
 }
 

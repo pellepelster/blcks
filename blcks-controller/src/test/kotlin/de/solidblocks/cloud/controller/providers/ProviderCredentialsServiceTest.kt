@@ -1,9 +1,11 @@
 package de.solidblocks.cloud.controller.providers
 
+import de.solidblocks.base.entities.ServerId
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.providers.hetzner.HetznerCloudProviderService
 import de.solidblocks.cloud.controller.provisioner.ProviderCredentials
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
+import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import io.kotest.assertions.throwables.shouldThrow
@@ -43,6 +45,18 @@ class ProviderCredentialsServiceTest
                 )
 
             providerCredentialsService.forDeployment(deployment).shouldBeEmpty()
+        }
+
+        @Test
+        fun `a libvirt server needs no credentials`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+
+            providerCredentialsService.forServer(fixture.server.id).shouldBeEmpty()
+        }
+
+        @Test
+        fun `an unknown server fails loudly`() {
+            shouldThrow<IllegalStateException> { providerCredentialsService.forServer(ServerId(newId())) }
         }
 
         @Test

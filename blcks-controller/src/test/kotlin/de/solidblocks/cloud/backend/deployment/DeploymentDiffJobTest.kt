@@ -8,6 +8,9 @@ import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.servers.ServerStatus
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.quartz.Scheduler
@@ -59,5 +62,28 @@ class DeploymentDiffJobTest
             job.onDiff(deployment, DeploymentStatus.ok)
 
             scheduler.hasJob("DeploymentApplyJob", deployment) shouldBe false
+        }
+
+        @Test
+        fun `a serverless deployment waits for no parent`(modelTestbed: ModelTestbed) {
+            job.parentEntity(deployment(modelTestbed)).shouldBeNull()
+        }
+
+        @Test
+        fun `a deployment on a server waits for that server`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment =
+                modelTestbed.deploymentsRepository.create(
+                    fixture.service.id,
+                    fixture.environment.id,
+                    adminPermissions(),
+                    version = 0,
+                    server = fixture.server.id,
+                )
+
+            val parent = job.parentEntity(deployment).shouldNotBeNull()
+            parent.reference.id shouldBe fixture.server.id
+            // the gate reads the raw status timeline, so the binding to the server's vocabulary matters
+            parent.statusOf("ok") shouldBe ServerStatus.ok
         }
     }

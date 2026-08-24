@@ -56,8 +56,8 @@ data class EnvironmentServerEntity(
     val environment: EnvironmentEntityReference,
 ) : BaseServerEntity,
     HasEntityStatus<ServerStatus> {
-    // No status field: the diff and apply jobs write a server's status, nothing reads it back
-    // through the entity. The binding still has to be declared so both jobs share one vocabulary.
+    // No status field: the diff and apply jobs write a server's status, and the deployment jobs
+    // read it back through the parent gate rather than through the entity.
     override val statusType get() = ServerStatus::class
 
     /** Unassigned, assigned to a tenant or to an environment - all three are servers. */

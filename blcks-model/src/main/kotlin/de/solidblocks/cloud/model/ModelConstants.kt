@@ -8,6 +8,7 @@ import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.references.EnvironmentEntityReference
 import de.solidblocks.cloud.model.references.TenantEntityReference
+import de.solidblocks.cloud.model.servers.BaseServerEntity
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
@@ -46,6 +47,8 @@ object ModelConstants {
     fun resourceGroupName(entity: DeploymentEntity) = "deployment-${entity.resourceId}"
 
     fun resourceGroupName(entity: EnvironmentEntity) = "environment-${entity.resourceId}"
+
+    fun resourceGroupName(entity: BaseServerEntity) = "server-${entity.resourceId}"
 
     /** All of a tenant's data below the storage root - one recursive delete wipes the tenant. */
     fun tenantDataDir(tenantResourceId: String) = "tenants/$tenantResourceId"

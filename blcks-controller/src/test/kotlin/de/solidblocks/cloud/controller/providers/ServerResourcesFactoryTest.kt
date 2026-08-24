@@ -95,6 +95,26 @@ class ServerResourcesFactoryTest {
     }
 
     @Test
+    fun `hetzner resolves a machine through a server lookup by name`() {
+        val resources = HetznerServerResourcesFactory(mock()).create(request("machine", "CX23", "hetzner-cloud"))
+
+        val lookup = HetznerServerResourcesFactory(mock()).lookup("machine")
+
+        // the lookup another group hands out stands for exactly the machine [create] provisions
+        lookup.isLookupFor(resources.resources.filterIsInstance<HetznerServer>().single()) shouldBe true
+    }
+
+    @Test
+    fun `libvirt resolves a machine through a domain lookup by name`() {
+        val resources = LibvirtServerResourcesFactory(mock()).create(request("machine", "small", "libvirt"))
+
+        val lookup = LibvirtServerResourcesFactory(mock()).lookup("machine")
+
+        // the lookup another group hands out stands for exactly the machine [create] provisions
+        lookup.isLookupFor(resources.resources.filterIsInstance<LibvirtVm>().single()) shouldBe true
+    }
+
+    @Test
     fun `a server type naming no hetzner size is refused rather than provisioned`() {
         shouldThrow<IllegalArgumentException> {
             HetznerServerResourcesFactory(mock()).create(request("machine", "not-a-size", "hetzner-cloud"))

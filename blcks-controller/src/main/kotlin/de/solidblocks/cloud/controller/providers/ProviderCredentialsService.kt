@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.providers
 
+import de.solidblocks.base.entities.ServerId
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.controller.providers.hetzner.HetznerCloudProviderService
 import de.solidblocks.cloud.controller.provisioner.ProviderCredentials
@@ -26,12 +27,13 @@ class ProviderCredentialsService(
      * provisions nothing that needs credentials, so it resolves to none; a provider whose type
      * needs no credential (libvirt) does the same.
      */
-    fun forDeployment(deployment: DeploymentEntity): List<ProviderCredentials> {
-        val server = deployment.server ?: return emptyList()
+    fun forDeployment(deployment: DeploymentEntity): List<ProviderCredentials> = deployment.server?.let { forServer(it.id) } ?: emptyList()
 
+    /** The credentials for the provider of the server's type; none when the provider needs none. */
+    fun forServer(id: ServerId): List<ProviderCredentials> {
         val view =
-            serverService.get(server.id, adminPermissions())
-                ?: throw IllegalStateException("deployment ${deployment.id.uuid} references unknown server ${server.id.uuid}")
+            serverService.get(id, adminPermissions())
+                ?: throw IllegalStateException("unknown server ${id.uuid}")
 
         return listOfNotNull(forProvider(view.serverType.provider))
     }
