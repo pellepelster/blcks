@@ -28,6 +28,12 @@ openApiGenerate {
   cleanupOutput.set(true)
 }
 
+// Ordered, not depended on: `mise dev:generate` runs both in one build, and gradle refuses the
+// undeclared producer/consumer relationship otherwise.
+tasks.named("openApiGenerate") {
+  mustRunAfter(":blcks-controller:generateOpenApiDocs")
+}
+
 // The generated client lives inside spotless' `src/**` scan; order the tasks so
 // Gradle doesn't flag the undeclared producer/consumer relationship.
 tasks.named("spotlessKotlin") {
