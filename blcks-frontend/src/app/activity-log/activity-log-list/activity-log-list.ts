@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { Subject } from 'rxjs';
 
 import {
   ActivityLogControllerService,
@@ -6,9 +7,10 @@ import {
   ActivityLogResponse,
 } from '../../api';
 import { Translations } from '../../i18n';
-import { load, LocalDateTimePipe, Paginator, ResourceListPage } from '../../shared';
+import { LocalDateTimePipe, Paginator, poll, ResourceListPage } from '../../shared';
 
 const PAGE_SIZE = 50;
+const REFRESH_INTERVAL_MS = 10_000;
 
 @Component({
   selector: 'blcks-activity-log-list',
@@ -42,21 +44,21 @@ export class ActivityLogList {
   });
   protected readonly total = computed(() => this.pageData().total);
 
+  private readonly pageChanged = new Subject<void>();
+
+  /** The log grows on its own while the page is open, so it is polled rather than loaded. */
   constructor() {
-    this.fetch();
+    poll(
+      () => this.activityLogService.listTenantActivityLog(this.page(), PAGE_SIZE),
+      REFRESH_INTERVAL_MS,
+      { loading: this.loading, error: this.loadError, value: this.pageData },
+      this.pageChanged,
+    );
   }
 
   protected onPageChange(page: number): void {
     this.page.set(page);
-    this.fetch();
-  }
-
-  private fetch(): void {
-    load(this.activityLogService.listTenantActivityLog(this.page(), PAGE_SIZE), {
-      loading: this.loading,
-      error: this.loadError,
-      value: this.pageData,
-    });
+    this.pageChanged.next();
   }
 
   protected severityClass(severity: string): string {

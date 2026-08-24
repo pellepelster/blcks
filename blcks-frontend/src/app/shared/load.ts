@@ -1,6 +1,6 @@
 import { signal, WritableSignal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, map, Observable, of, switchMap, timer } from 'rxjs';
+import { catchError, EMPTY, map, merge, Observable, of, switchMap, timer } from 'rxjs';
 
 export interface LoadTarget<T> {
   readonly loading: WritableSignal<boolean>;
@@ -39,14 +39,18 @@ export function load<T>(
  * initial fetch, later ticks update `value` silently. A failed tick sets `error`
  * and polling continues, so the next success clears it again. Must be called in an
  * injection context (e.g. a component constructor); polling stops on destroy.
+ *
+ * An emission on `refresh` fetches right away, for input the next tick should not
+ * make the user wait for - a page change. A fetch still in flight is dropped for it.
  */
 export function poll<T>(
   sourceFactory: () => Observable<T>,
   intervalMs: number,
   target: LoadTarget<T>,
+  refresh: Observable<unknown> = EMPTY,
 ): void {
   target.loading.set(true);
-  timer(0, intervalMs)
+  merge(timer(0, intervalMs), refresh)
     .pipe(
       switchMap(() =>
         sourceFactory().pipe(

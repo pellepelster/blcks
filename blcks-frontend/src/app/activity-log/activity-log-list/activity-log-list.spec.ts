@@ -7,7 +7,12 @@ import { ActivityLogControllerService, ActivityLogPageResponse } from '../../api
 import { Translations } from '../../i18n';
 
 describe('ActivityLogList', () => {
-  afterEach(() => TestBed.inject(Translations).setLocale('en'));
+  beforeEach(() => vi.useFakeTimers());
+
+  afterEach(() => {
+    TestBed.inject(Translations).setLocale('en');
+    vi.useRealTimers();
+  });
 
   function configure(
     response: (page?: number, pageSize?: number) => Observable<ActivityLogPageResponse>,
@@ -20,8 +25,10 @@ describe('ActivityLogList', () => {
     return listTenantActivityLog;
   }
 
+  // The list is polled, and the first fetch is the poll's first tick.
   function create() {
     const fixture = TestBed.createComponent(ActivityLogList);
+    vi.advanceTimersByTime(0);
     fixture.detectChanges();
     return fixture;
   }
@@ -151,6 +158,46 @@ describe('ActivityLogList', () => {
     expect(spy).toHaveBeenLastCalledWith(1, 50);
     expect(el.textContent).toContain('second page entry');
     expect(el.textContent).not.toContain('first page entry');
+  });
+
+  it('refreshes the page every ten seconds', () => {
+    let calls = 0;
+    const spy = configure(() => of(page([entry(`log-${calls}`, `fetch ${calls++}`)])));
+
+    const fixture = create();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('fetch 0');
+
+    vi.advanceTimersByTime(10_000);
+    fixture.detectChanges();
+    expect(el.textContent).toContain('fetch 1');
+
+    vi.advanceTimersByTime(10_000);
+    fixture.detectChanges();
+    expect(el.textContent).toContain('fetch 2');
+    expect(spy).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps refreshing the page the user moved to', () => {
+    const spy = configure((requestedPage) =>
+      of(page([entry('log-1', `page ${requestedPage} entry`)], 137)),
+    );
+
+    const fixture = create();
+    const el = fixture.nativeElement as HTMLElement;
+
+    Array.from(el.querySelectorAll<HTMLButtonElement>('.page-link'))
+      .find((b) => b.textContent?.trim() === 'Next')
+      ?.click();
+    fixture.detectChanges();
+    // the page change fetched right away, not at the next tick
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(el.textContent).toContain('page 1 entry');
+
+    vi.advanceTimersByTime(10_000);
+    fixture.detectChanges();
+    expect(spy).toHaveBeenCalledTimes(3);
+    expect(spy).toHaveBeenLastCalledWith(1, 50);
   });
 
   it('indents a sub-entry below its parent', () => {
