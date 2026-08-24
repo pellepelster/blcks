@@ -240,7 +240,11 @@ class ArtifactsControllerTest
             val name = ArtifactType.JavaSpringJar.artifactName
 
             val first = controller.upload(tenantPrincipal(tenant), id, name, executableJar("first"))
-            javaSpringController.update(tenantPrincipal(tenant), id, UpdateJavaSpringRequest(first.id))
+            javaSpringController.update(
+                tenantPrincipal(tenant),
+                id,
+                UpdateJavaSpringRequest(first.id, ports = null),
+            )
 
             // a newer upload does not change what the service is set to run
             controller.upload(tenantPrincipal(tenant), id, name, executableJar("second"))
@@ -257,7 +261,11 @@ class ArtifactsControllerTest
 
             val error =
                 shouldThrow<ValidationErrorsException> {
-                    javaSpringController.update(tenantPrincipal(tenant), id, UpdateJavaSpringRequest(artifact.id))
+                    javaSpringController.update(
+                        tenantPrincipal(tenant),
+                        id,
+                        UpdateJavaSpringRequest(artifact.id, ports = null),
+                    )
                 }
 
             error.errors.map { it.code } shouldBe listOf(ErrorCodes.INVALID_ARTIFACT)
@@ -280,7 +288,11 @@ class ArtifactsControllerTest
 
             val error =
                 shouldThrow<ValidationErrorsException> {
-                    javaSpringController.update(tenantPrincipal(tenant), id, UpdateJavaSpringRequest(artifact.id))
+                    javaSpringController.update(
+                        tenantPrincipal(tenant),
+                        id,
+                        UpdateJavaSpringRequest(artifact.id, ports = null),
+                    )
                 }
 
             error.errors.map { it.code } shouldBe listOf(ErrorCodes.UNRUNNABLE_ARTIFACT)
@@ -294,7 +306,11 @@ class ArtifactsControllerTest
 
             val artifact =
                 controller.upload(tenantPrincipal(tenant), id, ArtifactType.JavaSpringJar.artifactName, distribution())
-            javaSpringController.update(tenantPrincipal(tenant), id, UpdateJavaSpringRequest(artifact.id))
+            javaSpringController.update(
+                tenantPrincipal(tenant),
+                id,
+                UpdateJavaSpringRequest(artifact.id, ports = null),
+            )
 
             javaSpringController.get(tenantPrincipal(tenant), id).artifact shouldBe artifact.id
         }
@@ -317,7 +333,7 @@ class ArtifactsControllerTest
                 javaSpringController.update(
                     tenantPrincipal(tenant),
                     UUID.fromString(service.id),
-                    UpdateJavaSpringRequest(artifact.id),
+                    UpdateJavaSpringRequest(artifact.id, ports = null),
                 )
             }
         }

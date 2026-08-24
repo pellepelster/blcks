@@ -6,6 +6,7 @@ import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.service.JavaSpringService
 import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.controller.services.javaspring.model.CreateJavaSpringRequest
+import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringPortResponse
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringResponse
 import de.solidblocks.cloud.controller.services.javaspring.model.UpdateJavaSpringRequest
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -99,19 +100,28 @@ class JavaSpringController(
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
         // the selected jar is stored as its artifact id; the manager checks it is one of this
-        // service's own before the update goes through
+        // service's own before the update goes through. Only what was posted reaches the
+        // update, which merges it over the stored configuration.
+        val configuration =
+            buildMap {
+                put(JavaSpringService.ARTIFACT, request.artifact.orEmpty())
+                request.ports?.let { ports ->
+                    // the configuration keeps option values as strings, the port included
+                    put(JavaSpringService.PORTS, ports.map { mapOf("port" to it.port.toString(), "protocol" to it.protocol) })
+                }
+            }
+
         val updated =
-            serviceService.update(
-                ServiceId(id),
-                mapOf(JavaSpringService.ARTIFACT to request.artifact.orEmpty()),
-                permissions,
-            ) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+            serviceService.update(ServiceId(id), configuration, permissions)
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
         return updated.toResponse(permissions)
     }
 
-    private fun ServiceEntity.toResponse(permissions: ResourcePermissions) =
-        JavaSpringResponse(
+    private fun ServiceEntity.toResponse(permissions: ResourcePermissions): JavaSpringResponse {
+        val configuration = serviceService.getConfiguration(id, permissions).orEmpty()
+
+        return JavaSpringResponse(
             id = id.uuid.toString(),
             name = name.name,
             type = type,
@@ -120,8 +130,13 @@ class JavaSpringController(
             health = health.status.name,
             created = created,
             updated = updated,
-            artifact =
-                (serviceService.getConfiguration(id, permissions)?.get(JavaSpringService.ARTIFACT) as? String)
-                    ?.takeIf { it.isNotBlank() },
+            artifact = (configuration[JavaSpringService.ARTIFACT] as? String)?.takeIf { it.isNotBlank() },
+            ports =
+                (configuration[JavaSpringService.PORTS] as? List<*>).orEmpty().mapNotNull { entry ->
+                    val item = entry as? Map<*, *> ?: return@mapNotNull null
+                    val port = item["port"]?.toString()?.toIntOrNull() ?: return@mapNotNull null
+                    JavaSpringPortResponse(port, item["protocol"]?.toString().orEmpty())
+                },
         )
+    }
 }

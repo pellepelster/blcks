@@ -7,11 +7,15 @@ import de.solidblocks.cloud.backend.service.JavaSpringService
 import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.services.javaspring.model.CreateJavaSpringRequest
+import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringPortRequest
+import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringPortResponse
+import de.solidblocks.cloud.controller.services.javaspring.model.UpdateJavaSpringRequest
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.controller.testsupport.permissions
 import de.solidblocks.cloud.controller.testsupport.tenantPrincipal
+import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.services.ServiceStatus
@@ -83,6 +87,68 @@ class JavaSpringControllerTest
             serviceService.create(tenant.id, "pages", "a-page", emptyMap(), tenant.permissions)
 
             controller.list(tenantPrincipal(tenant)).map { it.name } shouldBe listOf("first")
+        }
+
+        @Test
+        fun `a new service reports the default port it was seeded with`() {
+            val tenant = provisionTenant()
+
+            val response = controller.create(tenantPrincipal(tenant), CreateJavaSpringRequest("seeded"))
+
+            response.ports shouldBe listOf(JavaSpringPortResponse(8080, "http"))
+            controller.get(tenantPrincipal(tenant), UUID.fromString(response.id)).ports shouldBe
+                listOf(JavaSpringPortResponse(8080, "http"))
+        }
+
+        @Test
+        fun `update replaces the ports and reads them back`() {
+            val tenant = provisionTenant()
+            val created = controller.create(tenantPrincipal(tenant), CreateJavaSpringRequest("ported"))
+
+            val updated =
+                controller.update(
+                    tenantPrincipal(tenant),
+                    UUID.fromString(created.id),
+                    UpdateJavaSpringRequest(
+                        artifact = null,
+                        ports = listOf(JavaSpringPortRequest(8080, "http"), JavaSpringPortRequest(9090, "tcp")),
+                    ),
+                )
+
+            updated.ports shouldBe listOf(JavaSpringPortResponse(8080, "http"), JavaSpringPortResponse(9090, "tcp"))
+            controller.get(tenantPrincipal(tenant), UUID.fromString(created.id)).ports shouldBe updated.ports
+        }
+
+        @Test
+        fun `update without ports keeps the stored ones`() {
+            val tenant = provisionTenant()
+            val created = controller.create(tenantPrincipal(tenant), CreateJavaSpringRequest("kept"))
+
+            val updated =
+                controller.update(
+                    tenantPrincipal(tenant),
+                    UUID.fromString(created.id),
+                    UpdateJavaSpringRequest(artifact = null, ports = null),
+                )
+
+            updated.ports shouldBe listOf(JavaSpringPortResponse(8080, "http"))
+        }
+
+        @Test
+        fun `update rejects a port listed twice`() {
+            val tenant = provisionTenant()
+            val created = controller.create(tenantPrincipal(tenant), CreateJavaSpringRequest("doubled"))
+
+            shouldThrow<ValidationErrorsException> {
+                controller.update(
+                    tenantPrincipal(tenant),
+                    UUID.fromString(created.id),
+                    UpdateJavaSpringRequest(
+                        artifact = null,
+                        ports = listOf(JavaSpringPortRequest(8080, "http"), JavaSpringPortRequest(8080, "http")),
+                    ),
+                )
+            }
         }
 
         @Test

@@ -20,4 +20,6 @@ data class JavaSpringResponse(
      * A flat configuration attribute, which is how the generic editor populates its form.
      */
     val artifact: String?,
+    /** The ports the application listens on; a flat configuration attribute like [artifact]. */
+    val ports: List<JavaSpringPortResponse>,
 )
