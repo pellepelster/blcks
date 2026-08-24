@@ -348,8 +348,10 @@ resource "local_sensitive_file" "ansible_inventory" {
         victorialogs_base_data_dir = local.victorialogs_data_dir
         # published on the private address only: VictoriaLogs has no
         # authentication of its own, and an hcloud firewall cannot protect a port
-        # on the private network
-        victorialogs_listen_address = local.logs_private_ipv4
+        # on the private network. On every address when machines outside the
+        # network ship here - vmauth still authenticates, the firewall opens the
+        # port beside it (see logs.tf).
+        victorialogs_listen_address = var.victorialogs_public_ingest ? "0.0.0.0" : local.logs_private_ipv4
         victorialogs_users = [
           {
             username = "controller"

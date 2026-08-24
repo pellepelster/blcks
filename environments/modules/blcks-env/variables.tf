@@ -97,3 +97,9 @@ variable "logs_volume_size" {
   type        = number
   default     = 32
 }
+
+variable "victorialogs_public_ingest" {
+  description = "Publish vmauth on the logs server's public address and open its port, so machines outside the private network can ship logs; authenticated, but plain http."
+  type        = bool
+  default     = false
+}

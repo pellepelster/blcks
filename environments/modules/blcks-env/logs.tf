@@ -31,6 +31,18 @@ resource "hcloud_firewall" "logs" {
     protocol   = "icmp"
     source_ips = ["0.0.0.0/0", "::/0"]
   }
+
+  # vmauth, when machines outside the private network ship logs here (see
+  # victorialogs_public_ingest): authenticated, but plain http, so opt-in only
+  dynamic "rule" {
+    for_each = var.victorialogs_public_ingest ? [1] : []
+    content {
+      direction  = "in"
+      protocol   = "tcp"
+      port       = "9428"
+      source_ips = ["0.0.0.0/0", "::/0"]
+    }
+  }
 }
 
 # Pre-generated host keys, as for the controller: a replaced server comes back

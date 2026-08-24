@@ -7,6 +7,10 @@ module "blcks-dev" {
   databases = ["blcks", "keycloak"]
   dns_zone  = "blcks-test.de"
 
+  # the hetzner integration test's servers ship their logs here from outside the
+  # private network (see JavaSpringServiceHetznerIntegrationTest)
+  victorialogs_public_ingest = true
+
   output_dir = abspath("${path.root}/../../../output/environments/dev")
 }
 
