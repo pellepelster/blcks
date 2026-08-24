@@ -1,0 +1,69 @@
+# {{ ansible_managed }}
+# The journal cursor lives here, so a restarted shipper resumes where it stopped
+# instead of re-reading every entry the journal still holds.
+data_dir: {{ vector_service_data_dir }}
+
+sources:
+  units:
+    type: journald
+    # the listed units and nothing else: the rest of the journal is the
+    # machine's business, not the service's
+    include_units: {{ vector_service_units_normalized | to_json }}
+    # entries from before the last boot are still the service's logs
+    current_boot_only: false
+
+transforms:
+  units_labelled:
+    type: remap
+    inputs:
+      - units
+    source: |
+      # the journal's own timestamp, in microseconds since the epoch; rfc3339 is
+      # what VictoriaLogs reads as a time field
+      .time = format_timestamp!(
+        from_unix_timestamp!(to_int!(.__REALTIME_TIMESTAMP), unit: "microseconds"),
+        format: "%+"
+      )
+
+      # a fixed set of fields: an entry carries dozens of _UNDERSCORED journal
+      # fields that would only clutter the log ui, and the underscored names would
+      # need quoting in every query
+      . = {
+        "time": .time,
+        "message": to_string(.message) ?? "",
+        "unit": to_string(._SYSTEMD_UNIT) ?? "-",
+        "priority": to_string(.PRIORITY) ?? "-",
+        "host": to_string(.host) ?? "-",
+        "scope": {{ vector_service_scope | to_json }},
+        "tenant_resource_id": {{ vector_service_tenant_resource_id | to_json }},
+        "environment_resource_id": {{ vector_service_environment_resource_id | to_json }},
+        "service_resource_id": {{ vector_service_service_resource_id | to_json }},
+        "deployment_resource_id": {{ vector_service_deployment_resource_id | to_json }},
+        "server_resource_id": {{ vector_service_server_resource_id | to_json }}
+      }
+
+sinks:
+  victorialogs:
+    type: elasticsearch
+    inputs:
+      - units_labelled
+    # VictoriaLogs has no Vector sink of its own; it accepts the elasticsearch
+    # bulk protocol, and the query parameters below tell it how to read the
+    # documents Vector sends
+    endpoints:
+      - {{ vector_service_victorialogs_url | regex_replace('/+$', '') }}/insert/elasticsearch/
+    api_version: v8
+    mode: bulk
+    compression: gzip
+    # the shipper starts before the log server has to be reachable; a failing
+    # healthcheck would stop it from ever retrying
+    healthcheck:
+      enabled: false
+    auth:
+      strategy: basic
+      user: {{ vector_service_victorialogs_user | to_json }}
+      password: {{ vector_service_victorialogs_password | to_json }}
+    query:
+      _msg_field: message
+      _time_field: time
+      _stream_fields: {{ vector_service_stream_fields | join(',') | to_json }}

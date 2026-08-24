@@ -1,4 +1,4 @@
-# `vector` role
+# `vector_controller` role
 
 Deploys [Vector](https://vector.dev/) as a podman quadlet container that follows
 caddy's rolling json access logs and ships them to
@@ -16,9 +16,9 @@ Key behaviours:
   matching only the active name would lose whatever had not been read yet. Vector
   identifies a file by its contents, so a renamed file keeps its checkpoint and is
   not shipped twice.
-- **Checkpoints must outlive the container.** `vector_data_dir` belongs on the
+- **Checkpoints must outlive the container.** `vector_controller_data_dir` belongs on the
   data volume; without it a restarted shipper re-reads every access log caddy
-  still keeps. `vector_ignore_older_secs` bounds the damage if a checkpoint is
+  still keeps. `vector_controller_ignore_older_secs` bounds the damage if a checkpoint is
   lost anyway.
 - **Back pressure instead of loss.** When the log server is unreachable Vector's
   buffer fills and it stops reading rather than dropping records; caddy's rolled
@@ -46,7 +46,9 @@ Key behaviours:
 Only the access logs are shipped. The containers' own stdout goes to the host's
 journal, and Vector's `journald` source needs the host's `journalctl` binary bind
 mounted into the container to read it - brittle enough that it is deliberately
-left out.
+left out. A service's machine ships its journal through the
+[`vector_service`](../vector_service/README.md) role instead, which installs
+Vector natively for that reason.
 
 See `meta/argument_specs.yml` for all variables.
 
@@ -57,10 +59,10 @@ See `meta/argument_specs.yml` for all variables.
   tasks:
     - name: Deploy the log shipper
       ansible.builtin.import_role:
-        name: blcks.cloud.vector
+        name: blcks.cloud.vector_controller
       vars:
-        vector_caddy_access_log_dir: /storage/data/caddy/logs
-        vector_data_dir: /storage/data/vector
-        vector_victorialogs_url: http://logs.internal.example.com:9428
-        vector_victorialogs_password: "{{ victorialogs_ingest_password }}"
+        vector_controller_caddy_access_log_dir: /storage/data/caddy/logs
+        vector_controller_data_dir: /storage/data/vector
+        vector_controller_victorialogs_url: http://logs.internal.example.com:9428
+        vector_controller_victorialogs_password: "{{ victorialogs_ingest_password }}"
 ```

@@ -1,0 +1,36 @@
+---
+# Vector release installed from apt.vector.dev, pinned to an exact version: the
+# configuration format and the VRL dialect change between minor versions, so a
+# moved package could stop the shipper on a config it no longer understands.
+# The same release the vector_controller role runs, so both dialects agree.
+vector_service_version: 0.57.0-1
+# The apt repository the package comes from, and the key it is signed with.
+vector_service_apt_repository: https://apt.vector.dev/
+vector_service_apt_key_url: https://keys.datadoghq.com/DATADOG_APT_KEY_CURRENT.public
+vector_service_apt_keyring: /etc/apt/keyrings/vector.asc
+# Where the package expects its configuration and keeps its journal cursor.
+vector_service_config_dir: /etc/vector
+vector_service_data_dir: /var/lib/vector
+# User of the VictoriaLogs account the logs are shipped with. Needs access to the
+# /insert/ endpoints and nothing else.
+vector_service_victorialogs_user: ingestion
+# Fields whose combination identifies a log stream in VictoriaLogs. The same set
+# the vector_controller role uses, so one query addresses a service's logs
+# wherever they were written; the deployment and server ids are plain fields, a
+# stream per deployment would multiply streams for nothing.
+vector_service_stream_fields:
+  - tenant_resource_id
+  - environment_resource_id
+  - service_resource_id
+  - scope
+# Value of the scope stream field; marks the records of a service's own machine.
+vector_service_scope: service
+# Required, no default (see meta/argument_specs.yml):
+#   vector_service_units                    systemd units whose journal is shipped
+#   vector_service_tenant_resource_id       the ids every record is labelled with
+#   vector_service_environment_resource_id
+#   vector_service_service_resource_id
+#   vector_service_deployment_resource_id
+#   vector_service_server_resource_id
+#   vector_service_victorialogs_url         base url of the VictoriaLogs instance
+#   vector_service_victorialogs_password    password of vector_service_victorialogs_user

@@ -1,6 +1,6 @@
 ---
 galaxy_info:
-  role_name: vector
+  role_name: vector_controller
   author: Solidblocks
   description: Ship caddy's json access logs to VictoriaLogs with Vector.
   license: MIT

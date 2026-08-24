@@ -12,7 +12,7 @@ sources:
     # renamed file keeps its checkpoint and is not shipped twice.
     include:
       - /var/log/caddy/*.log
-    ignore_older_secs: {{ vector_ignore_older_secs }}
+    ignore_older_secs: {{ vector_controller_ignore_older_secs }}
 
 transforms:
   caddy_access_parsed:
@@ -69,7 +69,7 @@ sinks:
     # bulk protocol, and the query parameters below tell it how to read the
     # documents Vector sends
     endpoints:
-      - {{ vector_victorialogs_url | regex_replace('/+$', '') }}/insert/elasticsearch/
+      - {{ vector_controller_victorialogs_url | regex_replace('/+$', '') }}/insert/elasticsearch/
     api_version: v8
     mode: bulk
     compression: gzip
@@ -79,9 +79,9 @@ sinks:
       enabled: false
     auth:
       strategy: basic
-      user: {{ vector_victorialogs_user | to_json }}
-      password: {{ vector_victorialogs_password | to_json }}
+      user: {{ vector_controller_victorialogs_user | to_json }}
+      password: {{ vector_controller_victorialogs_password | to_json }}
     query:
       _msg_field: message
       _time_field: time
-      _stream_fields: {{ vector_stream_fields | join(',') | to_json }}
+      _stream_fields: {{ vector_controller_stream_fields | join(',') | to_json }}

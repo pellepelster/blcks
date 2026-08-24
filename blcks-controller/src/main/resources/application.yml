@@ -55,10 +55,13 @@ caddy:
 # The log store holding the caddy access logs the page metrics are computed from,
 # reached through vmauth with the account scoped to the /select/ paths. The default is
 # the local stack's instance, which runs without vmauth and ignores the credentials.
+# The ingest account is what the shippers deployed onto service machines write with.
 victorialogs:
   url: ${VICTORIALOGS_URL:http://localhost:9428}
   username: ${VICTORIALOGS_USERNAME:controller}
   password: ${VICTORIALOGS_PASSWORD:}
+  ingest-username: ${VICTORIALOGS_INGEST_USERNAME:ingestion}
+  ingest-password: ${VICTORIALOGS_INGEST_PASSWORD:}
 
 # Keycloak connection used to provision users from the register endpoint.
 keycloak:

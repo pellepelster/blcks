@@ -1,0 +1,118 @@
+---
+- name: Ensure the target is a Debian-family system
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == 'Debian'
+    fail_msg: >-
+      the vector_service role only supports Debian-family systems
+      (found {{ ansible_facts['os_family'] | default('unknown') }})
+
+# The Kotlin role wrapper can only pass string variables, so a caller from there
+# hands the unit list over as JSON; a playbook passes a plain list.
+- name: Normalize the unit list
+  ansible.builtin.set_fact:
+    vector_service_units_normalized: >-
+      {{ (vector_service_units | from_json) if vector_service_units is string
+         else vector_service_units }}
+
+# An empty list would deploy a shipper that comes up healthy and ships nothing;
+# a unit name that is not one lands in the journalctl match unquoted.
+- name: Ensure the units are systemd service units
+  ansible.builtin.assert:
+    that:
+      - vector_service_units_normalized | length > 0
+      - vector_service_units_normalized | select('match', '^[a-zA-Z0-9@:._-]+\.service\Z') | list | length
+        == vector_service_units_normalized | length
+    fail_msg: >-
+      vector_service_units must name at least one unit, each ending in .service
+      (found {{ vector_service_units_normalized }})
+
+# Every record is labelled with them, and an empty one would silently file the
+# logs under a stream nothing queries.
+- name: Ensure the resource ids are set
+  ansible.builtin.assert:
+    that:
+      - vector_service_tenant_resource_id | length > 0
+      - vector_service_environment_resource_id | length > 0
+      - vector_service_service_resource_id | length > 0
+      - vector_service_deployment_resource_id | length > 0
+      - vector_service_server_resource_id | length > 0
+    fail_msg: the tenant, environment, service, deployment and server resource ids must all be set
+
+- name: Install Vector
+  become: true
+  block:
+    - name: Ensure the apt keyring directory exists
+      ansible.builtin.file:
+        path: "{{ vector_service_apt_keyring | dirname }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Install the Vector apt signing key
+      ansible.builtin.get_url:
+        url: "{{ vector_service_apt_key_url }}"
+        dest: "{{ vector_service_apt_keyring }}"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Add the Vector apt repository
+      ansible.builtin.apt_repository:
+        repo: "deb [signed-by={{ vector_service_apt_keyring }}] {{ vector_service_apt_repository }} stable vector-0"
+        filename: vector
+        state: present
+
+    # Installed natively rather than as a container: the journald source runs the
+    # host's journalctl, which a container would have to bind mount together with
+    # the libraries it links - the vector_controller role's reason for shipping
+    # files only.
+    - name: Install the pinned Vector release
+      ansible.builtin.apt:
+        name: "vector={{ vector_service_version }}"
+        update_cache: true
+        cache_valid_time: 3600
+        allow_downgrade: true
+
+    # The package's vector user may only read the journal as a member of the group
+    # systemd grants it to.
+    - name: Let the vector user read the journal
+      ansible.builtin.user:
+        name: vector
+        groups: systemd-journal
+        append: true
+      register: vector_service_user
+
+    - name: Ensure the configuration directory exists
+      ansible.builtin.file:
+        path: "{{ vector_service_config_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Install the Vector configuration
+      ansible.builtin.template:
+        src: vector.yaml.j2
+        dest: "{{ vector_service_config_dir }}/vector.yaml"
+        owner: root
+        group: vector
+        mode: "0640"
+      # the rendered file carries the ingestion password
+      no_log: true
+      register: vector_service_config
+
+    - name: Enable and start Vector
+      ansible.builtin.systemd:
+        name: vector.service
+        enabled: true
+        state: started
+        daemon_reload: true
+
+    # A changed group membership only applies to a fresh process, like the config.
+    - name: Restart Vector to apply configuration changes
+      ansible.builtin.systemd:
+        name: vector.service
+        state: restarted
+      when: vector_service_config is changed or vector_service_user is changed

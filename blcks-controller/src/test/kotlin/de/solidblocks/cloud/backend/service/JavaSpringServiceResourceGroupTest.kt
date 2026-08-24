@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.backend.service
 
 import de.solidblocks.cloud.ansible.roles.CommonRole
+import de.solidblocks.cloud.ansible.roles.VectorServiceRole
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.model.extension.ModelTestbed
@@ -8,6 +9,7 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminP
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.provisioner.ansible.AnsibleRoles
 import de.solidblocks.provisioner.libvirt.LibvirtVmLookup
+import de.solidblocks.victorialogs.VictoriaLogsProperties
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -26,6 +28,7 @@ class JavaSpringServiceResourceGroupTest
     @Autowired
     constructor(
         private val javaSpringService: JavaSpringService,
+        private val victoriaLogsProperties: VictoriaLogsProperties,
     ) {
         @Test
         fun `a deployment without a server provisions nothing`(modelTestbed: ModelTestbed) {
@@ -53,12 +56,44 @@ class JavaSpringServiceResourceGroupTest
 
             // the machine belongs to the server's own group; the deployment only references it
             val roles = group.resources.single().shouldBeInstanceOf<AnsibleRoles>()
-            roles.roles.single().shouldBeInstanceOf<CommonRole>()
+            roles.roles.first().shouldBeInstanceOf<CommonRole>()
             roles.server
                 .shouldBeInstanceOf<LibvirtVmLookup>()
                 .name shouldBe fixture.server.name.name
             // resolved when the roles run, not read while the group is built
             roles.sshPrivateKey.type shouldBe SecretType.ServerSshPrivateKey
             roles.sshPrivateKey.scope shouldBe fixture.server.id
+        }
+
+        @Test
+        fun `a deployment on a server ships the application's journal labelled with its ids`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+
+            val deployment =
+                modelTestbed.deploymentsRepository.create(
+                    fixture.service.id,
+                    fixture.environment.id,
+                    adminPermissions(),
+                    version = 0,
+                    server = fixture.server.id,
+                )
+
+            val roles =
+                javaSpringService
+                    .createResourceGroup(deployment)
+                    .resources
+                    .single()
+                    .shouldBeInstanceOf<AnsibleRoles>()
+
+            // shipped even before an application is selected, so the shipper is there when it arrives
+            val vector = roles.roles.filterIsInstance<VectorServiceRole>().single()
+            vector.units shouldBe listOf("${fixture.service.resourceId.id}.service")
+            vector.tenantResourceId shouldBe fixture.tenant.resourceId.id
+            vector.environmentResourceId shouldBe fixture.environment.resourceId.id
+            vector.serviceResourceId shouldBe fixture.service.resourceId.id
+            vector.deploymentResourceId shouldBe deployment.resourceId.id
+            vector.serverResourceId shouldBe fixture.server.resourceId.id
+            vector.victoriaLogsUrl shouldBe victoriaLogsProperties.url
+            vector.victoriaLogsUser shouldBe victoriaLogsProperties.ingestUsername
         }
     }

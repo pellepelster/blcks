@@ -1,0 +1,109 @@
+---
+argument_specs:
+  main:
+    short_description: Ship the journal of a service's systemd units to VictoriaLogs with Vector.
+    description:
+      - Installs Vector natively from its apt repository and configures it to
+        follow the journal of the given systemd units, shipping every entry to
+        VictoriaLogs over the elasticsearch bulk protocol, which is what
+        VictoriaLogs accepts; it has no Vector sink of its own.
+      - Every record is reduced to a fixed set of fields and labelled with the
+        tenant, environment, service, deployment and server it belongs to, so a
+        service's logs are queryable by the same ids wherever they were written.
+      - Native rather than a container because the journald source runs the
+        host's C(journalctl), which a container would have to bind mount along
+        with the libraries it links.
+    options:
+      vector_service_units:
+        # Declared as "raw" because the role also accepts the JSON encoded form
+        # the Kotlin role wrapper produces; the entries are validated in tasks.
+        type: raw
+        required: true
+        description: >-
+          Systemd units whose journal is shipped, each a full unit name ending
+          in C(.service). At least one; nothing else on the machine is read.
+      vector_service_tenant_resource_id:
+        type: str
+        required: true
+        description: Resource id of the tenant the records are labelled with.
+      vector_service_environment_resource_id:
+        type: str
+        required: true
+        description: Resource id of the environment the records are labelled with.
+      vector_service_service_resource_id:
+        type: str
+        required: true
+        description: Resource id of the service the records are labelled with.
+      vector_service_deployment_resource_id:
+        type: str
+        required: true
+        description: Resource id of the deployment the records are labelled with.
+      vector_service_server_resource_id:
+        type: str
+        required: true
+        description: Resource id of the server the records are labelled with.
+      vector_service_victorialogs_url:
+        type: str
+        required: true
+        description: >-
+          Base url of the VictoriaLogs instance, e.g.
+          C(http://logs.internal.example.com:9428). The ingestion path is
+          appended to it.
+      vector_service_victorialogs_password:
+        type: str
+        required: true
+        no_log: true
+        description: Password of vector_service_victorialogs_user.
+      vector_service_victorialogs_user:
+        type: str
+        default: ingestion
+        description: >-
+          VictoriaLogs account the logs are shipped with; needs access to the
+          /insert/ endpoints and nothing else.
+      vector_service_version:
+        type: str
+        default: 0.57.0-1
+        description: >-
+          Debian package version installed from the Vector apt repository.
+          Pinned to an exact release because both the configuration format and
+          the VRL dialect change between minor versions.
+      vector_service_apt_repository:
+        type: str
+        default: https://apt.vector.dev/
+        description: Apt repository the Vector package is installed from.
+      vector_service_apt_key_url:
+        type: str
+        default: https://keys.datadoghq.com/DATADOG_APT_KEY_CURRENT.public
+        description: Signing key of vector_service_apt_repository.
+      vector_service_apt_keyring:
+        type: path
+        default: /etc/apt/keyrings/vector.asc
+        description: Where the signing key is stored on the host.
+      vector_service_config_dir:
+        type: path
+        default: /etc/vector
+        description: Directory the package reads its configuration from.
+      vector_service_data_dir:
+        type: path
+        default: /var/lib/vector
+        description: >-
+          Directory Vector keeps its journal cursor in; the package's default,
+          on the root disk like the journal itself.
+      vector_service_stream_fields:
+        type: list
+        elements: str
+        default:
+          - tenant_resource_id
+          - environment_resource_id
+          - service_resource_id
+          - scope
+        description: >-
+          Fields whose combination identifies a log stream in VictoriaLogs. The
+          same set the vector_controller role uses, so one query addresses a
+          service's logs wherever they were written.
+      vector_service_scope:
+        type: str
+        default: service
+        description: >-
+          Value of the C(scope) stream field, marking the records of a service's
+          own machine.

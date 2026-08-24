@@ -16,8 +16,11 @@ The `blcks.cloud` Ansible collection for configuring blcks-managed hosts.
 - [`restic_backup`](roles/restic_backup/README.md) - scheduled, encrypted
   restic file backups to S3; a changed encryption password lands in a fresh
   repository via a password-hash segment in the repository path.
-- [`vector`](roles/vector/README.md) - Vector as a quadlet container, shipping
-  caddy's access logs to VictoriaLogs.
+- [`vector_controller`](roles/vector_controller/README.md) - Vector as a quadlet
+  container on the controller, shipping caddy's access logs to VictoriaLogs.
+- [`vector_service`](roles/vector_service/README.md) - Vector installed natively
+  on a service's machine, shipping the journal of the service's systemd units to
+  VictoriaLogs.
 - [`victorialogs`](roles/victorialogs/README.md) - VictoriaLogs as a quadlet
   container behind a vmauth proxy.
 

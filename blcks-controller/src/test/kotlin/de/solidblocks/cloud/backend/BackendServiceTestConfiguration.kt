@@ -16,6 +16,7 @@ import de.solidblocks.s3.S3Properties
 import de.solidblocks.s3.storage.S3StorageBackend
 import de.solidblocks.storage.FilesystemBinaryStorage
 import de.solidblocks.victorialogs.VictoriaLogsManager
+import de.solidblocks.victorialogs.VictoriaLogsProperties
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.spy
@@ -40,7 +41,7 @@ import java.nio.file.Files
 // (which enables the same binding) end up with a single S3Properties bean
 // keycloak.* is bound from application.yml the way KeycloakConfig binds it; a hand-made
 // bean would be JavaBean-bound instead, which an immutable properties class rejects
-@EnableConfigurationProperties(S3Properties::class, KeycloakProperties::class)
+@EnableConfigurationProperties(S3Properties::class, KeycloakProperties::class, VictoriaLogsProperties::class)
 @EnableAutoConfiguration(
     exclude = [
         // needs an HttpSecurity bean, which the excluded security package would provide

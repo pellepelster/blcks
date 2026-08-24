@@ -6,6 +6,7 @@ import de.solidblocks.base.entities.ArtifactId
 import de.solidblocks.cloud.ansible.roles.CommonRole
 import de.solidblocks.cloud.ansible.roles.JavaServiceRole
 import de.solidblocks.cloud.ansible.roles.RoleFile
+import de.solidblocks.cloud.ansible.roles.VectorServiceRole
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.backend.service.model.ArtifactConfigurationOption
@@ -33,6 +34,7 @@ import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.core.artifact.ArtifactService
 import de.solidblocks.core.lookup.SecretLookup
 import de.solidblocks.provisioner.ansible.AnsibleRoles
+import de.solidblocks.victorialogs.VictoriaLogsProperties
 import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Component
 import java.util.UUID
@@ -53,6 +55,7 @@ class JavaSpringService(
     private val artifactService: ArtifactService,
     private val serverService: ServerService,
     private val serverResourcesFactoryRegistry: ServerResourcesFactoryRegistry,
+    private val victoriaLogsProperties: VictoriaLogsProperties,
     // lazy: it collects all managers, this one included
     @Lazy private val serviceService: ServiceService,
 ) : ServiceManager {
@@ -158,10 +161,35 @@ class JavaSpringService(
             AnsibleRoles(
                 machine,
                 SecretLookup(SecretType.ServerSshPrivateKey, server.id),
-                listOfNotNull(CommonRole(), javaServiceRole(deployment)),
+                listOfNotNull(CommonRole(), javaServiceRole(deployment), vectorServiceRole(deployment, server.resourceId.id)),
             )
 
         return ResourceGroup(groupName, listOf(roles))
+    }
+
+    /**
+     * Ships the application's journal to the environment's log store, labelled with what runs on
+     * the machine. The unit is the one [JavaServiceRole] installs, named after the service's
+     * resource id - shipped whether or not the application is there yet, so the shipper is in
+     * place when it arrives.
+     */
+    private fun vectorServiceRole(
+        deployment: DeploymentEntity,
+        serverResourceId: String,
+    ): VectorServiceRole {
+        val service = deployment.service
+
+        return VectorServiceRole(
+            units = listOf("${service.resourceId.id}.service"),
+            tenantResourceId = service.resourceGroup.tenant.resourceId.id,
+            environmentResourceId = deployment.environment.resourceId.id,
+            serviceResourceId = service.resourceId.id,
+            deploymentResourceId = deployment.resourceId.id,
+            serverResourceId = serverResourceId,
+            victoriaLogsUrl = victoriaLogsProperties.url,
+            victoriaLogsUser = victoriaLogsProperties.ingestUsername,
+            victoriaLogsPassword = victoriaLogsProperties.ingestPassword,
+        )
     }
 
     /**

@@ -4,7 +4,7 @@
     that:
       - ansible_facts['os_family'] == 'Debian'
     fail_msg: >-
-      the vector role only supports Debian-family systems
+      the vector_controller role only supports Debian-family systems
       (found {{ ansible_facts['os_family'] | default('unknown') }})
 
 # Both directories are bind mounted into the container, and podman creates a
@@ -13,16 +13,16 @@
 - name: Ensure the mounted directories are absolute paths
   ansible.builtin.assert:
     that:
-      - vector_data_dir is match('^/')
-      - vector_caddy_access_log_dir is match('^/')
+      - vector_controller_data_dir is match('^/')
+      - vector_controller_caddy_access_log_dir is match('^/')
     fail_msg: >-
-      vector_data_dir and vector_caddy_access_log_dir must be absolute paths
-      (found "{{ vector_data_dir }}" and "{{ vector_caddy_access_log_dir }}")
+      vector_controller_data_dir and vector_controller_caddy_access_log_dir must be absolute paths
+      (found "{{ vector_controller_data_dir }}" and "{{ vector_controller_caddy_access_log_dir }}")
 
 - name: Ensure the access log directory already exists
   ansible.builtin.stat:
-    path: "{{ vector_caddy_access_log_dir }}"
-  register: vector_caddy_log_dir_stat
+    path: "{{ vector_controller_caddy_access_log_dir }}"
+  register: vector_controller_caddy_log_dir_stat
 
 # Created by whatever deploys caddy, before this role runs. Creating it here
 # instead would hide a wrong path: the shipper would come up healthy and ship
@@ -30,10 +30,10 @@
 - name: Fail when the access log directory is missing
   ansible.builtin.assert:
     that:
-      - vector_caddy_log_dir_stat.stat.exists
-      - vector_caddy_log_dir_stat.stat.isdir
+      - vector_controller_caddy_log_dir_stat.stat.exists
+      - vector_controller_caddy_log_dir_stat.stat.isdir
     fail_msg: >-
-      "{{ vector_caddy_access_log_dir }}" is not a directory on this host; caddy's
+      "{{ vector_controller_caddy_access_log_dir }}" is not a directory on this host; caddy's
       access log directory has to exist before the shipper is deployed
 
 - name: Prepare the Vector directories and configuration
@@ -41,7 +41,7 @@
   block:
     - name: Ensure the checkpoint directory exists
       ansible.builtin.file:
-        path: "{{ vector_data_dir }}"
+        path: "{{ vector_controller_data_dir }}"
         state: directory
         owner: root
         group: root
@@ -49,7 +49,7 @@
 
     - name: Ensure the configuration directory exists
       ansible.builtin.file:
-        path: "{{ vector_config_dir }}"
+        path: "{{ vector_controller_config_dir }}"
         state: directory
         owner: root
         group: root
@@ -58,13 +58,13 @@
     - name: Install the Vector configuration
       ansible.builtin.template:
         src: vector.yaml.j2
-        dest: "{{ vector_config_dir }}/vector.yaml"
+        dest: "{{ vector_controller_config_dir }}/vector.yaml"
         owner: root
         group: root
         mode: "0640"
       # the rendered file carries the ingestion password
       no_log: true
-      register: vector_config
+      register: vector_controller_config
 
 # Deployed through the quadlet role for the same reason everything else here is:
 # the podman installation, the image pulls and the systemd handling are shared.
@@ -76,19 +76,19 @@
     # host's routing, and talks to no other container
     docker_quadlet_network: ""
     docker_quadlet_containers:
-      - name: "{{ vector_container_name }}"
-        image: "{{ vector_image }}"
+      - name: "{{ vector_controller_container_name }}"
+        image: "{{ vector_controller_image }}"
         volumes:
-          - "{{ vector_config_dir }}/vector.yaml:/etc/vector/vector.yaml:ro"
+          - "{{ vector_controller_config_dir }}/vector.yaml:/etc/vector/vector.yaml:ro"
           # read-only: caddy owns these files, the shipper only follows them
-          - "{{ vector_caddy_access_log_dir }}:/var/log/caddy:ro"
-          - "{{ vector_data_dir }}:/var/lib/vector"
+          - "{{ vector_controller_caddy_access_log_dir }}:/var/log/caddy:ro"
+          - "{{ vector_controller_data_dir }}:/var/lib/vector"
 
 # The quadlet unit does not change when a file mounted into it does, so a changed
 # configuration would otherwise only take effect on the next unrelated restart.
 - name: Restart Vector to apply configuration changes
   become: true
   ansible.builtin.systemd:
-    name: "{{ vector_container_name }}.service"
+    name: "{{ vector_controller_container_name }}.service"
     state: restarted
-  when: vector_config is changed
+  when: vector_controller_config is changed
