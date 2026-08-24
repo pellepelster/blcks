@@ -122,9 +122,19 @@
           - vector
           - validate
           - "{{ vector_service_config_dir }}/vector.yaml"
+      register: vector_service_validation
       changed_when: false
-      # the output quotes the configuration, ingestion password included
+      failed_when: false
+      # the output may quote the configuration, ingestion password included
       no_log: true
+
+    - name: Report an invalid Vector configuration
+      ansible.builtin.fail:
+        msg: >-
+          the Vector configuration is invalid:
+          {{ (vector_service_validation.stdout ~ '\n' ~ vector_service_validation.stderr)
+             | replace(vector_service_victorialogs_password, '***') }}
+      when: vector_service_validation.rc != 0
 
     - name: Enable and start Vector
       ansible.builtin.systemd:

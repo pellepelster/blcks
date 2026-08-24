@@ -9,8 +9,9 @@ sources:
     # the listed units and nothing else: the rest of the journal is the
     # machine's business, not the service's
     include_units: {{ vector_service_units_normalized | to_json }}
-    # entries from before the last boot are still the service's logs
-    current_boot_only: false
+    # the current boot only, which is vector's default: reading earlier boots is
+    # refused on the systemd debian 13 ships (250 through 257), and the shipper
+    # is installed in the boot the service starts in anyway
 
 transforms:
   units_labelled:
