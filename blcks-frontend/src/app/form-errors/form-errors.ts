@@ -17,6 +17,9 @@ export function toErrorMessages(
 /**
  * Renders the general (non-field) errors of a form as a danger alert. Field
  * errors are surfaced inline by {@link Input}; everything else lands here.
+ *
+ * A form without inputs - a wizard of choices - has nowhere to show a field error
+ * inline, so it sets [includeFieldErrors] and every error lands here.
  */
 @Component({
   selector: 'blcks-form-errors',
@@ -24,6 +27,9 @@ export function toErrorMessages(
 })
 export class FormErrors {
   readonly errors = input<ErrorMessageResponse[]>([]);
+  readonly includeFieldErrors = input(false);
 
-  protected readonly general = computed(() => this.errors().filter((error) => !error.field));
+  protected readonly general = computed(() =>
+    this.errors().filter((error) => this.includeFieldErrors() || !error.field),
+  );
 }

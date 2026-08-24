@@ -154,6 +154,34 @@ describe('DeploymentWizard', () => {
     post.flush({});
   });
 
+  it('shows every error of a rejected deployment, field-bound ones included', () => {
+    const fixture = boot([activeDeployment]);
+    const el = walkToServerStep(fixture);
+
+    primary(el).click(); // create
+
+    httpTesting
+      .expectOne((req) => req.method === 'POST' && req.url.endsWith('/deployments'))
+      .flush(
+        {
+          errors: [
+            // what validateOnDeploy binds to a configuration option the wizard never shows
+            { code: 'REQUIRED', field: 'artifact', message: 'no application selected to deploy' },
+            { code: 'DUPLICATE_VALUE', field: 'ports', message: "port '80/tcp' is listed twice" },
+            { code: 'DUPLICATE_VALUE', field: 'ports', message: "port '443/tcp' is listed twice" },
+          ],
+        },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    fixture.detectChanges();
+
+    const alert = el.querySelector('.alert-danger') as HTMLElement;
+    expect(alert.textContent).toContain('no application selected to deploy');
+    expect(alert.textContent).toContain("port '80/tcp' is listed twice");
+    expect(alert.textContent).toContain("port '443/tcp' is listed twice");
+    expect(primary(el).disabled).toBe(false);
+  });
+
   it('offers the tenant environments on the environment step', () => {
     const fixture = TestBed.createComponent(DeploymentWizard);
     httpTesting

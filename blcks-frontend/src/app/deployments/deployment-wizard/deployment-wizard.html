@@ -23,7 +23,7 @@
       (next)="next()"
       (previous)="previous()"
     >
-      <blcks-form-errors [errors]="errors()" />
+      <blcks-form-errors [errors]="errors()" [includeFieldErrors]="true" />
 
       @switch (stepIndex()) {
         @case (0) {
