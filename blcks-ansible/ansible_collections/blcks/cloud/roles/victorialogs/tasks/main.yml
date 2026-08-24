@@ -26,6 +26,14 @@
       - victorialogs_users | length > 0
     fail_msg: victorialogs_users must contain at least one user
 
+# The certificate is issued for it, and a client that reaches the store under any
+# other name gets a certificate it cannot verify.
+- name: Ensure the tls hostname is set
+  ansible.builtin.assert:
+    that:
+      - victorialogs_tls_hostname | length > 0
+    fail_msg: victorialogs_tls_hostname must name the host the store is reached under
+
 - name: Prepare the VictoriaLogs directories and configuration
   become: true
   block:
@@ -67,6 +75,29 @@
       no_log: true
       register: victorialogs_auth_config
 
+    # Beside the logs on the data volume: the certificate and the account at the
+    # authority live here, and a fresh one on every rebuild would run into the
+    # authority's rate limits.
+    - name: Ensure the caddy directories exist
+      ansible.builtin.file:
+        path: "{{ victorialogs_base_data_dir }}/caddy/{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+      loop:
+        - data
+        - config
+
+    - name: Install the caddy configuration
+      ansible.builtin.template:
+        src: Caddyfile.j2
+        dest: "{{ victorialogs_config_dir }}/Caddyfile"
+        owner: root
+        group: root
+        mode: "0644"
+      register: victorialogs_caddy_config
+
 # Deployed through the quadlet role rather than with units of its own: the podman
 # installation, the quadlet version check, the image pulls and the systemd
 # handling are identical for every container this collection deploys.
@@ -102,15 +133,26 @@
         volumes:
           - "{{ victorialogs_base_data_dir }}/data:/victoria-logs-data"
 
+      # no host port: vmauth speaks plain http, and only caddy reaches it, over
+      # the podman network
       - name: "{{ victorialogs_vmauth_container_name }}"
         image: "{{ victorialogs_vmauth_image }}"
         command: "-auth.config=/etc/vmauth/auth.yml"
-        # bound to one host address: the credentials travel in plain http, so
-        # this must never be a public address
-        ports:
-          - "{{ victorialogs_listen_address }}:{{ victorialogs_port }}:8427"
         volumes:
           - "{{ victorialogs_config_dir }}/auth.yml:/etc/vmauth/auth.yml:ro"
+
+      # what the network sees: TLS on the VictoriaLogs port, proxied to vmauth.
+      # Port 80 is for the certificate authority's http challenge and nothing else
+      - name: "{{ victorialogs_caddy_container_name }}"
+        image: "{{ victorialogs_caddy_image }}"
+        command: caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+        ports:
+          - "{{ victorialogs_listen_address }}:{{ victorialogs_port }}:{{ victorialogs_port }}"
+          - "{{ victorialogs_listen_address }}:80:80"
+        volumes:
+          - "{{ victorialogs_config_dir }}/Caddyfile:/etc/caddy/Caddyfile:ro"
+          - "{{ victorialogs_base_data_dir }}/caddy/data:/data"
+          - "{{ victorialogs_base_data_dir }}/caddy/config:/config"
 
 # The quadlet unit does not change when a file mounted into it does, so a changed
 # user list would otherwise only take effect on the next unrelated restart. Runs
@@ -121,3 +163,10 @@
     name: "{{ victorialogs_vmauth_container_name }}.service"
     state: restarted
   when: victorialogs_auth_config is changed
+
+- name: Restart caddy to apply configuration changes
+  become: true
+  ansible.builtin.systemd:
+    name: "{{ victorialogs_caddy_container_name }}.service"
+    state: restarted
+  when: victorialogs_caddy_config is changed

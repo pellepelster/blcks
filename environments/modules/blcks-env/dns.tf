@@ -48,6 +48,26 @@ locals {
   internal_dns_records = var.dns_zone == "" ? {} : {
     "logs.internal" = local.logs_private_ipv4
   }
+
+  # the log store's public name, what its certificate is issued for; the bare
+  # address stands in without a zone, with a certificate from caddy's own ca
+  logs_hostname    = var.dns_zone == "" ? hcloud_primary_ip.logs_ipv4.ip_address : "logs.${var.dns_zone}"
+  victorialogs_url = "https://${local.logs_hostname}:9428"
+}
+
+# The logs server's public address under its own name, outside the wildcard:
+# the platform's machines ship their logs here over tls, from wherever they are.
+resource "hcloud_zone_rrset" "logs_ipv4" {
+  count = var.dns_zone == "" ? 0 : 1
+
+  zone = data.hcloud_zone.this[0].id
+  name = "logs"
+  type = "A"
+  ttl  = var.dns_ttl
+
+  records = [{
+    value = hcloud_primary_ip.logs_ipv4.ip_address
+  }]
 }
 
 resource "hcloud_zone_rrset" "internal_ipv4" {

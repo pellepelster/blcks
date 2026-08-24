@@ -22,7 +22,7 @@ The `blcks.cloud` Ansible collection for configuring blcks-managed hosts.
   on a service's machine, shipping the journal of the service's systemd units to
   VictoriaLogs.
 - [`victorialogs`](roles/victorialogs/README.md) - VictoriaLogs as a quadlet
-  container behind a vmauth proxy.
+  container behind a vmauth proxy, with caddy terminating TLS in front.
 
 ## Plugins
 

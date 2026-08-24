@@ -171,9 +171,9 @@ env = {
     TEST_INCLUDE_INTEGRATION = "1",
     HCLOUD_TOKEN = "{{ exec(command='pass hetzner/blcks/dev/hcloud_api_token') }}" }
 run = '''
-# the machine ships to vmauth on the logs server's public address, the test reads back
+# the machine ships to the log store over tls on its public name, the test reads back
 # through the tunnel to its loopback port
-export BLCKS_TEST_VICTORIALOGS_INGEST_URL="http://$(mise run env:dev:tf -- base output -raw logs_ipv4_address):9428"
+export BLCKS_TEST_VICTORIALOGS_INGEST_URL="$(mise run env:dev:tf -- base output -raw victorialogs_url)"
 export BLCKS_TEST_VICTORIALOGS_INGEST_PASSWORD="$(mise run env:dev:tf -- base output -raw victorialogs_ingest_password)"
 export BLCKS_TEST_VICTORIALOGS_QUERY_URL="http://localhost:9429"
 ./gradlew :blcks-controller:test --tests '*JavaSpringServiceHetznerIntegrationTest*'

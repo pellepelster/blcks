@@ -14,14 +14,25 @@ victorialogs_vmauth_container_name: vmauth
 # Podman network both containers join. VictoriaLogs publishes no port any other
 # host could reach, so this network is the only path to it from off the machine.
 victorialogs_network: victorialogs
-# Host address vmauth publishes its port on. VictoriaLogs has no authentication of
-# its own and vmauth's passwords travel in plain http, so this must stay a private
-# address; the loopback default is deliberate, a role that defaults to a reachable
-# address is a footgun.
+# Caddy image, terminating TLS in front of vmauth. Pinned like the others.
+victorialogs_caddy_image: docker.io/library/caddy:2.10.2
+# Name of the caddy container, and of the systemd unit generated from it.
+victorialogs_caddy_container_name: caddy
+# Host address caddy publishes the TLS port on. Loopback by default: the role
+# should not make the store reachable from anywhere until told where.
 victorialogs_listen_address: 127.0.0.1
-# Port vmauth is published on, and the port VictoriaLogs itself listens on inside
-# the podman network. Clients use the well known VictoriaLogs port either way.
+# Port caddy is published on, and the port VictoriaLogs itself listens on inside
+# the podman network. Clients use the well known VictoriaLogs port either way,
+# over https.
 victorialogs_port: 9428
+# Contact for the certificate authority; optional, but it gets the expiry
+# warnings when renewal keeps failing.
+victorialogs_tls_email: ""
+# Issue the certificate from caddy's own CA instead of a public one, for a host
+# that has no public name (victorialogs_tls_hostname is then an address). Clients
+# have to trust that CA, which the shippers and the controller do not do on their
+# own - a stop-gap, not a mode to run in.
+victorialogs_tls_internal: false
 # Host port the VictoriaLogs container itself is published on, on the loopback
 # only. It skips vmauth, so it is unauthenticated access to the whole api,
 # including the write and delete endpoints: the bind address is hardcoded to
@@ -46,3 +57,5 @@ victorialogs_extra_args: []
 #   victorialogs_base_data_dir   base directory; the storage lives in <base>/data
 #   victorialogs_users           accounts vmauth accepts, each with the request
 #                                paths it is allowed to reach
+#   victorialogs_tls_hostname    the name clients reach the store under, which the
+#                                certificate is issued for

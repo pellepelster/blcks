@@ -1,0 +1,25 @@
+# {{ ansible_managed }}
+{
+{% if victorialogs_tls_email | length > 0 %}
+	email {{ victorialogs_tls_email }}
+{% endif %}
+	# only the port below is served; nothing redirects or answers on 443
+	auto_https disable_redirects
+}
+
+# TLS in front of vmauth, on the well known VictoriaLogs port: the credentials
+# vmauth checks travel encrypted, which is what lets this port face a network.
+https://{{ victorialogs_tls_hostname }}:{{ victorialogs_port }} {
+{% if victorialogs_tls_internal %}
+	tls internal
+{% else %}
+	tls {
+		# the http challenge answers on port 80, which is published beside this
+		# one; there is no listener on 443 for the tls-alpn challenge to use
+		issuer acme {
+			disable_tlsalpn_challenge
+		}
+	}
+{% endif %}
+	reverse_proxy {{ victorialogs_vmauth_container_name }}:8427
+}

@@ -324,10 +324,11 @@ resource "local_sensitive_file" "ansible_inventory" {
           for name, password in random_password.database : name => password.result
         }
 
-        # how the controller reaches the log store, over the private network:
-        # the shipper writes with the ingest password, the page metrics endpoint
-        # queries with the search one.
-        blcks_victorialogs_url             = var.dns_zone == "" ? "http://${local.logs_private_ipv4}:9428" : "http://logs.internal.${var.dns_zone}:9428"
+        # how the controller and every shipper reach the log store: tls on its
+        # public name, so the machines outside the private network reach it the
+        # same way. The shippers write with the ingest password, the page
+        # metrics endpoint queries with the search one.
+        blcks_victorialogs_url             = local.victorialogs_url
         blcks_victorialogs_search_password = random_password.victorialogs_search.result
         blcks_victorialogs_ingest_password = random_password.victorialogs_ingest.result
       }
@@ -346,12 +347,12 @@ resource "local_sensitive_file" "ansible_inventory" {
         storage_volume_device = hcloud_volume.logs_data.linux_device
 
         victorialogs_base_data_dir = local.victorialogs_data_dir
-        # published on the private address only: VictoriaLogs has no
-        # authentication of its own, and an hcloud firewall cannot protect a port
-        # on the private network. On every address when machines outside the
-        # network ship here - vmauth still authenticates, the firewall opens the
-        # port beside it (see logs.tf).
-        victorialogs_listen_address = var.victorialogs_public_ingest ? "0.0.0.0" : local.logs_private_ipv4
+        # on every address: what faces the network is caddy's tls listener,
+        # with vmauth behind it (see logs.tf for the firewall)
+        victorialogs_listen_address = "0.0.0.0"
+        victorialogs_tls_hostname   = local.logs_hostname
+        # without a zone there is no public name to issue a certificate for
+        victorialogs_tls_internal = var.dns_zone == ""
         victorialogs_users = [
           {
             username = "controller"

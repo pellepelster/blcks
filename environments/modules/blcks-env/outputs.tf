@@ -61,6 +61,11 @@ output "logs_private_ipv4" {
   value       = local.logs_private_ipv4
 }
 
+output "victorialogs_url" {
+  description = "Base url the log store is reached at, over tls, by the controller and every shipper."
+  value       = local.victorialogs_url
+}
+
 output "victorialogs_search_password" {
   description = "Password of the VictoriaLogs 'controller' account, which may query logs."
   value       = random_password.victorialogs_search.result

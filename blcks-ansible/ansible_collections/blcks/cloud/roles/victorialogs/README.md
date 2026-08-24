@@ -2,9 +2,10 @@
 
 Deploys [VictoriaLogs](https://docs.victoriametrics.com/victorialogs/) as a podman
 quadlet container, with a [vmauth](https://docs.victoriametrics.com/victoriametrics/vmauth/)
-proxy in front of it that turns `victorialogs_users` into accounts. The log storage
-lives in `<victorialogs_base_data_dir>/data`, which is expected to be on a mounted
-data volume (see the [`storage`](../storage/README.md) role).
+proxy in front of it that turns `victorialogs_users` into accounts, and
+[Caddy](https://caddyserver.com/) in front of vmauth terminating TLS. The log
+storage lives in `<victorialogs_base_data_dir>/data`, which is expected to be on
+a mounted data volume (see the [`storage`](../storage/README.md) role).
 
 Key behaviours:
 
@@ -14,14 +15,20 @@ Key behaviours:
   optional: each user is limited to the request paths it may reach (typically
   `/select/.*` for querying and `/insert/.*` for ingestion), and a request matching
   none of them is rejected instead of proxied.
-- **From the network, vmauth is the only way in.** The port VictoriaLogs itself
-  publishes is bound to the loopback (see below), so from any other host
-  `victorialogs_listen_address` plus the user list is the entire access control.
-  Note that a Hetzner cloud firewall cannot help here - those filter the public
-  interface only and never see private network traffic - so the bind address is
-  what protects the port.
-- Credentials travel as plain HTTP basic auth, so `victorialogs_listen_address`
-  must be a private address. It defaults to the loopback for that reason.
+- **From the network, caddy is the only way in.** It serves https on the
+  VictoriaLogs port (`victorialogs_port`, 9428) and proxies to vmauth over the
+  podman network; neither vmauth nor VictoriaLogs publishes a port any other host
+  could reach (the loopback port below aside). So from any other host the
+  certificate plus the user list is the entire access control, and the
+  credentials never travel unencrypted - which is what lets the port face a
+  public address, where the platform's own machines ship their logs from.
+- **The certificate is issued for `victorialogs_tls_hostname`** by a public
+  authority over the http challenge, so port 80 is published beside the TLS port
+  and has to be reachable from the internet; the certificate and the account at
+  the authority live under `<victorialogs_base_data_dir>/caddy`, on the data
+  volume, so a rebuilt host does not run into the authority's rate limits. A host
+  without a public name can set `victorialogs_tls_internal` and get a certificate
+  from caddy's own CA, but every client then has to trust that CA.
 - The images are **pinned to exact releases**: VictoriaLogs owns the on-disk format
   of its data directory, and a moved tag would swap the storage engine under
   existing data on the next run.
@@ -66,8 +73,9 @@ See `meta/argument_specs.yml` for all variables.
     - role: blcks.cloud.victorialogs
       vars:
         victorialogs_base_data_dir: /storage/data/victorialogs
-        # the address the other hosts reach this one under, never a public one
-        victorialogs_listen_address: 10.0.1.11
+        victorialogs_listen_address: 0.0.0.0
+        # what clients reach the store under, and what the certificate names
+        victorialogs_tls_hostname: logs.example.com
         victorialogs_users:
           - username: controller
             password: "{{ victorialogs_search_password }}"

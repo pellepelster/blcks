@@ -12,9 +12,9 @@ resource "random_password" "victorialogs_ingest" {
   special = false
 }
 
-# Only ssh reaches the logs server from the internet. VictoriaLogs is published on
-# the server's private address, which no firewall rule here could protect anyway,
-# because hcloud firewalls do not filter private network traffic.
+# Ssh, the log store's tls port and the certificate authority's challenge port
+# reach the logs server from the internet; the store itself is caddy in front of
+# vmauth, so what faces the network is encrypted and authenticated.
 resource "hcloud_firewall" "logs" {
   name   = "blcks-${var.name}-logs"
   labels = var.labels
@@ -32,16 +32,21 @@ resource "hcloud_firewall" "logs" {
     source_ips = ["0.0.0.0/0", "::/0"]
   }
 
-  # vmauth, when machines outside the private network ship logs here (see
-  # victorialogs_public_ingest): authenticated, but plain http, so opt-in only
-  dynamic "rule" {
-    for_each = var.victorialogs_public_ingest ? [1] : []
-    content {
-      direction  = "in"
-      protocol   = "tcp"
-      port       = "9428"
-      source_ips = ["0.0.0.0/0", "::/0"]
-    }
+  # the log store, behind tls and vmauth: the platform's own machines ship
+  # their logs here from outside the private network
+  rule {
+    direction  = "in"
+    protocol   = "tcp"
+    port       = "9428"
+    source_ips = ["0.0.0.0/0", "::/0"]
+  }
+
+  # the certificate authority's http challenge, nothing else answers here
+  rule {
+    direction  = "in"
+    protocol   = "tcp"
+    port       = "80"
+    source_ips = ["0.0.0.0/0", "::/0"]
   }
 }
 

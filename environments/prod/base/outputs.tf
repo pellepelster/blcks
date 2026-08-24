@@ -66,6 +66,10 @@ output "logs_private_ipv4" {
   value = module.blcks_prod.logs_private_ipv4
 }
 
+output "victorialogs_url" {
+  value = module.blcks_prod.victorialogs_url
+}
+
 output "victorialogs_search_password" {
   value     = module.blcks_prod.victorialogs_search_password
   sensitive = true
