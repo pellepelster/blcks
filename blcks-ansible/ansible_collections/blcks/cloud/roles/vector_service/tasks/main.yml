@@ -84,6 +84,16 @@
         append: true
       register: vector_service_user
 
+    # The package ships neither the directory nor anything that creates it, and the
+    # unit's validation refuses to start without a writable one.
+    - name: Ensure the data directory exists
+      ansible.builtin.file:
+        path: "{{ vector_service_data_dir }}"
+        state: directory
+        owner: vector
+        group: vector
+        mode: "0750"
+
     - name: Ensure the configuration directory exists
       ansible.builtin.file:
         path: "{{ vector_service_config_dir }}"
@@ -102,6 +112,19 @@
       # the rendered file carries the ingestion password
       no_log: true
       register: vector_service_config
+
+    # What the unit runs before starting, run here first as the same user: a failure
+    # then reports what is wrong instead of systemd's "control process exited".
+    - name: Validate the Vector configuration
+      become_user: vector
+      ansible.builtin.command:
+        argv:
+          - vector
+          - validate
+          - "{{ vector_service_config_dir }}/vector.yaml"
+      changed_when: false
+      # the output quotes the configuration, ingestion password included
+      no_log: true
 
     - name: Enable and start Vector
       ansible.builtin.systemd:
