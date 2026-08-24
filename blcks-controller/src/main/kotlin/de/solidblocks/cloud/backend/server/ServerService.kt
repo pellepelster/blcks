@@ -63,6 +63,11 @@ class ServerService(
         permissions: ResourcePermissions,
     ): List<ServerView> = repository.listAll(tenant, permissions).map { it.toView(permissions) }
 
+    fun list(
+        environment: EnvironmentId,
+        permissions: ResourcePermissions,
+    ): List<ServerView> = environmentServersRepository.list(environment, permissions).map { it.toView(permissions) }
+
     fun get(
         id: ServerId,
         permissions: ResourcePermissions,
@@ -153,6 +158,7 @@ class ServerService(
         secretService.create(SecretType.ServerApiSecret, server.id, RandomSecrets.urlSafeToken())
 
         createJobs(server)
+        environmentService.scheduleDiff(resolvedEnvironment)
 
         return ServerView(server, resolvedServerType, resolvedEnvironment)
     }

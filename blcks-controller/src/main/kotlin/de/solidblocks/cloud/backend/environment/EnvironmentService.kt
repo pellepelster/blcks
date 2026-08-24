@@ -4,10 +4,14 @@ import de.solidblocks.base.RandomSecrets
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.TenantId
+import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.log.ActivityLogService
+import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.controller.jobs.JobManager
+import de.solidblocks.cloud.controller.providers.ServerResourcesFactoryRegistry
 import de.solidblocks.cloud.controller.utils.throwIfInvalid
 import de.solidblocks.cloud.controller.utils.validateName
+import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentsRepository
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
@@ -20,6 +24,7 @@ import de.solidblocks.ssh.SSHKeyUtils
 import de.solidblocks.ssh.toPem
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
+import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
@@ -34,6 +39,10 @@ class EnvironmentService(
     private val secretService: SecretService,
     private val jobManager: JobManager,
     private val baseConfiguration: SolidblocksBaseConfiguration,
+    // lazy: servers are created into environments, so the server service - and through the
+    // factories reporting addresses back to it, the registry - depends on this one
+    @Lazy private val serverResourcesFactoryRegistry: ServerResourcesFactoryRegistry,
+    @Lazy private val serverService: ServerService,
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -170,16 +179,44 @@ class EnvironmentService(
         permissions: ResourcePermissions,
     ) = repository.list(tenant, permissions)
 
+    /**
+     * The network the environment's servers share, one per provider those servers sit on - the
+     * group the environment's own diff and apply jobs reconcile. An environment has no provider
+     * of its own, so without servers there is nothing to provision, and the network appears with
+     * the first server whose provider has one. Two providers of the same type would each want
+     * the same network under the same name, which the provisioner cannot tell apart.
+     */
+    fun createResourceGroup(environment: EnvironmentEntity): ResourceGroup {
+        val providers =
+            serverService
+                .list(environment.id, adminPermissions())
+                .map { it.serverType.provider }
+                .distinctBy { it.id }
+
+        providers.groupBy { it.type }.filterValues { it.size > 1 }.keys.firstOrNull()?.let {
+            throw IllegalStateException("${environment.logText()} has servers on more than one '$it' provider")
+        }
+
+        val name = ModelConstants.networkName(environment)
+
+        return ResourceGroup(
+            ModelConstants.resourceGroupName(environment),
+            providers.flatMap { serverResourcesFactoryRegistry.forProvider(it).networkResources(name) },
+        )
+    }
+
+    /**
+     * Diffs the environment now rather than at the next tick: a server just created may be the
+     * first on a provider with networks, and its network should not wait an interval.
+     */
+    fun scheduleDiff(environment: EnvironmentEntity) = jobManager.scheduleOneShot(environment, EnvironmentDiffJob::class.java)
+
     @PostConstruct
     fun createJobs() = jobManager.createJobsForExisting("environment", { repository.list(adminPermissions()) }, ::createJobs)
 
     private fun createJobs(entity: EnvironmentEntity) {
         logger.info { "creating jobs for ${entity.logText()}" }
-        jobManager.createAndScheduleJob(
-            entity,
-            EnvironmentDiffJob::class.java,
-            baseConfiguration.diffCheckInterval,
-        )
+        jobManager.createAndScheduleDiffJob(entity, EnvironmentDiffJob::class.java)
         jobManager.createAndScheduleJob(
             entity,
             EnvironmentHealthCheckJob::class.java,

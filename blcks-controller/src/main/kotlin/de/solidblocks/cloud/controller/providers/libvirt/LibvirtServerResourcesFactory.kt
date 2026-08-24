@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.providers.libvirt
 
+import de.solidblocks.cloud.api.resources.BaseInfrastructureResource
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.controller.providers.ServerRequest
 import de.solidblocks.cloud.controller.providers.ServerResources
@@ -45,6 +46,9 @@ class LibvirtServerResourcesFactory(
     }
 
     override fun lookup(name: String) = LibvirtVmLookup(name)
+
+    /** Domains share the host's default network; there is nothing to provision for it. */
+    override fun networkResources(name: String) = emptyList<BaseInfrastructureResource<*>>()
 
     companion object {
         private const val MIB_PER_GIB = 1024

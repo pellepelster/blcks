@@ -55,6 +55,35 @@ class ProviderCredentialsServiceTest
         }
 
         @Test
+        fun `an environment without servers needs no credentials`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.tenantFixture()
+
+            providerCredentialsService.forEnvironment(fixture.environment.id).shouldBeEmpty()
+        }
+
+        @Test
+        fun `an environment with libvirt servers needs no credentials`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+
+            providerCredentialsService.forEnvironment(fixture.environment.id).shouldBeEmpty()
+        }
+
+        @Test
+        fun `an environment with hetzner servers resolves the provider's token once`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.tenantFixture()
+            val provider = hetznerCloudProviderService.create("hetzner-env", "the-hcloud-token", adminPermissions())
+            val serverType = modelTestbed.serverTypeFixture(provider).serverType
+            modelTestbed.environmentServersRepository.create(serverType.id, "server-1", fixture.environment.id, adminPermissions())
+            modelTestbed.environmentServersRepository.create(serverType.id, "server-2", fixture.environment.id, adminPermissions())
+
+            providerCredentialsService
+                .forEnvironment(fixture.environment.id)
+                .single()
+                .shouldBeInstanceOf<ProviderCredentials.HetznerCloud>()
+                .apiToken shouldBe "the-hcloud-token"
+        }
+
+        @Test
         fun `an unknown server fails loudly`() {
             shouldThrow<IllegalStateException> { providerCredentialsService.forServer(ServerId(newId())) }
         }

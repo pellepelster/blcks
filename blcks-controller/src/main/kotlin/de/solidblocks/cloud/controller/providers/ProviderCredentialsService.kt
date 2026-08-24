@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.providers
 
+import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.controller.providers.hetzner.HetznerCloudProviderService
@@ -37,6 +38,17 @@ class ProviderCredentialsService(
 
         return listOfNotNull(forProvider(view.serverType.provider))
     }
+
+    /**
+     * The credentials for the providers of the environment's servers - an environment has no
+     * provider of its own, its network lives wherever its servers do. None without servers.
+     */
+    fun forEnvironment(id: EnvironmentId): List<ProviderCredentials> =
+        serverService
+            .list(id, adminPermissions())
+            .map { it.serverType.provider }
+            .distinctBy { it.id }
+            .mapNotNull { forProvider(it) }
 
     fun forProvider(provider: ProviderEntity): ProviderCredentials? =
         when (provider.type) {

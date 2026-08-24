@@ -14,10 +14,12 @@ import de.solidblocks.cloud.model.servertypes.DiskType
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
 import de.solidblocks.core.lookup.SecretLookup
 import de.solidblocks.hetzner.cloud.model.HetznerServerType
+import de.solidblocks.provisioner.hetzner.cloud.network.HetznerNetwork
 import de.solidblocks.provisioner.hetzner.cloud.server.HetznerServer
 import de.solidblocks.provisioner.hetzner.cloud.ssh.HetznerSSHKey
 import de.solidblocks.provisioner.libvirt.LibvirtVm
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -112,6 +114,19 @@ class ServerResourcesFactoryTest {
 
         // the lookup another group hands out stands for exactly the machine [create] provisions
         lookup.isLookupFor(resources.resources.filterIsInstance<LibvirtVm>().single()) shouldBe true
+    }
+
+    @Test
+    fun `hetzner contributes a network for an environment`() {
+        val network = HetznerServerResourcesFactory(mock()).networkResources("tenant-default").filterIsInstance<HetznerNetwork>().single()
+
+        network.name shouldBe "tenant-default"
+        network.ipRange shouldBe "10.0.0.0/16"
+    }
+
+    @Test
+    fun `libvirt contributes nothing for an environment's network`() {
+        LibvirtServerResourcesFactory(mock()).networkResources("tenant-default").shouldBeEmpty()
     }
 
     @Test

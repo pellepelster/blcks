@@ -30,4 +30,7 @@ interface ServerResourcesFactory {
     fun create(request: ServerRequest): ServerResources
 
     fun lookup(name: String): BaseResourceLookup<out ServerResourceRuntime>
+
+    /** What the provider contributes for an environment's network; empty when it has no such thing. */
+    fun networkResources(name: String): List<BaseInfrastructureResource<*>>
 }

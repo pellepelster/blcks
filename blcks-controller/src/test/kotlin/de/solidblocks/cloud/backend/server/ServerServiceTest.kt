@@ -3,6 +3,7 @@ package de.solidblocks.cloud.backend.server
 import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.ServerTypeName
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
+import de.solidblocks.cloud.backend.environment.EnvironmentDiffJob
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
@@ -13,6 +14,7 @@ import de.solidblocks.cloud.controller.testsupport.permissions
 import de.solidblocks.cloud.controller.testsupport.seedServerType
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.ModelConstants.newId
+import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
@@ -29,7 +31,11 @@ import io.kotest.matchers.string.shouldStartWith
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.mockito.ArgumentCaptor
+import org.mockito.ArgumentMatchers.anyMap
+import org.mockito.ArgumentMatchers.eq
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.verify
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.test.context.ActiveProfiles
@@ -94,6 +100,23 @@ class ServerServiceTest
             val apiSecretDecrypted = apiSecret.secret.decrypt("the-rotated-key")
             apiSecretDecrypted.shouldNotBeBlank()
             serverService.apiSecret(view.server.id, adminPermissions()) shouldBe apiSecretDecrypted
+        }
+
+        @Test
+        fun `create diffs the environment right away so its network does not wait for the next tick`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.tenantFixture()
+            val serverType = seedServerType(providerService, serverTypeService, "cx21")
+
+            serverService.create(fixture.tenant.id, "web-1", serverType.id, fixture.tenant.permissions)
+
+            val scheduled = ArgumentCaptor.forClass(EnvironmentEntity::class.java)
+            // the elvises only satisfy kotlin's null checks; mockito records the matchers either way
+            verify(jobManager).scheduleOneShot(
+                scheduled.capture() ?: fixture.environment,
+                eq(EnvironmentDiffJob::class.java) ?: EnvironmentDiffJob::class.java,
+                anyMap<String, String>() ?: emptyMap(),
+            )
+            scheduled.value.id shouldBe fixture.environment.id
         }
 
         @Test

@@ -44,6 +44,9 @@ object ModelConstants {
         index: Int = 0,
     ) = "${tenant.name}-${environment.name}-${service.name}-$role-$index"
 
+    /** The network an environment's servers share at their provider. */
+    fun networkName(entity: EnvironmentEntity) = "${entity.tenant.name.name}-${entity.name.name}"
+
     fun resourceGroupName(entity: DeploymentEntity) = "deployment-${entity.resourceId}"
 
     fun resourceGroupName(entity: EnvironmentEntity) = "environment-${entity.resourceId}"

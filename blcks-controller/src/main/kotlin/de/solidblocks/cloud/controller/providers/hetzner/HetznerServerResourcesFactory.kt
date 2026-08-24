@@ -7,6 +7,7 @@ import de.solidblocks.cloud.controller.providers.ServerResourcesFactory
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.hetzner.cloud.model.HetznerLocation
 import de.solidblocks.hetzner.cloud.model.HetznerServerType
+import de.solidblocks.provisioner.hetzner.cloud.network.HetznerNetwork
 import de.solidblocks.provisioner.hetzner.cloud.server.HetznerServer
 import de.solidblocks.provisioner.hetzner.cloud.server.HetznerServerLookup
 import de.solidblocks.provisioner.hetzner.cloud.ssh.HetznerSSHKey
@@ -54,7 +55,11 @@ class HetznerServerResourcesFactory(
 
     override fun lookup(name: String) = HetznerServerLookup(name)
 
+    override fun networkResources(name: String) = listOf(HetznerNetwork(name, DEFAULT_NETWORK_IP_RANGE))
+
     companion object {
         val DEFAULT_LOCATION = HetznerLocation.nbg1
+
+        const val DEFAULT_NETWORK_IP_RANGE = "10.0.0.0/16"
     }
 }
