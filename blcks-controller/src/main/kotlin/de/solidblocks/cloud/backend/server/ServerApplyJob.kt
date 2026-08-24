@@ -2,6 +2,7 @@ package de.solidblocks.cloud.backend.server
 
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerResourceId
+import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.controller.jobs.BaseResourceGroupApplyJob
 import de.solidblocks.cloud.controller.providers.ProviderCredentialsService
 import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
@@ -35,4 +36,15 @@ class ServerApplyJob(
         applicationContext.getBean(ProviderCredentialsService::class.java).forServer(entity.id)
 
     override fun entityId(uuid: UUID) = ServerId(uuid)
+
+    /**
+     * The deployments on this server are gated on it being ok, so a successful apply is what
+     * unblocks them; scheduling their applies here saves them waiting for the next diff tick.
+     * Deferred past the unlock so the ok status is written before their parent gate reads it.
+     */
+    override fun afterApply(entity: EnvironmentServerEntity) {
+        afterUnlock {
+            applicationContext.getBean(DeploymentService::class.java).scheduleApplies(entity.id)
+        }
+    }
 }

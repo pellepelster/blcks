@@ -326,6 +326,16 @@ class DeploymentsRepository(
             .and(TENANTS.ID.eq(tenant.uuid)),
     )
 
+    fun activeDeployments(
+        server: ServerId,
+        permissions: ResourcePermissions,
+    ) = list(
+        permissions,
+        DEPLOYMENTS.SUPERSEDED_BY
+            .isNull()
+            .and(DEPLOYMENTS.SERVER.eq(server.uuid)),
+    )
+
     fun activeDeployments(permissions: ResourcePermissions) = listActive(null, null, permissions)
 
     fun hasActiveDeployment(

@@ -5,6 +5,7 @@ import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.base.entities.EnvironmentId
+import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.api.resources.ResourceGroup
@@ -185,6 +186,19 @@ class DeploymentService(
     private fun createJobs(deployment: DeploymentEntity) {
         logger.info { "creating jobs for ${deployment.logText()}" }
         jobManager.createAndScheduleDiffJob(deployment, DeploymentDiffJob::class.java)
+    }
+
+    /**
+     * Applies every active deployment on [server] now, without waiting for its next diff tick.
+     * Called when the server's own apply succeeds; the apply job re-diffs and re-checks the
+     * parent gate itself, so a deployment that has nothing to do or a server not yet healthy
+     * stays untouched.
+     */
+    fun scheduleApplies(server: ServerId) {
+        deploymentsRepository.activeDeployments(server, adminPermissions()).forEach {
+            logger.info { "scheduling apply for ${it.logText()}" }
+            jobManager.scheduleOneShot(it, DeploymentApplyJob::class.java)
+        }
     }
 
     /**

@@ -414,4 +414,37 @@ class DeploymentServiceTest
 
             error.errors.single().code shouldBe ErrorCodes.REQUIRED
         }
+
+        @Test
+        fun `scheduleApplies applies the server's active deployment`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment =
+                modelTestbed.deploymentsRepository.create(
+                    fixture.service.id,
+                    fixture.environment.id,
+                    adminPermissions(),
+                    version = 0,
+                    server = fixture.server.id,
+                )
+
+            deploymentService.scheduleApplies(fixture.server.id)
+
+            scheduler.hasJob("DeploymentApplyJob", deployment) shouldBe true
+        }
+
+        @Test
+        fun `scheduleApplies applies nothing for a server no deployment runs on`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment =
+                modelTestbed.deploymentsRepository.create(
+                    fixture.service.id,
+                    fixture.environment.id,
+                    adminPermissions(),
+                    version = 0,
+                )
+
+            deploymentService.scheduleApplies(fixture.server.id)
+
+            scheduler.hasJob("DeploymentApplyJob", deployment) shouldBe false
+        }
     }

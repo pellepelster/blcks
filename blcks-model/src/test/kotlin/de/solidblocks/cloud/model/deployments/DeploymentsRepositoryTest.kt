@@ -289,6 +289,25 @@ class DeploymentsRepositoryTest
         }
 
         @Test
+        fun `the active deployment is reachable by its server, superseded ones are not`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            repository.create(
+                fixture.service.id,
+                fixture.environment.id,
+                adminPermissions(),
+                version = 0,
+                server = fixture.server.id,
+            )
+            // the redeploy inherits the server and supersedes the first deployment
+            val second = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+            // a serverless deployment elsewhere never surfaces through a server
+            val other = modelTestbed.serviceFixture()
+            repository.create(other.service.id, other.environment.id, adminPermissions(), version = 0)
+
+            repository.activeDeployments(fixture.server.id, adminPermissions()).map { it.id } shouldBe listOf(second.id)
+        }
+
+        @Test
         fun `a server cannot be targeted by two active deployments`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
             val otherService = modelTestbed.serviceFixture()
