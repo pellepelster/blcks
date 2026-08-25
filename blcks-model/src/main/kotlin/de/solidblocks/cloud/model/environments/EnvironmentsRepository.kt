@@ -37,10 +37,10 @@ class EnvironmentsRepository(
             ENVIRONMENTS
                 .leftJoin(TENANTS)
                 .on(ENVIRONMENTS.TENANT.eq(TENANTS.ID))
-                .leftJoin(entityHealthRepository.latestPerEntity)
-                .on(ENVIRONMENTS.ID.eq(entityHealthRepository.latestPerEntityKey()))
-                .leftJoin(entityStatusRepository.latestPerEntity)
-                .on(ENVIRONMENTS.ID.eq(entityStatusRepository.latestPerEntityKey())),
+                .leftJoin(entityHealthRepository.latestPerEntity(ENVIRONMENTS.ID))
+                .on(DSL.trueCondition())
+                .leftJoin(entityStatusRepository.latestPerEntity(ENVIRONMENTS.ID))
+                .on(DSL.trueCondition()),
         ).where(
             DSL
                 .noCondition()

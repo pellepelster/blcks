@@ -5,13 +5,13 @@ import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import org.jooq.Condition
 import org.jooq.DSLContext
+import org.jooq.Field
 import org.jooq.Record
 import org.jooq.Result
 import org.jooq.Table
 import org.jooq.TableField
 import org.jooq.impl.DSL
-import org.jooq.impl.DSL.partitionBy
-import org.jooq.impl.DSL.rowNumber
+import org.jooq.impl.DSL.lateral
 import org.jooq.impl.DSL.select
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -33,38 +33,34 @@ abstract class TimelineRepository<R : Record>(
     private val entityField: TableField<R, UUID?>,
     private val valueField: TableField<R, String?>,
     private val timestampField: TableField<R, OffsetDateTime?>,
-    alias: String,
+    private val alias: String,
 ) {
-    // Derived table exposing exactly the latest row per entity, for repositories to
-    // LEFT JOIN in their list() queries instead of issuing a per-row lookup (N+1). ROW_NUMBER
-    // reproduces the `timestamp DESC, id DESC` tie-break of newestRows() - group-by-max would
-    // fan out to duplicate rows on equal timestamps.
-    open val latestPerEntity: Table<*> =
-        run {
-            val rn =
-                rowNumber()
-                    .over(
-                        partitionBy(entityField)
-                            .orderBy(timestampField.desc(), idField.desc()),
-                    ).`as`("rn")
+    /**
+     * The alias [latestPerEntity] joins under, for reading its columns off a fetched record. The
+     * derived table carries this alias and the same column names, so a field taken from here
+     * resolves against the joined row.
+     */
+    open val latestFields: Table<R> = table.`as`(alias)
 
-            val ranked =
-                select(idField, entityField, valueField, timestampField, rn)
-                    .from(table)
-                    .asTable("ranked")
-
-            select(
-                ranked.field(idField),
-                ranked.field(entityField),
-                ranked.field(valueField),
-                ranked.field(timestampField),
-            ).from(ranked)
-                .where(ranked.field(rn)!!.eq(1))
-                .asTable(alias)
-        }
-
-    /** The entity column of [latestPerEntity], used as the join key against a parent table's id. */
-    open fun latestPerEntityKey() = latestPerEntity.field(entityField)
+    /**
+     * Derived table holding exactly the newest row of the entity in [key], for repositories to
+     * LEFT JOIN in their list() queries instead of issuing a per-row lookup (N+1). Join it with
+     * `on(DSL.trueCondition())` - a lateral join carries its join key in the correlated `where`.
+     *
+     * Correlating on [key] is what keeps it cheap: Postgres runs the subselect once per outer row,
+     * walking idx_<table>_entity_timestamp_id down from that entity's newest row and stopping after
+     * one. A window function cannot take the outer key, so ranking the whole table was the only way
+     * it could answer, on every list and every get.
+     */
+    open fun latestPerEntity(key: Field<UUID?>): Table<*> =
+        lateral(
+            select(idField, entityField, valueField, timestampField)
+                .from(table)
+                .where(entityField.eq(key))
+                // Id is a time-ordered UUIDv7, so it breaks timestamp ties by insertion order.
+                .orderBy(timestampField.desc(), idField.desc())
+                .limit(1),
+        ).asTable(alias)
 
     protected fun insert(
         id: EntityId,

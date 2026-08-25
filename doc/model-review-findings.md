@@ -23,16 +23,6 @@ when it is fixed.
 
 ## Scalability
 
-- **Every list query ranks the whole status and health tables.**
-  `TimelineRepository.latestPerEntity` is a window function over all of
-  `entity_status` / `entity_health`, and every `list()` LEFT JOINs it. Postgres
-  cannot push the outer join key into the window subquery, so each list is a
-  full scan. `entity_status` is wiped at start; `entity_health` is never pruned
-  and grows without limit. Options: a retention sweep for `entity_health`; a
-  `LATERAL (... ORDER BY timestamp DESC, id DESC LIMIT 1)` join that uses the
-  index per row; or a current-value table kept on insert, with the timeline for
-  history.
-
 ## Code and rules do not agree
 
 - **Permission scope is enforced only where a table is joined.**

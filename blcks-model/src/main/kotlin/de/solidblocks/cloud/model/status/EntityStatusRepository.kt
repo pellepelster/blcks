@@ -30,7 +30,7 @@ class EntityStatusRepository(
         "latest_status",
     ) {
     /**
-     * Maps the [latestPerEntity] fields of a joined [record] to a [StatusEntity], falling back to
+     * Maps the [latestFields] of a joined [record] to a [StatusEntity], falling back to
      * [default] when the LEFT JOIN produced no matching row. The fallback is deterministic
      * (entity-derived id, epoch timestamp) so re-reads of the same entity compare equal - the
      * guarantee `ModelConstants.modelNow` exists for.
@@ -44,14 +44,14 @@ class EntityStatusRepository(
         default: S,
     ): StatusEntity<S> where S : Enum<S>, S : EntityStatusValue {
         val id =
-            record.get(latestPerEntity.field(ENTITY_STATUS.ID))
+            record.get(latestFields.field(ENTITY_STATUS.ID))
                 ?: return StatusEntity(StatusId(entity), entity, default, Instant.EPOCH)
 
         return StatusEntity(
             StatusId(id),
             entity,
-            statusValueOf(S::class.java, record.get(latestPerEntity.field(ENTITY_STATUS.STATUS))!!) ?: default,
-            record.get(latestPerEntity.field(ENTITY_STATUS.TIMESTAMP))!!.toInstant(),
+            statusValueOf(S::class.java, record.get(latestFields.field(ENTITY_STATUS.STATUS))!!) ?: default,
+            record.get(latestFields.field(ENTITY_STATUS.TIMESTAMP))!!.toInstant(),
         )
     }
 

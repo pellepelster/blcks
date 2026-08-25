@@ -2,7 +2,10 @@ package de.solidblocks.cloud.model.services
 
 import de.solidblocks.base.entities.ServiceName
 import de.solidblocks.cloud.api.health.HealthStatus
+import de.solidblocks.cloud.model.ModelConstants.modelNow
+import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.ModelTestConfiguration
+import de.solidblocks.cloud.model.db.tables.references.ENTITY_HEALTH
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
@@ -17,6 +20,7 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import org.jooq.DSLContext
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
@@ -30,6 +34,7 @@ class ServicesRepositoryTest
         private val repository: ServicesRepository,
         private val entityHealthRepository: EntityHealthRepository,
         private val entityStatusRepository: EntityStatusRepository,
+        private val dsl: DSLContext,
     ) {
         @Test
         fun `get surfaces the latest health and status, defaulting to unknown`(modelTestbed: ModelTestbed) {
@@ -50,6 +55,30 @@ class ServicesRepositoryTest
                 it.health.status shouldBe HealthStatus.unhealthy
                 it.status.status shouldBe ServiceStatus.error
             }
+        }
+
+        @Test
+        fun `get takes the newest health of its own service, tie-breaking by insertion order`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
+            val group =
+                modelTestbed.resourceGroupsRepository.create(tenant.id, randomName("resource-group"), adminPermissions())
+            val service = repository.create(group.id, randomName("service"), "docker", adminPermissions())
+            val other = repository.create(group.id, randomName("service"), "docker", adminPermissions())
+
+            entityHealthRepository.updateStatus(other.id, HealthStatus.unhealthy)
+
+            // One timestamp for both rows, so only the time-ordered UUIDv7 id can order them.
+            val timestamp = modelNow()
+            listOf(HealthStatus.unhealthy, HealthStatus.healthy).forEach {
+                dsl
+                    .insertInto(ENTITY_HEALTH)
+                    .columns(ENTITY_HEALTH.ID, ENTITY_HEALTH.ENTITY, ENTITY_HEALTH.STATUS, ENTITY_HEALTH.TIMESTAMP)
+                    .values(newId(), service.id.uuid, it.name, timestamp)
+                    .execute()
+            }
+
+            repository.get(service.id, adminPermissions())!!.health.status shouldBe HealthStatus.healthy
+            repository.get(other.id, adminPermissions())!!.health.status shouldBe HealthStatus.unhealthy
         }
 
         @Test

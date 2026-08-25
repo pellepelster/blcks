@@ -66,10 +66,10 @@ class DomainsRepository(
             DOMAINS
                 .leftJoin(TENANTS)
                 .on(DOMAINS.TENANT.eq(TENANTS.ID))
-                .leftJoin(entityHealthRepository.latestPerEntity)
-                .on(DOMAINS.ID.eq(entityHealthRepository.latestPerEntityKey()))
-                .leftJoin(entityStatusRepository.latestPerEntity)
-                .on(DOMAINS.ID.eq(entityStatusRepository.latestPerEntityKey())),
+                .leftJoin(entityHealthRepository.latestPerEntity(DOMAINS.ID))
+                .on(DSL.trueCondition())
+                .leftJoin(entityStatusRepository.latestPerEntity(DOMAINS.ID))
+                .on(DSL.trueCondition()),
         ).where(
             DSL
                 .noCondition()
