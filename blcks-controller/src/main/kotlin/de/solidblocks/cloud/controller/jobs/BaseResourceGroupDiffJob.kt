@@ -7,11 +7,14 @@ import de.solidblocks.cloud.api.Error
 import de.solidblocks.cloud.api.Success
 import de.solidblocks.cloud.api.diff.ResourceDiff
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.up_to_date
+import de.solidblocks.cloud.api.diff.activityLogEntries
 import de.solidblocks.cloud.api.resources.ResourceGroup
+import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.controller.provisioner.AnsibleTarget
 import de.solidblocks.cloud.controller.provisioner.ProviderCredentials
 import de.solidblocks.cloud.controller.provisioner.ProvisionerFactory
 import de.solidblocks.cloud.model.Repository
+import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.status.EntityStatusValue
 import de.solidblocks.cloud.model.status.HasEntityStatus
 import org.quartz.JobDataMap
@@ -37,15 +40,23 @@ abstract class BaseResourceGroupDiffJob<T, ID, RESOURCE, S>(
           RESOURCE : EntityResourceId,
           S : Enum<S>,
           S : EntityStatusValue {
+    private val activityLogService = applicationContext.getBean(ActivityLogService::class.java)
+
     override fun entityStatus(
         entity: T,
         jobData: JobDataMap,
     ): S {
         logger.info { "running diff for ${entity.logText()}" }
 
+        // The status this diff found the entity in, read before the status this run reports
+        // replaces it - nothing else writes it while this run holds the entity's lock. Both what
+        // is recorded and whether an apply is scheduled hang off it.
+        val currentStatus = entityStatusService.latest(entity)?.status
+
         val resourceGroup = createResourceGroup(entity)
         if (resourceGroup == null) {
             logger.error { "failed to create resource group for ${entity.logText()}" }
+            recordFailure(entity, currentStatus, "could not determine what ${entity.logText()} is made of")
             return errorStatus
         }
 
@@ -58,6 +69,7 @@ abstract class BaseResourceGroupDiffJob<T, ID, RESOURCE, S>(
                 when (val result = provisioner.diff(listOf(resourceGroup))) {
                     is Error<Map<ResourceGroup, List<ResourceDiff>>> -> {
                         logger.error { "failed to create diff for ${entity.logText()}: ${result.error}" }
+                        recordFailure(entity, currentStatus, "diff for ${entity.logText()} failed: ${result.error}")
                         return errorStatus
                     }
 
@@ -69,15 +81,55 @@ abstract class BaseResourceGroupDiffJob<T, ID, RESOURCE, S>(
             logger.info { "diff for ${entity.logText()} has changes" }
             // An interrupted diff must not hand work to an apply job the entity no longer owns.
             checkInterrupted("scheduling apply")
-            // The status this diff found the entity in, read before the pending status below
-            // replaces it - the scheduling itself waits for the lock this run holds.
-            val currentStatus = entityStatusService.latest(entity)?.status
+            recordDiff(entity, currentStatus, diffs.values.flatten())
             afterUnlock { onDiff(entity, currentStatus) }
             pendingStatus
         } else {
             logger.info { "diff for ${entity.logText()} has no changes" }
             okStatus
         }
+    }
+
+    /**
+     * Records what the diff found in [entity]'s activity log: one entry per resource with
+     * something to do about it, its changes hanging under it.
+     *
+     * Only when this run is what moves the entity into [pendingStatus]. A diff runs every few
+     * seconds, so an entity carrying drift nothing applies - a server that is `ok`, whose
+     * `onDiff` declines to apply it - would otherwise repeat the same entries for as long as it
+     * stays that way. The cost is that a change set that shifts while the entity is already
+     * pending is not recorded again.
+     */
+    private fun recordDiff(
+        entity: T,
+        currentStatus: S?,
+        diffs: List<ResourceDiff>,
+    ) {
+        if (currentStatus == pendingStatus) {
+            return
+        }
+
+        diffs.activityLogEntries().forEach { entry ->
+            val severity = if (entry.warning) ActivityLogSeverity.warning else ActivityLogSeverity.info
+            val parent = activityLogService.log(entity, severity, entry.line)
+            entry.changes.forEach { activityLogService.log(entity, ActivityLogSeverity.info, it, parent) }
+        }
+    }
+
+    /**
+     * Records a diff that could not run at all, gated like [recordDiff] so a run that keeps
+     * failing says so once rather than every few seconds.
+     */
+    private fun recordFailure(
+        entity: T,
+        currentStatus: S?,
+        message: String,
+    ) {
+        if (currentStatus == errorStatus) {
+            return
+        }
+
+        activityLogService.log(entity, ActivityLogSeverity.error, message)
     }
 
     /**
