@@ -61,18 +61,31 @@ owning entity contributes two segments - the plural of its kind, then its
 ```
 /storage/<type>/data/tenants/<tenant resource id>
 /storage/<type>/data/tenants/<tenant resource id>/services/<service resource id>
-/storage/<type>/data/tenants/<tenant resource id>/environments/<environment resource id>
+/storage/<type>/data/tenants/<tenant resource id>/environments/<environment resource id>/services/<service resource id>
 ```
+
+Entities nest outermost first, so an environment precedes the service inside it.
 
 The kind segment is always plural - `tenants`, `services`, `environments`,
 `deployments`, `servers` - so a directory holding many of one kind reads as what
 it is, and a new kind needs no decision about how to spell it.
 
-Use the shortest path that matches the context. Data owned by a tenant and no
-smaller entity stops at the tenant directory; per-service data carries the
-service. A service is not scoped to an environment - it is owned by a resource
-group under a tenant, and an environment reaches it only through a deployment -
-so no environment segment appears in a service's path.
+Which entities appear is decided by the context the data comes from, not by
+preference:
+
+- **On a machine**, data always belongs to a *deployment*, and a deployment names
+  both an environment and a service. Both appear:
+  `/storage/<type>/data/tenants/<t>/environments/<e>/services/<s>/<data type>`.
+- **In the controller's blob store**, a service's own files - its artifacts, the
+  content it serves - belong to the service across every deployment of it. There
+  is no deployment to take an environment from, and none appears:
+  `/storage/<type>/data/tenants/<t>/services/<s>/<data type>`.
+- Data owned by a tenant and nothing smaller stops at the tenant directory.
+
+A service is not itself scoped to an environment - it is owned by a resource
+group under a tenant, and an environment reaches it only through a deployment. So
+the environment segment comes from the deployment that put the data on the
+machine, never from the service.
 
 An entity's resource id is its **own**, never a composite built from its parents.
 `environmentResourceId` renders `<tenant>-<environment>` for the provider account
@@ -90,8 +103,8 @@ Whatever the context, the directory that finally holds bytes is named after the
 kind of data in it, and nothing else is written beside it:
 
 ```
-/storage/local/data/tenants/<t>/services/<s>/postgresql
-/storage/local/backup/tenants/<t>/services/<s>/pgbackrest
+/storage/local/data/tenants/<t>/environments/<e>/services/<s>/postgresql
+/storage/local/backup/tenants/<t>/environments/<e>/services/<s>/pgbackrest
 ```
 
 A subsystem owns its data type directory exclusively. Two subsystems of one
