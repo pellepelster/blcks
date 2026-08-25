@@ -1,4 +1,4 @@
-<div class="page">
+<div class="page" [class.page-full]="fullWidth()">
   <blcks-page-header [title]="title()" [subtitle]="subtitle()">
     <ng-content select="[pageAction]" />
   </blcks-page-header>

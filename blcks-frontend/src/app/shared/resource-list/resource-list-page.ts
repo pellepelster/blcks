@@ -25,4 +25,6 @@ export class ResourceListPage {
   readonly empty = input(false);
   readonly errorText = input<string>();
   readonly emptyText = input<string>();
+  /** Let the page span the full viewport width, for tables with long free text columns. */
+  readonly fullWidth = input(false);
 }
