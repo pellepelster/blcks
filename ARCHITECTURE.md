@@ -152,6 +152,12 @@ A path variable a role stores data under is **required**, and the caller passes 
 gets the resource ids because it labels log records with them, and the directory
 separately, already finished.
 
+The same holds for a device a role mounts: `storage_volume_device` is required, and
+the caller resolves it from the machine. Nothing a role needs is optional because it
+happens to be knowable only late - `AnsibleRoles` takes a block that assembles its
+roles when they are applied, so what only the running machine knows is looked up
+there instead of leaving a hole for someone downstream to fill.
+
 Two things a role may still do:
 
 - **Name a location that is not ours to place** - `/etc/vector`, `/opt/<id>`,

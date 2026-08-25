@@ -1,7 +1,6 @@
 package de.solidblocks.provisioner.ansible
 
 import de.solidblocks.cloud.ansible.Ansible
-import de.solidblocks.cloud.ansible.roles.StorageRole
 import de.solidblocks.cloud.api.Error
 import de.solidblocks.cloud.api.ProvisionerApplyContext
 import de.solidblocks.cloud.api.ProvisionerDiffContext
@@ -78,24 +77,16 @@ class AnsibleRolesProvisioner(
         resource: AnsibleRoles,
         context: ProvisionerApplyContext,
     ): Result<AnsibleRolesRuntime> {
+        // First, before the machine is touched at all: a role set that cannot be assembled is a
+        // failure of the resource, and there is nothing to learn from waiting five minutes for
+        // ssh to find out. Whatever the block looks up, it resolves through this run's context.
+        val roles =
+            runCatching { resource.roles(context) }
+                .getOrElse { return Error("assembling the roles for ${resource.server.logText()} failed: ${it.message}") }
+
         val serverRuntime = context.ensureLookup(resource.server)
         val ip = serverRuntime.ipAddress ?: return Error("${resource.server.logText()} has no ip address")
         val sshPrivateKey = context.ensureLookup(resource.sshPrivateKey)
-
-        // A volume's device path is assigned when the volume is created, so a role that prepares
-        // the machine's storage cannot have been told it while the resource group was built. The
-        // machine itself is the only thing that knows, and it has just been resolved.
-        val roles =
-            resource.roles.map { role ->
-                if (role !is StorageRole || role.volumeDevice != null) {
-                    role
-                } else {
-                    val device =
-                        serverRuntime.dataVolumeDevice
-                            ?: return Error("${resource.server.logText()} has no storage volume to mount")
-                    role.copy(volumeDevice = device)
-                }
-            }
 
         // A machine that was just created answers on its address long before sshd does, and
         // ansible has no wait of its own: it reports the host unreachable and the whole apply

@@ -18,3 +18,15 @@ object TestDiffContext : ProvisionerDiffContext {
 object TestDestroyContext : ProvisionerDestroyContext {
     override fun <RuntimeType, ResourceLookupType : BaseResourceLookup<RuntimeType>> lookup(lookup: ResourceLookupType): RuntimeType? = null
 }
+
+/**
+ * Resolves every lookup to [runtime] - what a block that looks up the one machine it applies to
+ * needs, without a lookup provider for that machine's type.
+ */
+class TestRuntimeContext(
+    private val runtime: Any,
+) : ProvisionerLookupContext {
+    @Suppress("UNCHECKED_CAST")
+    override fun <RuntimeType, ResourceLookupType : BaseResourceLookup<RuntimeType>> lookup(lookup: ResourceLookupType) =
+        runtime as RuntimeType
+}
