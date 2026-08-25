@@ -1549,3 +1549,149 @@ databaseChangeLog:
                   name: created
             indexName: idx_ansible_events_deployment_run
             tableName: ansible_events
+
+  - changeSet:
+      id: tenant-integrity
+      author: pelle
+      changes:
+        # A service and a deployment each name their tenant in a column of their own, so the
+        # database can hold what only the repositories' double joins defended before: a
+        # deployment's environment and service belong to one tenant, and a domain only ever
+        # serves a service of its own tenant. The column is a constraint carrier, not a second
+        # source - it is populated from the parent on create and every composite foreign key
+        # below ties it back to that parent, so it cannot drift from the row it was copied from.
+        - createIndex:
+            columns:
+              - column:
+                  name: id
+              - column:
+                  name: tenant
+            indexName: idx_resource_groups_id_tenant
+            tableName: resource_groups
+            unique: true
+        - createIndex:
+            columns:
+              - column:
+                  name: id
+              - column:
+                  name: tenant
+            indexName: idx_environments_id_tenant
+            tableName: environments
+            unique: true
+
+        - addColumn:
+            tableName: services
+            columns:
+              - column:
+                  name: tenant
+                  type: uuid
+        - sql:
+            sql: >-
+              UPDATE services SET tenant = resource_groups.tenant
+              FROM resource_groups WHERE resource_groups.id = services.resource_group
+        - addNotNullConstraint:
+            tableName: services
+            columnName: tenant
+            columnDataType: uuid
+        # the pair, not the tenant alone: this is what pins the copied tenant to the resource group
+        - addForeignKeyConstraint:
+            constraintName: fk_services_resource_group_tenant
+            baseTableName: services
+            baseColumnNames: resource_group, tenant
+            referencedTableName: resource_groups
+            referencedColumnNames: id, tenant
+        - createIndex:
+            columns:
+              - column:
+                  name: tenant
+            indexName: idx_services_tenant
+            tableName: services
+        - createIndex:
+            columns:
+              - column:
+                  name: id
+              - column:
+                  name: tenant
+            indexName: idx_services_id_tenant
+            tableName: services
+            unique: true
+
+        - addColumn:
+            tableName: deployments
+            columns:
+              - column:
+                  name: tenant
+                  type: uuid
+        # Filled from the environment; a row whose service belongs to another tenant fails the
+        # second foreign key below, which is the point - such a row was never legitimate.
+        - sql:
+            sql: >-
+              UPDATE deployments SET tenant = environments.tenant
+              FROM environments WHERE environments.id = deployments.environment
+        - addNotNullConstraint:
+            tableName: deployments
+            columnName: tenant
+            columnDataType: uuid
+        - addForeignKeyConstraint:
+            constraintName: fk_deployments_environment_tenant
+            baseTableName: deployments
+            baseColumnNames: environment, tenant
+            referencedTableName: environments
+            referencedColumnNames: id, tenant
+        - addForeignKeyConstraint:
+            constraintName: fk_deployments_service_tenant
+            baseTableName: deployments
+            baseColumnNames: service, tenant
+            referencedTableName: services
+            referencedColumnNames: id, tenant
+        - createIndex:
+            columns:
+              - column:
+                  name: tenant
+            indexName: idx_deployments_tenant
+            tableName: deployments
+
+        # A domain serves a service of its own tenant. The pair replaces fk_domains_service;
+        # the SET NULL is limited to `service` so a hard-deleted service disconnects the domain
+        # without also clearing the tenant it belongs to.
+        - dropForeignKeyConstraint:
+            baseTableName: domains
+            constraintName: fk_domains_service
+        - sql:
+            sql: >-
+              ALTER TABLE domains ADD CONSTRAINT fk_domains_service_tenant
+              FOREIGN KEY (service, tenant) REFERENCES services (id, tenant)
+              ON DELETE SET NULL (service)
+        - createIndex:
+            columns:
+              - column:
+                  name: tenant
+            indexName: idx_domains_tenant
+            tableName: domains
+
+        # every other resource id is unique; users' was merely declared
+        - createIndex:
+            columns:
+              - column:
+                  name: resource_id
+            indexName: idx_users_resource_id
+            tableName: users
+            unique: true
+
+        # A server name is unique inside its parent, like every other name. An unassigned
+        # server has no parent and stays free; ServersRepository.get(name) still surfaces a
+        # duplicate there as an error rather than a silent null.
+        - sql:
+            sql: >-
+              CREATE UNIQUE INDEX idx_servers_environment_name
+              ON servers (environment, name) WHERE environment IS NOT NULL
+        - sql:
+            sql: >-
+              CREATE UNIQUE INDEX idx_servers_tenant_name
+              ON servers (tenant, name) WHERE tenant IS NOT NULL
+
+        # The archive's address is derived from the takeout, never read from the row; the
+        # sha256 and finished timestamp already say the file is in place.
+        - dropColumn:
+            tableName: takeouts
+            columnName: path

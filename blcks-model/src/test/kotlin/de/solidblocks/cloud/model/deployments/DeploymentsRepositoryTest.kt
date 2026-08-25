@@ -1,7 +1,11 @@
 package de.solidblocks.cloud.model.deployments
 
 import de.solidblocks.cloud.api.health.HealthStatus
+import de.solidblocks.cloud.model.ModelConstants.modelNow
+import de.solidblocks.cloud.model.ModelConstants.newId
+import de.solidblocks.cloud.model.ModelConstants.newResourceId
 import de.solidblocks.cloud.model.ModelTestConfiguration
+import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
@@ -356,22 +360,46 @@ class DeploymentsRepositoryTest
         }
 
         @Test
-        fun `a deployment whose service and environment belong to different tenants is visible to neither`(modelTestbed: ModelTestbed) {
-            // nothing builds one of these - the service layer permission checks both sides -
-            // but the row can name two tenants, and reading it under one of them would hand
-            // that tenant the other's half (the service name, its resource group, its tenant)
+        fun `create refuses a deployment whose service and environment belong to different tenants`(modelTestbed: ModelTestbed) {
+            // the row would name two tenants, and reading it under one of them would hand that
+            // tenant the other's half (the service name, its resource group, its tenant)
             val fixture = modelTestbed.serviceFixture()
             val other = modelTestbed.tenantFixture()
 
-            val deployment =
+            shouldThrow<IllegalStateException> {
                 repository.create(fixture.service.id, other.environment.id, adminPermissions(), version = 0)
+            }
 
-            repository.list(ResourcePermissions.tenantPermissions(fixture.tenant.name)).shouldBeEmpty()
-            repository.list(ResourcePermissions.tenantPermissions(other.tenant.name)).shouldBeEmpty()
-            repository.get(deployment.id, ResourcePermissions.tenantPermissions(fixture.tenant.name)).shouldBeNull()
-            repository.get(deployment.id, ResourcePermissions.tenantPermissions(other.tenant.name)).shouldBeNull()
+            repository.list(adminPermissions()).shouldBeEmpty()
+        }
 
-            // admin still sees it, so a row like this can be found and cleaned up
-            repository.get(deployment.id, adminPermissions()).shouldNotBeNull()
+        @Test
+        fun `the schema itself holds a deployment to one tenant`(modelTestbed: ModelTestbed) {
+            // the repository check above says why; the composite foreign keys are what make it
+            // impossible for anything writing the table directly
+            val fixture = modelTestbed.serviceFixture()
+            val other = modelTestbed.tenantFixture()
+
+            shouldThrow<DataIntegrityViolationException> {
+                modelTestbed.dsl
+                    .insertInto(DEPLOYMENTS)
+                    .columns(
+                        DEPLOYMENTS.ID,
+                        DEPLOYMENTS.RESOURCE_ID,
+                        DEPLOYMENTS.SERVICE,
+                        DEPLOYMENTS.ENVIRONMENT,
+                        DEPLOYMENTS.TENANT,
+                        DEPLOYMENTS.VERSION,
+                        DEPLOYMENTS.CREATED,
+                    ).values(
+                        newId(),
+                        newResourceId(),
+                        fixture.service.id.uuid,
+                        other.environment.id.uuid,
+                        other.tenant.id.uuid,
+                        0,
+                        modelNow(),
+                    ).execute()
+            }
         }
     }

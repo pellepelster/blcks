@@ -151,7 +151,6 @@ class TakeoutService(
     ): TakeoutEntity? {
         val takeout = repository.get(id, permissions) ?: return null
         if (takeout.status != TakeoutStatus.finished) return null
-        takeout.path ?: return null
 
         if (storage.stat(takeoutBlobPath(takeout)) == null) {
             logger.warn { "${takeout.logText()} claims an archive the store does not have" }
@@ -201,7 +200,7 @@ class TakeoutService(
         expirable.forEach { takeout ->
             // file first: a failure between the two is retried harmlessly next sweep,
             // whereas the other order would strand the archive with no row pointing at it
-            takeout.path?.let { storage.delete(takeoutBlobPath(takeout)) }
+            storage.delete(takeoutBlobPath(takeout))
             repository.markExpired(takeout.id)
             logger.info { "expired ${takeout.logText()}" }
         }

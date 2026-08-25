@@ -9,6 +9,7 @@ import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
 import de.solidblocks.cloud.model.db.tables.references.DOMAINS
+import de.solidblocks.cloud.model.db.tables.references.SERVICES
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.status.EntityHealthRepository
@@ -91,8 +92,10 @@ class DomainsRepository(
 
     /**
      * Points the domain at [service] (or disconnects it when null). The single
-     * `service` column is what guarantees a domain never serves two services.
-     * Returns the updated domain, or null when [id] is not visible.
+     * `service` column is what guarantees a domain never serves two services, and
+     * `fk_domains_service_tenant` that the service is the domain's own tenant's - checked
+     * here first so the refusal says why. Returns the updated domain, or null when [id]
+     * is not visible.
      */
     @Transactional
     fun assignService(
@@ -100,7 +103,21 @@ class DomainsRepository(
         service: ServiceId?,
         permissions: ResourcePermissions,
     ): DomainEntity? {
-        get(id, permissions) ?: return null
+        val domain = get(id, permissions) ?: return null
+
+        if (service != null) {
+            check(
+                dsl.fetchExists(
+                    SERVICES,
+                    SERVICES.ID
+                        .eq(service.uuid)
+                        .and(SERVICES.TENANT.eq(domain.tenant.uuid))
+                        .and(SERVICES.DELETED.isNull),
+                ),
+            ) {
+                "${domain.logText()} can only serve an existing non-deleted service of its own tenant"
+            }
+        }
 
         dsl
             .update(DOMAINS)

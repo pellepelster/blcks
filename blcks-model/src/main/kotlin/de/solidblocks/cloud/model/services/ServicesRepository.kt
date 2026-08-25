@@ -42,6 +42,17 @@ class ServicesRepository(
 
         val id = ServiceId(newId())
 
+        // the tenant column is a copy of the resource group's, pinned to it by
+        // fk_services_resource_group_tenant so deployments and domains can be tied to it
+        val tenant =
+            checkNotNull(
+                dsl
+                    .select(RESOURCE_GROUPS.TENANT)
+                    .from(RESOURCE_GROUPS)
+                    .where(RESOURCE_GROUPS.ID.eq(resourceGroup.uuid))
+                    .fetchOne(RESOURCE_GROUPS.TENANT),
+            ) { "resource group ${resourceGroup.uuid} does not exist" }
+
         dsl
             .insertInto(SERVICES)
             .columns(
@@ -51,7 +62,8 @@ class ServicesRepository(
                 SERVICES.TYPE,
                 SERVICES.CREATED,
                 SERVICES.RESOURCE_GROUP,
-            ).values(id.uuid, newResourceId(), name, type, modelNow(), resourceGroup.uuid)
+                SERVICES.TENANT,
+            ).values(id.uuid, newResourceId(), name, type, modelNow(), resourceGroup.uuid, tenant)
             .execute()
 
         // A service is born at version 0 (the row's column default), and the version's document

@@ -11,8 +11,8 @@ import java.time.Instant
 
 /**
  * A request to export everything a deployment's service holds, and the state of that
- * export. The archive itself lives on disk; [path] locates it relative to the storage
- * root and is only set once the file is in place.
+ * export. The archive itself lives in the blob store at an address derived from the
+ * takeout (see the backend `TakeoutService`); [sha256] and [finished] say it is in place.
  *
  * Carries the [service] because that is what selects the manager doing the export and
  * the tenant the archive is filed under - a takeout of a superseded deployment therefore
@@ -24,9 +24,8 @@ data class TakeoutEntity(
     val deployment: DeploymentEntityReference,
     val service: ServiceEntityReference,
     val status: TakeoutStatus,
-    val path: String?,
     val sizeBytes: Long?,
-    /** Hex sha256 of the archive, for verifying a download; set together with [path]. */
+    /** Hex sha256 of the archive, for verifying a download; set when the archive is in place. */
     val sha256: String?,
     val error: String?,
     val created: Instant,

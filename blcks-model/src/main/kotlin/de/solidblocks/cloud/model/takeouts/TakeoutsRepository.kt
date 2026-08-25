@@ -70,20 +70,15 @@ class TakeoutsRepository(
     }
 
     /**
-     * The one query; every accessor below narrows it with a filter.
-     *
-     * A takeout's data belongs to the deployment's *service*, so the tenant is resolved
-     * on the service side. Its deployment hangs off an environment with a tenant of its
-     * own, and both have to be covered for the takeout to be visible - the same rule the
-     * deployment itself is read under (see DeploymentsRepository.list).
+     * The one query; every accessor below narrows it with a filter. The deployment's tenant
+     * is the tenant of its service and environment alike (see DeploymentsRepository.list),
+     * so a takeout is read under that one tenant.
      */
     override fun list(
         permissions: ResourcePermissions,
         filter: Condition?,
         limit: Int?,
     ): List<TakeoutEntity> {
-        val environmentTenants = TENANTS.`as`("environment_tenants")
-
         val joins =
             TAKEOUTS
                 .join(DEPLOYMENTS)
@@ -92,12 +87,10 @@ class TakeoutsRepository(
                 .on(DEPLOYMENTS.SERVICE.eq(SERVICES.ID))
                 .join(RESOURCE_GROUPS)
                 .on(SERVICES.RESOURCE_GROUP.eq(RESOURCE_GROUPS.ID))
-                .join(TENANTS)
-                .on(RESOURCE_GROUPS.TENANT.eq(TENANTS.ID))
                 .join(ENVIRONMENTS)
                 .on(DEPLOYMENTS.ENVIRONMENT.eq(ENVIRONMENTS.ID))
-                .join(environmentTenants)
-                .on(ENVIRONMENTS.TENANT.eq(environmentTenants.ID))
+                .join(TENANTS)
+                .on(DEPLOYMENTS.TENANT.eq(TENANTS.ID))
 
         return dsl
             .selectFrom(joins)
@@ -111,7 +104,6 @@ class TakeoutsRepository(
                             tenants = TENANTS,
                             resourceGroups = RESOURCE_GROUPS,
                             environments = ENVIRONMENTS,
-                            additionalTenants = listOf(environmentTenants),
                         ),
                     ),
             ).orderBy(TAKEOUTS.CREATED.desc())
@@ -172,12 +164,10 @@ class TakeoutsRepository(
 
     fun markFinished(
         id: TakeoutId,
-        path: String,
         sizeBytes: Long,
         sha256: String,
     ) = transition(id, from = TakeoutStatus.running, to = TakeoutStatus.finished) {
         it
-            .set(TAKEOUTS.PATH, path)
             .set(TAKEOUTS.SIZE_BYTES, sizeBytes)
             .set(TAKEOUTS.SHA256, sha256)
             .set(TAKEOUTS.FINISHED, modelNow())
@@ -192,10 +182,10 @@ class TakeoutsRepository(
             .set(TAKEOUTS.FINISHED, modelNow())
     }
 
-    /** Drops the file reference; the row stays as a record that the takeout existed. */
+    /** Drops what described the file; the row stays as a record that the takeout existed. */
     fun markExpired(id: TakeoutId) =
         transition(id, from = TakeoutStatus.finished, to = TakeoutStatus.expired) {
-            it.setNull(TAKEOUTS.PATH).setNull(TAKEOUTS.SIZE_BYTES).setNull(TAKEOUTS.SHA256)
+            it.setNull(TAKEOUTS.SIZE_BYTES).setNull(TAKEOUTS.SHA256)
         }
 
     /**
@@ -244,7 +234,6 @@ fun org.jooq.Record.toTakeoutEntity(): TakeoutEntity =
                 ),
             ),
         status = TakeoutStatus.valueOf(get(TAKEOUTS.STATUS)!!),
-        path = get(TAKEOUTS.PATH),
         sizeBytes = get(TAKEOUTS.SIZE_BYTES),
         sha256 = get(TAKEOUTS.SHA256),
         error = get(TAKEOUTS.ERROR),
