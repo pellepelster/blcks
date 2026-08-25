@@ -1,7 +1,7 @@
 package de.solidblocks.cloud.backend.s3
 
+import de.solidblocks.base.StorageConstants
 import de.solidblocks.cloud.backend.service.PagesService
-import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.s3.storage.S3BucketPathResolver
 import de.solidblocks.storage.BlobPath
 import org.springframework.context.annotation.Lazy
@@ -25,7 +25,7 @@ class PageBucketPathResolver(
             BlobPath(
                 it.resourceGroup.tenant.resourceId,
                 listOf(it.resourceId),
-                listOf(ModelConstants.SERVICE_S3_DATA_DIRECTORY),
+                listOf(StorageConstants.SERVICE_S3_DIRECTORY),
             )
         }
 }

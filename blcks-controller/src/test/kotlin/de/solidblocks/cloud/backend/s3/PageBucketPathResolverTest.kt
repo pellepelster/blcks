@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.s3
 
+import de.solidblocks.base.StorageConstants
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
 import de.solidblocks.cloud.backend.service.PagesService
@@ -73,8 +74,10 @@ class PageBucketPathResolverTest
             val resolved = resolver.resolve(PagesService.bucket(tenant.name.name, "my-page"))
 
             resolved.toString() shouldBe "tenants/${tenant.resourceId.id}/services/${page.resourceId.id}/s3"
-            // the web server serves the same files by path, so the two must not drift apart
-            resolved.toString() shouldBe ModelConstants.serviceS3DataDir(tenant.resourceId.id, page.resourceId.id)
+            // the web server is rooted at the directory the storage writes to: both come out of
+            // the same segments, and this fails the moment one of them is built some other way
+            ModelConstants.pageDataDir("/srv/pages", tenant.resourceId, page.resourceId) shouldBe
+                "/srv/pages/$resolved/${StorageConstants.S3_DATA_DIRECTORY}"
         }
 
         @Test

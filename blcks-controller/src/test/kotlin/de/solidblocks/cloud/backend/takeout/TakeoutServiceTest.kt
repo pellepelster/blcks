@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.takeout
 
+import de.solidblocks.base.StorageConstants
 import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantName
@@ -9,7 +10,6 @@ import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
-import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.extension.ModelTestbed
@@ -187,7 +187,7 @@ class TakeoutServiceTest
                     BlobPath(
                         deployment.service.resourceGroup.tenant.resourceId,
                         emptyList(),
-                        listOf(ModelConstants.TAKEOUTS_DIRECTORY),
+                        listOf(StorageConstants.TAKEOUTS_DIRECTORY),
                     ),
                 ).shouldBeEmpty()
         }

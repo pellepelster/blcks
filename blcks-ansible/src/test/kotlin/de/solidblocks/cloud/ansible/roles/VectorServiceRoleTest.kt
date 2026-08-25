@@ -6,17 +6,20 @@ import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 
 class VectorServiceRoleTest {
-    private fun role(units: List<String> = listOf("abc123.service")) =
-        VectorServiceRole(
-            units = units,
-            tenantResourceId = "tenant1",
-            environmentResourceId = "env1",
-            serviceResourceId = "abc123",
-            deploymentResourceId = "dep1",
-            serverResourceId = "srv1",
-            victoriaLogsUrl = "http://logs:9428",
-            victoriaLogsToken = "the-token",
-        )
+    private fun role(
+        units: List<String> = listOf("abc123.service"),
+        dataDir: String = "/storage/local/data/tenants/tenant1/environments/env1/services/abc123/vector",
+    ) = VectorServiceRole(
+        units = units,
+        tenantResourceId = "tenant1",
+        environmentResourceId = "env1",
+        serviceResourceId = "abc123",
+        deploymentResourceId = "dep1",
+        serverResourceId = "srv1",
+        victoriaLogsUrl = "http://logs:9428",
+        victoriaLogsToken = "the-token",
+        dataDir = dataDir,
+    )
 
     @Test
     fun `passes the units as json and the ids as they are`() {
@@ -31,6 +34,18 @@ class VectorServiceRoleTest {
         vars shouldContain ("vector_service_victorialogs_url" to "http://logs:9428")
         vars shouldContain ("vector_service_victorialogs_token" to "the-token")
         role().name shouldBe "blcks.cloud.vector_service"
+    }
+
+    @Test
+    fun `takes the data directory finished rather than joining the ids itself`() {
+        role().vars shouldContain
+            (
+                "vector_service_data_dir" to
+                    "/storage/local/data/tenants/tenant1/environments/env1/services/abc123/vector"
+            )
+
+        // the ids are here to label log records with, not to build a path out of
+        shouldThrow<IllegalArgumentException> { role(dataDir = "var/lib/vector") }
     }
 
     @Test

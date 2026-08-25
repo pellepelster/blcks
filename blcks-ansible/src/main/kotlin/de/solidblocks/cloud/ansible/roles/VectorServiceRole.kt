@@ -7,6 +7,10 @@ import kotlinx.serialization.json.Json
  * Ships the journal of [units] to VictoriaLogs, every record labelled with the ids of what runs
  * on the machine, with [victoriaLogsToken] as the machine's own write credential. The units are
  * passed as JSON because a role variable can only be a string; the role reads either form.
+ *
+ * [dataDir] is where the shipper keeps how far it got. It arrives finished, from
+ * `ModelConstants`: the role holds the ids it labels records with, but it must not join them
+ * into a path of its own - see ARCHITECTURE.md.
  */
 data class VectorServiceRole(
     val units: List<String>,
@@ -17,10 +21,12 @@ data class VectorServiceRole(
     val serverResourceId: String,
     val victoriaLogsUrl: String,
     val victoriaLogsToken: String,
+    val dataDir: String,
 ) : TypedRole {
     init {
         require(units.isNotEmpty()) { "at least one unit is required" }
         require(units.all { it.endsWith(".service") }) { "units must be full unit names ending in .service" }
+        require(dataDir.startsWith("/")) { "dataDir must be an absolute path, got '$dataDir'" }
     }
 
     override val name = "blcks.cloud.vector_service"
@@ -35,5 +41,6 @@ data class VectorServiceRole(
             "vector_service_server_resource_id" to serverResourceId,
             "vector_service_victorialogs_url" to victoriaLogsUrl,
             "vector_service_victorialogs_token" to victoriaLogsToken,
+            "vector_service_data_dir" to dataDir,
         )
 }

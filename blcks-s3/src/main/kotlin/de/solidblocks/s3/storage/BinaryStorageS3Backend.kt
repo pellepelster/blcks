@@ -3,6 +3,7 @@ package de.solidblocks.s3.storage
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
+import de.solidblocks.base.StorageConstants
 import de.solidblocks.storage.BinaryStorage
 import de.solidblocks.storage.BlobPath
 import java.io.InputStream
@@ -317,9 +318,11 @@ class BinaryStorageS3Backend(
     private fun String.hexToBytes() = chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 
     companion object {
-        private const val DATA = "data"
-        private const val META = "meta"
-        private const val UPLOADS = "uploads"
+        // the names the whole system spells these directories with; caddy is rooted at the
+        // data one, so it must be the same string here and in the path ModelConstants renders
+        private const val DATA = StorageConstants.S3_DATA_DIRECTORY
+        private const val META = StorageConstants.S3_META_DIRECTORY
+        private const val UPLOADS = StorageConstants.S3_UPLOADS_DIRECTORY
         private const val UPLOAD_META = "meta.json"
 
         private val NUL: Char = Char(0)
