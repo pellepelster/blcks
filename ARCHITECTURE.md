@@ -144,9 +144,6 @@ two subsystems of one service never share a directory:
 /storage/local/backup/tenants/<t>/environments/<e>/services/<s>/pgbackrest
 ```
 
-`BlobPath` renders exactly this. The layout on a machine and the layout in the blob
-store are one layout, with nothing to keep in sync.
-
 ### Why data cannot be overwritten by accident
 
 The layout is the guard, not the code using it. Each rule removes one way two
