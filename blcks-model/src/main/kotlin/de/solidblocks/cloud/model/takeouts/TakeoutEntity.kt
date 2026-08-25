@@ -7,6 +7,7 @@ import de.solidblocks.base.entities.TakeoutResourceId
 import de.solidblocks.cloud.model.references.DeploymentEntityReference
 import de.solidblocks.cloud.model.references.ServiceEntityReference
 import de.solidblocks.cloud.model.status.HasEntityStatus
+import de.solidblocks.cloud.model.status.StatusEntity
 import java.time.Instant
 
 /**
@@ -23,7 +24,7 @@ data class TakeoutEntity(
     override val resourceId: TakeoutResourceId,
     val deployment: DeploymentEntityReference,
     val service: ServiceEntityReference,
-    val status: TakeoutStatus,
+    val status: StatusEntity<TakeoutStatus>,
     val sizeBytes: Long?,
     /** Hex sha256 of the archive, for verifying a download; set when the archive is in place. */
     val sha256: String?,
@@ -47,5 +48,5 @@ data class TakeoutEntity(
     val tenant get() = service.resourceGroup.tenant
 
     /** Whether this takeout still occupies its deployment's single takeout slot. */
-    val isPending get() = status in TakeoutStatus.PENDING
+    val isPending get() = status.status in TakeoutStatus.PENDING
 }

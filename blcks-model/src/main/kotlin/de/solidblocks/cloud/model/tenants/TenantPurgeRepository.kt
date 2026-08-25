@@ -89,8 +89,19 @@ class TenantPurgeRepository(
                 .fetch(DOMAINS.ID)
                 .filterNotNull()
 
+        // A takeout carries its status in entity_status like any other entity, so its rows go
+        // with the tenant rather than waiting for the next boot to be swept.
+        val takeouts =
+            dsl
+                .select(TAKEOUTS.ID)
+                .from(TAKEOUTS)
+                .where(TAKEOUTS.DEPLOYMENT.`in`(deployments))
+                .fetch(TAKEOUTS.ID)
+                .filterNotNull()
+
         val entityIds =
-            listOf(tenant.uuid) + users + resourceGroups + environments + servers + serviceIds + deployments + domains
+            listOf(tenant.uuid) + users + resourceGroups + environments + servers + serviceIds + deployments +
+                domains + takeouts
 
         // satellites referencing entities by plain uuid, without foreign keys
         dsl.deleteFrom(ENTITY_STATUS).where(ENTITY_STATUS.ENTITY.`in`(entityIds)).execute()

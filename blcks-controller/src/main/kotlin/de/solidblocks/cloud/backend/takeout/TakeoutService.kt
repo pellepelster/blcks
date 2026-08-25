@@ -137,7 +137,7 @@ class TakeoutService(
     /** When a finished takeout's archive is deleted; null while it has no file. */
     fun expiresAt(takeout: TakeoutEntity): Instant? =
         takeout.finished
-            ?.takeIf { takeout.status == TakeoutStatus.finished }
+            ?.takeIf { takeout.status.status == TakeoutStatus.finished }
             ?.plus(takeoutConfiguration.retentionDays.toLong(), ChronoUnit.DAYS)
 
     /**
@@ -150,7 +150,7 @@ class TakeoutService(
         permissions: ResourcePermissions,
     ): TakeoutEntity? {
         val takeout = repository.get(id, permissions) ?: return null
-        if (takeout.status != TakeoutStatus.finished) return null
+        if (takeout.status.status != TakeoutStatus.finished) return null
 
         if (storage.stat(takeoutBlobPath(takeout)) == null) {
             logger.warn { "${takeout.logText()} claims an archive the store does not have" }

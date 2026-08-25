@@ -8,6 +8,8 @@ import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.services.ServiceStatus
+import de.solidblocks.cloud.model.status.EntityStatusRepository
 import de.solidblocks.cloud.model.tenants.TenantPurgeRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.booleans.shouldBeFalse
@@ -30,6 +32,7 @@ class TakeoutsRepositoryTest
     constructor(
         private val repository: TakeoutsRepository,
         private val deploymentsRepository: DeploymentsRepository,
+        private val entityStatusRepository: EntityStatusRepository,
         private val purgeRepository: TenantPurgeRepository,
     ) {
         private fun deployment(modelTestbed: ModelTestbed) =
@@ -50,7 +53,7 @@ class TakeoutsRepositoryTest
             val takeout = repository.create(deployment.id, adminPermissions())
 
             takeout.id.uuid.version() shouldBe 7
-            takeout.status shouldBe TakeoutStatus.created
+            takeout.status.status shouldBe TakeoutStatus.created
             takeout.deployment.id shouldBe deployment.id
             takeout.service.id shouldBe fixture.service.id
             takeout.tenant.resourceId shouldBe fixture.tenant.resourceId
@@ -105,7 +108,7 @@ class TakeoutsRepositoryTest
             repository.markFinished(first.id, 10, "abc").shouldBeTrue()
 
             // once it is done the slot is free again
-            repository.create(deployment.id, adminPermissions()).status shouldBe TakeoutStatus.created
+            repository.create(deployment.id, adminPermissions()).status.status shouldBe TakeoutStatus.created
         }
 
         @Test
@@ -135,7 +138,7 @@ class TakeoutsRepositoryTest
 
             repository.markFinished(takeout.id, 42, "abc").shouldBeTrue()
             val finished = repository.get(takeout.id, adminPermissions()).shouldNotBeNull()
-            finished.status shouldBe TakeoutStatus.finished
+            finished.status.status shouldBe TakeoutStatus.finished
             finished.sizeBytes shouldBe 42
             finished.sha256 shouldBe "abc"
             finished.started.shouldNotBeNull()
@@ -152,7 +155,7 @@ class TakeoutsRepositoryTest
             repository.markExpired(takeout.id).shouldBeTrue()
 
             val expired = repository.get(takeout.id, adminPermissions()).shouldNotBeNull()
-            expired.status shouldBe TakeoutStatus.expired
+            expired.status.status shouldBe TakeoutStatus.expired
             expired.sizeBytes.shouldBeNull()
             expired.sha256.shouldBeNull()
         }
@@ -185,11 +188,27 @@ class TakeoutsRepositoryTest
                 )
             val deployment =
                 deploymentsRepository.create(service.id, resourceGroup.environment.id, adminPermissions(), version = 0)
-            repository.create(deployment.id, adminPermissions())
+            val takeout = repository.create(deployment.id, adminPermissions())
 
             // takeouts reference deployments, so a purge that missed them would fail here
             purgeRepository.purge(resourceGroup.tenant.id)
 
             repository.list(adminPermissions()).shouldBeEmpty()
+            // the status rows go with the takeout: nothing keys them to a tenant afterwards
+            entityStatusRepository.latest(takeout.id.uuid).shouldBeNull()
+        }
+
+        @Test
+        fun `the boot wipe of the status table leaves a takeout's status in place`(modelTestbed: ModelTestbed) {
+            val (fixture, deployment) = deployment(modelTestbed)
+            val takeout = repository.create(deployment.id, adminPermissions())
+            entityStatusRepository.updateStatus(fixture.service.id, ServiceStatus.ok)
+
+            // A takeout's status is the outcome of one export, which no job re-records; the
+            // service's is an observation its next diff writes again.
+            entityStatusRepository.cleanupEphemeralData()
+
+            repository.get(takeout.id, adminPermissions())!!.status.status shouldBe TakeoutStatus.created
+            entityStatusRepository.latest(fixture.service.id.uuid).shouldBeNull()
         }
     }

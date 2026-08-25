@@ -4,6 +4,7 @@ import de.solidblocks.base.entities.EntityId
 import de.solidblocks.base.entities.StatusId
 import de.solidblocks.cloud.model.db.tables.records.EntityStatusRecord
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_STATUS
+import de.solidblocks.cloud.model.db.tables.references.TAKEOUTS
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Record
@@ -60,8 +61,21 @@ class EntityStatusRepository(
         status: S,
     ) where S : Enum<S>, S : EntityStatusValue = insert(id, status.name)
 
+    /**
+     * Clears the table on boot: a status is an observation a job re-records on its next run, so
+     * keeping the old one would report the estate as it was before the restart.
+     *
+     * A takeout is the exception, and the only one. Its status is the outcome of a one-shot
+     * export - no job can recompute it, and the sweeps that reclaim a stale run or expire a
+     * finished archive read it back long after the boot that would have dropped it. The
+     * exception is named here rather than left to each writer to remember: forgetting it at a
+     * call site would lose the history silently.
+     */
     fun cleanupEphemeralData() {
-        dsl.deleteFrom(ENTITY_STATUS).execute()
+        dsl
+            .deleteFrom(ENTITY_STATUS)
+            .where(ENTITY_STATUS.ENTITY.notIn(dsl.select(TAKEOUTS.ID).from(TAKEOUTS)))
+            .execute()
     }
 
     fun latest(

@@ -61,5 +61,3 @@ when it is fixed.
   `varchar(64)`; every other one is `varchar(12)`.
 - `ServicesRepository.update` with `configuration = null` sets `updated` for
   no change.
-- `TakeoutEntity` implements `HasEntityStatus`, but its status is a column of
-  its own and nothing writes `entity_status` for it.

@@ -112,7 +112,7 @@ class TakeoutsController(
 
         val download =
             takeoutService.download(TakeoutId(id), principal.permissions())
-                ?: throw ResponseStatusException(status(takeout), "the takeout is '${takeout.status}'")
+                ?: throw ResponseStatusException(status(takeout), "the takeout is '${takeout.status.status}'")
 
         return blobDownload(
             filename = fileName(download),
@@ -129,7 +129,7 @@ class TakeoutsController(
      * is missing from disk, which is the same answer as expired from the caller's side.
      */
     private fun status(takeout: TakeoutEntity) =
-        when (takeout.status) {
+        when (takeout.status.status) {
             TakeoutStatus.expired, TakeoutStatus.finished -> HttpStatus.GONE
             else -> HttpStatus.CONFLICT
         }
@@ -145,8 +145,8 @@ class TakeoutsController(
             deployment = deployment.id.uuid.toString(),
             service = service.id.uuid.toString(),
             serviceName = service.name.name,
-            status = status.name,
-            statusTone = status.tone,
+            status = status.status.name,
+            statusTone = status.status.tone,
             sizeBytes = sizeBytes,
             sha256 = sha256,
             error = error,

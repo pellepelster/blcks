@@ -15,6 +15,7 @@ import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
+import de.solidblocks.cloud.model.db.tables.references.ENTITY_STATUS
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
@@ -24,6 +25,7 @@ import de.solidblocks.cloud.model.references.DeploymentEntityReference
 import de.solidblocks.cloud.model.references.ResourceGroupEntityReference
 import de.solidblocks.cloud.model.references.ServiceEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
+import de.solidblocks.cloud.model.status.EntityStatusRepository
 import de.solidblocks.cloud.model.tenants.toTenantEntityReference
 import org.jooq.Condition
 import org.jooq.DSLContext
@@ -35,6 +37,7 @@ import java.time.OffsetDateTime
 @Repository
 class TakeoutsRepository(
     dsl: DSLContext,
+    private val entityStatusRepository: EntityStatusRepository,
 ) : BaseRepository<TakeoutEntity, TakeoutId>(dsl) {
     /**
      * Throws when the deployment already has an unfinished takeout -
@@ -54,15 +57,17 @@ class TakeoutsRepository(
                 TAKEOUTS.ID,
                 TAKEOUTS.RESOURCE_ID,
                 TAKEOUTS.DEPLOYMENT,
-                TAKEOUTS.STATUS,
+                TAKEOUTS.PENDING,
                 TAKEOUTS.CREATED,
             ).values(
                 id.uuid,
                 newResourceId(),
                 deployment.uuid,
-                TakeoutStatus.created.name,
+                true,
                 modelNow(),
             ).execute()
+
+        entityStatusRepository.updateStatus(id, TakeoutStatus.created)
 
         return checkNotNull(get(id, permissions)) {
             "created takeout ${id.uuid} is not visible with the given permissions"
@@ -91,6 +96,8 @@ class TakeoutsRepository(
                 .on(DEPLOYMENTS.ENVIRONMENT.eq(ENVIRONMENTS.ID))
                 .join(TENANTS)
                 .on(DEPLOYMENTS.TENANT.eq(TENANTS.ID))
+                .leftJoin(entityStatusRepository.latestPerEntity(TAKEOUTS.ID))
+                .on(DSL.trueCondition())
 
         return dsl
             .selectFrom(joins)
@@ -109,7 +116,7 @@ class TakeoutsRepository(
             ).orderBy(TAKEOUTS.CREATED.desc())
             .apply { limit?.let { this.limit(it) } }
             .fetch()
-            .map { it.toTakeoutEntity() }
+            .map { it.toTakeoutEntity(entityStatusRepository) }
     }
 
     override fun get(
@@ -128,13 +135,17 @@ class TakeoutsRepository(
         permissions: ResourcePermissions,
     ) = list(permissions, DEPLOYMENTS.SERVICE.eq(service.uuid))
 
-    /** The deployment's unfinished takeout, if it has one; at most one by index. */
+    /**
+     * The deployment's unfinished takeout, if it has one; at most one by index. Read off
+     * `pending` rather than the status: it is the column the index enforces, so a row that
+     * still holds the slot is found even if its status row went missing.
+     */
     fun pending(
         deployment: DeploymentId,
         permissions: ResourcePermissions,
     ) = list(
         permissions,
-        TAKEOUTS.DEPLOYMENT.eq(deployment.uuid).and(TAKEOUTS.STATUS.`in`(TakeoutStatus.PENDING.map { it.name })),
+        TAKEOUTS.DEPLOYMENT.eq(deployment.uuid).and(TAKEOUTS.PENDING.isTrue),
     ).singleOrNull()
 
     fun listExpirable(
@@ -142,7 +153,7 @@ class TakeoutsRepository(
         permissions: ResourcePermissions,
     ) = list(
         permissions,
-        TAKEOUTS.STATUS.eq(TakeoutStatus.finished.name).and(TAKEOUTS.FINISHED.lessThan(before)),
+        latestStatusIs(TakeoutStatus.finished).and(TAKEOUTS.FINISHED.lessThan(before)),
     )
 
     /**
@@ -154,14 +165,22 @@ class TakeoutsRepository(
         permissions: ResourcePermissions,
     ) = list(
         permissions,
-        TAKEOUTS.STATUS.eq(TakeoutStatus.running.name).and(TAKEOUTS.STARTED.lessThan(before)),
+        latestStatusIs(TakeoutStatus.running).and(TAKEOUTS.STARTED.lessThan(before)),
     )
 
+    /** The joined newest status row, for filtering a list on the value the takeout is in now. */
+    private fun latestStatusIs(status: TakeoutStatus) =
+        entityStatusRepository.latestFields
+            .field(ENTITY_STATUS.STATUS)!!
+            .eq(status.name)
+
+    @Transactional
     fun markRunning(id: TakeoutId) =
         transition(id, from = TakeoutStatus.created, to = TakeoutStatus.running) {
             it.set(TAKEOUTS.STARTED, modelNow())
         }
 
+    @Transactional
     fun markFinished(
         id: TakeoutId,
         sizeBytes: Long,
@@ -173,6 +192,7 @@ class TakeoutsRepository(
             .set(TAKEOUTS.FINISHED, modelNow())
     }
 
+    @Transactional
     fun markFailed(
         id: TakeoutId,
         error: String,
@@ -183,35 +203,56 @@ class TakeoutsRepository(
     }
 
     /** Drops what described the file; the row stays as a record that the takeout existed. */
+    @Transactional
     fun markExpired(id: TakeoutId) =
         transition(id, from = TakeoutStatus.finished, to = TakeoutStatus.expired) {
             it.setNull(TAKEOUTS.SIZE_BYTES).setNull(TAKEOUTS.SHA256)
         }
 
     /**
-     * Compare-and-set: the update only applies while the row is still in [from], so a
-     * second worker that raced past the same row changes nothing and gets false back.
+     * Compare-and-set, now spanning two tables: the takeout's own columns and its status row in
+     * the append-only `entity_status`, which cannot carry the conditional update a status column
+     * allowed. `for update` on the takeout row is what replaces it - two workers queue on the
+     * row, and the loser reads the status the winner just wrote and gets false back.
+     *
+     * The callers are annotated rather than this method: a private call inside the bean does not
+     * pass the proxy, so the transaction the lock is held in has to be opened one level up.
      */
     private fun transition(
         id: TakeoutId,
         from: TakeoutStatus,
         to: TakeoutStatus,
         extra: (org.jooq.UpdateSetMoreStep<*>) -> org.jooq.UpdateSetMoreStep<*> = { it },
-    ): Boolean =
+    ): Boolean {
+        dsl
+            .selectFrom(TAKEOUTS)
+            .where(TAKEOUTS.ID.eq(id.uuid))
+            .forUpdate()
+            .fetchOne() ?: return false
+
+        if (entityStatusRepository.latest(id.uuid)?.status != from.name) {
+            return false
+        }
+
+        entityStatusRepository.updateStatus(id, to)
+
         extra(
             dsl
                 .update(TAKEOUTS)
-                .set(TAKEOUTS.STATUS, to.name)
+                .set(TAKEOUTS.PENDING, to in TakeoutStatus.PENDING)
                 .set(TAKEOUTS.UPDATED, modelNow()),
-        ).where(TAKEOUTS.ID.eq(id.uuid).and(TAKEOUTS.STATUS.eq(from.name)))
-            .execute() == 1
+        ).where(TAKEOUTS.ID.eq(id.uuid))
+            .execute()
+
+        return true
+    }
 
     companion object {
         private const val MAX_ERROR_LENGTH = 4096
     }
 }
 
-fun org.jooq.Record.toTakeoutEntity(): TakeoutEntity =
+fun org.jooq.Record.toTakeoutEntity(entityStatusRepository: EntityStatusRepository): TakeoutEntity =
     TakeoutEntity(
         id = TakeoutId(get(TAKEOUTS.ID)!!),
         resourceId = TakeoutResourceId(get(TAKEOUTS.RESOURCE_ID)!!),
@@ -233,7 +274,7 @@ fun org.jooq.Record.toTakeoutEntity(): TakeoutEntity =
                     toTenantEntityReference(),
                 ),
             ),
-        status = TakeoutStatus.valueOf(get(TAKEOUTS.STATUS)!!),
+        status = entityStatusRepository.toStatusOrDefault(this, get(TAKEOUTS.ID)!!, TakeoutStatus.unknown),
         sizeBytes = get(TAKEOUTS.SIZE_BYTES),
         sha256 = get(TAKEOUTS.SHA256),
         error = get(TAKEOUTS.ERROR),

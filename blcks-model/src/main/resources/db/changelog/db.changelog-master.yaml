@@ -1114,10 +1114,13 @@ databaseChangeLog:
                     nullable: false
                     foreignKeyName: fk_takeouts_deployment
                     references: deployments(id)
-              # created | running | finished | failed | expired, see TakeoutStatus
+              # Whether the takeout still occupies its deployment's single export slot -
+              # true exactly while its entity_status is one of TakeoutStatus.PENDING. The
+              # status itself lives in entity_status; a partial unique index needs a column
+              # of this table, which is the whole reason this one exists.
               - column:
-                  name: status
-                  type: varchar(16)
+                  name: pending
+                  type: boolean
                   constraints:
                     nullable: false
               # set once the zip is in place, and only its presence is read - the blob's
@@ -1177,24 +1180,30 @@ databaseChangeLog:
                   name: deployment
             indexName: idx_takeouts_deployment
             tableName: takeouts
-        # the worker scans for work oldest first, and the retention sweep scans by
-        # status too
+        # the worker scans for work oldest first
         - createIndex:
             columns:
               - column:
-                  name: status
+                  name: pending
               - column:
                   name: created
-            indexName: idx_takeouts_status_created
+            indexName: idx_takeouts_pending_created
+            tableName: takeouts
+        # the retention sweep narrows on the finish time before it reads any status
+        - createIndex:
+            columns:
+              - column:
+                  name: finished
+            indexName: idx_takeouts_finished
             tableName: takeouts
         # At most one unfinished takeout per deployment: this index *is* the dedupe
         # rule, so a race between two requests fails the loser's insert rather than
-        # producing a second export of the same data. It hard-codes the two pending
-        # TakeoutStatus names - renaming either needs a follow-up changeset.
+        # producing a second export of the same data. It reads `pending` because the
+        # status it stands for lives in entity_status, which no index of this table reaches.
         - sql:
             sql: >-
               CREATE UNIQUE INDEX idx_takeouts_deployment_pending
-              ON takeouts (deployment) WHERE status IN ('created', 'running')
+              ON takeouts (deployment) WHERE pending
 
         # A log entry can hang under another one, so a multi-step operation reads as
         # one tree instead of a run of unrelated lines. `parent` is the entry above

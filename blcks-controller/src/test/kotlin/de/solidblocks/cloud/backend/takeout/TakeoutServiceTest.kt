@@ -156,7 +156,7 @@ class TakeoutServiceTest
             takeoutJob.executeForEntity(takeout, JobDataMap())
 
             val finished = repository.get(takeout.id, adminPermissions()).shouldNotBeNull()
-            finished.status shouldBe TakeoutStatus.finished
+            finished.status.status shouldBe TakeoutStatus.finished
             finished.sizeBytes.shouldNotBeNull()
             // the checksum is what lets a caller verify a download that may be large
             finished.sha256.shouldNotBeNull().length shouldBe 64
@@ -177,7 +177,7 @@ class TakeoutServiceTest
             takeoutJob.executeForEntity(takeout, JobDataMap())
 
             val failed = repository.get(takeout.id, adminPermissions()).shouldNotBeNull()
-            failed.status shouldBe TakeoutStatus.failed
+            failed.status.status shouldBe TakeoutStatus.failed
             failed.error.shouldNotBeNull() shouldContain "on fire"
             // the partial archive is gone, so a retry starts clean
             storage
@@ -199,7 +199,7 @@ class TakeoutServiceTest
             val second = takeoutService.request(deployment.id, adminPermissions())
 
             second.id shouldNotBe first.id
-            second.status shouldBe TakeoutStatus.created
+            second.status.status shouldBe TakeoutStatus.created
         }
 
         @Test
@@ -232,15 +232,15 @@ class TakeoutServiceTest
             takeoutService.sweep(expireBefore = modelNow().plusDays(1), staleBefore = modelNow().plusDays(1))
 
             storage.stat(takeoutBlobPath(finished)).shouldBeNull()
-            repository.get(takeout.id, adminPermissions())!!.status shouldBe TakeoutStatus.expired
+            repository.get(takeout.id, adminPermissions())!!.status.status shouldBe TakeoutStatus.expired
 
             // an abandoned run is failed, so its deployment is not blocked forever
             val stranded = takeoutService.request(deployment.id, adminPermissions())
             repository.markRunning(stranded.id)
             takeoutService.sweep(expireBefore = modelNow().plusDays(1), staleBefore = modelNow().plusDays(1))
 
-            repository.get(stranded.id, adminPermissions())!!.status shouldBe TakeoutStatus.failed
+            repository.get(stranded.id, adminPermissions())!!.status.status shouldBe TakeoutStatus.failed
             // and the freed slot can be used again
-            takeoutService.request(deployment.id, adminPermissions()).status shouldBe TakeoutStatus.created
+            takeoutService.request(deployment.id, adminPermissions()).status.status shouldBe TakeoutStatus.created
         }
     }

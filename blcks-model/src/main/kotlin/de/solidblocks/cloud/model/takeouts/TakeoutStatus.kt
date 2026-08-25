@@ -4,14 +4,17 @@ import de.solidblocks.cloud.model.status.EntityStatusValue
 import de.solidblocks.cloud.model.status.StatusTone
 
 /**
- * Lifecycle of a takeout. Entry names are persisted verbatim (`name`/`valueOf`) and the
- * two pending ones additionally appear in `idx_takeouts_deployment_pending`, so renaming
- * an entry needs a migration alongside.
+ * Lifecycle of a takeout, stored in `entity_status` like every other entity's status. Entry
+ * names are persisted verbatim (`name`/`valueOf`), so renaming one needs a migration alongside.
+ * What the two pending ones stand for is carried by the `takeouts.pending` column as well -
+ * `idx_takeouts_deployment_pending` needs a column of that table to index.
  */
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class TakeoutStatus(
     override val tone: StatusTone,
 ) : EntityStatusValue {
+    /** No status row - a takeout whose own is missing, which its create writes in the same transaction. */
+    unknown(StatusTone.unknown),
     created(StatusTone.working),
     running(StatusTone.working),
     finished(StatusTone.ok),

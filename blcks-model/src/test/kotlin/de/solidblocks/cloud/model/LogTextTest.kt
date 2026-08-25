@@ -277,7 +277,7 @@ class LogTextTest {
                     resourceId = TakeoutResourceId("takeout-rid"),
                     deployment = DEPLOYMENT,
                     service = SERVICE,
-                    status = TakeoutStatus.created,
+                    status = StatusEntity(StatusId(ID), ID, TakeoutStatus.created, TIMESTAMP),
                     sizeBytes = null,
                     sha256 = null,
                     error = null,
