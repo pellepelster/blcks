@@ -17,9 +17,16 @@ What the implementation departed from below:
   the whole enforcement, and the `*_resource_id` fields stay machine-supplied labels
   that are only trustworthy within the machine's own tenant.
 
-Not yet verified against a running vmauth: a local harness rejected the minted
-tokens with 401 and the cause was not chased down. The hetzner integration test is
-what proves the path end to end.
+Verified against the dev environment on 2026-08-25 by
+`JavaSpringServiceHetznerIntegrationTest`: a deployed machine's journal reaches
+the store under the tenant its token names, and the root tenant holds none of it.
+Two things that cost a round of debugging and are worth remembering:
+
+- **vmauth rejects a token without `exp`** - 401, with no reason in the body or
+  its log. The tokens expire ten years out, as the environment's certificate
+  authorities do.
+- The rewritten `AccountID`/`ProjectID` headers do replace what the client sent,
+  which is what the isolation rests on.
 
 ## Goal
 
