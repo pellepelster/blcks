@@ -9,6 +9,7 @@ import de.solidblocks.base.entities.ServerResourceId
 import de.solidblocks.cloud.ansible.roles.CommonRole
 import de.solidblocks.cloud.ansible.roles.JavaServiceRole
 import de.solidblocks.cloud.ansible.roles.RoleFile
+import de.solidblocks.cloud.ansible.roles.StorageRole
 import de.solidblocks.cloud.ansible.roles.VectorServiceRole
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.server.ServerService
@@ -167,7 +168,14 @@ class JavaSpringService(
             AnsibleRoles(
                 machine,
                 SecretLookup(SecretType.ServerSshPrivateKey, server.id),
-                listOfNotNull(CommonRole(), javaServiceRole(deployment), vectorServiceRole(deployment, server.resourceId)),
+                listOfNotNull(
+                    CommonRole(),
+                    // the machine has no volume attached, so its storage root is the local one;
+                    // it has to exist before anything writes below it
+                    StorageRole(StorageType.LOCAL),
+                    javaServiceRole(deployment),
+                    vectorServiceRole(deployment, server.resourceId),
+                ),
             )
 
         return ResourceGroup(groupName, listOf(roles))

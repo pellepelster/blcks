@@ -1,16 +1,17 @@
 ---
-storage_local_dir: /storage/local
-# Directory the device is mounted at.
-storage_volume_dir: /storage/volume
+# Which storage this is: `local` for storage attached to the machine itself,
+# `volume` for storage attached over the network. It decides the mount point,
+# which is always /storage/<type> (see ARCHITECTURE.md).
+storage_type: volume
+# Block device the root is mounted from. Required for `volume` - a volume that is
+# not a device is not a volume. Optional for `local`: left empty the root is a
+# directory on the machine's own disk.
+storage_device: ""
 # Filesystem created on the device when it does not have one yet.
-storage_volume_filesystem: ext4
+storage_filesystem: ext4
 # Mount options written to /etc/fstab.
-storage_volume_mount_options: defaults,noatime
-# Ownership and permissions of the mount point.
+storage_mount_options: defaults,noatime
+# Ownership and permissions of the root and the two directories below it.
 storage_owner: root
 storage_group: root
 storage_mode: "0755"
-# Migration switch for hosts whose local storage is ephemeral (see README).
-storage_local_snapshot: false
-# Required, no default (see meta/argument_specs.yml):
-#   storage_volume_device   block device to mount

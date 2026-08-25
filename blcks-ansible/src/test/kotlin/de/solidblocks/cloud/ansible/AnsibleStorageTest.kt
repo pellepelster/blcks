@@ -6,6 +6,7 @@ import com.github.tomakehurst.wiremock.client.WireMock.post
 import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlMatching
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration.options
+import de.solidblocks.base.StorageType
 import de.solidblocks.cloud.ansible.events.AnsibleEvent
 import de.solidblocks.cloud.ansible.events.AnsibleEventParser
 import de.solidblocks.cloud.ansible.extension.LibVirtVmExtension
@@ -58,105 +59,62 @@ class AnsibleStorageTest {
             .filterIsInstance<AnsibleEvent.Failed>()
             .single()
 
+    private fun volumeRole() = StorageRole(StorageType.VOLUME, LibvirtWrapper.DATA_DISK_DEVICE)
+
     @Test
-    fun `mounts the volume device at the volume dir`(testbed: LibVirtVmTestbed) {
+    fun `mounts the volume at its own root and creates data and backup below it`(testbed: LibVirtVmTestbed) {
         val vm = testbed.createVM(dataDisk = 1)
 
-        apply(vm, StorageRole(LibvirtWrapper.DATA_DISK_DEVICE))
+        apply(vm, volumeRole())
 
         ssh(vm, "findmnt --noheadings --output FSTYPE --mountpoint /storage/volume") shouldBe "ext4"
+        ssh(vm, "test -d /storage/volume/data && test -d /storage/volume/backup && echo both") shouldBe "both"
     }
 
     @Test
-    fun `fails when a foreign filesystem shadows the volume dir`(testbed: LibVirtVmTestbed) {
-        val vm = testbed.createVM(dataDisk = 1)
-        apply(vm, StorageRole(LibvirtWrapper.DATA_DISK_DEVICE))
+    fun `local storage without a device is a directory on the machine's own disk`(vm: LibvirtWrapper.LibVirtVm) {
+        apply(vm, StorageRole(StorageType.LOCAL))
 
-        // with the fstab entry unchanged and something mounted at the dir, the
+        ssh(vm, "test -d /storage/local/data && test -d /storage/local/backup && echo both") shouldBe "both"
+        // nothing is mounted there: the root disk is the storage
+        ssh(vm, "findmnt --noheadings --mountpoint /storage/local > /dev/null; echo $?") shouldBe "1"
+    }
+
+    @Test
+    fun `fails when a foreign filesystem shadows the storage root`(testbed: LibVirtVmTestbed) {
+        val vm = testbed.createVM(dataDisk = 1)
+        apply(vm, volumeRole())
+
+        // with the fstab entry unchanged and something mounted at the root, the
         // mount module reports ok without touching the tmpfs - only the role's
         // final check can catch that the volume is not what is mounted there
         ssh(vm, "sudo umount /storage/volume && sudo mount -t tmpfs tmpfs /storage/volume")
 
         wiremock.resetRequests()
         shouldThrow<IllegalStateException> {
-            apply(vm, StorageRole(LibvirtWrapper.DATA_DISK_DEVICE))
+            apply(vm, volumeRole())
         }
         singleFailure().msg.shouldNotBeNull() shouldContain "is not a mounted filesystem"
     }
 
     @Test
-    fun `refuses local and volume directories that lie inside each other`(vm: LibvirtWrapper.LibVirtVm) {
-        shouldThrow<IllegalStateException> {
-            apply(vm, StorageRole("/dev/vdz", volumeDir = "/storage/volume", localDir = "/storage/volume/local"))
-        }
-        singleFailure().msg.shouldNotBeNull() shouldContain "must not lie inside each other"
+    fun `re-applying keeps what the storage root already holds`(testbed: LibVirtVmTestbed) {
+        val vm = testbed.createVM(dataDisk = 1)
+        apply(vm, volumeRole())
+        ssh(vm, "echo data | sudo tee /storage/volume/data/file.txt > /dev/null")
 
-        wiremock.resetRequests()
-        shouldThrow<IllegalStateException> {
-            apply(vm, StorageRole("/dev/vdz", volumeDir = "/storage/local/volume", localDir = "/storage/local"))
-        }
-        singleFailure().msg.shouldNotBeNull() shouldContain "must not lie inside each other"
+        // the filesystem is not recreated and the directories are not replaced,
+        // so a machine whose storage already holds data keeps it
+        apply(vm, volumeRole())
 
-        // a shared name prefix is not nesting: the run must get past the check
-        // and only fail later on the device this VM does not have
-        wiremock.resetRequests()
+        ssh(vm, "sudo cat /storage/volume/data/file.txt") shouldBe "data"
+    }
+
+    @Test
+    fun `fails when the device is not a block device`(vm: LibvirtWrapper.LibVirtVm) {
         shouldThrow<IllegalStateException> {
-            apply(vm, StorageRole("/dev/vdz", volumeDir = "/storage/volume", localDir = "/storage/volume-local"))
+            apply(vm, StorageRole(StorageType.VOLUME, "/dev/vdz"))
         }
         singleFailure().msg.shouldNotBeNull() shouldContain "is not a block device"
-    }
-
-    // path, type, permissions, ownership, size, symlink target and mtime of
-    // everything below the dir, plus a checksum per regular file - proves a
-    // copy kept the data byte for byte along with its attributes
-    private fun fingerprint(
-        vm: LibvirtWrapper.LibVirtVm,
-        dir: String,
-    ): String =
-        ssh(
-            vm,
-            "sudo find $dir -mindepth 1 -printf '%P %y %m %u %g %s %l %TY-%Tm-%TdT%TH:%TM:%.2TS\\n' | sort && " +
-                "cd $dir && sudo find . -type f -exec md5sum {} + | sort -k 2",
-        )
-
-    @Test
-    fun `snapshots the local storage and restores it into an empty local dir`(testbed: LibVirtVmTestbed) {
-        val vm = testbed.createVM(dataDisk = 1)
-        ssh(
-            vm,
-            "sudo mkdir -p /storage/local/sub && " +
-                "echo data | sudo tee /storage/local/sub/file.txt > /dev/null && " +
-                "sudo chown nobody:nogroup /storage/local/sub/file.txt && " +
-                "sudo chmod 640 /storage/local/sub/file.txt && " +
-                "sudo ln -s sub/file.txt /storage/local/link",
-        )
-        val localBefore = fingerprint(vm, "/storage/local")
-
-        apply(vm, StorageRole(LibvirtWrapper.DATA_DISK_DEVICE, localSnapshot = true))
-        fingerprint(vm, "/storage/volume/snapshot") shouldBe localBefore
-
-        // a run without the flag must not restore over a local dir that holds data
-        ssh(vm, "echo changed | sudo tee /storage/local/sub/file.txt > /dev/null")
-        apply(vm, StorageRole(LibvirtWrapper.DATA_DISK_DEVICE))
-        ssh(vm, "sudo cat /storage/local/sub/file.txt") shouldBe "changed"
-
-        // the ephemeral local disk is gone on the replacement host
-        ssh(vm, "sudo rm -rf /storage/local")
-        apply(vm, StorageRole(LibvirtWrapper.DATA_DISK_DEVICE))
-
-        fingerprint(vm, "/storage/local") shouldBe localBefore
-    }
-
-    @Test
-    fun `refuses to snapshot when the volume already holds a snapshot`(testbed: LibVirtVmTestbed) {
-        val vm = testbed.createVM(dataDisk = 1)
-        ssh(vm, "sudo mkdir -p /storage/local")
-        apply(vm, StorageRole(LibvirtWrapper.DATA_DISK_DEVICE, localSnapshot = true))
-
-        wiremock.resetRequests()
-        shouldThrow<IllegalStateException> {
-            apply(vm, StorageRole(LibvirtWrapper.DATA_DISK_DEVICE, localSnapshot = true))
-        }
-        singleFailure().msg.shouldNotBeNull() shouldContain "already exists"
     }
 }
