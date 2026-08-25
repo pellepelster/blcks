@@ -25,12 +25,16 @@ enum class StorageType(
  * to name the same directories, and two implementations of one layout can disagree - which puts
  * a reader at a path the writer never wrote to.
  *
- * Nothing here builds an absolute path. Paths are assembled in `ModelConstants` alone; this
- * object only names the parts they are assembled from.
+ * The two storage roots are rendered here as well, because an ansible role has to be given the
+ * root it prepares and cannot reach `ModelConstants`. Everything below a root is assembled in
+ * `ModelConstants` alone; this object only names the parts those paths are assembled from.
  */
 object StorageConstants {
     /** Mount point of every storage type: `/storage/<type>`. */
     const val STORAGE_ROOT = "/storage"
+
+    /** Mount point of one storage type: `/storage/<type>`. Nothing is stored at [STORAGE_ROOT] itself. */
+    fun storageRoot(type: StorageType) = "$STORAGE_ROOT/${type.directory}"
 
     /** Live data below a storage root - what a service reads and writes while it runs. */
     const val DATA_DIRECTORY = "data"

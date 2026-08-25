@@ -7,7 +7,13 @@
   gather_facts: true
 
   roles:
+    # The storage role declares no default for the roots, so they are stated here.
+    # This playbook is the one caller with no Kotlin in front of it; everything
+    # else takes them from StorageConstants, which is what these two mirror.
     - role: blcks.cloud.storage
+      vars:
+        storage_volume_dir: /storage/volume
+        storage_local_dir: /storage/local
     - role: blcks.cloud.victorialogs
       vars:
         victorialogs_base_data_dir: "{{ storage_volume_data_dir }}/victorialogs"
@@ -154,7 +160,11 @@
         - "'Could not find the requested service' not in (caddy_restart.msg | default(''))"
 
   roles:
+    # The roots, as above - the role declares no default for either.
     - role: blcks.cloud.storage
+      vars:
+        storage_volume_dir: /storage/volume
+        storage_local_dir: /storage/local
     - role: blcks.cloud.postgres_standalone
       vars:
         postgres_standalone_base_data_dir: "{{ storage_volume_data_dir }}/postgresql"

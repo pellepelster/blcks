@@ -177,6 +177,12 @@ A path variable a role stores data under is **required**, and the caller passes 
 gets the resource ids because it labels log records with them, and the directory
 separately, already finished.
 
+This holds for the roots themselves: `storage_volume_dir` and `storage_local_dir`
+are required, and `StorageRole` defaults them from `StorageConstants`. A default in
+the role would put the two roots in the role's own file as well as in the constants
+every path below them is derived from, and the machine's roots and those paths would
+then agree only for as long as nobody edited one of them.
+
 The same holds for a device a role mounts: `storage_volume_device` is required, and
 the caller resolves it from the machine. Nothing a role needs is optional because it
 happens to be knowable only late - `AnsibleRoles` takes a block that assembles its
@@ -198,10 +204,12 @@ Two things a role may still do:
 `ModelConstants` is the only place a storage path is assembled - typed entity ids
 in, finished absolute path out.
 
-The directory names, and the single rendering of the tenant chain, live in
-`StorageConstants` in `blcks-base`, the common parent of the model and the blob
-store. Two implementations of one layout can disagree, and a disagreement puts a
-reader at a path the writer never wrote to.
+The directory names, the single rendering of the tenant chain, and the two storage
+roots live in `StorageConstants` in `blcks-base`, the common parent of the model, the
+blob store and the ansible roles. The roots are there rather than in `ModelConstants`
+because `StorageRole` has to be given the root it prepares and cannot reach the model.
+Two implementations of one layout can disagree, and a disagreement puts a reader at a
+path the writer never wrote to.
 
 Load-bearing today: the directory caddy serves a page from is
 `ModelConstants.pageDataDir`, built from the segments the page's own `BlobPath` is

@@ -85,11 +85,12 @@ See `meta/argument_specs.yml` for all variables.
     - role: blcks.cloud.storage
       vars:
         storage_volume_device: /dev/disk/by-id/scsi-0HC_Volume_123
-        storage_volume_dir: /storage/data
+        storage_volume_dir: /storage/volume
+        storage_local_dir: /storage/local
 
     - role: blcks.cloud.victorialogs
       vars:
-        victorialogs_base_data_dir: /storage/data/victorialogs
+        victorialogs_base_data_dir: "{{ storage_volume_data_dir }}/victorialogs"
         victorialogs_listen_address: 0.0.0.0
         # what clients reach the store under, and what the certificate names
         victorialogs_tls_hostname: logs.example.com

@@ -65,8 +65,11 @@ object ModelConstants {
     // different data. The directory names come from StorageConstants, which the blob store
     // renders its addresses with too. See ARCHITECTURE.md.
 
-    /** Mount point of a storage type: `/storage/<type>`. */
-    fun storageRoot(type: StorageType) = "${StorageConstants.STORAGE_ROOT}/${type.directory}"
+    /**
+     * Mount point of a storage type: `/storage/<type>`. Rendered in `StorageConstants`, because
+     * the ansible role that prepares a root is handed it and cannot reach here.
+     */
+    fun storageRoot(type: StorageType) = StorageConstants.storageRoot(type)
 
     /** Live data on a machine: `/storage/<type>/data`. */
     fun dataRoot(type: StorageType) = "${storageRoot(type)}/${StorageConstants.DATA_DIRECTORY}"
