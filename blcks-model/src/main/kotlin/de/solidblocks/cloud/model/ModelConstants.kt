@@ -1,9 +1,13 @@
 package de.solidblocks.cloud.model
 
 import com.github.f4b6a3.uuid.UuidCreator
+import de.solidblocks.base.StorageConstants
+import de.solidblocks.base.StorageType
 import de.solidblocks.base.entities.EnvironmentName
 import de.solidblocks.base.entities.ServiceName
+import de.solidblocks.base.entities.ServiceResourceId
 import de.solidblocks.base.entities.TenantName
+import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.references.EnvironmentEntityReference
@@ -53,34 +57,86 @@ object ModelConstants {
 
     fun resourceGroupName(entity: BaseServerEntity) = "server-${entity.resourceId}"
 
-    /** All of a tenant's data below the storage root - one recursive delete wipes the tenant. */
-    fun tenantDataDir(tenantResourceId: String) = "tenants/$tenantResourceId"
+    // --- storage paths ---------------------------------------------------------------------
+    //
+    // The only place a storage path is assembled. Every consumer - an ansible role variable,
+    // the root caddy is told to serve - takes a finished path from here, so a path cannot be
+    // half-built in one place and finished in another, and the two halves cannot drift onto
+    // different data. The directory names come from StorageConstants, which the blob store
+    // renders its addresses with too. See ARCHITECTURE.md.
 
-    /** The directory a service's S3 storage lives in, below the service's own directory. */
-    const val SERVICE_S3_DATA_DIRECTORY = "s3"
+    /** Mount point of a storage type: `/storage/<type>`. */
+    fun storageRoot(type: StorageType) = "${StorageConstants.STORAGE_ROOT}/${type.directory}"
 
-    /**
-     * The directory an entity's uploaded artifacts live in, below its own directory - a
-     * sibling of [SERVICE_S3_DATA_DIRECTORY] and deliberately outside it: caddy is rooted
-     * at `<s3>/data` (see CaddyProxyManager), so nothing here is ever served without
-     * going through the authenticated API.
-     */
-    const val ARTIFACTS_DIRECTORY = "artifacts"
+    /** Live data on a machine: `/storage/<type>/data`. */
+    fun dataRoot(type: StorageType) = "${storageRoot(type)}/${StorageConstants.DATA_DIRECTORY}"
 
-    /**
-     * A tenant's takeout archives, a sibling of `services/` and likewise outside the tree
-     * caddy serves, so an archive is only ever reachable through the authenticated API.
-     */
-    const val TAKEOUTS_DIRECTORY = "takeouts"
+    /** Backup repositories on a machine: `/storage/<type>/backup`. */
+    fun backupRoot(type: StorageType) = "${storageRoot(type)}/${StorageConstants.BACKUP_DIRECTORY}"
 
     /**
-     * A service's S3 storage below the storage root. Keyed by resource ids, not names:
-     * ids are immutable and filesystem-safe, so the layout survives anything a name
-     * could do to it. Must stay in sync with what PageBucketPathResolver hands the
-     * storage - the web server serves the same files by path.
+     * Data owned by the platform itself rather than by a tenant, filed by what wrote it:
+     * `/storage/<type>/data/<data type>`.
      */
-    fun serviceS3DataDir(
-        tenantResourceId: String,
-        serviceResourceId: String,
-    ) = "${tenantDataDir(tenantResourceId)}/services/$serviceResourceId/$SERVICE_S3_DATA_DIRECTORY"
+    fun platformDataDir(
+        type: StorageType,
+        dataType: String,
+    ): String {
+        StorageConstants.requireValidSegment(dataType)
+        return "${dataRoot(type)}/$dataType"
+    }
+
+    /**
+     * Data a [deployment] put on a machine. A deployment names both an environment and a
+     * service, so both are in the path; a service is never scoped to an environment on its
+     * own, and outside a deployment there is no environment to take.
+     */
+    fun deploymentDataDir(
+        type: StorageType,
+        deployment: DeploymentEntity,
+        dataType: String,
+    ) = absolutePath(dataRoot(type), deploymentPath(deployment, dataType))
+
+    /** The repository holding backups of [deploymentDataDir]'s data, below the backup root. */
+    fun deploymentBackupDir(
+        type: StorageType,
+        deployment: DeploymentEntity,
+        dataType: String,
+    ) = absolutePath(backupRoot(type), deploymentPath(deployment, dataType))
+
+    private fun deploymentPath(
+        deployment: DeploymentEntity,
+        dataType: String,
+    ): List<String> {
+        StorageConstants.requireValidSegment(dataType)
+        return StorageConstants.tenantPath(
+            deployment.environment.tenant.resourceId,
+            listOf(deployment.environment.resourceId, deployment.service.resourceId),
+            listOf(dataType),
+        )
+    }
+
+    /**
+     * The directory a page's uploaded files live in below [root], which is the storage root as
+     * whoever reads them sees it - the controller's own for the storage that writes them, and
+     * caddy's mount for the web server that serves them. Rendered from the same segments the
+     * blob address is, so the served directory is the written one by construction.
+     */
+    fun pageDataDir(
+        root: String,
+        tenantResourceId: TenantResourceId,
+        serviceResourceId: ServiceResourceId,
+    ) = absolutePath(
+        root,
+        StorageConstants.tenantPath(
+            tenantResourceId,
+            listOf(serviceResourceId),
+            listOf(StorageConstants.SERVICE_S3_DIRECTORY, StorageConstants.S3_DATA_DIRECTORY),
+        ),
+    )
+
+    private fun absolutePath(
+        root: String,
+        segments: List<String>,
+    ) = (listOf(root.trimEnd('/')) + segments).joinToString("/")
 }

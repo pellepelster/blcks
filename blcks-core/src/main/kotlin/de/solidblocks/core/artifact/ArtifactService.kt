@@ -1,9 +1,9 @@
 package de.solidblocks.core.artifact
 
+import de.solidblocks.base.StorageConstants
 import de.solidblocks.base.entities.ArtifactId
 import de.solidblocks.base.entities.EntityId
 import de.solidblocks.base.entities.ServiceId
-import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.artifacts.ArtifactEntity
 import de.solidblocks.cloud.model.artifacts.ArtifactType
 import de.solidblocks.cloud.model.artifacts.ArtifactsRepository
@@ -161,7 +161,7 @@ open class ArtifactService(
             // resource id here, and BlobPath maps it to its own directory
             listOf(artifact.service.resourceId),
             listOf(
-                ModelConstants.ARTIFACTS_DIRECTORY,
+                StorageConstants.ARTIFACTS_DIRECTORY,
                 artifact.type.artifactName,
                 artifact.generation.toString(),
                 artifact.filename,

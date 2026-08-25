@@ -8,9 +8,8 @@ vector_service_version: 0.57.0-1
 vector_service_apt_repository: https://apt.vector.dev/
 vector_service_apt_key_url: https://keys.datadoghq.com/DATADOG_APT_KEY_CURRENT.public
 vector_service_apt_keyring: /etc/apt/keyrings/vector.asc
-# Where the package expects its configuration and keeps its journal cursor.
+# Where the package expects its configuration.
 vector_service_config_dir: /etc/vector
-vector_service_data_dir: /var/lib/vector
 # Fields whose combination identifies a log stream in VictoriaLogs. The same set
 # the vector_controller role uses, so one query addresses a service's logs
 # wherever they were written; the deployment and server ids are plain fields, a
@@ -32,3 +31,5 @@ vector_service_scope: service
 #   vector_service_victorialogs_url         base url of the VictoriaLogs instance
 #   vector_service_victorialogs_token       the machine's own write token, minted by the
 #                                           controller for this server and its tenant
+#   vector_service_data_dir                 absolute directory for the journal cursor, derived
+#                                           by the caller (see ARCHITECTURE.md)

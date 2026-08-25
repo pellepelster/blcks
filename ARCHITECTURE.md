@@ -138,12 +138,44 @@ way two different things can end up at one path:
 - **An initialisation that would write into a non-empty data directory fails.**
   A database initialises into an empty directory or not at all.
 
+### Every role takes a finished path
+
+An ansible role receives absolute paths and joins nothing. It never learns a
+tenant, environment or service id in order to build a path out of it, and it
+declares no default for a path that data goes to - a default is a path built
+inside the role, which is the thing this rule exists to prevent.
+
+So a path variable a role stores data under is **required**, and the caller
+passes what `ModelConstants` derived. `vector_service_data_dir` is the shape to
+copy: the role is handed the resource ids because it labels every log record
+with them, and it is handed the directory separately, already finished, because
+joining those ids into a path is not its job.
+
+A role may still name a directory that is not ours to place - `/etc/vector`,
+`/opt/<id>`, `/etc/postgresql/<version>/<instance>` - where the software it
+installs, or the FHS, decides where the thing lives. Those are locations, not
+storage: no tenant data goes to them.
+
+Where a role has to descend below the path it was given, it may, as long as what
+it appends is its own invariant rather than an entity's identity. The postgres
+role appends `<instance id>/<version>` to the base data directory it receives,
+because a cluster only restores into its own major version and two instances on
+one host must not share a directory.
+
 ### Where a path comes from
 
-The controller derives every tenant path in `ModelConstants` from typed entity
-ids, and hands the finished absolute path to the ansible role as a variable. A
-role never assembles a tenant path from parts, and never learns a tenant,
-environment or service id it would have to join up itself. `BinaryStorage`
-addresses stored files by `BlobPath` for the same reason: tenant separation is
-part of the type, so an address derived from the owning entities cannot drift
-from where the bytes are.
+`ModelConstants` is the only place a storage path is assembled. It takes typed
+entity ids and returns a finished absolute path; nothing else concatenates one.
+
+The directory names it spells paths with, and the single rendering of the tenant
+chain, live in `StorageConstants` in `blcks-base` - the common parent of the
+model and the blob store, which both have to name the same directories. Two
+implementations of one layout can disagree, and a disagreement puts a reader at a
+path the writer never wrote to. `BinaryStorage` addresses stored files by
+`BlobPath`, which renders through that same function, so a blob and the file a
+role writes for the same entities cannot end up under different names.
+
+The one place this is load-bearing today: the directory caddy serves a page from
+is `ModelConstants.pageDataDir`, built from the segments the page's own `BlobPath`
+is built from. The web server is rooted at the directory the storage writes to by
+construction, not by two pieces of code agreeing to stay in step.

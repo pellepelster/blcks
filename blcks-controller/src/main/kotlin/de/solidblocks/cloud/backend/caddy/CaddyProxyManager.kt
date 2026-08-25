@@ -1,6 +1,8 @@
 package de.solidblocks.cloud.backend.caddy
 
 import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.base.entities.ServiceResourceId
+import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.caddy.CaddyException
 import de.solidblocks.caddy.CaddyManager
 import de.solidblocks.caddy.caddyConfig
@@ -84,14 +86,19 @@ class CaddyProxyManager(
     ) = "$pageName.$tenantName.${baseConfiguration.rootDomain}"
 
     /**
-     * Directory the page's uploaded files live in, as seen by Caddy. The layout below
-     * the root is the one the storage backend writes (see PageBucketPathResolver);
-     * both views only differ in their root ([S3Properties.dataDirWeb] vs `dataDir`).
+     * Directory the page's uploaded files live in, as seen by Caddy. The layout below the root
+     * is the one the storage backend writes (see PageBucketPathResolver); both views only differ
+     * in their root ([S3Properties.dataDirWeb] vs `dataDir`), which is why the root is the only
+     * thing passed in here.
      */
     fun pageRoot(
         tenantResourceId: String,
         serviceResourceId: String,
-    ) = "${s3Properties.dataDirWeb}/${ModelConstants.serviceS3DataDir(tenantResourceId, serviceResourceId)}/data"
+    ) = ModelConstants.pageDataDir(
+        s3Properties.dataDirWeb,
+        TenantResourceId(tenantResourceId),
+        ServiceResourceId(serviceResourceId),
+    )
 
     @EventListener(ApplicationReadyEvent::class)
     fun reconcileOnStartup(event: ApplicationReadyEvent) {

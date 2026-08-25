@@ -179,7 +179,8 @@ class PagesControllerIntegrationTest
 
             // the deployed files were written to disk by the filesystem storage backend,
             // below the page service's own id-keyed directory
-            val pageData = s3Root.resolve(ModelConstants.serviceS3DataDir(tenant.resourceId.id, page.resourceId.id)).resolve("data")
+            val pageData =
+                Path.of(ModelConstants.pageDataDir(s3Root.toString(), tenant.resourceId, page.resourceId))
             Files.readString(pageData.resolve("index.html")) shouldBe "<h1>hello hugo</h1>"
             Files.readString(pageData.resolve("css/main.css")) shouldBe "body { color: green }"
 

@@ -1,6 +1,8 @@
 package de.solidblocks.cloud.backend.caddy
 
+import de.solidblocks.base.entities.ServiceResourceId
 import de.solidblocks.base.entities.TenantName
+import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.caddy.CaddyManager
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.service.PageCredentials
@@ -206,7 +208,8 @@ class CaddyProxyManagerIntegrationTest
         @Test
         fun `a page is served from its own data directory`() {
             // the storage layout the S3 backend writes, keyed by resource ids
-            val pageData = pagesRoot.resolve(ModelConstants.serviceS3DataDir("tenant-1", "service-1")).resolve("data")
+            val pageData =
+                Path.of(ModelConstants.pageDataDir(pagesRoot.toString(), TenantResourceId("tenant-1"), ServiceResourceId("service-1")))
             Files.createDirectories(pageData)
             Files.writeString(pageData.resolve("index.html"), "<h1>acme blog</h1>")
 

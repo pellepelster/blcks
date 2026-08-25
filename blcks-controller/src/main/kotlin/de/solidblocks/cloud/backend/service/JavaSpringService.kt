@@ -2,6 +2,8 @@ package de.solidblocks.cloud.backend.service
 
 import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
+import de.solidblocks.base.StorageConstants
+import de.solidblocks.base.StorageType
 import de.solidblocks.base.entities.ArtifactId
 import de.solidblocks.cloud.ansible.roles.CommonRole
 import de.solidblocks.cloud.ansible.roles.JavaServiceRole
@@ -196,6 +198,8 @@ class JavaSpringService(
             serverResourceId = serverResourceId,
             victoriaLogsUrl = victoriaLogsProperties.url,
             victoriaLogsToken = logsTokenMinter.mint(serverResourceId, tenant),
+            // the machine has no volume, so the shipper's checkpoints are local storage
+            dataDir = ModelConstants.deploymentDataDir(StorageType.LOCAL, deployment, StorageConstants.VECTOR_DIRECTORY),
         )
     }
 

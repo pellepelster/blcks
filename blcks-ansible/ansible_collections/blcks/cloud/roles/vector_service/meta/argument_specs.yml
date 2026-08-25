@@ -82,10 +82,11 @@ argument_specs:
         description: Directory the package reads its configuration from.
       vector_service_data_dir:
         type: path
-        default: /var/lib/vector
+        required: true
         description: >-
-          Directory Vector keeps its journal cursor in; the package's default,
-          on the root disk like the journal itself.
+          Directory Vector keeps its journal cursor in. Required and absolute: the
+          role holds the ids it labels records with but must not join them into a
+          path of its own, so the caller passes the finished one (see ARCHITECTURE.md).
       vector_service_stream_fields:
         type: list
         elements: str
