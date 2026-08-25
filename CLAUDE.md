@@ -40,18 +40,24 @@ What the names in [ARCHITECTURE.md](ARCHITECTURE.md#naming) stand for: which cla
 
 ## Code style
 
-- No comments in generated code; sparse comments in hand-written code, only where intent isn't obvious.
-- Implementation plans go into `doc/plans/` as one markdown file per plan, named after the change (`doc/plans/diff-activity-log.md`), never anywhere else.
-- `mise format` runs Spotless (ktlint, 4-space, pinned in the root `.editorconfig`) over Kotlin/`*.gradle.kts` and Prettier over the Angular/TS projects. `./gradlew check` runs `spotlessCheck`, so format before committing.
+* No comments in generated code; sparse comments in hand-written code, only where intent isn't obvious.
+* `mise format` runs Spotless (ktlint, 4-space, pinned in the root `.editorconfig`) over Kotlin/`*.gradle.kts` and Prettier over the Angular/TS projects. `./gradlew check` runs `spotlessCheck`, so format before committing.
 
 ## Testing
 
-- JUnit 5 with Testcontainers. [Kotest](https://kotest.io/docs/assertions/assertions.html) assertions only - no AssertJ, JUnit `Assertions` or `kotlin.test`.
-- Name `@Test` methods in backticked natural language (`` `addUser persists the user` ``), not camelCase; lifecycle and helper methods keep normal identifiers. Frontend specs use natural `it('…')` descriptions.
-- Tests needing more than Postgres - Playwright e2e (`blcks-e2e`), qemu/libvirt VM tests - are `@Tag("integration")` and excluded from `test`/`check` (opt in with `-PincludeIntegration` or `TEST_INCLUDE_INTEGRATION=1`). **Never run integration-tagged tests to verify changes**; use the unit/repository/service tests.
+* JUnit 5 with Testcontainers. [Kotest](https://kotest.io/docs/assertions/assertions.html) assertions only - no AssertJ, JUnit `Assertions` or `kotlin.test`.
+* Name `@Test` methods in backticked natural language (`` `addUser persists the user` ``), not camelCase; lifecycle and helper methods keep normal identifiers. Frontend specs use natural `it('…')` descriptions.
+* Tests needing more than Postgres - Playwright e2e (`blcks-e2e`), qemu/libvirt VM tests - are `@Tag("integration")` and excluded from `test`/`check` (opt in with `-PincludeIntegration` or `TEST_INCLUDE_INTEGRATION=1`). **Never run integration-tagged tests to verify changes**; use the unit/repository/service tests.
 
-## Build & environment
+## Build & Environment
 
-- Tooling (JDK, Node, …) comes from [mise](https://mise.jdx.dev/); run `eval "$(mise activate zsh)"` before building. Start/stop the local stack with `mise env:local:clean-start` / `mise env:local:clean`, not `docker compose`.
-- Deployed environments are `mise env:dev:create` / `mise env:prod:create` - terraform, then the ansible playbook. Prerequisites and follow-up: [environments/README.md](environments/README.md).
-- A container image task is named **`dockerBuild`** (per module) and depends on `assemble`, never the reverse. **Never** hang it off `compileKotlin`, `assemble`, `build` or `check` - the IDE runs those constantly and a `docker build` there makes editing crawl. Trigger from mise: `dev:<module>:build` runs `dockerBuild` where the module has one, `assemble` otherwise.
+* Tooling (JDK, Node, …) comes from [mise](https://mise.jdx.dev/); run `eval "$(mise activate zsh)"` before building. Start/stop the local stack with `mise env:local:clean-start` / `mise env:local:clean`, not `docker compose`.
+* Deployed environments are `mise env:dev:create` / `mise env:prod:create` - terraform, then the ansible playbook. Prerequisites and follow-up: [environments/README.md](environments/README.md).
+* Generative tasks like code generation or docker image builds must not be part of the `compileKotlin`, `assemble`, `build` or `check` chain to avoid slow build. Those tasks are always explicitly from `mise`.
+
+
+## Simplified Technical English
+
+Use ASD-STE100 Simplified Technical English, Issue 9 (January 2025), including its controlled dictionary, for all new or changed documentation in this repository. This scope includes the docs website.
+
+Use canonical product, API, user-interface, and configuration terms as technical terms. For blcks terms, use the canonical vocabulary in docs/GLOSSARY.md. Do not change code, commands, literal names, or quotations.
