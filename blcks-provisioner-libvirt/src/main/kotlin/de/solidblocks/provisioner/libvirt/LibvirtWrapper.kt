@@ -33,6 +33,8 @@ class LibvirtWrapper(
         val cpu: Int,
         val memory: Int,
         val disk: Int,
+        /** Whether the domain was given a data disk beside its root one. */
+        val hasDataDisk: Boolean,
     )
 
     fun create(
@@ -57,7 +59,7 @@ class LibvirtWrapper(
         val base = ensureBaseImage(image)
         val overlay = File(imagesDir, "$name.qcow2")
         val seed = File(imagesDir, "$name-seed.iso")
-        val dataDiskFile = dataDisk?.let { File(imagesDir, "$name-data.qcow2") }
+        val dataDiskFile = dataDisk?.let { dataDiskFile(name) }
         val domainXml = Files.createTempFile("blcks-test-", ".xml").toFile()
         try {
             createOverlay(base, overlay, disk)
@@ -112,8 +114,12 @@ class LibvirtWrapper(
                     .toLong()
                     .let { (it / 1024 / 1024).toInt() },
             disk = diskGib(name),
+            hasDataDisk = dataDiskFile(name).exists(),
         )
     }
+
+    /** The domain's data disk, whether or not it was created. */
+    private fun dataDiskFile(name: String) = File(imagesDir, "$name-data.qcow2")
 
     private fun diskGib(name: String): Int {
         // -U (force-share) lets us read the overlay while the running QEMU holds a write lock on it.

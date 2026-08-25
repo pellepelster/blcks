@@ -1,7 +1,6 @@
 package de.solidblocks.cloud.backend.service
 
 import com.nimbusds.jwt.SignedJWT
-import de.solidblocks.base.StorageType
 import de.solidblocks.cloud.ansible.roles.CommonRole
 import de.solidblocks.cloud.ansible.roles.StorageRole
 import de.solidblocks.cloud.ansible.roles.VectorServiceRole
@@ -64,11 +63,10 @@ class JavaSpringServiceResourceGroupTest
             // the machine belongs to the server's own group; the deployment only references it
             val roles = group.resources.single().shouldBeInstanceOf<AnsibleRoles>()
             roles.roles.first().shouldBeInstanceOf<CommonRole>()
-            // the machine has no volume, so its storage root is the local one, and it is
-            // prepared before the roles that write below it
+            // the storage roots are prepared before the roles that write below them, and the
+            // device is left for the provisioner to fill from the machine it resolves
             val storage = roles.roles.filterIsInstance<StorageRole>().single()
-            storage.type shouldBe StorageType.LOCAL
-            storage.device.shouldBeNull()
+            storage.volumeDevice.shouldBeNull()
             roles.roles.indexOf(storage) shouldBeLessThan roles.roles.indexOfFirst { it is VectorServiceRole }
             roles.server
                 .shouldBeInstanceOf<LibvirtVmLookup>()

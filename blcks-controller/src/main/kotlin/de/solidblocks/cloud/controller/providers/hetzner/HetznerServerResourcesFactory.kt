@@ -11,6 +11,8 @@ import de.solidblocks.provisioner.hetzner.cloud.network.HetznerNetwork
 import de.solidblocks.provisioner.hetzner.cloud.server.HetznerServer
 import de.solidblocks.provisioner.hetzner.cloud.server.HetznerServerLookup
 import de.solidblocks.provisioner.hetzner.cloud.ssh.HetznerSSHKey
+import de.solidblocks.provisioner.hetzner.cloud.volume.HetznerVolume
+import de.solidblocks.provisioner.hetzner.utils.ByteSize
 import org.springframework.stereotype.Component
 
 /**
@@ -32,6 +34,10 @@ class HetznerServerResourcesFactory(
     override fun create(request: ServerRequest): ServerResources {
         val sshKey = HetznerSSHKey(request.name, request.sshPublicKey, emptyMap())
 
+        // Every machine gets one, because every machine has a volume storage root: the data that
+        // has to survive the machine cannot live on a disk that goes with it (see ARCHITECTURE.md).
+        val volume = HetznerVolume(request.name, DEFAULT_LOCATION, ByteSize.fromGigabytes(DEFAULT_VOLUME_SIZE_GB))
+
         val server =
             HetznerServer(
                 request.name,
@@ -42,7 +48,8 @@ class HetznerServerResourcesFactory(
                 ),
                 userData = "",
                 sshKeys = setOf(sshKey.asLookup()),
-                dependsOn = setOf(sshKey),
+                volumes = setOf(volume.asLookup()),
+                dependsOn = setOf(sshKey, volume),
                 // every apply reports the machine's address back to the entity it belongs to,
                 // which is what the health check and everything else reads it from
                 afterApplyCallback = { runtime ->
@@ -50,7 +57,7 @@ class HetznerServerResourcesFactory(
                 },
             )
 
-        return ServerResources(listOf(sshKey, server), server.asLookup())
+        return ServerResources(listOf(sshKey, volume, server), server.asLookup())
     }
 
     override fun lookup(name: String) = HetznerServerLookup(name)
@@ -61,5 +68,8 @@ class HetznerServerResourcesFactory(
         val DEFAULT_LOCATION = HetznerLocation.nbg1
 
         const val DEFAULT_NETWORK_IP_RANGE = "10.0.0.0/16"
+
+        /** Size of the storage volume every machine is given. */
+        const val DEFAULT_VOLUME_SIZE_GB = 10
     }
 }

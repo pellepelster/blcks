@@ -2,56 +2,55 @@
 
 Multi-project Gradle build:
 
-- `blcks-controller` - Spring Boot (Kotlin) REST API; `dockerBuild` packages it as the `blcks-controller` image (`mise dev:controller:build`).
-- `blcks-model` - jOOQ data model/repositories; codegen applies the Liquibase changelog to the local Postgres `jooq` database (localhost:5432, from `mise env:local:clean-start`).
-- `blcks-frontend` - Angular app; API client generated from the controller's OpenAPI spec.
-- `blcks-theme` - design system (npm package `blcks-theme`): tokens, Bootstrap overrides, custom components. Consumed by the frontend and the Keycloak theme as a `file:` dependency.
-- `blcks-keycloak` - Kotlin library for the Keycloak admin API (`KeycloakManager`, `KeycloakConfig`); the controller imports `KeycloakConfig` for the beans.
-- `blcks-keycloak-theme` - Keycloakify (Angular) login theme; `dockerBuild` bakes it into the `blcks-keycloak` image (`mise dev:keycloak:build`), preview via `mise dev:keycloak:storybook`.
+| Module                 | Is                                                                                                                            |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `blcks-controller`     | Spring Boot (Kotlin) REST API; `dockerBuild` packages the `blcks-controller` image (`mise dev:controller:build`)               |
+| `blcks-model`          | jOOQ data model/repositories; codegen applies the Liquibase changelog to the local `jooq` db (`mise env:local:clean-start`) |
+| `blcks-frontend`       | Angular app; API client generated from the controller's OpenAPI spec                                                          |
+| `blcks-theme`          | design system (npm `blcks-theme`): tokens, Bootstrap overrides, components. A `file:` dependency of the frontend and Keycloak theme |
+| `blcks-keycloak`       | Kotlin library for the Keycloak admin API (`KeycloakManager`, `KeycloakConfig`); the controller imports the latter for its beans |
+| `blcks-keycloak-theme` | Keycloakify (Angular) login theme; `dockerBuild` bakes it into the `blcks-keycloak` image, preview via `mise dev:keycloak:storybook` |
 
-> **Read [ARCHITECTURE.md](ARCHITECTURE.md) before naming a type, writing a signature, or deciding where data goes.** It holds [naming](ARCHITECTURE.md#naming) - what a module, a type and an entity are called - [entity types](ARCHITECTURE.md#entity-types), which are never carried as `String` or `UUID`, and the [storage layout](ARCHITECTURE.md#storage-layout), which decides where every byte on a machine lives. Those are the standing rules. The decisions behind them, with the alternatives they were chosen over, are in [docs/adr/](docs/adr/).
+> **Read [ARCHITECTURE.md](ARCHITECTURE.md) before naming a type, writing a signature or deciding where data goes** - [naming](ARCHITECTURE.md#naming), [entity types](ARCHITECTURE.md#entity-types) (never carried as `String` or `UUID`), and the [storage layout](ARCHITECTURE.md#storage-layout). Those are the standing rules; the decisions behind them are in [docs/adr/](docs/adr/).
 
 ## Architecture
 
-What the names in [ARCHITECTURE.md](ARCHITECTURE.md#naming) stand for: which class may talk to which, and what each may not do.
+What the names in [ARCHITECTURE.md](ARCHITECTURE.md#naming) stand for: which class may talk to which.
 
-- Every business entity is owned by a `<Entity>Service` in `blcks-controller`; all its business logic and orchestration lives there.
-- A `<Entity>Service` is the **only** code that talks to its own `<Entity>Repository`. Controllers and seeders go through the service.
-- A `<Entity>Service` **never** touches another entity's repository - it depends on that entity's service (`EnvironmentService` calls `TenantService`, not `TenantsRepository`), so each entity's invariants stay in one place.
-- Secrets cross the model boundary only as `EncryptedSecret`; services own encryption and key handling, repositories never see plaintext.
-- **Every stored file goes through `BinaryStorage`, addressed by a `BlobPath`** - no `java.nio.file` writing, no path built from a configured root, no path stored in the database. `BlobPath` makes tenant separation part of the type, and an address derived from the owning entities cannot drift from where the bytes are.
-  - Exception: **scratch handed to an external process** that needs a real path (`AnsibleRolesProvisioner`'s temp inventory; `LibvirtWrapper`'s domain XML, cloud-init seeds and images). Throwaway, never tenant data, never outlives the call.
-- **Where a byte goes on a machine is decided by the storage layout in [ARCHITECTURE.md](ARCHITECTURE.md)** - the `/storage/<type>/{data,backup}` roots, the tenant/environment/service path and the overwrite guarantees that come with them. Paths are derived in `ModelConstants` and passed to a role, never assembled at a call site.
+- A `<Entity>Service` owns its entity and is the **only** code touching its `<Entity>Repository`; controllers and seeders go through it.
+- It **never** touches another entity's repository - `EnvironmentService` calls `TenantService`, not `TenantsRepository` - so invariants stay in one place.
+- Secrets cross the model boundary only as `EncryptedSecret`; services own encryption and keys, repositories never see plaintext.
+- **Every stored file goes through `BinaryStorage`, addressed by a `BlobPath`** - no `java.nio.file` writing, no path built from a configured root, no path stored in the database.
+  - Exception: **scratch for an external process** needing a real path (`AnsibleRolesProvisioner`'s inventory; `LibvirtWrapper`'s domain XML, seeds and images). Throwaway, never tenant data, never outlives the call.
+- Paths on a machine follow the [storage layout](ARCHITECTURE.md#storage-layout): derived in `ModelConstants`, passed to a role, never assembled at a call site.
 - Required `<Type>Request` attributes are non-nullable; only genuinely optional inputs are nullable.
-- **A reference from the frontend is the entity's id, never its name**: a `UUID` in the request, and the `<Type>Response` it came from exposes that `id`. Names are for display. Name lookups stay where a human types one - the admin API and `blcks-admin-cli`.
+- **The frontend references an entity by id, never name**: a `UUID` in the request, the `id` on the `<Type>Response`. Name lookups stay where a human types one - the admin API and `blcks-admin-cli`.
 
 ### Frontend patterns
 
-- Reusable UI shells live in `blcks-frontend/src/app/shared` and are imported via its index; each gets a dev-only story page under `/stories/*` (see `app.routes.ts`) with a Playwright spec in `e2e/`.
-- Entity view pages open with `app-entity-overview-panel`: name plus status/health as colored text (`statusColor`/`healthColor` pipes), then created/updated metadata. Empty values render as `-` throughout the frontend. List pages use `app-resource-list-page` with the same pipes.
+- Reusable UI shells live in `blcks-frontend/src/app/shared`, imported via its index; each gets a dev-only story page under `/stories/*` (`app.routes.ts`) and a Playwright spec in `e2e/`.
+- Entity pages open with `app-entity-overview-panel` - name, status/health as colored text (`statusColor`/`healthColor` pipes), then created/updated. List pages use `app-resource-list-page` with the same pipes. Empty values render as `-` throughout.
 
 ### Logging
 
-- **Name an entity in a log line with `${entity.logText()}`**, never by hand from its parts. It already says the kind, so write `"${takeout.logText()} finished"`, not `"takeout ${takeout.logText()} finished"`. This covers `logger.*`, the provisioner's `LogContext`, and the `activityLogService.log` / `ActivityLogMessage` entries users read. With no entity at hand - a failed lookup, an id from a request - log the id as it is.
-- **Every entity implements `logText()`, and only leaves do**: an intermediate type cannot know the kind of the thing it will end up being. It writes its kind, then the best handle it has - **name** (`NamedEntity`), else **resource id** (`ResourceEntity`), else **uuid**. So `override fun logText() = "service '${name.name}'"`. A reference says the same word its entity does.
-- `EntityId` and the three `*EntityReference` bases are **sealed**: a closed vocabulary, so an id or reference standing for nothing in particular cannot be conjured at a call site. An id whose kind is genuinely unknown - one read off a request path - is `AnyEntityId`.
-- A sealed class's subclasses share its package, so **every concrete reference lives in `de.solidblocks.cloud.model.references`**, not beside its entity. `LogTextTest` renders every implementation as one overview and fails when an entity is added without one.
+- **Name an entity with `${entity.logText()}`**, never by hand. It already says the kind: `"${takeout.logText()} finished"`, not `"takeout ${takeout.logText()} finished"`. Covers `logger.*`, the provisioner's `LogContext` and `activityLogService.log` / `ActivityLogMessage`. With no entity at hand, log the id as it is.
+- **Every entity implements `logText()`, and only leaves do** - an intermediate type cannot know the kind it will end up being. Kind, then the best handle it has: **name** (`NamedEntity`), else **resource id** (`ResourceEntity`), else **uuid** - `override fun logText() = "service '${name.name}'"`. A reference says the same word its entity does.
+- `EntityId` and the three `*EntityReference` bases are **sealed** - a closed vocabulary, so nothing standing for nothing in particular can be conjured at a call site. An id of genuinely unknown kind, one off a request path, is `AnyEntityId`.
+- Sealed subclasses share their parent's package, so **every concrete reference lives in `de.solidblocks.cloud.model.references`**, not beside its entity. `LogTextTest` renders them all as one overview and fails when one is missing.
 
 ## Code style
 
 - No comments in generated code; sparse comments in hand-written code, only where intent isn't obvious.
-- Formatting is enforced: `mise format` runs Spotless (ktlint, 4-space, pinned in the root `.editorconfig`) over Kotlin/`*.gradle.kts` and Prettier over the Angular/TS projects. `./gradlew check` runs `spotlessCheck`, so format before committing.
+- `mise format` runs Spotless (ktlint, 4-space, pinned in the root `.editorconfig`) over Kotlin/`*.gradle.kts` and Prettier over the Angular/TS projects. `./gradlew check` runs `spotlessCheck`, so format before committing.
 
 ## Testing
 
-- JUnit 5 with Testcontainers. Assertions: [Kotest](https://kotest.io/docs/assertions/assertions.html) only - no AssertJ, JUnit `Assertions` or `kotlin.test`.
-- Name `@Test` methods in backticked natural language (`` `addUser persists the user` ``), not camelCase; lifecycle and helper methods keep normal identifiers. Frontend vitest/Playwright specs use natural `it('…')` descriptions.
-- Tests needing infrastructure beyond Postgres - Playwright e2e (`blcks-e2e`) and qemu/libvirt VM tests - are `@Tag("integration")` and excluded from `test`/`check` (opt in with `-PincludeIntegration` or `TEST_INCLUDE_INTEGRATION=1`, wired in `buildSrc`). **Never run integration-tagged tests to verify changes**; use the unit/repository/service tests.
+- JUnit 5 with Testcontainers. [Kotest](https://kotest.io/docs/assertions/assertions.html) assertions only - no AssertJ, JUnit `Assertions` or `kotlin.test`.
+- Name `@Test` methods in backticked natural language (`` `addUser persists the user` ``), not camelCase; lifecycle and helper methods keep normal identifiers. Frontend specs use natural `it('…')` descriptions.
+- Tests needing more than Postgres - Playwright e2e (`blcks-e2e`), qemu/libvirt VM tests - are `@Tag("integration")` and excluded from `test`/`check` (opt in with `-PincludeIntegration` or `TEST_INCLUDE_INTEGRATION=1`). **Never run integration-tagged tests to verify changes**; use the unit/repository/service tests.
 
 ## Build & environment
 
-Tooling (JDK, Node, …) comes from [mise](https://mise.jdx.dev/); run `eval "$(mise activate zsh)"` before building. Start/stop the local stack with `mise env:local:clean-start` / `mise env:local:clean` rather than `docker compose`.
-
-The deployed environments are `mise env:dev:create` / `mise env:prod:create` - terraform, then the ansible playbook. What they need beforehand and what has to happen afterwards is in [environments/README.md](environments/README.md).
-
-A task building a container image is named **`dockerBuild`** (per module) and always depends on `assemble` - never the reverse. It is **never** hung off `compileKotlin`, `assemble`, `build` or `check`: the IDE runs those on every build and a `docker build` there makes editing crawl. Image builds are triggered explicitly from mise - `dev:<module>:build` runs `dockerBuild` where the module has one, `assemble` otherwise.
+- Tooling (JDK, Node, …) comes from [mise](https://mise.jdx.dev/); run `eval "$(mise activate zsh)"` before building. Start/stop the local stack with `mise env:local:clean-start` / `mise env:local:clean`, not `docker compose`.
+- Deployed environments are `mise env:dev:create` / `mise env:prod:create` - terraform, then the ansible playbook. Prerequisites and follow-up: [environments/README.md](environments/README.md).
+- A container image task is named **`dockerBuild`** (per module) and depends on `assemble`, never the reverse. **Never** hang it off `compileKotlin`, `assemble`, `build` or `check` - the IDE runs those constantly and a `docker build` there makes editing crawl. Trigger from mise: `dev:<module>:build` runs `dockerBuild` where the module has one, `assemble` otherwise.
