@@ -37,12 +37,28 @@ and what a path is keyed by, is the id.
 **An entity's id, resource id and name are always carried in their wrapper class.
 `String` and `UUID` appear only where the value enters or leaves the system.**
 
-As text all three are the same type to the compiler, so
-`f(tenantResourceId, serviceResourceId)` type-checks with the arguments swapped and
-nothing fails loudly: a query returns empty, a path lands under the wrong entity, a
-token is minted for the wrong machine. Generic helpers take the shared base -
-`EntityResourceId`, `EntityId`, `EntityName` - which still keeps the three families
-apart.
+Every entity is identified three ways:
+
+| Type                 | Is                                                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `<Entity>Id`         | the primary key                                                                                                           |
+| `<Entity>ResourceId` | the short generated id it is known by outside the database - in paths, log stream labels, machine tokens, role variables  |
+| `<Entity>Name`       | what a human typed, constrained because names appear verbatim in `srn:` permission strings                                |
+
+All three are text or a UUID underneath, so carried raw they are one type to the
+compiler: a tenant's resource id and a service's are both `String`, and so is a name.
+Nothing stops one being passed where another is expected, and the failure is silent -
+a query filters on an id that names nothing and returns empty, a path is built under
+the wrong entity, a token is minted for the wrong machine, each reading as "no
+results" or "wrong directory" long after the call that mixed them up. Argument order
+is the usual way in: `f(tenantResourceId, serviceResourceId)` type-checks with the
+arguments swapped, and a rename that reorders parameters silently rewires every
+caller.
+
+Services, managers, repositories, role wrappers and every helper between them take
+`TenantResourceId`, not `tenantResourceId: String`. Genuinely generic helpers take
+the shared base - `EntityResourceId`, `EntityId`, `EntityName` - which still keeps
+the three families apart.
 
 Unwrap with `.id` / `.uuid` / `.name` in the line that uses the value, never in the
 call that passes it on. Raw values are correct in four places:
@@ -54,7 +70,16 @@ call that passes it on. Raw values are correct in four places:
 - **Rendered output** - a path segment, log line, query string or role variable,
   unwrapped where it is written.
 
-Reasoning and the alternative: [ADR-001](docs/adr/ADR-001-entity-types.md).
+The cost is a wrapper at the boundary and an unwrap at the point of use. That is the
+whole cost, and it buys a class of bug that otherwise has no failing test: the
+compiler catches at the call site what used to surface in production as an empty
+result, and `.id` / `.uuid` marks exactly where a value stops being an entity
+reference and becomes text, so the places worth auditing are the places those calls
+appear.
+
+The [storage layout](#storage-layout) depends on this: a path segment is a resource
+id, and the type is what guarantees it is the id of the entity the path claims it
+belongs to.
 
 ## Storage layout
 
