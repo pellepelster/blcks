@@ -9,12 +9,9 @@ Multi-project Gradle build:
 - `blcks-keycloak` - Kotlin library for the Keycloak admin API (`KeycloakManager`, `KeycloakConfig`); the controller imports `KeycloakConfig` for the beans.
 - `blcks-keycloak-theme` - Keycloakify (Angular) login theme; `dockerBuild` bakes it into the `blcks-keycloak` image (`mise dev:keycloak:build`), preview via `mise dev:keycloak:storybook`.
 
-## Naming
-
-- **Everything is `blcks`**: module dirs, npm/Angular `name` fields, artifacts, and runtime identifiers - Keycloak realm, client ids, images, database, compose project (`blcks-local`), email domain (`blcks.local`).
-- **Except the JVM package and Gradle group, which stay `de.solidblocks`**: `blcks-model` holds `src/main/kotlin/de/solidblocks/…`, and `buildSrc` plugin ids stay `de.solidblocks.*-conventions`. Renaming those is a separate change.
-
 ## Architecture
+
+Naming - what a module, a type and an entity are called - is in [ARCHITECTURE.md](ARCHITECTURE.md#naming). The rules below are what those names stand for.
 
 - Every business entity is owned by a `<Entity>Service` in `blcks-controller`; all its business logic and orchestration lives there.
 - A `<Entity>Service` is the **only** code that talks to its own `<Entity>Repository`. Controllers and seeders go through the service.
@@ -23,14 +20,10 @@ Multi-project Gradle build:
 - **Every stored file goes through `BinaryStorage`, addressed by a `BlobPath`** - no `java.nio.file` writing, no path built from a configured root, no path stored in the database. `BlobPath` makes tenant separation part of the type, and an address derived from the owning entities cannot drift from where the bytes are.
   - Exception: **scratch handed to an external process** that needs a real path (`AnsibleRolesProvisioner`'s temp inventory; `LibvirtWrapper`'s domain XML, cloud-init seeds and images). Throwaway, never tenant data, never outlives the call.
 - **Where a byte goes on a machine is decided by the storage layout in [ARCHITECTURE.md](ARCHITECTURE.md)** - the `/storage/<type>/{data,backup}` roots, the tenant/environment/service path and the overwrite guarantees that come with them. Paths are derived in `ModelConstants` and passed to a role, never assembled at a call site.
-- Entity names are immutable, set on create only. Repositories must not expose `name` in an update path, and update DTOs must not carry one.
-- Classes owning an external system are `<System>Manager` (e.g. `KeycloakManager`), not `*Service`; they are the only code touching that system's client.
-- REST DTOs are `<Type>Request` / `<Type>Response`, in the web layer next to their controller. They are wire format only, and must **never** be referenced by a service, a manager or the model - controllers translate both ways.
 - Required `<Type>Request` attributes are non-nullable; only genuinely optional inputs are nullable.
 - **A reference from the frontend is the entity's id, never its name**: a `UUID` in the request, and the `<Type>Response` it came from exposes that `id`. Names are for display. Name lookups stay where a human types one - the admin API and `blcks-admin-cli`.
 - **The controller turns a raw `UUID` into a typed `<Entity>Id`** (`ServerTypeId(request.serverType)`); services and managers take only the typed id.
 - **An id, a resource id and a name are always carried in their wrapper class** - `TenantResourceId`, not `tenantResourceId: String`. `String`/`UUID` appear only at the wire, the database row and the point of rendering; unwrap with `.id`/`.uuid`/`.name` in the line that uses the value, never to pass it on. See [docs/adr/ADR-001-entity-types.md](docs/adr/ADR-001-entity-types.md).
-- **Every name derived from an entity is derived in `ModelConstants`** - `serverName(...)`, `resourceGroupName(<entity>)` - never at the call site, **prefixes included**. These names are identities the provisioner reconciles against and the provider account is keyed by, so a name half-built in one place and finished in another drifts.
 
 ### Frontend patterns
 

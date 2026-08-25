@@ -1,5 +1,46 @@
 # Architecture
 
+## Naming
+
+### The project
+
+- **Everything is `blcks`**: module dirs, npm/Angular `name` fields, artifacts, and
+  runtime identifiers - Keycloak realm, client ids, images, database, compose
+  project (`blcks-local`), email domain (`blcks.local`).
+- **Except the JVM package and Gradle group, which stay `de.solidblocks`**:
+  `blcks-model` holds `src/main/kotlin/de/solidblocks/…`, and `buildSrc` plugin ids
+  stay `de.solidblocks.*-conventions`. Renaming those is a separate change.
+
+### What a type is called
+
+The kind of a class is in its name, so what it may do is legible before it is
+opened. The rules those names stand for are in CLAUDE.md, beside the layering
+they belong to.
+
+- **`<Entity>Service`** - owns a business entity, and the only code that talks to
+  its own `<Entity>Repository`.
+- **`<Entity>Repository`** - the entity's rows, and nothing above them.
+- **`<System>Manager`** (e.g. `KeycloakManager`), never `*Service` - owns an
+  external system and is the only code touching that system's client.
+- **`<Type>Request` / `<Type>Response`** - REST DTOs, in the web layer next to
+  their controller. They are wire format only, and must **never** be referenced by
+  a service, a manager or the model; controllers translate both ways.
+- **`<Entity>Id`, `<Entity>ResourceId`, `<Entity>Name`** - how an entity is
+  identified, always carried in the wrapper rather than as `String` or `UUID`. See
+  [ADR-001](docs/adr/ADR-001-entity-types.md).
+
+### What an entity is called
+
+- **Entity names are immutable, set on create only.** Repositories must not expose
+  `name` in an update path, and update DTOs must not carry one.
+- **Every name derived from an entity is derived in `ModelConstants`** -
+  `serverName(...)`, `resourceGroupName(<entity>)` - never at the call site,
+  **prefixes included**. These names are identities the provisioner reconciles
+  against and the provider account is keyed by, so a name half-built in one place
+  and finished in another drifts.
+- A name is for display and for the places a human types one. What the frontend
+  sends, and what a path is keyed by, is the id.
+
 ## Storage layout
 
 Every byte a blcks-managed machine keeps on disk lives at a path this layout
