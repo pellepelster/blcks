@@ -430,6 +430,20 @@ eval "set -- ${usage_args}"
 terraform -chdir="environments/prod/$stack" "$@"
 '''
 
+[tasks."env:dev:create"]
+description = "Create the dev environment from nothing: its infrastructure, then its provisioning"
+run = [
+    "mise run env:dev:tf:base apply -input=false -auto-approve",
+    "mise run env:dev:ansible:run",
+]
+
+[tasks."env:prod:create"]
+description = "Create the prod environment from nothing: its infrastructure, then its provisioning"
+run = [
+    "mise run env:prod:tf:base apply -input=false -auto-approve",
+    "mise run env:prod:ansible:run",
+]
+
 [tasks."env:dev:tf:base"]
 description = "Run terraform in the dev base stack"
 usage = '''

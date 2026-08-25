@@ -57,4 +57,6 @@ Multi-project Gradle build:
 
 Tooling (JDK, Node, …) comes from [mise](https://mise.jdx.dev/); run `eval "$(mise activate zsh)"` before building. Start/stop the local stack with `mise env:local:clean-start` / `mise env:local:clean` rather than `docker compose`.
 
+The deployed environments are `mise env:dev:create` / `mise env:prod:create` - terraform, then the ansible playbook. What they need beforehand and what has to happen afterwards is in [environments/README.md](environments/README.md).
+
 A task building a container image is named **`dockerBuild`** (per module) and always depends on `assemble` - never the reverse. It is **never** hung off `compileKotlin`, `assemble`, `build` or `check`: the IDE runs those on every build and a `docker build` there makes editing crawl. Image builds are triggered explicitly from mise - `dev:<module>:build` runs `dockerBuild` where the module has one, `assemble` otherwise.
