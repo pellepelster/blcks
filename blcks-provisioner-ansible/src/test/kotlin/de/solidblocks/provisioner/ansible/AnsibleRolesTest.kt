@@ -25,7 +25,7 @@ class AnsibleRolesTest {
 
     @Test
     fun `derives name and lookup from the server it applies to`() {
-        val resource = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, listOf(CommonRole()))
+        val resource = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey) { listOf(CommonRole()) }
 
         resource.name shouldBe "server1-ansible-roles"
         resource.lookupType shouldBe AnsibleRolesLookup::class

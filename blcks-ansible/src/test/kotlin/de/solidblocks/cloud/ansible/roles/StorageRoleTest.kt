@@ -18,15 +18,7 @@ class StorageRoleTest {
         vars shouldContain ("storage_volume_device" to "/dev/disk/by-id/scsi-0HC_Volume_1")
         vars shouldContain ("storage_volume_dir" to "/storage/volume")
         vars shouldContain ("storage_local_dir" to "/storage/local")
-        StorageRole().name shouldBe "blcks.cloud.storage"
-    }
-
-    @Test
-    fun `no device means the machine's own is filled in when the roles are applied`() {
-        // a volume's device path is assigned when the volume is created, so it is not
-        // known while the resource group is built; the provisioner fills it from the
-        // machine it just resolved (see AnsibleRolesProvisioner)
-        StorageRole().vars.shouldNotContainKey("storage_volume_device")
+        StorageRole(volumeDevice = "/dev/sdb").name shouldBe "blcks.cloud.storage"
     }
 
     @Test

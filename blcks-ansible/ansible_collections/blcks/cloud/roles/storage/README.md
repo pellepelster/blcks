@@ -22,8 +22,9 @@ Key behaviours:
 
 - `storage_volume_device` is required: a machine's volume storage is not optional,
   and a root that is silently a directory on the local disk is the failure this
-  prevents. Callers that provision the machine leave it unset and the device the
-  machine was given is filled in when the roles are applied.
+  prevents. A device path is assigned when the volume is created, so a caller
+  provisioning the machine resolves it from the machine when the roles are
+  assembled rather than stating one up front.
 - The directories below the volume root are created only once the volume is
   verifiably mounted. Made under an absent mount they would live on the root disk,
   where the next successful mount hides them along with everything written there.

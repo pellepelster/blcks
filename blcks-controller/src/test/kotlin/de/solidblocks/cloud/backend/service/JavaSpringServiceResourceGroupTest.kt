@@ -4,6 +4,8 @@ import com.nimbusds.jwt.SignedJWT
 import de.solidblocks.cloud.ansible.roles.CommonRole
 import de.solidblocks.cloud.ansible.roles.StorageRole
 import de.solidblocks.cloud.ansible.roles.VectorServiceRole
+import de.solidblocks.cloud.api.TestRuntimeContext
+import de.solidblocks.cloud.api.resources.ServerResourceRuntime
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.model.extension.ModelTestbed
@@ -13,10 +15,11 @@ import de.solidblocks.provisioner.ansible.AnsibleRoles
 import de.solidblocks.provisioner.libvirt.LibvirtVmLookup
 import de.solidblocks.victorialogs.LogsTokenMinter
 import de.solidblocks.victorialogs.VictoriaLogsProperties
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.comparables.shouldBeLessThan
-import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -36,6 +39,14 @@ class JavaSpringServiceResourceGroupTest
         private val victoriaLogsProperties: VictoriaLogsProperties,
         private val logsTokenMinter: LogsTokenMinter,
     ) {
+        /** What the block sees when it resolves the machine it applies to. */
+        private fun machineRuntime(device: String?) =
+            object : ServerResourceRuntime {
+                override val ipAddress = "10.0.0.1"
+                override val sshUser = "debian"
+                override val dataVolumeDevice = device
+            }
+
         @Test
         fun `a deployment without a server provisions nothing`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -62,18 +73,44 @@ class JavaSpringServiceResourceGroupTest
 
             // the machine belongs to the server's own group; the deployment only references it
             val roles = group.resources.single().shouldBeInstanceOf<AnsibleRoles>()
-            roles.roles.first().shouldBeInstanceOf<CommonRole>()
+            val applied = roles.roles(TestRuntimeContext(machineRuntime("/dev/vdb")))
+            applied.first().shouldBeInstanceOf<CommonRole>()
             // the storage roots are prepared before the roles that write below them, and the
-            // device is left for the provisioner to fill from the machine it resolves
-            val storage = roles.roles.filterIsInstance<StorageRole>().single()
-            storage.volumeDevice.shouldBeNull()
-            roles.roles.indexOf(storage) shouldBeLessThan roles.roles.indexOfFirst { it is VectorServiceRole }
+            // device comes off the machine the block resolves
+            val storage = applied.filterIsInstance<StorageRole>().single()
+            storage.volumeDevice shouldBe "/dev/vdb"
+            applied.indexOf(storage) shouldBeLessThan applied.indexOfFirst { it is VectorServiceRole }
             roles.server
                 .shouldBeInstanceOf<LibvirtVmLookup>()
                 .name shouldBe fixture.server.name.name
             // resolved when the roles run, not read while the group is built
             roles.sshPrivateKey.type shouldBe SecretType.ServerSshPrivateKey
             roles.sshPrivateKey.scope shouldBe fixture.server.id
+        }
+
+        @Test
+        fun `a machine reporting no volume fails the roles rather than storing on its local disk`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+
+            val deployment =
+                modelTestbed.deploymentsRepository.create(
+                    fixture.service.id,
+                    fixture.environment.id,
+                    adminPermissions(),
+                    version = 0,
+                    server = fixture.server.id,
+                )
+
+            val roles =
+                javaSpringService
+                    .createResourceGroup(deployment)
+                    .resources
+                    .single()
+                    .shouldBeInstanceOf<AnsibleRoles>()
+
+            shouldThrow<RuntimeException> {
+                roles.roles(TestRuntimeContext(machineRuntime(null)))
+            }.message shouldContain "has no storage volume to mount"
         }
 
         @Test
@@ -97,7 +134,11 @@ class JavaSpringServiceResourceGroupTest
                     .shouldBeInstanceOf<AnsibleRoles>()
 
             // shipped even before an application is selected, so the shipper is there when it arrives
-            val vector = roles.roles.filterIsInstance<VectorServiceRole>().single()
+            val vector =
+                roles
+                    .roles(TestRuntimeContext(machineRuntime("/dev/vdb")))
+                    .filterIsInstance<VectorServiceRole>()
+                    .single()
             // the unit the java_service role installs, named after the service's resource id:
             // the account it runs as is named the same, and linux caps that at 32 characters
             vector.units shouldBe listOf("${fixture.service.resourceId.id}.service")

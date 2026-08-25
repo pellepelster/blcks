@@ -2,6 +2,7 @@ package de.solidblocks.cloud.api
 
 import de.solidblocks.cloud.api.resources.BaseResource
 import de.solidblocks.cloud.api.resources.BaseResourceLookup
+import de.solidblocks.cloud.api.resources.ServerResourceRuntime
 import kotlin.reflect.KClass
 
 interface ProvisionerLookupContext {
@@ -10,6 +11,16 @@ interface ProvisionerLookupContext {
 
 fun <RuntimeType, ResourceLookupType : BaseResourceLookup<RuntimeType>> ProvisionerLookupContext.ensureLookup(lookup: ResourceLookupType) =
     lookup(lookup) ?: throw RuntimeException("${lookup.logText()} not found")
+
+/**
+ * The device [server]'s storage volume is attached at. Every machine is given one, so a runtime
+ * reporting none is a broken machine rather than a machine without storage - and a volume root
+ * that is silently a directory on the local disk takes everything written to it when the machine
+ * goes. Insisting here keeps that out of every caller that prepares a machine's storage.
+ */
+fun ProvisionerLookupContext.ensureDataVolumeDevice(server: BaseResourceLookup<out ServerResourceRuntime>) =
+    ensureLookup(server).dataVolumeDevice
+        ?: throw RuntimeException("${server.logText()} has no storage volume to mount")
 
 /**
  * Per-run data the run's owner handed every provisioner, keyed by type - the identity an ansible

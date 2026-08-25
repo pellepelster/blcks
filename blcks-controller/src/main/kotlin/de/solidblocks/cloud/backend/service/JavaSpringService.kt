@@ -11,6 +11,7 @@ import de.solidblocks.cloud.ansible.roles.JavaServiceRole
 import de.solidblocks.cloud.ansible.roles.RoleFile
 import de.solidblocks.cloud.ansible.roles.StorageRole
 import de.solidblocks.cloud.ansible.roles.VectorServiceRole
+import de.solidblocks.cloud.api.ensureDataVolumeDevice
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.backend.service.model.ArtifactConfigurationOption
@@ -168,15 +169,17 @@ class JavaSpringService(
             AnsibleRoles(
                 machine,
                 SecretLookup(SecretType.ServerSshPrivateKey, server.id),
+            ) {
                 listOfNotNull(
                     CommonRole(),
-                    // no volume is attached to a service machine, so it gets its local root
-                    // alone - and it has to exist before anything writes below it
-                    StorageRole(),
+                    // the storage roots have to exist before anything writes below them, and the
+                    // device the volume root is mounted from is assigned when the machine's volume
+                    // is created - so it is only knowable once the machine has been resolved
+                    StorageRole(it.ensureDataVolumeDevice(machine)),
                     javaServiceRole(deployment),
                     vectorServiceRole(deployment, server.resourceId),
-                ),
-            )
+                )
+            }
 
         return ResourceGroup(groupName, listOf(roles))
     }
@@ -207,7 +210,8 @@ class JavaSpringService(
             serverResourceId = serverResourceId,
             victoriaLogsUrl = victoriaLogsProperties.url,
             victoriaLogsToken = logsTokenMinter.mint(serverResourceId, tenant),
-            // the machine has no volume, so the shipper's checkpoints are local storage
+            // local storage: a checkpoint says how far this machine's journal has been shipped,
+            // so it is worth nothing to a replacement and need not outlive the machine
             dataDir = ModelConstants.deploymentDataDir(StorageType.LOCAL, deployment, StorageConstants.VECTOR_DIRECTORY),
         )
     }

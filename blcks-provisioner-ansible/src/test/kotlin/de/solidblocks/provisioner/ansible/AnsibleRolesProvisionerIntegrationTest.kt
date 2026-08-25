@@ -83,7 +83,7 @@ class AnsibleRolesProvisionerIntegrationTest {
                 appliedVm.shouldBeInstanceOf<Success<LibvirtVmRuntime>>()
                 val ip = appliedVm.data.ipAddress.shouldNotBeNull()
 
-                val resource = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, listOf(PostgresStandaloneRole("test", "/data", "secret")))
+                val resource = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey) { listOf(PostgresStandaloneRole("test", "/data", "secret")) }
 
                 // no plan mode: the diff is up to date even though the roles never ran
                 val diff = provisioner.diff(resource, TestDiffContext)

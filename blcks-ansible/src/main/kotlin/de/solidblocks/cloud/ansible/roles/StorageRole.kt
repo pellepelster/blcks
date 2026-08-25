@@ -6,16 +6,15 @@ package de.solidblocks.cloud.ansible.roles
  * optional, and a root that is silently a directory on the local disk is the failure this
  * prevents.
  *
- * [volumeDevice] may be left null, and then the machine's own device is filled in when the roles
- * are applied - a volume's device path is assigned when the volume is created, so it is not known
- * while the resource group is being built.
+ * A device path is assigned when the volume is created, so whoever builds the resource group
+ * cannot state one; it is resolved from the machine when the roles are assembled.
  *
  * [localSnapshot] is the migration switch for a machine whose local storage is ephemeral: it copies
  * the local root onto the volume before the machine goes away, and a later run without it restores
  * that snapshot into the empty local root of the replacement.
  */
 data class StorageRole(
-    val volumeDevice: String? = null,
+    val volumeDevice: String,
     val volumeDir: String? = null,
     val localDir: String? = null,
     val localSnapshot: Boolean? = null,
@@ -23,7 +22,7 @@ data class StorageRole(
     override val name = "blcks.cloud.storage"
     override val vars: Map<String, String> =
         buildMap {
-            volumeDevice?.let { put("storage_volume_device", it) }
+            put("storage_volume_device", volumeDevice)
             volumeDir?.let { put("storage_volume_dir", it) }
             localDir?.let { put("storage_local_dir", it) }
             localSnapshot?.let { put("storage_local_snapshot", it.toString()) }

@@ -3,6 +3,7 @@ package de.solidblocks.provisioner.ansible
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.cloud.ansible.Ansible
 import de.solidblocks.cloud.ansible.roles.CommonRole
+import de.solidblocks.cloud.api.Error
 import de.solidblocks.cloud.api.Success
 import de.solidblocks.cloud.api.TestDiffContext
 import de.solidblocks.cloud.api.TestLookupContext
@@ -37,7 +38,7 @@ class AnsibleRolesProvisionerTest {
 
     private fun diffFor(previousRun: PreviousRun): ResourceDiff =
         runBlocking {
-            val resource = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, listOf(CommonRole()))
+            val resource = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey) { listOf(CommonRole()) }
             // the outcome of the previous run is a property of the run, so it arrives as a
             // context attribute rather than through the provisioner
             val context = TestProvisionerContext(emptyList(), attributes = listOf(previousRun))
@@ -69,10 +70,28 @@ class AnsibleRolesProvisionerTest {
         diffFor(PreviousRun.UNKNOWN).status shouldBe ResourceDiffStatus.up_to_date
         // an absent attribute means the same, so a run without tracking keeps the old behaviour
         runBlocking {
-            val resource = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, listOf(CommonRole()))
+            val resource = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey) { listOf(CommonRole()) }
             val diff = provisioner.diff(resource, TestDiffContext)
             diff.shouldBeInstanceOf<Success<ResourceDiff>>()
             diff.data.status shouldBe ResourceDiffStatus.up_to_date
+        }
+    }
+
+    @Test
+    fun `roles that cannot be assembled fail the apply, naming the machine`() {
+        runBlocking {
+            // the block is resolved before anything else, so a role set that cannot be built
+            // fails here rather than after five minutes of waiting for the machine's ssh
+            val resource =
+                AnsibleRoles(vm.asLookup(), vm.sshPrivateKey) {
+                    throw RuntimeException("no storage volume to mount")
+                }
+
+            val result = provisioner.apply(resource, TestProvisionerContext(emptyList()))
+
+            result
+                .shouldBeInstanceOf<Error<AnsibleRolesRuntime>>()
+                .error shouldBe "assembling the roles for ${vm.asLookup().logText()} failed: no storage volume to mount"
         }
     }
 
