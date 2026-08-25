@@ -90,6 +90,8 @@ class JavaSpringServiceResourceGroupTest
 
             // shipped even before an application is selected, so the shipper is there when it arrives
             val vector = roles.roles.filterIsInstance<VectorServiceRole>().single()
+            // the unit the java_service role installs, named after the service's resource id:
+            // the account it runs as is named the same, and linux caps that at 32 characters
             vector.units shouldBe listOf("${fixture.service.resourceId.id}.service")
             vector.tenantResourceId shouldBe fixture.tenant.resourceId.id
             vector.environmentResourceId shouldBe fixture.environment.resourceId.id
