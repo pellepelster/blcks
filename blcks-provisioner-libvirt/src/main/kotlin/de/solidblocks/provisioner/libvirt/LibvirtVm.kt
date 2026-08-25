@@ -14,6 +14,12 @@ class LibvirtVm(
     val cpu: Int,
     val memory: Int,
     val disk: Int,
+    /**
+     * Size in GiB of the second disk the machine's volume storage is mounted from. Every machine
+     * has one: the data that has to survive the machine cannot live on a disk that goes with it
+     * (see ARCHITECTURE.md).
+     */
+    val dataDisk: Int = DEFAULT_DATA_DISK_GIB,
     val image: String = DEFAULT_IMAGE,
     val user: String = DEFAULT_USER,
     val network: String = "default",
@@ -24,4 +30,9 @@ class LibvirtVm(
     override val lookupType = LibvirtVmLookup::class
 
     override fun asLookup() = LibvirtVmLookup(name)
+
+    companion object {
+        /** Size of the data disk every machine's volume storage is mounted from. */
+        const val DEFAULT_DATA_DISK_GIB = 10
+    }
 }

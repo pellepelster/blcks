@@ -1,6 +1,7 @@
 package de.solidblocks.provisioner.ansible
 
 import de.solidblocks.cloud.ansible.Ansible
+import de.solidblocks.cloud.ansible.roles.StorageRole
 import de.solidblocks.cloud.api.Error
 import de.solidblocks.cloud.api.ProvisionerApplyContext
 import de.solidblocks.cloud.api.ProvisionerDiffContext
@@ -81,6 +82,21 @@ class AnsibleRolesProvisioner(
         val ip = serverRuntime.ipAddress ?: return Error("${resource.server.logText()} has no ip address")
         val sshPrivateKey = context.ensureLookup(resource.sshPrivateKey)
 
+        // A volume's device path is assigned when the volume is created, so a role that prepares
+        // the machine's storage cannot have been told it while the resource group was built. The
+        // machine itself is the only thing that knows, and it has just been resolved.
+        val roles =
+            resource.roles.map { role ->
+                if (role !is StorageRole || role.volumeDevice != null) {
+                    role
+                } else {
+                    val device =
+                        serverRuntime.dataVolumeDevice
+                            ?: return Error("${resource.server.logText()} has no storage volume to mount")
+                    role.copy(volumeDevice = device)
+                }
+            }
+
         // A machine that was just created answers on its address long before sshd does, and
         // ansible has no wait of its own: it reports the host unreachable and the whole apply
         // fails. Nothing retries that - the roles diff as up-to-date - so the wait belongs here.
@@ -102,10 +118,10 @@ class AnsibleRolesProvisioner(
 
             val run = context.attribute<AnsibleRun>()
 
-            logger.info { "applying roles ${resource.roles.map { it.name }} to ${resource.server.logText()} ($ip)" }
+            logger.info { "applying roles ${roles.map { it.name }} to ${resource.server.logText()} ($ip)" }
             ansible.applyRoles(
                 Ansible.Host(ip, resource.user ?: serverRuntime.sshUser, keyFile),
-                resource.roles,
+                roles,
                 httpNotifyUrl = run?.notifyUrl,
                 httpNotifyToken = run?.notifyToken,
                 eventMetadata = run?.eventMetadata().orEmpty(),
@@ -114,7 +130,7 @@ class AnsibleRolesProvisioner(
                 log = { line -> logger.info { "[${resource.server.name}] $line" } },
             )
 
-            Success(AnsibleRolesRuntime(resource.roles.map { it.name }))
+            Success(AnsibleRolesRuntime(roles.map { it.name }))
         } catch (e: Exception) {
             Error("applying roles to ${resource.server.logText()} failed: ${e.message}")
         } finally {

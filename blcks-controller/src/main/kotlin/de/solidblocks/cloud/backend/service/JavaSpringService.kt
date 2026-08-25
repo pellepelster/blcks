@@ -170,9 +170,9 @@ class JavaSpringService(
                 SecretLookup(SecretType.ServerSshPrivateKey, server.id),
                 listOfNotNull(
                     CommonRole(),
-                    // the machine has no volume attached, so its storage root is the local one;
-                    // it has to exist before anything writes below it
-                    StorageRole(StorageType.LOCAL),
+                    // no volume is attached to a service machine, so it gets its local root
+                    // alone - and it has to exist before anything writes below it
+                    StorageRole(),
                     javaServiceRole(deployment),
                     vectorServiceRole(deployment, server.resourceId),
                 ),

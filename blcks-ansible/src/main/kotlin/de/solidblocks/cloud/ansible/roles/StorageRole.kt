@@ -1,31 +1,31 @@
 package de.solidblocks.cloud.ansible.roles
 
-import de.solidblocks.base.StorageType
-
 /**
- * Prepares a machine's storage root at `/storage/<type>` and the `data` and `backup` directories
- * below it. The mount point follows from [type], so it is not passed: the role is the one place
- * the layout's root is spelled, and it exports the finished paths every other role takes.
+ * Prepares the machine's storage roots - `data` and `backup` below each - and mounts
+ * [volumeDevice] at the volume root. The role requires a device: a machine's storage is not
+ * optional, and a root that is silently a directory on the local disk is the failure this
+ * prevents.
  *
- * [device] is required for [StorageType.VOLUME] - storage attached over the network that is not a
- * device is not a volume. Local storage may name one; without it the root is a directory on the
- * machine's own disk.
+ * [volumeDevice] may be left null, and then the machine's own device is filled in when the roles
+ * are applied - a volume's device path is assigned when the volume is created, so it is not known
+ * while the resource group is being built.
+ *
+ * [localSnapshot] is the migration switch for a machine whose local storage is ephemeral: it copies
+ * the local root onto the volume before the machine goes away, and a later run without it restores
+ * that snapshot into the empty local root of the replacement.
  */
 data class StorageRole(
-    val type: StorageType,
-    val device: String? = null,
+    val volumeDevice: String? = null,
+    val volumeDir: String? = null,
+    val localDir: String? = null,
+    val localSnapshot: Boolean? = null,
 ) : TypedRole {
-    init {
-        require(type != StorageType.VOLUME || !device.isNullOrBlank()) {
-            "a volume must name the device it is mounted from"
-        }
-    }
-
     override val name = "blcks.cloud.storage"
-
     override val vars: Map<String, String> =
         buildMap {
-            put("storage_type", type.directory)
-            device?.let { put("storage_device", it) }
+            volumeDevice?.let { put("storage_volume_device", it) }
+            volumeDir?.let { put("storage_volume_dir", it) }
+            localDir?.let { put("storage_local_dir", it) }
+            localSnapshot?.let { put("storage_local_snapshot", it.toString()) }
         }
 }
