@@ -7,6 +7,7 @@ import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.testsupport.ApiClient
+import de.solidblocks.cloud.controller.testsupport.LogStoreClient
 import de.solidblocks.cloud.controller.testsupport.RealSecurityTestConfiguration
 import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
 import de.solidblocks.cloud.model.ansible.AnsibleEventsRepository
@@ -36,11 +37,6 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import java.net.ServerSocket
-import java.net.URI
-import java.net.URLEncoder
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
 import java.time.Duration.ofMinutes
 import java.time.Duration.ofSeconds
 
@@ -113,6 +109,8 @@ class JavaSpringServiceHetznerIntegrationTest
 
         private val hetzner by lazy { HetznerApi(HCLOUD_TOKEN!!) }
 
+        private val logStore = LogStoreClient(QUERY_URL)
+
         /** The smallest hetzner size `mise dev:seed` registers; the name is the hetzner one. */
         override val serverTypeName = "CX23"
 
@@ -179,30 +177,9 @@ class JavaSpringServiceHetznerIntegrationTest
             }
         }
 
-        /** The records of the service in [tenant], one json document per line, as LogsQL answers. */
+        /** The records of the service in [tenant]; the loopback port skips vmauth, so the tenant is named here. */
         private fun queryLogs(
             serviceResourceId: ServiceResourceId,
             tenant: LogsTenant,
-        ): List<String> {
-            val query = URLEncoder.encode("service_resource_id:\"$serviceResourceId\"", Charsets.UTF_8)
-            val response =
-                HttpClient
-                    .newBuilder()
-                    .connectTimeout(ofSeconds(5))
-                    .build()
-                    .send(
-                        HttpRequest
-                            .newBuilder(URI("$QUERY_URL/select/logsql/query"))
-                            .timeout(ofSeconds(10))
-                            .header("Content-Type", "application/x-www-form-urlencoded")
-                            // the loopback port skips vmauth, so the tenant is named here
-                            .header(LogsTenant.ACCOUNT_ID_HEADER, tenant.accountId.toString())
-                            .header(LogsTenant.PROJECT_ID_HEADER, tenant.projectId.toString())
-                            .POST(HttpRequest.BodyPublishers.ofString("query=$query&limit=50"))
-                            .build(),
-                        HttpResponse.BodyHandlers.ofString(),
-                    )
-            check(response.statusCode() == 200) { "query failed with ${response.statusCode()}: ${response.body()}" }
-            return response.body().lines().filter { it.isNotBlank() }
-        }
+        ) = logStore.query("service_resource_id:\"$serviceResourceId\"", tenant)
     }
