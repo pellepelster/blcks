@@ -12,8 +12,12 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 class ServerConnectSshCommandTest {
-    private fun cli(launch: (List<String>) -> Int) =
-        Blcks().subcommands(ServerCommand().subcommands(ServerConnectCommand().subcommands(ServerConnectSshCommand(launch))))
+    private fun cli(
+        hasTerminal: Boolean = true,
+        launch: (List<String>) -> Int,
+    ) = Blcks().subcommands(
+        ServerCommand().subcommands(ServerConnectCommand().subcommands(ServerConnectSshCommand(launch) { hasTerminal })),
+    )
 
     private fun MockWebServer.args(vararg rest: String) = listOf("--api-url", url("/").toString().trimEnd('/'), "--token", "t") + rest
 
@@ -55,6 +59,19 @@ class ServerConnectSshCommandTest {
             )
 
             cli { 255 }.test(server.args("server", "connect", "ssh", "web-1")).statusCode shouldBe 255
+        }
+    }
+
+    @Test
+    fun `refuses to start ssh with no terminal to inherit`() {
+        MockWebServer().use { server ->
+            val result =
+                cli(hasTerminal = false) { error("ssh must not start") }
+                    .test(server.args("server", "connect", "ssh", "web-1"))
+
+            result.statusCode shouldBe 1
+            result.stderr shouldContain "no terminal attached"
+            server.requestCount shouldBe 0
         }
     }
 
