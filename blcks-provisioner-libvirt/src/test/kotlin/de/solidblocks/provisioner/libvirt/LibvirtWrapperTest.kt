@@ -412,6 +412,7 @@ class LibvirtWrapperTest {
                 cpu = 2,
                 memory = 2,
                 disk = 8,
+                hasDataDisk = false,
             )
     }
 

@@ -27,6 +27,13 @@ interface ServerResourceRuntime {
      * no way of knowing that, so the runtime says.
      */
     val sshUser: String
+
+    /**
+     * The block device the machine's storage volume is attached at, or null when it has none.
+     * Only the provider knows it - a volume's device path is assigned when the volume is created -
+     * so whoever prepares the machine's storage takes it from here rather than being told.
+     */
+    val dataVolumeDevice: String? get() = null
 }
 
 interface EndpointResourceRuntime {

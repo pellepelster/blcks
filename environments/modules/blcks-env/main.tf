@@ -273,10 +273,6 @@ resource "local_sensitive_file" "ansible_inventory" {
         ansible_ssh_private_key_file = local.private_key_file
         ansible_ssh_common_args      = "-F ${local.ssh_config_file}"
 
-        # both hosts keep their state on an attached volume; the storage role
-        # mounts it at /storage/volume and site.yml builds every path below the
-        # roots it hands back (see ARCHITECTURE.md)
-        storage_type = "volume"
       }
     }
 
@@ -289,7 +285,7 @@ resource "local_sensitive_file" "ansible_inventory" {
         }
       }
       vars = {
-        storage_device = hcloud_volume.data.linux_device
+        storage_volume_device = hcloud_volume.data.linux_device
 
         # no dash: systemd unescapes it to "/" in the postgresql@ unit instance name
         postgres_standalone_instance_id        = "blcks_${var.name}"
@@ -348,7 +344,7 @@ resource "local_sensitive_file" "ansible_inventory" {
         }
       }
       vars = {
-        storage_device = hcloud_volume.logs_data.linux_device
+        storage_volume_device = hcloud_volume.logs_data.linux_device
 
         # on every address: what faces the network is caddy's tls listener,
         # with vmauth behind it (see logs.tf for the firewall)

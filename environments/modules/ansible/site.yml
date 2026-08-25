@@ -10,14 +10,14 @@
     - role: blcks.cloud.storage
     - role: blcks.cloud.victorialogs
       vars:
-        victorialogs_base_data_dir: "{{ storage_data_dir }}/victorialogs"
+        victorialogs_base_data_dir: "{{ storage_volume_data_dir }}/victorialogs"
 
 - name: Configure the {{ blcks_environment }} environment
   hosts: blcks-controller
   gather_facts: true
 
   vars:
-    caddy_dir: "{{ storage_data_dir }}/caddy"
+    caddy_dir: "{{ storage_volume_data_dir }}/caddy"
     blcks_debug: "{{ lookup('env', 'BLCKS_DEBUG') | length > 0 }}"
     # prod runs the pre-built image (augmentation frozen at image build, see the
     # theme Dockerfile): faster boots, and none of start-dev's relaxed hostname
@@ -46,7 +46,7 @@
     - name: Ensure the tenant data directory exists
       become: true
       ansible.builtin.file:
-        path: "{{ storage_data_dir }}/tenants"
+        path: "{{ storage_volume_data_dir }}/tenants"
         state: directory
         owner: root
         group: root
@@ -157,7 +157,7 @@
     - role: blcks.cloud.storage
     - role: blcks.cloud.postgres_standalone
       vars:
-        postgres_standalone_base_data_dir: "{{ storage_data_dir }}/postgresql"
+        postgres_standalone_base_data_dir: "{{ storage_volume_data_dir }}/postgresql"
     - role: blcks_postgres_databases
 
   # Deploys the container stack after the caddy files above exist (post_tasks
@@ -248,7 +248,7 @@
             # directory at the same path, so the pushed file_server roots need
             # no remapping
             volumes:
-              - "{{ storage_data_dir }}/tenants:{{ storage_data_dir }}/tenants"
+              - "{{ storage_volume_data_dir }}/tenants:{{ storage_volume_data_dir }}/tenants"
 
           - name: caddy
             image: docker.io/library/caddy:2.10.2
@@ -273,7 +273,7 @@
               # writable, unlike the mounts around it: caddy writes the access log
               # the controller configures here (see CaddyProxyManager)
               - "{{ caddy_dir }}/logs:/var/log/caddy"
-              - "{{ storage_data_dir }}/tenants:{{ storage_data_dir }}/tenants:ro"
+              - "{{ storage_volume_data_dir }}/tenants:{{ storage_volume_data_dir }}/tenants:ro"
 
     # Ships caddy's access logs to the environment's logs server, over the
     # private network. Deployed after the container stack, because caddy's log
@@ -283,6 +283,6 @@
         name: blcks.cloud.vector_controller
       vars:
         vector_controller_caddy_access_log_dir: "{{ caddy_dir }}/logs"
-        vector_controller_data_dir: "{{ storage_data_dir }}/vector"
+        vector_controller_data_dir: "{{ storage_volume_data_dir }}/vector"
         vector_controller_victorialogs_url: "{{ blcks_victorialogs_url }}"
         vector_controller_victorialogs_password: "{{ blcks_victorialogs_ingest_password }}"

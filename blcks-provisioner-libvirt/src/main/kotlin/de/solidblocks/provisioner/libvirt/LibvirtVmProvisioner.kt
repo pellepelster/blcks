@@ -35,7 +35,7 @@ class LibvirtVmProvisioner(
 
     private fun lookupInternal(name: String) =
         wrapper.lookup(name)?.let {
-            LibvirtVmRuntime(it.name, it.running, it.ip, it.cpu, it.memory, it.disk)
+            LibvirtVmRuntime(it.name, it.running, it.ip, it.cpu, it.memory, it.disk, it.hasDataDisk)
         }
 
     override suspend fun apply(
@@ -55,6 +55,7 @@ class LibvirtVmProvisioner(
                 cpu = resource.cpu,
                 memory = resource.memory,
                 disk = resource.disk,
+                dataDisk = resource.dataDisk,
                 sshPrivateKey = sshPrivateKey.value,
                 sshPublicKey = sshPublicKey.value,
                 image = resource.image,
