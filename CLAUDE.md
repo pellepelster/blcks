@@ -41,6 +41,7 @@ What the names in [ARCHITECTURE.md](ARCHITECTURE.md#naming) stand for: which cla
 ## Code style
 
 - No comments in generated code; sparse comments in hand-written code, only where intent isn't obvious.
+- Implementation plans go into `doc/plans/` as one markdown file per plan, named after the change (`doc/plans/diff-activity-log.md`), never anywhere else.
 - `mise format` runs Spotless (ktlint, 4-space, pinned in the root `.editorconfig`) over Kotlin/`*.gradle.kts` and Prettier over the Angular/TS projects. `./gradlew check` runs `spotlessCheck`, so format before committing.
 
 ## Testing
