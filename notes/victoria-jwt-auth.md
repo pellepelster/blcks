@@ -1,6 +1,25 @@
 # Per-machine JWT write access to VictoriaLogs
 
-Status: plan, not started. Written 2026-08-24.
+Status: implemented 2026-08-25, except the tenanted reads and the tenant wipe
+(steps 6 and 7). Written 2026-08-24.
+
+What the implementation departed from below:
+
+- The ids are columns of the existing schema rather than a migration - no deployed
+  system needed carrying over - assigned by a postgres sequence starting at 1.
+- The signing key is a terraform `tls_private_key` handed to the controller as
+  `VICTORIALOGS_SIGNING_KEY`, not a `SecretService` secret: the store's proxy needs
+  the public half in its own config, so terraform is what holds both ends.
+- Vector's elasticsearch sink speaks basic and aws auth only, so the token rides as
+  an `Authorization` request header rather than through the sink's `auth`.
+- vmauth refuses a placeholder inside a larger query argument, so the tenant cannot
+  be stamped onto the records themselves as `extra_fields` - the tenant headers are
+  the whole enforcement, and the `*_resource_id` fields stay machine-supplied labels
+  that are only trustworthy within the machine's own tenant.
+
+Not yet verified against a running vmauth: a local harness rejected the minted
+tokens with 401 and the cause was not chased down. The hetzner integration test is
+what proves the path end to end.
 
 ## Goal
 

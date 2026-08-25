@@ -75,6 +75,11 @@ output "victorialogs_search_password" {
   sensitive = true
 }
 
+output "victorialogs_signing_key" {
+  value     = module.blcks_prod.victorialogs_signing_key
+  sensitive = true
+}
+
 output "victorialogs_ingest_password" {
   value     = module.blcks_prod.victorialogs_ingest_password
   sensitive = true

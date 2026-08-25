@@ -1,0 +1,62 @@
+package de.solidblocks.victorialogs
+
+import com.nimbusds.jwt.SignedJWT
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import org.junit.jupiter.api.Test
+import java.security.KeyPairGenerator
+import java.security.spec.ECGenParameterSpec
+import java.util.Base64
+
+class LogsTokenMinterTest {
+    private val tenant = LogsTenant(42, 7)
+
+    /** A key the way terraform hands it over: PKCS#8, P-256. */
+    private fun pkcs8Pem(): String {
+        val generator = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }
+        val encoded = Base64.getMimeEncoder(64, "\n".toByteArray()).encodeToString(generator.generateKeyPair().private.encoded)
+        return "-----BEGIN PRIVATE KEY-----\n$encoded\n-----END PRIVATE KEY-----\n"
+    }
+
+    @Test
+    fun `a token names the server, the write scope and the tenant`() {
+        val minter = LogsTokenMinter(pkcs8Pem())
+
+        val token = minter.mint("srv1", tenant)
+
+        val claims = SignedJWT.parse(token).jwtClaimsSet
+        claims.issuer shouldBe LogsTokenMinter.ISSUER
+        claims.subject shouldBe "srv1"
+        claims.getStringClaim("scope") shouldBe "logs:write"
+        claims.getJSONObjectClaim("vm_access")["logs_account_id"] shouldBe 42L
+        claims.getJSONObjectClaim("vm_access")["logs_project_id"] shouldBe 7L
+        // a machine-lifetime credential: no expiry, revoked by replacing the key
+        claims.expirationTime shouldBe null
+        SignedJWT
+            .parse(token)
+            .header.algorithm.name shouldBe "ES256"
+    }
+
+    @Test
+    fun `a token verifies against the public half of the configured key and no other`() {
+        val minter = LogsTokenMinter(pkcs8Pem())
+        val token = minter.mint("srv1", tenant)
+
+        minter.verifies(token) shouldBe true
+        LogsTokenMinter(pkcs8Pem()).verifies(token) shouldBe false
+        minter.publicKeyPem shouldContain "BEGIN PUBLIC KEY"
+    }
+
+    @Test
+    fun `without a key an ephemeral one signs`() {
+        val minter = LogsTokenMinter(null)
+
+        minter.verifies(minter.mint("srv1", tenant)) shouldBe true
+    }
+
+    @Test
+    fun `the root tenant is never minted`() {
+        shouldThrow<IllegalArgumentException> { LogsTokenMinter(null).mint("srv1", LogsTenant.ROOT) }
+    }
+}

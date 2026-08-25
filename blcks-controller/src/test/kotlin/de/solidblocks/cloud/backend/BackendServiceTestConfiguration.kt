@@ -15,6 +15,7 @@ import de.solidblocks.provisioner.libvirt.LibvirtConfiguration
 import de.solidblocks.s3.S3Properties
 import de.solidblocks.s3.storage.S3StorageBackend
 import de.solidblocks.storage.FilesystemBinaryStorage
+import de.solidblocks.victorialogs.LogsTokenMinter
 import de.solidblocks.victorialogs.VictoriaLogsManager
 import de.solidblocks.victorialogs.VictoriaLogsProperties
 import org.mockito.ArgumentMatchers.any
@@ -114,6 +115,10 @@ class BackendServiceTestConfiguration {
     // real manager against a local http server instead
     @Bean
     fun victoriaLogsManager(): VictoriaLogsManager = mock()
+
+    // signs with an ephemeral key, like a controller without one configured
+    @Bean
+    fun logsTokenMinter(): LogsTokenMinter = LogsTokenMinter(null)
 
     // page bucket data lives on disk behind this backend; the wipe tests only verify the calls
     @Bean

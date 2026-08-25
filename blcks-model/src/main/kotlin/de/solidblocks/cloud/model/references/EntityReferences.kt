@@ -8,6 +8,8 @@ import de.solidblocks.base.entities.EntityResourceId
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.EnvironmentName
 import de.solidblocks.base.entities.EnvironmentResourceId
+import de.solidblocks.base.entities.LogsAccountId
+import de.solidblocks.base.entities.LogsProjectId
 import de.solidblocks.base.entities.NamedEntity
 import de.solidblocks.base.entities.NamedResourceEntity
 import de.solidblocks.base.entities.ResourceEntity
@@ -64,6 +66,8 @@ class TenantEntityReference(
     id: TenantId,
     resourceId: TenantResourceId,
     name: TenantName,
+    /** The tenant's account at the log store; set on create like the resource id. */
+    val logsAccountId: LogsAccountId,
 ) : NamedResourceEntityReference<TenantId, TenantResourceId, TenantName>(id, resourceId, name) {
     override fun logText() = "tenant '${name.name}'"
 }
@@ -82,6 +86,8 @@ class EnvironmentEntityReference(
     resourceId: EnvironmentResourceId,
     name: EnvironmentName,
     val tenant: TenantEntityReference,
+    /** The environment's project at the log store, beside its tenant's account. */
+    val logsProjectId: LogsProjectId,
 ) : NamedResourceEntityReference<EnvironmentId, EnvironmentResourceId, EnvironmentName>(id, resourceId, name) {
     override fun logText() = "environment '${name.name}'"
 }

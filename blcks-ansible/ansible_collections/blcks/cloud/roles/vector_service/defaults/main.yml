@@ -11,9 +11,6 @@ vector_service_apt_keyring: /etc/apt/keyrings/vector.asc
 # Where the package expects its configuration and keeps its journal cursor.
 vector_service_config_dir: /etc/vector
 vector_service_data_dir: /var/lib/vector
-# User of the VictoriaLogs account the logs are shipped with. Needs access to the
-# /insert/ endpoints and nothing else.
-vector_service_victorialogs_user: ingestion
 # Fields whose combination identifies a log stream in VictoriaLogs. The same set
 # the vector_controller role uses, so one query addresses a service's logs
 # wherever they were written; the deployment and server ids are plain fields, a
@@ -33,4 +30,5 @@ vector_service_scope: service
 #   vector_service_deployment_resource_id
 #   vector_service_server_resource_id
 #   vector_service_victorialogs_url         base url of the VictoriaLogs instance
-#   vector_service_victorialogs_password    password of vector_service_victorialogs_user
+#   vector_service_victorialogs_token       the machine's own write token, minted by the
+#                                           controller for this server and its tenant

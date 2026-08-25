@@ -60,10 +60,13 @@ sinks:
     # healthcheck would stop it from ever retrying
     healthcheck:
       enabled: false
-    auth:
-      strategy: basic
-      user: {{ vector_service_victorialogs_user | to_json }}
-      password: {{ vector_service_victorialogs_password | to_json }}
+    # the machine's own token: the store's proxy files whatever it sends under the
+    # tenant the token names, so the ids above are labels, not what isolates. Sent
+    # as a header because the elasticsearch sink's own auth speaks basic and aws
+    # only, and a bearer token is neither.
+    request:
+      headers:
+        Authorization: {{ ("Bearer " ~ vector_service_victorialogs_token) | to_json }}
     query:
       _msg_field: message
       _time_field: time

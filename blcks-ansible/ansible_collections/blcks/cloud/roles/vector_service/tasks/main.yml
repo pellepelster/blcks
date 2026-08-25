@@ -39,6 +39,13 @@
       - vector_service_server_resource_id | length > 0
     fail_msg: the tenant, environment, service, deployment and server resource ids must all be set
 
+- name: Ensure the write token is set
+  ansible.builtin.assert:
+    that:
+      - vector_service_victorialogs_token | length > 0
+    fail_msg: vector_service_victorialogs_token must carry the machine's write token
+    quiet: true
+
 - name: Install Vector
   become: true
   block:
@@ -58,11 +65,24 @@
         group: root
         mode: "0644"
 
+    # Written directly rather than through apt_repository, which shells out to gpg
+    # or apt-key and fails on an image that ships neither - the debian cloud image
+    # the libvirt machines boot does not.
     - name: Add the Vector apt repository
-      ansible.builtin.apt_repository:
-        repo: "deb [signed-by={{ vector_service_apt_keyring }}] {{ vector_service_apt_repository }} stable vector-0"
-        filename: vector
-        state: present
+      ansible.builtin.copy:
+        content: "deb [signed-by={{ vector_service_apt_keyring }}] {{ vector_service_apt_repository }} stable vector-0\n"
+        dest: /etc/apt/sources.list.d/vector.list
+        owner: root
+        group: root
+        mode: "0644"
+      register: vector_service_repository
+
+    # The install below reuses a package list up to an hour old, which would not
+    # know the repository that was just added.
+    - name: Refresh the package lists for the new repository
+      ansible.builtin.apt:
+        update_cache: true
+      when: vector_service_repository is changed
 
     # Installed natively rather than as a container: the journald source runs the
     # host's journalctl, which a container would have to bind mount together with
@@ -109,14 +129,17 @@
         owner: root
         group: vector
         mode: "0640"
-      # the rendered file carries the ingestion password
+      # the rendered file carries the write token
       no_log: true
       register: vector_service_config
 
     # What the unit runs before starting, run here first as the same user: a failure
     # then reports what is wrong instead of systemd's "control process exited".
+    # As root, not as the vector user: escalating from root to an unprivileged
+    # account needs acl or a world readable tmpdir, which the images do not all
+    # have. What is user specific - reading the journal, writing the data dir -
+    # the unit's own ExecStartPre validates as vector when it starts below.
     - name: Validate the Vector configuration
-      become_user: vector
       ansible.builtin.command:
         argv:
           - vector
@@ -125,7 +148,7 @@
       register: vector_service_validation
       changed_when: false
       failed_when: false
-      # the output may quote the configuration, ingestion password included
+      # the output may quote the configuration, write token included
       no_log: true
 
     - name: Report an invalid Vector configuration
@@ -133,7 +156,7 @@
         msg: >-
           the Vector configuration is invalid:
           {{ (vector_service_validation.stdout ~ '\n' ~ vector_service_validation.stderr)
-             | replace(vector_service_victorialogs_password, '***') }}
+             | replace(vector_service_victorialogs_token, '***') }}
       when: vector_service_validation.rc != 0
 
     - name: Enable and start Vector

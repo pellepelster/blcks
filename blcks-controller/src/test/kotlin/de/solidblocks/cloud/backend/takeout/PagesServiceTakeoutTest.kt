@@ -7,6 +7,8 @@ import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.EnvironmentName
 import de.solidblocks.base.entities.EnvironmentResourceId
+import de.solidblocks.base.entities.LogsAccountId
+import de.solidblocks.base.entities.LogsProjectId
 import de.solidblocks.base.entities.ResourceGroupId
 import de.solidblocks.base.entities.ResourceGroupName
 import de.solidblocks.base.entities.ResourceGroupResourceId
@@ -220,6 +222,7 @@ class PagesServiceTakeoutTest {
             id = TenantId(UUID.randomUUID()),
             name = TenantName(name),
             resourceId = TenantResourceId("tenant-$name"),
+            logsAccountId = LogsAccountId(1),
             health = health(),
             status = detachedStatus(TenantStatus.ok, timestamp = NOW),
             resourceGroups = emptyList(),
@@ -296,6 +299,7 @@ class PagesServiceTakeoutTest {
                     EnvironmentResourceId("environment1"),
                     EnvironmentName("default"),
                     tenant,
+                    LogsProjectId(1),
                 ),
             created = NOW,
             health = health(),

@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.model
 
 import de.solidblocks.base.entities.HealthId
+import de.solidblocks.base.entities.LogsAccountId
 import de.solidblocks.base.entities.StatusId
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.base.entities.TenantName
@@ -39,6 +40,7 @@ fun detachedTenant(
     id = id,
     name = TenantName(name),
     resourceId = TenantResourceId("tenant-$name"),
+    logsAccountId = LogsAccountId(1),
     health = detachedHealth(id.uuid, timestamp = timestamp),
     status = detachedStatus(TenantStatus.ok, id.uuid, timestamp),
     resourceGroups = emptyList(),

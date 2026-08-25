@@ -1,0 +1,116 @@
+package de.solidblocks.victorialogs
+
+import com.nimbusds.jose.JOSEObjectType
+import com.nimbusds.jose.JWSAlgorithm
+import com.nimbusds.jose.JWSHeader
+import com.nimbusds.jose.crypto.ECDSASigner
+import com.nimbusds.jose.crypto.ECDSAVerifier
+import com.nimbusds.jose.jwk.Curve
+import com.nimbusds.jose.jwk.ECKey
+import com.nimbusds.jose.jwk.gen.ECKeyGenerator
+import com.nimbusds.jwt.JWTClaimsSet
+import com.nimbusds.jwt.SignedJWT
+import org.bouncycastle.jce.ECNamedCurveTable
+import org.bouncycastle.jce.provider.BouncyCastleProvider
+import org.bouncycastle.jce.spec.ECPublicKeySpec
+import java.security.KeyFactory
+import java.security.interfaces.ECPrivateKey
+import java.security.interfaces.ECPublicKey
+import java.security.spec.PKCS8EncodedKeySpec
+import java.time.Instant
+import java.util.Base64
+import java.util.Date
+
+/**
+ * Mints the tokens a service machine ships its journal with: one per server, ES256, scoped to
+ * writing into the tenant of the token and nothing else. vmauth verifies the signature with the
+ * public half and files every record under the tenant the `vm_access` claim names, whatever the
+ * machine put in its own headers. No expiry: a machine-lifetime credential, revoked by replacing
+ * the key.
+ *
+ * The key is a PKCS#8 PEM private key on the P-256 curve, the one the environment's terraform
+ * hands both the controller and the log store; without one - the local stack, which runs no
+ * vmauth - an ephemeral key is generated, and the tokens only look right.
+ */
+class LogsTokenMinter(
+    privateKeyPem: String?,
+) {
+    private val key: ECKey =
+        if (privateKeyPem.isNullOrBlank()) {
+            ECKeyGenerator(Curve.P_256).generate()
+        } else {
+            parse(privateKeyPem)
+        }
+
+    private val signer = ECDSASigner(key)
+
+    /** The public half, as vmauth takes it in `public_keys`. */
+    val publicKeyPem: String =
+        "-----BEGIN PUBLIC KEY-----\n" +
+            Base64.getMimeEncoder(64, "\n".toByteArray()).encodeToString(key.toECPublicKey().encoded) +
+            "\n-----END PUBLIC KEY-----\n"
+
+    fun mint(
+        serverResourceId: String,
+        tenant: LogsTenant,
+        issuedAt: Instant = Instant.now(),
+    ): String {
+        require(tenant != LogsTenant.ROOT) { "a machine token must not name the root tenant" }
+
+        val claims =
+            JWTClaimsSet
+                .Builder()
+                .issuer(ISSUER)
+                .subject(serverResourceId)
+                .issueTime(Date.from(issuedAt))
+                .claim(SCOPE_CLAIM, WRITE_SCOPE)
+                .claim(VM_ACCESS_CLAIM, mapOf(ACCOUNT_ID_CLAIM to tenant.accountId, PROJECT_ID_CLAIM to tenant.projectId))
+                .build()
+
+        return SignedJWT(JWSHeader.Builder(JWSAlgorithm.ES256).type(JOSEObjectType.JWT).build(), claims)
+            .apply { sign(signer) }
+            .serialize()
+    }
+
+    /** Whether [token] was signed with this key - what vmauth checks - for the tests that mint. */
+    fun verifies(token: String): Boolean = SignedJWT.parse(token).verify(ECDSAVerifier(key.toECPublicKey()))
+
+    /**
+     * A PKCS#8 pem carries the curve and the private scalar, and the public point is the scalar
+     * times the curve's generator - derived here, so the controller needs the one file only.
+     */
+    private fun parse(pem: String): ECKey {
+        val der =
+            pem
+                .lines()
+                .filterNot { it.startsWith("-----") }
+                .joinToString("")
+                .trim()
+                .let { Base64.getDecoder().decode(it) }
+        val privateKey = KeyFactory.getInstance("EC").generatePrivate(PKCS8EncodedKeySpec(der)) as ECPrivateKey
+
+        val curve = ECNamedCurveTable.getParameterSpec(CURVE)
+        val publicKey =
+            KeyFactory
+                .getInstance("EC", BouncyCastleProvider())
+                .generatePublic(ECPublicKeySpec(curve.g.multiply(privateKey.s), curve)) as ECPublicKey
+
+        return ECKey.Builder(Curve.P_256, publicKey).privateKey(privateKey).build()
+    }
+
+    companion object {
+        const val ISSUER = "blcks-controller"
+
+        const val SCOPE_CLAIM = "scope"
+
+        const val WRITE_SCOPE = "logs:write"
+
+        const val VM_ACCESS_CLAIM = "vm_access"
+
+        const val ACCOUNT_ID_CLAIM = "logs_account_id"
+
+        const val PROJECT_ID_CLAIM = "logs_project_id"
+
+        private const val CURVE = "secp256r1"
+    }
+}

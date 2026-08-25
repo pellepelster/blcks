@@ -12,6 +12,14 @@ resource "random_password" "victorialogs_ingest" {
   special = false
 }
 
+# The key the controller signs the machines' write tokens with; its public half
+# is what the log store's proxy verifies them against. In state like the
+# passwords, so a replaced controller keeps minting tokens the store accepts.
+resource "tls_private_key" "victorialogs_signing" {
+  algorithm   = "ECDSA"
+  ecdsa_curve = "P256"
+}
+
 # Ssh, the log store's tls port and the certificate authority's challenge port
 # reach the logs server from the internet; the store itself is caddy in front of
 # vmauth, so what faces the network is encrypted and authenticated.

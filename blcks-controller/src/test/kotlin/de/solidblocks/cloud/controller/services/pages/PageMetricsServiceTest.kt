@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.controller.services.pages
 
 import com.sun.net.httpserver.HttpServer
+import de.solidblocks.base.entities.LogsAccountId
 import de.solidblocks.base.entities.ResourceGroupId
 import de.solidblocks.base.entities.ResourceGroupName
 import de.solidblocks.base.entities.ResourceGroupResourceId
@@ -328,6 +329,7 @@ class PageMetricsServiceTest {
                 TenantId(UUID.randomUUID()),
                 TenantResourceId(tenantResourceId),
                 TenantName("tenant1"),
+                LogsAccountId(1),
             )
         return ServiceEntity(
             id = ServiceId(UUID.randomUUID()),

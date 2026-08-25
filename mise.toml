@@ -174,7 +174,7 @@ run = '''
 # the machine ships to the log store over tls on its public name, the test reads back
 # through the tunnel to its loopback port
 export BLCKS_TEST_VICTORIALOGS_INGEST_URL="$(mise run env:dev:tf -- base output -raw victorialogs_url)"
-export BLCKS_TEST_VICTORIALOGS_INGEST_PASSWORD="$(mise run env:dev:tf -- base output -raw victorialogs_ingest_password)"
+export BLCKS_TEST_VICTORIALOGS_SIGNING_KEY="$(mise run env:dev:tf -- base output -raw victorialogs_signing_key)"
 export BLCKS_TEST_VICTORIALOGS_QUERY_URL="http://localhost:9429"
 ./gradlew :blcks-controller:test --tests '*JavaSpringServiceHetznerIntegrationTest*'
 '''

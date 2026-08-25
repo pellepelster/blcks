@@ -10,4 +10,7 @@ class VictoriaLogsConfiguration {
     @Bean
     fun victoriaLogsManager(properties: VictoriaLogsProperties) =
         VictoriaLogsManager(properties.url, properties.username, properties.password)
+
+    @Bean
+    fun logsTokenMinter(properties: VictoriaLogsProperties) = LogsTokenMinter(properties.signingKey)
 }

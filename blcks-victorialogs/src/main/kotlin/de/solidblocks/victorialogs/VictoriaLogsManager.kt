@@ -66,12 +66,17 @@ class VictoriaLogsManager(
         start: Instant,
         end: Instant,
         step: Duration,
+        tenant: LogsTenant,
     ): List<StatsSeries> =
         parse(
             execute(
                 HttpRequest
                     .newBuilder(URI.create("$url/select/logsql/stats_query_range"))
                     .header("Authorization", authorization)
+                    // the store files records per tenant and answers per tenant; the
+                    // controller's account passes these through, so it names the one it means
+                    .header(LogsTenant.ACCOUNT_ID_HEADER, tenant.accountId.toString())
+                    .header(LogsTenant.PROJECT_ID_HEADER, tenant.projectId.toString())
                     .header("Content-Type", "application/x-www-form-urlencoded")
                     .timeout(Duration.ofSeconds(REQUEST_TIMEOUT_SECONDS))
                     // POST, so a query does not end up in a url a proxy may log or truncate

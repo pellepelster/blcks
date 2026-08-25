@@ -16,6 +16,8 @@ import de.solidblocks.cloud.model.status.EntityHealthRepository
 import de.solidblocks.cloud.model.status.EntityStatusRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.longs.shouldBeGreaterThan
+import io.kotest.matchers.longs.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import org.jooq.DSLContext
@@ -102,6 +104,34 @@ class EnvironmentsRepositoryTest
             repository.get(first.id, adminPermissions())?.publicDefault shouldBe false
             repository.get(second.id, adminPermissions())?.publicDefault shouldBe true
             repository.list(adminPermissions()).any { it.publicDefault } shouldBe true
+        }
+
+        @Test
+        fun `create assigns every environment its own logs project`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
+            val first = repository.create(tenant.id, randomName("environment"), false, adminPermissions())
+            val second = repository.create(tenant.id, randomName("environment"), false, adminPermissions())
+
+            first.logsProjectId.value shouldBeGreaterThanOrEqual 1
+            second.logsProjectId.value shouldBeGreaterThan first.logsProjectId.value
+            // the reference carries both halves of the log store's tenant
+            first.toReference().logsProjectId shouldBe first.logsProjectId
+            first.toReference().tenant.logsAccountId shouldBe tenant.logsAccountId
+        }
+
+        // 0 is the root tenant of the log store, which no environment may ever be given
+        @Test
+        fun `the schema rejects the root logs project`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
+            val environment = repository.create(tenant.id, randomName("environment"), false, adminPermissions())
+
+            shouldThrow<DataAccessException> {
+                dsl
+                    .update(ENVIRONMENTS)
+                    .set(ENVIRONMENTS.LOGS_PROJECT_ID, 0L)
+                    .where(ENVIRONMENTS.ID.eq(environment.id.uuid))
+                    .execute()
+            }
         }
 
         @Test

@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.model.tenants
 
+import de.solidblocks.base.entities.LogsAccountId
 import de.solidblocks.base.entities.NamedResourceEntity
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.base.entities.TenantName
@@ -17,6 +18,7 @@ data class TenantEntity(
     override val id: TenantId,
     override val name: TenantName,
     override val resourceId: TenantResourceId,
+    val logsAccountId: LogsAccountId,
     val health: HealthEntity,
     val status: StatusEntity<TenantStatus>,
     val resourceGroups: List<ResourceGroupEntityReference>,
@@ -27,7 +29,7 @@ data class TenantEntity(
 
     override fun logText() = "tenant '${name.name}'"
 
-    fun toReference() = TenantEntityReference(this.id, this.resourceId, this.name)
+    fun toReference() = TenantEntityReference(this.id, this.resourceId, this.name, this.logsAccountId)
 }
 
 fun org.jooq.Record.toTenantEntityReference(tenants: Tenants = TENANTS): TenantEntityReference =
@@ -35,4 +37,5 @@ fun org.jooq.Record.toTenantEntityReference(tenants: Tenants = TENANTS): TenantE
         TenantId(get(tenants.ID)!!),
         TenantResourceId(get(tenants.RESOURCE_ID)!!),
         TenantName(get(tenants.NAME)!!),
+        LogsAccountId(get(tenants.LOGS_ACCOUNT_ID)!!),
     )

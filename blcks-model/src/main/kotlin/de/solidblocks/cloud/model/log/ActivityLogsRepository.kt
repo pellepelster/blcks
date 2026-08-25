@@ -5,9 +5,7 @@ import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.base.entities.Entity
 import de.solidblocks.base.entities.EntityId
-import de.solidblocks.base.entities.EnvironmentId
-import de.solidblocks.base.entities.EnvironmentName
-import de.solidblocks.base.entities.EnvironmentResourceId
+import de.solidblocks.base.entities.LogsAccountId
 import de.solidblocks.base.entities.ResourceGroupId
 import de.solidblocks.base.entities.ResourceGroupName
 import de.solidblocks.base.entities.ResourceGroupResourceId
@@ -32,8 +30,8 @@ import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
+import de.solidblocks.cloud.model.environments.toEnvironmentEntityReference
 import de.solidblocks.cloud.model.references.DeploymentEntityReference
-import de.solidblocks.cloud.model.references.EnvironmentEntityReference
 import de.solidblocks.cloud.model.references.ResourceGroupEntityReference
 import de.solidblocks.cloud.model.references.ServerEntityReference
 import de.solidblocks.cloud.model.references.ServiceEntityReference
@@ -260,6 +258,7 @@ class ActivityLogsRepository(
                 TenantId(it),
                 TenantResourceId(get(TENANTS.RESOURCE_ID)!!),
                 TenantName(get(TENANTS.NAME)!!),
+                LogsAccountId(get(TENANTS.LOGS_ACCOUNT_ID)!!),
             )
         }
 
@@ -284,15 +283,7 @@ class ActivityLogsRepository(
             // `expand` fills a row's parent columns together with the entity's own, so whenever
             // a resource group is set its tenant is, and whenever a service is set both are.
             resourceGroup = resourceGroupReference(),
-            environment =
-                get(ENVIRONMENTS.ID)?.let {
-                    EnvironmentEntityReference(
-                        EnvironmentId(it),
-                        EnvironmentResourceId(get(ENVIRONMENTS.RESOURCE_ID)!!),
-                        EnvironmentName(get(ENVIRONMENTS.NAME)!!),
-                        tenantReference()!!,
-                    )
-                },
+            environment = get(ENVIRONMENTS.ID)?.let { toEnvironmentEntityReference(tenantReference()!!) },
             service =
                 get(SERVICES.ID)?.let {
                     ServiceEntityReference(

@@ -331,6 +331,7 @@ resource "local_sensitive_file" "ansible_inventory" {
         blcks_victorialogs_url             = local.victorialogs_url
         blcks_victorialogs_search_password = random_password.victorialogs_search.result
         blcks_victorialogs_ingest_password = random_password.victorialogs_ingest.result
+        blcks_victorialogs_signing_key     = tls_private_key.victorialogs_signing.private_key_pem_pkcs8
       }
     }
 
@@ -363,8 +364,12 @@ resource "local_sensitive_file" "ansible_inventory" {
             username = "ingestion"
             password = random_password.victorialogs_ingest.result
             paths    = ["/insert/.*"]
+            # the controller host's own writer, pinned to the root tenant
+            headers = ["AccountID: 0", "ProjectID: 0"]
           },
         ]
+        # what the machines' write tokens are verified with
+        victorialogs_jwt_public_keys = [tls_private_key.victorialogs_signing.public_key_pem]
       }
     }
   })

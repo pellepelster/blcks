@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.service
 
+import de.solidblocks.base.entities.LogsAccountId
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.base.entities.TenantResourceId
@@ -65,7 +66,7 @@ class PagesServiceTest {
     @Test
     fun `validateOnCreate accepts a name no other page claims`() {
         val tenant =
-            TenantEntityReference(TenantId(UUID.randomUUID()), TenantResourceId("tenant000001"), TenantName("acme"))
+            TenantEntityReference(TenantId(UUID.randomUUID()), TenantResourceId("tenant000001"), TenantName("acme"), LogsAccountId(1))
 
         service.validateOnCreate(tenant, "my-pages", emptyMap()).shouldBeEmpty()
     }

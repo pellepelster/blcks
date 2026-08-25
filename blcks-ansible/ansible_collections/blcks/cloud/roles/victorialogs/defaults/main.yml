@@ -53,6 +53,16 @@ victorialogs_retention_period: 35d
 victorialogs_max_disk_usage: ""
 # Additional VictoriaLogs command line flags, appended verbatim.
 victorialogs_extra_args: []
+# Public halves of the keys the controller signs machine tokens with; a request
+# bearing a token any of them verifies is filed under the tenant the token names.
+# Empty accepts no tokens.
+victorialogs_jwt_public_keys: []
+# Claims a token has to carry to be accepted, beside a valid signature.
+victorialogs_jwt_match_claims:
+  scope: logs:write
+# What a token may reach: writing, and nothing else.
+victorialogs_jwt_paths:
+  - "/insert/.*"
 # Required, no default (see meta/argument_specs.yml):
 #   victorialogs_base_data_dir   base directory; the storage lives in <base>/data
 #   victorialogs_users           accounts vmauth accepts, each with the request

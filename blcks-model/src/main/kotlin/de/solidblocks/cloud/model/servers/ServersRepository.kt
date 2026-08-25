@@ -2,8 +2,6 @@ package de.solidblocks.cloud.model.servers
 
 import de.solidblocks.base.entities.EntityName
 import de.solidblocks.base.entities.EnvironmentId
-import de.solidblocks.base.entities.EnvironmentName
-import de.solidblocks.base.entities.EnvironmentResourceId
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerName
 import de.solidblocks.base.entities.ServerResourceId
@@ -18,7 +16,7 @@ import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVER_TYPES
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
-import de.solidblocks.cloud.model.references.EnvironmentEntityReference
+import de.solidblocks.cloud.model.environments.toEnvironmentEntityReference
 import de.solidblocks.cloud.model.references.ServerTypeEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.tenants.toTenantEntityReference
@@ -145,12 +143,7 @@ class ServersRepository(
                         serverType,
                         ipAddressV4,
                         ipAddressV6,
-                        EnvironmentEntityReference(
-                            EnvironmentId(it.get(ENVIRONMENTS.ID)!!),
-                            EnvironmentResourceId(it.get(ENVIRONMENTS.RESOURCE_ID)!!),
-                            EnvironmentName(it.get(ENVIRONMENTS.NAME)!!),
-                            tenant!!,
-                        ),
+                        it.toEnvironmentEntityReference(tenant!!),
                     )
 
                 it.get(SERVERS.TENANT) != null ->

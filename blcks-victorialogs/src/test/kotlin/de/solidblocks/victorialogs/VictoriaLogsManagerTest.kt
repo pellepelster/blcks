@@ -22,6 +22,8 @@ class VictoriaLogsManagerTest {
     private var lastPath: String? = null
     private var lastContentType: String? = null
     private var lastAuthorization: String? = null
+    private var lastAccountId: String? = null
+    private var lastProjectId: String? = null
     private var lastBody: String? = null
 
     private var responseStatus = 200
@@ -35,6 +37,8 @@ class VictoriaLogsManagerTest {
             lastPath = exchange.requestURI.path
             lastContentType = exchange.requestHeaders.getFirst("Content-Type")
             lastAuthorization = exchange.requestHeaders.getFirst("Authorization")
+            lastAccountId = exchange.requestHeaders.getFirst("AccountID")
+            lastProjectId = exchange.requestHeaders.getFirst("ProjectID")
             lastBody = exchange.requestBody.readBytes().toString(Charsets.UTF_8)
 
             val bytes = responseBody.toByteArray()
@@ -56,6 +60,7 @@ class VictoriaLogsManagerTest {
             start = Instant.ofEpochSecond(1704067200),
             end = Instant.ofEpochSecond(1704153600),
             step = Duration.ofHours(1),
+            tenant = LogsTenant(42, 7),
         )
 
     private fun formField(name: String) =
@@ -65,6 +70,14 @@ class VictoriaLogsManagerTest {
             .map { it.split("=", limit = 2) }
             .first { it[0] == name }[1]
             .let { URLDecoder.decode(it, Charsets.UTF_8) }
+
+    @Test
+    fun `statsQueryRange names the tenant the store should answer for`() {
+        query()
+
+        lastAccountId shouldBe "42"
+        lastProjectId shouldBe "7"
+    }
 
     @Test
     fun `statsQueryRange posts the query form encoded to the stats endpoint`() {

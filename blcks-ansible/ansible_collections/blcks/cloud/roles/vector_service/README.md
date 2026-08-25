@@ -34,8 +34,11 @@ Key behaviours:
 - **The cursor outlives restarts.** Vector checkpoints the journal cursor in
   `vector_service_data_dir`, and reads entries from before the last boot too, so
   nothing is lost or shipped twice across a restart.
-- The account it ships with should only be able to reach the `/insert/` endpoints;
-  the `victorialogs` role's user list is where that is enforced.
+- **The machine writes with a token of its own.** The controller mints one per
+  server, signed with the environment's key; the store's proxy verifies it and
+  files every record under the tenant and environment the token names - the ids in
+  the records are labels, the token is what isolates tenants. A compromised machine
+  can write into its own tenant and nowhere else.
 
 See `meta/argument_specs.yml` for all variables.
 
@@ -55,6 +58,6 @@ See `meta/argument_specs.yml` for all variables.
         vector_service_service_resource_id: abc123def456
         vector_service_deployment_resource_id: d1e2p3l4o5y6
         vector_service_server_resource_id: s1e2r3v4e5r6
-        vector_service_victorialogs_url: http://logs.internal.example.com:9428
-        vector_service_victorialogs_password: "{{ victorialogs_ingest_password }}"
+        vector_service_victorialogs_url: https://logs.example.com:9428
+        vector_service_victorialogs_token: "{{ machine_write_token }}"
 ```

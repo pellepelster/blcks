@@ -4,6 +4,11 @@
 # default_url is configured, so everything else is rejected rather than proxied.
 # Values are rendered as JSON so a password containing YAML metacharacters cannot
 # break the document.
+#
+# The store files records per tenant, named by the AccountID and ProjectID request
+# headers. A user's headers pin the tenant it may reach: the platform's own writer
+# is pinned to the root tenant, and a machine token's entry takes the tenant from
+# the token, overriding whatever the machine sent.
 users:
 {% for user in victorialogs_users %}
   - username: {{ user.username | to_json }}
@@ -11,4 +16,27 @@ users:
     url_map:
       - src_paths: {{ user.paths | to_json }}
         url_prefix: "http://{{ victorialogs_container_name }}:{{ victorialogs_port }}/"
+{% if user.headers | default([]) | length > 0 %}
+        headers: {{ user.headers | to_json }}
+{% endif %}
 {% endfor %}
+{% if victorialogs_jwt_public_keys | length > 0 %}
+  # the tokens the controller mints for the machines it deploys: each names the
+  # tenant its records belong to, checked against every key below so a replaced
+  # key and its predecessor can overlap
+  - jwt:
+      public_keys:
+{% for key in victorialogs_jwt_public_keys %}
+        - {{ key | to_json }}
+{% endfor %}
+      match_claims:
+{% for claim, value in victorialogs_jwt_match_claims.items() %}
+        {{ claim }}: {{ value | to_json }}
+{% endfor %}
+    url_map:
+      - src_paths: {{ victorialogs_jwt_paths | to_json }}
+        url_prefix: "http://{{ victorialogs_container_name }}:{{ victorialogs_port }}/"
+        headers:
+          - "AccountID: {{ '{{' }}.LogsAccountID{{ '}}' }}"
+          - "ProjectID: {{ '{{' }}.LogsProjectID{{ '}}' }}"
+{% endif %}

@@ -44,6 +44,36 @@ argument_specs:
             description: >-
               Regular expressions matched against the whole request path, e.g.
               C(/select/.*) for querying and C(/insert/.*) for ingestion.
+          headers:
+            type: list
+            elements: str
+            required: false
+            description: >-
+              Request headers set on every proxied request, C(Name: value). The
+              store's C(AccountID) and C(ProjectID) headers name the tenant a
+              record is filed under, so pinning them here pins the user to a
+              tenant; a user without them reaches whichever tenant it names.
+      victorialogs_jwt_public_keys:
+        type: list
+        elements: str
+        default: []
+        description: >-
+          PEM public halves of the keys the controller signs machine tokens
+          with. A request bearing a token any of them verifies is filed under
+          the tenant the token's C(vm_access) claim names, whatever headers the
+          machine sent. Several, so a replaced key and its predecessor overlap.
+          Empty accepts no tokens.
+      victorialogs_jwt_match_claims:
+        type: dict
+        default:
+          scope: logs:write
+        description: Claims a token has to carry to be accepted, beside a valid signature.
+      victorialogs_jwt_paths:
+        type: list
+        elements: str
+        default:
+          - "/insert/.*"
+        description: What a token may reach; writing, and nothing else, by default.
       victorialogs_tls_hostname:
         type: str
         required: true

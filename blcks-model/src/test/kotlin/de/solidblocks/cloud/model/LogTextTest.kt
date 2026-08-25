@@ -14,6 +14,8 @@ import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.EnvironmentName
 import de.solidblocks.base.entities.EnvironmentResourceId
 import de.solidblocks.base.entities.HealthId
+import de.solidblocks.base.entities.LogsAccountId
+import de.solidblocks.base.entities.LogsProjectId
 import de.solidblocks.base.entities.NamedEntity
 import de.solidblocks.base.entities.NamedResourceEntity
 import de.solidblocks.base.entities.ProviderId
@@ -180,7 +182,7 @@ class LogTextTest {
 
         private val HEALTH = HealthEntity(HealthId(ID), ID, HealthStatus.healthy, TIMESTAMP)
 
-        private val TENANT = TenantEntityReference(TenantId(ID), TenantResourceId("tenant-rid"), TenantName("acme"))
+        private val TENANT = TenantEntityReference(TenantId(ID), TenantResourceId("tenant-rid"), TenantName("acme"), LogsAccountId(1))
 
         private val RESOURCE_GROUP =
             ResourceGroupEntityReference(
@@ -196,6 +198,7 @@ class LogTextTest {
                 EnvironmentResourceId("environment-rid"),
                 EnvironmentName("production"),
                 TENANT,
+                LogsProjectId(1),
             )
 
         private val SERVICE =
@@ -283,6 +286,7 @@ class LogTextTest {
                     id = TenantId(ID),
                     name = TenantName("acme"),
                     resourceId = TenantResourceId("tenant-rid"),
+                    logsAccountId = LogsAccountId(1),
                     health = HEALTH,
                     status = StatusEntity(StatusId(ID), ID, TenantStatus.ok, TIMESTAMP),
                     resourceGroups = emptyList(),
@@ -298,6 +302,7 @@ class LogTextTest {
                     id = EnvironmentId(ID),
                     name = EnvironmentName("production"),
                     resourceId = EnvironmentResourceId("environment-rid"),
+                    logsProjectId = LogsProjectId(1),
                     health = HEALTH,
                     status = StatusEntity(StatusId(ID), ID, EnvironmentStatus.ok, TIMESTAMP),
                     tenant = TENANT,

@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.service
 
+import com.nimbusds.jwt.SignedJWT
 import de.solidblocks.cloud.ansible.roles.CommonRole
 import de.solidblocks.cloud.ansible.roles.VectorServiceRole
 import de.solidblocks.cloud.controller.jobs.DisableJobs
@@ -9,6 +10,7 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminP
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.provisioner.ansible.AnsibleRoles
 import de.solidblocks.provisioner.libvirt.LibvirtVmLookup
+import de.solidblocks.victorialogs.LogsTokenMinter
 import de.solidblocks.victorialogs.VictoriaLogsProperties
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
@@ -29,6 +31,7 @@ class JavaSpringServiceResourceGroupTest
     constructor(
         private val javaSpringService: JavaSpringService,
         private val victoriaLogsProperties: VictoriaLogsProperties,
+        private val logsTokenMinter: LogsTokenMinter,
     ) {
         @Test
         fun `a deployment without a server provisions nothing`(modelTestbed: ModelTestbed) {
@@ -94,6 +97,13 @@ class JavaSpringServiceResourceGroupTest
             vector.deploymentResourceId shouldBe deployment.resourceId.id
             vector.serverResourceId shouldBe fixture.server.resourceId.id
             vector.victoriaLogsUrl shouldBe victoriaLogsProperties.url
-            vector.victoriaLogsUser shouldBe victoriaLogsProperties.ingestUsername
+
+            // the machine's own credential: signed by the controller, for this server, and for
+            // the tenant and environment the deployment belongs to and no other
+            logsTokenMinter.verifies(vector.victoriaLogsToken) shouldBe true
+            val claims = SignedJWT.parse(vector.victoriaLogsToken).jwtClaimsSet
+            claims.subject shouldBe fixture.server.resourceId.id
+            claims.getJSONObjectClaim("vm_access")["logs_account_id"] shouldBe fixture.tenant.logsAccountId.value
+            claims.getJSONObjectClaim("vm_access")["logs_project_id"] shouldBe fixture.environment.logsProjectId.value
         }
     }

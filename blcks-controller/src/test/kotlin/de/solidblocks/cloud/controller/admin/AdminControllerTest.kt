@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.admin
 
+import de.solidblocks.base.entities.LogsAccountId
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.base.entities.TenantResourceId
@@ -46,6 +47,7 @@ class AdminControllerTest {
                 id = TenantId(id),
                 name = TenantName("tenant1"),
                 resourceId = TenantResourceId("abcdefghijkl"),
+                logsAccountId = LogsAccountId(1),
                 health = detachedHealth(id),
                 status = detachedStatus(TenantStatus.ok, id),
                 resourceGroups = emptyList(),

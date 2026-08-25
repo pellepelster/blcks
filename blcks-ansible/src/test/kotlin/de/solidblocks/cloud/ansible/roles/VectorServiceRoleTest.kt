@@ -15,8 +15,7 @@ class VectorServiceRoleTest {
             deploymentResourceId = "dep1",
             serverResourceId = "srv1",
             victoriaLogsUrl = "http://logs:9428",
-            victoriaLogsUser = "ingestion",
-            victoriaLogsPassword = "secret",
+            victoriaLogsToken = "the-token",
         )
 
     @Test
@@ -30,7 +29,7 @@ class VectorServiceRoleTest {
         vars shouldContain ("vector_service_deployment_resource_id" to "dep1")
         vars shouldContain ("vector_service_server_resource_id" to "srv1")
         vars shouldContain ("vector_service_victorialogs_url" to "http://logs:9428")
-        vars shouldContain ("vector_service_victorialogs_password" to "secret")
+        vars shouldContain ("vector_service_victorialogs_token" to "the-token")
         role().name shouldBe "blcks.cloud.vector_service"
     }
 

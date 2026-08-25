@@ -49,17 +49,14 @@ argument_specs:
           Base url of the VictoriaLogs instance, e.g.
           C(http://logs.internal.example.com:9428). The ingestion path is
           appended to it.
-      vector_service_victorialogs_password:
+      vector_service_victorialogs_token:
         type: str
         required: true
         no_log: true
-        description: Password of vector_service_victorialogs_user.
-      vector_service_victorialogs_user:
-        type: str
-        default: ingestion
         description: >-
-          VictoriaLogs account the logs are shipped with; needs access to the
-          /insert/ endpoints and nothing else.
+          The machine's own write token, minted by the controller for this
+          server: the store's proxy verifies it and files every record under
+          the tenant it names, whatever the machine labels them with.
       vector_service_version:
         type: str
         default: 0.57.0-1

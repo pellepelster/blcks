@@ -72,6 +72,12 @@ output "victorialogs_search_password" {
   sensitive   = true
 }
 
+output "victorialogs_signing_key" {
+  description = "PKCS#8 private key the controller signs the machines' log write tokens with."
+  value       = tls_private_key.victorialogs_signing.private_key_pem_pkcs8
+  sensitive   = true
+}
+
 output "victorialogs_ingest_password" {
   description = "Password of the VictoriaLogs 'ingestion' account, which may ship logs."
   value       = random_password.victorialogs_ingest.result

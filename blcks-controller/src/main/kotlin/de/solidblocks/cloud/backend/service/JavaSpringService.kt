@@ -34,6 +34,8 @@ import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.core.artifact.ArtifactService
 import de.solidblocks.core.lookup.SecretLookup
 import de.solidblocks.provisioner.ansible.AnsibleRoles
+import de.solidblocks.victorialogs.LogsTenant
+import de.solidblocks.victorialogs.LogsTokenMinter
 import de.solidblocks.victorialogs.VictoriaLogsProperties
 import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Component
@@ -56,6 +58,7 @@ class JavaSpringService(
     private val serverService: ServerService,
     private val serverResourcesFactoryRegistry: ServerResourcesFactoryRegistry,
     private val victoriaLogsProperties: VictoriaLogsProperties,
+    private val logsTokenMinter: LogsTokenMinter,
     // lazy: it collects all managers, this one included
     @Lazy private val serviceService: ServiceService,
 ) : ServiceManager {
@@ -172,12 +175,17 @@ class JavaSpringService(
      * the machine. The unit is the one [JavaServiceRole] installs, named after the service's
      * resource id - shipped whether or not the application is there yet, so the shipper is in
      * place when it arrives.
+     *
+     * The machine writes with a token minted for it alone, which the log store's proxy files
+     * under the tenant and environment the token names - a machine cannot write anywhere else,
+     * whatever it labels its records with.
      */
     private fun vectorServiceRole(
         deployment: DeploymentEntity,
         serverResourceId: String,
     ): VectorServiceRole {
         val service = deployment.service
+        val tenant = LogsTenant(service.resourceGroup.tenant.logsAccountId, deployment.environment.logsProjectId)
 
         return VectorServiceRole(
             units = listOf("${service.resourceId.id}.service"),
@@ -187,8 +195,7 @@ class JavaSpringService(
             deploymentResourceId = deployment.resourceId.id,
             serverResourceId = serverResourceId,
             victoriaLogsUrl = victoriaLogsProperties.url,
-            victoriaLogsUser = victoriaLogsProperties.ingestUsername,
-            victoriaLogsPassword = victoriaLogsProperties.ingestPassword,
+            victoriaLogsToken = logsTokenMinter.mint(serverResourceId, tenant),
         )
     }
 

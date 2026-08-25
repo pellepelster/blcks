@@ -4,6 +4,7 @@ import de.solidblocks.base.entities.EntityName
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.EnvironmentName
 import de.solidblocks.base.entities.EnvironmentResourceId
+import de.solidblocks.base.entities.LogsProjectId
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.cloud.model.BaseNamedRepository
 import de.solidblocks.cloud.model.ModelConstants.modelNow
@@ -58,6 +59,7 @@ class EnvironmentsRepository(
             EnvironmentEntity(
                 id = EnvironmentId(it.get(ENVIRONMENTS.ID)!!),
                 resourceId = EnvironmentResourceId(it.get(ENVIRONMENTS.RESOURCE_ID)!!),
+                logsProjectId = LogsProjectId(it.get(ENVIRONMENTS.LOGS_PROJECT_ID)!!),
                 name = EnvironmentName(it.get(ENVIRONMENTS.NAME)!!),
                 tenant = it.toTenantEntityReference(),
                 publicDefault = it.get(ENVIRONMENTS.PUBLIC_DEFAULT)!!,

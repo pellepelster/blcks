@@ -3,8 +3,6 @@ package de.solidblocks.cloud.model.deployments
 import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.base.entities.EnvironmentId
-import de.solidblocks.base.entities.EnvironmentName
-import de.solidblocks.base.entities.EnvironmentResourceId
 import de.solidblocks.base.entities.ResourceGroupId
 import de.solidblocks.base.entities.ResourceGroupName
 import de.solidblocks.base.entities.ResourceGroupResourceId
@@ -26,8 +24,8 @@ import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
+import de.solidblocks.cloud.model.environments.toEnvironmentEntityReference
 import de.solidblocks.cloud.model.references.DeploymentEntityReference
-import de.solidblocks.cloud.model.references.EnvironmentEntityReference
 import de.solidblocks.cloud.model.references.ResourceGroupEntityReference
 import de.solidblocks.cloud.model.references.ServerEntityReference
 import de.solidblocks.cloud.model.references.ServiceEntityReference
@@ -204,13 +202,7 @@ class DeploymentsRepository(
                                 DeploymentResourceId(it.get(superseded.RESOURCE_ID)!!),
                             )
                         },
-                    environment =
-                        EnvironmentEntityReference(
-                            EnvironmentId(it.get(ENVIRONMENTS.ID)!!),
-                            EnvironmentResourceId(it.get(ENVIRONMENTS.RESOURCE_ID)!!),
-                            EnvironmentName(it.get(ENVIRONMENTS.NAME)!!),
-                            it.toTenantEntityReference(),
-                        ),
+                    environment = it.toEnvironmentEntityReference(),
                 )
             }
     }

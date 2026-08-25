@@ -14,6 +14,8 @@ import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.servers.BaseServerEntity
 import de.solidblocks.hetzner.cloud.HetznerApi
 import de.solidblocks.keycloak.KeycloakManager
+import de.solidblocks.victorialogs.LogsTenant
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.string.shouldContain
 import kotlinx.coroutines.runBlocking
@@ -88,7 +90,8 @@ class JavaSpringServiceHetznerIntegrationTest
             /** Where the machine ships to: the log store's vmauth, reachable from the machine. */
             private val INGEST_URL: String? = System.getenv("BLCKS_TEST_VICTORIALOGS_INGEST_URL")
 
-            private val INGEST_PASSWORD: String? = System.getenv("BLCKS_TEST_VICTORIALOGS_INGEST_PASSWORD")
+            /** What the controller signs the machine's write token with; vmauth holds its public half. */
+            private val SIGNING_KEY: String? = System.getenv("BLCKS_TEST_VICTORIALOGS_SIGNING_KEY")
 
             /** Where the test reads: the same store's unauthenticated loopback port, tunnelled here. */
             private val QUERY_URL: String = System.getenv("BLCKS_TEST_VICTORIALOGS_QUERY_URL") ?: "http://localhost:9429"
@@ -101,7 +104,7 @@ class JavaSpringServiceHetznerIntegrationTest
                 // what the controller hands the machine's shipper; the fallbacks only keep the
                 // context bootable when the test is going to be skipped anyway
                 registry.add("victorialogs.url") { INGEST_URL ?: "http://localhost:9428" }
-                registry.add("victorialogs.ingest-password") { INGEST_PASSWORD ?: "" }
+                registry.add("victorialogs.signing-key") { SIGNING_KEY ?: "" }
             }
 
             private const val PROVIDER = "hetzner-cloud-shared"
@@ -116,7 +119,7 @@ class JavaSpringServiceHetznerIntegrationTest
         fun requireCredentials() {
             assumeTrue(!HCLOUD_TOKEN.isNullOrBlank(), "HCLOUD_TOKEN is not set")
             assumeTrue(!INGEST_URL.isNullOrBlank(), "BLCKS_TEST_VICTORIALOGS_INGEST_URL is not set")
-            assumeTrue(!INGEST_PASSWORD.isNullOrBlank(), "BLCKS_TEST_VICTORIALOGS_INGEST_PASSWORD is not set")
+            assumeTrue(!SIGNING_KEY.isNullOrBlank(), "BLCKS_TEST_VICTORIALOGS_SIGNING_KEY is not set")
         }
 
         override fun seedProvider(admin: ApiClient) {
@@ -144,20 +147,27 @@ class JavaSpringServiceHetznerIntegrationTest
 
         /**
          * The vector_service role shipped the application's journal: spring logged its start-up to
-         * the unit's journal, the shipper labelled it with the ids of what runs on the machine, and
-         * the log store filed it under the service's stream - the id a query addresses it by.
+         * the unit's journal, the shipper wrote it with the token the controller minted for this
+         * machine, and the store filed it under the tenant that token names - not the root tenant
+         * the platform's own writers use, and not under any tenant the machine could have asked
+         * for, which is what the token is for.
          */
         override fun verifyDeployed(
             deployment: DeploymentEntity,
             server: BaseServerEntity,
         ) {
             val serviceResourceId = deployment.service.resourceId.id
+            val tenant = LogsTenant(deployment.service.resourceGroup.tenant.logsAccountId, deployment.environment.logsProjectId)
 
             await atMost ofMinutes(3) withPollInterval ofSeconds(10) until {
-                queryLogs(serviceResourceId).isNotEmpty()
+                queryLogs(serviceResourceId, tenant).isNotEmpty()
             }
 
-            val records = queryLogs(serviceResourceId)
+            // the machine's records are in its own tenant and nowhere else: root holds the
+            // platform's own writers, and the store never answers across tenants
+            queryLogs(serviceResourceId, LogsTenant.ROOT).shouldBeEmpty()
+
+            val records = queryLogs(serviceResourceId, tenant)
             records.shouldNotBeEmpty()
             records.joinToString("\n").let { body ->
                 body shouldContain "\"unit\":\"$serviceResourceId.service\""
@@ -168,8 +178,11 @@ class JavaSpringServiceHetznerIntegrationTest
             }
         }
 
-        /** The records of the service, one json document per line, as LogsQL answers. */
-        private fun queryLogs(serviceResourceId: String): List<String> {
+        /** The records of the service in [tenant], one json document per line, as LogsQL answers. */
+        private fun queryLogs(
+            serviceResourceId: String,
+            tenant: LogsTenant,
+        ): List<String> {
             val query = URLEncoder.encode("service_resource_id:\"$serviceResourceId\"", Charsets.UTF_8)
             val response =
                 HttpClient
@@ -181,6 +194,9 @@ class JavaSpringServiceHetznerIntegrationTest
                             .newBuilder(URI("$QUERY_URL/select/logsql/query"))
                             .timeout(ofSeconds(10))
                             .header("Content-Type", "application/x-www-form-urlencoded")
+                            // the loopback port skips vmauth, so the tenant is named here
+                            .header(LogsTenant.ACCOUNT_ID_HEADER, tenant.accountId.toString())
+                            .header(LogsTenant.PROJECT_ID_HEADER, tenant.projectId.toString())
                             .POST(HttpRequest.BodyPublishers.ofString("query=$query&limit=50"))
                             .build(),
                         HttpResponse.BodyHandlers.ofString(),

@@ -1,9 +1,7 @@
 package de.solidblocks.cloud.model.tenants
 
 import de.solidblocks.base.entities.EntityName
-import de.solidblocks.base.entities.EnvironmentId
-import de.solidblocks.base.entities.EnvironmentName
-import de.solidblocks.base.entities.EnvironmentResourceId
+import de.solidblocks.base.entities.LogsAccountId
 import de.solidblocks.base.entities.ResourceGroupId
 import de.solidblocks.base.entities.ResourceGroupName
 import de.solidblocks.base.entities.ResourceGroupResourceId
@@ -17,7 +15,7 @@ import de.solidblocks.cloud.model.ModelConstants.newResourceId
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
-import de.solidblocks.cloud.model.references.EnvironmentEntityReference
+import de.solidblocks.cloud.model.environments.toEnvironmentEntityReference
 import de.solidblocks.cloud.model.references.ResourceGroupEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.status.EntityHealthRepository
@@ -84,6 +82,7 @@ class TenantsRepository(
                 id = TenantId(tenant),
                 name = TenantName(it.get(TENANTS.NAME)!!),
                 resourceId = TenantResourceId(it.get(TENANTS.RESOURCE_ID)!!),
+                logsAccountId = LogsAccountId(it.get(TENANTS.LOGS_ACCOUNT_ID)!!),
                 resourceGroups = emptyList(),
                 health = entityHealthRepository.toHealthOrDefault(it, tenant),
                 status = entityStatusRepository.toStatusOrDefault(it, tenant, TenantStatus.unknown),
@@ -146,12 +145,7 @@ class TenantsRepository(
                 ).orderBy(ENVIRONMENTS.NAME.asc())
                 .fetch()
                 .groupBy({ it.get(ENVIRONMENTS.TENANT)!! }) {
-                    EnvironmentEntityReference(
-                        EnvironmentId(it.get(ENVIRONMENTS.ID)!!),
-                        EnvironmentResourceId(it.get(ENVIRONMENTS.RESOURCE_ID)!!),
-                        EnvironmentName(it.get(ENVIRONMENTS.NAME)!!),
-                        it.toTenantEntityReference(),
-                    )
+                    it.toEnvironmentEntityReference()
                 }
 
         return tenants.map {

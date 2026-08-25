@@ -5,8 +5,8 @@ import kotlinx.serialization.json.Json
 
 /**
  * Ships the journal of [units] to VictoriaLogs, every record labelled with the ids of what runs
- * on the machine. The units are passed as JSON because a role variable can only be a string;
- * the role reads either form.
+ * on the machine, with [victoriaLogsToken] as the machine's own write credential. The units are
+ * passed as JSON because a role variable can only be a string; the role reads either form.
  */
 data class VectorServiceRole(
     val units: List<String>,
@@ -16,8 +16,7 @@ data class VectorServiceRole(
     val deploymentResourceId: String,
     val serverResourceId: String,
     val victoriaLogsUrl: String,
-    val victoriaLogsUser: String,
-    val victoriaLogsPassword: String,
+    val victoriaLogsToken: String,
 ) : TypedRole {
     init {
         require(units.isNotEmpty()) { "at least one unit is required" }
@@ -35,7 +34,6 @@ data class VectorServiceRole(
             "vector_service_deployment_resource_id" to deploymentResourceId,
             "vector_service_server_resource_id" to serverResourceId,
             "vector_service_victorialogs_url" to victoriaLogsUrl,
-            "vector_service_victorialogs_user" to victoriaLogsUser,
-            "vector_service_victorialogs_password" to victoriaLogsPassword,
+            "vector_service_victorialogs_token" to victoriaLogsToken,
         )
 }

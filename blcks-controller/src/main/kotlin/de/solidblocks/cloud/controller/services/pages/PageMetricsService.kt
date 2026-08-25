@@ -5,6 +5,7 @@ import de.solidblocks.cloud.backend.metrics.TimeSeriesGrid
 import de.solidblocks.cloud.backend.metrics.UserAgentClassifier
 import de.solidblocks.cloud.backend.metrics.UserAgentGroup
 import de.solidblocks.cloud.model.services.ServiceEntity
+import de.solidblocks.victorialogs.LogsTenant
 import de.solidblocks.victorialogs.StatsSeries
 import de.solidblocks.victorialogs.VictoriaLogsManager
 import org.springframework.stereotype.Component
@@ -31,7 +32,8 @@ class PageMetricsService(
         val grid = TimeSeriesGrid(range, now)
         return fold(
             grid,
-            victoriaLogsManager.statsQueryRange(query(page), grid.start, grid.end, range.step),
+            // caddy's access logs sit in the root tenant, told apart by their stream fields
+            victoriaLogsManager.statsQueryRange(query(page), grid.start, grid.end, range.step, LogsTenant.ROOT),
             userAgents(page, grid),
         )
     }
@@ -57,6 +59,7 @@ class PageMetricsService(
                 grid.start,
                 grid.end,
                 grid.range.step,
+                LogsTenant.ROOT,
             )
 
         val byGroup = sortedMapOf<UserAgentGroup, LongArray>(compareBy { it.ordinal })

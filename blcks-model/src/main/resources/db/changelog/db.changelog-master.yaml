@@ -31,6 +31,16 @@ databaseChangeLog:
                   constraints:
                     nullable: false
 
+        # A tenant's account at the log store, whose tenants are pairs of unsigned 32
+        # bit integers: a resource id cannot be mapped into one without hashing, and a
+        # collision would silently merge two tenants' logs. Assigned from a sequence
+        # that starts at 1 - 0 is the root tenant the platform's own writers use - and
+        # never changed, like the resource id.
+        - createSequence:
+            sequenceName: tenants_logs_account_id_seq
+            startValue: 1
+            minValue: 1
+            maxValue: 4294967295
         - createTable:
             tableName: tenants
             columns:
@@ -48,6 +58,12 @@ databaseChangeLog:
               - column:
                   name: name
                   type: varchar(256)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: logs_account_id
+                  type: bigint
+                  defaultValueComputed: nextval('tenants_logs_account_id_seq')
                   constraints:
                     nullable: false
               - column:
@@ -74,6 +90,18 @@ databaseChangeLog:
             indexName: idx_tenants_resource_id
             tableName: tenants
             unique: true
+        - createIndex:
+            columns:
+              - column:
+                  name: logs_account_id
+            indexName: idx_tenants_logs_account_id
+            tableName: tenants
+            unique: true
+        # bigint holds the unsigned range, the check keeps it to it
+        - sql:
+            sql: >-
+              ALTER TABLE tenants ADD CONSTRAINT check_tenants_logs_account_id
+              CHECK (logs_account_id BETWEEN 1 AND 4294967295)
 
         - createTable:
             tableName: users
@@ -175,6 +203,13 @@ databaseChangeLog:
             tableName: resource_groups
             unique: true
 
+        # The environment's project at the log store, the second half of the pair a
+        # tenant's account is the first of; see tenants.logs_account_id.
+        - createSequence:
+            sequenceName: environments_logs_project_id_seq
+            startValue: 1
+            minValue: 1
+            maxValue: 4294967295
         - createTable:
             tableName: environments
             columns:
@@ -187,6 +222,12 @@ databaseChangeLog:
               - column:
                   name: resource_id
                   type: varchar(12)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: logs_project_id
+                  type: bigint
+                  defaultValueComputed: nextval('environments_logs_project_id_seq')
                   constraints:
                     nullable: false
               - column:
@@ -232,6 +273,17 @@ databaseChangeLog:
             indexName: idx_environments_resource_id
             tableName: environments
             unique: true
+        - createIndex:
+            columns:
+              - column:
+                  name: logs_project_id
+            indexName: idx_environments_logs_project_id
+            tableName: environments
+            unique: true
+        - sql:
+            sql: >-
+              ALTER TABLE environments ADD CONSTRAINT check_environments_logs_project_id
+              CHECK (logs_project_id BETWEEN 1 AND 4294967295)
         # Partial unique index: at most one public-default environment per tenant.
         # Backstop for the demote-then-insert logic in EnvironmentsRepository.create,
         # which is racy without it (two concurrent creates could leave two defaults).

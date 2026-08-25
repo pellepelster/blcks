@@ -58,6 +58,23 @@ endpoints. The loopback is what makes it safe, which is why the bind address is
 hardcoded rather than exposed as a variable: only `victorialogs_loopback_port` can
 be changed, never the address it binds to.
 
+## Tenants
+
+VictoriaLogs files records per tenant, a pair of `AccountID`/`ProjectID` request
+headers, and never answers across tenants. vmauth is where that is enforced:
+
+- the platform's own writer (the controller host's caddy access logs) is a basic
+  auth user whose `headers` pin it to the root tenant `0:0`;
+- the machines a tenant's services run on write with tokens the controller mints,
+  one per server, signed with the environment's key. The token's `vm_access` claim
+  names the tenant and environment, and the jwt entry rewrites the tenant headers
+  from it - a machine cannot reach root, or another tenant, by forging headers;
+- the controller's reader passes the headers through and names the tenant it
+  queries.
+
+`victorialogs_jwt_public_keys` takes several keys so a replaced signing key and its
+predecessor overlap; tokens carry no expiry and are revoked by dropping the key.
+
 See `meta/argument_specs.yml` for all variables.
 
 ## Example playbook
@@ -83,4 +100,8 @@ See `meta/argument_specs.yml` for all variables.
           - username: ingestion
             password: "{{ victorialogs_ingest_password }}"
             paths: ["/insert/.*"]
+            # the platform's own writer, pinned to the root tenant
+            headers: ["AccountID: 0", "ProjectID: 0"]
+        victorialogs_jwt_public_keys:
+          - "{{ machine_token_signing_public_key }}"
 ```
