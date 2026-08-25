@@ -32,6 +32,13 @@ spring:
 
 solidblocks:
   root-domain: ${BLCKS_ROOT_DOMAIN:blcks.local}
+  # What the admin api authenticates with (`Authorization: Admin <token>`), the
+  # account the admin cli and the environment's own tooling reach it as. Nothing
+  # in the repo reads the property besides the security config, but an
+  # environment sets it through this variable - without it the controller
+  # generates a token nobody knows and every admin call is rejected.
+  admin:
+    token: ${BLCKS_ADMIN_TOKEN:}
   ansible-events-url: ${BLCKS_ANSIBLE_EVENTS_URL:http://localhost:8080/api/v1/ansible/events}
   ip-addresses-v4: ${BLCKS_CONTROLLER_IP_ADDRESSES_V4:}
   ip-addresses-v6: ${BLCKS_CONTROLLER_IP_ADDRESSES_V6:}
