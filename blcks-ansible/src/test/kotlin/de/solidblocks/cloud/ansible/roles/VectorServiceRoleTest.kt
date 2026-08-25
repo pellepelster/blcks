@@ -1,5 +1,10 @@
 package de.solidblocks.cloud.ansible.roles
 
+import de.solidblocks.base.entities.DeploymentResourceId
+import de.solidblocks.base.entities.EnvironmentResourceId
+import de.solidblocks.base.entities.ServerResourceId
+import de.solidblocks.base.entities.ServiceResourceId
+import de.solidblocks.base.entities.TenantResourceId
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.maps.shouldContain
 import io.kotest.matchers.shouldBe
@@ -11,11 +16,11 @@ class VectorServiceRoleTest {
         dataDir: String = "/storage/local/data/tenants/tenant1/environments/env1/services/abc123/vector",
     ) = VectorServiceRole(
         units = units,
-        tenantResourceId = "tenant1",
-        environmentResourceId = "env1",
-        serviceResourceId = "abc123",
-        deploymentResourceId = "dep1",
-        serverResourceId = "srv1",
+        tenantResourceId = TenantResourceId("tenant1"),
+        environmentResourceId = EnvironmentResourceId("env1"),
+        serviceResourceId = ServiceResourceId("abc123"),
+        deploymentResourceId = DeploymentResourceId("dep1"),
+        serverResourceId = ServerResourceId("srv1"),
         victoriaLogsUrl = "http://logs:9428",
         victoriaLogsToken = "the-token",
         dataDir = dataDir,

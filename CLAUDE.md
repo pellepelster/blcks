@@ -9,12 +9,11 @@ Multi-project Gradle build:
 - `blcks-keycloak` - Kotlin library for the Keycloak admin API (`KeycloakManager`, `KeycloakConfig`); the controller imports `KeycloakConfig` for the beans.
 - `blcks-keycloak-theme` - Keycloakify (Angular) login theme; `dockerBuild` bakes it into the `blcks-keycloak` image (`mise dev:keycloak:build`), preview via `mise dev:keycloak:storybook`.
 
-## Naming
-
-- **Everything is `blcks`**: module dirs, npm/Angular `name` fields, artifacts, and runtime identifiers - Keycloak realm, client ids, images, database, compose project (`blcks-local`), email domain (`blcks.local`).
-- **Except the JVM package and Gradle group, which stay `de.solidblocks`**: `blcks-model` holds `src/main/kotlin/de/solidblocks/…`, and `buildSrc` plugin ids stay `de.solidblocks.*-conventions`. Renaming those is a separate change.
+> **Read [ARCHITECTURE.md](ARCHITECTURE.md) before naming a type, writing a signature, or deciding where data goes.** It holds [naming](ARCHITECTURE.md#naming) - what a module, a type and an entity are called - [entity types](ARCHITECTURE.md#entity-types), which are never carried as `String` or `UUID`, and the [storage layout](ARCHITECTURE.md#storage-layout), which decides where every byte on a machine lives. Those are the standing rules. The decisions behind them, with the alternatives they were chosen over, are in [docs/adr/](docs/adr/).
 
 ## Architecture
+
+What the names in [ARCHITECTURE.md](ARCHITECTURE.md#naming) stand for: which class may talk to which, and what each may not do.
 
 - Every business entity is owned by a `<Entity>Service` in `blcks-controller`; all its business logic and orchestration lives there.
 - A `<Entity>Service` is the **only** code that talks to its own `<Entity>Repository`. Controllers and seeders go through the service.
@@ -23,13 +22,8 @@ Multi-project Gradle build:
 - **Every stored file goes through `BinaryStorage`, addressed by a `BlobPath`** - no `java.nio.file` writing, no path built from a configured root, no path stored in the database. `BlobPath` makes tenant separation part of the type, and an address derived from the owning entities cannot drift from where the bytes are.
   - Exception: **scratch handed to an external process** that needs a real path (`AnsibleRolesProvisioner`'s temp inventory; `LibvirtWrapper`'s domain XML, cloud-init seeds and images). Throwaway, never tenant data, never outlives the call.
 - **Where a byte goes on a machine is decided by the storage layout in [ARCHITECTURE.md](ARCHITECTURE.md)** - the `/storage/<type>/{data,backup}` roots, the tenant/environment/service path and the overwrite guarantees that come with them. Paths are derived in `ModelConstants` and passed to a role, never assembled at a call site.
-- Entity names are immutable, set on create only. Repositories must not expose `name` in an update path, and update DTOs must not carry one.
-- Classes owning an external system are `<System>Manager` (e.g. `KeycloakManager`), not `*Service`; they are the only code touching that system's client.
-- REST DTOs are `<Type>Request` / `<Type>Response`, in the web layer next to their controller. They are wire format only, and must **never** be referenced by a service, a manager or the model - controllers translate both ways.
 - Required `<Type>Request` attributes are non-nullable; only genuinely optional inputs are nullable.
 - **A reference from the frontend is the entity's id, never its name**: a `UUID` in the request, and the `<Type>Response` it came from exposes that `id`. Names are for display. Name lookups stay where a human types one - the admin API and `blcks-admin-cli`.
-- **The controller turns a raw `UUID` into a typed `<Entity>Id`** (`ServerTypeId(request.serverType)`); services and managers take only the typed id.
-- **Every name derived from an entity is derived in `ModelConstants`** - `serverName(...)`, `resourceGroupName(<entity>)` - never at the call site, **prefixes included**. These names are identities the provisioner reconciles against and the provider account is keyed by, so a name half-built in one place and finished in another drifts.
 
 ### Frontend patterns
 

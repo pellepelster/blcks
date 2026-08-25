@@ -32,16 +32,13 @@ resource "random_password" "pgbackrest_cipher" {
 }
 
 locals {
-  ssh_dir           = "${var.output_dir}/ssh"
-  ansible_dir       = "${var.output_dir}/ansible"
-  private_key_file  = abspath("${local.ssh_dir}/id_ed25519")
-  known_hosts_file  = abspath("${local.ssh_dir}/known_hosts")
-  ssh_config_file   = abspath("${local.ssh_dir}/config")
-  inventory_file    = "${local.ansible_dir}/inventory.yml"
-  postgres_data_dir = "${var.storage_volume_dir}/postgres"
-
-  victorialogs_data_dir = "${var.storage_volume_dir}/victorialogs"
-  logs_server_type      = var.logs_server_type != "" ? var.logs_server_type : var.server_type
+  ssh_dir          = "${var.output_dir}/ssh"
+  ansible_dir      = "${var.output_dir}/ansible"
+  private_key_file = abspath("${local.ssh_dir}/id_ed25519")
+  known_hosts_file = abspath("${local.ssh_dir}/known_hosts")
+  ssh_config_file  = abspath("${local.ssh_dir}/config")
+  inventory_file   = "${local.ansible_dir}/inventory.yml"
+  logs_server_type = var.logs_server_type != "" ? var.logs_server_type : var.server_type
 }
 
 resource "tls_private_key" "ssh" {
@@ -276,7 +273,10 @@ resource "local_sensitive_file" "ansible_inventory" {
         ansible_ssh_private_key_file = local.private_key_file
         ansible_ssh_common_args      = "-F ${local.ssh_config_file}"
 
-        storage_volume_dir = var.storage_volume_dir
+        # both hosts keep their state on an attached volume; the storage role
+        # mounts it at /storage/volume and site.yml builds every path below the
+        # roots it hands back (see ARCHITECTURE.md)
+        storage_type = "volume"
       }
     }
 
@@ -289,11 +289,10 @@ resource "local_sensitive_file" "ansible_inventory" {
         }
       }
       vars = {
-        storage_volume_device = hcloud_volume.data.linux_device
+        storage_device = hcloud_volume.data.linux_device
 
         # no dash: systemd unescapes it to "/" in the postgresql@ unit instance name
         postgres_standalone_instance_id        = "blcks_${var.name}"
-        postgres_standalone_base_data_dir      = local.postgres_data_dir
         postgres_standalone_superuser_password = random_password.postgres_superuser.result
 
         postgres_standalone_pgbackrest_enabled       = true
@@ -349,9 +348,8 @@ resource "local_sensitive_file" "ansible_inventory" {
         }
       }
       vars = {
-        storage_volume_device = hcloud_volume.logs_data.linux_device
+        storage_device = hcloud_volume.logs_data.linux_device
 
-        victorialogs_base_data_dir = local.victorialogs_data_dir
         # on every address: what faces the network is caddy's tls listener,
         # with vmauth behind it (see logs.tf for the firewall)
         victorialogs_listen_address = "0.0.0.0"

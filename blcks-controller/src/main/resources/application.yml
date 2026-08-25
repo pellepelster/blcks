@@ -43,8 +43,11 @@ solidblocks:
   ip-addresses-v4: ${BLCKS_CONTROLLER_IP_ADDRESSES_V4:}
   ip-addresses-v6: ${BLCKS_CONTROLLER_IP_ADDRESSES_V6:}
   s3:
-    data-dir: ${BLCKS_S3_ROOT:/storage/data}
-    data-dir-web: ${BLCKS_S3_DATA_DIR_WEB:/storage/data}
+    # the machine's volume storage root (see ARCHITECTURE.md); the tenant tree
+    # hangs below it, and caddy mounts that tree at the same path, so a pushed
+    # file_server root needs no remapping
+    data-dir: ${BLCKS_S3_ROOT:/storage/volume/data}
+    data-dir-web: ${BLCKS_S3_DATA_DIR_WEB:/storage/volume/data}
 
 # Actuator on its own port (binds all interfaces): never proxied nor published,
 # so /actuator/health is reachable for caddy's upstream health checks over the

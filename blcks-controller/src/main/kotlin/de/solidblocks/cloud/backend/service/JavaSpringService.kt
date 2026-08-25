@@ -5,9 +5,11 @@ import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.StorageConstants
 import de.solidblocks.base.StorageType
 import de.solidblocks.base.entities.ArtifactId
+import de.solidblocks.base.entities.ServerResourceId
 import de.solidblocks.cloud.ansible.roles.CommonRole
 import de.solidblocks.cloud.ansible.roles.JavaServiceRole
 import de.solidblocks.cloud.ansible.roles.RoleFile
+import de.solidblocks.cloud.ansible.roles.StorageRole
 import de.solidblocks.cloud.ansible.roles.VectorServiceRole
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.server.ServerService
@@ -166,7 +168,14 @@ class JavaSpringService(
             AnsibleRoles(
                 machine,
                 SecretLookup(SecretType.ServerSshPrivateKey, server.id),
-                listOfNotNull(CommonRole(), javaServiceRole(deployment), vectorServiceRole(deployment, server.resourceId.id)),
+                listOfNotNull(
+                    CommonRole(),
+                    // the machine has no volume attached, so its storage root is the local one;
+                    // it has to exist before anything writes below it
+                    StorageRole(StorageType.LOCAL),
+                    javaServiceRole(deployment),
+                    vectorServiceRole(deployment, server.resourceId),
+                ),
             )
 
         return ResourceGroup(groupName, listOf(roles))
@@ -184,17 +193,17 @@ class JavaSpringService(
      */
     private fun vectorServiceRole(
         deployment: DeploymentEntity,
-        serverResourceId: String,
+        serverResourceId: ServerResourceId,
     ): VectorServiceRole {
         val service = deployment.service
         val tenant = LogsTenant(service.resourceGroup.tenant.logsAccountId, deployment.environment.logsProjectId)
 
         return VectorServiceRole(
             units = listOf("${service.resourceId.id}.service"),
-            tenantResourceId = service.resourceGroup.tenant.resourceId.id,
-            environmentResourceId = deployment.environment.resourceId.id,
-            serviceResourceId = service.resourceId.id,
-            deploymentResourceId = deployment.resourceId.id,
+            tenantResourceId = service.resourceGroup.tenant.resourceId,
+            environmentResourceId = deployment.environment.resourceId,
+            serviceResourceId = service.resourceId,
+            deploymentResourceId = deployment.resourceId,
             serverResourceId = serverResourceId,
             victoriaLogsUrl = victoriaLogsProperties.url,
             victoriaLogsToken = logsTokenMinter.mint(serverResourceId, tenant),

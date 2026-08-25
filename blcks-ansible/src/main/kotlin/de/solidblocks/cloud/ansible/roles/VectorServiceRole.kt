@@ -1,5 +1,10 @@
 package de.solidblocks.cloud.ansible.roles
 
+import de.solidblocks.base.entities.DeploymentResourceId
+import de.solidblocks.base.entities.EnvironmentResourceId
+import de.solidblocks.base.entities.ServerResourceId
+import de.solidblocks.base.entities.ServiceResourceId
+import de.solidblocks.base.entities.TenantResourceId
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -14,11 +19,11 @@ import kotlinx.serialization.json.Json
  */
 data class VectorServiceRole(
     val units: List<String>,
-    val tenantResourceId: String,
-    val environmentResourceId: String,
-    val serviceResourceId: String,
-    val deploymentResourceId: String,
-    val serverResourceId: String,
+    val tenantResourceId: TenantResourceId,
+    val environmentResourceId: EnvironmentResourceId,
+    val serviceResourceId: ServiceResourceId,
+    val deploymentResourceId: DeploymentResourceId,
+    val serverResourceId: ServerResourceId,
     val victoriaLogsUrl: String,
     val victoriaLogsToken: String,
     val dataDir: String,
@@ -34,11 +39,11 @@ data class VectorServiceRole(
     override val vars: Map<String, String> =
         mapOf(
             "vector_service_units" to Json.encodeToString(units),
-            "vector_service_tenant_resource_id" to tenantResourceId,
-            "vector_service_environment_resource_id" to environmentResourceId,
-            "vector_service_service_resource_id" to serviceResourceId,
-            "vector_service_deployment_resource_id" to deploymentResourceId,
-            "vector_service_server_resource_id" to serverResourceId,
+            "vector_service_tenant_resource_id" to tenantResourceId.id,
+            "vector_service_environment_resource_id" to environmentResourceId.id,
+            "vector_service_service_resource_id" to serviceResourceId.id,
+            "vector_service_deployment_resource_id" to deploymentResourceId.id,
+            "vector_service_server_resource_id" to serverResourceId.id,
             "vector_service_victorialogs_url" to victoriaLogsUrl,
             "vector_service_victorialogs_token" to victoriaLogsToken,
             "vector_service_data_dir" to dataDir,

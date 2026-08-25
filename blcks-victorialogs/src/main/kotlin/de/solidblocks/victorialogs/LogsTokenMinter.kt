@@ -10,6 +10,7 @@ import com.nimbusds.jose.jwk.ECKey
 import com.nimbusds.jose.jwk.gen.ECKeyGenerator
 import com.nimbusds.jwt.JWTClaimsSet
 import com.nimbusds.jwt.SignedJWT
+import de.solidblocks.base.entities.ServerResourceId
 import org.bouncycastle.jce.ECNamedCurveTable
 import org.bouncycastle.jce.provider.BouncyCastleProvider
 import org.bouncycastle.jce.spec.ECPublicKeySpec
@@ -57,7 +58,7 @@ class LogsTokenMinter(
             "\n-----END PUBLIC KEY-----\n"
 
     fun mint(
-        serverResourceId: String,
+        serverResourceId: ServerResourceId,
         tenant: LogsTenant,
         issuedAt: Instant = Instant.now(),
     ): String {
@@ -67,7 +68,7 @@ class LogsTokenMinter(
             JWTClaimsSet
                 .Builder()
                 .issuer(ISSUER)
-                .subject(serverResourceId)
+                .subject(serverResourceId.id)
                 .issueTime(Date.from(issuedAt))
                 .expirationTime(Date.from(issuedAt.plus(VALIDITY_DAYS, ChronoUnit.DAYS)))
                 .claim(SCOPE_CLAIM, WRITE_SCOPE)

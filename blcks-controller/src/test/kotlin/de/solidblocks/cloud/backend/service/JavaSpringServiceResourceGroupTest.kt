@@ -1,7 +1,9 @@
 package de.solidblocks.cloud.backend.service
 
 import com.nimbusds.jwt.SignedJWT
+import de.solidblocks.base.StorageType
 import de.solidblocks.cloud.ansible.roles.CommonRole
+import de.solidblocks.cloud.ansible.roles.StorageRole
 import de.solidblocks.cloud.ansible.roles.VectorServiceRole
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
@@ -13,6 +15,8 @@ import de.solidblocks.provisioner.libvirt.LibvirtVmLookup
 import de.solidblocks.victorialogs.LogsTokenMinter
 import de.solidblocks.victorialogs.VictoriaLogsProperties
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.comparables.shouldBeLessThan
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
@@ -60,6 +64,12 @@ class JavaSpringServiceResourceGroupTest
             // the machine belongs to the server's own group; the deployment only references it
             val roles = group.resources.single().shouldBeInstanceOf<AnsibleRoles>()
             roles.roles.first().shouldBeInstanceOf<CommonRole>()
+            // the machine has no volume, so its storage root is the local one, and it is
+            // prepared before the roles that write below it
+            val storage = roles.roles.filterIsInstance<StorageRole>().single()
+            storage.type shouldBe StorageType.LOCAL
+            storage.device.shouldBeNull()
+            roles.roles.indexOf(storage) shouldBeLessThan roles.roles.indexOfFirst { it is VectorServiceRole }
             roles.server
                 .shouldBeInstanceOf<LibvirtVmLookup>()
                 .name shouldBe fixture.server.name.name
@@ -93,11 +103,11 @@ class JavaSpringServiceResourceGroupTest
             // the unit the java_service role installs, named after the service's resource id:
             // the account it runs as is named the same, and linux caps that at 32 characters
             vector.units shouldBe listOf("${fixture.service.resourceId.id}.service")
-            vector.tenantResourceId shouldBe fixture.tenant.resourceId.id
-            vector.environmentResourceId shouldBe fixture.environment.resourceId.id
-            vector.serviceResourceId shouldBe fixture.service.resourceId.id
-            vector.deploymentResourceId shouldBe deployment.resourceId.id
-            vector.serverResourceId shouldBe fixture.server.resourceId.id
+            vector.tenantResourceId shouldBe fixture.tenant.resourceId
+            vector.environmentResourceId shouldBe fixture.environment.resourceId
+            vector.serviceResourceId shouldBe fixture.service.resourceId
+            vector.deploymentResourceId shouldBe deployment.resourceId
+            vector.serverResourceId shouldBe fixture.server.resourceId
             vector.victoriaLogsUrl shouldBe victoriaLogsProperties.url
 
             // the machine's own credential: signed by the controller, for this server, and for
