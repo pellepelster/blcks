@@ -1,6 +1,6 @@
 package de.solidblocks.cloud.backend.domain
 
-import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.base.SolidblocksAddressesConfiguration
 import de.solidblocks.cloud.backend.dns.DnsValidator
 import de.solidblocks.cloud.backend.domain.model.DnsEntryHealth
 import de.solidblocks.cloud.backend.domain.model.DnsEntryResponse
@@ -26,7 +26,7 @@ class DomainsControllerVerifyTest
     ) {
         // a fixed pair of addresses, so the checks do not depend on the test host's network
         private val configuration =
-            SolidblocksBaseConfiguration(
+            SolidblocksAddressesConfiguration(
                 ipAddressesV4 = listOf("192.0.2.1"),
                 ipAddressesV6 = listOf("2001:db8::1"),
             )

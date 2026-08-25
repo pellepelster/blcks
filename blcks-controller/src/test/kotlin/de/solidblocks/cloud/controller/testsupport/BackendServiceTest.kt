@@ -11,6 +11,10 @@ import org.springframework.test.context.ActiveProfiles
  * Selects `application-test.yml`, which overlays the application's own `application.yml` rather
  * than replacing it - a test therefore runs against the real configuration with only the local
  * database and a few test-only values swapped in.
+ *
+ * That file lives in `src/test/resources` and must stay the only one: spring loads the first
+ * `application-test.yml` on the classpath, so a second copy under `src/main/resources` is not
+ * merged but silently ignored, and whatever it configures never reaches a test.
  */
 const val TEST_PROFILE = "test"
 

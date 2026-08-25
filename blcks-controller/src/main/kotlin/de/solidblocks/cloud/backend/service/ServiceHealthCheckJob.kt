@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.service
 
+import de.solidblocks.base.SolidblocksServicesConfiguration
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.controller.jobs.BaseHealthCheckJob
@@ -21,10 +22,12 @@ import java.util.UUID
 class ServiceHealthCheckJob(
     applicationContext: ApplicationContext,
     repository: ServicesRepository,
+    jobConfiguration: SolidblocksServicesConfiguration,
 ) : BaseHealthCheckJob<ServiceEntity, ServiceId>(
         applicationContext,
         repository,
         ServiceHealthCheckJob::class,
+        jobConfiguration,
     ) {
     override fun healthCheck(
         entity: ServiceEntity,

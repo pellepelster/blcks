@@ -1,6 +1,5 @@
 package de.solidblocks.cloud.controller.jobs
 
-import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.entities.Entity
 import de.solidblocks.base.entities.EntityId
 import de.solidblocks.base.entities.EntityResourceId
@@ -39,7 +38,6 @@ class JobManager(
     val scheduler: Scheduler,
     val dslContext: DSLContext,
     private val environment: Environment,
-    private val baseConfiguration: SolidblocksBaseConfiguration,
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -307,6 +305,7 @@ class JobManager(
     fun <T, ID, RESOURCE, S> createAndScheduleDiffJob(
         entity: T,
         jobClazz: Class<out BaseResourceGroupDiffJob<T, ID, RESOURCE, S>>,
+        interval: Int,
     ) where T : ResourceEntity<ID, RESOURCE>,
             T : HasEntityStatus<S>,
             ID : EntityId,
@@ -320,9 +319,7 @@ class JobManager(
                 TriggerBuilder
                     .newTrigger()
                     .withIdentity(jobName(jobClazz), jobGroupName(entity))
-                    .withSchedule(
-                        simpleSchedule().repeatForever().withIntervalInSeconds(baseConfiguration.diffCheckInterval),
-                    )
+                    .withSchedule(simpleSchedule().repeatForever().withIntervalInSeconds(interval))
 
             scheduler.scheduleJobs(mapOf(ensureJob(jobClazz, entity) to setOf(trigger.build())), true)
         }

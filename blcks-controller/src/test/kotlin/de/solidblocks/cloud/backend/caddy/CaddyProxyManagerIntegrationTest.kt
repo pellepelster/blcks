@@ -83,7 +83,7 @@ private const val MANAGEMENT_PORT = 18098
         "solidblocks.ssl-disable=true",
         // the application runs on the host; testcontainers exposes it to the container
         // under this alias (see exposeHostPorts below)
-        "solidblocks.local-address=http://host.testcontainers.internal:$APPLICATION_PORT",
+        "solidblocks.addresses.local-address=http://host.testcontainers.internal:$APPLICATION_PORT",
         "management.server.port=$MANAGEMENT_PORT",
         "solidblocks.s3.data-dir-web=$CONTAINER_PAGES_ROOT",
         "solidblocks.s3.data-dir=${'$'}{java.io.tmpdir}/caddy-proxy-test-s3",

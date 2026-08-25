@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.tenant
 
+import de.solidblocks.base.SolidblocksTenantsConfiguration
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.controller.jobs.BaseHealthCheckJob
@@ -20,10 +21,12 @@ import java.util.UUID
 class TenantHealthCheckJob(
     applicationContext: ApplicationContext,
     repository: TenantsRepository,
+    jobConfiguration: SolidblocksTenantsConfiguration,
 ) : BaseHealthCheckJob<TenantEntity, TenantId>(
         applicationContext,
         repository,
         TenantHealthCheckJob::class,
+        jobConfiguration,
     ) {
     override fun healthCheck(
         entity: TenantEntity,

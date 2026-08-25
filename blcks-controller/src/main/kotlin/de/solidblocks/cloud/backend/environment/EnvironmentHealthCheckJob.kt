@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.environment
 
+import de.solidblocks.base.SolidblocksEnvironmentsConfiguration
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.controller.jobs.BaseHealthCheckJob
@@ -21,10 +22,12 @@ import java.util.UUID
 class EnvironmentHealthCheckJob(
     applicationContext: ApplicationContext,
     repository: EnvironmentsRepository,
+    jobConfiguration: SolidblocksEnvironmentsConfiguration,
 ) : BaseHealthCheckJob<EnvironmentEntity, EnvironmentId>(
         applicationContext,
         repository,
         EnvironmentHealthCheckJob::class,
+        jobConfiguration,
     ) {
     override fun healthCheck(
         entity: EnvironmentEntity,

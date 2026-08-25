@@ -2,7 +2,7 @@ package de.solidblocks.cloud.backend.takeout
 
 import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
-import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.base.SolidblocksTakeoutConfiguration
 import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TakeoutId
@@ -41,7 +41,7 @@ class TakeoutService(
     private val serviceManagerRegistry: ServiceManagerRegistry,
     private val storage: BinaryStorage,
     private val jobManager: JobManager,
-    private val baseConfiguration: SolidblocksBaseConfiguration,
+    private val takeoutConfiguration: SolidblocksTakeoutConfiguration,
     private val environment: Environment,
 ) {
     private val logger = KotlinLogging.logger {}
@@ -138,7 +138,7 @@ class TakeoutService(
     fun expiresAt(takeout: TakeoutEntity): Instant? =
         takeout.finished
             ?.takeIf { takeout.status == TakeoutStatus.finished }
-            ?.plus(baseConfiguration.takeoutRetentionDays.toLong(), ChronoUnit.DAYS)
+            ?.plus(takeoutConfiguration.retentionDays.toLong(), ChronoUnit.DAYS)
 
     /**
      * The archive of a finished takeout, or null when there is nothing to download -
@@ -177,8 +177,8 @@ class TakeoutService(
      * ever requesting another takeout.
      */
     @Scheduled(
-        initialDelayString = "\${solidblocks.takeout-sweep-interval-seconds:300}",
-        fixedDelayString = "\${solidblocks.takeout-sweep-interval-seconds:300}",
+        initialDelayString = "\${solidblocks.takeout.sweep-interval-seconds:300}",
+        fixedDelayString = "\${solidblocks.takeout.sweep-interval-seconds:300}",
         timeUnit = TimeUnit.SECONDS,
     )
     fun sweepPeriodically() {
@@ -194,8 +194,8 @@ class TakeoutService(
      * configured one.
      */
     fun sweep(
-        expireBefore: OffsetDateTime = modelNow().minusDays(baseConfiguration.takeoutRetentionDays.toLong()),
-        staleBefore: OffsetDateTime = modelNow().minusMinutes(baseConfiguration.takeoutStaleMinutes.toLong()),
+        expireBefore: OffsetDateTime = modelNow().minusDays(takeoutConfiguration.retentionDays.toLong()),
+        staleBefore: OffsetDateTime = modelNow().minusMinutes(takeoutConfiguration.staleMinutes.toLong()),
     ) {
         val expirable = repository.listExpirable(expireBefore, adminPermissions())
         expirable.forEach { takeout ->
@@ -208,7 +208,7 @@ class TakeoutService(
 
         val stale = repository.listStaleRunning(staleBefore, adminPermissions())
         stale.forEach { takeout ->
-            repository.markFailed(takeout.id, "abandoned: no result after ${baseConfiguration.takeoutStaleMinutes} minutes")
+            repository.markFailed(takeout.id, "abandoned: no result after ${takeoutConfiguration.staleMinutes} minutes")
             logger.warn { "reclaimed abandoned ${takeout.logText()}" }
         }
     }
@@ -226,6 +226,6 @@ class TakeoutService(
         )
 
     private fun scheduleJob(takeout: TakeoutEntity) {
-        jobManager.createAndScheduleJob(takeout, TakeoutJob::class.java, baseConfiguration.takeoutInterval)
+        jobManager.createAndScheduleJob(takeout, TakeoutJob::class.java, takeoutConfiguration.interval)
     }
 }

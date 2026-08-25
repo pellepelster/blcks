@@ -1,6 +1,6 @@
 package de.solidblocks.cloud.controller.jobs
 
-import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.base.JobConfiguration
 import de.solidblocks.base.entities.Entity
 import de.solidblocks.base.entities.EntityId
 import de.solidblocks.cloud.api.health.HealthStatus
@@ -14,10 +14,9 @@ abstract class BaseHealthCheckJob<T : Entity<ID>, ID : EntityId>(
     applicationContext: ApplicationContext,
     repository: Repository<T, ID>,
     loggerName: KClass<*>,
+    private val jobConfiguration: JobConfiguration,
 ) : BaseEntityJob<T, ID>(applicationContext, repository, loggerName) {
     private val entityHealthService = applicationContext.getBean(EntityHealthService::class.java)
-
-    private val baseConfiguration = applicationContext.getBean(SolidblocksBaseConfiguration::class.java)
 
     // Health checks only observe the entity; sharing the entity lock with the
     // diff/apply jobs starves them when the triggers fire on the same tick.
@@ -44,9 +43,9 @@ abstract class BaseHealthCheckJob<T : Entity<ID>, ID : EntityId>(
         // recovery is detected quickly; healthy entities back off to the normal one.
         val interval =
             if (health == HealthStatus.healthy) {
-                baseConfiguration.healthCheckInterval
+                jobConfiguration.healthCheckInterval
             } else {
-                baseConfiguration.healthCheckFailedInterval
+                jobConfiguration.healthCheckFailedInterval
             }
         jobManager.rescheduleJob(entity, javaClass, interval)
 

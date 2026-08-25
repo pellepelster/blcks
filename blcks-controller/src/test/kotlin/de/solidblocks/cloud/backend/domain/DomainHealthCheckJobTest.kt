@@ -1,6 +1,6 @@
 package de.solidblocks.cloud.backend.domain
 
-import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.base.SolidblocksDomainsConfiguration
 import de.solidblocks.cloud.backend.Constants.jobGroupName
 import de.solidblocks.cloud.backend.dns.DnsValidator
 import de.solidblocks.cloud.backend.log.ActivityLogService
@@ -32,7 +32,7 @@ class DomainHealthCheckJobTest
         private val activityLogService: ActivityLogService,
         private val job: DomainHealthCheckJob,
         private val scheduler: Scheduler,
-        private val baseConfiguration: SolidblocksBaseConfiguration,
+        private val domainsConfiguration: SolidblocksDomainsConfiguration,
     ) {
         @MockitoBean
         val dnsValidator: DnsValidator = mock()
@@ -79,13 +79,13 @@ class DomainHealthCheckJobTest
             val tenant = modelTestbed.tenantFixture().tenant
             val domain = domainService.create(tenant.id, "example.com", adminPermissions())
 
-            trigger(domain).repeatInterval shouldBe baseConfiguration.healthCheckInterval * 1000L
+            trigger(domain).repeatInterval shouldBe domainsConfiguration.healthCheckInterval * 1000L
 
             runCheck(domain, pointsTo = false)
-            trigger(domain).repeatInterval shouldBe baseConfiguration.healthCheckFailedInterval * 1000L
+            trigger(domain).repeatInterval shouldBe domainsConfiguration.healthCheckFailedInterval * 1000L
 
             runCheck(domain, pointsTo = true)
-            trigger(domain).repeatInterval shouldBe baseConfiguration.healthCheckInterval * 1000L
+            trigger(domain).repeatInterval shouldBe domainsConfiguration.healthCheckInterval * 1000L
         }
 
         @Test

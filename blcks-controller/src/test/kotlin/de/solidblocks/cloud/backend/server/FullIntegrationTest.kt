@@ -68,7 +68,7 @@ class FullIntegrationTest
             @DynamicPropertySource
             fun ansibleEventsProperties(registry: DynamicPropertyRegistry) {
                 registry.add("server.port") { port }
-                registry.add("solidblocks.ansible-events-url") { "http://localhost:$port/api/v1/ansible/events" }
+                registry.add("solidblocks.addresses.ansible-events-url") { "http://localhost:$port/api/v1/ansible/events" }
             }
         }
 

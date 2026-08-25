@@ -1,6 +1,6 @@
 package de.solidblocks.cloud.backend.domain
 
-import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.base.SolidblocksAddressesConfiguration
 import de.solidblocks.base.entities.DomainId
 import de.solidblocks.cloud.backend.dns.DnsCheckStatus
 import de.solidblocks.cloud.backend.dns.DnsRecordCheck
@@ -36,7 +36,7 @@ import java.util.UUID
 @RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
 class DomainsController(
     private val domainService: DomainService,
-    private val baseConfiguration: SolidblocksBaseConfiguration,
+    private val addressesConfiguration: SolidblocksAddressesConfiguration,
     private val dnsValidator: DnsValidator,
 ) {
     @Operation(operationId = "createDomain")
@@ -82,8 +82,8 @@ class DomainsController(
         val checks =
             dnsValidator.check(
                 domain.name.name,
-                baseConfiguration.effectiveIpAddressesV4,
-                baseConfiguration.effectiveIpAddressesV6,
+                addressesConfiguration.effectiveIpAddressesV4,
+                addressesConfiguration.effectiveIpAddressesV6,
             )
 
         return DomainVerifyResponse(entries = checks.map { it.toResponse() })

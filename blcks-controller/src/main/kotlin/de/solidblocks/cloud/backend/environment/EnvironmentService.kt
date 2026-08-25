@@ -1,7 +1,7 @@
 package de.solidblocks.cloud.backend.environment
 
 import de.solidblocks.base.RandomSecrets
-import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.base.SolidblocksEnvironmentsConfiguration
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.cloud.api.resources.ResourceGroup
@@ -38,7 +38,7 @@ class EnvironmentService(
     private val activityLogService: ActivityLogService,
     private val secretService: SecretService,
     private val jobManager: JobManager,
-    private val baseConfiguration: SolidblocksBaseConfiguration,
+    private val environmentsConfiguration: SolidblocksEnvironmentsConfiguration,
     // lazy: servers are created into environments, so the server service - and through the
     // factories reporting addresses back to it, the registry - depends on this one
     @Lazy private val serverResourcesFactoryRegistry: ServerResourcesFactoryRegistry,
@@ -216,11 +216,11 @@ class EnvironmentService(
 
     private fun createJobs(entity: EnvironmentEntity) {
         logger.info { "creating jobs for ${entity.logText()}" }
-        jobManager.createAndScheduleDiffJob(entity, EnvironmentDiffJob::class.java)
+        jobManager.createAndScheduleDiffJob(entity, EnvironmentDiffJob::class.java, environmentsConfiguration.diffCheckInterval)
         jobManager.createAndScheduleJob(
             entity,
             EnvironmentHealthCheckJob::class.java,
-            baseConfiguration.healthCheckInterval,
+            environmentsConfiguration.healthCheckInterval,
         )
     }
 }

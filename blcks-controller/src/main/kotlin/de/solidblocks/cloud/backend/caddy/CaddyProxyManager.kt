@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.caddy
 
+import de.solidblocks.base.SolidblocksAddressesConfiguration
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.entities.ServiceResourceId
 import de.solidblocks.base.entities.TenantResourceId
@@ -45,6 +46,7 @@ import java.util.concurrent.TimeUnit
 class CaddyProxyManager(
     private val caddyManager: CaddyManager,
     private val baseConfiguration: SolidblocksBaseConfiguration,
+    private val addressesConfiguration: SolidblocksAddressesConfiguration,
     private val environment: Environment,
     private val keycloakProperties: KeycloakProperties,
     // these reach back into the service layer, which collects the service managers
@@ -389,7 +391,7 @@ class CaddyProxyManager(
             }
         }
 
-    private fun upstream(): String = hostAndPort(baseConfiguration.localAddress)
+    private fun upstream(): String = hostAndPort(addressesConfiguration.localAddress)
 
     /** `host:port` of an absolute url, as caddy dials upstreams. */
     private fun hostAndPort(url: String): String {

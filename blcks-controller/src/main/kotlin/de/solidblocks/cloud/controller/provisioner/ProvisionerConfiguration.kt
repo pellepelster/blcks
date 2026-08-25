@@ -1,6 +1,6 @@
 package de.solidblocks.cloud.controller.provisioner
 
-import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.base.SolidblocksAddressesConfiguration
 import de.solidblocks.cloud.api.ResourceLookupProvider
 import de.solidblocks.cloud.api.ResourceProvisioner
 import de.solidblocks.cloud.backend.deployment.DeploymentService
@@ -21,14 +21,14 @@ class ProvisionerConfiguration {
     fun provisionerFactory(
         lookupProviders: List<ResourceLookupProvider<*, *>>,
         provisioners: List<ResourceProvisioner<*, *, *>>,
-        baseConfiguration: SolidblocksBaseConfiguration,
+        addressesConfiguration: SolidblocksAddressesConfiguration,
         // lazy: DeploymentService reaches PagesService through the manager registry, and building
         // that whole chain just to answer a per-run question would tie bean construction in knots
         @Lazy deploymentService: DeploymentService,
     ) = ProvisionerFactory(
         lookupProviders,
         provisioners,
-        baseConfiguration.ansibleEventsUrl,
+        addressesConfiguration.ansibleEventsUrl,
         deploymentService::lastProvisionerRunSuccessful,
     )
 }

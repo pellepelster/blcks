@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.caddy
 
+import de.solidblocks.base.SolidblocksAddressesConfiguration
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.entities.ServiceResourceId
 import de.solidblocks.base.entities.TenantResourceId
@@ -39,8 +40,10 @@ class CaddyProxyManagerTest {
         caddyManager,
         SolidblocksBaseConfiguration(
             rootDomain = "example.com",
-            localAddress = "http://backend.example.internal:9090",
             sslDisable = sslDisable,
+        ),
+        SolidblocksAddressesConfiguration(
+            localAddress = "http://backend.example.internal:9090",
         ),
         MockEnvironment(),
         KeycloakProperties(

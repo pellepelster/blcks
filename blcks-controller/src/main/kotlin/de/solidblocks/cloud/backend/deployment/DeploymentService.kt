@@ -2,6 +2,7 @@ package de.solidblocks.cloud.backend.deployment
 
 import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
+import de.solidblocks.base.SolidblocksDeploymentsConfiguration
 import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.base.entities.EnvironmentId
@@ -51,6 +52,7 @@ class DeploymentService(
     private val activityLogService: ActivityLogService,
     private val jobManager: JobManager,
     private val ansibleEventsService: AnsibleEventsService,
+    private val deploymentsConfiguration: SolidblocksDeploymentsConfiguration,
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -185,7 +187,7 @@ class DeploymentService(
 
     private fun createJobs(deployment: DeploymentEntity) {
         logger.info { "creating jobs for ${deployment.logText()}" }
-        jobManager.createAndScheduleDiffJob(deployment, DeploymentDiffJob::class.java)
+        jobManager.createAndScheduleDiffJob(deployment, DeploymentDiffJob::class.java, deploymentsConfiguration.diffCheckInterval)
     }
 
     /**

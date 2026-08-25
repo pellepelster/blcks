@@ -101,7 +101,7 @@ class JavaSpringServiceHetznerIntegrationTest
             @DynamicPropertySource
             fun ports(registry: DynamicPropertyRegistry) {
                 registry.add("server.port") { serverPort }
-                registry.add("solidblocks.ansible-events-url") { ansibleEventsUrl(serverPort) }
+                registry.add("solidblocks.addresses.ansible-events-url") { ansibleEventsUrl(serverPort) }
                 // what the controller hands the machine's shipper; the fallbacks only keep the
                 // context bootable when the test is going to be skipped anyway
                 registry.add("victorialogs.url") { INGEST_URL ?: "http://localhost:9428" }

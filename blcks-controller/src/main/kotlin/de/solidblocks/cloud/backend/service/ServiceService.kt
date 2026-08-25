@@ -2,7 +2,7 @@ package de.solidblocks.cloud.backend.service
 
 import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
-import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.base.SolidblocksServicesConfiguration
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.cloud.backend.log.ActivityLogService
@@ -30,7 +30,7 @@ class ServiceService(
     private val serviceManagerRegistry: ServiceManagerRegistry,
     private val jobManager: JobManager,
     private val activityLogService: ActivityLogService,
-    private val baseConfiguration: SolidblocksBaseConfiguration,
+    private val servicesConfiguration: SolidblocksServicesConfiguration,
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -77,12 +77,12 @@ class ServiceService(
         jobManager.createAndScheduleJob(
             service,
             ServiceHealthCheckJob::class.java,
-            baseConfiguration.healthCheckInterval,
+            servicesConfiguration.healthCheckInterval,
         )
         jobManager.createAndScheduleJob(
             service,
             ServiceDiffJob::class.java,
-            baseConfiguration.diffCheckInterval,
+            servicesConfiguration.diffCheckInterval,
         )
     }
 

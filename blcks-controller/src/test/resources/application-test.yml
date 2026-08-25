@@ -18,6 +18,25 @@ keycloak:
     password: test
 
 solidblocks:
+  # every entity type's jobs run at the same fast cadence under test
+  tenants:
+    diff-check-interval: 5
+    health-check-interval: 5
+  environments:
+    diff-check-interval: 5
+    health-check-interval: 5
+  servers:
+    diff-check-interval: 5
+    health-check-interval: 5
+  deployments:
+    diff-check-interval: 5
+    health-check-interval: 5
+  domains:
+    diff-check-interval: 5
+    health-check-interval: 5
+  services:
+    diff-check-interval: 5
+    health-check-interval: 5
   # No public dns and no certificate to be had for the test root domain, so caddy must not
   # add its automatic http -> https redirect - it would answer every request with a 308
   # instead of serving. The local profile disables it for the same reason.

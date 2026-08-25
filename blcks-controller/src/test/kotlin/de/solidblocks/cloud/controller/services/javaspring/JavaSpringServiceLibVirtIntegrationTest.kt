@@ -70,7 +70,7 @@ class JavaSpringServiceLibVirtIntegrationTest
             @DynamicPropertySource
             fun ports(registry: DynamicPropertyRegistry) {
                 registry.add("server.port") { serverPort }
-                registry.add("solidblocks.ansible-events-url") { ansibleEventsUrl(serverPort) }
+                registry.add("solidblocks.addresses.ansible-events-url") { ansibleEventsUrl(serverPort) }
             }
 
             private const val PROVIDER = "libvirt-local"

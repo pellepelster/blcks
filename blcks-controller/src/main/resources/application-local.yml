@@ -5,7 +5,8 @@ spring:
     password: postgres
 
 solidblocks:
-  local-address: http://host.docker.internal:8080
+  addresses:
+    local-address: http://host.docker.internal:8080
   ssl-disable: true
   admin:
     token: aaaa-bbbb-cccc

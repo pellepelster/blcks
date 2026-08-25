@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.server
 
+import de.solidblocks.base.SolidblocksServersConfiguration
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.controller.jobs.BaseHealthCheckJob
@@ -18,10 +19,12 @@ class ServerHealthCheckJob(
     applicationContext: ApplicationContext,
     repository: EnvironmentServersRepository,
     val serverService: ServerService,
+    jobConfiguration: SolidblocksServersConfiguration,
 ) : BaseHealthCheckJob<EnvironmentServerEntity, ServerId>(
         applicationContext,
         repository,
         ServerHealthCheckJob::class,
+        jobConfiguration,
     ) {
     override fun healthCheck(
         entity: EnvironmentServerEntity,

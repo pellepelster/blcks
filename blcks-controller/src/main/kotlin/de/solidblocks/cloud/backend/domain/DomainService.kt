@@ -2,7 +2,7 @@ package de.solidblocks.cloud.backend.domain
 
 import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
-import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.base.SolidblocksDomainsConfiguration
 import de.solidblocks.base.entities.DomainId
 import de.solidblocks.base.entities.DomainName
 import de.solidblocks.base.entities.ServiceId
@@ -27,7 +27,7 @@ class DomainService(
     private val repository: DomainsRepository,
     private val jobManager: JobManager,
     private val activityLogService: ActivityLogService,
-    private val baseConfiguration: SolidblocksBaseConfiguration,
+    private val domainsConfiguration: SolidblocksDomainsConfiguration,
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -70,12 +70,12 @@ class DomainService(
         jobManager.createAndScheduleJob(
             domain,
             DomainHealthCheckJob::class.java,
-            baseConfiguration.healthCheckInterval,
+            domainsConfiguration.healthCheckInterval,
         )
         jobManager.createAndScheduleJob(
             domain,
             DomainDiffJob::class.java,
-            baseConfiguration.diffCheckInterval,
+            domainsConfiguration.diffCheckInterval,
         )
     }
 

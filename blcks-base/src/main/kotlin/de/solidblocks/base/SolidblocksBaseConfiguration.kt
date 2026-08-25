@@ -1,9 +1,6 @@
 package de.solidblocks.base
 
 import org.springframework.boot.context.properties.ConfigurationProperties
-import java.net.DatagramSocket
-import java.net.InetAddress
-import java.net.URI
 
 @ConfigurationProperties(prefix = "solidblocks")
 data class SolidblocksBaseConfiguration(
@@ -11,12 +8,6 @@ data class SolidblocksBaseConfiguration(
     val prod: Boolean = false,
     val secretKeys: Map<Int, String> = mapOf(1 to INSECURE_DEFAULT_SECRET_KEY),
     val rootDomain: String = "blcks.local",
-    /** IPv4 addresses this controller is reachable at - what customer domains must point to with an A record. */
-    val ipAddressesV4: List<String> = emptyList(),
-    /** IPv6 addresses (AAAA records); when empty no AAAA record is expected of a domain. */
-    val ipAddressesV6: List<String> = emptyList(),
-    /** Address other components (e.g. Caddy) use to reach this application. */
-    val localAddress: String = "http://localhost:8080",
     /**
      * Serve the environment over plain http: no certificates are requested and
      * generated urls stay http. Meant for environments without public dns, where
@@ -24,24 +15,7 @@ data class SolidblocksBaseConfiguration(
      */
     val sslDisable: Boolean = false,
     val debug: Boolean = false,
-    val diffCheckInterval: Int = 30,
-    /** Seconds between health checks while an entity is healthy. */
-    val healthCheckInterval: Int = 30,
-    /** Seconds between health checks while an entity is unhealthy, for faster recovery detection. */
-    val healthCheckFailedInterval: Int = 15,
-    val ansibleEventsUrl: String = "http://localhost:8080/api/v1/ansible/events",
-    /** Seconds between retries of a requested takeout until it completes. */
-    val takeoutInterval: Int = 60,
-    val takeoutRetentionDays: Int = 7,
-    /** Must exceed the job's lock duration, or a slow export is failed while it is still writing. */
-    val takeoutStaleMinutes: Int = 60,
 ) {
-    val effectiveIpAddressesV4: List<String> by lazy {
-        ipAddressesV4.cleaned().ifEmpty { listOf(primaryIpAddress()) }
-    }
-
-    val effectiveIpAddressesV6: List<String> by lazy { ipAddressesV6.cleaned() }
-
     val activeKeyVersion: Int get() = secretKeys.keys.max()
 
     val activeKey: String get() = secretKeys.getValue(activeKeyVersion)
@@ -51,8 +25,6 @@ data class SolidblocksBaseConfiguration(
 
     init {
         require(rootDomain.isNotBlank()) { "solidblocks.root-domain must not be blank" }
-        require(localAddress.isNotBlank()) { "solidblocks.local-address must not be blank" }
-        require(!URI(localAddress).host.isNullOrBlank()) { "solidblocks.local-address must be an absolute url" }
         require(secretKeys.isNotEmpty()) { "solidblocks.secret-keys must contain at least one key" }
         require(secretKeys.keys.all { it >= 1 }) { "solidblocks.secret-keys versions must be >= 1" }
         require(secretKeys.values.none { it.isBlank() }) { "solidblocks.secret-keys must not contain blank keys" }
@@ -69,18 +41,3 @@ data class SolidblocksBaseConfiguration(
 
     fun scheme() = if (sslDisable) "http" else "https"
 }
-
-private fun List<String>.cleaned() = map { it.trim() }.filter { it.isNotEmpty() }
-
-/**
- * The address of the system's primary network interface: connecting a UDP socket
- * sends no packets but selects the interface the default route would use. Falls
- * back to the local host address when there is no route at all.
- */
-private fun primaryIpAddress(): String =
-    runCatching {
-        DatagramSocket().use { socket ->
-            socket.connect(InetAddress.getByName("8.8.8.8"), 53)
-            socket.localAddress.hostAddress
-        }
-    }.getOrElse { InetAddress.getLocalHost().hostAddress }

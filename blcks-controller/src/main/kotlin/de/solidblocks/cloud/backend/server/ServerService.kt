@@ -1,7 +1,7 @@
 package de.solidblocks.cloud.backend.server
 
 import de.solidblocks.base.RandomSecrets
-import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.base.SolidblocksServersConfiguration
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerName
@@ -59,7 +59,7 @@ class ServerService(
     private val activityLogService: ActivityLogService,
     private val secretService: SecretService,
     private val jobManager: JobManager,
-    private val baseConfiguration: SolidblocksBaseConfiguration,
+    private val serversConfiguration: SolidblocksServersConfiguration,
     // lazy: the factories report applied addresses back through this service
     @Lazy private val serverResourcesFactoryRegistry: ServerResourcesFactoryRegistry,
 ) {
@@ -180,11 +180,11 @@ class ServerService(
 
     private fun createJobs(entity: EnvironmentServerEntity) {
         logger.info { "creating jobs for ${entity.logText()}" }
-        jobManager.createAndScheduleDiffJob(entity, ServerDiffJob::class.java)
+        jobManager.createAndScheduleDiffJob(entity, ServerDiffJob::class.java, serversConfiguration.diffCheckInterval)
         jobManager.createAndScheduleJob(
             entity,
             ServerHealthCheckJob::class.java,
-            baseConfiguration.healthCheckInterval,
+            serversConfiguration.healthCheckInterval,
         )
     }
 

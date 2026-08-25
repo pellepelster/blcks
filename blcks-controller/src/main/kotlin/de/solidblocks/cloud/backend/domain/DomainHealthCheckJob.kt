@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.backend.domain
 
-import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.base.SolidblocksAddressesConfiguration
+import de.solidblocks.base.SolidblocksDomainsConfiguration
 import de.solidblocks.base.entities.DomainId
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.dns.DnsValidator
@@ -19,11 +20,13 @@ class DomainHealthCheckJob(
     applicationContext: ApplicationContext,
     repository: DomainsRepository,
     private val dnsValidator: DnsValidator,
-    private val baseConfiguration: SolidblocksBaseConfiguration,
+    jobConfiguration: SolidblocksDomainsConfiguration,
+    private val addressesConfiguration: SolidblocksAddressesConfiguration,
 ) : BaseHealthCheckJob<DomainEntity, DomainId>(
         applicationContext,
         repository,
         DomainHealthCheckJob::class,
+        jobConfiguration,
     ) {
     override fun healthCheck(
         entity: DomainEntity,
@@ -31,8 +34,8 @@ class DomainHealthCheckJob(
     ): HealthStatus =
         if (dnsValidator.pointsTo(
                 entity.name.name,
-                baseConfiguration.effectiveIpAddressesV4,
-                baseConfiguration.effectiveIpAddressesV6,
+                addressesConfiguration.effectiveIpAddressesV4,
+                addressesConfiguration.effectiveIpAddressesV6,
             )
         ) {
             HealthStatus.healthy

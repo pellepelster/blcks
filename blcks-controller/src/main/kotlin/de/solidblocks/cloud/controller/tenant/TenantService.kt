@@ -2,7 +2,7 @@ package de.solidblocks.cloud.controller.tenant
 
 import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
-import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.base.SolidblocksTenantsConfiguration
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
@@ -32,7 +32,7 @@ class TenantService(
     private val repository: TenantsRepository,
     private val activityLogService: ActivityLogService,
     private val jobManager: JobManager,
-    private val baseConfiguration: SolidblocksBaseConfiguration,
+    private val tenantsConfiguration: SolidblocksTenantsConfiguration,
     private val resourceGroupService: ResourceGroupService,
     private val environmentService: EnvironmentService,
     private val purgeRepository: TenantPurgeRepository,
@@ -153,13 +153,13 @@ class TenantService(
         jobManager.createAndScheduleJob(
             tenant,
             TenantDiffJob::class.java,
-            baseConfiguration.diffCheckInterval,
+            tenantsConfiguration.diffCheckInterval,
         )
 
         jobManager.createAndScheduleJob(
             tenant,
             TenantHealthCheckJob::class.java,
-            baseConfiguration.healthCheckInterval,
+            tenantsConfiguration.healthCheckInterval,
         )
     }
 }
