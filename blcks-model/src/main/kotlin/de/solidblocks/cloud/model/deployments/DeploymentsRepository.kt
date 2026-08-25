@@ -54,12 +54,29 @@ class DeploymentsRepository(
         version: Int,
         server: ServerId? = null,
     ): DeploymentEntity {
+        // The tenant is the environment's; fk_deployments_service_tenant then holds the service
+        // to the same one, so a deployment can never straddle two tenants.
+        val tenant =
+            checkNotNull(
+                dsl
+                    .select(ENVIRONMENTS.TENANT)
+                    .from(ENVIRONMENTS)
+                    .where(ENVIRONMENTS.ID.eq(environment.uuid))
+                    .fetchOne(ENVIRONMENTS.TENANT),
+            ) { "environment ${environment.uuid} does not exist" }
+
         // Mirrors the soft-delete guard in ServicesRepository.markDeleted: deployments may only
-        // target current services.
+        // target current services, and only the environment's tenant's own.
         check(
-            dsl.fetchExists(SERVICES, SERVICES.ID.eq(service.uuid).and(SERVICES.DELETED.isNull)),
+            dsl.fetchExists(
+                SERVICES,
+                SERVICES.ID
+                    .eq(service.uuid)
+                    .and(SERVICES.TENANT.eq(tenant))
+                    .and(SERVICES.DELETED.isNull),
+            ),
         ) {
-            "deployments may only target existing non-deleted services"
+            "deployments may only target existing non-deleted services of the environment's tenant"
         }
 
         val id = DeploymentId(newId())
@@ -96,6 +113,7 @@ class DeploymentsRepository(
                 DEPLOYMENTS.CREATED,
                 DEPLOYMENTS.SUPERSEDED_BY,
                 DEPLOYMENTS.SERVER,
+                DEPLOYMENTS.TENANT,
             ).values(
                 id.uuid,
                 newResourceId(),
@@ -105,6 +123,7 @@ class DeploymentsRepository(
                 modelNow(),
                 null,
                 server?.uuid ?: supersededServer?.get(DEPLOYMENTS.SERVER),
+                tenant,
             ).execute()
 
         return checkNotNull(get(id, permissions)) {
@@ -118,25 +137,19 @@ class DeploymentsRepository(
         limit: Int?,
     ): List<DeploymentEntity> {
         val superseded = DEPLOYMENTS.`as`("superseded")
-        // The primary TENANTS join resolves the environment's tenant; the service's resource
-        // group may (in principle) belong to a different tenant, so it gets its own alias.
-        // A deployment is only visible to permissions covering both of them - nothing builds
-        // one that straddles two tenants, and if anything ever did, neither tenant would get
-        // to read the other's half of it through this.
-        val resourceGroupTenants = TENANTS.`as`("resource_group_tenants")
 
+        // One tenant for both sides: the composite foreign keys on deployments.tenant hold the
+        // environment and the service to it, so a single join names the tenant of the whole row.
         val joins =
             DEPLOYMENTS
                 .join(SERVICES)
                 .on(DEPLOYMENTS.SERVICE.eq(SERVICES.ID))
                 .join(RESOURCE_GROUPS)
                 .on(SERVICES.RESOURCE_GROUP.eq(RESOURCE_GROUPS.ID))
-                .join(resourceGroupTenants)
-                .on(RESOURCE_GROUPS.TENANT.eq(resourceGroupTenants.ID))
                 .join(ENVIRONMENTS)
                 .on(DEPLOYMENTS.ENVIRONMENT.eq(ENVIRONMENTS.ID))
                 .join(TENANTS)
-                .on(ENVIRONMENTS.TENANT.eq(TENANTS.ID))
+                .on(DEPLOYMENTS.TENANT.eq(TENANTS.ID))
                 .leftJoin(SERVERS)
                 .on(DEPLOYMENTS.SERVER.eq(SERVERS.ID))
                 .leftJoin(superseded)
@@ -156,7 +169,6 @@ class DeploymentsRepository(
                         tenants = TENANTS,
                         resourceGroups = RESOURCE_GROUPS,
                         environments = ENVIRONMENTS,
-                        additionalTenants = listOf(resourceGroupTenants),
                     ),
                 )
 
@@ -182,7 +194,7 @@ class DeploymentsRepository(
                                 ResourceGroupId(it.get(RESOURCE_GROUPS.ID)!!),
                                 ResourceGroupResourceId(it.get(RESOURCE_GROUPS.RESOURCE_ID)!!),
                                 ResourceGroupName(it.get(RESOURCE_GROUPS.NAME)!!),
-                                it.toTenantEntityReference(resourceGroupTenants),
+                                it.toTenantEntityReference(),
                             ),
                         ),
                     server =
@@ -226,11 +238,8 @@ class DeploymentsRepository(
         service: ServiceId,
         environment: EnvironmentId,
         permissions: ResourcePermissions,
-    ): Int {
-        // both tenants of a deployment, as in [list]
-        val resourceGroupTenants = TENANTS.`as`("resource_group_tenants")
-
-        return dsl
+    ): Int =
+        dsl
             .select(count())
             .from(
                 DEPLOYMENTS
@@ -238,12 +247,10 @@ class DeploymentsRepository(
                     .on(DEPLOYMENTS.SERVICE.eq(SERVICES.ID))
                     .join(RESOURCE_GROUPS)
                     .on(SERVICES.RESOURCE_GROUP.eq(RESOURCE_GROUPS.ID))
-                    .join(resourceGroupTenants)
-                    .on(RESOURCE_GROUPS.TENANT.eq(resourceGroupTenants.ID))
                     .join(ENVIRONMENTS)
                     .on(DEPLOYMENTS.ENVIRONMENT.eq(ENVIRONMENTS.ID))
                     .join(TENANTS)
-                    .on(ENVIRONMENTS.TENANT.eq(TENANTS.ID))
+                    .on(DEPLOYMENTS.TENANT.eq(TENANTS.ID))
                     .leftJoin(statusRepository.latestPerEntity)
                     .on(DEPLOYMENTS.ID.eq(statusRepository.latestPerEntityKey())),
             ).where(
@@ -260,12 +267,10 @@ class DeploymentsRepository(
                             tenants = TENANTS,
                             resourceGroups = RESOURCE_GROUPS,
                             environments = ENVIRONMENTS,
-                            additionalTenants = listOf(resourceGroupTenants),
                         ),
                     ),
             ).fetchSingle()
             .component1()
-    }
 
     fun list(
         environment: EnvironmentId,

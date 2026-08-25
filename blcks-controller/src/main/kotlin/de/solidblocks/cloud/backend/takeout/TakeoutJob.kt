@@ -76,7 +76,7 @@ class TakeoutJob(
                     }
                 }
 
-            takeouts.markFinished(entity.id, path.toString(), info.size, digest.digest().toHex())
+            takeouts.markFinished(entity.id, info.size, digest.digest().toHex())
             logger.info { "${entity.logText()} finished (${info.size} bytes)" }
             TakeoutStatus.finished
         } catch (e: Exception) {

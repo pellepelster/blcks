@@ -157,7 +157,6 @@ class TakeoutServiceTest
 
             val finished = repository.get(takeout.id, adminPermissions()).shouldNotBeNull()
             finished.status shouldBe TakeoutStatus.finished
-            finished.path.shouldNotBeNull()
             finished.sizeBytes.shouldNotBeNull()
             // the checksum is what lets a caller verify a download that may be large
             finished.sha256.shouldNotBeNull().length shouldBe 64
@@ -180,7 +179,6 @@ class TakeoutServiceTest
             val failed = repository.get(takeout.id, adminPermissions()).shouldNotBeNull()
             failed.status shouldBe TakeoutStatus.failed
             failed.error.shouldNotBeNull() shouldContain "on fire"
-            failed.path.shouldBeNull()
             // the partial archive is gone, so a retry starts clean
             storage
                 .list(

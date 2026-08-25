@@ -55,7 +55,6 @@ class TakeoutsRepositoryTest
             takeout.service.id shouldBe fixture.service.id
             takeout.tenant.resourceId shouldBe fixture.tenant.resourceId
             // nothing has been written yet
-            takeout.path.shouldBeNull()
             takeout.sha256.shouldBeNull()
             takeout.isPending.shouldBeTrue()
         }
@@ -103,7 +102,7 @@ class TakeoutsRepositoryTest
             shouldThrow<DuplicateKeyException> { repository.create(deployment.id, adminPermissions()) }
 
             repository.markRunning(first.id).shouldBeTrue()
-            repository.markFinished(first.id, "tenants/a/takeouts/b.zip", 10, "abc").shouldBeTrue()
+            repository.markFinished(first.id, 10, "abc").shouldBeTrue()
 
             // once it is done the slot is free again
             repository.create(deployment.id, adminPermissions()).status shouldBe TakeoutStatus.created
@@ -128,13 +127,13 @@ class TakeoutsRepositoryTest
             val takeout = repository.create(deployment.id, adminPermissions())
 
             // still `created`, so there is nothing to finish yet
-            repository.markFinished(takeout.id, "a.zip", 1, "abc").shouldBeFalse()
+            repository.markFinished(takeout.id, 1, "abc").shouldBeFalse()
 
             repository.markRunning(takeout.id).shouldBeTrue()
             // and only one runner can claim it
             repository.markRunning(takeout.id).shouldBeFalse()
 
-            repository.markFinished(takeout.id, "a.zip", 42, "abc").shouldBeTrue()
+            repository.markFinished(takeout.id, 42, "abc").shouldBeTrue()
             val finished = repository.get(takeout.id, adminPermissions()).shouldNotBeNull()
             finished.status shouldBe TakeoutStatus.finished
             finished.sizeBytes shouldBe 42
@@ -144,17 +143,16 @@ class TakeoutsRepositoryTest
         }
 
         @Test
-        fun `expiring keeps the record and drops the file reference`(modelTestbed: ModelTestbed) {
+        fun `expiring keeps the record and drops what described the file`(modelTestbed: ModelTestbed) {
             val (_, deployment) = deployment(modelTestbed)
             val takeout = repository.create(deployment.id, adminPermissions())
             repository.markRunning(takeout.id)
-            repository.markFinished(takeout.id, "a.zip", 42, "abc")
+            repository.markFinished(takeout.id, 42, "abc")
 
             repository.markExpired(takeout.id).shouldBeTrue()
 
             val expired = repository.get(takeout.id, adminPermissions()).shouldNotBeNull()
             expired.status shouldBe TakeoutStatus.expired
-            expired.path.shouldBeNull()
             expired.sizeBytes.shouldBeNull()
             expired.sha256.shouldBeNull()
         }
@@ -168,7 +166,7 @@ class TakeoutsRepositoryTest
             repository.listStaleRunning(modelNow().minusMinutes(1), adminPermissions()).shouldBeEmpty()
             repository.listStaleRunning(modelNow().plusMinutes(1), adminPermissions()) shouldHaveSize 1
 
-            repository.markFinished(takeout.id, "a.zip", 1, "abc")
+            repository.markFinished(takeout.id, 1, "abc")
             repository.listExpirable(modelNow().minusDays(1), adminPermissions()).shouldBeEmpty()
             repository.listExpirable(modelNow().plusDays(1), adminPermissions()) shouldHaveSize 1
         }

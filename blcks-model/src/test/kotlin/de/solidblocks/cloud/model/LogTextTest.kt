@@ -272,7 +272,6 @@ class LogTextTest {
                     deployment = DEPLOYMENT,
                     service = SERVICE,
                     status = TakeoutStatus.created,
-                    path = null,
                     sizeBytes = null,
                     sha256 = null,
                     error = null,
