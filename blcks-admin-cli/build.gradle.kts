@@ -53,4 +53,11 @@ dependencies {
 
 application {
     mainClass.set("de.solidblocks.cloud.admin.cli.MainKt")
+    applicationName = "blcks"
+}
+
+// `gradlew run` hands the forked JVM an empty stdin, so anything the CLI starts in turn
+// (`server connect ssh`) sees no terminal - `mise admin-cli` runs the installDist script instead.
+tasks.named<JavaExec>("run") {
+    standardInput = System.`in`
 }

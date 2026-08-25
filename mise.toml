@@ -561,12 +561,17 @@ docker run --rm \
 
 [tasks."admin-cli"]
 hide = true
-description = "Run the admin CLI via gradle"
-# no usage spec: mise appends the task args (properly quoted) to the run_cli
-# call, which - unlike a usage var arg - also lets --help through to the CLI;
-# the function re-quotes them into the single string gradle's --args expects
+description = "Run the admin CLI"
+# no usage spec: mise appends the task args (properly quoted) to the run_cli call,
+# which - unlike a usage var arg - also lets --help through to the CLI.
+# the CLI runs from its install distribution, not `gradlew run`: gradle hands the
+# forked JVM an empty stdin, so `server connect ssh` would start an ssh that sees
+# no terminal and exits at once
 run = '''
-run_cli() { ./gradlew -q :blcks-admin-cli:run --args="$(printf "'%s' " "$@")"; }
+run_cli() {
+  ./gradlew -q --console=plain :blcks-admin-cli:installDist
+  exec blcks-admin-cli/build/install/blcks/bin/blcks "$@"
+}
 run_cli
 '''
 
