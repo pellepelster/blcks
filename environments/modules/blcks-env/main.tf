@@ -331,7 +331,11 @@ resource "local_sensitive_file" "ansible_inventory" {
         blcks_victorialogs_url             = local.victorialogs_url
         blcks_victorialogs_search_password = random_password.victorialogs_search.result
         blcks_victorialogs_ingest_password = random_password.victorialogs_ingest.result
-        blcks_victorialogs_signing_key     = tls_private_key.victorialogs_signing.private_key_pem_pkcs8
+        # the pem's body alone, on one line: it travels into a quadlet unit file,
+        # whose format is one key=value per line (see docker_quadlet)
+        blcks_victorialogs_signing_key = replace(replace(replace(
+          tls_private_key.victorialogs_signing.private_key_pem_pkcs8,
+        "-----BEGIN PRIVATE KEY-----", ""), "-----END PRIVATE KEY-----", ""), "\n", "")
       }
     }
 

@@ -32,9 +32,11 @@ import java.util.Date
  * token that carries no `exp` at all. A machine gets a fresh one on every deployment, and the
  * whole set is revoked by replacing the key - vmauth has no revocation of its own.
  *
- * The key is a PKCS#8 PEM private key on the P-256 curve, the one the environment's terraform
- * hands both the controller and the log store; without one - the local stack, which runs no
- * vmauth - an ephemeral key is generated, and the tokens only look right.
+ * The key is a PKCS#8 private key on the P-256 curve, the one the environment's terraform hands
+ * both the controller and the log store, as a pem or as its base64 body on one line - which is
+ * how it arrives from an environment, where it travels through a systemd unit file. Without one
+ * - the local stack, which runs no vmauth - an ephemeral key is generated, and the tokens only
+ * look right.
  */
 class LogsTokenMinter(
     privateKeyPem: String?,

@@ -29,6 +29,23 @@
   loop_control:
     label: "{{ item.name | default('<unnamed>') }}"
 
+# A quadlet unit is systemd unit format, one key=value per line, and the generator
+# discards *every* unit on the host when one file has a line it cannot parse - so a
+# multi line value here takes the whole stack down, not just its own container.
+- name: Ensure no environment value spans lines
+  ansible.builtin.assert:
+    that:
+      - item.value | string is not search('\n')
+    fail_msg: >-
+      the value of {{ item.key }} spans lines, which a quadlet unit file cannot
+      carry; hand it over on one line (its base64 body, say)
+    quiet: true
+  loop: >-
+    {{ docker_quadlet_containers_normalized
+       | map(attribute='environment', default={}) | map('dict2items') | flatten }}
+  loop_control:
+    label: "{{ item.key }}"
+
 - name: Ensure the network has a usable name
   ansible.builtin.assert:
     that:
