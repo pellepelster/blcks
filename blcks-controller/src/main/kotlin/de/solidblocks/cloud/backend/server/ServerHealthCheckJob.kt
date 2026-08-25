@@ -7,6 +7,7 @@ import de.solidblocks.cloud.controller.jobs.BaseHealthCheckJob
 import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import de.solidblocks.cloud.model.servers.EnvironmentServersRepository
 import de.solidblocks.cloud.model.status.ParentStatusReference
+import de.solidblocks.cloud.model.status.asStatusParent
 import de.solidblocks.ssh.SSHClient
 import de.solidblocks.ssh.SSHKeyUtils
 import org.quartz.JobDataMap
@@ -48,7 +49,7 @@ class ServerHealthCheckJob(
         }
     }
 
-    override fun parentEntity(entity: EnvironmentServerEntity): ParentStatusReference<*>? = null
+    override fun parentEntity(entity: EnvironmentServerEntity): ParentStatusReference<*> = entity.environment.asStatusParent()
 
     override fun entityId(uuid: UUID) = ServerId(uuid)
 }

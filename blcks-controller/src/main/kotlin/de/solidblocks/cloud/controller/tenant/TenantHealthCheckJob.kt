@@ -33,6 +33,7 @@ class TenantHealthCheckJob(
         jobData: JobDataMap,
     ): HealthStatus = HealthStatus.healthy
 
+    /** A tenant is the root of the entity tree, so this check has nothing to wait for. */
     override fun parentEntity(entity: TenantEntity): ParentStatusReference<*>? = null
 
     override fun entityId(uuid: UUID) = TenantId(uuid)

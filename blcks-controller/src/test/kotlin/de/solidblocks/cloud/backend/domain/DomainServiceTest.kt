@@ -31,7 +31,7 @@ class DomainServiceTest
             val domain = domainService.create(tenant.id, "  Example.COM ", adminPermissions())
 
             domain.name shouldBe DomainName("example.com")
-            domain.tenant shouldBe tenant.id
+            domain.tenant.id shouldBe tenant.id
 
             val listed = domainService.list(tenant.id, adminPermissions())
             listed shouldHaveSize 1

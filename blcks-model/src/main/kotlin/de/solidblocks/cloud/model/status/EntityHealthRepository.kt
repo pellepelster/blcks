@@ -68,6 +68,15 @@ class EntityHealthRepository(
             )
         }
 
+    /**
+     * Whether [id] was healthy at least once. A child's health check waits for this instead of the
+     * parent's current health: while the parent comes up for the first time the child cannot answer
+     * yet, and probing it then records an unhealthy that says nothing about the child.
+     */
+    fun wasEverHealthy(id: EntityId) = wasEverHealthy(id.uuid)
+
+    fun wasEverHealthy(id: UUID) = hasValue(id, HealthStatus.healthy.name)
+
     fun latest(id: EntityId) = latest(id.uuid)
 
     fun latest(id: UUID) = list(id, 1).firstOrNull()

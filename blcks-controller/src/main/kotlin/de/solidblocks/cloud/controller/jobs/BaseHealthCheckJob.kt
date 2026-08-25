@@ -6,6 +6,7 @@ import de.solidblocks.base.entities.EntityId
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.model.Repository
+import de.solidblocks.cloud.model.references.NamedResourceEntityReference
 import org.quartz.JobDataMap
 import org.springframework.context.ApplicationContext
 import kotlin.reflect.KClass
@@ -50,6 +51,24 @@ abstract class BaseHealthCheckJob<T : Entity<ID>, ID : EntityId>(
         jobManager.rescheduleJob(entity, javaClass, interval)
 
         return true
+    }
+
+    /**
+     * A health check waits for the parent's first healthy result instead of its current one. While
+     * the parent is provisioned for the first time the entity cannot answer yet, and a check running
+     * then records an unhealthy that says nothing about the entity. Once the parent has been healthy
+     * once the check keeps running, so a later parent outage still shows on the entity.
+     */
+    override fun parentHealthAllowsRun(
+        entity: T,
+        parent: NamedResourceEntityReference<*, *, *>,
+    ): Boolean {
+        if (entityHealthService.wasEverHealthy(parent.id)) {
+            return true
+        }
+
+        logger.info { "parent ${parent.logText()} of ${entity.logText()} was never healthy, skipping health check" }
+        return false
     }
 
     abstract fun healthCheck(

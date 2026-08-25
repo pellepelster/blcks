@@ -36,7 +36,7 @@ class DomainsRepositoryTest
 
             created.id.uuid.version() shouldBe 7
             created.name shouldBe DomainName("example.com")
-            created.tenant shouldBe tenant.id
+            created.tenant.id shouldBe tenant.id
 
             repository.get(created.id, adminPermissions()).shouldNotBeNull()
             repository.get(DomainName("example.com"), adminPermissions())?.id shouldBe created.id

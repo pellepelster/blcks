@@ -336,7 +336,7 @@ class LogTextTest {
                     id = DomainId(ID),
                     name = DomainName("site.example.com"),
                     resourceId = DomainResourceId("domain-rid"),
-                    tenant = TenantId(ID),
+                    tenant = TENANT,
                     service = null,
                     health = HEALTH,
                     status = StatusEntity(StatusId(ID), ID, DomainStatus.ok, TIMESTAMP),

@@ -51,6 +51,32 @@ class StatusRepositoriesTest
         }
 
         @Test
+        fun `wasEverHealthy stays true once an entity was healthy, whatever came after`() {
+            val id = AnyEntityId(UUID.randomUUID())
+
+            healthRepository.wasEverHealthy(id) shouldBe false
+
+            healthRepository.updateStatus(id, HealthStatus.unhealthy)
+            healthRepository.wasEverHealthy(id) shouldBe false
+
+            healthRepository.updateStatus(id, HealthStatus.healthy)
+            healthRepository.wasEverHealthy(id) shouldBe true
+
+            healthRepository.updateStatus(id, HealthStatus.unhealthy)
+            healthRepository.wasEverHealthy(id) shouldBe true
+        }
+
+        @Test
+        fun `wasEverHealthy only looks at the entity it was asked about`() {
+            val healthy = AnyEntityId(UUID.randomUUID())
+            val other = AnyEntityId(UUID.randomUUID())
+
+            healthRepository.updateStatus(healthy, HealthStatus.healthy)
+
+            healthRepository.wasEverHealthy(other) shouldBe false
+        }
+
+        @Test
         fun `latest status returns the most recently written status as its stored name`() {
             val id = AnyEntityId(UUID.randomUUID())
 

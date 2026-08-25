@@ -36,7 +36,7 @@ fun Entity<*>.expand(): ExpandedEntity =
         is TenantEntity -> ExpandedEntity(tenant = id)
         // activity_log has no domain column, so a domain's entries hang off its tenant.
         // They are still findable by the domain's own id only through the tenant's log.
-        is DomainEntity -> ExpandedEntity(tenant = tenant)
+        is DomainEntity -> ExpandedEntity(tenant = tenant.id)
         is ResourceGroupEntity -> ExpandedEntity(tenant = tenant.id, resourceGroup = id)
         is EnvironmentEntity -> ExpandedEntity(tenant = tenant.id, environment = id)
         is ServiceEntity ->

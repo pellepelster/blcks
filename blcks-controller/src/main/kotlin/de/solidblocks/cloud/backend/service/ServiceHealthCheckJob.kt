@@ -7,6 +7,7 @@ import de.solidblocks.cloud.controller.jobs.BaseHealthCheckJob
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.services.ServicesRepository
 import de.solidblocks.cloud.model.status.ParentStatusReference
+import de.solidblocks.cloud.model.status.asStatusParent
 import org.quartz.JobDataMap
 import org.springframework.context.ApplicationContext
 import org.springframework.stereotype.Component
@@ -34,7 +35,8 @@ class ServiceHealthCheckJob(
         jobData: JobDataMap,
     ): HealthStatus = HealthStatus.healthy
 
-    override fun parentEntity(entity: ServiceEntity): ParentStatusReference<*>? = null
+    // A resource group has neither status nor health, so the tenant above it is the service's gate.
+    override fun parentEntity(entity: ServiceEntity): ParentStatusReference<*> = entity.resourceGroup.tenant.asStatusParent()
 
     override fun entityId(uuid: UUID) = ServiceId(uuid)
 }

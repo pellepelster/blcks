@@ -27,6 +27,9 @@ class EntityHealthService(
 
     fun latest(id: UUID) = repository.latest(id)
 
+    /** Whether the entity was healthy at least once; the gate a child's health check waits on. */
+    fun wasEverHealthy(id: EntityId) = repository.wasEverHealthy(id)
+
     /** Records the health without logging - for callers holding only an id (no resource levels to attribute). */
     fun updateStatus(
         id: EntityId,

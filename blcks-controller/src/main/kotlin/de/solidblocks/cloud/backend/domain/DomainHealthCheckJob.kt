@@ -9,6 +9,7 @@ import de.solidblocks.cloud.controller.jobs.BaseHealthCheckJob
 import de.solidblocks.cloud.model.domains.DomainEntity
 import de.solidblocks.cloud.model.domains.DomainsRepository
 import de.solidblocks.cloud.model.status.ParentStatusReference
+import de.solidblocks.cloud.model.status.asStatusParent
 import org.quartz.JobDataMap
 import org.springframework.context.ApplicationContext
 import org.springframework.stereotype.Component
@@ -43,7 +44,7 @@ class DomainHealthCheckJob(
             HealthStatus.unhealthy
         }
 
-    override fun parentEntity(entity: DomainEntity): ParentStatusReference<*>? = null
+    override fun parentEntity(entity: DomainEntity): ParentStatusReference<*> = entity.tenant.asStatusParent()
 
     override fun entityId(uuid: UUID) = DomainId(uuid)
 }

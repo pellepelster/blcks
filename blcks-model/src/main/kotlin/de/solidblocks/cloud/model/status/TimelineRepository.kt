@@ -77,6 +77,17 @@ abstract class TimelineRepository<R : Record>(
             .execute()
     }
 
+    /** Whether [id] ever recorded [value], anywhere in its timeline. */
+    protected fun hasValue(
+        id: UUID,
+        value: String,
+    ): Boolean =
+        dsl.fetchExists(
+            dsl
+                .selectFrom(table)
+                .where(entityField.eq(id).and(valueField.eq(value))),
+        )
+
     /** The newest [limit] rows of [id], newest first. */
     protected fun newestRows(
         id: UUID,

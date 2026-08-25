@@ -8,6 +8,7 @@ import de.solidblocks.cloud.backend.Constants.defaultLockConfig
 import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.model.Repository
+import de.solidblocks.cloud.model.references.NamedResourceEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.status.ParentStatusReference
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -110,15 +111,8 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
                 }
             }
 
-            when (val health = entityHealthService.latest(reference.id)?.status) {
-                HealthStatus.healthy -> {
-                    logger.debug { "parent ${reference.logText()} of ${entity.logText()} is '$health'" }
-                }
-
-                else -> {
-                    logger.info { "parent ${reference.logText()} of ${entity.logText()} is not healthy ($health), skipping job" }
-                    return
-                }
+            if (!parentHealthAllowsRun(entity, reference)) {
+                return
             }
         }
 
@@ -166,6 +160,25 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
      */
     protected fun afterUnlock(action: () -> Unit) {
         afterUnlock.add(action)
+    }
+
+    /**
+     * Whether the parent's health lets this run start. A job that changes the entity needs a parent
+     * that is healthy right now; [BaseHealthCheckJob] relaxes this to "was healthy at least once".
+     * Logs its own reason, so a skipped run says what it looked at.
+     */
+    open fun parentHealthAllowsRun(
+        entity: T,
+        parent: NamedResourceEntityReference<*, *, *>,
+    ): Boolean {
+        val health = entityHealthService.latest(parent.id)?.status
+        if (health == HealthStatus.healthy) {
+            logger.debug { "parent ${parent.logText()} of ${entity.logText()} is '$health'" }
+            return true
+        }
+
+        logger.info { "parent ${parent.logText()} of ${entity.logText()} is not healthy ($health), skipping job" }
+        return false
     }
 
     open fun lockName(entity: T) = entity.id.toString()

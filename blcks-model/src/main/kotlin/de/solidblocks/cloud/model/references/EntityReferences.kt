@@ -27,9 +27,11 @@ import de.solidblocks.base.entities.ServiceResourceId
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.base.entities.TenantResourceId
+import de.solidblocks.cloud.model.environments.EnvironmentStatus
 import de.solidblocks.cloud.model.servers.ServerStatus
 import de.solidblocks.cloud.model.services.ServiceStatus
 import de.solidblocks.cloud.model.status.HasEntityStatus
+import de.solidblocks.cloud.model.tenants.TenantStatus
 
 /**
  * What an entity carries instead of another whole entity: enough to name it and to look it up,
@@ -68,7 +70,10 @@ class TenantEntityReference(
     name: TenantName,
     /** The tenant's account at the log store; set on create like the resource id. */
     val logsAccountId: LogsAccountId,
-) : NamedResourceEntityReference<TenantId, TenantResourceId, TenantName>(id, resourceId, name) {
+) : NamedResourceEntityReference<TenantId, TenantResourceId, TenantName>(id, resourceId, name),
+    HasEntityStatus<TenantStatus> {
+    override val statusType get() = TenantStatus::class
+
     override fun logText() = "tenant '${name.name}'"
 }
 
@@ -88,7 +93,10 @@ class EnvironmentEntityReference(
     val tenant: TenantEntityReference,
     /** The environment's project at the log store, beside its tenant's account. */
     val logsProjectId: LogsProjectId,
-) : NamedResourceEntityReference<EnvironmentId, EnvironmentResourceId, EnvironmentName>(id, resourceId, name) {
+) : NamedResourceEntityReference<EnvironmentId, EnvironmentResourceId, EnvironmentName>(id, resourceId, name),
+    HasEntityStatus<EnvironmentStatus> {
+    override val statusType get() = EnvironmentStatus::class
+
     override fun logText() = "environment '${name.name}'"
 }
 
