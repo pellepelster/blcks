@@ -19,9 +19,6 @@ pkill -f "ng serve" || true     # frontend
 pkill -f "npm start" || true
 ```
 
-Containers need no separate step - `mise env:local:clean-start` begins with `env:local:clean`,
-which tears down the compose stacks.
-
 ## 2. Start the local environment
 
 ```bash
