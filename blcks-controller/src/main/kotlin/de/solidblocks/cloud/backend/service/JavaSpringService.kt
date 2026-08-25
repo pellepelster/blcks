@@ -268,7 +268,7 @@ class JavaSpringService(
                 ErrorMessage(
                     ErrorCodes.REQUIRED,
                     artifactOption.attribute,
-                    "service '${service.name.name}' has no application selected to deploy",
+                    "service '${service.name.name}' has no artifact to deploy",
                 ),
             )
         }
