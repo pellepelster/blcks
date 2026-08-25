@@ -11,7 +11,7 @@ Multi-project Gradle build:
 | `blcks-keycloak`       | Kotlin library for the Keycloak admin API (`KeycloakManager`, `KeycloakConfig`); the controller imports the latter for its beans |
 | `blcks-keycloak-theme` | Keycloakify (Angular) login theme; `dockerBuild` bakes it into the `blcks-keycloak` image, preview via `mise dev:keycloak:storybook` |
 
-> **Read [ARCHITECTURE.md](ARCHITECTURE.md) before naming a type, writing a signature or deciding where data goes** - [naming](ARCHITECTURE.md#naming), [entity types](ARCHITECTURE.md#entity-types) (never carried as `String` or `UUID`), and the [storage layout](ARCHITECTURE.md#storage-layout). Those are the standing rules; the decisions behind them are in [docs/adr/](docs/adr/).
+> **Read [ARCHITECTURE.md](ARCHITECTURE.md) before naming a type, writing a signature or deciding where data goes** - [naming](ARCHITECTURE.md#naming), [entity types](ARCHITECTURE.md#entity-types) (never carried as `String` or `UUID`), and the [storage layout](ARCHITECTURE.md#storage-layout). Those are the standing rules, and the reasoning behind each is beside it.
 
 ## Architecture
 
