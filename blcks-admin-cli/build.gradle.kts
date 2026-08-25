@@ -30,11 +30,6 @@ sourceSets.named("main") {
     kotlin.srcDir(generatedDir.map { it.dir("src/main/kotlin") })
 }
 
-// The generated client is part of the CLI's own main source set, but generating it is never part
-// of the build cycle: the spec comes from `:blcks-controller:generateOpenApiDocs`, which boots
-// the whole application, and the client only changes when the API does. `generate` below (via
-// `mise dev:generate`) is the explicit entry point; the build compiles whatever was generated
-// last.
 tasks.named("openApiGenerate") {
     mustRunAfter(":blcks-controller:generateOpenApiDocs")
 }
