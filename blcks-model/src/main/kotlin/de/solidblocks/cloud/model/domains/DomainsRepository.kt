@@ -111,7 +111,7 @@ class DomainsRepository(
                     SERVICES,
                     SERVICES.ID
                         .eq(service.uuid)
-                        .and(SERVICES.TENANT.eq(domain.tenant.uuid))
+                        .and(SERVICES.TENANT.eq(domain.tenant.id.uuid))
                         .and(SERVICES.DELETED.isNull),
                 ),
             ) {
