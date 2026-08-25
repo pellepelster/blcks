@@ -9,9 +9,11 @@ Multi-project Gradle build:
 - `blcks-keycloak` - Kotlin library for the Keycloak admin API (`KeycloakManager`, `KeycloakConfig`); the controller imports `KeycloakConfig` for the beans.
 - `blcks-keycloak-theme` - Keycloakify (Angular) login theme; `dockerBuild` bakes it into the `blcks-keycloak` image (`mise dev:keycloak:build`), preview via `mise dev:keycloak:storybook`.
 
+> **Read [ARCHITECTURE.md](ARCHITECTURE.md) before naming a type, writing a signature, or deciding where data goes.** It holds [naming](ARCHITECTURE.md#naming) - what a module, a type and an entity are called - [entity types](ARCHITECTURE.md#entity-types), which are never carried as `String` or `UUID`, and the [storage layout](ARCHITECTURE.md#storage-layout), which decides where every byte on a machine lives. Those are the standing rules. The decisions behind them, with the alternatives they were chosen over, are in [docs/adr/](docs/adr/).
+
 ## Architecture
 
-Naming - what a module, a type and an entity are called - is in [ARCHITECTURE.md](ARCHITECTURE.md#naming). The rules below are what those names stand for.
+What the names in [ARCHITECTURE.md](ARCHITECTURE.md#naming) stand for: which class may talk to which, and what each may not do.
 
 - Every business entity is owned by a `<Entity>Service` in `blcks-controller`; all its business logic and orchestration lives there.
 - A `<Entity>Service` is the **only** code that talks to its own `<Entity>Repository`. Controllers and seeders go through the service.
@@ -22,8 +24,6 @@ Naming - what a module, a type and an entity are called - is in [ARCHITECTURE.md
 - **Where a byte goes on a machine is decided by the storage layout in [ARCHITECTURE.md](ARCHITECTURE.md)** - the `/storage/<type>/{data,backup}` roots, the tenant/environment/service path and the overwrite guarantees that come with them. Paths are derived in `ModelConstants` and passed to a role, never assembled at a call site.
 - Required `<Type>Request` attributes are non-nullable; only genuinely optional inputs are nullable.
 - **A reference from the frontend is the entity's id, never its name**: a `UUID` in the request, and the `<Type>Response` it came from exposes that `id`. Names are for display. Name lookups stay where a human types one - the admin API and `blcks-admin-cli`.
-- **The controller turns a raw `UUID` into a typed `<Entity>Id`** (`ServerTypeId(request.serverType)`); services and managers take only the typed id.
-- **An id, a resource id and a name are always carried in their wrapper class** - `TenantResourceId`, not `tenantResourceId: String`. `String`/`UUID` appear only at the wire, the database row and the point of rendering; unwrap with `.id`/`.uuid`/`.name` in the line that uses the value, never to pass it on. See [docs/adr/ADR-001-entity-types.md](docs/adr/ADR-001-entity-types.md).
 
 ### Frontend patterns
 

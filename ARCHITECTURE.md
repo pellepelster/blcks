@@ -26,8 +26,8 @@ they belong to.
   their controller. They are wire format only, and must **never** be referenced by
   a service, a manager or the model; controllers translate both ways.
 - **`<Entity>Id`, `<Entity>ResourceId`, `<Entity>Name`** - how an entity is
-  identified, always carried in the wrapper rather than as `String` or `UUID`. See
-  [ADR-001](docs/adr/ADR-001-entity-types.md).
+  identified. Always carried in the wrapper, never as `String` or `UUID` - see
+  [Entity types](#entity-types) below.
 
 ### What an entity is called
 
@@ -40,6 +40,43 @@ they belong to.
   and finished in another drifts.
 - A name is for display and for the places a human types one. What the frontend
   sends, and what a path is keyed by, is the id.
+
+## Entity types
+
+**An entity's id, resource id and name are always carried in their wrapper class.
+`String` and `UUID` appear only where the value enters or leaves the system.**
+
+Carried as text, all three are the same type to the compiler: a tenant's resource
+id and a service's, an id and a name. Nothing stops one being passed where another
+is expected, and nothing fails loudly when it is - a query filters on an id that
+names nothing and returns empty, a path is built under the wrong entity, a token is
+minted for the wrong machine. `f(tenantResourceId, serviceResourceId)` type-checks
+with the arguments swapped.
+
+So services, managers, repositories, role wrappers and every helper between them
+take `TenantResourceId`, not `tenantResourceId: String`; `ServiceId`, not a `UUID`.
+Where a function is genuinely generic over kinds it takes the shared base -
+`EntityResourceId`, `EntityId`, `EntityName` - which still keeps the three families
+apart from each other and from unrelated text.
+
+Unwrap with `.id` / `.uuid` / `.name` in the line that uses the value, never in the
+call that passes it on. The four places a raw value is correct:
+
+- **REST DTOs.** A `<Type>Request` / `<Type>Response` is wire format and carries
+  what a client sent. The controller wraps it immediately -
+  `ServerTypeId(request.serverType)` - and services and managers only ever see the
+  typed id.
+- **The database row.** A repository wraps a column as it builds the entity, and
+  writes `resourceId.id`. Rows are text, entities are typed.
+- **Generated values.** `ModelConstants.newResourceId()` returns raw text because
+  it does not know the kind; its caller names the kind at once -
+  `ServerResourceId(newResourceId())`.
+- **Rendered output.** A path segment, a log line, a query string, an ansible role
+  variable - unwrapped where it is written, having been carried as a type to get
+  there.
+
+The reasoning, and the alternative it was chosen over, is in
+[ADR-001](docs/adr/ADR-001-entity-types.md).
 
 ## Storage layout
 

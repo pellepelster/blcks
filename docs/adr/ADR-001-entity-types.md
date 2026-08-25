@@ -77,6 +77,10 @@ whole cost, and it buys a class of bug that otherwise has no failing test.
 
 ## Related
 
-- The storage layout in [ARCHITECTURE.md](../../ARCHITECTURE.md) depends on this:
-  a path segment is a resource id, and it is the type that guarantees the segment
-  is the id of the entity the path claims it belongs to.
+- **The standing rule lives in
+  [ARCHITECTURE.md](../../ARCHITECTURE.md#entity-types)**, which is what to read
+  while writing code. This record keeps the reasoning and the alternative, so the
+  cost the rule imposes can be weighed again if it ever stops being worth paying.
+- The storage layout in [ARCHITECTURE.md](../../ARCHITECTURE.md#storage-layout)
+  depends on this: a path segment is a resource id, and it is the type that
+  guarantees the segment is the id of the entity the path claims it belongs to.
