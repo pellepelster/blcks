@@ -1,4 +1,9 @@
 ---
+# What the service is called where a human reads it: the unit's description and
+# the comment on the account it runs as. Everything a machine keys off - the unit
+# file, the user, the directory - stays the id, which is short and unique.
+# Empty falls back to the id.
+java_service_name: ""
 # Debian OpenJDK release installed as the runtime (openjdk-<version>-jre-headless).
 java_service_java_version: "21"
 # Controller-local path of a standalone (fat) jar started with `java -jar`.

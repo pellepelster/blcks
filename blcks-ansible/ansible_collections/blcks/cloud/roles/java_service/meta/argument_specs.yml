@@ -13,7 +13,16 @@ argument_specs:
         description: >-
           Name of the service. Names the systemd unit, the user and group the
           service runs as, and the C(/opt/<id>) directory holding the
-          application.
+          application. Keep it short: it names a linux account, which is
+          capped at 32 characters.
+      java_service_name:
+        type: str
+        default: ""
+        description: >-
+          What the service is called where a human reads it - the unit's
+          description and the comment on the account it runs as - so an id on
+          a machine can be told apart without looking it up. Empty falls back
+          to the id.
       java_service_java_version:
         type: str
         default: "21"

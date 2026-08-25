@@ -1,4 +1,9 @@
 ---
+# The id names everything a machine keys off; this is what a human reads.
+- name: Resolve the display name
+  ansible.builtin.set_fact:
+    java_service_display_name: "{{ java_service_name if java_service_name | length > 0 else java_service_id }}"
+
 - name: Ensure the target is a Debian-family system
   ansible.builtin.assert:
     that:
@@ -49,6 +54,9 @@
         name: "{{ java_service_id }}"
         group: "{{ java_service_id }}"
         system: true
+        # what `getent passwd` shows beside the id, so the account can be told
+        # apart without looking the id up somewhere else
+        comment: "{{ java_service_display_name }} java service"
         home: "/opt/{{ java_service_id }}"
         create_home: false
         shell: /usr/sbin/nologin

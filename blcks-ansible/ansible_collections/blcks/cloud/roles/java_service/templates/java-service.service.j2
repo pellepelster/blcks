@@ -1,6 +1,6 @@
 # {{ ansible_managed }}
 [Unit]
-Description={{ java_service_id }} java service
+Description={{ java_service_display_name }} java service ({{ java_service_id }})
 Wants=network-online.target
 After=network-online.target
 

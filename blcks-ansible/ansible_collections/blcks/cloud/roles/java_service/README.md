@@ -23,5 +23,10 @@ Key behaviours:
   changes nothing.
 - Both paths are controller-local: the files are uploaded from the machine
   running ansible.
+- The id names everything a machine keys off - the unit file, the account the
+  service runs as, the `/opt` directory - so it has to be short (a linux account
+  name is capped at 32 characters) and unique. `java_service_name` is what a
+  human reads instead: the unit's description and the comment on the account,
+  so `systemctl status` and `getent passwd` say which service an id belongs to.
 
 See `meta/argument_specs.yml` for all variables.
