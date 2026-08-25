@@ -2,6 +2,8 @@ package de.solidblocks.cloud.model.log
 
 import de.solidblocks.cloud.model.ModelTestConfiguration
 import de.solidblocks.cloud.model.UserRepository
+import de.solidblocks.cloud.model.artifacts.ArtifactType
+import de.solidblocks.cloud.model.artifacts.ArtifactsRepository
 import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
 import de.solidblocks.cloud.model.deployments.DeploymentsRepository
 import de.solidblocks.cloud.model.extension.ModelTestbed
@@ -10,6 +12,7 @@ import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.resources.parsePermissions
 import de.solidblocks.cloud.model.servertypes.DiskType
+import de.solidblocks.cloud.model.takeouts.TakeoutsRepository
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
@@ -30,6 +33,8 @@ class ActivityLogsRepositoryTest
     constructor(
         private val repository: ActivityLogsRepository,
         private val deploymentsRepository: DeploymentsRepository,
+        private val artifactsRepository: ArtifactsRepository,
+        private val takeoutsRepository: TakeoutsRepository,
         private val userRepository: UserRepository,
     ) {
         @Test
@@ -84,6 +89,46 @@ class ActivityLogsRepositoryTest
             entry.service?.id shouldBe fixture.service.id
             entry.deployment?.id shouldBe deployment.id
             entry.server.shouldBeNull()
+        }
+
+        @Test
+        fun `log of a domain entity records its tenant and the domain itself`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
+            val domain = modelTestbed.domainsRepository.create(tenant.id, "log.example.com", adminPermissions())
+
+            val id = repository.log(domain, ActivityLogSeverity.info, "domain created", actor = null)
+
+            val entry = repository.get(id, adminPermissions()).shouldNotBeNull()
+            entry.tenant?.id shouldBe tenant.id
+            entry.domain?.id shouldBe domain.id
+            entry.resourceGroup.shouldBeNull()
+
+            // Filed under its tenant alone, a domain's own log came back empty.
+            repository.list(adminPermissions(), domain.id, 0, 10).entries.map { it.line } shouldBe listOf("domain created")
+        }
+
+        @Test
+        fun `log of an artifact or a takeout files it under the service it belongs to`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment =
+                deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+            val artifact =
+                artifactsRepository.create(
+                    ArtifactType.JavaSpringJar,
+                    fixture.service.id,
+                    "app.jar",
+                    "application/java-archive",
+                    sizeBytes = 1024,
+                    sha256 = "0".repeat(64),
+                    adminPermissions(),
+                )
+            val takeout = takeoutsRepository.create(deployment.id, adminPermissions())
+
+            repository.log(artifact, ActivityLogSeverity.info, "artifact uploaded", actor = null)
+            repository.log(takeout, ActivityLogSeverity.info, "takeout requested", actor = null)
+
+            repository.list(adminPermissions(), fixture.service.id, 0, 10).entries.map { it.line } shouldBe
+                listOf("takeout requested", "artifact uploaded")
         }
 
         @Test

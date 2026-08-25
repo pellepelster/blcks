@@ -80,12 +80,13 @@ class ActivityLogController(
             resourceGroup = resourceGroup?.toResponse(),
             environment = environment?.toResponse(),
             service = service?.toResponse(),
-            // the response shape is the same for all six columns; a deployment has no name
+            // the response shape is the same for all seven columns; a deployment has no name
             deployment =
                 deployment?.let {
                     NamedResourceReferenceResponse(id = it.id.uuid.toString(), resourceId = it.resourceId.id, name = null)
                 },
             server = server?.toResponse(),
+            domain = domain?.toResponse(),
             actor = actor?.uuid?.toString(),
         )
 

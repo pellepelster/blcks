@@ -22,5 +22,6 @@ data class ActivityLogResponse(
     val service: NamedResourceReferenceResponse?,
     val deployment: NamedResourceReferenceResponse?,
     val server: NamedResourceReferenceResponse?,
+    val domain: NamedResourceReferenceResponse?,
     val actor: String?,
 )

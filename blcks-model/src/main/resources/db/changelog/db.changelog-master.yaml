@@ -848,6 +848,13 @@ databaseChangeLog:
                     foreignKeyName: fk_activity_log_server
                     references: servers(id)
               - column:
+                  name: domain
+                  type: uuid
+                  constraints:
+                    nullable: true
+                    foreignKeyName: fk_activity_log_domain
+                    references: domains(id)
+              - column:
                   name: actor
                   type: uuid
                   constraints:
@@ -920,6 +927,12 @@ databaseChangeLog:
               - column:
                   name: server
             indexName: idx_activity_log_server
+            tableName: activity_log
+        - createIndex:
+            columns:
+              - column:
+                  name: domain
+            indexName: idx_activity_log_domain
             tableName: activity_log
         - createIndex:
             columns:

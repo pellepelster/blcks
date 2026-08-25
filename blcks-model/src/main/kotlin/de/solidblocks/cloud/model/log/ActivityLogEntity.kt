@@ -4,6 +4,7 @@ import de.solidblocks.base.entities.ActivityLogId
 import de.solidblocks.base.entities.Entity
 import de.solidblocks.base.entities.UserId
 import de.solidblocks.cloud.model.references.DeploymentEntityReference
+import de.solidblocks.cloud.model.references.DomainEntityReference
 import de.solidblocks.cloud.model.references.EnvironmentEntityReference
 import de.solidblocks.cloud.model.references.ResourceGroupEntityReference
 import de.solidblocks.cloud.model.references.ServerEntityReference
@@ -24,6 +25,7 @@ data class ActivityLogEntity(
     val service: ServiceEntityReference?,
     val deployment: DeploymentEntityReference?,
     val server: ServerEntityReference?,
+    val domain: DomainEntityReference?,
     val actor: UserId?,
 ) : Entity<ActivityLogId> {
     override fun logText() = "activity log (${id.uuid})"

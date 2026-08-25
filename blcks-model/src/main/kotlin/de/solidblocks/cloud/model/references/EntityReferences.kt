@@ -2,6 +2,9 @@ package de.solidblocks.cloud.model.references
 
 import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.DeploymentResourceId
+import de.solidblocks.base.entities.DomainId
+import de.solidblocks.base.entities.DomainName
+import de.solidblocks.base.entities.DomainResourceId
 import de.solidblocks.base.entities.EntityId
 import de.solidblocks.base.entities.EntityName
 import de.solidblocks.base.entities.EntityResourceId
@@ -27,6 +30,7 @@ import de.solidblocks.base.entities.ServiceResourceId
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.base.entities.TenantResourceId
+import de.solidblocks.cloud.model.domains.DomainStatus
 import de.solidblocks.cloud.model.environments.EnvironmentStatus
 import de.solidblocks.cloud.model.servers.ServerStatus
 import de.solidblocks.cloud.model.services.ServiceStatus
@@ -122,6 +126,17 @@ class ServerEntityReference(
     override val statusType get() = ServerStatus::class
 
     override fun logText() = "server '${name.name}'"
+}
+
+class DomainEntityReference(
+    id: DomainId,
+    resourceId: DomainResourceId,
+    name: DomainName,
+) : NamedResourceEntityReference<DomainId, DomainResourceId, DomainName>(id, resourceId, name),
+    HasEntityStatus<DomainStatus> {
+    override val statusType get() = DomainStatus::class
+
+    override fun logText() = "domain '${name.name}'"
 }
 
 /** The deployments table has no name column, so a deployment is addressed by its resource id. */

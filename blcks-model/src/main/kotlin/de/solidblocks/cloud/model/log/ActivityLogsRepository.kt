@@ -3,6 +3,9 @@ package de.solidblocks.cloud.model.log
 import de.solidblocks.base.entities.ActivityLogId
 import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.DeploymentResourceId
+import de.solidblocks.base.entities.DomainId
+import de.solidblocks.base.entities.DomainName
+import de.solidblocks.base.entities.DomainResourceId
 import de.solidblocks.base.entities.Entity
 import de.solidblocks.base.entities.EntityId
 import de.solidblocks.base.entities.LogsAccountId
@@ -25,6 +28,7 @@ import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.db.tables.ActivityLog
 import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
+import de.solidblocks.cloud.model.db.tables.references.DOMAINS
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.cloud.model.db.tables.references.SERVERS
@@ -32,6 +36,7 @@ import de.solidblocks.cloud.model.db.tables.references.SERVICES
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.environments.toEnvironmentEntityReference
 import de.solidblocks.cloud.model.references.DeploymentEntityReference
+import de.solidblocks.cloud.model.references.DomainEntityReference
 import de.solidblocks.cloud.model.references.ResourceGroupEntityReference
 import de.solidblocks.cloud.model.references.ServerEntityReference
 import de.solidblocks.cloud.model.references.ServiceEntityReference
@@ -87,6 +92,7 @@ class ActivityLogsRepository(
                 ACTIVITY_LOG.SERVICE,
                 ACTIVITY_LOG.DEPLOYMENT,
                 ACTIVITY_LOG.SERVER,
+                ACTIVITY_LOG.DOMAIN,
                 ACTIVITY_LOG.ACTOR,
                 ACTIVITY_LOG.LINE,
                 ACTIVITY_LOG.TIMESTAMP,
@@ -101,6 +107,7 @@ class ActivityLogsRepository(
                 DSL.value(expanded.service?.uuid),
                 DSL.value(expanded.deployment?.uuid),
                 DSL.value(expanded.server?.uuid),
+                DSL.value(expanded.domain?.uuid),
                 DSL.value(actor?.uuid),
                 DSL.value(line),
                 DSL.value(modelNow()),
@@ -201,6 +208,7 @@ class ActivityLogsRepository(
         .or(log.SERVICE.eq(id.uuid))
         .or(log.DEPLOYMENT.eq(id.uuid))
         .or(log.SERVER.eq(id.uuid))
+        .or(log.DOMAIN.eq(id.uuid))
 
     private fun sinceFilter(
         log: ActivityLog,
@@ -251,6 +259,8 @@ class ActivityLogsRepository(
             .on(ACTIVITY_LOG.DEPLOYMENT.eq(DEPLOYMENTS.ID))
             .leftJoin(SERVERS)
             .on(ACTIVITY_LOG.SERVER.eq(SERVERS.ID))
+            .leftJoin(DOMAINS)
+            .on(ACTIVITY_LOG.DOMAIN.eq(DOMAINS.ID))
 
     private fun Record.tenantReference() =
         get(TENANTS.ID)?.let {
@@ -307,6 +317,14 @@ class ActivityLogsRepository(
                         ServerId(it),
                         ServerResourceId(get(SERVERS.RESOURCE_ID)!!),
                         ServerName(get(SERVERS.NAME)!!),
+                    )
+                },
+            domain =
+                get(DOMAINS.ID)?.let {
+                    DomainEntityReference(
+                        DomainId(it),
+                        DomainResourceId(get(DOMAINS.RESOURCE_ID)!!),
+                        DomainName(get(DOMAINS.NAME)!!),
                     )
                 },
             actor = get(ACTIVITY_LOG.ACTOR)?.let { UserId(it) },

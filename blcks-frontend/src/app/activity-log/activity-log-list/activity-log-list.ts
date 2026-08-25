@@ -75,6 +75,7 @@ export class ActivityLogList {
   /** The most specific resource the entry is attached to, for the scope column. */
   protected scope(entry: ActivityLogResponse): string {
     const reference =
+      entry.domain ??
       entry.server ??
       entry.deployment ??
       entry.service ??

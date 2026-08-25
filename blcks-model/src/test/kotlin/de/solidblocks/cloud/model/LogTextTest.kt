@@ -56,6 +56,7 @@ import de.solidblocks.cloud.model.log.ActivityLogEntity
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.providers.ProviderEntity
 import de.solidblocks.cloud.model.references.DeploymentEntityReference
+import de.solidblocks.cloud.model.references.DomainEntityReference
 import de.solidblocks.cloud.model.references.EnvironmentEntityReference
 import de.solidblocks.cloud.model.references.ResourceGroupEntityReference
 import de.solidblocks.cloud.model.references.ServerEntityReference
@@ -141,6 +142,7 @@ class LogTextTest {
                 "NamedResourceEntity  EnvironmentEntityReference    environment 'production'",
                 "NamedResourceEntity  ServiceEntityReference        service 'website'",
                 "NamedResourceEntity  ServerEntityReference         server 'web-1'",
+                "NamedResourceEntity  DomainEntityReference         domain 'site.example.com'",
                 "ResourceEntity       DeploymentEntityReference     deployment (deployment-rid)",
             )
     }
@@ -212,6 +214,9 @@ class LogTextTest {
 
         private val SERVER = ServerEntityReference(ServerId(ID), ServerResourceId("server-rid"), ServerName("web-1"))
 
+        private val DOMAIN =
+            DomainEntityReference(DomainId(ID), DomainResourceId("domain-rid"), DomainName("site.example.com"))
+
         /** A deployment has no reference class of its own; the generic ones are used verbatim. */
         private val DEPLOYMENT =
             DeploymentEntityReference(DeploymentId(ID), DeploymentResourceId("deployment-rid"))
@@ -238,6 +243,7 @@ class LogTextTest {
                     service = null,
                     deployment = null,
                     server = null,
+                    domain = null,
                     actor = null,
                 ),
                 SecretEntity(
@@ -367,6 +373,7 @@ class LogTextTest {
                 ENVIRONMENT,
                 SERVICE,
                 SERVER,
+                DOMAIN,
                 DEPLOYMENT,
             )
     }

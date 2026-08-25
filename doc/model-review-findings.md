@@ -63,6 +63,3 @@ when it is fixed.
   no change.
 - `TakeoutEntity` implements `HasEntityStatus`, but its status is a column of
   its own and nothing writes `entity_status` for it.
-- A domain's activity log is always empty: `expand()` files a `DomainEntity`
-  under its tenant and `activity_log` has no domain column. `ArtifactEntity`
-  and `TakeoutEntity` are not in `expand()` and throw when logged directly.

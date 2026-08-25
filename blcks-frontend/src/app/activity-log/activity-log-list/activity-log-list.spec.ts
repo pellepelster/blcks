@@ -71,6 +71,27 @@ describe('ActivityLogList', () => {
     expect(el.querySelector('.badge')?.textContent).toContain('info');
   });
 
+  it('names a domain entry by its domain rather than its tenant', () => {
+    configure(() =>
+      of(
+        page([
+          {
+            id: 'log-1',
+            line: 'domain created',
+            severity: 'info',
+            timestamp: '2026-06-21T10:00:00Z',
+            tenant: { id: 'tnt-1', resourceId: 'tenant1', name: 'acme' },
+            domain: { id: 'dom-1', resourceId: 'domain1', name: 'site.example.com' },
+          },
+        ]),
+      ),
+    );
+
+    const el = create().nativeElement as HTMLElement;
+    expect(el.textContent).toContain('site.example.com');
+    expect(el.textContent).not.toContain('acme');
+  });
+
   it('shows the empty state when there is no activity', () => {
     configure(() => of(page([])));
     expect((create().nativeElement as HTMLElement).textContent).toContain('No activity yet.');
