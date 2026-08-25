@@ -33,5 +33,5 @@ data class DeploymentEntity(
     HasEntityStatus<DeploymentStatus> {
     override val statusType get() = DeploymentStatus::class
 
-    override fun logText() = "deployment of '${service.logText()}/${environment.logText()}'"
+    override fun logText() = "deployment of ${service.name}/${environment.name}"
 }

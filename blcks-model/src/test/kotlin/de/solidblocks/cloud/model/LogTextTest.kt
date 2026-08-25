@@ -129,7 +129,7 @@ class LogTextTest {
                 "NamedResourceEntity  EnvironmentEntity             environment 'production'",
                 "NamedResourceEntity  ServiceEntity                 service 'website'",
                 // a deployment has no name: the entity says what it is, the reference addresses it
-                "ResourceEntity       DeploymentEntity              deployment of 'service 'website'/environment 'production''",
+                "ResourceEntity       DeploymentEntity              deployment of website/production",
                 "NamedResourceEntity  DomainEntity                  domain 'site.example.com'",
                 // the three assignment states of a server are all servers, and say so separately
                 "NamedResourceEntity  ServerEntity                  server 'web-1'",
