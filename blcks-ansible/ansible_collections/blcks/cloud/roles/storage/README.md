@@ -2,13 +2,11 @@
 
 Prepares the host's two storage roots and mounts its volume: creates a filesystem
 on `storage_volume_device` **unless it already carries one**, mounts it at
-`storage_volume_dir` (default `/storage/volume`) and persists the mount in
-`/etc/fstab`.
+`storage_volume_dir` and persists the mount in `/etc/fstab`.
 
-The roots are where the storage layout starts - `storage_local_dir` (default
-`/storage/local`) for storage attached to the machine, `storage_volume_dir` for
-storage attached over the network - and the role creates `data` and `backup`
-below each:
+The roots are where the storage layout starts - `storage_local_dir` for storage
+attached to the machine, `storage_volume_dir` for storage attached over the
+network - and the role creates `data` and `backup` below each:
 
 ```
 <root>/data      live data - what a service reads and writes while it runs
@@ -25,6 +23,12 @@ Key behaviours:
   prevents. A device path is assigned when the volume is created, so a caller
   provisioning the machine resolves it from the machine when the roles are
   assembled rather than stating one up front.
+- `storage_volume_dir` and `storage_local_dir` are required too, and the role
+  declares no default for either. The roots are where the caller's layout starts,
+  and a default here would be a path built inside the role - the same two roots
+  spelled once here and once where every path below them is derived. `StorageRole`
+  fills them from `StorageConstants`; a playbook applying the role by hand passes
+  them itself.
 - The directories below the volume root are created only once the volume is
   verifiably mounted. Made under an absent mount they would live on the root disk,
   where the next successful mount hides them along with everything written there.

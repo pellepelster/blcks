@@ -25,16 +25,19 @@ argument_specs:
           local disk is the failure this prevents.
       storage_volume_dir:
         type: str
-        default: /storage/volume
+        required: true
         description: >-
           Directory the device is mounted at. Must not lie inside
-          C(storage_local_dir) or vice versa.
+          C(storage_local_dir) or vice versa. Required: the storage roots are the
+          caller's layout, and a role that defaults one builds a path of its own -
+          spelled a second time beside the one every other path is derived from.
       storage_local_dir:
         type: str
-        default: /storage/local
+        required: true
         description: >-
           Directory for data that stays on the host's local disk. Must not lie
-          inside C(storage_volume_dir) or vice versa.
+          inside C(storage_volume_dir) or vice versa. Required for the same reason
+          as C(storage_volume_dir).
       storage_volume_filesystem:
         type: str
         default: ext4

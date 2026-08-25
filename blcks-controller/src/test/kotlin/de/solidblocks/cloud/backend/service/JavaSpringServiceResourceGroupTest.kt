@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.backend.service
 
 import com.nimbusds.jwt.SignedJWT
+import de.solidblocks.base.StorageType
 import de.solidblocks.cloud.ansible.roles.CommonRole
 import de.solidblocks.cloud.ansible.roles.StorageRole
 import de.solidblocks.cloud.ansible.roles.VectorServiceRole
@@ -8,6 +9,7 @@ import de.solidblocks.cloud.api.TestRuntimeContext
 import de.solidblocks.cloud.api.resources.ServerResourceRuntime
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
+import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
@@ -79,6 +81,10 @@ class JavaSpringServiceResourceGroupTest
             // device comes off the machine the block resolves
             val storage = applied.filterIsInstance<StorageRole>().single()
             storage.volumeDevice shouldBe "/dev/vdb"
+            // and the roots it prepares are the ones every path below them is derived under,
+            // so the machine's storage cannot end up rooted anywhere else
+            storage.volumeDir shouldBe ModelConstants.storageRoot(StorageType.VOLUME)
+            storage.localDir shouldBe ModelConstants.storageRoot(StorageType.LOCAL)
             applied.indexOf(storage) shouldBeLessThan applied.indexOfFirst { it is VectorServiceRole }
             roles.server
                 .shouldBeInstanceOf<LibvirtVmLookup>()

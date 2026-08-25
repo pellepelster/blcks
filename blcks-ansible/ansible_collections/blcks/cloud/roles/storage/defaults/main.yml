@@ -1,11 +1,4 @@
 ---
-# Root of the host's local storage - storage attached to the machine itself,
-# which lives and dies with it. Always present; `data` and `backup` are created
-# below it.
-storage_local_dir: /storage/local
-# Root of the host's volume storage - storage attached over the network, which
-# survives the machine. The device is mounted here.
-storage_volume_dir: /storage/volume
 # Filesystem created on the device when it does not have one yet.
 storage_volume_filesystem: ext4
 # Mount options written to /etc/fstab.
@@ -18,3 +11,10 @@ storage_mode: "0755"
 storage_local_snapshot: false
 # Required, no default (see meta/argument_specs.yml):
 #   storage_volume_device   block device mounted at storage_volume_dir
+#   storage_volume_dir      root of the host's volume storage - attached over the
+#                           network, survives the machine; the device is mounted here
+#   storage_local_dir       root of the host's local storage - attached to the machine
+#                           itself, lives and dies with it
+# The two roots are the caller's layout, not the role's: a default here would be a
+# path built inside the role, spelled a second time next to the one the caller's
+# paths are derived from (see ARCHITECTURE.md).
