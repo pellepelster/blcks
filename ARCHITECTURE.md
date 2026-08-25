@@ -151,34 +151,3 @@ A path variable a role stores data under is **required**, and the caller passes 
 `ModelConstants` derived. `vector_service_data_dir` is the shape to copy: the role
 gets the resource ids because it labels log records with them, and the directory
 separately, already finished.
-
-The same holds for a device a role mounts: `storage_volume_device` is required, and
-the caller resolves it from the machine. Nothing a role needs is optional because it
-happens to be knowable only late - `AnsibleRoles` takes a block that assembles its
-roles when they are applied, so what only the running machine knows is looked up
-there instead of leaving a hole for someone downstream to fill.
-
-Two things a role may still do:
-
-- **Name a location that is not ours to place** - `/etc/vector`, `/opt/<id>`,
-  `/etc/postgresql/<version>/<instance>` - where the software or the FHS decides.
-  No tenant data goes there.
-- **Descend below the path it was given**, as long as what it appends is its own
-  invariant and not an entity's identity. The postgres role appends
-  `<instance id>/<version>`: a cluster restores only into its own major version, and
-  two instances must not share a directory.
-
-### Where a path comes from
-
-`ModelConstants` is the only place a storage path is assembled - typed entity ids
-in, finished absolute path out.
-
-The directory names, and the single rendering of the tenant chain, live in
-`StorageConstants` in `blcks-base`, the common parent of the model and the blob
-store. Two implementations of one layout can disagree, and a disagreement puts a
-reader at a path the writer never wrote to.
-
-Load-bearing today: the directory caddy serves a page from is
-`ModelConstants.pageDataDir`, built from the segments the page's own `BlobPath` is
-built from - so the web server is rooted at the directory the storage writes to by
-construction, not by two pieces of code agreeing to stay in step.
