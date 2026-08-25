@@ -18,6 +18,7 @@ import java.security.interfaces.ECPrivateKey
 import java.security.interfaces.ECPublicKey
 import java.security.spec.PKCS8EncodedKeySpec
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.Base64
 import java.util.Date
 
@@ -25,8 +26,11 @@ import java.util.Date
  * Mints the tokens a service machine ships its journal with: one per server, ES256, scoped to
  * writing into the tenant of the token and nothing else. vmauth verifies the signature with the
  * public half and files every record under the tenant the `vm_access` claim names, whatever the
- * machine put in its own headers. No expiry: a machine-lifetime credential, revoked by replacing
- * the key.
+ * machine put in its own headers.
+ *
+ * The expiry is [VALIDITY_DAYS] out, which is as close to none as vmauth allows: it rejects a
+ * token that carries no `exp` at all. A machine gets a fresh one on every deployment, and the
+ * whole set is revoked by replacing the key - vmauth has no revocation of its own.
  *
  * The key is a PKCS#8 PEM private key on the P-256 curve, the one the environment's terraform
  * hands both the controller and the log store; without one - the local stack, which runs no
@@ -63,6 +67,7 @@ class LogsTokenMinter(
                 .issuer(ISSUER)
                 .subject(serverResourceId)
                 .issueTime(Date.from(issuedAt))
+                .expirationTime(Date.from(issuedAt.plus(VALIDITY_DAYS, ChronoUnit.DAYS)))
                 .claim(SCOPE_CLAIM, WRITE_SCOPE)
                 .claim(VM_ACCESS_CLAIM, mapOf(ACCOUNT_ID_CLAIM to tenant.accountId, PROJECT_ID_CLAIM to tenant.projectId))
                 .build()
@@ -100,6 +105,9 @@ class LogsTokenMinter(
 
     companion object {
         const val ISSUER = "blcks-controller"
+
+        /** As long as the environment's certificate authorities live; see the class comment. */
+        const val VALIDITY_DAYS = 10L * 365
 
         const val SCOPE_CLAIM = "scope"
 

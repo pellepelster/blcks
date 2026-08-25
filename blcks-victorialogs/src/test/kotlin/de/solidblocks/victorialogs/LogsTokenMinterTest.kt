@@ -7,6 +7,7 @@ import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
 import java.security.KeyPairGenerator
 import java.security.spec.ECGenParameterSpec
+import java.time.temporal.ChronoUnit
 import java.util.Base64
 
 class LogsTokenMinterTest {
@@ -31,8 +32,9 @@ class LogsTokenMinterTest {
         claims.getStringClaim("scope") shouldBe "logs:write"
         claims.getJSONObjectClaim("vm_access")["logs_account_id"] shouldBe 42L
         claims.getJSONObjectClaim("vm_access")["logs_project_id"] shouldBe 7L
-        // a machine-lifetime credential: no expiry, revoked by replacing the key
-        claims.expirationTime shouldBe null
+        // vmauth rejects a token without an expiry, so it is as far out as the environment's
+        // certificate authorities live
+        claims.expirationTime.toInstant() shouldBe claims.issueTime.toInstant().plus(3650, ChronoUnit.DAYS)
         SignedJWT
             .parse(token)
             .header.algorithm.name shouldBe "ES256"
