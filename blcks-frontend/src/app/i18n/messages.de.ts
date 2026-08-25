@@ -143,6 +143,26 @@ export const de: Messages = {
     },
   },
   deployments: {
+    view: {
+      subtitle: 'Deployment',
+      errorText: 'Das Deployment konnte nicht geladen werden.',
+      tab: {
+        logs: 'Logs',
+      },
+      logs: {
+        errorText: 'Die Logs konnten nicht geladen werden.',
+        emptyText: 'Keine Logzeilen in den letzten 7 Tagen.',
+        searchPlaceholder: 'Nachrichten durchsuchen…',
+        live: 'Live',
+        refresh: 'Aktualisieren',
+        column: {
+          time: 'Zeit',
+          priority: 'Priorität',
+          unit: 'Unit',
+          message: 'Nachricht',
+        },
+      },
+    },
     list: {
       title: 'Deployments',
       subtitle:

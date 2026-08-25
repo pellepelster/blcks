@@ -1,0 +1,177 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
+import {
+  EMPTY,
+  Subject,
+  catchError,
+  debounceTime,
+  distinctUntilChanged,
+  filter,
+  switchMap,
+  timer,
+} from 'rxjs';
+
+import { DeploymentLogPageResponse, DeploymentsControllerService } from '../../api';
+import { Translations } from '../../i18n';
+import { load, LocalDateTimePipe, Paginator } from '../../shared';
+
+const PAGE_SIZE = 100;
+const LIVE_INTERVAL_MS = 3_000;
+const SEARCH_DEBOUNCE_MS = 300;
+
+/**
+ * The journal of the deployment's machine, newest first. A page reads a window the backend
+ * froze on the first request (`windowEnd`, handed back as `until`), so the page numbers stay
+ * put while the machine keeps writing; the refresh button and a new search freeze a new one.
+ * Live mode instead asks every few seconds for what came after the newest line shown and puts
+ * it on top - only on the first page, where "on top" is where new lines belong.
+ */
+@Component({
+  selector: 'blcks-deployment-logs',
+  imports: [LocalDateTimePipe, Paginator],
+  templateUrl: './deployment-logs.html',
+})
+export class DeploymentLogs {
+  protected readonly t = inject(Translations).messages;
+
+  private readonly deploymentsService = inject(DeploymentsControllerService);
+  private readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
+
+  protected readonly page = signal(0);
+  protected readonly loading = signal(true);
+  protected readonly loadError = signal(false);
+  protected readonly pageData = signal<DeploymentLogPageResponse>({
+    lines: [],
+    total: 0,
+    page: 0,
+    pageSize: PAGE_SIZE,
+    windowStart: '',
+    windowEnd: '',
+  });
+  protected readonly lines = computed(() => this.pageData().lines);
+  protected readonly total = computed(() => this.pageData().total);
+
+  /** What is typed, and what the shown page was asked for; they differ while the debounce runs. */
+  protected readonly search = signal('');
+  private readonly appliedSearch = signal('');
+  private readonly searchTyped = new Subject<string>();
+
+  protected readonly live = signal(false);
+  /** The window end the backend froze for this page set; null until the first page answered. */
+  private until: string | null = null;
+
+  constructor() {
+    this.load();
+
+    this.searchTyped
+      .pipe(debounceTime(SEARCH_DEBOUNCE_MS), distinctUntilChanged(), takeUntilDestroyed())
+      .subscribe((term) => this.applySearch(term));
+
+    // deliberately not the shared poll(): live is a switch the reader flips, and only the first
+    // page can take new lines on top
+    timer(LIVE_INTERVAL_MS, LIVE_INTERVAL_MS)
+      .pipe(
+        filter(() => this.live() && this.page() === 0 && !this.loading()),
+        switchMap(() =>
+          this.deploymentsService
+            .getDeploymentLogs(
+              this.id,
+              undefined,
+              PAGE_SIZE,
+              this.appliedSearch() || undefined,
+              undefined,
+              this.newestTime(),
+            )
+            .pipe(
+              catchError(() => {
+                this.loadError.set(true);
+                return EMPTY;
+              }),
+            ),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((update) => {
+        this.loadError.set(false);
+        if (update.lines.length === 0) {
+          return;
+        }
+        this.pageData.update((current) => ({
+          ...current,
+          lines: [...update.lines, ...current.lines].slice(0, PAGE_SIZE),
+          total: current.total + update.lines.length,
+        }));
+      });
+  }
+
+  protected onSearchInput(term: string): void {
+    this.search.set(term);
+    this.searchTyped.next(term);
+  }
+
+  /** Enter applies what is typed right away instead of waiting out the debounce. */
+  protected onSearchSubmit(): void {
+    this.applySearch(this.search());
+  }
+
+  protected onPageChange(page: number): void {
+    this.page.set(page);
+    if (page > 0) {
+      this.live.set(false);
+    }
+    this.load();
+  }
+
+  protected toggleLive(on: boolean): void {
+    this.live.set(on);
+  }
+
+  /** A new window: the first page again, ending now. */
+  protected refresh(): void {
+    this.until = null;
+    this.page.set(0);
+    this.load();
+  }
+
+  private applySearch(term: string): void {
+    if (term === this.appliedSearch()) {
+      return;
+    }
+    this.appliedSearch.set(term);
+    this.refresh();
+  }
+
+  private load(): void {
+    load(
+      this.deploymentsService.getDeploymentLogs(
+        this.id,
+        this.page(),
+        PAGE_SIZE,
+        this.appliedSearch() || undefined,
+        this.until ?? undefined,
+      ),
+      { loading: this.loading, error: this.loadError, value: this.pageData },
+      (page) => {
+        this.until ??= page.windowEnd;
+      },
+    );
+  }
+
+  private newestTime(): string {
+    return this.lines()[0]?.time ?? this.pageData().windowEnd;
+  }
+
+  protected priorityClass(priority: number | null | undefined): string {
+    if (priority === null || priority === undefined) {
+      return 'text-bg-secondary';
+    }
+    if (priority <= 3) {
+      return 'text-bg-danger';
+    }
+    if (priority === 4) {
+      return 'text-bg-warning';
+    }
+    return 'text-bg-secondary';
+  }
+}

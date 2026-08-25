@@ -160,6 +160,26 @@ export const en = {
     },
   },
   deployments: {
+    view: {
+      subtitle: 'deployment',
+      errorText: 'Could not load the deployment.',
+      tab: {
+        logs: 'Logs',
+      },
+      logs: {
+        errorText: 'Could not load the logs.',
+        emptyText: 'No log lines in the last 7 days.',
+        searchPlaceholder: 'Search messages…',
+        live: 'Live',
+        refresh: 'Refresh',
+        column: {
+          time: 'Time',
+          priority: 'Priority',
+          unit: 'Unit',
+          message: 'Message',
+        },
+      },
+    },
     list: {
       title: 'Deployments',
       subtitle: 'Roll out a service configuration to an environment to put it into operation.',

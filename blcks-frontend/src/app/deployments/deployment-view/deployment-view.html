@@ -1,0 +1,28 @@
+<div class="page pb-0">
+  @if (deployment.loading()) {
+    <p class="text-muted">{{ t().common.loading }}</p>
+  } @else if (deployment.error()) {
+    <div class="alert alert-danger" role="alert">{{ t().deployments.view.errorText }}</div>
+  } @else if (deployment.value(); as d) {
+    <blcks-page-header
+      [title]="d.service.name + ' v' + d.version"
+      [subtitle]="t().deployments.view.subtitle + ' · ' + d.environment.name"
+    />
+
+    <blcks-entity-overview-panel
+      [name]="d.service.name"
+      [created]="d.created"
+      [status]="d.status"
+      [statusTone]="d.statusTone"
+      [health]="d.health"
+    />
+
+    <nav class="nav nav-underline tab-nav">
+      <a class="nav-link" routerLink="logs" routerLinkActive="active">{{
+        t().deployments.view.tab.logs
+      }}</a>
+    </nav>
+  }
+</div>
+
+<router-outlet />

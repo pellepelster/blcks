@@ -6,12 +6,17 @@ import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.backend.deployment.model.CreateDeploymentRequest
 import de.solidblocks.cloud.backend.deployment.model.DeploymentEnvironmentResponse
+import de.solidblocks.cloud.backend.deployment.model.DeploymentLogLineResponse
+import de.solidblocks.cloud.backend.deployment.model.DeploymentLogPageResponse
 import de.solidblocks.cloud.backend.deployment.model.DeploymentResponse
 import de.solidblocks.cloud.backend.deployment.model.DeploymentServerResponse
 import de.solidblocks.cloud.backend.deployment.model.DeploymentServiceResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
+import de.solidblocks.victorialogs.VictoriaLogsException
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.responses.ApiResponse
+import io.swagger.v3.oas.annotations.responses.ApiResponses
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -20,14 +25,18 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
+import java.io.IOException
+import java.time.Instant
 import java.util.UUID
 
 @RestController
 @RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
 class DeploymentsController(
     private val deploymentService: DeploymentService,
+    private val deploymentLogsService: DeploymentLogsService,
 ) {
     @Operation(operationId = "listDeployments")
     @GetMapping(value = ["/deployments"])
@@ -46,6 +55,54 @@ class DeploymentsController(
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         ).toResponse()
 
+    /**
+     * The journal of the deployment's machine, newest first. A page reads a window that ends at
+     * [until] - the first page answers the end it used as `windowEnd`, the following pages hand
+     * it back, so the offsets stay put while records arrive. [since] instead answers what came
+     * after a point in time, for a view that follows along; it does not page.
+     */
+    @Operation(operationId = "getDeploymentLogs")
+    @GetMapping(value = ["/deployments/{id}/logs"])
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "A page of the deployment's log"),
+        ApiResponse(responseCode = "400", description = "since and until together, or a page out of range"),
+        ApiResponse(responseCode = "503", description = "The log store is unavailable"),
+    )
+    fun logs(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+        @RequestParam(required = false) page: Int?,
+        @RequestParam(required = false) pageSize: Int?,
+        @RequestParam(required = false) search: String?,
+        @RequestParam(required = false) until: Instant?,
+        @RequestParam(required = false) since: Instant?,
+    ): DeploymentLogPageResponse {
+        val deployment =
+            deploymentService.get(DeploymentId(id), principal.permissions())
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+        if (since != null && until != null) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "since and until exclude each other")
+        }
+        val size = pageSize ?: DeploymentLogsService.DEFAULT_PAGE_SIZE
+        if ((page ?: 0) < 0 || size !in 1..DeploymentLogsService.MAX_PAGE_SIZE) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "page out of range")
+        }
+        val term = search?.takeIf { it.isNotBlank() }
+
+        return try {
+            if (since != null) {
+                deploymentLogsService.since(deployment, since, size, term)
+            } else {
+                deploymentLogsService.page(deployment, page ?: 0, size, term, until)
+            }.toResponse()
+        } catch (e: VictoriaLogsException) {
+            throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "the log store rejected the query", e)
+        } catch (e: IOException) {
+            throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "the log store is not reachable", e)
+        }
+    }
+
     @Operation(operationId = "createDeployment")
     @PostMapping(value = ["/deployments"], consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun create(
@@ -60,6 +117,16 @@ class DeploymentsController(
                 principal.permissions(),
                 request.serverType?.let { ServerTypeId(it) },
             ).toResponse()
+
+    private fun DeploymentLogPage.toResponse() =
+        DeploymentLogPageResponse(
+            lines = lines.map { DeploymentLogLineResponse(it.time, it.message, it.priority, it.unit, it.server) },
+            total = total,
+            page = page,
+            pageSize = pageSize,
+            windowStart = windowStart,
+            windowEnd = windowEnd,
+        )
 
     private fun DeploymentEntity.toResponse() =
         DeploymentResponse(
