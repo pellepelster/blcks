@@ -116,9 +116,10 @@ class BackendServiceTestConfiguration {
     @Bean
     fun victoriaLogsManager(): VictoriaLogsManager = mock()
 
-    // signs with an ephemeral key, like a controller without one configured
+    // the real one: with no key configured it signs with an ephemeral key, and a test
+    // that hands one over - the hetzner integration test - gets tokens the store accepts
     @Bean
-    fun logsTokenMinter(): LogsTokenMinter = LogsTokenMinter(null)
+    fun logsTokenMinter(properties: VictoriaLogsProperties): LogsTokenMinter = LogsTokenMinter(properties.signingKey)
 
     // page bucket data lives on disk behind this backend; the wipe tests only verify the calls
     @Bean
