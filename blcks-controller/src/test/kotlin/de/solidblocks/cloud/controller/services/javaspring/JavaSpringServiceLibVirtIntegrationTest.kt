@@ -12,6 +12,7 @@ import de.solidblocks.cloud.model.ansible.AnsibleEventsRepository
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.keycloak.KeycloakManager
 import de.solidblocks.provisioner.libvirt.LibvirtWrapper
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -37,7 +38,7 @@ import java.net.ServerSocket
     webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT,
 )
 @Import(RealSecurityTestConfiguration::class)
-// @Tag("integration")
+@Tag("integration")
 @ExtendWith(ModelTestbedExtension::class)
 class JavaSpringServiceLibVirtIntegrationTest
     @Autowired

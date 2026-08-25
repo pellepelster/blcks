@@ -1,9 +1,17 @@
-# Log diff results from the diff jobs into the activity log
+# Write the results of a diff job to the activity log
+
+## Status
+
+The steps in this plan are complete. The section [Changes to the plan](#changes-to-the-plan)
+gives the three differences between this plan and the code.
 
 ## Goal
 
-When a diff job finds drift, the entity's activity log shows one entry per changed
-resource with the individual changes hanging under it:
+A diff job finds the differences between an entity and its resources at the provider. When the
+job finds a difference, the activity log of the entity must show one entry for each resource
+that has a difference. The changes of that resource must show below its entry.
+
+This is an example:
 
 ```
 resource hetznerserver 'tenant1-default-app-x1' has changes
@@ -12,66 +20,66 @@ resource hetznerserver 'tenant1-default-app-x1' has changes
 resource hetznervolume 'tenant1-default-app-data' is missing
 ```
 
-Today none of this is recorded: the diff jobs get their diff from
-`Provisioner.diff(resourceGroups)`, the one-argument overload that passes
-`ActivityLogContext.loggerOnly()`, so every line the provisioner produces reaches
+The activity log did not have these entries before. The diff jobs get their diff from
+`Provisioner.diff(resourceGroups)`. This function has one parameter. It sends
+`ActivityLogContext.loggerOnly()` to the provisioner. Thus the provisioner writes its lines to
 the application log only.
 
-## What already exists
+## Available components
 
-- `BaseResourceGroupDiffJob.entityStatus` (`blcks-controller/.../controller/jobs/BaseResourceGroupDiffJob.kt`)
-  already has the diff result in hand and already branches on
-  `diffs.entries.flatMap { it.value }.any { it.status != up_to_date }`. Its three
-  subclasses - `ServerDiffJob`, `DeploymentDiffJob`, `EnvironmentDiffJob` - inherit
-  the behaviour, so there is exactly one change point. (`ServiceDiffJob`,
-  `TenantDiffJob` and `DomainDiffJob` are plain `BaseEntityStatusJob`s with no
-  resource diff, and are out of scope.)
-- `ActivityLogService.scope(entity, message) { … }` writes a parent entry and hands
-  back a scope whose `log`/`scope` calls hang under it - the nesting the request asks
-  for, arbitrarily deep.
-- `ResourceDiff.resource.logText()` (`BaseResource.logText()`) already renders
-  `hetznerserver 'tenant1-default-app-x1'` - resource type plus name.
-- `ResourceDiffItem.logText()` already renders a change as
-  `serverType should be 'cx22' but was 'cx11'` / `image changed and requires recreate`
-  / `volumeSize is missing`.
-- The frontend (`activity-log-list.ts`) derives depth from `parent` in one pass, so a
-  nested entry renders indented with no frontend change.
+- `BaseResourceGroupDiffJob.entityStatus` has the diff. The function is in the file
+  `blcks-controller/.../controller/jobs/BaseResourceGroupDiffJob.kt`. It already examines the
+  diff with `diffs.entries.flatMap { it.value }.any { it.status != up_to_date }`.
+- Three jobs get their behavior from this class: `ServerDiffJob`, `DeploymentDiffJob` and
+  `EnvironmentDiffJob`. Thus you make the change in one location only.
+- `ServiceDiffJob`, `TenantDiffJob` and `DomainDiffJob` are different. They are
+  `BaseEntityStatusJob` subclasses and do not diff resources. They are not part of this plan.
+- `ActivityLogService.scope(entity, message) { … }` writes an entry and gives a scope. Entries
+  that you write with that scope show below the entry. The depth is not limited.
+- `ResourceDiff.resource.logText()` gives the type and the name of a resource. An example is
+  `hetznerserver 'tenant1-default-app-x1'`.
+- `ResourceDiffItem.logText()` gives one change. Examples are
+  `serverType should be 'cx22' but was 'cx11'` and `image changed and requires recreate`.
+- The frontend calculates the depth of an entry from its parent. The file is
+  `activity-log-list.ts`. Thus the frontend shows a nested entry correctly, and you do not
+  change the frontend.
 
-## The one real design problem: repetition
+## Problem: too many entries
 
-`JobConfiguration.DEFAULT_DIFF_CHECK_INTERVAL` is **30 seconds**. An entity that has
-drift nothing fixes - a server that is `ok`, where `ServerDiffJob.onDiff` deliberately
-refuses to apply - would otherwise write the same tree into the activity log twice a
-minute, forever.
+`JobConfiguration.DEFAULT_DIFF_CHECK_INTERVAL` is 30 seconds. Some entities keep a difference
+that no job corrects. An example is a server with the status `ok`, because `ServerDiffJob.onDiff`
+does not apply a server with that status. For such an entity, the job would write the same
+entries two times each minute, and it would not stop.
 
-So the entries must be written on a *transition*, not on every run. The diff job
-already reads `entityStatusService.latest(entity)?.status` for exactly this kind of
-question. Log only when the status this run reports differs from the one the entity
-already carries, i.e. when the entity *enters* the pending status:
+Thus the job must write the entries only when the status of the entity changes. The job already
+reads `entityStatusService.latest(entity)?.status`. Write the entries only when the status that
+this run reports is different from the status that the entity has. This is the same as: write
+the entries only when the entity goes to the pending status.
 
-- `ok` -> drift found -> status becomes `pending`: logged once.
-- still `pending` on the next run 30s later: not logged again.
-- apply fixes it -> `ok`; drift returns later -> logged again.
+- The status is `ok`, and the job finds a difference. The status becomes `pending`, and the job
+  writes the entries one time.
+- The next run is 30 seconds later. The status is `pending` already, and the job writes no
+  entries.
+- An apply job corrects the difference, and the status becomes `ok`. If the difference occurs
+  again, the job writes the entries again.
 
-`BaseEntityStatusJob` already calls `onStatusChange(entity, old, new, jobData)` on
-exactly that condition, which is the natural hook - but it does not carry the diff, so
-the simplest form is to keep the decision inside `entityStatus` where the diff is in
-scope (see step 2).
+`BaseEntityStatusJob` calls `onStatusChange(entity, old, new, jobData)` in this condition. But
+that function does not receive the diff. Thus keep the decision in `entityStatus`, where the
+diff is available. Refer to step 2.
 
-Accepted limitation: while an entity stays `pending`, a *changed* change set is not
-re-logged. If that turns out to matter, refine later by remembering a fingerprint of
-the rendered lines per entity id (in-memory map on the job manager, or a column) and
-logging when the fingerprint differs rather than when the status differs. Not worth
-the state on the first pass.
+This limitation is permitted: if the changes are different while the entity stays in the pending
+status, the job does not write the new changes. If this limitation causes a problem, make a
+fingerprint of the entries for each entity id. Then write the entries when the fingerprint
+changes. Keep the fingerprint in memory or in a column. Do not do this in the first version.
 
 ## Steps
 
-### 1. A renderer next to the diff model
+### 1. Add a function that makes the entries
 
-In `blcks-api/.../api/diff/ResourceDiff.kt`, beside the existing
-`List<ResourceDiff>.logText()`, add a structured rendering both the activity log and
-any future consumer can use - a flat list of (line, severity-worthiness, children)
-rather than the pre-indented string `logText()` produces:
+Add the function to `blcks-api/.../api/diff/ResourceDiff.kt`, adjacent to
+`List<ResourceDiff>.logText()`. The new function gives a list of entries. Each entry has a line,
+a flag for a warning, and its changes. The function `logText()` is different: it gives one
+string with indents.
 
 ```kotlin
 data class ResourceDiffLog(val line: String, val warning: Boolean, val changes: List<String>)
@@ -79,40 +87,41 @@ data class ResourceDiffLog(val line: String, val warning: Boolean, val changes: 
 fun List<ResourceDiff>.activityLogEntries(): List<ResourceDiffLog>
 ```
 
-Mapping per `ResourceDiffStatus`, with `resource = it.resource.logText()`:
+The variable `resource` is `it.resource.logText()`. Make an entry for each status as follows:
 
-| status           | line                                  | children                                |
+| status           | line                                  | changes                                 |
 | ---------------- | ------------------------------------- | --------------------------------------- |
 | `has_changes`    | `resource $resource has changes`      | `changes.filter { it.hasChanges() }.map { it.logText() }` |
-| `missing`        | `resource $resource is missing`       | same (usually empty)                    |
+| `missing`        | `resource $resource is missing`       | the same as `has_changes`               |
 | `parent_missing` | `resource $resource is missing`       | none                                    |
 | `tainted`        | `resource $resource is tainted`       | none                                    |
-| `unknown`        | `could not determine status for resource $resource` (warning) | none    |
-| `up_to_date`     | not logged                            | -                                       |
-| `duplicate`      | not reachable - `Provisioner.diff` returns `Error` for it | -    |
+| `unknown`        | `could not determine status for resource $resource`, as a warning | none |
+| `up_to_date`     | no entry                              | -                                       |
+| `duplicate`      | `Provisioner.diff` gives an `Error` before this | -                             |
 
-Note on wording: `logText()` already names the kind (`hetznerserver 'x'`), so
-`resource hetznerserver 'x' has changes` says "resource" once as a category word and
-the concrete kind once. That matches the request. It differs from the entity-logging
-rule in CLAUDE.md ("never prefix the kind"), which is about `Entity.logText()`; if the
-prefix reads as redundant, drop the leading `resource ` and the line becomes
-`hetznerserver 'x' has changes`, which is what `Provisioner` writes today.
+A note about the words in the line: `logText()` gives the type of the resource, for example
+`hetznerserver 'x'`. Thus the line `resource hetznerserver 'x' has changes` gives the word
+`resource` one time as a category, and the type one time. This agrees with the request. It does
+not agree with the rule for entities in CLAUDE.md, which is about `Entity.logText()`. If the
+word `resource` is not necessary, remove it. Then the line is `hetznerserver 'x' has changes`,
+which is the line that `Provisioner` writes.
 
-Unit-test this in `blcks-api` against hand-built `ResourceDiff`s - one case per status,
-plus one asserting `up_to_date` produces nothing.
+Write unit tests for this function in `blcks-api`. Make a `ResourceDiff` for each status. Add a
+test that shows that `up_to_date` gives no entry.
 
 ### 2. Write the entries from `BaseResourceGroupDiffJob`
 
-In `entityStatus`:
+Make these changes in `entityStatus`:
 
-- Take `ActivityLogService` from the application context the way the class already
-  takes `ProvisionerFactory` (`applicationContext.getBean(...)`), or promote it to a
-  `protected` field on `BaseEntityJob` next to `entityStatusService`. The latter is
-  tidier - the apply job will want it next.
-- Move the `val currentStatus = entityStatusService.latest(entity)?.status` read out of
-  the `if` and above the changes check (it is already read there; the only difference
-  is that it now also gates the logging).
-- In the has-changes branch, before `afterUnlock { onDiff(...) }`:
+- Get `ActivityLogService` from the application context. The class gets `ProvisionerFactory` in
+  the same manner, with `applicationContext.getBean(...)`. As an alternative, add a `protected`
+  field to `BaseEntityJob`, adjacent to `entityStatusService`. The alternative is better,
+  because the apply job also needs the service.
+- Move the line `val currentStatus = entityStatusService.latest(entity)?.status`. Put it before
+  the examination of the diff. The job reads the status already. Now the status also controls
+  the entries.
+- Write the entries in the branch for a diff with differences. Write them before
+  `afterUnlock { onDiff(...) }`:
 
 ```kotlin
 if (currentStatus != pendingStatus) {
@@ -124,56 +133,71 @@ if (currentStatus != pendingStatus) {
 }
 ```
 
-  `scope` is used even for an entry with no children so every resource line is a root
-  entry; `ActivityLogService.list` pages over roots, so one diff run yields one root
-  per changed resource. If a single collapsible entry per run reads better, wrap the
-  whole loop in an outer `activityLogService.scope(entity, "diff found changes")` and
-  hang the resource scopes under it - three levels instead of two. Two levels is what
-  was asked for; start there.
+Use `scope` also for an entry that has no changes. Then each resource has an entry at the top
+level. `ActivityLogService.list` shows the entries of the top level in pages. Thus one run of the
+job gives one top-level entry for each resource that has a difference. As an alternative, put all
+the entries below one entry with the text `diff found changes`. That alternative has three
+levels. Two levels are sufficient for the request. Use two levels.
 
-- Warning-status entries (`unknown`) log with `ActivityLogSeverity.warning`.
-- The `Error` branch (`failed to create diff for …`) should also record, as an
-  `ActivityLogSeverity.error` entry against the entity, so a diff that cannot even run
-  is visible in the log and not just in the container log. Gate it the same way -
-  only when the entity is not already in `errorStatus` - or it repeats every 30s too.
+- Write an entry with the severity `warning` for the status `unknown`.
+- Write an entry with the severity `error` when the diff does not operate. The message
+  `failed to create diff for …` shows this condition. Then the operator sees the failure in the
+  activity log and not in the container log only. Use the same control as above: write the entry
+  only when the entity does not have the error status. If you do not, the job writes the entry
+  each 30 seconds.
 
-### 3. Do not wire the provisioner's `ActivityLogContext` in
+### 3. Do not use `ActivityLogContext` for the diff job
 
-Tempting, since `ActivityLogContext` exists, is tested
-(`ActivityLogContextTest`), documents exactly this use case ("an explicit flush once
-the diff found changes") and is unused in production. It is the wrong fit *for the diff
-job*: `Provisioner.diff` writes `creating diff for <resource>` and
-`<resource> is up-to-date` as `info` for every resource, so a buffered context would
-record the whole sweep, not the changes. Bending it to the requested shape means
-rewording the provisioner's lines, which also changes what the apply path logs.
+`ActivityLogContext` is available, and `ActivityLogContextTest` tests it. Its documentation
+gives this use ("an explicit flush once the diff found changes"), and no production code uses it.
+But it is not correct for the diff job. `Provisioner.diff` writes `creating diff for <resource>`
+and `<resource> is up-to-date` with the severity `info` for each resource. Thus a context with a
+buffer would write all these lines and not the differences only. To get the necessary lines, you
+must change the lines of the provisioner. That change also changes the lines of the apply
+operation.
 
-Leave `ActivityLogContext` for `BaseResourceGroupApplyJob`, where progress *should*
-stream while it happens - a separate change, worth doing next.
+Keep `ActivityLogContext` for `BaseResourceGroupApplyJob`. That job must show its progress while
+it operates. Make that change subsequently, and not as part of this plan.
 
-### 4. Tests
+### 4. Write the tests
 
-- `blcks-api`: unit tests for `activityLogEntries()` per status (step 1).
-- `blcks-controller`: a `@BackendServiceTest` alongside `ServerDiffJobTest` -
-  `BaseResourceGroupDiffJobTest` next to the existing `BaseResourceGroupApplyJobTest` is
-  the closer home, since the behaviour lives on the base class. Assert against
-  `activityLogService.logs(adminPermissions(), entity.id)`, the way
-  `ActivityLogContextTest` does:
-  - a diff finding changes on an entity that is not pending records one root per
-    changed resource, with the change lines as its children (`entry.parent shouldBe root.id`);
-  - a diff finding changes on an entity that is already pending records nothing;
-  - a diff finding no changes records nothing.
-- Kotest assertions, backticked test names, no integration tag - the existing diff job
-  tests run against the testbed with `@DisableJobs`.
+- In `blcks-api`, write the unit tests for `activityLogEntries()`. Refer to step 1.
+- In `blcks-controller`, write a test with `@BackendServiceTest`. Put the test adjacent to
+  `BaseResourceGroupApplyJobTest`, and give it the name `BaseResourceGroupDiffJobTest`. The
+  behavior is in the base class, thus this location is correct.
+- Read the entries with `activityLogService.logs(adminPermissions(), entity.id)`.
+  `ActivityLogContextTest` shows this procedure. Write these tests:
+  - The job finds differences, and the entity is not pending. The job writes one top-level entry
+    for each resource that has a difference. The changes show below that entry
+    (`entry.parent shouldBe root.id`).
+  - The job finds differences, and the entity is pending already. The job writes no entries.
+  - The job finds no differences. The job writes no entries.
+- Use Kotest assertions and test names in backticks. Do not use the tag `integration`. The
+  related diff job tests use the testbed with `@DisableJobs`.
 
-## Files touched
+## Files
 
 | File | Change |
 | ---- | ------ |
-| `blcks-api/.../api/diff/ResourceDiff.kt` | add `ResourceDiffLog` + `List<ResourceDiff>.activityLogEntries()` |
-| `blcks-controller/.../controller/jobs/BaseResourceGroupDiffJob.kt` | write the entries, gated on the status transition |
-| `blcks-controller/.../controller/jobs/BaseEntityJob.kt` | (optional) expose `activityLogService` as a protected field |
-| `blcks-api/src/test/.../ResourceDiffLogTest.kt` | new |
-| `blcks-controller/src/test/.../jobs/BaseResourceGroupDiffJobTest.kt` | new |
+| `blcks-api/.../api/diff/ResourceDiff.kt` | add `ResourceDiffLog` and `List<ResourceDiff>.activityLogEntries()` |
+| `blcks-controller/.../controller/jobs/BaseResourceGroupDiffJob.kt` | write the entries, controlled by the change of the status |
+| `blcks-controller/.../controller/jobs/BaseEntityJob.kt` | optional: add `activityLogService` as a protected field |
+| `blcks-api/src/test/.../ResourceDiffLogTest.kt` | new file |
+| `blcks-controller/src/test/.../jobs/BaseResourceGroupDiffJobTest.kt` | new file |
 
-No database change (`ACTIVITY_LOG` already carries `parent`/`root`), no API change,
-no frontend change.
+The database does not change, because `ACTIVITY_LOG` has the columns `parent` and `root`. The
+API does not change. The frontend does not change.
+
+## Changes to the plan
+
+The code is different from this plan in three items:
+
+1. The code uses `activityLogService.log(...)` and the id of the parent entry. It does not use
+   `scope`. The value of `scope` is its control of an exception in a block, and the code has the
+   changes already. Also, `scope` writes the top-level entry with the severity `info` only. Thus
+   `scope` would remove the severity `warning` from the status `unknown`.
+2. The code writes an entry for the status `duplicate` with the severity `warning`. It uses the
+   message from the provisioner. This plan says that the status does not occur, which is correct
+   now. But an entry is better than no entry, if the behavior of the provisioner changes.
+3. The code also writes an entry when `createResourceGroup` gives `null`. The reason is the
+   same: the diff does not operate.
