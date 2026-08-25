@@ -93,11 +93,11 @@ class JavaSpringServiceResourceGroupTest
             // the unit the java_service role installs, named after the service's resource id:
             // the account it runs as is named the same, and linux caps that at 32 characters
             vector.units shouldBe listOf("${fixture.service.resourceId.id}.service")
-            vector.tenantResourceId shouldBe fixture.tenant.resourceId.id
-            vector.environmentResourceId shouldBe fixture.environment.resourceId.id
-            vector.serviceResourceId shouldBe fixture.service.resourceId.id
-            vector.deploymentResourceId shouldBe deployment.resourceId.id
-            vector.serverResourceId shouldBe fixture.server.resourceId.id
+            vector.tenantResourceId shouldBe fixture.tenant.resourceId
+            vector.environmentResourceId shouldBe fixture.environment.resourceId
+            vector.serviceResourceId shouldBe fixture.service.resourceId
+            vector.deploymentResourceId shouldBe deployment.resourceId
+            vector.serverResourceId shouldBe fixture.server.resourceId
             vector.victoriaLogsUrl shouldBe victoriaLogsProperties.url
 
             // the machine's own credential: signed by the controller, for this server, and for

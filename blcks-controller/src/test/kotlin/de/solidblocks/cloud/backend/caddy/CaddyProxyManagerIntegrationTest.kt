@@ -214,7 +214,11 @@ class CaddyProxyManagerIntegrationTest
             Files.writeString(pageData.resolve("index.html"), "<h1>acme blog</h1>")
 
             caddyManager.updateApps(
-                caddyProxyManager.config(listOf(CaddyProxyManager.Page("acme", "blog", "tenant-1", "service-1", emptyList()))),
+                caddyProxyManager.config(
+                    listOf(
+                        CaddyProxyManager.Page("acme", "blog", TenantResourceId("tenant-1"), ServiceResourceId("service-1"), emptyList()),
+                    ),
+                ),
             )
 
             val response = get(caddy.host, caddy.getMappedPort(80), host = "blog.acme.proxy-test.local", path = "/")

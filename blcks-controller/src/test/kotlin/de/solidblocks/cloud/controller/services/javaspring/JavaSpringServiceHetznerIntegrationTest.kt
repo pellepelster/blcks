@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.services.javaspring
 
+import de.solidblocks.base.entities.ServiceResourceId
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.health.EntityHealthService
@@ -156,7 +157,7 @@ class JavaSpringServiceHetznerIntegrationTest
             deployment: DeploymentEntity,
             server: BaseServerEntity,
         ) {
-            val serviceResourceId = deployment.service.resourceId.id
+            val serviceResourceId = deployment.service.resourceId
             val tenant = LogsTenant(deployment.service.resourceGroup.tenant.logsAccountId, deployment.environment.logsProjectId)
 
             await atMost ofMinutes(3) withPollInterval ofSeconds(10) until {
@@ -180,7 +181,7 @@ class JavaSpringServiceHetznerIntegrationTest
 
         /** The records of the service in [tenant], one json document per line, as LogsQL answers. */
         private fun queryLogs(
-            serviceResourceId: String,
+            serviceResourceId: ServiceResourceId,
             tenant: LogsTenant,
         ): List<String> {
             val query = URLEncoder.encode("service_resource_id:\"$serviceResourceId\"", Charsets.UTF_8)

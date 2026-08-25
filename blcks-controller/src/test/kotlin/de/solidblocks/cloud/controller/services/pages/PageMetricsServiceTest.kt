@@ -316,25 +316,25 @@ class PageMetricsServiceTest {
     @Test
     fun `metrics rejects a resource id that is not a plain identifier`() {
         shouldThrow<IllegalArgumentException> {
-            service.metrics(page(serviceResourceId = "a\" or true"), MetricsRange.LAST_24_HOURS, NOW)
+            service.metrics(page(serviceResourceId = ServiceResourceId("a\" or true")), MetricsRange.LAST_24_HOURS, NOW)
         }
     }
 
     private fun page(
-        tenantResourceId: String = "tenant000001",
-        serviceResourceId: String = "service00001",
+        tenantResourceId: TenantResourceId = TenantResourceId("tenant000001"),
+        serviceResourceId: ServiceResourceId = ServiceResourceId("service00001"),
     ): ServiceEntity {
         val tenant =
             TenantEntityReference(
                 TenantId(UUID.randomUUID()),
-                TenantResourceId(tenantResourceId),
+                tenantResourceId,
                 TenantName("tenant1"),
                 LogsAccountId(1),
             )
         return ServiceEntity(
             id = ServiceId(UUID.randomUUID()),
             name = ServiceName("blog"),
-            resourceId = ServiceResourceId(serviceResourceId),
+            resourceId = serviceResourceId,
             health = detachedHealth(timestamp = NOW),
             status = detachedStatus(ServiceStatus.ok, timestamp = NOW),
             type = "pages",

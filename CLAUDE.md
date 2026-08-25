@@ -29,6 +29,7 @@ Multi-project Gradle build:
 - Required `<Type>Request` attributes are non-nullable; only genuinely optional inputs are nullable.
 - **A reference from the frontend is the entity's id, never its name**: a `UUID` in the request, and the `<Type>Response` it came from exposes that `id`. Names are for display. Name lookups stay where a human types one - the admin API and `blcks-admin-cli`.
 - **The controller turns a raw `UUID` into a typed `<Entity>Id`** (`ServerTypeId(request.serverType)`); services and managers take only the typed id.
+- **An id, a resource id and a name are always carried in their wrapper class** - `TenantResourceId`, not `tenantResourceId: String`. `String`/`UUID` appear only at the wire, the database row and the point of rendering; unwrap with `.id`/`.uuid`/`.name` in the line that uses the value, never to pass it on. See [docs/adr/ADR-001-entity-types.md](docs/adr/ADR-001-entity-types.md).
 - **Every name derived from an entity is derived in `ModelConstants`** - `serverName(...)`, `resourceGroupName(<entity>)` - never at the call site, **prefixes included**. These names are identities the provisioner reconciles against and the provider account is keyed by, so a name half-built in one place and finished in another drifts.
 
 ### Frontend patterns

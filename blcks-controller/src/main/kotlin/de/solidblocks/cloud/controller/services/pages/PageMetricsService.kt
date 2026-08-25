@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.services.pages
 
+import de.solidblocks.base.entities.EntityResourceId
 import de.solidblocks.cloud.backend.metrics.MetricsRange
 import de.solidblocks.cloud.backend.metrics.TimeSeriesGrid
 import de.solidblocks.cloud.backend.metrics.UserAgentClassifier
@@ -108,12 +109,12 @@ class PageMetricsService(
         "${streamFilter(page)} | stats by (status) count() $REQUESTS_AGGREGATION, sum(size) $BYTES_AGGREGATION"
 
     private fun streamFilter(page: ServiceEntity) =
-        "_stream:{tenant_resource_id=${quoted(page.resourceGroup.tenant.resourceId.id)}," +
-            "service_resource_id=${quoted(page.resourceId.id)}}"
+        "_stream:{tenant_resource_id=${quoted(page.resourceGroup.tenant.resourceId)}," +
+            "service_resource_id=${quoted(page.resourceId)}}"
 
-    private fun quoted(resourceId: String): String {
+    private fun quoted(resourceId: EntityResourceId): String {
         // resource ids are generated, but this one crosses into a query string
-        require(RESOURCE_ID.matches(resourceId)) { "unexpected resource id '$resourceId'" }
+        require(RESOURCE_ID.matches(resourceId.id)) { "unexpected resource id '$resourceId'" }
         return "\"$resourceId\""
     }
 

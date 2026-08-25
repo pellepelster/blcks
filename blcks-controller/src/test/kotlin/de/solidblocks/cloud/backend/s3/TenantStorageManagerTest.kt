@@ -21,10 +21,10 @@ class TenantStorageManagerTest {
 
     private fun manager() = TenantStorageManager(storage)
 
-    private fun storedBlob(tenantResourceId: String): BlobPath {
+    private fun storedBlob(tenantResourceId: TenantResourceId): BlobPath {
         val path =
             BlobPath(
-                TenantResourceId(tenantResourceId),
+                tenantResourceId,
                 listOf(ServiceResourceId("service1")),
                 listOf("s3", "data", "index.html"),
             )
@@ -34,8 +34,8 @@ class TenantStorageManagerTest {
 
     @Test
     fun `deleteTenantData removes everything stored below the tenant`() {
-        val blob = storedBlob("tenant1")
-        val other = storedBlob("tenant2")
+        val blob = storedBlob(TenantResourceId("tenant1"))
+        val other = storedBlob(TenantResourceId("tenant2"))
 
         manager().deleteTenantData(TenantResourceId("tenant1")).shouldBeTrue()
 
@@ -57,7 +57,7 @@ class TenantStorageManagerTest {
 
     @Test
     fun `a tenant name has nothing stored under it`() {
-        val blob = storedBlob("tenant1")
+        val blob = storedBlob(TenantResourceId("tenant1"))
 
         manager().deleteTenantData(TenantName("tenant1")).shouldBeTrue()
 

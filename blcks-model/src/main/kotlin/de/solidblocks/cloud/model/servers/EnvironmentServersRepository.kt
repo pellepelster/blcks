@@ -37,7 +37,7 @@ class EnvironmentServersRepository(
             tenant = null,
             environment = environment,
             permissions,
-            ModelConstants.newResourceId(),
+            ServerResourceId(ModelConstants.newResourceId()),
         ) as EnvironmentServerEntity
 
     override fun list(

@@ -63,7 +63,7 @@ class ServersRepository(
         tenant: TenantId?,
         environment: EnvironmentId?,
         permissions: ResourcePermissions,
-        resourceId: String = newResourceId(),
+        resourceId: ServerResourceId = ServerResourceId(newResourceId()),
     ): BaseServerEntity {
         EntityName.requireValid(name)
 
@@ -81,7 +81,7 @@ class ServersRepository(
                 SERVERS.CREATED,
             ).values(
                 id.uuid,
-                resourceId,
+                resourceId.id,
                 name,
                 serverType.uuid,
                 tenant?.uuid,

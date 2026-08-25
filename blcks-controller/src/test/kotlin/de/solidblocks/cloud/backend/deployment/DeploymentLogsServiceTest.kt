@@ -187,7 +187,14 @@ class DeploymentLogsServiceTest {
     @Test
     fun `a resource id that is not a plain identifier is refused`() {
         shouldThrow<IllegalArgumentException> {
-            service.page(deployment(deploymentResourceId = "a\" or true"), page = 0, pageSize = 50, search = null, until = null, now = NOW)
+            service.page(
+                deployment(deploymentResourceId = DeploymentResourceId("a\" or true")),
+                page = 0,
+                pageSize = 50,
+                search = null,
+                until = null,
+                now = NOW,
+            )
         }
     }
 
@@ -206,7 +213,7 @@ class DeploymentLogsServiceTest {
         shouldThrow<IllegalArgumentException> { service.page(deployment(), page = 0, pageSize = 0, search = null, until = null, now = NOW) }
     }
 
-    private fun deployment(deploymentResourceId: String = "dep000000001"): DeploymentEntity {
+    private fun deployment(deploymentResourceId: DeploymentResourceId = DeploymentResourceId("dep000000001")): DeploymentEntity {
         val tenant =
             TenantEntityReference(TenantId(UUID.randomUUID()), TenantResourceId("tenant000001"), TenantName("acme"), LogsAccountId(42))
         val resourceGroup =
@@ -218,7 +225,7 @@ class DeploymentLogsServiceTest {
             )
         return DeploymentEntity(
             id = DeploymentId(UUID.randomUUID()),
-            resourceId = DeploymentResourceId(deploymentResourceId),
+            resourceId = deploymentResourceId,
             service =
                 ServiceEntityReference(
                     ServiceId(UUID.randomUUID()),

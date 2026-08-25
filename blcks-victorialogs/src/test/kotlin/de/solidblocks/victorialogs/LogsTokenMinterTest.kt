@@ -1,6 +1,7 @@
 package de.solidblocks.victorialogs
 
 import com.nimbusds.jwt.SignedJWT
+import de.solidblocks.base.entities.ServerResourceId
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -24,7 +25,7 @@ class LogsTokenMinterTest {
     fun `a token names the server, the write scope and the tenant`() {
         val minter = LogsTokenMinter(pkcs8Pem())
 
-        val token = minter.mint("srv1", tenant)
+        val token = minter.mint(ServerResourceId("srv1"), tenant)
 
         val claims = SignedJWT.parse(token).jwtClaimsSet
         claims.issuer shouldBe LogsTokenMinter.ISSUER
@@ -43,7 +44,7 @@ class LogsTokenMinterTest {
     @Test
     fun `a token verifies against the public half of the configured key and no other`() {
         val minter = LogsTokenMinter(pkcs8Pem())
-        val token = minter.mint("srv1", tenant)
+        val token = minter.mint(ServerResourceId("srv1"), tenant)
 
         minter.verifies(token) shouldBe true
         LogsTokenMinter(pkcs8Pem()).verifies(token) shouldBe false
@@ -54,11 +55,11 @@ class LogsTokenMinterTest {
     fun `without a key an ephemeral one signs`() {
         val minter = LogsTokenMinter(null)
 
-        minter.verifies(minter.mint("srv1", tenant)) shouldBe true
+        minter.verifies(minter.mint(ServerResourceId("srv1"), tenant)) shouldBe true
     }
 
     @Test
     fun `the root tenant is never minted`() {
-        shouldThrow<IllegalArgumentException> { LogsTokenMinter(null).mint("srv1", LogsTenant.ROOT) }
+        shouldThrow<IllegalArgumentException> { LogsTokenMinter(null).mint(ServerResourceId("srv1"), LogsTenant.ROOT) }
     }
 }

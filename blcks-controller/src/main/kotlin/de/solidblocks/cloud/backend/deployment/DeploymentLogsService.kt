@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.deployment
 
+import de.solidblocks.base.entities.EntityResourceId
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.victorialogs.LogRecord
 import de.solidblocks.victorialogs.LogsTenant
@@ -105,19 +106,19 @@ class DeploymentLogsService(
         search: String?,
     ): String {
         val stream =
-            "_stream:{tenant_resource_id=${quoted(deployment.service.resourceGroup.tenant.resourceId.id)}," +
-                "environment_resource_id=${quoted(deployment.environment.resourceId.id)}," +
-                "service_resource_id=${quoted(deployment.service.resourceId.id)}," +
+            "_stream:{tenant_resource_id=${quoted(deployment.service.resourceGroup.tenant.resourceId)}," +
+                "environment_resource_id=${quoted(deployment.environment.resourceId)}," +
+                "service_resource_id=${quoted(deployment.service.resourceId)}," +
                 "scope=\"$SCOPE\"}"
-        val own = "deployment_resource_id:${quoted(deployment.resourceId.id)}"
+        val own = "deployment_resource_id:${quoted(deployment.resourceId)}"
         val phrase = search?.takeIf { it.isNotBlank() }?.let { " _msg:i(${phrase(it)})" }.orEmpty()
 
         return "$stream $own$phrase"
     }
 
-    private fun quoted(resourceId: String): String {
+    private fun quoted(resourceId: EntityResourceId): String {
         // resource ids are generated, but this one crosses into a query string
-        require(RESOURCE_ID.matches(resourceId)) { "unexpected resource id '$resourceId'" }
+        require(RESOURCE_ID.matches(resourceId.id)) { "unexpected resource id '$resourceId'" }
         return "\"$resourceId\""
     }
 

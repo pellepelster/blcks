@@ -92,13 +92,9 @@ class CaddyProxyManager(
      * thing passed in here.
      */
     fun pageRoot(
-        tenantResourceId: String,
-        serviceResourceId: String,
-    ) = ModelConstants.pageDataDir(
-        s3Properties.dataDirWeb,
-        TenantResourceId(tenantResourceId),
-        ServiceResourceId(serviceResourceId),
-    )
+        tenantResourceId: TenantResourceId,
+        serviceResourceId: ServiceResourceId,
+    ) = ModelConstants.pageDataDir(s3Properties.dataDirWeb, tenantResourceId, serviceResourceId)
 
     @EventListener(ApplicationReadyEvent::class)
     fun reconcileOnStartup(event: ApplicationReadyEvent) {
@@ -342,8 +338,8 @@ class CaddyProxyManager(
         val tenantName: String,
         val pageName: String,
         /** Names locate the page's host, ids its files on disk (see [pageRoot]). */
-        val tenantResourceId: String,
-        val serviceResourceId: String,
+        val tenantResourceId: TenantResourceId,
+        val serviceResourceId: ServiceResourceId,
         val domains: List<String>,
         val logFields: Map<String, String> = emptyMap(),
     )
@@ -360,8 +356,8 @@ class CaddyProxyManager(
                 Page(
                     tenant.name.name,
                     service.name.name,
-                    tenant.resourceId.id,
-                    service.resourceId.id,
+                    tenant.resourceId,
+                    service.resourceId,
                     domainService.listForService(service.id, permissions).map { it.name.name },
                     logFields(service, activeDeployments[service.id]),
                 )
