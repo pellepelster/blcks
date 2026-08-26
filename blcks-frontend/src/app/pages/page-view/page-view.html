@@ -1,8 +1,6 @@
 <div class="page pb-0">
   <blcks-page-header [title]="service()?.name ?? ''" [subtitle]="t().pages.view.subtitle">
-    <div class="view-actions d-flex gap-2">
-      <a routerLink="edit" class="btn btn-sm btn-primary">✎ {{ t().pages.view.edit }}</a>
-    </div>
+    <a routerLink="edit" class="btn btn-sm btn-primary">✎ {{ t().pages.view.edit }}</a>
   </blcks-page-header>
 
   <blcks-entity-overview-panel

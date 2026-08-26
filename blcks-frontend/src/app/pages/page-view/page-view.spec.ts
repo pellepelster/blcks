@@ -93,7 +93,7 @@ describe('PageView', () => {
     expect(el.querySelectorAll('.tab-nav .nav-link')).toHaveLength(5);
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Configuration');
     expect(el.querySelector('input')).toBeNull();
-    expect(el.querySelector('.view-actions a')?.getAttribute('href')).toBe(
+    expect(el.querySelector('.page-actions a')?.getAttribute('href')).toBe(
       '/services/pages/1/edit',
     );
   });

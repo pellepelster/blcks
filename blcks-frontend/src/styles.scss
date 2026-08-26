@@ -118,6 +118,15 @@
   margin-bottom: 1.25rem;
 }
 
+/* Button bar in the upper right of a page: every button that invokes an action on
+   the page's entity lives here. Part of .page-header, and reused by routed tab
+   panes, which cannot project into their parent's header. */
+.page-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.5rem;
+}
+
 .page-subtitle {
   font-size: 0.8rem;
   color: var(--bs-secondary-color);
