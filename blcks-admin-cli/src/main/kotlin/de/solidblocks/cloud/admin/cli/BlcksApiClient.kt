@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.admin.cli
 
 import de.solidblocks.cloud.admin.cli.api.AdminControllerApi
+import de.solidblocks.cloud.admin.cli.api.AwsProviderControllerApi
 import de.solidblocks.cloud.admin.cli.api.HetznerCloudProviderControllerApi
 import de.solidblocks.cloud.admin.cli.api.LibvirtProviderControllerApi
 import okhttp3.Dispatcher
@@ -34,6 +35,7 @@ class BlcksApiClient(
             }.build()
 
     val admin = AdminControllerApi(baseUrl, httpClient)
+    val awsProvider = AwsProviderControllerApi(baseUrl, httpClient)
     val hetznerCloudProvider = HetznerCloudProviderControllerApi(baseUrl, httpClient)
     val libvirtProvider = LibvirtProviderControllerApi(baseUrl, httpClient)
 }

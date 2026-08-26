@@ -5,6 +5,9 @@ import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.provisioner.aws.iam.AwsIamPolicies
+import de.solidblocks.provisioner.aws.iam.AwsIamUser
+import de.solidblocks.provisioner.aws.s3.AwsS3Bucket
 import de.solidblocks.provisioner.hetzner.cloud.network.HetznerNetwork
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -59,6 +62,43 @@ class EnvironmentServiceResourceGroupTest
             network.name shouldBe ModelConstants.networkName(fixture.environment)
             network.name shouldBe "${fixture.tenant.name.name}-${fixture.environment.name.name}"
             network.ipRange shouldBe "10.0.0.0/16"
+        }
+
+        @Test
+        fun `an environment provisions a bucket and its writer once an aws account is registered`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.tenantFixture()
+            modelTestbed.providersRepository.create("aws-account", "aws", adminPermissions())
+
+            val group = environmentService.createResourceGroup(fixture.environment)
+
+            val bucket = group.resources.filterIsInstance<AwsS3Bucket>().single()
+            bucket.name shouldBe ModelConstants.bucketName(fixture.environment)
+            bucket.name shouldBe "${fixture.tenant.name.name}-${fixture.environment.name.name}"
+
+            val user = group.resources.filterIsInstance<AwsIamUser>().single()
+            user.name shouldBe bucket.name
+            // created after the bucket it is given access to, and given access to that one only
+            user.dependsOn.map { it.name } shouldBe listOf(bucket.name)
+            user.inlinePolicy shouldBe AwsIamPolicies.bucketWritePolicy(bucket.arn)
+        }
+
+        @Test
+        fun `an environment provisions no bucket while no aws account is registered`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.tenantFixture()
+
+            val group = environmentService.createResourceGroup(fixture.environment)
+
+            group.resources.filterIsInstance<AwsS3Bucket>().shouldBeEmpty()
+            group.resources.filterIsInstance<AwsIamUser>().shouldBeEmpty()
+        }
+
+        @Test
+        fun `two aws accounts are refused rather than picked between`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.tenantFixture()
+            modelTestbed.providersRepository.create("aws-a", "aws", adminPermissions())
+            modelTestbed.providersRepository.create("aws-b", "aws", adminPermissions())
+
+            shouldThrow<IllegalStateException> { environmentService.createResourceGroup(fixture.environment) }
         }
 
         @Test

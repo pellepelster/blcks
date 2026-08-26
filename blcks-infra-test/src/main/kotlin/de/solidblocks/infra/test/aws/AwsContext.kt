@@ -1,5 +1,12 @@
 package de.solidblocks.infra.test.aws
 
+import com.amazonaws.services.identitymanagement.AmazonIdentityManagementClientBuilder
+import com.amazonaws.services.identitymanagement.model.DeleteAccessKeyRequest
+import com.amazonaws.services.identitymanagement.model.DeleteUserPolicyRequest
+import com.amazonaws.services.identitymanagement.model.DeleteUserRequest
+import com.amazonaws.services.identitymanagement.model.ListAccessKeysRequest
+import com.amazonaws.services.identitymanagement.model.ListUserPoliciesRequest
+import com.amazonaws.services.identitymanagement.model.NoSuchEntityException
 import com.amazonaws.services.s3.AmazonS3ClientBuilder
 import com.amazonaws.services.s3.model.AmazonS3Exception
 import com.amazonaws.services.s3.model.BucketTaggingConfiguration
@@ -17,9 +24,14 @@ class AwsTestContext(
 ) : TestContext(testId) {
     private val s3 = AmazonS3ClientBuilder.defaultClient()
 
+    // IAM is a global service, so its client is built for the region the sdk names for it
+    private val iam = AmazonIdentityManagementClientBuilder.defaultClient()
+
     val defaultLabels = testLabels(this.testId)
 
     val buckets = mutableListOf<String>()
+
+    val iamUsers = mutableListOf<String>()
 
     init {
         logInfo(
@@ -51,14 +63,44 @@ class AwsTestContext(
         return false
     }
 
+    /**
+     * Registers a bucket this context did not create itself - what a test driving the bucket
+     * provisioner has - so a run that fails before its own cleanup still leaves nothing behind.
+     */
+    fun trackBucket(name: String) = name.also { buckets.add(it) }
+
+    /** The same for an IAM user, which a failed test would otherwise leave with a live key. */
+    fun trackIamUser(name: String) = name.also { iamUsers.add(it) }
+
     override fun afterAll() {
         buckets.forEach { clean(it) }
+        iamUsers.forEach { cleanIamUser(it) }
     /*
     s3.listBuckets().stream().filter { bucket ->
         hasDefaultTags(bucket.name)
     }.forEach {
         logInfo(it.name)
     }*/
+    }
+
+    /**
+     * Deletes a user the way IAM demands it: its policies and keys first, the user last. Best
+     * effort - this runs after a test that may have deleted the user itself.
+     */
+    private fun cleanIamUser(user: String) {
+        logInfo("deleting IAM user '$user'")
+
+        try {
+            iam.listUserPolicies(ListUserPoliciesRequest().withUserName(user)).policyNames.forEach {
+                iam.deleteUserPolicy(DeleteUserPolicyRequest().withUserName(user).withPolicyName(it))
+            }
+            iam.listAccessKeys(ListAccessKeysRequest().withUserName(user)).accessKeyMetadata.forEach {
+                iam.deleteAccessKey(DeleteAccessKeyRequest().withUserName(user).withAccessKeyId(it.accessKeyId))
+            }
+            iam.deleteUser(DeleteUserRequest().withUserName(user))
+        } catch (e: NoSuchEntityException) {
+            logInfo("IAM user '$user' is already gone")
+        }
     }
 
     fun clean(bucket: String) {

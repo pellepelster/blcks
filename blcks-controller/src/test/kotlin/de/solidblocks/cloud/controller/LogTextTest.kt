@@ -92,6 +92,11 @@ import de.solidblocks.hetzner.cloud.model.HetznerServerType
 import de.solidblocks.hetzner.cloud.resources.FloatingIpType
 import de.solidblocks.provisioner.ansible.AnsibleRoles
 import de.solidblocks.provisioner.ansible.AnsibleRolesLookup
+import de.solidblocks.provisioner.aws.iam.AwsIamPolicies
+import de.solidblocks.provisioner.aws.iam.AwsIamUser
+import de.solidblocks.provisioner.aws.iam.AwsIamUserLookup
+import de.solidblocks.provisioner.aws.s3.AwsS3Bucket
+import de.solidblocks.provisioner.aws.s3.AwsS3BucketLookup
 import de.solidblocks.provisioner.hetzner.cloud.dnsrecord.HetznerDnsRecord
 import de.solidblocks.provisioner.hetzner.cloud.dnsrecord.HetznerDnsRecordLookup
 import de.solidblocks.provisioner.hetzner.cloud.dnszone.HetznerDnsZone
@@ -359,6 +364,26 @@ class LogTextTest {
     @Test
     fun `HetznerDnsRecordLookup names the record without its type`() {
         DNS_RECORD_LOOKUP shouldBeAndPrint "DNS record 'www.example.com'"
+    }
+
+    @Test
+    fun `AwsS3Bucket names itself by its name`() {
+        S3_BUCKET shouldBeAndPrint "S3 bucket 'tenant1-default'"
+    }
+
+    @Test
+    fun `AwsS3BucketLookup reads like the bucket it stands for`() {
+        S3_BUCKET_LOOKUP shouldBeAndPrint "S3 bucket 'tenant1-default'"
+    }
+
+    @Test
+    fun `AwsIamUser names itself by its name`() {
+        IAM_USER shouldBeAndPrint "IAM user 'tenant1-default'"
+    }
+
+    @Test
+    fun `AwsIamUserLookup reads like the user it stands for`() {
+        IAM_USER_LOOKUP shouldBeAndPrint "IAM user 'tenant1-default'"
     }
 
     @Test
@@ -909,6 +934,14 @@ class LogTextTest {
         private val DNS_RECORD = HetznerDnsRecord("www", DNS_ZONE_LOOKUP, emptyList(), emptyList())
 
         private val DNS_RECORD_LOOKUP = HetznerDnsRecordLookup("www", DNS_ZONE_LOOKUP)
+
+        private val S3_BUCKET = AwsS3Bucket("tenant1-default", "eu-central-1")
+
+        private val S3_BUCKET_LOOKUP = AwsS3BucketLookup("tenant1-default")
+
+        private val IAM_USER = AwsIamUser("tenant1-default", AwsIamPolicies.bucketWritePolicy(S3_BUCKET.arn))
+
+        private val IAM_USER_LOOKUP = AwsIamUserLookup("tenant1-default")
 
         private val LIBVIRT_VM = LibvirtVm("vm-1", SSH_PRIVATE_KEY, SSH_PUBLIC_KEY, 2, 4096, 20)
 

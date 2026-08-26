@@ -43,6 +43,10 @@ solidblocks:
     ansible-events-url: ${BLCKS_ANSIBLE_EVENTS_URL:http://localhost:8080/api/v1/ansible/events}
     ip-addresses-v4: ${BLCKS_CONTROLLER_IP_ADDRESSES_V4:}
     ip-addresses-v6: ${BLCKS_CONTROLLER_IP_ADDRESSES_V6:}
+  # Where the buckets an environment provisions are created. The account they are created in is
+  # the registered `aws` provider; without one an environment provisions no bucket at all.
+  aws:
+    region: ${BLCKS_AWS_REGION:eu-central-1}
   s3:
     # the machine's volume storage root (see ARCHITECTURE.md); the tenant tree
     # hangs below it, and caddy mounts that tree at the same path, so a pushed

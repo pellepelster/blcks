@@ -44,6 +44,17 @@ sealed class SecretType<ID : EntityId>(
 
     data object SharedHetznerApiKey : SecretType<ProviderId>("hetzner-api-key", false, SECRETS.PROVIDER, ::ProviderId)
 
+    data object SharedAwsAccessKeyId : SecretType<ProviderId>("aws-access-key-id", false, SECRETS.PROVIDER, ::ProviderId)
+
+    data object SharedAwsSecretAccessKey : SecretType<ProviderId>("aws-secret-access-key", false, SECRETS.PROVIDER, ::ProviderId)
+
+    // The key of the IAM user provisioned for the environment's own bucket, not the account
+    // credential above - it is the environment that the bucket and its writer belong to.
+    data object EnvironmentAwsAccessKeyId : SecretType<EnvironmentId>("aws-access-key-id", false, SECRETS.ENVIRONMENT, ::EnvironmentId)
+
+    data object EnvironmentAwsSecretAccessKey :
+        SecretType<EnvironmentId>("aws-secret-access-key", false, SECRETS.ENVIRONMENT, ::EnvironmentId)
+
     data object ServerApiSecret : SecretType<ServerId>("api-secret", false, SECRETS.SERVER, ::ServerId)
 
     data object ServiceAccessKey : SecretType<ServiceId>("access-key", false, SECRETS.SERVICE, ::ServiceId)
@@ -65,6 +76,10 @@ sealed class SecretType<ID : EntityId>(
                 ServerSshPrivateKey,
                 ServerSshPublicKey,
                 SharedHetznerApiKey,
+                SharedAwsAccessKeyId,
+                SharedAwsSecretAccessKey,
+                EnvironmentAwsAccessKeyId,
+                EnvironmentAwsSecretAccessKey,
                 ServerApiSecret,
                 ServiceAccessKey,
                 ServiceSecretKey,

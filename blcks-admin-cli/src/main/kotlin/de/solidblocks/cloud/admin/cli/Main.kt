@@ -10,6 +10,7 @@ import de.solidblocks.cloud.admin.cli.admin.AdminWhoamiCommand
 import de.solidblocks.cloud.admin.cli.api.infrastructure.ClientException
 import de.solidblocks.cloud.admin.cli.api.infrastructure.ServerException
 import de.solidblocks.cloud.admin.cli.provider.ProviderCommand
+import de.solidblocks.cloud.admin.cli.provider.ProviderCreateAwsCommand
 import de.solidblocks.cloud.admin.cli.provider.ProviderCreateCommand
 import de.solidblocks.cloud.admin.cli.provider.ProviderCreateHetznerCloudCommand
 import de.solidblocks.cloud.admin.cli.provider.ProviderCreateLibvirtCommand
@@ -80,6 +81,7 @@ fun main(args: Array<String>) =
             TenantCommand().subcommands(TenantRegisterCommand(), TenantListCommand(), TenantDeleteCommand()),
             ProviderCommand().subcommands(
                 ProviderCreateCommand(),
+                ProviderCreateAwsCommand(),
                 ProviderCreateHetznerCloudCommand(),
                 ProviderCreateLibvirtCommand(),
                 ProviderListCommand(),

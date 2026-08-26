@@ -1,0 +1,207 @@
+package de.solidblocks.provisioner.aws.s3
+
+import aws.sdk.kotlin.runtime.auth.credentials.StaticCredentialsProvider
+import aws.sdk.kotlin.services.s3.S3Client
+import aws.sdk.kotlin.services.s3.model.BucketLocationConstraint
+import aws.sdk.kotlin.services.s3.model.CreateBucketConfiguration
+import aws.sdk.kotlin.services.s3.model.CreateBucketRequest
+import aws.sdk.kotlin.services.s3.model.Delete
+import aws.sdk.kotlin.services.s3.model.DeleteBucketRequest
+import aws.sdk.kotlin.services.s3.model.DeleteObjectsRequest
+import aws.sdk.kotlin.services.s3.model.HeadBucketRequest
+import aws.sdk.kotlin.services.s3.model.ListObjectVersionsRequest
+import aws.sdk.kotlin.services.s3.model.NoSuchBucket
+import aws.sdk.kotlin.services.s3.model.NotFound
+import aws.sdk.kotlin.services.s3.model.ObjectIdentifier
+import aws.sdk.kotlin.services.s3.model.PublicAccessBlockConfiguration
+import aws.sdk.kotlin.services.s3.model.PutPublicAccessBlockRequest
+import de.solidblocks.cloud.api.DestroyableResourceProvisioner
+import de.solidblocks.cloud.api.Error
+import de.solidblocks.cloud.api.ProvisionerApplyContext
+import de.solidblocks.cloud.api.ProvisionerDestroyContext
+import de.solidblocks.cloud.api.ProvisionerDiffContext
+import de.solidblocks.cloud.api.ProvisionerLookupContext
+import de.solidblocks.cloud.api.ResourceLookupProvider
+import de.solidblocks.cloud.api.ResourceProvisioner
+import de.solidblocks.cloud.api.Result
+import de.solidblocks.cloud.api.Success
+import de.solidblocks.cloud.api.diff.ResourceDiff
+import de.solidblocks.cloud.api.diff.ResourceDiffStatus.missing
+import de.solidblocks.cloud.api.diff.ResourceDiffStatus.up_to_date
+import de.solidblocks.provisioner.aws.utils.DEFAULT_WAIT
+import de.solidblocks.provisioner.aws.utils.WaitConfig
+import de.solidblocks.provisioner.aws.utils.waitForAbsence
+import de.solidblocks.provisioner.aws.utils.waitForConsecutive
+import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlin.reflect.KClass
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * A bucket exists or it does not - everything else about it (the public access block below) is
+ * applied on every run rather than compared, so the diff only ever reports a missing bucket. A
+ * bucket's name is its identity in AWS and cannot be changed, so there is nothing an existing
+ * bucket could drift into that re-applying would not put back.
+ */
+class AwsS3BucketProvisioner(
+    private val accessKeyId: String,
+    private val secretAccessKey: String,
+    private val region: String,
+    private val waitConfig: WaitConfig = DEFAULT_WAIT,
+) : ResourceLookupProvider<AwsS3BucketLookup, AwsS3BucketRuntime>,
+    ResourceProvisioner<AwsS3Bucket, AwsS3BucketRuntime, AwsS3BucketLookup>,
+    DestroyableResourceProvisioner<AwsS3BucketLookup> {
+    private val logger = KotlinLogging.logger {}
+
+    override suspend fun lookup(
+        lookup: AwsS3BucketLookup,
+        context: ProvisionerLookupContext,
+    ) = lookupInternal(lookup)
+
+    suspend fun lookupInternal(lookup: AwsS3BucketLookup): AwsS3BucketRuntime? =
+        s3Client().use { client ->
+            if (!client.bucketExists(lookup.name)) {
+                return null
+            }
+
+            AwsS3BucketRuntime(lookup.name, region)
+        }
+
+    override suspend fun diff(
+        resource: AwsS3Bucket,
+        context: ProvisionerDiffContext,
+    ): Result<ResourceDiff> {
+        lookup(resource.asLookup(), context) ?: return Success(ResourceDiff(resource, missing))
+
+        return Success(ResourceDiff(resource, up_to_date))
+    }
+
+    override suspend fun apply(
+        resource: AwsS3Bucket,
+        context: ProvisionerApplyContext,
+    ): Result<AwsS3BucketRuntime> =
+        s3Client().use { client ->
+            if (!client.bucketExists(resource.name)) {
+                logger.info { "creating ${resource.logText()} in region '$region'" }
+                client.createBucket(
+                    CreateBucketRequest {
+                        bucket = resource.name
+                        // us-east-1 is the API's own default and is the one region it rejects
+                        // as an explicit location constraint
+                        if (region != US_EAST_1) {
+                            createBucketConfiguration =
+                                CreateBucketConfiguration {
+                                    locationConstraint = BucketLocationConstraint.fromValue(region)
+                                }
+                        }
+                    },
+                )
+
+                waitConfig.waitForConsecutive(
+                    5,
+                    { logger.info { "waiting for creation of ${resource.logText()}" } },
+                ) {
+                    runCatching { lookup(resource.asLookup(), context) }.getOrNull()
+                }
+            }
+
+            // Nothing this platform puts in a bucket is meant to be world readable, and a bucket
+            // is created without the block, so it is applied on every run rather than only on the
+            // run that created the bucket.
+            client.putPublicAccessBlock(
+                PutPublicAccessBlockRequest {
+                    bucket = resource.name
+                    publicAccessBlockConfiguration =
+                        PublicAccessBlockConfiguration {
+                            blockPublicAcls = true
+                            blockPublicPolicy = true
+                            restrictPublicBuckets = true
+                            ignorePublicAcls = true
+                        }
+                },
+            )
+
+            lookup(resource.asLookup(), context)?.let { Success(it) }
+                ?: Error("error applying ${resource.logText()}")
+        }
+
+    /**
+     * Empties the bucket before deleting it - AWS refuses to delete a bucket holding anything,
+     * including the delete markers and old versions a versioned bucket keeps out of sight.
+     */
+    override suspend fun destroy(
+        lookup: AwsS3BucketLookup,
+        context: ProvisionerDestroyContext,
+    ): Boolean {
+        s3Client().use { client ->
+            try {
+                var truncated = true
+                while (truncated) {
+                    val response = client.listObjectVersions(ListObjectVersionsRequest { bucket = lookup.name })
+                    val toDelete =
+                        (response.versions ?: emptyList()).map {
+                            ObjectIdentifier {
+                                key = it.key
+                                versionId = it.versionId
+                            }
+                        } +
+                            (response.deleteMarkers ?: emptyList()).map {
+                                ObjectIdentifier {
+                                    key = it.key
+                                    versionId = it.versionId
+                                }
+                            }
+
+                    if (toDelete.isNotEmpty()) {
+                        client.deleteObjects(
+                            DeleteObjectsRequest {
+                                bucket = lookup.name
+                                delete = Delete { objects = toDelete }
+                            },
+                        )
+                    }
+                    truncated = response.isTruncated == true
+                }
+
+                logger.info { "deleting ${lookup.logText()}" }
+                client.deleteBucket(DeleteBucketRequest { bucket = lookup.name })
+            } catch (e: NoSuchBucket) {
+                return false
+            }
+        }
+
+        return WaitConfig(60, 2.seconds).waitForAbsence(
+            3,
+            { logger.info { "waiting for deletion of ${lookup.logText()}" } },
+        ) {
+            runCatching { lookupInternal(lookup) }.getOrNull()
+        }
+    }
+
+    private suspend fun S3Client.bucketExists(name: String) =
+        try {
+            headBucket(HeadBucketRequest { bucket = name })
+            true
+        } catch (e: NotFound) {
+            false
+        } catch (e: NoSuchBucket) {
+            false
+        }
+
+    private fun s3Client() =
+        S3Client {
+            region = this@AwsS3BucketProvisioner.region
+            credentialsProvider =
+                StaticCredentialsProvider {
+                    accessKeyId = this@AwsS3BucketProvisioner.accessKeyId
+                    secretAccessKey = this@AwsS3BucketProvisioner.secretAccessKey
+                }
+        }
+
+    override val supportedLookupType: KClass<*> = AwsS3BucketLookup::class
+
+    override val supportedResourceType: KClass<*> = AwsS3Bucket::class
+
+    companion object {
+        private const val US_EAST_1 = "us-east-1"
+    }
+}
