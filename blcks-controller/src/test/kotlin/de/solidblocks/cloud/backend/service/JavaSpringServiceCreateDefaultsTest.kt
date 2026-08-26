@@ -52,6 +52,33 @@ class JavaSpringServiceCreateDefaultsTest
         }
 
         @Test
+        fun `a created java-spring service says it logs plain text`() {
+            val tenant = provisionTenant()
+
+            val service = serviceService.create(tenant.id, JavaSpringService.TYPE, "app", emptyMap(), tenant.permissions)
+
+            // seeded rather than left out, so the service says what it does with its log from
+            // the moment it exists
+            serviceService.getConfiguration(service.id, tenant.permissions)!![JavaSpringService.STRUCTURED_LOGGING] shouldBe false
+        }
+
+        @Test
+        fun `a create that asked for structured logging keeps it`() {
+            val tenant = provisionTenant()
+
+            val service =
+                serviceService.create(
+                    tenant.id,
+                    JavaSpringService.TYPE,
+                    "app",
+                    mapOf(JavaSpringService.STRUCTURED_LOGGING to true),
+                    tenant.permissions,
+                )
+
+            serviceService.getConfiguration(service.id, tenant.permissions)!![JavaSpringService.STRUCTURED_LOGGING] shouldBe true
+        }
+
+        @Test
         fun `an update still clears an attribute it posts empty`() {
             val tenant = provisionTenant()
             val service = serviceService.create(tenant.id, JavaSpringService.TYPE, "app", emptyMap(), tenant.permissions)

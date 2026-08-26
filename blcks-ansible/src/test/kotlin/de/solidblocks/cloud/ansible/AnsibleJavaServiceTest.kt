@@ -7,6 +7,7 @@ import de.solidblocks.infra.test.examples.JavaSpringExample
 import de.solidblocks.provisioner.libvirt.LibvirtWrapper
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -63,5 +64,24 @@ class AnsibleJavaServiceTest {
 
         awaitVisitPage(vm.ip) shouldContain "visited"
         ssh(vm, "ps -o user= -C java") shouldBe "visits"
+    }
+
+    @Test
+    fun `the structured logging switch reaches the application, and taking it back removes it`(vm: LibvirtWrapper.LibVirtVm) {
+        val properties = "/opt/visits/config/application.properties"
+
+        apply(vm, JavaServiceRole("visits", jar = RoleFile.of(example.jar), structuredLogging = true))
+
+        awaitVisitPage(vm.ip) shouldContain "visited"
+        ssh(vm, "sudo cat $properties") shouldContain "logging.structured.format.console=ecs"
+        // where spring boot looks relative to the working directory the unit sets
+        ssh(vm, "sudo journalctl -u visits.service --no-pager") shouldContain "\"ecs.version\""
+
+        // the file is written either way, so turning the switch off takes the property away
+        // rather than leaving the application logging json nobody asked for any more
+        apply(vm, JavaServiceRole("visits", jar = RoleFile.of(example.jar)))
+
+        awaitVisitPage(vm.ip) shouldContain "visited"
+        ssh(vm, "sudo cat $properties") shouldNotContain "logging.structured.format.console"
     }
 }

@@ -78,14 +78,14 @@ class JavaSpringServicePortsTest
         fun `ports named on create are kept`() {
             val own = ports("9090" to "tcp")
 
-            javaSpringService.defaultConfiguration(own) shouldBe own
+            javaSpringService.defaultConfiguration(own)[JavaSpringService.PORTS] shouldBe own[JavaSpringService.PORTS]
         }
 
         @Test
         fun `an explicitly empty port list is kept`() {
             val none = mapOf<String, Any>(JavaSpringService.PORTS to emptyList<Map<String, Any>>())
 
-            javaSpringService.defaultConfiguration(none) shouldBe none
+            javaSpringService.defaultConfiguration(none)[JavaSpringService.PORTS] shouldBe emptyList<Map<String, Any>>()
         }
 
         @Test

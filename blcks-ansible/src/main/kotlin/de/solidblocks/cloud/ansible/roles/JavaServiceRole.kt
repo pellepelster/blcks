@@ -9,6 +9,8 @@ data class JavaServiceRole(
     val zip: RoleFile? = null,
     /** Start script inside [zip], relative to its root (e.g. `dist/bin/my-service`). */
     val zipBin: String? = null,
+    /** Configure the application to write its console log as ECS json instead of plain text. */
+    val structuredLogging: Boolean = false,
 ) : TypedRole {
     init {
         require((jar == null) != (zip == null)) { "exactly one of jar and zip must be set" }
@@ -22,6 +24,9 @@ data class JavaServiceRole(
             put("java_service_id", id)
             javaVersion?.let { put("java_service_java_version", "$it") }
             zipBin?.let { put("java_service_zip_bin", it) }
+            // always stated, not only when on: the role writes the properties file either way,
+            // so turning the switch off takes the property away rather than leaving it behind
+            put("java_service_structured_logging", structuredLogging.toString())
         }
 
     override val files: Map<String, RoleFile> =

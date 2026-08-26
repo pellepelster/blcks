@@ -21,6 +21,10 @@ vector_service_stream_fields:
   - scope
 # Value of the scope stream field; marks the records of a service's own machine.
 vector_service_scope: service
+# Whether the shipped units write their log as ECS json. The shipper then reads a
+# record's message as a document rather than a line, so the level, logger and stack
+# trace the writer named arrive as fields instead of as text nothing can query.
+vector_service_structured_logging: false
 # Required, no default (see meta/argument_specs.yml):
 #   vector_service_units                    systemd units whose journal is shipped
 #   vector_service_tenant_resource_id       the ids every record is labelled with

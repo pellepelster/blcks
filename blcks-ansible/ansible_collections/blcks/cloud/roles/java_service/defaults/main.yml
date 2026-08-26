@@ -13,5 +13,10 @@ java_service_jar_file: ""
 java_service_zip: ""
 # Start script inside the zip, relative to the zip root (e.g. dist/bin/my-service).
 java_service_zip_bin: ""
+# Whether the application writes its console log as ECS json instead of plain text.
+# Rendered into /opt/<id>/config/application.properties, which the application reads
+# from its working directory. The file is written either way, so turning this off
+# takes the property away again.
+java_service_structured_logging: false
 # Required, no default (see meta/argument_specs.yml):
 #   java_service_id   name of the service, its user/group and its /opt directory

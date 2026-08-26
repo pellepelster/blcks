@@ -22,6 +22,14 @@ Key behaviours:
   a fixed field set (`time`, `message`, `unit`, `priority`, `host` and the ids):
   a raw journal entry carries dozens of underscored fields that would only
   clutter the log ui.
+- **A json log is read back as one.** With
+  `vector_service_structured_logging`, a record's message is parsed as a document
+  rather than shipped as a line: the human text becomes `message`, an
+  `error.stack_trace` is appended to it, and `log.level` and `log.logger` become
+  the `level` and `logger` fields. Best-effort on purpose - a jvm writes plain
+  lines before its logging system takes over, and a message that is not json is
+  shipped exactly as it arrived. `level` and `logger` are plain fields: putting
+  either in the stream key would change the stream identity of every record.
 - **One stream key with the controller.** `scope`, tenant, environment and
   service form the stream key here as they do for caddy's access logs, so a query
   by service id finds a service's logs wherever they were written. The

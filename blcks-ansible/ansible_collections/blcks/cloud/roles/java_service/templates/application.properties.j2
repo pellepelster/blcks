@@ -1,0 +1,4 @@
+# {{ ansible_managed }}
+{% if java_service_structured_logging | bool %}
+logging.structured.format.console=ecs
+{% endif %}

@@ -14,6 +14,7 @@ class VectorServiceRoleTest {
     private fun role(
         units: List<String> = listOf("abc123.service"),
         dataDir: String = "/storage/local/data/tenants/tenant1/environments/env1/services/abc123/vector",
+        structuredLogging: Boolean = false,
     ) = VectorServiceRole(
         units = units,
         tenantResourceId = TenantResourceId("tenant1"),
@@ -24,6 +25,7 @@ class VectorServiceRoleTest {
         victoriaLogsUrl = "http://logs:9428",
         victoriaLogsToken = "the-token",
         dataDir = dataDir,
+        structuredLogging = structuredLogging,
     )
 
     @Test
@@ -51,6 +53,12 @@ class VectorServiceRoleTest {
 
         // the ids are here to label log records with, not to build a path out of
         shouldThrow<IllegalArgumentException> { role(dataDir = "var/lib/vector") }
+    }
+
+    @Test
+    fun `states the logging switch either way, so turning it off reaches the machine`() {
+        role().vars shouldContain ("vector_service_structured_logging" to "false")
+        role(structuredLogging = true).vars shouldContain ("vector_service_structured_logging" to "true")
     }
 
     @Test

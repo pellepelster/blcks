@@ -48,3 +48,12 @@ argument_specs:
         description: >-
           Start script inside the zip, relative to the zip root
           (e.g. C(dist/bin/my-service)); required with C(java_service_zip).
+      java_service_structured_logging:
+        type: bool
+        default: false
+        description: >-
+          Write the application's console log as ECS json rather than plain text,
+          by setting C(logging.structured.format.console=ecs) in
+          C(/opt/<id>/config/application.properties) - which spring boot reads from
+          the service's working directory. The file is written whatever this is set
+          to, so turning it off takes the property away again.

@@ -15,6 +15,7 @@ import de.solidblocks.cloud.api.ensureDataVolumeDevice
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.backend.service.model.ArtifactConfigurationOption
+import de.solidblocks.cloud.backend.service.model.BooleanConfigurationOption
 import de.solidblocks.cloud.backend.service.model.ChoiceConfigurationOption
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainer
 import de.solidblocks.cloud.backend.service.model.ConfigurationOptionContainerType
@@ -109,6 +110,21 @@ class JavaSpringService(
             summary = "{port}/{protocol}",
         )
 
+    /**
+     * Spring boot can write its console log as ECS json instead of plain text, which is what
+     * lets the log store keep a record's level, logger and stack trace as fields rather than as
+     * one line of text. Off by default: an application's log is what its author made it, and a
+     * service is not switched to a different format behind their back.
+     */
+    private val structuredLoggingOption =
+        BooleanConfigurationOption(
+            attribute = STRUCTURED_LOGGING,
+            title = "Enable structured logging",
+            description =
+                "Write the application log as ECS json instead of plain text, so the log store keeps " +
+                    "the level, logger and stack trace as fields of their own.",
+        )
+
     override val frontendConfiguration =
         ServiceFrontendConfiguration(
             type,
@@ -138,6 +154,13 @@ class JavaSpringService(
                         type = ConfigurationOptionContainerType.vertical,
                         title = "Ports",
                         options = listOf(portsOption),
+                    ),
+                    // how the application writes what it runs, beside what it runs and where
+                    ConfigurationOptionContainer(
+                        id = "logging",
+                        type = ConfigurationOptionContainerType.vertical,
+                        title = "Logging",
+                        options = listOf(structuredLoggingOption),
                     ),
                 ),
             ),
@@ -170,14 +193,19 @@ class JavaSpringService(
                 machine,
                 SecretLookup(SecretType.ServerSshPrivateKey, server.id),
             ) {
+                // read once and handed to both roles: the application is told to write ECS json
+                // and the shipper to read it back, and a machine where only one of them was told
+                // ships either json as a line of text or text parsed as nothing
+                val structuredLogging = structuredLogging(deployment)
+
                 listOfNotNull(
                     CommonRole(),
                     // the storage roots have to exist before anything writes below them, and the
                     // device the volume root is mounted from is assigned when the machine's volume
                     // is created - so it is only knowable once the machine has been resolved
                     StorageRole(it.ensureDataVolumeDevice(machine)),
-                    javaServiceRole(deployment),
-                    vectorServiceRole(deployment, server.resourceId),
+                    javaServiceRole(deployment, structuredLogging),
+                    vectorServiceRole(deployment, server.resourceId, structuredLogging),
                 )
             }
 
@@ -193,10 +221,14 @@ class JavaSpringService(
      * The machine writes with a token minted for it alone, which the log store's proxy files
      * under the tenant and environment the token names - a machine cannot write anywhere else,
      * whatever it labels its records with.
+     *
+     * It is told where the store is from where *it* runs, which is not always where this
+     * controller reads - see `VictoriaLogsProperties.effectiveIngestUrl`.
      */
     private fun vectorServiceRole(
         deployment: DeploymentEntity,
         serverResourceId: ServerResourceId,
+        structuredLogging: Boolean,
     ): VectorServiceRole {
         val service = deployment.service
         val tenant = LogsTenant(service.resourceGroup.tenant.logsAccountId, deployment.environment.logsProjectId)
@@ -208,12 +240,29 @@ class JavaSpringService(
             serviceResourceId = service.resourceId,
             deploymentResourceId = deployment.resourceId,
             serverResourceId = serverResourceId,
-            victoriaLogsUrl = victoriaLogsProperties.url,
+            victoriaLogsUrl = victoriaLogsProperties.effectiveIngestUrl,
             victoriaLogsToken = logsTokenMinter.mint(serverResourceId, tenant),
             // local storage: a checkpoint says how far this machine's journal has been shipped,
             // so it is worth nothing to a replacement and need not outlive the machine
             dataDir = ModelConstants.deploymentDataDir(StorageType.LOCAL, deployment, StorageConstants.VECTOR_DIRECTORY),
+            // what the application writes decides what the shipper has to read: a json document
+            // shipped as an opaque line reads worse in the log view than the plain text it replaced
+            structuredLogging = structuredLogging,
         )
+    }
+
+    /**
+     * Whether the deployment's configuration version asks for ECS json. Read on its own rather
+     * than alongside the artifact: the shipper is applied whether or not an application was ever
+     * selected, so [javaServiceRole]'s early returns must not decide what the shipper is told.
+     */
+    private fun structuredLogging(deployment: DeploymentEntity): Boolean {
+        val service = deployment.service
+        val permissions = ResourcePermissions.tenantPermissions(service.resourceGroup.tenant.name)
+
+        val configuration = serviceService.getConfiguration(service.id, permissions, deployment.version) ?: return false
+
+        return frontendConfiguration.editor.valueOf(configuration, structuredLoggingOption) ?: false
     }
 
     /**
@@ -225,7 +274,10 @@ class JavaSpringService(
      * bytes stay in the blob store: [RoleFile] hands the role a reader, and the provisioner stages
      * them beside the playbook for the run that needs them.
      */
-    private fun javaServiceRole(deployment: DeploymentEntity): JavaServiceRole? {
+    private fun javaServiceRole(
+        deployment: DeploymentEntity,
+        structuredLogging: Boolean,
+    ): JavaServiceRole? {
         val service = deployment.service
         val permissions = ResourcePermissions.tenantPermissions(service.resourceGroup.tenant.name)
 
@@ -251,8 +303,10 @@ class JavaSpringService(
             }
 
         return when (fileType) {
-            is JavaSpringFileType.Jar -> JavaServiceRole(service.resourceId.id, jar = file)
-            is JavaSpringFileType.Dist -> JavaServiceRole(service.resourceId.id, zip = file, zipBin = fileType.bin)
+            is JavaSpringFileType.Jar ->
+                JavaServiceRole(service.resourceId.id, jar = file, structuredLogging = structuredLogging)
+            is JavaSpringFileType.Dist ->
+                JavaServiceRole(service.resourceId.id, zip = file, zipBin = fileType.bin, structuredLogging = structuredLogging)
             // selecting it checked this, so bytes that cannot be started here are a changed
             // artifact or a storage fault - either way the deployment must not silently skip it
             is JavaSpringFileType.Error ->
@@ -264,13 +318,21 @@ class JavaSpringService(
      * A new service listens where a spring boot application listens unless it is told otherwise,
      * so the common case needs no trip through the editor. Only an untouched attribute is seeded:
      * a create that named its own ports - an empty list included - keeps them.
+     *
+     * The logging switch is seeded off rather than left out, so a service says what it does with
+     * its log from the moment it exists - an absent attribute reads as "-" in the view, a stored
+     * `false` as "no".
      */
-    override fun defaultConfiguration(configuration: Map<String, Any>): Map<String, Any> =
-        if (configuration.containsKey(PORTS)) {
-            configuration
-        } else {
-            configuration + (PORTS to listOf(mapOf("port" to "$DEFAULT_PORT", "protocol" to DEFAULT_PROTOCOL)))
-        }
+    override fun defaultConfiguration(configuration: Map<String, Any>): Map<String, Any> {
+        val withPorts =
+            if (configuration.containsKey(PORTS)) {
+                configuration
+            } else {
+                configuration + (PORTS to listOf(mapOf("port" to "$DEFAULT_PORT", "protocol" to DEFAULT_PROTOCOL)))
+            }
+
+        return if (withPorts.containsKey(STRUCTURED_LOGGING)) withPorts else withPorts + (STRUCTURED_LOGGING to false)
+    }
 
     override fun validateOnUpdate(
         existing: ServiceEntity,
@@ -366,6 +428,9 @@ class JavaSpringService(
 
         /** Configuration attribute the listen ports are stored under. */
         const val PORTS = "ports"
+
+        /** Configuration attribute the structured logging switch is stored under. */
+        const val STRUCTURED_LOGGING = "structuredLogging"
 
         /** Highest port a machine can listen on. */
         const val MAX_PORT = 65535

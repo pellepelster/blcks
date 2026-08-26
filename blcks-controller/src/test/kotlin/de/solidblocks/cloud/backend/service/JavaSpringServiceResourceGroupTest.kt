@@ -120,6 +120,42 @@ class JavaSpringServiceResourceGroupTest
         }
 
         @Test
+        fun `the logging switch reaches the shipper, which has to read what the application writes`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val version =
+                modelTestbed.servicesRepository
+                    .update(
+                        fixture.service.id,
+                        mapOf(JavaSpringService.STRUCTURED_LOGGING to true),
+                        adminPermissions(),
+                    )!!
+                    .configurationVersion!!
+
+            val deployment =
+                modelTestbed.deploymentsRepository.create(
+                    fixture.service.id,
+                    fixture.environment.id,
+                    adminPermissions(),
+                    version = version,
+                    server = fixture.server.id,
+                )
+
+            val vector =
+                javaSpringService
+                    .createResourceGroup(deployment)
+                    .resources
+                    .single()
+                    .shouldBeInstanceOf<AnsibleRoles>()
+                    .roles(TestRuntimeContext(machineRuntime("/dev/vdb")))
+                    .filterIsInstance<VectorServiceRole>()
+                    .single()
+
+            // told whether or not an application was ever selected: the shipper is applied either
+            // way, and one reading json as text is worse than one reading text
+            vector.structuredLogging shouldBe true
+        }
+
+        @Test
         fun `a deployment on a server ships the application's journal labelled with its ids`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
 
@@ -153,7 +189,8 @@ class JavaSpringServiceResourceGroupTest
             vector.serviceResourceId shouldBe fixture.service.resourceId
             vector.deploymentResourceId shouldBe deployment.resourceId
             vector.serverResourceId shouldBe fixture.server.resourceId
-            vector.victoriaLogsUrl shouldBe victoriaLogsProperties.url
+            // where the store is from the machine, which is not where this controller reads
+            vector.victoriaLogsUrl shouldBe victoriaLogsProperties.effectiveIngestUrl
 
             // the machine's own credential: signed by the controller, for this server, and for
             // the tenant and environment the deployment belongs to and no other

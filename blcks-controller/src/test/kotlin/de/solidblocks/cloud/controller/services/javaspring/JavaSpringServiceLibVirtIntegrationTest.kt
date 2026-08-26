@@ -7,6 +7,7 @@ import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.testsupport.ApiClient
+import de.solidblocks.cloud.controller.testsupport.LocalProfile
 import de.solidblocks.cloud.controller.testsupport.LogStoreClient
 import de.solidblocks.cloud.controller.testsupport.RealSecurityTestConfiguration
 import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
@@ -17,6 +18,7 @@ import de.solidblocks.cloud.model.servers.BaseServerEntity
 import de.solidblocks.keycloak.KeycloakManager
 import de.solidblocks.provisioner.libvirt.LibvirtWrapper
 import de.solidblocks.victorialogs.LogsTenant
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.string.shouldContain
 import org.awaitility.kotlin.atMost
@@ -89,21 +91,31 @@ class JavaSpringServiceLibVirtIntegrationTest
              * attached to - read from libvirt rather than assumed.
              */
             private val INGEST_URL: String =
-                System.getenv("BLCKS_TEST_VICTORIALOGS_INGEST_URL") ?: "http://${libvirtGateway()}:$LOG_STORE_PORT"
+                System.getenv("BLCKS_TEST_VICTORIALOGS_INGEST_URL") ?: "http://${libvirtGateway()}:$VMAUTH_PORT"
 
-            /** Where the test reads: the same instance, from this side of the bridge. */
+            /** Where the controller reads: the same vmauth, from this side of the bridge. */
             private val QUERY_URL: String =
-                System.getenv("BLCKS_TEST_VICTORIALOGS_QUERY_URL") ?: "http://localhost:$LOG_STORE_PORT"
+                System.getenv("BLCKS_TEST_VICTORIALOGS_QUERY_URL") ?: "http://localhost:$VMAUTH_PORT"
+
+            /** Where the test reads: the store itself, which answers for any tenant it is asked for. */
+            private val STORE_URL: String =
+                System.getenv("BLCKS_TEST_VICTORIALOGS_STORE_URL") ?: "http://localhost:$STORE_PORT"
 
             @JvmStatic
             @DynamicPropertySource
             fun ports(registry: DynamicPropertyRegistry) {
                 registry.add("server.port") { serverPort }
                 registry.add("solidblocks.addresses.ansible-events-url") { ansibleEventsUrl(serverPort) }
-                // what the controller hands the machine's shipper. No signing key: the local
-                // stack runs no vmauth, so the token is signed with an ephemeral one and read
-                // by nobody - see LogsTokenMinter.
-                registry.add("victorialogs.url") { INGEST_URL }
+                // the two sides of the store, set apart the way the properties are: the
+                // controller reads over the host's own loopback, the machine writes over the
+                // bridge. Pinned rather than left to resolve, so the test names the gateway
+                // libvirt reports instead of whichever address the host routes out of.
+                registry.add("victorialogs.url") { QUERY_URL }
+                registry.add("victorialogs.ingest-url") { INGEST_URL }
+                // the local stack's own account and signing key, so the machine's token is one
+                // its vmauth verifies and the records land in the deployment's tenant
+                registry.add("victorialogs.password") { LocalProfile["victorialogs.password"] }
+                registry.add("victorialogs.signing-key") { LocalProfile["victorialogs.signing-key"] }
             }
 
             /**
@@ -134,13 +146,15 @@ class JavaSpringServiceLibVirtIntegrationTest
 
             private const val DEFAULT_GATEWAY = "192.168.122.1"
 
-            /** The port `environments/local/docker-compose.core.yml` publishes VictoriaLogs on. */
-            private const val LOG_STORE_PORT = 9428
+            /** The ports `environments/local/docker-compose.core.yml` publishes the log store on. */
+            private const val VMAUTH_PORT = 9428
+
+            private const val STORE_PORT = 9430
         }
 
         private val libvirt = LibvirtWrapper()
 
-        private val logStore = LogStoreClient(QUERY_URL)
+        private val logStore = LogStoreClient(STORE_URL)
 
         override val serverTypeName = "small"
 
@@ -163,25 +177,27 @@ class JavaSpringServiceLibVirtIntegrationTest
 
         /**
          * The vector_service role shipped the application's journal: spring logged its start-up to
-         * the unit's journal, the shipper wrote it over the bridge to the local store, and the
+         * the unit's journal, the shipper wrote it over the bridge with the token the controller
+         * minted for this machine, and the local stack's vmauth filed it under the tenant that
+         * token names - not the root tenant, and not one the machine could have asked for. The
          * records carry the ids of everything that runs on the machine.
-         *
-         * They arrive in the root tenant, where the deployed stack puts them under the service's
-         * own - vmauth is what reads a machine's token and files its records under the tenant that
-         * token names, and the local stack runs none. So this covers the shipper, its labels and
-         * the store; what a token isolates is `JavaSpringServiceHetznerIntegrationTest`'s ground.
          */
         override fun verifyDeployed(
             deployment: DeploymentEntity,
             server: BaseServerEntity,
         ) {
             val serviceResourceId = deployment.service.resourceId
+            val tenant = LogsTenant(deployment.service.resourceGroup.tenant.logsAccountId, deployment.environment.logsProjectId)
 
             await atMost ofMinutes(3) withPollInterval ofSeconds(10) until {
-                queryLogs(serviceResourceId).isNotEmpty()
+                queryLogs(serviceResourceId, tenant).isNotEmpty()
             }
 
-            val records = queryLogs(serviceResourceId)
+            // the deployment log view reads this tenant and no other, so a record in root is a
+            // record the view never shows
+            queryLogs(serviceResourceId, LogsTenant.ROOT).shouldBeEmpty()
+
+            val records = queryLogs(serviceResourceId, tenant)
             records.shouldNotBeEmpty()
             records.joinToString("\n").let { body ->
                 body shouldContain "\"unit\":\"$serviceResourceId.service\""
@@ -192,6 +208,9 @@ class JavaSpringServiceLibVirtIntegrationTest
             }
         }
 
-        private fun queryLogs(serviceResourceId: ServiceResourceId) =
-            logStore.query("service_resource_id:\"$serviceResourceId\"", LogsTenant.ROOT)
+        /** The records of the service in [tenant]; the store's own port skips vmauth, so it is named here. */
+        private fun queryLogs(
+            serviceResourceId: ServiceResourceId,
+            tenant: LogsTenant,
+        ) = logStore.query("service_resource_id:\"$serviceResourceId\"", tenant)
     }

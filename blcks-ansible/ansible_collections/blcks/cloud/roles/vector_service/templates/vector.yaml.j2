@@ -42,6 +42,35 @@ transforms:
         "deployment_resource_id": {{ vector_service_deployment_resource_id | to_json }},
         "server_resource_id": {{ vector_service_server_resource_id | to_json }}
       }
+{% if vector_service_structured_logging | bool %}
+
+      # the units write their log as ECS json, so a record's message is a document
+      # rather than a line. Read best-effort and after the reset above, so it works
+      # on the normalised message: the jvm still writes plain lines before the
+      # logging system takes over, and one that is not json is shipped as it arrived.
+      parsed, parse_error = parse_json(.message)
+      if parse_error == null {
+        fields = object(parsed) ?? {}
+
+        # `string` rather than `to_string` throughout: `to_string` renders an absent
+        # field as the empty string, so the fallback beside it would never be reached
+        # and a record missing one would carry "" instead of saying it has none.
+        #
+        # a stack trace is an ECS field of its own, so appending it is what keeps it
+        # in a message that plain-text logging would have printed it into
+        message = string(fields.message) ?? to_string(.message)
+        stack = string(fields."error.stack_trace") ?? ""
+        if stack != "" {
+          message = message + "\n" + stack
+        }
+        .message = message
+
+        # `level` is the first name the controller looks a record's level up under,
+        # so this reaches the log view without a change on that side
+        .level = string(fields."log.level") ?? "-"
+        .logger = string(fields."log.logger") ?? "-"
+      }
+{% endif %}
 
 sinks:
   victorialogs:

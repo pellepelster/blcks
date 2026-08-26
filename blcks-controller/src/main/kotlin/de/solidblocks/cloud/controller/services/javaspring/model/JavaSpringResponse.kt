@@ -22,4 +22,9 @@ data class JavaSpringResponse(
     val artifact: String?,
     /** The ports the application listens on; a flat configuration attribute like [artifact]. */
     val ports: List<JavaSpringPortResponse>,
+    /**
+     * Whether the application is set to write its log as ECS json; a flat configuration
+     * attribute like [artifact].
+     */
+    val structuredLogging: Boolean,
 )

@@ -105,3 +105,12 @@ argument_specs:
         description: >-
           Value of the C(scope) stream field, marking the records of a service's
           own machine.
+      vector_service_structured_logging:
+        type: bool
+        default: false
+        description: >-
+          Whether the shipped units write their log as ECS json. When true the
+          shipper reads a record's message as a document rather than a line: the
+          human text becomes C(message), a stack trace is appended to it, and the
+          level and logger the writer named become the C(level) and C(logger)
+          fields. A line that is not json is shipped exactly as it arrived.

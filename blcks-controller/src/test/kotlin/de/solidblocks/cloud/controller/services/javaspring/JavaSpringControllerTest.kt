@@ -112,6 +112,7 @@ class JavaSpringControllerTest
                     UpdateJavaSpringRequest(
                         artifact = null,
                         ports = listOf(JavaSpringPortRequest(8080, "http"), JavaSpringPortRequest(9090, "tcp")),
+                        structuredLogging = null,
                     ),
                 )
 
@@ -128,7 +129,7 @@ class JavaSpringControllerTest
                 controller.update(
                     tenantPrincipal(tenant),
                     UUID.fromString(created.id),
-                    UpdateJavaSpringRequest(artifact = null, ports = null),
+                    UpdateJavaSpringRequest(artifact = null, ports = null, structuredLogging = null),
                 )
 
             updated.ports shouldBe listOf(JavaSpringPortResponse(8080, "http"))
@@ -146,9 +147,48 @@ class JavaSpringControllerTest
                     UpdateJavaSpringRequest(
                         artifact = null,
                         ports = listOf(JavaSpringPortRequest(8080, "http"), JavaSpringPortRequest(8080, "http")),
+                        structuredLogging = null,
                     ),
                 )
             }
+        }
+
+        @Test
+        fun `update turns structured logging on and reads it back`() {
+            val tenant = provisionTenant()
+            val created = controller.create(tenantPrincipal(tenant), CreateJavaSpringRequest("logged"))
+
+            created.structuredLogging shouldBe false
+
+            val updated =
+                controller.update(
+                    tenantPrincipal(tenant),
+                    UUID.fromString(created.id),
+                    UpdateJavaSpringRequest(artifact = null, ports = null, structuredLogging = true),
+                )
+
+            updated.structuredLogging shouldBe true
+            controller.get(tenantPrincipal(tenant), UUID.fromString(created.id)).structuredLogging shouldBe true
+        }
+
+        @Test
+        fun `update without the logging switch keeps the stored one`() {
+            val tenant = provisionTenant()
+            val created = controller.create(tenantPrincipal(tenant), CreateJavaSpringRequest("still-logged"))
+            controller.update(
+                tenantPrincipal(tenant),
+                UUID.fromString(created.id),
+                UpdateJavaSpringRequest(artifact = null, ports = null, structuredLogging = true),
+            )
+
+            val updated =
+                controller.update(
+                    tenantPrincipal(tenant),
+                    UUID.fromString(created.id),
+                    UpdateJavaSpringRequest(artifact = null, ports = null, structuredLogging = null),
+                )
+
+            updated.structuredLogging shouldBe true
         }
 
         @Test

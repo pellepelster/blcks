@@ -5,8 +5,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 
 import { JavaSpringEditor } from './java-spring-editor';
 
-// the editor definition the backend serves for the type, reduced to the ports: the
-// artifact control talks to the artifacts endpoint on its own and is covered beside it
+// the editor definition the backend serves for the type, reduced to the ports and the
+// logging switch: the artifact control talks to the artifacts endpoint on its own and is
+// covered beside it
 const JAVA_SPRING_CONFIG = {
   type: 'java-spring',
   create: { title: 'Java Spring', steps: [] },
@@ -45,6 +46,14 @@ const JAVA_SPRING_CONFIG = {
           },
         ],
       },
+      {
+        id: 'logging',
+        type: 'vertical',
+        title: 'Logging',
+        options: [
+          { type: 'boolean', attribute: 'structuredLogging', title: 'Enable structured logging' },
+        ],
+      },
     ],
   },
 };
@@ -68,12 +77,19 @@ describe('JavaSpringEditor', () => {
     httpTesting = TestBed.inject(HttpTestingController);
   });
 
-  function render(ports: { port: number; protocol: string }[]) {
+  function render(ports: { port: number; protocol: string }[], structuredLogging = false) {
     const fixture = TestBed.createComponent(JavaSpringEditor);
     fixture.detectChanges();
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/java-spring/1'))
-      .flush({ id: '1', name: 'checkout', type: 'java-spring', artifact: null, ports });
+      .flush({
+        id: '1',
+        name: 'checkout',
+        type: 'java-spring',
+        artifact: null,
+        ports,
+        structuredLogging,
+      });
     httpTesting
       .expectOne(
         (req) => req.method === 'GET' && req.url.endsWith('/services/wizard/configuration'),
@@ -117,6 +133,26 @@ describe('JavaSpringEditor', () => {
         { port: 8080, protocol: 'http' },
         { port: 9090, protocol: 'tcp' },
       ],
+      structuredLogging: false,
     });
+  });
+
+  it('shows the stored logging switch and posts it back', () => {
+    const fixture = render([{ port: 8080, protocol: 'http' }], true);
+    const el = fixture.nativeElement as HTMLElement;
+
+    const toggle = el.querySelector('.form-switch input') as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+
+    toggle.checked = false;
+    toggle.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    (el.querySelector('.card-footer .btn-primary') as HTMLButtonElement).click();
+
+    const put = httpTesting.expectOne(
+      (req) => req.method === 'PUT' && req.url.endsWith('/services/java-spring/1'),
+    );
+    expect((put.request.body as { structuredLogging: boolean }).structuredLogging).toBe(false);
   });
 });

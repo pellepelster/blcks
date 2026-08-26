@@ -90,6 +90,28 @@
         group: "{{ java_service_id }}"
       register: java_service_zip_extract
 
+    # spring boot reads ./config/application.properties relative to its working
+    # directory, which the unit sets to /opt/<id> - so one file serves the jar and
+    # the zip start script alike, and the unit itself needs to know nothing about it.
+    - name: Ensure /opt/{{ java_service_id }}/config exists
+      ansible.builtin.file:
+        path: "/opt/{{ java_service_id }}/config"
+        state: directory
+        owner: root
+        group: "{{ java_service_id }}"
+        mode: "0750"
+
+    # written whatever the switch is set to: a file only written when it is on would
+    # leave the property behind on the run that turns it off
+    - name: Write the {{ java_service_id }} application properties
+      ansible.builtin.template:
+        src: application.properties.j2
+        dest: "/opt/{{ java_service_id }}/config/application.properties"
+        owner: root
+        group: "{{ java_service_id }}"
+        mode: "0640"
+      register: java_service_properties
+
     - name: Install the {{ java_service_id }} systemd unit
       ansible.builtin.template:
         src: java-service.service.j2
@@ -112,5 +134,6 @@
             if java_service_unit is changed
               or java_service_jar_copy is changed
               or java_service_zip_extract is changed
+              or java_service_properties is changed
             else 'started'
           }}

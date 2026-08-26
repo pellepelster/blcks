@@ -109,6 +109,7 @@ class JavaSpringController(
                     // the configuration keeps option values as strings, the port included
                     put(JavaSpringService.PORTS, ports.map { mapOf("port" to it.port.toString(), "protocol" to it.protocol) })
                 }
+                request.structuredLogging?.let { put(JavaSpringService.STRUCTURED_LOGGING, it) }
             }
 
         val updated =
@@ -137,6 +138,7 @@ class JavaSpringController(
                     val port = item["port"]?.toString()?.toIntOrNull() ?: return@mapNotNull null
                     JavaSpringPortResponse(port, item["protocol"]?.toString().orEmpty())
                 },
+            structuredLogging = configuration[JavaSpringService.STRUCTURED_LOGGING] as? Boolean ?: false,
         )
     }
 }

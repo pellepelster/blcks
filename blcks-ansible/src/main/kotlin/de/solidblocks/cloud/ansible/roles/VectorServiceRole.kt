@@ -27,6 +27,12 @@ data class VectorServiceRole(
     val victoriaLogsUrl: String,
     val victoriaLogsToken: String,
     val dataDir: String,
+    /**
+     * Whether the shipped units write their log as ECS json. The shipper then reads a record's
+     * message as a document rather than a line, so the level, logger and stack trace the writer
+     * named arrive as fields instead of as text nothing can query.
+     */
+    val structuredLogging: Boolean = false,
 ) : TypedRole {
     init {
         require(units.isNotEmpty()) { "at least one unit is required" }
@@ -47,5 +53,6 @@ data class VectorServiceRole(
             "vector_service_victorialogs_url" to victoriaLogsUrl,
             "vector_service_victorialogs_token" to victoriaLogsToken,
             "vector_service_data_dir" to dataDir,
+            "vector_service_structured_logging" to structuredLogging.toString(),
         )
 }
