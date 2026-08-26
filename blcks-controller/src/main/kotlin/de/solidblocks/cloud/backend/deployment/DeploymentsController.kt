@@ -60,6 +60,10 @@ class DeploymentsController(
      * [until] - the first page answers the end it used as `windowEnd`, the following pages hand
      * it back, so the offsets stay put while records arrive. [since] instead answers what came
      * after a point in time, for a view that follows along; it does not page.
+     *
+     * [deploymentOnly] defaults to true, which is this deployment's own records. False widens the
+     * read to every deployment of the same service in the same environment, so a service's log
+     * can be followed across the rollouts it went through.
      */
     @Operation(operationId = "getDeploymentLogs")
     @GetMapping(value = ["/deployments/{id}/logs"])
@@ -76,6 +80,7 @@ class DeploymentsController(
         @RequestParam(required = false) search: String?,
         @RequestParam(required = false) until: Instant?,
         @RequestParam(required = false) since: Instant?,
+        @RequestParam(required = false) deploymentOnly: Boolean?,
     ): DeploymentLogPageResponse {
         val deployment =
             deploymentService.get(DeploymentId(id), principal.permissions())
@@ -89,12 +94,13 @@ class DeploymentsController(
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "page out of range")
         }
         val term = search?.takeIf { it.isNotBlank() }
+        val own = deploymentOnly ?: true
 
         return try {
             if (since != null) {
-                deploymentLogsService.since(deployment, since, size, term)
+                deploymentLogsService.since(deployment, since, size, term, own)
             } else {
-                deploymentLogsService.page(deployment, page ?: 0, size, term, until)
+                deploymentLogsService.page(deployment, page ?: 0, size, term, until, own)
             }.toResponse()
         } catch (e: VictoriaLogsException) {
             throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "the log store rejected the query", e)
@@ -120,7 +126,10 @@ class DeploymentsController(
 
     private fun DeploymentLogPage.toResponse() =
         DeploymentLogPageResponse(
-            lines = lines.map { DeploymentLogLineResponse(it.time, it.message, it.priority, it.unit, it.server) },
+            lines =
+                lines.map {
+                    DeploymentLogLineResponse(it.time, it.message, it.level, it.server, it.version)
+                },
             total = total,
             page = page,
             pageSize = pageSize,

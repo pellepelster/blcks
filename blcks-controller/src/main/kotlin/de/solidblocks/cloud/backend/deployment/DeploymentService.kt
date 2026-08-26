@@ -58,6 +58,12 @@ class DeploymentService(
 
     fun list(permissions: ResourcePermissions): List<DeploymentEntity> = deploymentsRepository.list(permissions)
 
+    /** Every deployment the service ever had, superseded ones included. */
+    fun list(
+        service: ServiceId,
+        permissions: ResourcePermissions,
+    ): List<DeploymentEntity> = deploymentsRepository.list(service, permissions)
+
     /**
      * Every deployment that has not been superseded, i.e. the currently deployed state of
      * each service. Callers needing this for many services at once should use it once and
@@ -73,6 +79,12 @@ class DeploymentService(
 
     fun get(
         id: DeploymentId,
+        permissions: ResourcePermissions,
+    ): DeploymentEntity? = deploymentsRepository.get(id, permissions)
+
+    /** The deployment by the id it is known by outside the database; null when [permissions] cannot see it. */
+    fun get(
+        id: DeploymentResourceId,
         permissions: ResourcePermissions,
     ): DeploymentEntity? = deploymentsRepository.get(id, permissions)
 

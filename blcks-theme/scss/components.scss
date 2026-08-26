@@ -107,6 +107,37 @@ $status-colors: (
   }
 }
 
+// Log levels, as the deployment log view colours them: the six the API's LogLevel
+// names, on the same choices the terminal panel below already makes for the three it
+// shows - info green, warn yellow, error red. A level is not a status, so it gets its
+// own scale rather than borrowing the status one, but it is drawn from the same palette.
+$log-level-colors: (
+  'trace': $term-gray,
+  'debug': $term-gray,
+  'info': $term-green,
+  'warn': $term-yellow,
+  'error': $term-red,
+  'fatal': $term-red,
+);
+@each $name, $c in $log-level-colors {
+  // !important like the status text utilities above, so the colour also wins inside a
+  // table cell against `.table > :not(caption) > * > *`
+  .log-level-#{$name} {
+    color: $c !important;
+  }
+}
+// fatal shares error's colour - there is no redder red - so the weight is what tells
+// the two apart, and it is the only level that gets one
+.log-level-fatal {
+  font-weight: 700;
+}
+// the two a reader turns on to look closer, dimmed so they stay out of the way when a
+// line beside them matters more
+.log-level-trace,
+.log-level-debug {
+  opacity: 0.75;
+}
+
 // Terminal / log panel - always dark, regardless of theme
 .terminal {
   background: #0a0c0b;

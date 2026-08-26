@@ -14,6 +14,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentCaptor
@@ -67,7 +68,13 @@ class DeploymentsControllerTest
         @Test
         fun `logs answers a page of the deployment's journal`(modelTestbed: ModelTestbed) {
             val (fixture, id) = deployment(modelTestbed)
-            stubQuery(LogRecord(Instant.parse("2026-08-25T09:29:45Z"), "Started", mapOf("priority" to "6", "unit" to "svc.service")))
+            stubQuery(
+                LogRecord(
+                    Instant.parse("2026-08-25T09:29:45Z"),
+                    "Started",
+                    mapOf("priority" to "4", "level" to "ERROR", "unit" to "svc.service"),
+                ),
+            )
 
             val page =
                 controller.logs(
@@ -78,11 +85,13 @@ class DeploymentsControllerTest
                     search = null,
                     until = null,
                     since = null,
+                    deploymentOnly = null,
                 )
 
             page.lines shouldHaveSize 1
             page.lines.single().message shouldBe "Started"
-            page.lines.single().priority shouldBe 6
+            // the record's own word, not the level its priority would have named
+            page.lines.single().level shouldBe LogLevel.error
             page.page shouldBe 0
             page.pageSize shouldBe DeploymentLogsService.DEFAULT_PAGE_SIZE
             // the end the following pages hand back
@@ -95,7 +104,16 @@ class DeploymentsControllerTest
             stubQuery()
             val since = Instant.parse("2026-08-25T09:29:30Z")
 
-            controller.logs(tenantPrincipal(fixture.tenant), id, page = null, pageSize = 20, search = "boot", until = null, since = since)
+            controller.logs(
+                tenantPrincipal(fixture.tenant),
+                id,
+                page = null,
+                pageSize = 20,
+                search = "boot",
+                until = null,
+                since = since,
+                deploymentOnly = null,
+            )
 
             val query = ArgumentCaptor.forClass(String::class.java)
             verify(victoriaLogsManager).let { anyQuery(query.capture() ?: "") }
@@ -109,13 +127,43 @@ class DeploymentsControllerTest
         }
 
         @Test
+        fun `logs reads across the service's deployments when the switch is off`(modelTestbed: ModelTestbed) {
+            val (fixture, id) = deployment(modelTestbed)
+            stubQuery()
+
+            // the live path, which asks the store once; the page path's filter is covered beside
+            // the service that builds it
+            controller.logs(
+                tenantPrincipal(fixture.tenant),
+                id,
+                page = null,
+                pageSize = null,
+                search = null,
+                until = null,
+                since = Instant.parse("2026-08-25T09:29:30Z"),
+                deploymentOnly = false,
+            )
+
+            val query = ArgumentCaptor.forClass(String::class.java)
+            verify(victoriaLogsManager).let { anyQuery(query.capture() ?: "") }
+            val resourceId =
+                modelTestbed.deploymentsRepository
+                    .get(DeploymentId(id), adminPermissions())!!
+                    .resourceId.id
+            query.value shouldNotContain "deployment_resource_id:"
+            // the stream key is what still holds the read to one service in one environment
+            query.value shouldContain "service_resource_id=\"${fixture.service.resourceId.id}\""
+            query.value shouldNotContain resourceId
+        }
+
+        @Test
         fun `logs answers not found for a deployment of another tenant`(modelTestbed: ModelTestbed) {
             val (_, id) = deployment(modelTestbed)
             val other = modelTestbed.tenantFixture()
 
             val exception =
                 shouldThrow<ResponseStatusException> {
-                    controller.logs(tenantPrincipal(other.tenant), id, null, null, null, null, null)
+                    controller.logs(tenantPrincipal(other.tenant), id, null, null, null, null, null, null)
                 }
 
             exception.statusCode shouldBe HttpStatus.NOT_FOUND
@@ -127,7 +175,16 @@ class DeploymentsControllerTest
 
             val exception =
                 shouldThrow<ResponseStatusException> {
-                    controller.logs(tenantPrincipal(fixture.tenant), id, null, null, null, until = Instant.now(), since = Instant.now())
+                    controller.logs(
+                        tenantPrincipal(fixture.tenant),
+                        id,
+                        null,
+                        null,
+                        null,
+                        until = Instant.now(),
+                        since = Instant.now(),
+                        deploymentOnly = null,
+                    )
                 }
 
             exception.statusCode shouldBe HttpStatus.BAD_REQUEST
@@ -137,14 +194,16 @@ class DeploymentsControllerTest
         fun `logs refuses a page out of range`(modelTestbed: ModelTestbed) {
             val (fixture, id) = deployment(modelTestbed)
 
-            shouldThrow<ResponseStatusException> { controller.logs(tenantPrincipal(fixture.tenant), id, page = -1, null, null, null, null) }
-                .statusCode shouldBe HttpStatus.BAD_REQUEST
+            shouldThrow<ResponseStatusException> {
+                controller.logs(tenantPrincipal(fixture.tenant), id, page = -1, null, null, null, null, null)
+            }.statusCode shouldBe HttpStatus.BAD_REQUEST
             shouldThrow<ResponseStatusException> {
                 controller.logs(
                     tenantPrincipal(fixture.tenant),
                     id,
                     null,
                     pageSize = 0,
+                    null,
                     null,
                     null,
                     null,
@@ -159,7 +218,7 @@ class DeploymentsControllerTest
 
             val exception =
                 shouldThrow<ResponseStatusException> {
-                    controller.logs(tenantPrincipal(fixture.tenant), id, null, null, null, null, null)
+                    controller.logs(tenantPrincipal(fixture.tenant), id, null, null, null, null, null, null)
                 }
 
             exception.statusCode shouldBe HttpStatus.SERVICE_UNAVAILABLE

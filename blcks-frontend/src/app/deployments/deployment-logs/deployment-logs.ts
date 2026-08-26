@@ -12,7 +12,11 @@ import {
   timer,
 } from 'rxjs';
 
-import { DeploymentLogPageResponse, DeploymentsControllerService } from '../../api';
+import {
+  DeploymentLogLineResponse,
+  DeploymentLogPageResponse,
+  DeploymentsControllerService,
+} from '../../api';
 import { Translations } from '../../i18n';
 import { load, LocalDateTimePipe, Paginator } from '../../shared';
 
@@ -26,6 +30,9 @@ const SEARCH_DEBOUNCE_MS = 300;
  * put while the machine keeps writing; the refresh button and a new search freeze a new one.
  * Live mode instead asks every few seconds for what came after the newest line shown and puts
  * it on top - only on the first page, where "on top" is where new lines belong.
+ *
+ * The second switch decides what is read at all: this deployment's own records, or those of
+ * every deployment of the same service in the same environment.
  */
 @Component({
   selector: 'blcks-deployment-logs',
@@ -58,6 +65,12 @@ export class DeploymentLogs {
   private readonly searchTyped = new Subject<string>();
 
   protected readonly live = signal(false);
+  /**
+   * On, the default, reads this deployment's own records. Off widens the read to every
+   * deployment of the same service in the same environment, so a service's log can be followed
+   * across the rollouts it went through instead of restarting at each one.
+   */
+  protected readonly deploymentOnly = signal(true);
   /** The window end the backend froze for this page set; null until the first page answered. */
   private until: string | null = null;
 
@@ -82,6 +95,7 @@ export class DeploymentLogs {
               this.appliedSearch() || undefined,
               undefined,
               this.newestTime(),
+              this.deploymentOnly(),
             )
             .pipe(
               catchError(() => {
@@ -127,6 +141,12 @@ export class DeploymentLogs {
     this.live.set(on);
   }
 
+  /** A different set of records, so the page numbers and the frozen window start over. */
+  protected toggleDeploymentOnly(on: boolean): void {
+    this.deploymentOnly.set(on);
+    this.refresh();
+  }
+
   /** A new window: the first page again, ending now. */
   protected refresh(): void {
     this.until = null;
@@ -150,6 +170,8 @@ export class DeploymentLogs {
         PAGE_SIZE,
         this.appliedSearch() || undefined,
         this.until ?? undefined,
+        undefined,
+        this.deploymentOnly(),
       ),
       { loading: this.loading, error: this.loadError, value: this.pageData },
       (page) => {
@@ -162,16 +184,12 @@ export class DeploymentLogs {
     return this.lines()[0]?.time ?? this.pageData().windowEnd;
   }
 
-  protected priorityClass(priority: number | null | undefined): string {
-    if (priority === null || priority === undefined) {
-      return 'text-bg-secondary';
-    }
-    if (priority <= 3) {
-      return 'text-bg-danger';
-    }
-    if (priority === 4) {
-      return 'text-bg-warning';
-    }
-    return 'text-bg-secondary';
+  /**
+   * The theme's log level scale, one class per level - the level names are the class
+   * suffixes, so there is nothing to keep in step here when a level is added. A record no
+   * level could be found for gets none, and renders as a plain dash.
+   */
+  protected levelClass(level: DeploymentLogLineResponse.LevelEnum | undefined): string {
+    return level ? `log-level-${level}` : '';
   }
 }

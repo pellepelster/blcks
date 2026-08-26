@@ -4,7 +4,11 @@ import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { DeploymentLogs } from './deployment-logs';
-import { DeploymentLogPageResponse, DeploymentsControllerService } from '../../api';
+import {
+  DeploymentLogLineResponse,
+  DeploymentLogPageResponse,
+  DeploymentsControllerService,
+} from '../../api';
 
 describe('DeploymentLogs', () => {
   beforeEach(() => vi.useFakeTimers());
@@ -31,12 +35,17 @@ describe('DeploymentLogs', () => {
     return fixture;
   }
 
-  const line = (time: string, message: string, priority = 6) => ({
+  const line = (
+    time: string,
+    message: string,
+    level: DeploymentLogLineResponse.LevelEnum = 'info',
+    version = 3,
+  ) => ({
     time,
     message,
-    priority,
-    unit: 'svc.service',
+    level,
     server: 'srv000000001',
+    version,
   });
 
   const page = (
@@ -54,18 +63,50 @@ describe('DeploymentLogs', () => {
   it('loads the first page of the last seven days, newest first', () => {
     const spy = configure(() =>
       of(
-        page([line('2026-08-25T09:00:05Z', 'Started'), line('2026-08-25T09:00:00Z', 'Booting', 3)]),
+        page([
+          line('2026-08-25T09:00:05Z', 'Started'),
+          line('2026-08-25T09:00:00Z', 'Booting', 'error'),
+        ]),
       ),
     );
 
     const el = create().nativeElement as HTMLElement;
 
-    expect(spy).toHaveBeenCalledWith('dep-1', 0, 100, undefined, undefined);
+    expect(spy).toHaveBeenCalledWith('dep-1', 0, 100, undefined, undefined, undefined, true);
     const rows = el.querySelectorAll('tbody tr');
     expect(rows).toHaveLength(2);
     expect(rows[0].textContent).toContain('Started');
-    // priorities up to 3 are errors, rendered as such
-    expect(rows[1].querySelector('.badge')?.classList).toContain('text-bg-danger');
+    expect(rows[0].textContent).toContain('info');
+    // each level carries the theme's class for it, error being the one a reader looks for
+    expect(rows[1].querySelectorAll('td')[2].classList).toContain('log-level-error');
+  });
+
+  it("shows the configuration version each line's deployment rolled out", () => {
+    configure(() =>
+      of(
+        page([
+          line('2026-08-25T09:00:05Z', 'Started', 'info', 4),
+          { ...line('2026-08-25T09:00:00Z', 'Booting'), version: undefined },
+        ]),
+      ),
+    );
+
+    const rows = (create().nativeElement as HTMLElement).querySelectorAll('tbody tr');
+
+    expect(rows[0].querySelectorAll('td')[1].textContent?.trim()).toBe('4');
+    // a record naming a deployment that is gone; the backend leaves the field off
+    expect(rows[1].querySelectorAll('td')[1].textContent?.trim()).toBe('-');
+  });
+
+  it('renders a line no level could be found for as a dash', () => {
+    // the backend leaves the field off the line rather than guessing
+    configure(() => of(page([{ ...line('2026-08-25T09:00:05Z', 'Started'), level: undefined }])));
+
+    const el = create().nativeElement as HTMLElement;
+
+    const cell = el.querySelectorAll('tbody tr td')[2];
+    expect(cell.textContent?.trim()).toBe('-');
+    expect(cell.className).not.toContain('log-level-');
   });
 
   it('pages through the window the first page froze', () => {
@@ -79,7 +120,15 @@ describe('DeploymentLogs', () => {
     fixture.detectChanges();
 
     // the end the backend answered with, handed back so page 2 is page 2 of the same window
-    expect(spy).toHaveBeenLastCalledWith('dep-1', 1, 100, undefined, '2026-08-25T10:00:00Z');
+    expect(spy).toHaveBeenLastCalledWith(
+      'dep-1',
+      1,
+      100,
+      undefined,
+      '2026-08-25T10:00:00Z',
+      undefined,
+      true,
+    );
   });
 
   it('applies a search after the typing pauses, from the first page of a new window', () => {
@@ -96,7 +145,7 @@ describe('DeploymentLogs', () => {
     vi.advanceTimersByTime(300);
     fixture.detectChanges();
     expect(spy).toHaveBeenCalledTimes(2);
-    expect(spy).toHaveBeenLastCalledWith('dep-1', 0, 100, 'error', undefined);
+    expect(spy).toHaveBeenLastCalledWith('dep-1', 0, 100, 'error', undefined, undefined, true);
   });
 
   it('live mode asks for what came after the newest line and puts it on top', () => {
@@ -126,6 +175,7 @@ describe('DeploymentLogs', () => {
       undefined,
       undefined,
       '2026-08-25T09:00:05Z',
+      true,
     );
     const rows = el.querySelectorAll('tbody tr');
     expect(rows).toHaveLength(2);

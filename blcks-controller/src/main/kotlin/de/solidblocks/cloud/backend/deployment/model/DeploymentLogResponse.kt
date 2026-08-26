@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.deployment.model
 
+import de.solidblocks.cloud.backend.deployment.LogLevel
 import java.time.Instant
 
 data class DeploymentLogPageResponse(
@@ -15,7 +16,11 @@ data class DeploymentLogPageResponse(
 data class DeploymentLogLineResponse(
     val time: Instant,
     val message: String,
-    val priority: Int?,
-    val unit: String?,
+    val level: LogLevel?,
     val server: String?,
+    /**
+     * The service configuration version the record's deployment rolled out; null when the
+     * record names a deployment that is no longer there to ask.
+     */
+    val version: Int?,
 )
