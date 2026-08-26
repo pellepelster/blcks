@@ -18,6 +18,8 @@ dependencies {
     implementation("com.github.docker-java:docker-java:3.4.0")
     implementation("com.github.docker-java:docker-java-transport-zerodep:3.4.0")
     implementation("com.amazonaws:aws-java-sdk-s3:1.12.455")
+    // the aws provisioner tests leave IAM users behind when they fail; the context deletes them
+    implementation("com.amazonaws:aws-java-sdk-iam:1.12.455")
 
     api("io.kotest:kotest-assertions-core:5.9.1")
 }

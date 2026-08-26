@@ -4,11 +4,14 @@ import de.solidblocks.base.RandomSecrets
 import de.solidblocks.base.SolidblocksEnvironmentsConfiguration
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.TenantId
+import de.solidblocks.cloud.api.resources.BaseInfrastructureResource
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.controller.providers.ServerResourcesFactoryRegistry
+import de.solidblocks.cloud.controller.providers.aws.AwsProviderService
+import de.solidblocks.cloud.controller.providers.aws.SolidblocksAwsConfiguration
 import de.solidblocks.cloud.controller.utils.throwIfInvalid
 import de.solidblocks.cloud.controller.utils.validateName
 import de.solidblocks.cloud.model.ModelConstants
@@ -20,6 +23,9 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminP
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.core.secret.SecretService
 import de.solidblocks.pki.CaUtils
+import de.solidblocks.provisioner.aws.iam.AwsIamPolicies
+import de.solidblocks.provisioner.aws.iam.AwsIamUser
+import de.solidblocks.provisioner.aws.s3.AwsS3Bucket
 import de.solidblocks.ssh.SSHKeyUtils
 import de.solidblocks.ssh.toPem
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -39,6 +45,8 @@ class EnvironmentService(
     private val secretService: SecretService,
     private val jobManager: JobManager,
     private val environmentsConfiguration: SolidblocksEnvironmentsConfiguration,
+    private val awsProviderService: AwsProviderService,
+    private val awsConfiguration: SolidblocksAwsConfiguration,
     // lazy: servers are created into environments, so the server service - and through the
     // factories reporting addresses back to it, the registry - depends on this one
     @Lazy private val serverResourcesFactoryRegistry: ServerResourcesFactoryRegistry,
@@ -201,7 +209,26 @@ class EnvironmentService(
 
         return ResourceGroup(
             ModelConstants.resourceGroupName(environment),
-            providers.flatMap { serverResourcesFactoryRegistry.forProvider(it).networkResources(name) },
+            providers.flatMap { serverResourcesFactoryRegistry.forProvider(it).networkResources(name) } +
+                objectStorageResources(environment),
+        )
+    }
+
+    /**
+     * The environment's own bucket and the IAM user that writes to it - nothing when no AWS
+     * account is registered. The user is given the bucket as a dependency so it is created after
+     * the bucket it is given access to, and named after it: one writer per bucket, so the two
+     * carry the same name.
+     */
+    private fun objectStorageResources(environment: EnvironmentEntity): List<BaseInfrastructureResource<*>> {
+        awsProviderService.provider() ?: return emptyList()
+
+        val name = ModelConstants.bucketName(environment)
+        val bucket = AwsS3Bucket(name, awsConfiguration.region)
+
+        return listOf(
+            bucket,
+            AwsIamUser(name, AwsIamPolicies.bucketWritePolicy(bucket.arn), dependsOn = setOf(bucket.asLookup())),
         )
     }
 

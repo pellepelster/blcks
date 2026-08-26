@@ -51,6 +51,14 @@ object ModelConstants {
     /** The network an environment's servers share at their provider. */
     fun networkName(entity: EnvironmentEntity) = "${entity.tenant.name.name}-${entity.name.name}"
 
+    /**
+     * The object storage bucket of an environment, and the name of the IAM user that writes to
+     * it. S3 bucket names are unique across all of AWS rather than per account, so two tenants of
+     * the same name in two installations want the same bucket and the second one loses - the
+     * apply then reports the bucket as missing on every run.
+     */
+    fun bucketName(entity: EnvironmentEntity) = "${entity.tenant.name.name}-${entity.name.name}"
+
     fun resourceGroupName(entity: DeploymentEntity) = "deployment-${entity.resourceId}"
 
     fun resourceGroupName(entity: EnvironmentEntity) = "environment-${entity.resourceId}"

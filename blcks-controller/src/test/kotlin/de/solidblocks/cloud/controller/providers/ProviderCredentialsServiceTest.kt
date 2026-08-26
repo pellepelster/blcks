@@ -2,12 +2,15 @@ package de.solidblocks.cloud.controller.providers
 
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.cloud.controller.jobs.DisableJobs
+import de.solidblocks.cloud.controller.providers.aws.AwsProviderService
+import de.solidblocks.cloud.controller.providers.aws.SolidblocksAwsConfiguration
 import de.solidblocks.cloud.controller.providers.hetzner.HetznerCloudProviderService
 import de.solidblocks.cloud.controller.provisioner.ProviderCredentials
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import io.kotest.assertions.assertSoftly
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
@@ -22,6 +25,8 @@ class ProviderCredentialsServiceTest
     constructor(
         private val providerCredentialsService: ProviderCredentialsService,
         private val hetznerCloudProviderService: HetznerCloudProviderService,
+        private val awsProviderService: AwsProviderService,
+        private val awsConfiguration: SolidblocksAwsConfiguration,
     ) {
         @Test
         fun `a serverless deployment needs no credentials`(modelTestbed: ModelTestbed) {
@@ -103,5 +108,35 @@ class ProviderCredentialsServiceTest
             val provider = modelTestbed.providersRepository.create("hetzner-untokened", "hetzner-cloud", adminPermissions())
 
             shouldThrow<IllegalStateException> { providerCredentialsService.forProvider(provider) }
+        }
+
+        @Test
+        fun `an aws provider resolves to its stored credentials and the configured region`(modelTestbed: ModelTestbed) {
+            val provider = awsProviderService.create("aws-shared", "the-access-key-id", "the-secret-access-key", adminPermissions())
+
+            assertSoftly(providerCredentialsService.forProvider(provider).shouldBeInstanceOf<ProviderCredentials.Aws>()) {
+                it.accessKeyId shouldBe "the-access-key-id"
+                it.secretAccessKey shouldBe "the-secret-access-key"
+                it.region shouldBe awsConfiguration.region
+            }
+        }
+
+        @Test
+        fun `an aws provider without stored credentials fails loudly`(modelTestbed: ModelTestbed) {
+            val provider = modelTestbed.providersRepository.create("aws-uncredentialed", "aws", adminPermissions())
+
+            shouldThrow<IllegalStateException> { providerCredentialsService.forProvider(provider) }
+        }
+
+        @Test
+        fun `an environment without servers still needs the aws credentials its bucket is created with`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.tenantFixture()
+            awsProviderService.create("aws-env", "the-access-key-id", "the-secret-access-key", adminPermissions())
+
+            providerCredentialsService
+                .forEnvironment(fixture.environment.id)
+                .single()
+                .shouldBeInstanceOf<ProviderCredentials.Aws>()
+                .accessKeyId shouldBe "the-access-key-id"
         }
     }

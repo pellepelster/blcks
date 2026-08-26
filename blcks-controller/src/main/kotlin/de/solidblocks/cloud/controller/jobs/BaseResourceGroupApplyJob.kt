@@ -49,6 +49,13 @@ abstract class BaseResourceGroupApplyJob<T, ID, RESOURCE, S>(
      */
     open fun ansibleTarget(entity: T): AnsibleTarget? = null
 
+    /**
+     * Per-run data the provisioners of this entity are handed, keyed by type - where an access
+     * key created during the run is put, for example. Resolved per entity because what the data
+     * is bound to is a property of the entity, and only the job knows which one is being applied.
+     */
+    open fun runAttributes(entity: T): List<Any> = emptyList()
+
     override fun entityStatus(
         entity: T,
         jobData: JobDataMap,
@@ -63,7 +70,7 @@ abstract class BaseResourceGroupApplyJob<T, ID, RESOURCE, S>(
 
         checkInterrupted("diff")
 
-        provisionerFactory.provisioner(credentials(entity), ansibleTarget(entity)).use { provisioner ->
+        provisionerFactory.provisioner(credentials(entity), ansibleTarget(entity), runAttributes(entity)).use { provisioner ->
             val resourceGroupDiffs =
                 when (val result = provisioner.diff(listOf(resourceGroup))) {
                     is Error<Map<ResourceGroup, List<ResourceDiff>>> -> {

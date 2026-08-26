@@ -1,0 +1,213 @@
+package de.solidblocks.provisioner.aws.iam
+
+import aws.sdk.kotlin.runtime.auth.credentials.StaticCredentialsProvider
+import aws.sdk.kotlin.services.iam.IamClient
+import aws.sdk.kotlin.services.iam.model.CreateAccessKeyRequest
+import aws.sdk.kotlin.services.iam.model.CreateUserRequest
+import aws.sdk.kotlin.services.iam.model.DeleteAccessKeyRequest
+import aws.sdk.kotlin.services.iam.model.DeleteUserPolicyRequest
+import aws.sdk.kotlin.services.iam.model.DeleteUserRequest
+import aws.sdk.kotlin.services.iam.model.GetUserPolicyRequest
+import aws.sdk.kotlin.services.iam.model.GetUserRequest
+import aws.sdk.kotlin.services.iam.model.ListAccessKeysRequest
+import aws.sdk.kotlin.services.iam.model.ListUserPoliciesRequest
+import aws.sdk.kotlin.services.iam.model.NoSuchEntityException
+import aws.sdk.kotlin.services.iam.model.PutUserPolicyRequest
+import de.solidblocks.cloud.api.DestroyableResourceProvisioner
+import de.solidblocks.cloud.api.Error
+import de.solidblocks.cloud.api.ProvisionerApplyContext
+import de.solidblocks.cloud.api.ProvisionerDestroyContext
+import de.solidblocks.cloud.api.ProvisionerDiffContext
+import de.solidblocks.cloud.api.ProvisionerLookupContext
+import de.solidblocks.cloud.api.ResourceLookupProvider
+import de.solidblocks.cloud.api.ResourceProvisioner
+import de.solidblocks.cloud.api.Result
+import de.solidblocks.cloud.api.Success
+import de.solidblocks.cloud.api.attribute
+import de.solidblocks.cloud.api.diff.ResourceDiff
+import de.solidblocks.cloud.api.diff.ResourceDiffItem
+import de.solidblocks.cloud.api.diff.ResourceDiffStatus.has_changes
+import de.solidblocks.cloud.api.diff.ResourceDiffStatus.missing
+import de.solidblocks.cloud.api.diff.ResourceDiffStatus.up_to_date
+import de.solidblocks.provisioner.aws.iam.AwsIamPolicies.normalizePolicy
+import de.solidblocks.provisioner.aws.iam.AwsIamPolicies.policiesEqual
+import io.github.oshai.kotlinlogging.KotlinLogging
+import java.net.URLDecoder
+import kotlin.reflect.KClass
+
+/**
+ * IAM is a global service, so its client is built for [IAM_REGION] whatever region the resources
+ * the user is given access to live in.
+ */
+class AwsIamUserProvisioner(
+    private val accessKeyId: String,
+    private val secretAccessKey: String,
+) : ResourceLookupProvider<AwsIamUserLookup, AwsIamUserRuntime>,
+    ResourceProvisioner<AwsIamUser, AwsIamUserRuntime, AwsIamUserLookup>,
+    DestroyableResourceProvisioner<AwsIamUserLookup> {
+    private val logger = KotlinLogging.logger {}
+
+    override suspend fun lookup(
+        lookup: AwsIamUserLookup,
+        context: ProvisionerLookupContext,
+    ): AwsIamUserRuntime? =
+        iamClient().use { client ->
+            val user =
+                try {
+                    client.getUser(GetUserRequest { userName = lookup.name }).user ?: return null
+                } catch (e: NoSuchEntityException) {
+                    return null
+                }
+
+            val inlinePolicy =
+                try {
+                    val encoded =
+                        client
+                            .getUserPolicy(
+                                GetUserPolicyRequest {
+                                    userName = lookup.name
+                                    policyName = AwsIamUser.policyName(lookup.name)
+                                },
+                            ).policyDocument
+                    // IAM returns the policy url encoded, the diff compares it to the one the
+                    // resource carries as plain json
+                    URLDecoder.decode(encoded, Charsets.UTF_8)
+                } catch (e: NoSuchEntityException) {
+                    ""
+                }
+
+            AwsIamUserRuntime(user.userName, user.arn, inlinePolicy)
+        }
+
+    override suspend fun diff(
+        resource: AwsIamUser,
+        context: ProvisionerDiffContext,
+    ): Result<ResourceDiff> {
+        val runtime = lookup(resource.asLookup(), context) ?: return Success(ResourceDiff(resource, missing))
+
+        val changes =
+            if (policiesEqual(resource.inlinePolicy, runtime.inlinePolicy)) {
+                emptyList()
+            } else {
+                listOf(
+                    ResourceDiffItem(
+                        "policy",
+                        changed = true,
+                        expectedValue = normalizePolicy(resource.inlinePolicy),
+                        actualValue = normalizePolicy(runtime.inlinePolicy),
+                    ),
+                )
+            }
+
+        return Success(
+            if (changes.isEmpty()) {
+                ResourceDiff(resource, up_to_date)
+            } else {
+                ResourceDiff(resource, has_changes, changes = changes)
+            },
+        )
+    }
+
+    override suspend fun apply(
+        resource: AwsIamUser,
+        context: ProvisionerApplyContext,
+    ): Result<AwsIamUserRuntime> =
+        iamClient().use { client ->
+            val exists =
+                try {
+                    client.getUser(GetUserRequest { userName = resource.name })
+                    true
+                } catch (e: NoSuchEntityException) {
+                    false
+                }
+
+            if (!exists) {
+                // Asked before the user is created, not after the key is minted: the secret half
+                // of an access key is readable exactly once, so a key created with nowhere to put
+                // it is lost the moment this call returns.
+                val sink =
+                    context.attribute<AwsAccessKeySink>()
+                        ?: return@use Error("no access key sink for ${resource.logText()}, refusing to create a key nobody can read")
+
+                logger.info { "creating ${resource.logText()}" }
+                client.createUser(CreateUserRequest { userName = resource.name })
+
+                val accessKey =
+                    client
+                        .createAccessKey(CreateAccessKeyRequest { userName = resource.name })
+                        .accessKey
+                        ?: return@use Error("no access key returned for ${resource.logText()}")
+
+                sink.store(resource.name, accessKey.accessKeyId, accessKey.secretAccessKey)
+            }
+
+            logger.info { "updating inline policy '${resource.policyName}' of ${resource.logText()}" }
+            client.putUserPolicy(
+                PutUserPolicyRequest {
+                    userName = resource.name
+                    policyName = resource.policyName
+                    policyDocument = resource.inlinePolicy
+                },
+            )
+
+            lookup(resource.asLookup(), context)?.let { Success(it) }
+                ?: Error("error applying ${resource.logText()}")
+        }
+
+    /**
+     * A user with a policy or an access key still on it cannot be deleted, so both go first.
+     * Every key is deleted, not only the one this provisioner created: a key added by hand is
+     * still a way into the account this user's policy opens.
+     */
+    override suspend fun destroy(
+        lookup: AwsIamUserLookup,
+        context: ProvisionerDestroyContext,
+    ): Boolean {
+        iamClient().use { client ->
+            try {
+                client.listUserPolicies(ListUserPoliciesRequest { userName = lookup.name }).policyNames.forEach { policy ->
+                    client.deleteUserPolicy(
+                        DeleteUserPolicyRequest {
+                            userName = lookup.name
+                            policyName = policy
+                        },
+                    )
+                }
+
+                client.listAccessKeys(ListAccessKeysRequest { userName = lookup.name }).accessKeyMetadata.forEach { key ->
+                    client.deleteAccessKey(
+                        DeleteAccessKeyRequest {
+                            userName = lookup.name
+                            accessKeyId = key.accessKeyId
+                        },
+                    )
+                }
+
+                logger.info { "deleting ${lookup.logText()}" }
+                client.deleteUser(DeleteUserRequest { userName = lookup.name })
+            } catch (e: NoSuchEntityException) {
+                return false
+            }
+        }
+
+        return true
+    }
+
+    private fun iamClient() =
+        IamClient {
+            region = IAM_REGION
+            credentialsProvider =
+                StaticCredentialsProvider {
+                    accessKeyId = this@AwsIamUserProvisioner.accessKeyId
+                    secretAccessKey = this@AwsIamUserProvisioner.secretAccessKey
+                }
+        }
+
+    override val supportedLookupType: KClass<*> = AwsIamUserLookup::class
+
+    override val supportedResourceType: KClass<*> = AwsIamUser::class
+
+    companion object {
+        private const val IAM_REGION = "us-east-1"
+    }
+}

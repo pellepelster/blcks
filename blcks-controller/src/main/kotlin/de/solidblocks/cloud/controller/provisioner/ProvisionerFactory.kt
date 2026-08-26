@@ -9,6 +9,8 @@ import de.solidblocks.cloud.provisioner.ProvisionersRegistry
 import de.solidblocks.hetzner.cloud.HetznerApi
 import de.solidblocks.provisioner.ansible.AnsibleRun
 import de.solidblocks.provisioner.ansible.PreviousRun
+import de.solidblocks.provisioner.aws.iam.AwsIamUserProvisioner
+import de.solidblocks.provisioner.aws.s3.AwsS3BucketProvisioner
 import de.solidblocks.provisioner.hetzner.cloud.dnsrecord.HetznerDnsRecordProvisioner
 import de.solidblocks.provisioner.hetzner.cloud.dnszone.HetznerDnsZoneProvisioner
 import de.solidblocks.provisioner.hetzner.cloud.firewall.HetznerFirewallProvisioner
@@ -54,6 +56,7 @@ class ProvisionerFactory(
     fun provisioner(
         credentials: List<ProviderCredentials> = emptyList(),
         ansibleTarget: AnsibleTarget? = null,
+        runAttributes: List<Any> = emptyList(),
     ): ScopedProvisioner {
         val apis = credentials.map { credentialedApi(it) }
         val credentialedLookupProviders = apis.flatMap { it.lookupProviders }
@@ -64,22 +67,23 @@ class ProvisionerFactory(
         // Both travel to the ansible provisioner as run attributes on the contexts; without a
         // target neither is present, and the provisioner falls back to its untracked behaviour.
         val attributes =
-            ansibleTarget
-                ?.let { target ->
-                    listOf(
-                        AnsibleRun(
-                            ansibleEventsUrl,
-                            target.notifyToken,
-                            target.deploymentResourceId,
-                            ProvisionerRunResourceId(newResourceId()),
-                        ),
-                        when (lastRunSuccessful(target.deploymentResourceId)) {
-                            null -> PreviousRun.NONE
-                            true -> PreviousRun.SUCCEEDED
-                            false -> PreviousRun.FAILED
-                        },
-                    )
-                }.orEmpty()
+            runAttributes +
+                ansibleTarget
+                    ?.let { target ->
+                        listOf(
+                            AnsibleRun(
+                                ansibleEventsUrl,
+                                target.notifyToken,
+                                target.deploymentResourceId,
+                                ProvisionerRunResourceId(newResourceId()),
+                            ),
+                            when (lastRunSuccessful(target.deploymentResourceId)) {
+                                null -> PreviousRun.NONE
+                                true -> PreviousRun.SUCCEEDED
+                                false -> PreviousRun.FAILED
+                            },
+                        )
+                    }.orEmpty()
 
         return ScopedProvisioner(
             ProvisionersRegistry(
@@ -99,6 +103,20 @@ class ProvisionerFactory(
 
     private fun credentialedApi(credentials: ProviderCredentials): CredentialedApi =
         when (credentials) {
+            is ProviderCredentials.Aws -> {
+                // the aws clients are built per call and closed there, so the set has nothing
+                // that outlives the run to release
+                CredentialedApi(
+                    AutoCloseable { },
+                    lookupProviders = emptyList(),
+                    provisioners =
+                        listOf(
+                            AwsS3BucketProvisioner(credentials.accessKeyId, credentials.secretAccessKey, credentials.region),
+                            AwsIamUserProvisioner(credentials.accessKeyId, credentials.secretAccessKey),
+                        ),
+                )
+            }
+
             is ProviderCredentials.HetznerCloud -> {
                 // one api for the whole set: the client it holds is what close() releases
                 val api = HetznerApi(credentials.apiToken)

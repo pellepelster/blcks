@@ -37,6 +37,7 @@ dependencies {
     implementation(project(":blcks-core"))
     implementation(project(":blcks-pki"))
     implementation(project(":blcks-provisioner-ansible"))
+    implementation(project(":blcks-provisioner-aws"))
     implementation(project(":blcks-provisioner-hetzner"))
     implementation(project(":blcks-provisioner-libvirt"))
     implementation(project(":blcks-s3"))
@@ -147,6 +148,7 @@ tasks.named("forkedSpringBootRun") {
         ":blcks-core:jar",
         ":blcks-pki:jar",
         ":blcks-provisioner-ansible:jar",
+        ":blcks-provisioner-aws:jar",
         ":blcks-provisioner-hetzner:jar",
         ":blcks-provisioner-libvirt:jar",
         ":blcks-s3:jar",
