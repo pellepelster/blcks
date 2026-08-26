@@ -31,6 +31,8 @@ class LibvirtVm(
 
     override fun asLookup() = LibvirtVmLookup(name)
 
+    override fun logText() = "vm '$name'"
+
     companion object {
         /** Size of the data disk every machine's volume storage is mounted from. */
         const val DEFAULT_DATA_DISK_GIB = 10

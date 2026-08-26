@@ -301,6 +301,7 @@ class ActivityLogsRepository(
                         ServiceResourceId(get(SERVICES.RESOURCE_ID)!!),
                         ServiceName(get(SERVICES.NAME)!!),
                         get(SERVICES.TYPE)!!,
+                        get(SERVICES.VERSION)!!,
                         resourceGroupReference()!!,
                     )
                 },

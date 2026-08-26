@@ -6,4 +6,6 @@ import de.solidblocks.cloud.api.resources.InfrastructureServerResourceLookup
 class LibvirtVmLookup(
     name: String,
 ) : BaseResourceLookup<LibvirtVmRuntime>(name, emptySet()),
-    InfrastructureServerResourceLookup<LibvirtVmRuntime>
+    InfrastructureServerResourceLookup<LibvirtVmRuntime> {
+    override fun logText() = "vm '$name'"
+}

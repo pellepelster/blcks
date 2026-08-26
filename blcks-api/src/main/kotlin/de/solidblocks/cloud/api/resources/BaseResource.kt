@@ -11,20 +11,18 @@ abstract class BaseResource(
     val name: String,
     val dependsOn: Set<BaseResource>,
 ) {
-    open fun logText(): String {
-        var simpleName =
-            this.javaClass.simpleName
-                .removeSuffix("Lookup")
-                .lowercase()
-
-        if (simpleName.isEmpty()) {
-            simpleName =
-                this.javaClass.superclass.simpleName
-                    .lowercase()
-        }
-
-        return "$simpleName '${this.name}'"
-    }
+    /**
+     * How the resource names itself wherever a person reads about it - a provisioning log line, an
+     * activity log entry, the diff of a resource group. Its kind, then its [name]: `volume 'data'`.
+     *
+     * Every leaf writes its own, because the kind is a word only the leaf knows: it is what the
+     * thing is called by whoever operates it, not what its class happens to be called. A lookup
+     * says the same word as the resource it stands for, so the two read alike in one log.
+     *
+     * `ResourceLogTextTest` renders every implementation and fails when a resource is added
+     * without one.
+     */
+    abstract fun logText(): String
 
     fun recursiveDependsOn(): MutableSet<BaseResource> {
         val allDependsOn = mutableSetOf<BaseResource>()

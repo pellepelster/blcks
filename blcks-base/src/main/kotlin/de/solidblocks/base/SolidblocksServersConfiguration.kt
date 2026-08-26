@@ -1,8 +1,5 @@
 package de.solidblocks.base
 
-import de.solidblocks.base.JobConfiguration.Companion.DEFAULT_DIFF_CHECK_INTERVAL
-import de.solidblocks.base.JobConfiguration.Companion.DEFAULT_HEALTH_CHECK_FAILED_INTERVAL
-import de.solidblocks.base.JobConfiguration.Companion.DEFAULT_HEALTH_CHECK_INTERVAL
 import org.springframework.boot.context.properties.ConfigurationProperties
 
 /** Job cadences for servers. */

@@ -18,10 +18,12 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 
 @ExtendWith(LibVirtVmExtension::class)
+@Tag("integration")
 class AnsibleHttpNotifyTest {
     private val wiremock = WireMockServer(options().dynamicPort())
 

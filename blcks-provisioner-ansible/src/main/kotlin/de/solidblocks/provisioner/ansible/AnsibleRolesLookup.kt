@@ -4,4 +4,6 @@ import de.solidblocks.cloud.api.resources.BaseResourceLookup
 
 class AnsibleRolesLookup(
     name: String,
-) : BaseResourceLookup<AnsibleRolesRuntime>(name, emptySet())
+) : BaseResourceLookup<AnsibleRolesRuntime>(name, emptySet()) {
+    override fun logText() = "ansible roles '$name'"
+}

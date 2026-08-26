@@ -7,4 +7,6 @@ import de.solidblocks.cloud.model.secrets.SecretType
 class SecretLookup<ID : EntityId>(
     val type: SecretType<ID>,
     val scope: ID,
-) : BaseResourceLookup<SecretRuntime>("${type.secretName}-${scope.uuid}", emptySet())
+) : BaseResourceLookup<SecretRuntime>("${type.secretName}-${scope.uuid}", emptySet()) {
+    override fun logText() = "secret '$name'"
+}

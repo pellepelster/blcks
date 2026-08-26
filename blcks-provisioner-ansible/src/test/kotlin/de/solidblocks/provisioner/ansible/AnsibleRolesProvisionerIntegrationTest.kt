@@ -27,6 +27,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import java.sql.DriverManager
@@ -34,6 +35,7 @@ import java.util.Properties
 import java.util.UUID
 
 @ExtendWith(LibvirtCleanupExtension::class)
+@Tag("integration")
 class AnsibleRolesProvisionerIntegrationTest {
     private val libvirtProvisioner = LibvirtVmProvisioner(LibvirtWrapper())
     private val provisioner = AnsibleRolesProvisioner(Ansible())

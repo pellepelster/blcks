@@ -190,6 +190,7 @@ class DeploymentsRepository(
                             ServiceResourceId(it.get(SERVICES.RESOURCE_ID)!!),
                             ServiceName(it.get(SERVICES.NAME)!!),
                             it.get(SERVICES.TYPE)!!,
+                            it.get(SERVICES.VERSION)!!,
                             ResourceGroupEntityReference(
                                 ResourceGroupId(it.get(RESOURCE_GROUPS.ID)!!),
                                 ResourceGroupResourceId(it.get(RESOURCE_GROUPS.RESOURCE_ID)!!),

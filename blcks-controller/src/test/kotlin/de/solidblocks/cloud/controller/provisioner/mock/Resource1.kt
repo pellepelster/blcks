@@ -13,5 +13,7 @@ class Resource1(
 ) : BaseInfrastructureResource<Resource1Runtime>(name, dependsOn, taintable, taintRequiresRecreate) {
     override fun asLookup() = Resource1Lookup(name)
 
+    override fun logText() = "resource1 '$name'"
+
     override val lookupType = Resource1Lookup::class
 }

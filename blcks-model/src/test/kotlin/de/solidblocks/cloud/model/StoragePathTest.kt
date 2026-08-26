@@ -135,6 +135,7 @@ class StoragePathTest {
                 ServiceResourceId("service-rid"),
                 ServiceName("website"),
                 "pages",
+                0,
                 RESOURCE_GROUP,
             )
 

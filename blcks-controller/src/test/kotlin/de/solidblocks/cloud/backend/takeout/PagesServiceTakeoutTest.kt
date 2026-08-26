@@ -288,6 +288,7 @@ class PagesServiceTakeoutTest {
                     page.service.resourceId,
                     page.service.name,
                     PagesService.TYPE,
+                    0,
                     resourceGroup,
                 ),
             server = null,

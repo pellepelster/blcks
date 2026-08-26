@@ -232,6 +232,7 @@ class DeploymentLogsServiceTest {
                     ServiceResourceId("service00001"),
                     ServiceName("app"),
                     "java-spring",
+                    0,
                     resourceGroup,
                 ),
             server = null,

@@ -32,4 +32,6 @@ class AnsibleRoles(
     override val lookupType = AnsibleRolesLookup::class
 
     override fun asLookup() = AnsibleRolesLookup(name)
+
+    override fun logText() = "ansible roles '$name'"
 }

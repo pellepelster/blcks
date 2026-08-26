@@ -39,10 +39,6 @@ data class TakeoutEntity(
 
     override fun logText() = "takeout '${name.name}'"
 
-    /**
-     * A takeout is never named by a person - it is named after the service it exports, which is
-     * what identifies it to whoever requested it. Derived, so nothing has to keep it in step.
-     */
     override val name get() = TakeoutName(service.name.name)
 
     val tenant get() = service.resourceGroup.tenant

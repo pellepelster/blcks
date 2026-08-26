@@ -267,6 +267,7 @@ fun org.jooq.Record.toTakeoutEntity(entityStatusRepository: EntityStatusReposito
                 ServiceResourceId(get(SERVICES.RESOURCE_ID)!!),
                 ServiceName(get(SERVICES.NAME)!!),
                 get(SERVICES.TYPE)!!,
+                get(SERVICES.VERSION)!!,
                 ResourceGroupEntityReference(
                     ResourceGroupId(get(RESOURCE_GROUPS.ID)!!),
                     ResourceGroupResourceId(get(RESOURCE_GROUPS.RESOURCE_ID)!!),

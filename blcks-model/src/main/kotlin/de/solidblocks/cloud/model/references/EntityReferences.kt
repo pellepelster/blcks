@@ -109,12 +109,13 @@ class ServiceEntityReference(
     resourceId: ServiceResourceId,
     name: ServiceName,
     val type: String,
+    val version: Int,
     val resourceGroup: ResourceGroupEntityReference,
 ) : NamedResourceEntityReference<ServiceId, ServiceResourceId, ServiceName>(id, resourceId, name),
     HasEntityStatus<ServiceStatus> {
     override val statusType get() = ServiceStatus::class
 
-    override fun logText() = "service '${name.name}'"
+    override fun logText() = "service '${name.name}' version $version"
 }
 
 class ServerEntityReference(

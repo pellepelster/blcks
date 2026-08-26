@@ -26,7 +26,9 @@ class EndpointResourceRuntimeImpl(
 
 class EndpointResourceLookup(
     name: String,
-) : BaseResourceLookup<EndpointResourceRuntimeImpl>(name, emptySet())
+) : BaseResourceLookup<EndpointResourceRuntimeImpl>(name, emptySet()) {
+    override fun logText() = "endpointresource '$name'"
+}
 
 class EndpointResource(
     name: String,
@@ -34,6 +36,8 @@ class EndpointResource(
     dependsOn: Set<BaseResource> = emptySet(),
 ) : BaseInfrastructureResource<EndpointResourceRuntimeImpl>(name, dependsOn) {
     override fun asLookup() = EndpointResourceLookup(name)
+
+    override fun logText() = "endpointresource '$name'"
 
     override val lookupType = EndpointResourceLookup::class
 }
