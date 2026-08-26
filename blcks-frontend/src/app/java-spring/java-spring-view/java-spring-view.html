@@ -1,5 +1,21 @@
 <div class="page pb-0">
-  <blcks-page-header [title]="service()?.name ?? ''" [subtitle]="t().javaSpring.view.subtitle" />
+  <blcks-page-header [title]="service()?.name ?? ''" [subtitle]="t().javaSpring.view.subtitle">
+    <div
+      class="btn-group btn-group-sm"
+      role="group"
+      [attr.aria-label]="t().javaSpring.view.actions"
+    >
+      @if (previousVersion() !== null) {
+        <a
+          [routerLink]="['versions', previousVersion()]"
+          class="btn btn-outline-secondary"
+          [attr.aria-label]="t().javaSpring.view.history"
+          >←</a
+        >
+      }
+      <a routerLink="edit" class="btn btn-primary">✎ {{ t().javaSpring.view.edit }}</a>
+    </div>
+  </blcks-page-header>
 
   <blcks-entity-overview-panel
     [name]="service()?.name ?? ''"
@@ -10,12 +26,9 @@
     [health]="status()?.health"
   />
 
-  <nav class="nav nav-underline tab-nav align-items-center">
+  <nav class="nav nav-underline tab-nav">
     <a class="nav-link" routerLink="configuration" routerLinkActive="active">{{
       t().javaSpring.view.tab.configuration
-    }}</a>
-    <a class="btn btn-outline-primary btn-sm ms-auto" routerLink="edit">{{
-      t().javaSpring.view.edit
     }}</a>
   </nav>
 </div>

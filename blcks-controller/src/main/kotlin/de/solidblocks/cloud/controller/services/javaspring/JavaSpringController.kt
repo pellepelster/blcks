@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
@@ -49,17 +50,33 @@ class JavaSpringController(
             .listByType(principal.tenant, JavaSpringService.TYPE, principal.permissions())
             .map { it.toResponse(principal.permissions()) }
 
+    /**
+     * The service, with its configuration as of [version] - the newest when it is left out.
+     *
+     * Only the stored configuration is versioned. Name, status, health and `updated` describe
+     * the service as it is now, so this is what the editor wrote at that version, not a full
+     * snapshot of the service at the time (see `ServiceService.getConfiguration`).
+     */
     @Operation(operationId = "getJavaSpringService")
     @GetMapping(value = ["/services/java-spring/{id}"])
     fun get(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @PathVariable id: UUID,
-    ): JavaSpringResponse =
-        serviceService
-            .get(ServiceId(id), principal.permissions())
-            ?.takeIf { it.type == JavaSpringService.TYPE }
-            ?.toResponse(principal.permissions())
-            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        @RequestParam(required = false) version: Int? = null,
+    ): JavaSpringResponse {
+        val permissions = principal.permissions()
+        val service =
+            serviceService.get(ServiceId(id), permissions)?.takeIf { it.type == JavaSpringService.TYPE }
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+        // a version that was never written reads as null; the newest read cannot, since a
+        // service is born at version 0 with a document
+        val configuration =
+            serviceService.getConfiguration(service.id, permissions, version)
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+        return service.toResponse(configuration)
+    }
 
     @Operation(operationId = "createJavaSpringService")
     @PostMapping(value = ["/services/java-spring"], consumes = [MediaType.APPLICATION_JSON_VALUE])
@@ -119,10 +136,11 @@ class JavaSpringController(
         return updated.toResponse(permissions)
     }
 
-    private fun ServiceEntity.toResponse(permissions: ResourcePermissions): JavaSpringResponse {
-        val configuration = serviceService.getConfiguration(id, permissions).orEmpty()
+    private fun ServiceEntity.toResponse(permissions: ResourcePermissions): JavaSpringResponse =
+        toResponse(serviceService.getConfiguration(id, permissions).orEmpty())
 
-        return JavaSpringResponse(
+    private fun ServiceEntity.toResponse(configuration: Map<String, Any>): JavaSpringResponse =
+        JavaSpringResponse(
             id = id.uuid.toString(),
             name = name.name,
             type = type,
@@ -140,5 +158,4 @@ class JavaSpringController(
                 },
             structuredLogging = configuration[JavaSpringService.STRUCTURED_LOGGING] as? Boolean ?: false,
         )
-    }
 }

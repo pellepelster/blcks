@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import {
@@ -6,15 +6,17 @@ import {
   JavaSpringResponse,
   ServicesControllerService,
   ServiceStatusResponse,
+  ServiceVersionResponse,
 } from '../../api';
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
 import { EntityOverviewPanel } from '../../shared';
 
 /**
- * Read-only shell for services of type `java-spring`, like the pages view without the
- * edit action: such a service is its (immutable) name, so `configuration` is its only
- * tab and there is nothing to edit.
+ * Read-only shell for services of type `java-spring`, like the pages view with a
+ * single tab: such a service is little more than its name, so `configuration` is all
+ * there is to show. Editing it is an action on the service, so it sits in the header's
+ * button bar, not among the tabs.
  */
 @Component({
   selector: 'blcks-java-spring-view',
@@ -32,6 +34,17 @@ export class JavaSpringView {
   protected readonly service = signal<JavaSpringResponse | null>(null);
   /** Latest status/health for the summary card; stays null when the status load fails. */
   protected readonly status = signal<ServiceStatusResponse | null>(null);
+  /** The stored configuration versions, oldest first; empty when the load fails. */
+  private readonly versions = signal<ServiceVersionResponse[]>([]);
+
+  /**
+   * The newest version this page does not already show, which is where the history button
+   * enters the past. Null while there is only the one version a service is born with.
+   */
+  protected readonly previousVersion = computed(() => {
+    const stored = this.versions().map((entry) => entry.version);
+    return stored.length > 1 ? stored[stored.length - 2] : null;
+  });
 
   constructor() {
     this.javaSpringService.getJavaSpringService(this.id).subscribe({
@@ -41,6 +54,10 @@ export class JavaSpringView {
     this.serviceService.getServiceStatus(this.id).subscribe({
       next: (status) => this.status.set(status),
       error: () => this.status.set(null),
+    });
+    this.serviceService.getServiceVersions(this.id).subscribe({
+      next: (versions) => this.versions.set([...versions].sort((a, b) => a.version - b.version)),
+      error: () => this.versions.set([]),
     });
   }
 }

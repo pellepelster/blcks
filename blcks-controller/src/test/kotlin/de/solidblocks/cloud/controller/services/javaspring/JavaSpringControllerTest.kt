@@ -192,6 +192,43 @@ class JavaSpringControllerTest
         }
 
         @Test
+        fun `get returns the configuration stored at the requested version`() {
+            val tenant = provisionTenant()
+            val created = controller.create(tenantPrincipal(tenant), CreateJavaSpringRequest("versioned"))
+
+            controller.update(
+                tenantPrincipal(tenant),
+                UUID.fromString(created.id),
+                UpdateJavaSpringRequest(
+                    artifact = null,
+                    ports = listOf(JavaSpringPortRequest(9090, "tcp")),
+                    structuredLogging = null,
+                ),
+            )
+
+            // version 0 is what create seeded, version 1 what the update wrote
+            controller.get(tenantPrincipal(tenant), UUID.fromString(created.id), 0).ports shouldBe
+                listOf(JavaSpringPortResponse(8080, "http"))
+            controller.get(tenantPrincipal(tenant), UUID.fromString(created.id), 1).ports shouldBe
+                listOf(JavaSpringPortResponse(9090, "tcp"))
+            controller.get(tenantPrincipal(tenant), UUID.fromString(created.id)).ports shouldBe
+                listOf(JavaSpringPortResponse(9090, "tcp"))
+        }
+
+        @Test
+        fun `get returns not found for a version that was never written`() {
+            val tenant = provisionTenant()
+            val created = controller.create(tenantPrincipal(tenant), CreateJavaSpringRequest("unversioned"))
+
+            val exception =
+                shouldThrow<ResponseStatusException> {
+                    controller.get(tenantPrincipal(tenant), UUID.fromString(created.id), 99)
+                }
+
+            exception.statusCode shouldBe HttpStatus.NOT_FOUND
+        }
+
+        @Test
         fun `get refuses a service of another type`() {
             val tenant = provisionTenant()
             val page = serviceService.create(tenant.id, "pages", "not-spring", emptyMap(), tenant.permissions)

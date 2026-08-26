@@ -1,8 +1,12 @@
-import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
 import {
+  ArtifactConfigurationOption,
+  ArtifactResponse,
+  ArtifactsControllerService,
   ChoiceConfigurationOption,
+  ConfigurationOption,
   ServiceFrontendConfiguration,
   ServicesControllerService,
 } from '../../api';
@@ -34,10 +38,11 @@ interface ViewSection {
   templateUrl: './service-view.html',
   styleUrl: './service-view.css',
 })
-export class ServiceView implements OnInit {
+export class ServiceView {
   protected readonly t = inject(Translations).messages;
 
   private readonly serviceService = inject(ServicesControllerService);
+  private readonly artifacts = inject(ArtifactsControllerService);
   private readonly route = inject(ActivatedRoute);
   private readonly id = this.route.snapshot.paramMap.get('id')!;
 
@@ -63,6 +68,16 @@ export class ServiceView implements OnInit {
   private readonly selected = signal<ServiceFrontendConfiguration | null>(null);
   private readonly service = signal<EditableService | null>(null);
 
+  /**
+   * The stored generations of each artifact type the type's editor declares, keyed by
+   * `artifactType`. An artifact's configuration value is the id of the generation the
+   * service runs, which says nothing to a reader - these are what turns it back into a
+   * filename and a checksum.
+   */
+  private readonly generations = signal<Record<string, ArtifactResponse[]>>({});
+  /** The artifact types already asked for, so a second look does not ask again. */
+  private readonly requested = new Set<string>();
+
   protected readonly sections = computed<ViewSection[]>(() => {
     const config = this.selected();
     const service = this.service();
@@ -76,24 +91,31 @@ export class ServiceView implements OnInit {
         id: section.id,
         title: displayTitle(container),
         description: container.description,
-        // An artifact's stored value is the id of the generation the service runs, which
-        // says nothing to a reader; the file itself lives in the editor, where the control
-        // lists the generations by name and version. Showing the raw id here would be worse
-        // than leaving it out until this view can list them too.
-        entries: sectionOptionValues(section, service)
-          .filter(({ option }) => option.type !== OPTION_TYPE.artifact)
-          .map(({ option, value }) => ({
-            label: optionTitle(option),
-            value: this.format(option.type, option, value),
-          })),
+        entries: sectionOptionValues(section, service).flatMap(({ option, value }) =>
+          option.type === OPTION_TYPE.artifact
+            ? this.artifactEntries(option as ArtifactConfigurationOption, value)
+            : [{ label: optionTitle(option), value: this.format(option.type, option, value) }],
+        ),
       };
     });
   });
 
-  ngOnInit(): void {
-    const expectedType = this.expectedType() ?? this.route.snapshot.data['serviceType'];
-    resolveService(this.load(), this.id, this.serviceService, expectedType).subscribe(
-      (resolved) => {
+  constructor() {
+    // Keyed on the loader rather than run once: a host that views one service at several
+    // configuration versions swaps the loader instead of the route, and Angular reuses the
+    // component across such a navigation.
+    effect((onCleanup) => {
+      const loader = this.load();
+      const expectedType = this.expectedType() ?? this.route.snapshot.data['serviceType'];
+      this.loading.set(true);
+      this.notFound.set(false);
+
+      const subscription = resolveService(
+        loader,
+        this.id,
+        this.serviceService,
+        expectedType,
+      ).subscribe((resolved) => {
         if (!resolved) {
           this.notFound.set(true);
           this.loading.set(false);
@@ -104,8 +126,61 @@ export class ServiceView implements OnInit {
         this.service.set(resolved.service);
         this.serviceLoaded.emit(resolved.service);
         this.loading.set(false);
-      },
-    );
+      });
+      onCleanup(() => subscription.unsubscribe());
+    });
+
+    // The generations belong to the service, not to a configuration version: every version
+    // a generation was saved with keeps it alive, so one listing serves them all, however
+    // many versions this view is pointed at. `requested` is what keeps it to one - the
+    // signal is only written when a response lands, and reading it here would re-run this.
+    effect(() => {
+      const config = this.selected();
+      if (!config) {
+        return;
+      }
+      for (const type of this.artifactTypes(config)) {
+        if (this.requested.has(type)) {
+          continue;
+        }
+        this.requested.add(type);
+        this.artifacts.listServiceArtifacts(this.id, type).subscribe({
+          next: (artifacts) => this.generations.update((all) => ({ ...all, [type]: artifacts })),
+          error: () => this.generations.update((all) => ({ ...all, [type]: [] })),
+        });
+      }
+    });
+  }
+
+  /** The artifact types the type's editor declares, each listed once. */
+  private artifactTypes(config: ServiceFrontendConfiguration): string[] {
+    const types = editorSections(config.editor)
+      .flatMap((section) => sectionOptionValues(section, null))
+      .map(({ option }) => option)
+      .filter((option: ConfigurationOption) => option.type === OPTION_TYPE.artifact)
+      .map((option) => (option as ArtifactConfigurationOption).artifactType);
+    return [...new Set(types)];
+  }
+
+  /**
+   * An artifact renders as the two things that identify what the service ran: the file it
+   * was uploaded as, and the checksum of its bytes - a filename is reused across builds,
+   * a digest is not. Both read `-` until the generations are listed, and when the stored
+   * id matches none of them.
+   *
+   * Not the generation number: it counts uploads of the file, which says nothing about
+   * which configuration version is being read and only invites confusion with it.
+   */
+  private artifactEntries(option: ArtifactConfigurationOption, value: unknown): ViewEntry[] {
+    const selected = typeof value === 'string' ? value : '';
+    const artifact = selected
+      ? this.generations()[option.artifactType]?.find((candidate) => candidate.id === selected)
+      : undefined;
+
+    return [
+      { label: optionTitle(option), value: artifact?.filename ?? '-' },
+      { label: this.t().services.view.artifact.sha256, value: artifact?.sha256 ?? '-' },
+    ];
   }
 
   /** Human readable rendering of a stored option value. */

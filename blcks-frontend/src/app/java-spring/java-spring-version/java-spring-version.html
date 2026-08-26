@@ -1,0 +1,52 @@
+<div class="page pb-0">
+  <blcks-page-header [title]="serviceName()" [subtitle]="t().javaSpring.view.subtitle">
+    <div
+      class="btn-group btn-group-sm"
+      role="group"
+      [attr.aria-label]="t().javaSpring.version.actions"
+    >
+      <!-- version 0 is a real version and a falsy number, so the guard is explicit -->
+      @if (older() !== null) {
+        <a
+          [routerLink]="['/services/java-spring', id, 'versions', older()]"
+          class="btn btn-outline-secondary"
+          [attr.aria-label]="t().javaSpring.version.older"
+          >←</a
+        >
+      } @else {
+        <span class="btn btn-outline-secondary disabled" aria-disabled="true">←</span>
+      }
+      @if (newerLink(); as next) {
+        <a
+          [routerLink]="next"
+          class="btn btn-outline-secondary"
+          [attr.aria-label]="t().javaSpring.version.newer"
+          >→</a
+        >
+      } @else {
+        <span class="btn btn-outline-secondary disabled" aria-disabled="true">→</span>
+      }
+      <a [routerLink]="['/services/java-spring', id]" class="btn btn-primary">{{
+        t().javaSpring.version.current
+      }}</a>
+    </div>
+  </blcks-page-header>
+
+  <!-- what the live view's panel says about the service now, said about this version:
+       which one it is and when it was saved. A stored version is never rewritten, so
+       there is no updated cell. -->
+  <blcks-entity-overview-panel
+    [name]="serviceName()"
+    [version]="version()"
+    [created]="timestamp()"
+    [showUpdated]="false"
+  />
+</div>
+
+@if (notFound()) {
+  <div class="page">
+    <div class="alert alert-danger" role="alert">{{ t().javaSpring.version.notFound }}</div>
+  </div>
+} @else {
+  <blcks-service-view expectedType="java-spring" [load]="loadVersion()" />
+}

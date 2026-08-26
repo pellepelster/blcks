@@ -1,0 +1,142 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, withRouterConfig } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+
+import { javaSpringRoutes } from '../java-spring.routes';
+
+const JAVA_SPRING_CONFIG = {
+  type: 'java-spring',
+  create: { title: 'Java Spring', steps: [] },
+  editor: {
+    title: 'Java Spring',
+    sections: [
+      {
+        id: 'general',
+        type: 'vertical',
+        options: [{ type: 'text', attribute: 'name', readonly: true }],
+      },
+    ],
+  },
+};
+
+describe('JavaSpringView', () => {
+  let httpTesting: HttpTestingController;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      providers: [
+        // mirrors the app's router setup: tab children inherit :id from the parent
+        provideRouter(
+          [{ path: 'services/java-spring', children: javaSpringRoutes }],
+          withRouterConfig({ paramsInheritanceStrategy: 'always' }),
+        ),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
+    }).compileComponents();
+    httpTesting = TestBed.inject(HttpTestingController);
+  });
+
+  const SERVICE = {
+    id: '1',
+    name: 'my-api',
+    type: 'java-spring',
+    status: 'ok',
+    statusTone: 'ok',
+    health: 'healthy',
+    created: '2026-08-09T10:00:00Z',
+    updated: '2026-08-09T11:00:00Z',
+  };
+
+  const ONE_VERSION = [{ version: 0, timestamp: '2026-08-09T10:00:00Z' }];
+
+  function flushCommon(versions = ONE_VERSION): void {
+    // the shell and the active tab child each load the service
+    httpTesting
+      .match((req) => req.method === 'GET' && req.url.endsWith('/java-spring/1'))
+      .forEach((req) => req.flush(SERVICE));
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1/status'))
+      .flush({ status: 'ok', statusTone: 'ok', health: 'healthy' });
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1/versions'))
+      .flush(versions);
+    httpTesting
+      .expectOne(
+        (req) => req.method === 'GET' && req.url.endsWith('/services/wizard/configuration'),
+      )
+      .flush([JAVA_SPRING_CONFIG]);
+  }
+
+  it('shows title, summary and the configuration tab', async () => {
+    const harness = await RouterTestingHarness.create('/services/java-spring/1');
+
+    flushCommon();
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('my-api');
+    expect(el.textContent).toContain('Created');
+    expect(el.textContent).toContain('Updated');
+    expect(el.querySelectorAll('.status-text-running')).toHaveLength(2); // status + health
+    expect(el.querySelectorAll('.tab-nav .nav-link')).toHaveLength(1);
+    expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Configuration');
+  });
+
+  it('renders the edit action in the header button bar, not in the tab navigation', async () => {
+    const harness = await RouterTestingHarness.create('/services/java-spring/1');
+
+    flushCommon();
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.page-actions a')?.getAttribute('href')).toBe(
+      '/services/java-spring/1/edit',
+    );
+    // the tab navigation carries tabs only
+    expect(el.querySelectorAll('.tab-nav .btn')).toHaveLength(0);
+  });
+
+  it('offers no history button while there is only the version a service is born with', async () => {
+    const harness = await RouterTestingHarness.create('/services/java-spring/1');
+
+    flushCommon();
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    const hrefs = [...el.querySelectorAll('.page-actions a')].map((a) => a.getAttribute('href'));
+    expect(hrefs).toEqual(['/services/java-spring/1/edit']);
+  });
+
+  it('groups the history and edit actions together', async () => {
+    const harness = await RouterTestingHarness.create('/services/java-spring/1');
+
+    flushCommon([
+      { version: 0, timestamp: '2026-08-09T10:00:00Z' },
+      { version: 1, timestamp: '2026-08-09T11:00:00Z' },
+    ]);
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    const groups = el.querySelectorAll('.page-actions .btn-group');
+    expect(groups).toHaveLength(1);
+    expect(groups[0].querySelectorAll('.btn')).toHaveLength(2);
+  });
+
+  it('links the history button at the newest version it does not already show', async () => {
+    const harness = await RouterTestingHarness.create('/services/java-spring/1');
+
+    flushCommon([
+      { version: 0, timestamp: '2026-08-09T10:00:00Z' },
+      { version: 1, timestamp: '2026-08-09T11:00:00Z' },
+      { version: 2, timestamp: '2026-08-09T12:00:00Z' },
+    ]);
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    const hrefs = [...el.querySelectorAll('.page-actions a')].map((a) => a.getAttribute('href'));
+    expect(hrefs).toEqual(['/services/java-spring/1/versions/1', '/services/java-spring/1/edit']);
+  });
+});

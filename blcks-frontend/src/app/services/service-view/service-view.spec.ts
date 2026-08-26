@@ -25,6 +25,43 @@ const PAGES_CONFIG = {
   },
 };
 
+const ARTIFACT_CONFIG = {
+  type: 'pages',
+  create: { title: 'Pages', steps: [] },
+  editor: {
+    title: 'Pages',
+    sections: [
+      {
+        id: 'runtime',
+        type: 'vertical',
+        title: 'Runtime',
+        options: [
+          {
+            type: 'artifact',
+            attribute: 'artifact',
+            artifactType: 'application-jar',
+            title: 'Application archive',
+          },
+        ],
+      },
+    ],
+  },
+};
+
+const GENERATION = {
+  id: 'a-1',
+  resourceId: 'art-1',
+  service: '1',
+  name: 'application-jar',
+  generation: 3,
+  filename: 'app-1.4.2.jar',
+  contentType: 'application/java-archive',
+  sizeBytes: 1024,
+  sha256: 'ab12cd34',
+  created: '2026-08-09T10:00:00Z',
+  referenced: true,
+};
+
 describe('ServiceView', () => {
   let httpTesting: HttpTestingController;
 
@@ -80,5 +117,80 @@ describe('ServiceView', () => {
     const el = render({ id: '1', name: 'other', type: 'validating' });
 
     expect(el.textContent).toContain('Service not found');
+  });
+
+  it('reloads when the loader is replaced', () => {
+    const fixture = TestBed.createComponent(ServiceView);
+    fixture.componentRef.setInput('expectedType', 'pages');
+    fixture.componentRef.setInput('load', () => of({ id: '1', name: 'before', type: 'pages' }));
+    fixture.detectChanges();
+    httpTesting
+      .expectOne(
+        (req) => req.method === 'GET' && req.url.endsWith('/services/wizard/configuration'),
+      )
+      .flush([PAGES_CONFIG]);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('before');
+
+    // what a version switch does: same route, a loader scoped to another version
+    fixture.componentRef.setInput('load', () => of({ id: '1', name: 'after', type: 'pages' }));
+    fixture.detectChanges();
+    httpTesting
+      .expectOne(
+        (req) => req.method === 'GET' && req.url.endsWith('/services/wizard/configuration'),
+      )
+      .flush([PAGES_CONFIG]);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('after');
+    expect(el.textContent).not.toContain('before');
+  });
+
+  function renderArtifact(service: Record<string, unknown>, generations: unknown[]): HTMLElement {
+    const fixture = TestBed.createComponent(ServiceView);
+    fixture.componentRef.setInput('expectedType', 'pages');
+    fixture.componentRef.setInput('load', () => of(service));
+    fixture.detectChanges();
+    httpTesting
+      .expectOne(
+        (req) => req.method === 'GET' && req.url.endsWith('/services/wizard/configuration'),
+      )
+      .flush([ARTIFACT_CONFIG]);
+    fixture.detectChanges();
+    httpTesting
+      .expectOne(
+        (req) => req.method === 'GET' && req.url.endsWith('/services/1/artifacts/application-jar'),
+      )
+      .flush(generations);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('renders the selected artifact as its filename and checksum', () => {
+    const el = renderArtifact({ id: '1', name: 'my-site', type: 'pages', artifact: 'a-1' }, [
+      GENERATION,
+    ]);
+
+    expect(el.textContent).toContain('Application archive');
+    expect(el.textContent).toContain('app-1.4.2.jar');
+    expect(el.textContent).toContain('SHA-256');
+    expect(el.textContent).toContain('ab12cd34');
+    // the generation counts uploads, not configuration versions - it is not shown
+    expect(el.textContent).not.toContain('Version 3');
+    // still a read-only rendering, artifact or not
+    expect(el.querySelector('input')).toBeNull();
+  });
+
+  it('renders a dash when the stored artifact matches no generation', () => {
+    const el = renderArtifact({ id: '1', name: 'my-site', type: 'pages', artifact: 'gone' }, []);
+
+    expect(el.textContent).toContain('Application archive');
+    expect(el.textContent).not.toContain('app-1.4.2.jar');
+    expect(el.textContent).toContain('SHA-256');
+    expect(el.querySelectorAll('.view-entry dd')).toHaveLength(2);
+    [...el.querySelectorAll('.view-entry dd')].forEach((dd) =>
+      expect(dd.textContent?.trim()).toBe('-'),
+    );
   });
 });

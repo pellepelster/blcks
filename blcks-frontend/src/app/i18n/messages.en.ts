@@ -61,6 +61,7 @@ export const en = {
       value: 'Value',
       created: 'Created',
       updated: 'Updated',
+      version: 'Version',
     },
     pagination: {
       label: 'Pagination',
@@ -273,9 +274,18 @@ export const en = {
     view: {
       subtitle: 'java-spring',
       edit: 'Edit',
+      history: 'Older version',
+      actions: 'Service actions',
       tab: {
         configuration: 'Configuration',
       },
+    },
+    version: {
+      actions: 'Version navigation',
+      older: 'Older version',
+      newer: 'Newer version',
+      current: 'Current version',
+      notFound: 'This version does not exist.',
     },
   },
   pages: {
@@ -467,6 +477,9 @@ export const en = {
     },
     view: {
       notFound: 'Service not found.',
+      artifact: {
+        sha256: 'SHA-256',
+      },
     },
   },
   dynamicForm: {

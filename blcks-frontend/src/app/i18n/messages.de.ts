@@ -47,6 +47,7 @@ export const de: Messages = {
       value: 'Wert',
       created: 'Erstellt',
       updated: 'Aktualisiert',
+      version: 'Version',
     },
     pagination: {
       label: 'Seitennavigation',
@@ -259,9 +260,18 @@ export const de: Messages = {
     view: {
       subtitle: 'java-spring',
       edit: 'Bearbeiten',
+      history: 'Ältere Version',
+      actions: 'Service-Aktionen',
       tab: {
         configuration: 'Konfiguration',
       },
+    },
+    version: {
+      actions: 'Versionsnavigation',
+      older: 'Ältere Version',
+      newer: 'Neuere Version',
+      current: 'Aktuelle Version',
+      notFound: 'Diese Version gibt es nicht.',
     },
   },
   pages: {
@@ -452,6 +462,9 @@ export const de: Messages = {
     },
     view: {
       notFound: 'Service nicht gefunden.',
+      artifact: {
+        sha256: 'SHA-256',
+      },
     },
   },
   dynamicForm: {

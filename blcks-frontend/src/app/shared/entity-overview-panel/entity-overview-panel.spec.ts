@@ -63,4 +63,29 @@ describe('EntityOverviewPanel', () => {
     expect(el.textContent).not.toContain('Status');
     expect(el.textContent).not.toContain('Health');
   });
+
+  it('carries no version cell unless one is given', () => {
+    const el = render({ name: 'example.com', created: '2026-08-09T10:00:00Z' });
+    expect(el.textContent).not.toContain('Version');
+  });
+
+  it('puts a version beside the name, version 0 included', () => {
+    const el = render({ name: 'example.com', version: 0, created: '2026-08-09T10:00:00Z' });
+
+    const first = el.querySelector('.card-body > div');
+    expect(first?.textContent).toContain('Version');
+    expect(first?.querySelectorAll('.font-mono')[1].textContent).toContain('0');
+  });
+
+  it('drops the updated cell for something that is written once', () => {
+    const el = render({
+      name: 'example.com',
+      version: 2,
+      created: '2026-08-09T10:00:00Z',
+      showUpdated: false,
+    });
+
+    expect(el.textContent).toContain('Created');
+    expect(el.textContent).not.toContain('Updated');
+  });
 });
