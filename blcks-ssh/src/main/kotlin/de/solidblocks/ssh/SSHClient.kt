@@ -106,15 +106,27 @@ class SSHClient(
                     channel.err = stdErr
                     channel.open().verify(verifyTimeout)
 
-                    channel.waitFor(
-                        EnumSet.of(ClientChannelEvent.CLOSED),
-                        timeout.inWholeMilliseconds,
-                    )
+                    val events =
+                        channel.waitFor(
+                            EnumSet.of(ClientChannelEvent.CLOSED),
+                            timeout.inWholeMilliseconds,
+                        )
+
+                    // A command that outruns [timeout] leaves the channel open and its exit status
+                    // unset, so reading it would fail as a NullPointerException from inside kotlin's
+                    // platform-type unwrapping - saying nothing about the command or the timeout.
+                    if (!events.contains(ClientChannelEvent.CLOSED)) {
+                        error("ssh command '$command' on $host did not finish within $timeout")
+                    }
+
+                    val exitStatus =
+                        channel.exitStatus
+                            ?: error("ssh command '$command' on $host closed without an exit status")
 
                     return SSHCommandResult(
                         stdOut.toString("UTF-8"),
                         stdErr.toString("UTF-8"),
-                        channel.exitStatus,
+                        exitStatus,
                     )
                 }
             }

@@ -32,6 +32,7 @@ import io.kotest.matchers.string.shouldStartWith
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import kotlin.time.Duration.Companion.minutes
 
 @ExtendWith(SolidblocksTest::class)
 @ExtendWith(LibVirtVmExtension::class)
@@ -67,7 +68,11 @@ public class AnsiblePostgresStandaloneBackupAndRestoreTest {
         vm: LibvirtWrapper.LibVirtVm,
         instanceId: String,
     ) {
-        ssh(context, vm).command("sudo -u postgres pgbackrest --stanza=$instanceId --type=full backup").exitCode shouldBe 0
+        // A full backup writes the whole cluster to the repository, which outruns the default
+        // minute whenever this machine is busy with the other tests' vms.
+        ssh(context, vm)
+            .command("sudo -u postgres pgbackrest --stanza=$instanceId --type=full backup", timeout = 10.minutes)
+            .exitCode shouldBe 0
     }
 
     private fun bucketKeys(bucket: String): List<String> =

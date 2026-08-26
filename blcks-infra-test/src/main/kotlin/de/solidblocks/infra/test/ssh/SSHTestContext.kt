@@ -6,6 +6,8 @@ import de.solidblocks.infra.test.output.logInfo
 import de.solidblocks.ssh.SSHKeyUtils
 import java.nio.file.Path
 import java.security.KeyPair
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 fun sshTestContext(
     host: String,
@@ -34,7 +36,10 @@ class SSHTestContext(
 
     fun cloudInit() = cloudInitTestContext(host, keyPair, username, port).also { testContexts.add(it) }
 
-    fun command(command: String) = commandManager.sshCommand(command)
+    fun command(
+        command: String,
+        timeout: Duration = 1.minutes,
+    ) = commandManager.sshCommand(command, timeout)
 
     fun fileExists(file: String) = commandManager.sshCommand("test -f $file").exitCode == 0
 

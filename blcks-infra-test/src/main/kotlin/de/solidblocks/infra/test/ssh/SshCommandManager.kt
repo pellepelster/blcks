@@ -9,6 +9,8 @@ import java.nio.file.Path
 import java.security.KeyPair
 import java.security.PublicKey
 import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.ExperimentalTime
 
 class SshCommandManager(
@@ -20,10 +22,14 @@ class SshCommandManager(
 ) : Closeable {
     val sshClient = SSHClient(host, keyPair, hostKey, username, port)
 
+    /** [timeout] is per command: a slow one - a backup, a restore - says so rather than taking the default. */
     @OptIn(ExperimentalTime::class)
-    fun sshCommand(command: String): CommandResult<OutputLine> {
+    fun sshCommand(
+        command: String,
+        timeout: Duration = 1.minutes,
+    ): CommandResult<OutputLine> {
         val start = Clock.System.now()
-        val result = sshClient.command(command)
+        val result = sshClient.command(command, timeout)
         val end = Clock.System.now()
 
         val output =
