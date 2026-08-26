@@ -1,0 +1,41 @@
+# vmauth in front of the local stack's VictoriaLogs, which authenticates nothing of
+# its own. The same shape a deployed environment renders from the victorialogs role
+# (see environments/modules/blcks-env/main.tf), for the one thing that shape decides:
+# which tenant a record is filed under. A machine writes with the token the
+# controller minted for it, vmauth reads the tenant out of that token, and the
+# deployment log view finds the records under the tenant it asks for. Without vmauth
+# the store sees no tenant headers at all and files everything under the root tenant,
+# where nothing looks for it.
+#
+# Development only. The password and the key below are in the repository, and the
+# store behind this proxy is published on the loopback with no authentication at all.
+
+users:
+  # What the controller reads with (see the controller's application-local.yml).
+  # No headers, so the tenant it names in a query is the tenant it gets - the
+  # deployed account works the same way.
+  - username: controller
+    password: controller-password
+    url_map:
+      - src_paths: ["/select/.*"]
+        url_prefix: "http://victorialogs:9428/"
+
+  # The tokens the controller mints for the machines it deploys, verified with the
+  # public half of the key its local profile signs them with. The tenant comes from
+  # the token's claims and overrides whatever the machine sent, so a machine writes
+  # into its own tenant and nowhere else.
+  - jwt:
+      public_keys:
+        - |
+          -----BEGIN PUBLIC KEY-----
+          MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAECybo+1S3MbTPlEZl5n/T7aZ6v4RT
+          xfwSDd8EVX72wyF1R7W//sBgWBMd1RdmOiny9HB+QMXpKN3KrHeGRpFB7g==
+          -----END PUBLIC KEY-----
+      match_claims:
+        scope: logs:write
+    url_map:
+      - src_paths: ["/insert/.*"]
+        url_prefix: "http://victorialogs:9428/"
+        headers:
+          - "AccountID: {{.LogsAccountID}}"
+          - "ProjectID: {{.LogsProjectID}}"

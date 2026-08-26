@@ -4,7 +4,10 @@ What the platform runs on. Three of them:
 
 - **`local`** - the development stack on this machine: postgres, keycloak, caddy,
   mailpit and VictoriaLogs as containers (`mise env:local:clean-start`), with the
-  controller and frontend run from the IDE or `mise dev:backend:run`.
+  controller and frontend run from the IDE or `mise dev:backend:run`. The log store
+  is behind vmauth on `:9428` like a deployed one, because that is what files a
+  machine's records under its tenant; the store itself is on `127.0.0.1:9430`, which
+  is the vmui and the only way to read a tenant that is not your own.
 - **`dev`** and **`prod`** - a controller and a logs server at Hetzner, described by
   the shared [`modules/blcks-env`](modules/blcks-env) terraform module and
   provisioned by [`modules/ansible/site.yml`](modules/ansible/site.yml) with the

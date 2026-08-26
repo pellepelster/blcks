@@ -92,21 +92,47 @@ services:
       start_period: 10s
 
   victorialogs:
-    # Log store the page metrics tab reads request counts from. Pinned to the same
-    # release the victorialogs ansible role deploys, so local and deployed agree on
-    # the storage engine and the query api. No vmauth in front of it: this stack is
-    # loopback only and VictoriaLogs ignores the controller's basic auth header.
+    # Log store the page metrics tab and the deployment log view read from. Pinned to
+    # the same release the victorialogs ansible role deploys, so local and deployed
+    # agree on the storage engine and the query api.
+    #
+    # Its own port is published on the loopback only, because it authenticates nothing
+    # and answers for every tenant: it is the vmui, and what a test reads a tenant back
+    # through. Everything else goes through vmauth below. :9430 rather than the :9429 a
+    # deployed store uses, which `mise env:dev:logs:ui` tunnels to this machine while
+    # this stack is up.
     image: victoriametrics/victoria-logs:v1.52.0
     restart: unless-stopped
     command: ["-storageDataPath=/victoria-logs-data", "-retentionPeriod=35d"]
     ports:
-      - "9428:9428"
+      - "127.0.0.1:9430:9428"
     networks:
       - blcks-local
     # No healthcheck: the image ships the binary on an empty base, with no shell and no
     # wget or curl to probe /health with, so any check would fail forever and `up --wait`
     # would never come up. Nothing in this stack depends on it either - the controller
     # runs on the host and retries its queries.
+
+  vmauth:
+    # What writes and queries go through, on the port the store itself has everywhere
+    # else. It is here for the tenant a record is filed under: it reads that out of the
+    # write token a machine ships with, which is what the deployment log view then
+    # queries by. environments/local/victorialogs/auth.yml has the rest.
+    #
+    # On every address, not the loopback: a service vm provisioned locally ships its
+    # journal here over the host's own address. Which is why the config it enforces is
+    # the only thing between that port and the store - nothing but a development
+    # machine should run this file.
+    image: victoriametrics/vmauth:v1.149.0
+    restart: unless-stopped
+    command: ["-auth.config=/etc/vmauth/auth.yml", "-httpListenAddr=:9428"]
+    ports:
+      - "9428:9428"
+    volumes:
+      - ./victorialogs/auth.yml:/etc/vmauth/auth.yml:ro
+    networks:
+      - blcks-local
+    # No healthcheck, for the reason above it; vmauth retries the store on its own.
 
 networks:
   blcks-local:

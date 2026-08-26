@@ -71,6 +71,12 @@ caddy:
 # a store that checks no tokens.
 victorialogs:
   url: ${VICTORIALOGS_URL:http://localhost:9428}
+  # Where a service machine's shipper writes, when that is not the url above - which
+  # it is not when the url is a loopback address, naming this machine rather than the
+  # store as another machine reaches it. Left empty the controller substitutes its own
+  # primary address for a loopback host, which is what a libvirt vm on the local stack
+  # needs; set it when neither address is the right one.
+  ingest-url: ${VICTORIALOGS_INGEST_URL:}
   username: ${VICTORIALOGS_USERNAME:controller}
   password: ${VICTORIALOGS_PASSWORD:}
   signing-key: ${VICTORIALOGS_SIGNING_KEY:}

@@ -35,9 +35,10 @@ import java.util.Date
  *
  * The key is a PKCS#8 private key on the P-256 curve, the one the environment's terraform hands
  * both the controller and the log store, as a pem or as its base64 body on one line - which is
- * how it arrives from an environment, where it travels through a systemd unit file. Without one
- * - the local stack, which runs no vmauth - an ephemeral key is generated, and the tokens only
- * look right.
+ * how it arrives from an environment, where it travels through a systemd unit file. The local
+ * stack keeps its own pair, checked in on both sides. Without a key at all an ephemeral one is
+ * generated and the tokens only look right: vmauth verifies none of them, and every record a
+ * machine ships is refused.
  */
 class LogsTokenMinter(
     privateKeyPem: String?,

@@ -18,3 +18,16 @@ solidblocks:
 keycloak:
   admin:
     password: admin
+
+# The local stack's vmauth (see environments/local/victorialogs/auth.yml): the account
+# it reads with, and the key it signs a machine's write token with - vmauth holds the
+# public half and files that machine's records under the tenant the token names. An
+# ephemeral key would leave a locally deployed service shipping into nothing.
+victorialogs:
+  password: controller-password
+  signing-key: |
+    -----BEGIN PRIVATE KEY-----
+    MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgAsJWkW1pEIgLVErN
+    09y13p4FpmIJBTzQUfjAe/phwkihRANCAAQLJuj7VLcxtM+URmXmf9Ptpnq/hFPF
+    /BIN3wRVfvbDIXVHtb/+wGBYEx3VF2Y6KfL0cH5Axeko3cqsd4ZGkUHu
+    -----END PRIVATE KEY-----
