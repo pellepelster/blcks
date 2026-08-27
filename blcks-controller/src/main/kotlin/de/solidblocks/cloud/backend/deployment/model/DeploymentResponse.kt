@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.deployment.model
 
+import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.status.StatusTone
 import java.time.Instant
@@ -35,3 +36,23 @@ data class DeploymentEnvironmentResponse(
     val name: String,
     val tenant: String,
 )
+
+fun DeploymentEntity.toResponse() =
+    DeploymentResponse(
+        id = id.uuid.toString(),
+        resourceId = resourceId.id,
+        service = DeploymentServiceResponse(service.id.uuid.toString(), service.name.name, service.type),
+        server = server?.let { DeploymentServerResponse(it.id.uuid.toString(), it.resourceId.id, it.name.name) },
+        environment =
+            DeploymentEnvironmentResponse(
+                environment.id.uuid.toString(),
+                environment.name.name,
+                environment.tenant.name.name,
+            ),
+        version = version,
+        status = status.status,
+        statusTone = status.status.tone,
+        health = health.status.name,
+        created = created,
+        supersededBy = supersededBy?.resourceId?.id,
+    )

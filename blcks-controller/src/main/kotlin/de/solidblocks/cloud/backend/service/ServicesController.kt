@@ -8,8 +8,8 @@ import de.solidblocks.cloud.backend.service.model.ServiceResponse
 import de.solidblocks.cloud.backend.service.model.ServiceStatusResponse
 import de.solidblocks.cloud.backend.service.model.ServiceVersionResponse
 import de.solidblocks.cloud.backend.service.model.ValidateWizardStepRequest
+import de.solidblocks.cloud.backend.service.model.toResponse
 import de.solidblocks.cloud.backend.status.EntityStatusService
-import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.services.ServiceStatus
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Content
@@ -115,16 +115,4 @@ class ServicesController(
             throw ResponseStatusException(HttpStatus.NOT_FOUND)
         }
     }
-
-    private fun ServiceEntity.toResponse() =
-        ServiceResponse(
-            id = id.uuid.toString(),
-            name = name.name,
-            type = type,
-            status = status.status,
-            statusTone = status.status.tone,
-            health = health.status.name,
-            created = created,
-            updated = updated,
-        )
 }

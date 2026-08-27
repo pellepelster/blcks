@@ -17,12 +17,10 @@ import de.solidblocks.cloud.controller.admin.model.AdminServerSshResponse
 import de.solidblocks.cloud.controller.admin.model.AdminServerTypeResponse
 import de.solidblocks.cloud.controller.admin.model.AdminTenantResponse
 import de.solidblocks.cloud.controller.admin.model.AdminWhoamiResponse
+import de.solidblocks.cloud.controller.admin.model.toResponse
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.tenant.register.RegistrationService
-import de.solidblocks.cloud.model.providers.ProviderEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
-import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
-import de.solidblocks.cloud.model.tenants.TenantEntity
 import io.swagger.v3.oas.annotations.Operation
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
@@ -187,25 +185,4 @@ class AdminController(
             privateKey = access?.privateKey,
         )
     }
-
-    private fun ProviderEntity.toResponse() = AdminProviderResponse(name = name.name, type = type)
-
-    private fun TenantEntity.toResponse() =
-        AdminTenantResponse(
-            name = name.name,
-            resourceId = resourceId.id,
-            status = status.status,
-            statusTone = status.status.tone,
-            health = health.status.name,
-        )
-
-    private fun ServerTypeEntity.toResponse() =
-        AdminServerTypeResponse(
-            name = name.name,
-            provider = provider.name.name,
-            cpus = cpus,
-            memory = memory,
-            diskSize = diskSize,
-            diskType = diskType.literal,
-        )
 }

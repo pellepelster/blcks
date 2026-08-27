@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.artifact.model
 
+import de.solidblocks.cloud.model.artifacts.ArtifactEntity
 import java.time.Instant
 
 /**
@@ -26,3 +27,18 @@ data class ArtifactResponse(
      */
     val referenced: Boolean,
 )
+
+fun ArtifactEntity.toResponse(referenced: Boolean) =
+    ArtifactResponse(
+        id = id.uuid.toString(),
+        resourceId = resourceId.id,
+        service = service.id.uuid.toString(),
+        name = type.artifactName,
+        generation = generation,
+        filename = filename,
+        contentType = contentType,
+        sizeBytes = sizeBytes,
+        sha256 = sha256,
+        created = created,
+        referenced = referenced,
+    )

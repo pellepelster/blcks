@@ -3,6 +3,7 @@ package de.solidblocks.cloud.backend.artifact
 import de.solidblocks.base.entities.ArtifactId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.backend.artifact.model.ArtifactResponse
+import de.solidblocks.cloud.backend.artifact.model.toResponse
 import de.solidblocks.cloud.backend.download.blobDownload
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
@@ -10,7 +11,6 @@ import de.solidblocks.cloud.backend.service.ServiceManagerRegistry
 import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.backend.service.model.ArtifactConfigurationOption
 import de.solidblocks.cloud.backend.service.model.artifactOptions
-import de.solidblocks.cloud.model.artifacts.ArtifactEntity
 import de.solidblocks.cloud.model.artifacts.ArtifactType
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
@@ -108,7 +108,7 @@ class ArtifactsController(
                 throw ResponseStatusException(HttpStatus.BAD_REQUEST, e.message, e)
             }
 
-        return artifact.toResponse()
+        return artifact.toResponse(artifactService.isReferenced(artifact))
     }
 
     @Operation(operationId = "listServiceArtifacts")
@@ -226,19 +226,4 @@ class ArtifactsController(
                 "service type '${service.type}' has no artifact '$name'",
             )
     }
-
-    private fun ArtifactEntity.toResponse(referenced: Boolean = artifactService.isReferenced(this)) =
-        ArtifactResponse(
-            id = id.uuid.toString(),
-            resourceId = resourceId.id,
-            service = service.id.uuid.toString(),
-            name = type.artifactName,
-            generation = generation,
-            filename = filename,
-            contentType = contentType,
-            sizeBytes = sizeBytes,
-            sha256 = sha256,
-            created = created,
-            referenced = referenced,
-        )
 }

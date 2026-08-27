@@ -2,14 +2,8 @@ package de.solidblocks.cloud.backend.log
 
 import de.solidblocks.base.entities.AnyEntityId
 import de.solidblocks.cloud.backend.log.model.ActivityLogPageResponse
-import de.solidblocks.cloud.backend.log.model.ActivityLogResponse
-import de.solidblocks.cloud.backend.model.NamedResourceReferenceResponse
-import de.solidblocks.cloud.backend.model.ResourceReferenceResponse
+import de.solidblocks.cloud.backend.log.model.toResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
-import de.solidblocks.cloud.model.log.ActivityLogEntity
-import de.solidblocks.cloud.model.log.ActivityLogPage
-import de.solidblocks.cloud.model.references.NamedResourceEntityReference
-import de.solidblocks.cloud.model.references.ResourceEntityReference
 import io.swagger.v3.oas.annotations.Operation
 import org.springframework.http.MediaType
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -60,38 +54,4 @@ class ActivityLogController(
                 pageSize = pageSize ?: ActivityLogService.DEFAULT_PAGE_SIZE,
                 since = since,
             ).toResponse()
-
-    private fun ActivityLogPage.toResponse() =
-        ActivityLogPageResponse(
-            entries = entries.map { it.toResponse() },
-            total = total,
-            page = page,
-            pageSize = pageSize,
-        )
-
-    private fun ActivityLogEntity.toResponse() =
-        ActivityLogResponse(
-            id = id.uuid.toString(),
-            line = line,
-            severity = severity.toString(),
-            timestamp = timestamp.toString(),
-            parent = parent?.uuid?.toString(),
-            tenant = tenant?.toResponse(),
-            resourceGroup = resourceGroup?.toResponse(),
-            environment = environment?.toResponse(),
-            service = service?.toResponse(),
-            // the response shape is the same for all seven columns; a deployment has no name
-            deployment =
-                deployment?.let {
-                    NamedResourceReferenceResponse(id = it.id.uuid.toString(), resourceId = it.resourceId.id, name = null)
-                },
-            server = server?.toResponse(),
-            domain = domain?.toResponse(),
-            actor = actor?.uuid?.toString(),
-        )
-
-    private fun NamedResourceEntityReference<*, *, *>.toResponse() =
-        NamedResourceReferenceResponse(id = id.uuid.toString(), resourceId = resourceId.id, name = name.name)
-
-    private fun ResourceEntityReference<*, *>.toResponse() = ResourceReferenceResponse(id = id.uuid.toString(), resourceId = resourceId.id)
 }

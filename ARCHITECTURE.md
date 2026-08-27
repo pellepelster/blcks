@@ -32,6 +32,14 @@ a name half-built in one place and finished in another drifts.
 A name is for display and for where a human types one. What the frontend sends,
 and what a path is keyed by, is the id.
 
+## Response conversion
+
+**A `toResponse()` is declared in the file that declares the `<Type>Response` it
+builds**, so the shape and the one way to fill it stay together.
+
+It maps and nothing else: what needs a lookup is looked up by the caller and passed
+in - a conversion that holds a service can only live where that service is injected.
+
 ## Entity types
 
 **An entity's id, resource id and name are always carried in their wrapper class.

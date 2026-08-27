@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.services.pages.model
 
+import de.solidblocks.cloud.controller.services.pages.PageMetrics
 import java.time.Instant
 
 /**
@@ -59,3 +60,26 @@ data class PageMetricsStatusCodeResponse(
     val values: List<Long>,
     val total: Long,
 )
+
+fun PageMetrics.toResponse() =
+    PageMetricsResponse(
+        range = range.key,
+        start = start,
+        end = end,
+        stepSeconds = range.step.seconds,
+        buckets = bucketStarts,
+        series =
+            classSeries.map {
+                PageMetricsSeriesResponse(it.statusClass.key, it.values, it.total)
+            },
+        statusCodes =
+            statusCodeSeries.map {
+                PageMetricsStatusCodeResponse(it.status, it.statusClass.key, it.values, it.total)
+            },
+        bytes = bytesValues,
+        totalRequests = totalRequests,
+        errorRequests = errorRequests,
+        errorRate = errorRate,
+        totalBytes = totalBytes,
+        userAgents = userAgents.map { PageUserAgentResponse(it.group.key, it.values, it.requests) },
+    )

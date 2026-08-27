@@ -5,14 +5,10 @@ import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.backend.deployment.model.CreateDeploymentRequest
-import de.solidblocks.cloud.backend.deployment.model.DeploymentEnvironmentResponse
-import de.solidblocks.cloud.backend.deployment.model.DeploymentLogLineResponse
 import de.solidblocks.cloud.backend.deployment.model.DeploymentLogPageResponse
 import de.solidblocks.cloud.backend.deployment.model.DeploymentResponse
-import de.solidblocks.cloud.backend.deployment.model.DeploymentServerResponse
-import de.solidblocks.cloud.backend.deployment.model.DeploymentServiceResponse
+import de.solidblocks.cloud.backend.deployment.model.toResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
-import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.victorialogs.VictoriaLogsException
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.responses.ApiResponse
@@ -123,37 +119,4 @@ class DeploymentsController(
                 principal.permissions(),
                 request.serverType?.let { ServerTypeId(it) },
             ).toResponse()
-
-    private fun DeploymentLogPage.toResponse() =
-        DeploymentLogPageResponse(
-            lines =
-                lines.map {
-                    DeploymentLogLineResponse(it.time, it.message, it.level, it.server, it.version)
-                },
-            total = total,
-            page = page,
-            pageSize = pageSize,
-            windowStart = windowStart,
-            windowEnd = windowEnd,
-        )
-
-    private fun DeploymentEntity.toResponse() =
-        DeploymentResponse(
-            id = id.uuid.toString(),
-            resourceId = resourceId.id,
-            service = DeploymentServiceResponse(service.id.uuid.toString(), service.name.name, service.type),
-            server = server?.let { DeploymentServerResponse(it.id.uuid.toString(), it.resourceId.id, it.name.name) },
-            environment =
-                DeploymentEnvironmentResponse(
-                    environment.id.uuid.toString(),
-                    environment.name.name,
-                    environment.tenant.name.name,
-                ),
-            version = version,
-            status = status.status,
-            statusTone = status.status.tone,
-            health = health.status.name,
-            created = created,
-            supersededBy = supersededBy?.resourceId?.id,
-        )
 }
