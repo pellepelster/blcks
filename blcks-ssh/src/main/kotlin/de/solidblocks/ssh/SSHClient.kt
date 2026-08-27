@@ -8,6 +8,7 @@ import org.apache.sshd.client.keyverifier.RequiredServerKeyVerifier
 import org.apache.sshd.common.keyprovider.KeyIdentityProvider
 import org.apache.sshd.common.signature.BuiltinSignatures
 import org.apache.sshd.common.util.net.SshdSocketAddress
+import org.apache.sshd.core.CoreModuleProperties
 import org.apache.sshd.scp.client.ScpClientCreator
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
@@ -67,6 +68,11 @@ class SSHClient(
                 }
             }
             it.keyIdentityProvider = KeyIdentityProvider.wrapKeyPairs(keyPair)
+            // A command that runs long and says nothing - a backup, a restore, an upgrade - makes
+            // the session look idle, and the default ten minutes would drop it out from under the
+            // command still running on it. [command] carries the deadline that matters, per call,
+            // so the session keeps no second one of its own.
+            CoreModuleProperties.IDLE_TIMEOUT.set(it, Duration.ZERO)
             it.start()
         }
 
