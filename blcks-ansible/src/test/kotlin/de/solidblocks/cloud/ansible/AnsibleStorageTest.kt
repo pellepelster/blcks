@@ -73,7 +73,9 @@ class AnsibleStorageTest {
 
         apply(vm, StorageRole(LibvirtWrapper.DATA_DISK_DEVICE))
 
-        ssh(vm, "sudo find /storage -mindepth 2 -maxdepth 2 -type d | sort") shouldBe
+        // `lost+found` is mkfs's, not the role's: it sits at the root of every ext4
+        // filesystem, and the volume root is one
+        ssh(vm, "sudo find /storage -mindepth 2 -maxdepth 2 -type d ! -name lost+found | sort") shouldBe
             listOf(
                 "/storage/local/backup",
                 "/storage/local/data",
@@ -149,6 +151,13 @@ class AnsibleStorageTest {
     @Test
     fun `snapshots the local storage and restores it into an empty local dir`(testbed: LibVirtVmTestbed) {
         val vm = testbed.createVM(dataDisk = 1)
+
+        // A first run, so the local root holds the skeleton the role keeps there before the
+        // service's own data lands beside it - which is the state a snapshot is taken of. The
+        // restore below puts the skeleton back with the rest, and the role's own `data` and
+        // `backup` tasks then find what they ensure already in place.
+        apply(vm, StorageRole(LibvirtWrapper.DATA_DISK_DEVICE))
+
         ssh(
             vm,
             "sudo mkdir -p /storage/local/sub && " +
