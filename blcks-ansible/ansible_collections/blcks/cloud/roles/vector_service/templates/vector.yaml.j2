@@ -56,10 +56,15 @@ transforms:
         # field as the empty string, so the fallback beside it would never be reached
         # and a record missing one would carry "" instead of saying it has none.
         #
+        # ECS names a field `log.level`, but that is the *name* of the field, not its
+        # spelling in the document: spring boot writes it as nested objects, while the
+        # elastic logback encoder writes the dotted key literally. Both are ECS and a
+        # unit may use either, so each field is looked up nested first and flat after.
+        #
         # a stack trace is an ECS field of its own, so appending it is what keeps it
         # in a message that plain-text logging would have printed it into
         message = string(fields.message) ?? to_string(.message)
-        stack = string(fields."error.stack_trace") ?? ""
+        stack = string(fields.error.stack_trace) ?? string(fields."error.stack_trace") ?? ""
         if stack != "" {
           message = message + "\n" + stack
         }
@@ -67,8 +72,8 @@ transforms:
 
         # `level` is the first name the controller looks a record's level up under,
         # so this reaches the log view without a change on that side
-        .level = string(fields."log.level") ?? "-"
-        .logger = string(fields."log.logger") ?? "-"
+        .level = string(fields.log.level) ?? string(fields."log.level") ?? "-"
+        .logger = string(fields.log.logger) ?? string(fields."log.logger") ?? "-"
       }
 {% endif %}
 

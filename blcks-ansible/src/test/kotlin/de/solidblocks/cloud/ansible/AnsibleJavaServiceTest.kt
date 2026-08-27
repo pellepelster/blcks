@@ -1,11 +1,14 @@
 package de.solidblocks.cloud.ansible
 
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
 import de.solidblocks.cloud.ansible.extension.LibVirtVmExtension
 import de.solidblocks.cloud.ansible.roles.JavaServiceRole
 import de.solidblocks.cloud.ansible.roles.RoleFile
 import de.solidblocks.infra.test.examples.JavaSpringExample
 import de.solidblocks.provisioner.libvirt.LibvirtWrapper
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Tag
@@ -50,6 +53,22 @@ class AnsibleJavaServiceTest {
         throw AssertionError("the service never answered on http://$ip:8080/", lastFailure)
     }
 
+    /**
+     * The last ECS document in [journal]. The unit's journal holds the jvm's own plain lines
+     * before the logging system takes over, so the json starts partway down and each entry is
+     * prefixed with the syslog header journalctl prints.
+     */
+    private fun lastEcsRecord(journal: String): JsonNode {
+        val line =
+            journal
+                .lines()
+                .mapNotNull { line -> line.substringAfter('{', "").let { if (it.isEmpty()) null else "{$it" } }
+                .lastOrNull { it.contains("\"@timestamp\"") }
+                ?: throw AssertionError("the journal holds no ECS json:\n$journal")
+
+        return ObjectMapper().readTree(line)
+    }
+
     @Test
     fun `runs a standalone jar as a systemd service`(vm: LibvirtWrapper.LibVirtVm) {
         apply(vm, JavaServiceRole("visits", jar = RoleFile.of(example.jar)))
@@ -74,8 +93,13 @@ class AnsibleJavaServiceTest {
 
         awaitVisitPage(vm.ip) shouldContain "visited"
         ssh(vm, "sudo cat $properties") shouldContain "logging.structured.format.console=ecs"
-        // where spring boot looks relative to the working directory the unit sets
-        ssh(vm, "sudo journalctl -u visits.service --no-pager") shouldContain "\"ecs.version\""
+        // Read as a document rather than matched as a substring: what the shipper reads off
+        // a record is these field *paths*, and spring boot spells them as nested objects
+        // (`log: {level}`), not as the dotted keys the ECS field names are written with.
+        val record = lastEcsRecord(ssh(vm, "sudo journalctl -u visits.service --no-pager"))
+        record.at("/ecs/version").asText() shouldNotBe ""
+        record.at("/log/level").asText() shouldNotBe ""
+        record.at("/log/logger").asText() shouldNotBe ""
 
         // the file is written either way, so turning the switch off takes the property away
         // rather than leaving the application logging json nobody asked for any more
