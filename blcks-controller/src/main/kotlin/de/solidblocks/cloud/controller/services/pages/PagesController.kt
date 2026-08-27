@@ -12,11 +12,9 @@ import de.solidblocks.cloud.backend.service.PagesService
 import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.controller.services.pages.model.CreatePageRequest
 import de.solidblocks.cloud.controller.services.pages.model.PageMetricsResponse
-import de.solidblocks.cloud.controller.services.pages.model.PageMetricsSeriesResponse
-import de.solidblocks.cloud.controller.services.pages.model.PageMetricsStatusCodeResponse
 import de.solidblocks.cloud.controller.services.pages.model.PageResponse
-import de.solidblocks.cloud.controller.services.pages.model.PageUserAgentResponse
 import de.solidblocks.cloud.controller.services.pages.model.UpdatePageRequest
+import de.solidblocks.cloud.controller.services.pages.model.toResponse
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.victorialogs.VictoriaLogsException
@@ -53,7 +51,7 @@ class PagesController(
                 principal.tenant,
                 PagesService.TYPE,
                 principal.permissions(),
-            ).map { toResponse(it, principal.tenantName.name, principal.permissions()) }
+            ).map { pageResponse(it, principal.tenantName.name, principal.permissions()) }
 
     @Operation(operationId = "getPage")
     @GetMapping(value = ["/services/pages/{id}"])
@@ -64,7 +62,7 @@ class PagesController(
         val page =
             serviceService.get(ServiceId(id), principal.permissions())?.takeIf { it.type == PagesService.TYPE }
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        return toResponse(
+        return pageResponse(
             page,
             principal.tenantName.name,
             principal.permissions(),
@@ -120,7 +118,7 @@ class PagesController(
         val created =
             serviceService.create(principal.tenant, PagesService.TYPE, request.name, emptyMap(), permissions)
 
-        return toResponse(created, principal.tenantName.name, permissions)
+        return pageResponse(created, principal.tenantName.name, permissions)
     }
 
     @Operation(operationId = "updatePage")
@@ -151,37 +149,15 @@ class PagesController(
                 permissions,
             ) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
-        return toResponse(
+        return pageResponse(
             updated,
             principal.tenantName.name,
             permissions,
         )
     }
 
-    private fun PageMetrics.toResponse() =
-        PageMetricsResponse(
-            range = range.key,
-            start = start,
-            end = end,
-            stepSeconds = range.step.seconds,
-            buckets = bucketStarts,
-            series =
-                classSeries.map {
-                    PageMetricsSeriesResponse(it.statusClass.key, it.values, it.total)
-                },
-            statusCodes =
-                statusCodeSeries.map {
-                    PageMetricsStatusCodeResponse(it.status, it.statusClass.key, it.values, it.total)
-                },
-            bytes = bytesValues,
-            totalRequests = totalRequests,
-            errorRequests = errorRequests,
-            errorRate = errorRate,
-            totalBytes = totalBytes,
-            userAgents = userAgents.map { PageUserAgentResponse(it.group.key, it.values, it.requests) },
-        )
-
-    private fun toResponse(
+    /** Reads what the conversion cannot read for itself, then hands it over. */
+    private fun pageResponse(
         page: ServiceEntity,
         tenantName: String,
         permissions: ResourcePermissions,
@@ -199,28 +175,21 @@ class PagesController(
                 )
             }
 
-        return PageResponse(
-            id = page.id.uuid.toString(),
-            name = page.name.name,
-            type = page.type,
-            status = page.status.status,
-            statusTone = page.status.status.tone,
-            health = page.health.status.name,
-            created = page.created,
-            updated = page.updated,
+        return page.toResponse(
             domains = domains,
             bucket = PagesService.bucket(tenantName, page.name.name),
             s3Endpoint = caddyProxyManager.s3Endpoint,
             accessKey = credentials.accessKey,
             secretKey = credentials.secretKey,
-            listOf(
-                "${baseConfiguration.scheme()}://${
-                    caddyProxyManager.pageHost(
-                        tenantName,
-                        page.name.name,
-                    )
-                }",
-            ) + domains.map { "${baseConfiguration.scheme()}://${it.name}" },
+            endpoints =
+                listOf(
+                    "${baseConfiguration.scheme()}://${
+                        caddyProxyManager.pageHost(
+                            tenantName,
+                            page.name.name,
+                        )
+                    }",
+                ) + domains.map { "${baseConfiguration.scheme()}://${it.name}" },
         )
     }
 }

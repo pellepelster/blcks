@@ -6,6 +6,7 @@ import de.solidblocks.cloud.backend.download.blobDownload
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.takeout.model.CreateTakeoutRequest
 import de.solidblocks.cloud.backend.takeout.model.TakeoutResponse
+import de.solidblocks.cloud.backend.takeout.model.toResponse
 import de.solidblocks.cloud.model.takeouts.TakeoutEntity
 import de.solidblocks.cloud.model.takeouts.TakeoutStatus
 import io.swagger.v3.oas.annotations.Operation
@@ -45,7 +46,7 @@ class TakeoutsController(
             runCatching { UUID.fromString(request.service) }.getOrNull()
                 ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "'${request.service}' is not a valid id")
 
-        return takeoutService.request(ServiceId(service), principal.permissions()).toResponse()
+        return takeoutService.request(ServiceId(service), principal.permissions()).let { it.toResponse(takeoutService.expiresAt(it)) }
     }
 
     @Operation(operationId = "listTakeouts")
@@ -58,7 +59,7 @@ class TakeoutsController(
             takeoutService.list(principal.permissions())
         } else {
             takeoutService.list(ServiceId(service), principal.permissions())
-        }.map { it.toResponse() }
+        }.map { it.toResponse(takeoutService.expiresAt(it)) }
 
     /**
      * The takeout itself; the archive is served from `/takeouts/{id}`, which is why this
@@ -73,7 +74,7 @@ class TakeoutsController(
         (
             takeoutService.get(TakeoutId(id), principal.permissions())
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        ).toResponse()
+        ).let { it.toResponse(takeoutService.expiresAt(it)) }
 
     /**
      * Streams the archive out of the blob store, answering a `Range` request with the
@@ -137,24 +138,6 @@ class TakeoutsController(
     /** Constrained separately from the entity name rules: this lands in a response header. */
     private fun fileName(takeout: TakeoutEntity) =
         "takeout-${takeout.service.name.name.replace(FILE_NAME_UNSAFE, "-")}-${takeout.resourceId.id}.zip"
-
-    private fun TakeoutEntity.toResponse() =
-        TakeoutResponse(
-            id = id.uuid.toString(),
-            resourceId = resourceId.id,
-            deployment = deployment.id.uuid.toString(),
-            service = service.id.uuid.toString(),
-            serviceName = service.name.name,
-            status = status.status.name,
-            statusTone = status.status.tone,
-            sizeBytes = sizeBytes,
-            sha256 = sha256,
-            error = error,
-            created = created,
-            started = started,
-            finished = finished,
-            expires = takeoutService.expiresAt(this),
-        )
 
     companion object {
         private val FILE_NAME_UNSAFE = Regex("[^a-zA-Z0-9._-]")

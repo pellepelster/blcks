@@ -32,6 +32,25 @@ a name half-built in one place and finished in another drifts.
 A name is for display and for where a human types one. What the frontend sends,
 and what a path is keyed by, is the id.
 
+## Response conversion
+
+**A `toResponse()` is declared in the file that declares the `<Type>Response` it
+builds**, not in the controller that calls it. The wire shape and the one way to
+fill it are then in one file: a new attribute is added and filled in the same
+place, and a second controller that answers the same type gets the conversion that
+is already there instead of writing a second one.
+
+A conversion maps and does nothing else. It takes the entity, and the values it
+cannot read from the entity, as parameters. What must be looked up first - a stored
+configuration, a related entity, a value only a service can calculate - is looked up
+by the caller and given to the conversion. A conversion that holds a service can
+only live where that service is injected, which is the controller, and that is what
+puts the mapping away from the class it fills.
+
+The receiver tells which conversion applies, so one entity can have a conversion for
+each response type that shows it - `ServiceEntity` has one for `ServiceResponse`,
+one for `JavaSpringResponse` and one for `PageResponse`, each in its own file.
+
 ## Entity types
 
 **An entity's id, resource id and name are always carried in their wrapper class.

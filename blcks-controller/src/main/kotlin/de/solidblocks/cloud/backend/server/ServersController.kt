@@ -5,8 +5,8 @@ import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.server.model.CreateServerRequest
 import de.solidblocks.cloud.backend.server.model.ServerResponse
 import de.solidblocks.cloud.backend.server.model.ServerTypeResponse
+import de.solidblocks.cloud.backend.server.model.toResponse
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
-import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
 import io.swagger.v3.oas.annotations.Operation
 import org.springframework.http.MediaType
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -43,32 +43,4 @@ class ServersController(
     fun listServerTypes(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
     ): List<ServerTypeResponse> = serverTypeService.list(principal.permissions()).map { it.toResponse() }
-
-    private fun ServerView.toResponse() =
-        ServerResponse(
-            id = server.id.uuid.toString(),
-            resourceId = server.resourceId.id,
-            name = server.name.name,
-            serverType = serverType.name.name,
-            providerName = serverType.provider.name.name,
-            providerType = serverType.provider.type,
-            cpus = serverType.cpus,
-            memory = serverType.memory,
-            diskSize = serverType.diskSize,
-            diskType = serverType.diskType.literal,
-            environment = environment?.name?.name,
-            environmentId = environment?.id?.uuid?.toString(),
-        )
-
-    private fun ServerTypeEntity.toResponse() =
-        ServerTypeResponse(
-            id = id.uuid.toString(),
-            name = name.name,
-            providerName = provider.name.name,
-            providerType = provider.type,
-            cpus = cpus,
-            memory = memory,
-            diskSize = diskSize,
-            diskType = diskType.literal,
-        )
 }

@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.backend.takeout.model
 
 import de.solidblocks.cloud.model.status.StatusTone
+import de.solidblocks.cloud.model.takeouts.TakeoutEntity
 import java.time.Instant
 
 /**
@@ -31,3 +32,21 @@ data class TakeoutResponse(
 data class CreateTakeoutRequest(
     val service: String,
 )
+
+fun TakeoutEntity.toResponse(expires: Instant?) =
+    TakeoutResponse(
+        id = id.uuid.toString(),
+        resourceId = resourceId.id,
+        deployment = deployment.id.uuid.toString(),
+        service = service.id.uuid.toString(),
+        serviceName = service.name.name,
+        status = status.status.name,
+        statusTone = status.status.tone,
+        sizeBytes = sizeBytes,
+        sha256 = sha256,
+        error = error,
+        created = created,
+        started = started,
+        finished = finished,
+        expires = expires,
+    )

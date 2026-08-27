@@ -6,9 +6,9 @@ import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.service.JavaSpringService
 import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.controller.services.javaspring.model.CreateJavaSpringRequest
-import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringPortResponse
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringResponse
 import de.solidblocks.cloud.controller.services.javaspring.model.UpdateJavaSpringRequest
+import de.solidblocks.cloud.controller.services.javaspring.model.toResponse
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
 import io.swagger.v3.oas.annotations.Operation
@@ -48,7 +48,7 @@ class JavaSpringController(
     ): List<JavaSpringResponse> =
         serviceService
             .listByType(principal.tenant, JavaSpringService.TYPE, principal.permissions())
-            .map { it.toResponse(principal.permissions()) }
+            .map { it.withConfiguration(principal.permissions()) }
 
     /**
      * The service, with its configuration as of [version] - the newest when it is left out.
@@ -95,7 +95,7 @@ class JavaSpringController(
     ): JavaSpringResponse =
         serviceService
             .create(principal.tenant, JavaSpringService.TYPE, request.name, emptyMap(), principal.permissions())
-            .toResponse(principal.permissions())
+            .withConfiguration(principal.permissions())
 
     @Operation(operationId = "updateJavaSpringService")
     @PutMapping(value = ["/services/java-spring/{id}"], consumes = [MediaType.APPLICATION_JSON_VALUE])
@@ -133,29 +133,10 @@ class JavaSpringController(
             serviceService.update(ServiceId(id), configuration, permissions)
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
-        return updated.toResponse(permissions)
+        return updated.withConfiguration(permissions)
     }
 
-    private fun ServiceEntity.toResponse(permissions: ResourcePermissions): JavaSpringResponse =
+    /** Reads the newest stored configuration, which the conversion cannot do for itself. */
+    private fun ServiceEntity.withConfiguration(permissions: ResourcePermissions): JavaSpringResponse =
         toResponse(serviceService.getConfiguration(id, permissions).orEmpty())
-
-    private fun ServiceEntity.toResponse(configuration: Map<String, Any>): JavaSpringResponse =
-        JavaSpringResponse(
-            id = id.uuid.toString(),
-            name = name.name,
-            type = type,
-            status = status.status,
-            statusTone = status.status.tone,
-            health = health.status.name,
-            created = created,
-            updated = updated,
-            artifact = (configuration[JavaSpringService.ARTIFACT] as? String)?.takeIf { it.isNotBlank() },
-            ports =
-                (configuration[JavaSpringService.PORTS] as? List<*>).orEmpty().mapNotNull { entry ->
-                    val item = entry as? Map<*, *> ?: return@mapNotNull null
-                    val port = item["port"]?.toString()?.toIntOrNull() ?: return@mapNotNull null
-                    JavaSpringPortResponse(port, item["protocol"]?.toString().orEmpty())
-                },
-            structuredLogging = configuration[JavaSpringService.STRUCTURED_LOGGING] as? Boolean ?: false,
-        )
 }

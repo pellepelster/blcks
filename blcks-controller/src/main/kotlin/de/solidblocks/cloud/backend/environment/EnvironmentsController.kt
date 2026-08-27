@@ -1,8 +1,8 @@
 package de.solidblocks.cloud.backend.environment
 
 import de.solidblocks.cloud.backend.environment.model.EnvironmentResponse
+import de.solidblocks.cloud.backend.environment.model.toResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
-import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import io.swagger.v3.oas.annotations.Operation
 import org.springframework.http.MediaType
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -20,12 +20,4 @@ class EnvironmentsController(
     fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
     ): List<EnvironmentResponse> = environmentService.list(principal.tenant, principal.permissions()).map { it.toResponse() }
-
-    private fun EnvironmentEntity.toResponse() =
-        EnvironmentResponse(
-            id = id.uuid.toString(),
-            resourceId = resourceId.id,
-            name = name.name,
-            publicDefault = publicDefault,
-        )
 }
