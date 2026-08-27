@@ -1,3 +1,8 @@
+# The region every aws client in this repo works in - the provisioner tests read it
+# from the environment, and an aws sdk left to its own devices has no default for it.
+[env]
+AWS_REGION = "eu-central-1"
+
 [tools]
 java = "temurin-21"
 node = "22.22.3"
