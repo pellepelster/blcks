@@ -30,6 +30,15 @@ const POSTGRESQL_CONFIG = {
   },
 };
 
+const EMPTY_PAGE = {
+  lines: [],
+  total: 0,
+  page: 0,
+  pageSize: 100,
+  windowStart: '2026-08-09T10:00:00Z',
+  windowEnd: '2026-08-09T11:00:00Z',
+};
+
 describe('PostgresqlStandaloneView', () => {
   let httpTesting: HttpTestingController;
 
@@ -121,10 +130,33 @@ describe('PostgresqlStandaloneView', () => {
     expect(el.textContent).toContain('postgresql://rds:secret@10.0.0.1:5432/postgres');
   });
 
+  /** One active deployment of this service, in [environment]. */
+  function deployment(id: string, environment: string) {
+    return {
+      id,
+      resourceId: id,
+      service: { id: '1', name: 'orders', type: 'postgresql-standalone' },
+      environment: { id: `env-${environment}`, name: environment, tenant: 'tenant-1' },
+      version: 0,
+      status: 'ok',
+      statusTone: 'ok',
+      health: 'healthy',
+      created: '2026-08-09T10:00:00Z',
+      supersededBy: undefined,
+    };
+  }
+
+  function flushDeployments(deployments: unknown[]) {
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/deployments'))
+      .flush(deployments);
+  }
+
   it('reads the log of the deployment the service currently runs', async () => {
     const harness = await RouterTestingHarness.create('/services/postgresql-standalone/1/logs');
 
     flushCommon();
+    flushDeployments([deployment('dep-1', 'default')]);
     harness.detectChanges();
 
     // the log belongs to the rollout that wrote it, so the tab reads that deployment's
@@ -133,15 +165,41 @@ describe('PostgresqlStandaloneView', () => {
     );
   });
 
+  /** A service runs in more than one environment at once, and those are different logs. */
+  it('offers the environments the service runs in and reads the chosen one', async () => {
+    const harness = await RouterTestingHarness.create('/services/postgresql-standalone/1/logs');
+
+    flushCommon();
+    flushDeployments([deployment('dep-prod', 'prod'), deployment('dep-dev', 'dev')]);
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    const select = el.querySelector('select') as HTMLSelectElement;
+    // by name, so the list reads the same however the deployments came back
+    expect(Array.from(select.options).map((option) => option.textContent?.trim())).toEqual([
+      'dev',
+      'prod',
+    ]);
+    httpTesting.expectOne((req) => req.url.endsWith('/deployments/dep-dev/logs')).flush(EMPTY_PAGE);
+
+    select.value = 'env-prod';
+    select.dispatchEvent(new Event('change'));
+    harness.detectChanges();
+
+    // the other environment is another machine writing another log, read from the top
+    httpTesting.expectOne((req) => req.url.endsWith('/deployments/dep-prod/logs'));
+  });
+
   it('says there is no log while the service was never deployed', async () => {
     const harness = await RouterTestingHarness.create('/services/postgresql-standalone/1/logs');
 
     flushCommon({ ...SERVICE, deployment: undefined });
+    flushDeployments([]);
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('writes a log once the service is deployed');
-    httpTesting.expectNone((req) => req.url.includes('/logs'));
+    expect(el.textContent).toContain('not deployed anywhere');
+    httpTesting.expectNone((req) => req.url.includes('/deployments/'));
   });
 
   it('says the instance has no address while nothing is deployed', async () => {

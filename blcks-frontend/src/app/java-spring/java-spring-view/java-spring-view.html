@@ -1,4 +1,4 @@
-<div class="page pb-0">
+<div class="page page-full pb-0">
   <blcks-page-header [title]="service()?.name ?? ''" [subtitle]="t().javaSpring.view.subtitle">
     <div
       class="btn-group btn-group-sm"
@@ -29,6 +29,9 @@
   <nav class="nav nav-underline tab-nav">
     <a class="nav-link" routerLink="configuration" routerLinkActive="active">{{
       t().javaSpring.view.tab.configuration
+    }}</a>
+    <a class="nav-link" routerLink="logs" routerLinkActive="active">{{
+      t().javaSpring.view.tab.logs
     }}</a>
   </nav>
 </div>

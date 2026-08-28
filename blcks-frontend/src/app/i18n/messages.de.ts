@@ -265,6 +265,7 @@ export const de: Messages = {
       actions: 'Service-Aktionen',
       tab: {
         configuration: 'Konfiguration',
+        logs: 'Protokoll',
       },
     },
     version: {
@@ -295,9 +296,6 @@ export const de: Messages = {
         connection: 'Verbindung',
         logs: 'Logs',
       },
-    },
-    logs: {
-      notDeployed: 'Die Instanz schreibt ein Log, sobald der Service deployt ist.',
     },
     connection: {
       errorText: 'Die Verbindungsdaten konnten nicht geladen werden.',
@@ -496,6 +494,10 @@ export const de: Messages = {
       notFound: 'Service nicht gefunden.',
       back: 'Zurück zur Übersicht',
       failed: 'Der Service konnte nicht aktualisiert werden.',
+    },
+    logs: {
+      environment: 'Umgebung',
+      notDeployed: 'Dieser Service ist nirgends ausgerollt, es gibt also noch kein Protokoll.',
     },
     view: {
       notFound: 'Service nicht gefunden.',

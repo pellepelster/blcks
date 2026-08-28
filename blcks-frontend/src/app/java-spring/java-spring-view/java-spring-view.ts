@@ -13,10 +13,12 @@ import { PageHeader } from '../../page-header/page-header';
 import { EntityOverviewPanel } from '../../shared';
 
 /**
- * Read-only shell for services of type `java-spring`, like the pages view with a
- * single tab: such a service is little more than its name, so `configuration` is all
- * there is to show. Editing it is an action on the service, so it sits in the header's
- * button bar, not among the tabs.
+ * Read-only shell for services of type `java-spring`: what the service is set to run, and what
+ * the application says while it runs. Editing it is an action on the service, so it sits in the
+ * header's button bar, not among the tabs.
+ *
+ * Spans the full width, because it is routed outside the section's container: the log tab is a
+ * table of lines, and a line that wraps is a line that is read twice.
  */
 @Component({
   selector: 'blcks-java-spring-view',

@@ -70,7 +70,7 @@ describe('JavaSpringView', () => {
       .flush([JAVA_SPRING_CONFIG]);
   }
 
-  it('shows title, summary and the configuration tab', async () => {
+  it('shows title, summary and its tabs', async () => {
     const harness = await RouterTestingHarness.create('/services/java-spring/1');
 
     flushCommon();
@@ -81,7 +81,11 @@ describe('JavaSpringView', () => {
     expect(el.textContent).toContain('Created');
     expect(el.textContent).toContain('Updated');
     expect(el.querySelectorAll('.status-text-running')).toHaveLength(2); // status + health
-    expect(el.querySelectorAll('.tab-nav .nav-link')).toHaveLength(1);
+    // what the service is set to run, and what it says while it runs
+    const tabs = Array.from(el.querySelectorAll('.tab-nav .nav-link')).map((tab) =>
+      tab.textContent?.trim(),
+    );
+    expect(tabs).toEqual(['Configuration', 'Logs']);
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Configuration');
   });
 

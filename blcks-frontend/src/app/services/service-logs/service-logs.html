@@ -1,0 +1,32 @@
+@if (selected(); as choice) {
+  <div class="page page-full pb-0">
+    <div class="d-flex align-items-center gap-2">
+      <label for="service-logs-environment" class="form-label mb-0">{{
+        t().services.logs.environment
+      }}</label>
+      <select
+        id="service-logs-environment"
+        class="form-select form-select-sm w-auto"
+        [value]="choice.environmentId"
+        (change)="onEnvironmentChange($any($event.target).value)"
+      >
+        @for (option of choices(); track option.environmentId) {
+          <option [value]="option.environmentId">{{ option.environmentName }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  <!--
+    Tracked by the deployment, so choosing another environment builds the log view again rather
+    than handing the existing one a new id: it reads its deployment once, and its page, its
+    frozen window and its live switch all belong to the log it was showing.
+  -->
+  @for (deploymentId of [choice.deploymentId]; track deploymentId) {
+    <blcks-deployment-logs [deploymentId]="deploymentId" />
+  }
+} @else if (loaded()) {
+  <div class="page">
+    <p class="text-muted mb-0">{{ t().services.logs.notDeployed }}</p>
+  </div>
+}

@@ -4,17 +4,22 @@ import { SectionOutlet } from '../shared';
 import { JavaSpringConfiguration } from './java-spring-configuration/java-spring-configuration';
 import { JavaSpringEditor } from './java-spring-editor/java-spring-editor';
 import { JavaSpringList } from './java-spring-list/java-spring-list';
+import { JavaSpringLogs } from './java-spring-logs/java-spring-logs';
 import { JavaSpringVersion } from './java-spring-version/java-spring-version';
 import { JavaSpringView } from './java-spring-view/java-spring-view';
 
 // Type-scoped section under /services/java-spring, mirroring pages.routes.ts: the list
-// and the read-only view at /services/java-spring/:id, whose single `configuration` tab is a child
-// route rendered in the view shell's outlet. No editor - the name is all there is,
+// and the read-only view at /services/java-spring/:id, whose `configuration` and `logs` tabs are
+// child routes rendered in the view shell's outlet. No editor - the name is all there is,
 // and it is immutable.
+//
+// The single service sits outside the SectionOutlet, whose container centres a page inside a
+// fixed width: one of its tabs is the application's log, which reads far better when the lines
+// have the whole window and stop wrapping. The same reason postgresql-standalone.routes.ts and
+// deployments.routes.ts do it.
 //
 // An older configuration version is its own page rather than a tab of the view: the summary
 // panel above the tabs describes the service now, and none of it holds for an old version.
-// It comes before `:id`, whose children are the tabs alone.
 export const javaSpringRoutes: Routes = [
   {
     path: '',
@@ -22,14 +27,15 @@ export const javaSpringRoutes: Routes = [
     children: [
       { path: '', component: JavaSpringList },
       { path: ':id/versions/:version', component: JavaSpringVersion },
-      {
-        path: ':id',
-        component: JavaSpringView,
-        children: [
-          { path: '', pathMatch: 'full', redirectTo: 'configuration' },
-          { path: 'configuration', component: JavaSpringConfiguration },
-        ],
-      },
+    ],
+  },
+  {
+    path: ':id',
+    component: JavaSpringView,
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'configuration' },
+      { path: 'configuration', component: JavaSpringConfiguration },
+      { path: 'logs', component: JavaSpringLogs },
     ],
   },
   { path: ':id/edit', component: JavaSpringEditor },

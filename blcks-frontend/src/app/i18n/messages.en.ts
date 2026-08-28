@@ -279,6 +279,7 @@ export const en = {
       actions: 'Service actions',
       tab: {
         configuration: 'Configuration',
+        logs: 'Logs',
       },
     },
     version: {
@@ -309,9 +310,6 @@ export const en = {
         connection: 'Connection',
         logs: 'Logs',
       },
-    },
-    logs: {
-      notDeployed: 'The instance writes a log once the service is deployed.',
     },
     connection: {
       errorText: 'Could not load the connection details.',
@@ -511,6 +509,10 @@ export const en = {
       notFound: 'Service not found.',
       back: 'Back to overview',
       failed: 'Could not update service.',
+    },
+    logs: {
+      environment: 'Environment',
+      notDeployed: 'This service is not deployed anywhere, so there is no log yet.',
     },
     view: {
       notFound: 'Service not found.',
