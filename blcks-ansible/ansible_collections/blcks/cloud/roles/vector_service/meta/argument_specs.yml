@@ -146,3 +146,25 @@ argument_specs:
           human text becomes C(message), a stack trace is appended to it, and the
           level and logger the writer named become the C(level) and C(logger)
           fields. A line that is not json is shipped exactly as it arrived.
+      vector_service_metrics_url:
+        type: str
+        default: ""
+        description: >-
+          Base url of the VictoriaMetrics the machine's own host metrics are
+          written to, with C(vector_service_victorialogs_token) as the
+          credential - one token per machine, which vmauth routes to the right
+          store by path. Empty ships no metrics.
+      vector_service_metrics_interval_seconds:
+        type: int
+        default: 30
+        description: How often the host is sampled for metrics.
+      vector_service_metrics_mountpoints:
+        type: list
+        elements: str
+        default:
+          - /
+          - /storage/local
+          - /storage/volume
+        description: >-
+          Filesystems whose usage is shipped. Every other mount on the machine
+          is a loop device or a tmpfs that says nothing about its capacity.

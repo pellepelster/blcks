@@ -113,6 +113,23 @@ services:
     # would never come up. Nothing in this stack depends on it either - the controller
     # runs on the host and retries its queries.
 
+  victoriametrics:
+    # Metric store the machines' shippers write their host metrics to. Single node, which
+    # is what it will stay for a while: multitenancy is a cluster feature, so the tenant a
+    # series belongs to is a label here - see the write route in victorialogs/auth.yml.
+    #
+    # Its own port is on the loopback only, for the same reason the log store's is: it
+    # authenticates nothing and answers for every tenant. It is the vmui, and what a test
+    # reads a machine's series back through.
+    image: victoriametrics/victoria-metrics:v1.149.0
+    restart: unless-stopped
+    command: ["-storageDataPath=/victoria-metrics-data", "-retentionPeriod=35d"]
+    ports:
+      - "127.0.0.1:8429:8428"
+    networks:
+      - blcks-local
+    # No healthcheck, and no volume: the same reasons as the log store above it.
+
   vmauth:
     # What writes and queries go through, on the port the store itself has everywhere
     # else. It is here for the tenant a record is filed under: it reads that out of the
@@ -120,9 +137,9 @@ services:
     # queries by. environments/local/victorialogs/auth.yml has the rest.
     #
     # On every address, not the loopback: a service vm provisioned locally ships its
-    # journal here over the host's own address. Which is why the config it enforces is
-    # the only thing between that port and the store - nothing but a development
-    # machine should run this file.
+    # journal here over the host's own address, and its host metrics beside it. Which is
+    # why the config it enforces is the only thing between that port and the two stores -
+    # nothing but a development machine should run this file.
     image: victoriametrics/vmauth:v1.149.0
     restart: unless-stopped
     command: ["-auth.config=/etc/vmauth/auth.yml", "-httpListenAddr=:9428"]

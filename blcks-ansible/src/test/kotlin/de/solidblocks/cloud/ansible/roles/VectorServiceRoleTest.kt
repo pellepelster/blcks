@@ -19,6 +19,8 @@ class VectorServiceRoleTest {
         logFilesFormat: VectorFileFormat = VectorFileFormat.text,
         logFilesGroup: String? = null,
         logFilesUnit: String? = null,
+        victoriaMetricsUrl: String? = null,
+        metricsIntervalSeconds: Int = 30,
     ) = VectorServiceRole(
         units = units,
         tenantResourceId = TenantResourceId("tenant1"),
@@ -34,6 +36,8 @@ class VectorServiceRoleTest {
         logFilesFormat = logFilesFormat,
         logFilesGroup = logFilesGroup,
         logFilesUnit = logFilesUnit,
+        victoriaMetricsUrl = victoriaMetricsUrl,
+        metricsIntervalSeconds = metricsIntervalSeconds,
     )
 
     @Test
@@ -110,5 +114,19 @@ class VectorServiceRoleTest {
     fun `refuses no units and a unit that is not a service`() {
         shouldThrow<IllegalArgumentException> { role(emptyList()) }
         shouldThrow<IllegalArgumentException> { role(listOf("abc123")) }
+    }
+
+    /** Stated either way, so a machine that shipped metrics and no longer should stops. */
+    @Test
+    fun `metrics are shipped only when a store was named`() {
+        role().vars shouldContain ("vector_service_metrics_url" to "")
+        role(victoriaMetricsUrl = "http://metrics:9428").vars shouldContain
+            ("vector_service_metrics_url" to "http://metrics:9428")
+        role().vars shouldContain ("vector_service_metrics_interval_seconds" to "30")
+    }
+
+    @Test
+    fun `an interval that samples nothing is refused`() {
+        shouldThrow<IllegalArgumentException> { role(metricsIntervalSeconds = 0) }
     }
 }

@@ -11,6 +11,7 @@ import com.nimbusds.jose.jwk.gen.ECKeyGenerator
 import com.nimbusds.jwt.JWTClaimsSet
 import com.nimbusds.jwt.SignedJWT
 import de.solidblocks.base.entities.ServerResourceId
+import de.solidblocks.base.entities.TenantResourceId
 import org.bouncycastle.jce.ECNamedCurveTable
 import org.bouncycastle.jce.provider.BouncyCastleProvider
 import org.bouncycastle.jce.spec.ECPublicKeySpec
@@ -24,8 +25,8 @@ import java.util.Base64
 import java.util.Date
 
 /**
- * Mints the tokens a service machine ships its journal with: one per server, ES256, scoped to
- * writing into the tenant of the token and nothing else. vmauth verifies the signature with the
+ * Mints the tokens a service machine ships its journal and its host metrics with: one per server,
+ * ES256, scoped to writing into the tenant of the token and nothing else. vmauth verifies the signature with the
  * public half and files every record under the tenant the `vm_access` claim names, whatever the
  * machine put in its own headers.
  *
@@ -61,6 +62,7 @@ class LogsTokenMinter(
     fun mint(
         serverResourceId: ServerResourceId,
         tenant: LogsTenant,
+        tenantResourceId: TenantResourceId,
         issuedAt: Instant = Instant.now(),
     ): String {
         require(tenant != LogsTenant.ROOT) { "a machine token must not name the root tenant" }
@@ -73,8 +75,17 @@ class LogsTokenMinter(
                 .issueTime(Date.from(issuedAt))
                 .expirationTime(Date.from(issuedAt.plus(VALIDITY_DAYS, ChronoUnit.DAYS)))
                 .claim(SCOPE_CLAIM, WRITE_SCOPE)
-                .claim(VM_ACCESS_CLAIM, mapOf(ACCOUNT_ID_CLAIM to tenant.accountId, PROJECT_ID_CLAIM to tenant.projectId))
-                .build()
+                .claim(
+                    VM_ACCESS_CLAIM,
+                    mapOf(
+                        ACCOUNT_ID_CLAIM to tenant.accountId,
+                        PROJECT_ID_CLAIM to tenant.projectId,
+                        // What the metric store separates tenants by: it has no tenants of its own,
+                        // so vmauth turns this into the `extra_label` it applies to every series the
+                        // machine writes, overwriting the label the machine put there itself.
+                        METRICS_EXTRA_LABELS_CLAIM to listOf("$TENANT_LABEL=${tenantResourceId.id}"),
+                    ),
+                ).build()
 
         return SignedJWT(JWSHeader.Builder(JWSAlgorithm.ES256).type(JOSEObjectType.JWT).build(), claims)
             .apply { sign(signer) }
@@ -122,6 +133,12 @@ class LogsTokenMinter(
         const val ACCOUNT_ID_CLAIM = "logs_account_id"
 
         const val PROJECT_ID_CLAIM = "logs_project_id"
+
+        /** vmauth renders this one as `{{.MetricsExtraLabels}}`; the entries are `label=value`. */
+        const val METRICS_EXTRA_LABELS_CLAIM = "metrics_extra_labels"
+
+        /** The label every series of a tenant carries, and the one vmauth enforces. */
+        const val TENANT_LABEL = "tenant_resource_id"
 
         private const val CURVE = "secp256r1"
     }

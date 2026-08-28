@@ -38,6 +38,19 @@ vector_service_log_files_unit: ""
 # record's message as a document rather than a line, so the level, logger and stack
 # trace the writer named arrive as fields instead of as text nothing can query.
 vector_service_structured_logging: false
+# Base url of the metric store the machine's own cpu, memory and disk go to. Empty
+# ships no metrics at all, which is what a caller that has no store configured gets.
+# The credential is the log token below: one token per machine, and vmauth routes it
+# to the right store by path.
+vector_service_metrics_url: ""
+# How often the host is sampled.
+vector_service_metrics_interval_seconds: 30
+# Filesystems whose usage is shipped. The storage roots and the root filesystem; every
+# other mount on the machine is a loop device or a tmpfs nobody watches.
+vector_service_metrics_mountpoints:
+  - /
+  - /storage/local
+  - /storage/volume
 # Required, no default (see meta/argument_specs.yml):
 #   vector_service_units                    systemd units whose journal is shipped
 #   vector_service_tenant_resource_id       the ids every record is labelled with

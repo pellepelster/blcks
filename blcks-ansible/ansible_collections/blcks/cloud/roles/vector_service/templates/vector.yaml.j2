@@ -26,6 +26,24 @@ sources:
       strategy: checksum
       ignored_header_bytes: 0
 {% endif %}
+{% if vector_service_metrics_url | length > 0 %}
+  host:
+    type: host_metrics
+    # what says whether a machine is running hot, filling up, or swapping. `cpu` is a
+    # series per core per mode and `network` one per device, which is the whole of the
+    # cardinality this adds - tens of series on a machine this size.
+    collectors:
+      - cpu
+      - memory
+      - disk
+      - filesystem
+      - load
+      - network
+    scrape_interval_secs: {{ vector_service_metrics_interval_seconds }}
+    filesystem:
+      mountpoints:
+        includes: {{ vector_service_metrics_mountpoints | to_json }}
+{% endif %}
 
 transforms:
   units_labelled:
@@ -163,6 +181,23 @@ transforms:
 {% endif %}
 {% endif %}
 
+{% if vector_service_metrics_url | length > 0 %}
+  host_labelled:
+    type: remap
+    inputs:
+      - host
+    source: |
+      # the same ids the log records carry, so one id reads a service's logs and its
+      # metrics. The tenant is set here as well as enforced by the store's proxy: a
+      # series that never carried the label would be indistinguishable from one whose
+      # label was replaced, and the shipper should say what it means to send.
+      .tags.tenant_resource_id = {{ vector_service_tenant_resource_id | to_json }}
+      .tags.environment_resource_id = {{ vector_service_environment_resource_id | to_json }}
+      .tags.service_resource_id = {{ vector_service_service_resource_id | to_json }}
+      .tags.deployment_resource_id = {{ vector_service_deployment_resource_id | to_json }}
+      .tags.server_resource_id = {{ vector_service_server_resource_id | to_json }}
+{% endif %}
+
 sinks:
   victorialogs:
     type: elasticsearch
@@ -194,3 +229,22 @@ sinks:
       _msg_field: message
       _time_field: time
       _stream_fields: {{ vector_service_stream_fields | join(',') | to_json }}
+{% if vector_service_metrics_url | length > 0 %}
+
+  victoriametrics:
+    type: prometheus_remote_write
+    inputs:
+      - host_labelled
+    endpoint: {{ (vector_service_metrics_url | regex_replace('/+$', '') ~ '/api/v1/write') | to_json }}
+    # the shipper starts before the metric store has to be reachable, for the same
+    # reason the log sink says so
+    healthcheck:
+      enabled: false
+    # the machine's own token, the one it ships its journal with: the store's proxy
+    # reads the tenant out of it and applies it to every series as a label, replacing
+    # whatever this machine put there. Sent as a header because the sink's own auth
+    # speaks basic only, and a bearer token is not that.
+    request:
+      headers:
+        Authorization: {{ ("Bearer " ~ vector_service_victorialogs_token) | to_json }}
+{% endif %}

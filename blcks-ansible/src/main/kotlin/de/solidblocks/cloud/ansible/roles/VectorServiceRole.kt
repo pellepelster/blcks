@@ -19,8 +19,9 @@ enum class VectorFileFormat {
 }
 
 /**
- * Ships the journal of [units] to VictoriaLogs, every record labelled with the ids of what runs
- * on the machine, with [victoriaLogsToken] as the machine's own write credential. The units are
+ * Ships the journal of [units] to VictoriaLogs, and the machine's own cpu, memory and disk to
+ * VictoriaMetrics when [victoriaMetricsUrl] is given, everything labelled with the ids of what
+ * runs on the machine, with [victoriaLogsToken] as the machine's own write credential. The units are
  * passed as JSON because a role variable can only be a string; the role reads either form.
  *
  * [logFiles] are shipped beside the journal, for a service that writes its own log rather than
@@ -61,6 +62,14 @@ data class VectorServiceRole(
      * named arrive as fields instead of as text nothing can query.
      */
     val structuredLogging: Boolean = false,
+    /**
+     * Base url of the metric store the machine's host metrics go to, or null to ship none. The
+     * credential is [victoriaLogsToken]: one token per machine, which vmauth routes by path and
+     * reads the tenant out of for both stores.
+     */
+    val victoriaMetricsUrl: String? = null,
+    /** How often the host is sampled, in seconds. */
+    val metricsIntervalSeconds: Int = DEFAULT_METRICS_INTERVAL_SECONDS,
 ) : TypedRole {
     init {
         require(units.isNotEmpty()) { "at least one unit is required" }
@@ -72,6 +81,7 @@ data class VectorServiceRole(
         require(logFiles.isNotEmpty() || logFilesFormat == VectorFileFormat.text) {
             "logFilesFormat says how a shipped file is read, and no file is shipped"
         }
+        require(metricsIntervalSeconds > 0) { "metricsIntervalSeconds must be positive, got $metricsIntervalSeconds" }
     }
 
     override val name = "blcks.cloud.vector_service"
@@ -92,5 +102,13 @@ data class VectorServiceRole(
             "vector_service_log_files_group" to logFilesGroup.orEmpty(),
             "vector_service_log_files_unit" to logFilesUnit.orEmpty(),
             "vector_service_structured_logging" to structuredLogging.toString(),
+            // stated either way, so a machine that shipped metrics and no longer should stops
+            "vector_service_metrics_url" to victoriaMetricsUrl.orEmpty(),
+            "vector_service_metrics_interval_seconds" to metricsIntervalSeconds.toString(),
         )
+
+    companion object {
+        /** Often enough to see a machine fill up or run hot, rarely enough to stay cheap. */
+        const val DEFAULT_METRICS_INTERVAL_SECONDS = 30
+    }
 }

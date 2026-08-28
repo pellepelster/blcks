@@ -5,7 +5,8 @@
 # controller minted for it, vmauth reads the tenant out of that token, and the
 # deployment log view finds the records under the tenant it asks for. Without vmauth
 # the store sees no tenant headers at all and files everything under the root tenant,
-# where nothing looks for it.
+# where nothing looks for it. The machine's host metrics go the same way, with a label
+# in place of the headers.
 #
 # Development only. The password and the key below are in the repository, and the
 # store behind this proxy is published on the loopback with no authentication at all.
@@ -39,3 +40,14 @@ users:
         headers:
           - "AccountID: {{.LogsAccountID}}"
           - "ProjectID: {{.LogsProjectID}}"
+
+      # The same machines' host metrics. VictoriaMetrics single node has no tenants of its
+      # own - multitenancy is a cluster feature - so what separates one tenant's series
+      # from another's is a label. `extra_label` is what makes it a boundary rather than a
+      # convention: the store applies it to everything the request carries, overwriting the
+      # label the machine sent, so a machine cannot write into another tenant by relabelling
+      # itself. The value comes from the token's own metrics_extra_labels.
+      - src_paths: ["/api/v1/write"]
+        # the matched path is appended to the prefix, as it is for the log store above, so
+        # this is the host and the query arg only
+        url_prefix: "http://victoriametrics:8428/?extra_label={{.MetricsExtraLabels}}"

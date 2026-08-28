@@ -25,6 +25,13 @@ data class VictoriaLogsProperties(
      * two differ - see [effectiveIngestUrl].
      */
     val ingestUrl: String = "",
+    /**
+     * Base url of the metric store the machines' host metrics go to, empty to ship none. The
+     * controller does not read from it yet - it only tells the machines where it is.
+     */
+    val metricsUrl: String = "",
+    /** Where a machine's shipper writes its metrics, when that differs - see [effectiveIngestUrl]. */
+    val metricsIngestUrl: String = "",
 ) {
     /**
      * What a machine is told to ship its journal to. [url] is where *this* controller reads, which
@@ -42,6 +49,14 @@ data class VictoriaLogsProperties(
      */
     val effectiveIngestUrl: String by lazy {
         ingestUrl.trim().ifEmpty { url.replaceLoopbackHost() }
+    }
+
+    /**
+     * The same resolution for the metric store, and null when there is none configured: a machine
+     * told no address ships no metrics, rather than being pointed at something that is not there.
+     */
+    val effectiveMetricsIngestUrl: String? by lazy {
+        metricsIngestUrl.trim().ifEmpty { metricsUrl.trim().ifEmpty { null }?.replaceLoopbackHost() }
     }
 
     init {

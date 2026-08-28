@@ -26,6 +26,9 @@ object LibVirtStack {
 
     private const val STORE_PORT = 9430
 
+    /** The metric store's own port, published on the loopback beside the log store's. */
+    private const val METRICS_STORE_PORT = 8429
+
     /**
      * A port free now, claimed and released again. The machine has to be told where to post its
      * ansible events before the context exists, so the port cannot be discovered afterwards; one
@@ -52,6 +55,11 @@ object LibVirtStack {
         System.getenv("BLCKS_TEST_VICTORIALOGS_STORE_URL") ?: "http://localhost:$STORE_PORT"
     }
 
+    /** Where a test reads a machine's series back: the metric store itself, past vmauth. */
+    val metricsStoreUrl: String by lazy {
+        System.getenv("BLCKS_TEST_VICTORIAMETRICS_STORE_URL") ?: "http://localhost:$METRICS_STORE_PORT"
+    }
+
     /**
      * The properties the controller is started with for [serverPort]: where the machine posts its
      * ansible events, and the two sides of the log store, set apart the way the properties are -
@@ -73,6 +81,8 @@ object LibVirtStack {
         registry.add("victorialogs.ingest-url") { ingestUrl }
         registry.add("victorialogs.password") { LocalProfile["victorialogs.password"] }
         registry.add("victorialogs.signing-key") { LocalProfile["victorialogs.signing-key"] }
+        // the metric store is behind the same vmauth, so a machine reaches it over the bridge too
+        registry.add("victorialogs.metrics-ingest-url") { ingestUrl }
     }
 
     /**

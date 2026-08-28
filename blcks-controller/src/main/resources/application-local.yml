@@ -25,6 +25,10 @@ keycloak:
 # ephemeral key would leave a locally deployed service shipping into nothing.
 victorialogs:
   password: controller-password
+  # The local stack's metric store, behind the same vmauth: the machines write their
+  # host metrics there with the token below, and vmauth turns the tenant it names into
+  # the label the store separates tenants by.
+  metrics-url: http://localhost:9428
   signing-key: |
     -----BEGIN PRIVATE KEY-----
     MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgAsJWkW1pEIgLVErN

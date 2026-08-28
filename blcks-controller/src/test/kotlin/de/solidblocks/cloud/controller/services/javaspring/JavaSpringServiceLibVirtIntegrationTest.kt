@@ -11,6 +11,7 @@ import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.testsupport.ApiClient
 import de.solidblocks.cloud.controller.testsupport.LibVirtStack
 import de.solidblocks.cloud.controller.testsupport.LogStoreClient
+import de.solidblocks.cloud.controller.testsupport.MetricsStoreClient
 import de.solidblocks.cloud.controller.testsupport.RealSecurityTestConfiguration
 import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
 import de.solidblocks.cloud.model.ansible.AnsibleEventsRepository
@@ -24,6 +25,7 @@ import de.solidblocks.keycloak.KeycloakManager
 import de.solidblocks.provisioner.libvirt.LibvirtWrapper
 import de.solidblocks.victorialogs.LogsTenant
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -113,6 +115,8 @@ class JavaSpringServiceLibVirtIntegrationTest
         private val libvirt = LibvirtWrapper()
 
         private val logStore = LogStoreClient(LibVirtStack.storeUrl)
+
+        private val metricsStore = MetricsStoreClient(LibVirtStack.metricsStoreUrl)
 
         override val serverTypeName = "small"
 
@@ -284,6 +288,8 @@ class JavaSpringServiceLibVirtIntegrationTest
             // record the view never shows
             queryLogs(serviceResourceId, LogsTenant.ROOT).shouldBeEmpty()
 
+            verifyMetricsShipped(deployment, server)
+
             val records = queryLogs(serviceResourceId, tenant)
             records.shouldNotBeEmpty()
             records.joinToString("\n").let { body ->
@@ -293,6 +299,42 @@ class JavaSpringServiceLibVirtIntegrationTest
                 body shouldContain "\"environment_resource_id\":\"${deployment.environment.resourceId.id}\""
                 body shouldContain "\"tenant_resource_id\":\"${deployment.service.resourceGroup.tenant.resourceId.id}\""
             }
+        }
+
+        /**
+         * The same machine's host metrics reached the metric store: the shipper sampled the host,
+         * wrote over the bridge with the token the controller minted, and the store kept the
+         * series.
+         *
+         * The tenant label is the point. The machine sets it itself, but vmauth replaces it with
+         * the one the token names before the store ever sees it - so a series carrying this
+         * deployment's tenant is a series the store filed there, not one a machine claimed.
+         */
+        private fun verifyMetricsShipped(
+            deployment: DeploymentEntity,
+            server: BaseServerEntity,
+        ) {
+            val byServer = """{server_resource_id="${server.resourceId.id}"}"""
+
+            await atMost ofMinutes(3) withPollInterval ofSeconds(10) until {
+                metricsStore.query("""host_memory_available_bytes$byServer""").isNotEmpty()
+            }
+
+            // what the machine is: how hot, how full, how much memory is left
+            listOf("host_cpu_seconds_total", "host_memory_available_bytes", "host_filesystem_free_bytes").forEach {
+                metricsStore.query("$it$byServer").shouldNotBeEmpty()
+            }
+
+            val series = metricsStore.query("""host_memory_available_bytes$byServer""").first()
+            series["tenant_resource_id"] shouldBe deployment.service.resourceGroup.tenant.resourceId.id
+            series["service_resource_id"] shouldBe deployment.service.resourceId.id
+            series["deployment_resource_id"] shouldBe deployment.resourceId.id
+            // and the storage roots are what the filesystem series are about, which is what says
+            // a machine is filling up
+            metricsStore
+                .query("""host_filesystem_free_bytes$byServer""")
+                .mapNotNull { it["mountpoint"] }
+                .shouldContain("/")
         }
 
         /** The records of the service in [tenant]; the store's own port skips vmauth, so it is named here. */

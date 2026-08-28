@@ -211,9 +211,11 @@ class JavaSpringService(
             deploymentResourceId = deployment.resourceId,
             serverResourceId = serverResourceId,
             victoriaLogsUrl = victoriaLogsProperties.effectiveIngestUrl,
-            victoriaLogsToken = logsTokenMinter.mint(serverResourceId, tenant),
+            victoriaLogsToken = logsTokenMinter.mint(serverResourceId, tenant, service.resourceGroup.tenant.resourceId),
             dataDir = ModelConstants.deploymentDataDir(StorageType.LOCAL, deployment, StorageConstants.VECTOR_DIRECTORY),
             structuredLogging = structuredLogging,
+            // where the machine's own cpu, memory and disk go; null ships none
+            victoriaMetricsUrl = victoriaLogsProperties.effectiveMetricsIngestUrl,
         )
     }
 
