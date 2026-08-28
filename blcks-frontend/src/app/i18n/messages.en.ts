@@ -280,6 +280,7 @@ export const en = {
       tab: {
         configuration: 'Configuration',
         logs: 'Logs',
+        metrics: 'Metrics',
       },
     },
     version: {
@@ -309,6 +310,7 @@ export const en = {
         configuration: 'Configuration',
         connection: 'Connection',
         logs: 'Logs',
+        metrics: 'Metrics',
       },
     },
     connection: {
@@ -513,6 +515,27 @@ export const en = {
     logs: {
       environment: 'Environment',
       notDeployed: 'This service is not deployed anywhere, so there is no log yet.',
+    },
+    metrics: {
+      window: 'Window',
+      errorText: 'Could not load the metrics.',
+      noReadings: 'This machine has reported no measurements yet.',
+      range: {
+        '24h': '24 hours',
+        '7d': '7 days',
+        '30d': '30 days',
+      },
+      chart: {
+        cpu: 'CPU used',
+        memory: 'Memory used',
+        disk: 'Disk used',
+        network: 'Network throughput',
+      },
+      line: {
+        used: 'used',
+        received: 'received',
+        transmitted: 'transmitted',
+      },
     },
     view: {
       notFound: 'Service not found.',

@@ -98,7 +98,10 @@ describe('PostgresqlStandaloneView', () => {
     expect(el.textContent).toContain('Created');
     expect(el.textContent).toContain('Updated');
     expect(el.querySelectorAll('.status-text-running')).toHaveLength(2); // status + health
-    expect(el.querySelectorAll('.tab-nav .nav-link')).toHaveLength(3);
+    const tabs = Array.from(el.querySelectorAll('.tab-nav .nav-link')).map((tab) =>
+      tab.textContent?.trim(),
+    );
+    expect(tabs).toEqual(['Configuration', 'Connection', 'Logs', 'Metrics']);
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Configuration');
   });
 

@@ -13,4 +13,9 @@ class VictoriaLogsConfiguration {
 
     @Bean
     fun logsTokenMinter(properties: VictoriaLogsProperties) = LogsTokenMinter(properties.signingKey)
+
+    /** The metric store sits behind the same proxy, so it is the same address and the same account. */
+    @Bean
+    fun victoriaMetricsManager(properties: VictoriaLogsProperties) =
+        VictoriaMetricsManager(properties.url, properties.username, properties.password)
 }

@@ -5,6 +5,7 @@ import { JavaSpringConfiguration } from './java-spring-configuration/java-spring
 import { JavaSpringEditor } from './java-spring-editor/java-spring-editor';
 import { JavaSpringList } from './java-spring-list/java-spring-list';
 import { JavaSpringLogs } from './java-spring-logs/java-spring-logs';
+import { JavaSpringMetrics } from './java-spring-metrics/java-spring-metrics';
 import { JavaSpringVersion } from './java-spring-version/java-spring-version';
 import { JavaSpringView } from './java-spring-view/java-spring-view';
 
@@ -36,6 +37,7 @@ export const javaSpringRoutes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'configuration' },
       { path: 'configuration', component: JavaSpringConfiguration },
       { path: 'logs', component: JavaSpringLogs },
+      { path: 'metrics', component: JavaSpringMetrics },
     ],
   },
   { path: ':id/edit', component: JavaSpringEditor },

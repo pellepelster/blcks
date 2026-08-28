@@ -6,6 +6,7 @@ import { PostgresqlStandaloneConnection } from './postgresql-standalone-connecti
 import { PostgresqlStandaloneEditor } from './postgresql-standalone-editor/postgresql-standalone-editor';
 import { PostgresqlStandaloneList } from './postgresql-standalone-list/postgresql-standalone-list';
 import { PostgresqlStandaloneLogs } from './postgresql-standalone-logs/postgresql-standalone-logs';
+import { PostgresqlStandaloneMetrics } from './postgresql-standalone-metrics/postgresql-standalone-metrics';
 import { PostgresqlStandaloneView } from './postgresql-standalone-view/postgresql-standalone-view';
 
 // Type-scoped section under /services/postgresql-standalone: the list, and the read-only view at
@@ -34,6 +35,7 @@ export const postgresqlStandaloneRoutes: Routes = [
       { path: 'configuration', component: PostgresqlStandaloneConfiguration },
       { path: 'connection', component: PostgresqlStandaloneConnection },
       { path: 'logs', component: PostgresqlStandaloneLogs },
+      { path: 'metrics', component: PostgresqlStandaloneMetrics },
     ],
   },
   { path: ':id/edit', component: PostgresqlStandaloneEditor },

@@ -6,10 +6,13 @@ import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.backend.deployment.model.CreateDeploymentRequest
 import de.solidblocks.cloud.backend.deployment.model.DeploymentLogPageResponse
+import de.solidblocks.cloud.backend.deployment.model.DeploymentMetricsResponse
 import de.solidblocks.cloud.backend.deployment.model.DeploymentResponse
 import de.solidblocks.cloud.backend.deployment.model.toResponse
+import de.solidblocks.cloud.backend.metrics.MetricsRange
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.victorialogs.VictoriaLogsException
+import de.solidblocks.victorialogs.VictoriaMetricsException
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.responses.ApiResponses
@@ -33,6 +36,7 @@ import java.util.UUID
 class DeploymentsController(
     private val deploymentService: DeploymentService,
     private val deploymentLogsService: DeploymentLogsService,
+    private val deploymentMetricsService: DeploymentMetricsService,
 ) {
     @Operation(operationId = "listDeployments")
     @GetMapping(value = ["/deployments"])
@@ -102,6 +106,41 @@ class DeploymentsController(
             throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "the log store rejected the query", e)
         } catch (e: IOException) {
             throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "the log store is not reachable", e)
+        }
+    }
+
+    /**
+     * What the deployment's machine was doing over [range]: how hot, how full, how busy. The
+     * readings are the ones the machine's own shipper writes, so a deployment older than that
+     * shipper answers empty charts rather than an error - there is nothing to show, and that is
+     * not a failure.
+     */
+    @Operation(operationId = "getDeploymentMetrics")
+    @GetMapping(value = ["/deployments/{id}/metrics"])
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "The machine's readings over the window"),
+        ApiResponse(responseCode = "400", description = "Unknown range"),
+        ApiResponse(responseCode = "503", description = "The metric store is unavailable"),
+    )
+    fun metrics(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+        @RequestParam(required = false) range: String?,
+    ): DeploymentMetricsResponse {
+        val deployment =
+            deploymentService.get(DeploymentId(id), principal.permissions())
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+        val window =
+            MetricsRange.from(range)
+                ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "unknown range '$range'")
+
+        return try {
+            deploymentMetricsService.metrics(deployment, window).toResponse()
+        } catch (e: VictoriaMetricsException) {
+            throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "the metric store rejected the query", e)
+        } catch (e: IOException) {
+            throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "the metric store is not reachable", e)
         }
     }
 

@@ -1,0 +1,58 @@
+@if (selected(); as choice) {
+  <div class="page page-full">
+    <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+      <blcks-environment-picker
+        [choices]="choices()"
+        [selected]="choice.environmentId"
+        (selectedChange)="onEnvironmentChange($event)"
+      />
+
+      <div
+        class="btn-group btn-group-sm"
+        role="group"
+        [attr.aria-label]="t().services.metrics.window"
+      >
+        @for (option of ranges; track option) {
+          <button
+            type="button"
+            class="btn"
+            [class.btn-primary]="option === range()"
+            [class.btn-outline-secondary]="option !== range()"
+            (click)="onRangeChange(option)"
+          >
+            {{ rangeLabel(option) }}
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (loadError()) {
+      <div class="alert alert-danger" role="alert">{{ t().services.metrics.errorText }}</div>
+    } @else if (metrics(); as answered) {
+      @if (empty()) {
+        <p class="text-muted mb-0">{{ t().services.metrics.noReadings }}</p>
+      } @else {
+        <div class="row g-3">
+          @for (chart of charts(); track chart.id) {
+            <div class="col-12 col-xl-6">
+              <blcks-time-series-chart
+                [buckets]="answered.buckets"
+                [stepSeconds]="answered.stepSeconds"
+                [series]="chart.series"
+                [title]="chart.title"
+                [ariaLabel]="chart.ariaLabel"
+                [valueFormatter]="chart.formatter"
+              />
+            </div>
+          }
+        </div>
+      }
+    } @else {
+      <p class="text-muted mb-0">{{ t().common.loading }}</p>
+    }
+  </div>
+} @else if (loaded()) {
+  <div class="page">
+    <p class="text-muted mb-0">{{ t().services.logs.notDeployed }}</p>
+  </div>
+}

@@ -266,6 +266,7 @@ export const de: Messages = {
       tab: {
         configuration: 'Konfiguration',
         logs: 'Protokoll',
+        metrics: 'Metriken',
       },
     },
     version: {
@@ -295,6 +296,7 @@ export const de: Messages = {
         configuration: 'Konfiguration',
         connection: 'Verbindung',
         logs: 'Logs',
+        metrics: 'Metriken',
       },
     },
     connection: {
@@ -498,6 +500,27 @@ export const de: Messages = {
     logs: {
       environment: 'Umgebung',
       notDeployed: 'Dieser Service ist nirgends ausgerollt, es gibt also noch kein Protokoll.',
+    },
+    metrics: {
+      window: 'Zeitraum',
+      errorText: 'Die Metriken konnten nicht geladen werden.',
+      noReadings: 'Diese Maschine hat noch keine Messwerte gemeldet.',
+      range: {
+        '24h': '24 Stunden',
+        '7d': '7 Tage',
+        '30d': '30 Tage',
+      },
+      chart: {
+        cpu: 'CPU-Auslastung',
+        memory: 'Speicherauslastung',
+        disk: 'Belegter Speicherplatz',
+        network: 'Netzwerkdurchsatz',
+      },
+      line: {
+        used: 'belegt',
+        received: 'empfangen',
+        transmitted: 'gesendet',
+      },
     },
     view: {
       notFound: 'Service nicht gefunden.',

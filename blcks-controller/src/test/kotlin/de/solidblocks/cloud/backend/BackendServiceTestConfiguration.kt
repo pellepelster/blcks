@@ -19,6 +19,7 @@ import de.solidblocks.storage.FilesystemBinaryStorage
 import de.solidblocks.victorialogs.LogsTokenMinter
 import de.solidblocks.victorialogs.VictoriaLogsManager
 import de.solidblocks.victorialogs.VictoriaLogsProperties
+import de.solidblocks.victorialogs.VictoriaMetricsManager
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.spy
@@ -117,6 +118,12 @@ class BackendServiceTestConfiguration {
     // real manager against a local http server instead
     @Bean
     fun victoriaLogsManager(): VictoriaLogsManager = mock()
+
+    // the metric store, mocked for the same reason. Mockito answers a range query with an empty
+    // list, which is exactly a machine that has reported nothing - the state the metrics tab has
+    // to render anyway, so nothing has to stub it
+    @Bean
+    fun victoriaMetricsManager(): VictoriaMetricsManager = mock()
 
     // the real one: with no key configured it signs with an ephemeral key, and a test
     // that hands one over - the hetzner integration test - gets tokens the store accepts

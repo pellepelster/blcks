@@ -1,20 +1,10 @@
 @if (selected(); as choice) {
   <div class="page page-full pb-0">
-    <div class="d-flex align-items-center gap-2">
-      <label for="service-logs-environment" class="form-label mb-0">{{
-        t().services.logs.environment
-      }}</label>
-      <select
-        id="service-logs-environment"
-        class="form-select form-select-sm w-auto"
-        [value]="choice.environmentId"
-        (change)="onEnvironmentChange($any($event.target).value)"
-      >
-        @for (option of choices(); track option.environmentId) {
-          <option [value]="option.environmentId">{{ option.environmentName }}</option>
-        }
-      </select>
-    </div>
+    <blcks-environment-picker
+      [choices]="choices()"
+      [selected]="choice.environmentId"
+      (selectedChange)="onEnvironmentChange($event)"
+    />
   </div>
 
   <!--

@@ -21,6 +21,11 @@ users:
       - src_paths: ["/select/.*"]
         url_prefix: "http://victorialogs:9428/"
 
+      # the machines' metrics, read the same way: the controller names the deployment it asks
+      # about in the query itself, the way it names the tenant it asks for when reading logs
+      - src_paths: ["/api/v1/query_range"]
+        url_prefix: "http://victoriametrics:8428/"
+
   # The tokens the controller mints for the machines it deploys, verified with the
   # public half of the key its local profile signs them with. The tenant comes from
   # the token's claims and overrides whatever the machine sent, so a machine writes
