@@ -108,8 +108,11 @@ abstract class ServiceDeploymentIntegrationTestBase(
     /** Removes the machine called [name] and whatever was created beside it. */
     protected abstract fun destroyMachine(name: String)
 
-    /** Set as soon as the name is known, so cleanup runs even if the wait times out. */
-    private var createdServer: String? = null
+    /**
+     * Set as soon as a name is known, so cleanup runs even if the wait times out. A set rather
+     * than one name: a test that links two services deploys two machines, and both have to go.
+     */
+    private val createdServers = linkedSetOf<String>()
 
     /** Every line the ansible provisioner logged, the playbook's own output included. */
     private val ansibleLog = ListAppender<ILoggingEvent>()
@@ -221,7 +224,7 @@ abstract class ServiceDeploymentIntegrationTestBase(
                 .shouldNotBeNull()
         val machineName =
             serverName(deploymentEntity.environment.tenant.name, deploymentEntity.environment.name, deploymentEntity.service.name)
-        createdServer = machineName
+        createdServers.add(machineName)
 
         await atMost ofMinutes(5) withPollInterval ofSeconds(5) until {
             machineExists(machineName)
@@ -272,13 +275,20 @@ abstract class ServiceDeploymentIntegrationTestBase(
         return Deployed(deployment, deploymentEntity, provisioned)
     }
 
-    protected fun httpGet(url: String): HttpResponse<String> =
+    protected fun httpGet(
+        url: String,
+        accept: String? = null,
+    ): HttpResponse<String> =
         HttpClient
             .newBuilder()
             .connectTimeout(ofSeconds(5))
             .build()
             .send(
-                HttpRequest.newBuilder(URI(url)).timeout(ofSeconds(5)).build(),
+                HttpRequest
+                    .newBuilder(URI(url))
+                    .timeout(ofSeconds(5))
+                    .apply { accept?.let { header("Accept", it) } }
+                    .build(),
                 HttpResponse.BodyHandlers.ofString(),
             )
 
@@ -311,12 +321,14 @@ abstract class ServiceDeploymentIntegrationTestBase(
      * clean it up.
      */
     @AfterEach
-    fun destroyCreatedServer() {
-        val name = createdServer ?: return
-        createdServer = null
+    fun destroyCreatedServers() {
+        val names = createdServers.toList()
+        createdServers.clear()
 
-        if (machineExists(name)) {
-            destroyMachine(name)
+        names.forEach { name ->
+            if (machineExists(name)) {
+                destroyMachine(name)
+            }
         }
     }
 

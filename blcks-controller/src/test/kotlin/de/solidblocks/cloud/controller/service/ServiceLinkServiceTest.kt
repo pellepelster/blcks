@@ -62,7 +62,15 @@ class ServiceLinkServiceTest
                     ),
                 )
             secretService.create(SecretType.ServicePostgresqlPassword, service.id, "super-secret")
-            databases.forEach { secretService.create(SecretType.ServicePostgresqlUserPassword(it), service.id, "$it-secret") }
+            databases.forEach { database ->
+                secretService.create(SecretType.ServicePostgresqlUserPassword(database), service.id, "$database-secret")
+                // the admin user blcks creates with the database, which is what a link hands over
+                secretService.create(
+                    SecretType.ServicePostgresqlUserPassword(PostgresqlStandaloneServiceConfig.adminUser(database)),
+                    service.id,
+                    "$database-admin-secret",
+                )
+            }
             return service
         }
 
@@ -119,8 +127,8 @@ class ServiceLinkServiceTest
                     "BLCKS_DATABASE_1_HOST" to "10.0.0.5",
                     "BLCKS_DATABASE_1_PORT" to "5432",
                     "BLCKS_DATABASE_1_ORDERS_DATABASE" to "orders",
-                    "BLCKS_DATABASE_1_ORDERS_USER" to "orders",
-                    "BLCKS_DATABASE_1_ORDERS_PASSWORD" to "orders-secret",
+                    "BLCKS_DATABASE_1_ORDERS_USER" to "orders_admin",
+                    "BLCKS_DATABASE_1_ORDERS_PASSWORD" to "orders-admin-secret",
                 )
         }
 

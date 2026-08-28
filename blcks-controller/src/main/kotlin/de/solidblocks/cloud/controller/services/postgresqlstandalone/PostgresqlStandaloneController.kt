@@ -184,6 +184,8 @@ class PostgresqlStandaloneController(
                         database.name,
                         database.name,
                         postgresqlStandaloneService.rolePassword(id, database.name).orEmpty(),
+                        PostgresqlStandaloneServiceConfig.adminUser(database.name),
+                        postgresqlStandaloneService.rolePassword(id, PostgresqlStandaloneServiceConfig.adminUser(database.name)).orEmpty(),
                         database.users.map {
                             PostgresqlDatabaseUserResponse(
                                 it.name,

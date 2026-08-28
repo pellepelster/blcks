@@ -2,7 +2,6 @@ package de.solidblocks.example.javaspring;
 
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicLong;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -12,18 +11,23 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Counts every visit in memory and renders it in the format the caller asked for. The count is per
- * process: restarting the application starts over, and two instances count separately.
+ * Counts every visit and renders it in the format the caller asked for. Where the count is kept is
+ * the {@link VisitCounter}'s business: the linked postgres database when there is one, this
+ * process otherwise.
  */
 @RestController
 public class VisitCounterController {
 
-    private final AtomicLong visits = new AtomicLong();
+    private final VisitCounter visits;
+
+    public VisitCounterController(VisitCounter visits) {
+        this.visits = visits;
+    }
 
     @GetMapping("/")
     public ResponseEntity<Object> visit(
             @RequestHeader(value = HttpHeaders.ACCEPT, required = false) String accept) {
-        long visited = visits.incrementAndGet();
+        long visited = visits.recordVisit();
 
         if (wantsJson(accept)) {
             return ResponseEntity.ok()

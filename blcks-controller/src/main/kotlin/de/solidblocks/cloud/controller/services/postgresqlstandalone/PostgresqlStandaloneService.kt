@@ -257,6 +257,19 @@ class PostgresqlStandaloneService(
                     }
             }
 
+        val adminUsers = databases.map { PostgresqlStandaloneServiceConfig.adminUser(it.name) }.toSet()
+        val namedAfterAnAdminUser =
+            (databases.map { it.name } + databases.flatMap { database -> database.users.map { it.name } })
+                .filter { it in adminUsers }
+                .distinct()
+                .map {
+                    ErrorMessage(
+                        ErrorCodes.DUPLICATE_VALUE,
+                        databasesOption.attribute,
+                        "'$it' is the admin user a database of this instance is given, so it cannot be named here",
+                    )
+                }
+
         val names = databases.map { it.name }.toSet()
         val usersNamedAfterADatabase =
             databases
@@ -278,7 +291,7 @@ class PostgresqlStandaloneService(
                 .distinct()
                 .map { ErrorMessage(ErrorCodes.REJECTED, databasesOption.attribute, "'$it' is reserved by the instance itself") }
 
-        return duplicateDatabases + duplicateUsers + usersNamedAfterADatabase + reserved
+        return duplicateDatabases + duplicateUsers + usersNamedAfterADatabase + namedAfterAnAdminUser + reserved
     }
 
     override fun afterCreate(
@@ -361,13 +374,13 @@ class PostgresqlStandaloneService(
                 ServiceLinkVariableGroup(
                     id = databaseGroupId(database.name),
                     title = "Database '${database.name}'",
-                    description = "The database and its owner, which may do anything inside it.",
+                    description = "The database and its admin user, which may do anything inside it.",
                     segment = database.name,
                     variables =
                         listOf(
                             ServiceLinkVariable(DATABASE_VARIABLE, "The name of the database."),
-                            ServiceLinkVariable(USER_VARIABLE, "The owner of the database."),
-                            ServiceLinkVariable(PASSWORD_VARIABLE, "The password of the owner.", secret = true),
+                            ServiceLinkVariable(USER_VARIABLE, "The admin user of the database."),
+                            ServiceLinkVariable(PASSWORD_VARIABLE, "The password of the admin user.", secret = true),
                         ),
                 )
             }
@@ -389,14 +402,15 @@ class PostgresqlStandaloneService(
 
         val databases =
             PostgresqlStandaloneServiceConfig.from(configuration).databases.associate { database ->
-                val ownerPassword =
-                    rolePassword(service.id, database.name)
-                        ?: throw IllegalStateException("${service.logText()} has no password for database '${database.name}'")
+                val admin = PostgresqlStandaloneServiceConfig.adminUser(database.name)
+                val adminPassword =
+                    rolePassword(service.id, admin)
+                        ?: throw IllegalStateException("${service.logText()} has no password for '$admin'")
                 databaseGroupId(database.name) to
                     mapOf(
                         DATABASE_VARIABLE to database.name,
-                        USER_VARIABLE to database.name,
-                        PASSWORD_VARIABLE to ownerPassword,
+                        USER_VARIABLE to admin,
+                        PASSWORD_VARIABLE to adminPassword,
                     )
             }
 
@@ -465,6 +479,18 @@ class PostgresqlStandaloneService(
             config.databases.map { database ->
                 val owner = role(database.name)
                 val resource = PostgresqlDatabase(database.name, owner, instance, setOf(roles))
+
+                grants.add(
+                    PostgresqlDatabaseGrant(
+                        role(PostgresqlStandaloneServiceConfig.adminUser(database.name)),
+                        resource,
+                        admin = true,
+                        read = true,
+                        write = true,
+                        instance,
+                        setOf(roles),
+                    ),
+                )
 
                 database.users.forEach { user ->
                     grants.add(

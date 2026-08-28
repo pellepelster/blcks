@@ -54,6 +54,12 @@ class PostgresqlStandaloneServiceConfigTest {
     }
 
     @Test
+    fun `a database is given an admin user of its own`() {
+        PostgresqlStandaloneServiceConfig.adminUser("hello-world") shouldBe "hello-world_admin"
+        config.roleNames() shouldBe listOf("orders", "orders_admin", "app", "reports", "reports_admin")
+    }
+
+    @Test
     fun `roleNames lists every owner and user once`() {
         val shared =
             PostgresqlStandaloneServiceConfig(
@@ -64,6 +70,6 @@ class PostgresqlStandaloneServiceConfigTest {
                 ),
             )
 
-        shared.roleNames() shouldBe listOf("a", "u", "b")
+        shared.roleNames() shouldBe listOf("a", "a_admin", "u", "b", "b_admin")
     }
 }

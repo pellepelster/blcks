@@ -55,7 +55,8 @@ version has its own links.
 **link variable group** — A set of environment variables that a service gives to a
 service that links to it, for example the connection, the superuser, or one
 database. The tenant selects the groups in the link dialog. The name of each
-variable starts with `BLCKS_`, then the name of the target service.
+variable starts with `BLCKS_`, then the name of the target service. The group of a
+database gives the database, its admin user and that user's password.
 
 **instance** — One PostgreSQL cluster that the `postgres_standalone` role
 installs. Do not use this word for a machine.
@@ -69,6 +70,11 @@ instance. It is the account that blcks makes databases and roles with.
 
 **owner** — The role that a database belongs to. Each database has an owner with
 the same name as the database, and blcks makes the two together.
+
+**admin user** — The role that blcks makes with a database, named `<database>_admin`. It
+has an admin grant on its database, and it is the account that a link to the service
+gives to the service that links. Do not use this word for the superuser, which is the
+account of the instance.
 
 **database user** — A role that blcks gives access to one database. A database
 user does not own the database. Write **database user** and not "user", because

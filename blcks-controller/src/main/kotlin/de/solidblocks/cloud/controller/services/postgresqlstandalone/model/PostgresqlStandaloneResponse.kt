@@ -42,6 +42,9 @@ data class PostgresqlDatabaseResponse(
     val name: String,
     val owner: String,
     val password: String,
+    /** The admin user blcks creates with the database, and its password; what a link hands over. */
+    val adminUser: String,
+    val adminPassword: String,
     val users: List<PostgresqlDatabaseUserResponse>,
 )
 

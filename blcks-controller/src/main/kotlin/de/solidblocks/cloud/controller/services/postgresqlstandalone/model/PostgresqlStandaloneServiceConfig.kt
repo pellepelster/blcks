@@ -24,7 +24,10 @@ data class PostgresqlStandaloneServiceConfig(
             DATABASES to databaseAttributes(databases),
         )
 
-    fun roleNames(): List<String> = databases.flatMap { database -> listOf(database.name) + database.users.map { it.name } }.distinct()
+    fun roleNames(): List<String> =
+        databases
+            .flatMap { database -> listOf(database.name, adminUser(database.name)) + database.users.map { it.name } }
+            .distinct()
 
     companion object {
         const val VERSION = "version"
@@ -33,6 +36,11 @@ data class PostgresqlStandaloneServiceConfig(
         const val USERS = "users"
 
         const val NAME = "name"
+
+        const val ADMIN_USER_SUFFIX = "_admin"
+
+        fun adminUser(database: String) = "$database$ADMIN_USER_SUFFIX"
+
         const val ADMIN = "admin"
         const val READ = "read"
         const val WRITE = "write"

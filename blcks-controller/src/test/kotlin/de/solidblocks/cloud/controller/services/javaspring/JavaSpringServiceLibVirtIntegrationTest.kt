@@ -1,10 +1,12 @@
 package de.solidblocks.cloud.controller.services.javaspring
 
+import com.fasterxml.jackson.databind.ObjectMapper
 import de.solidblocks.base.entities.ServiceResourceId
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.server.ServerService
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService.Companion.CONNECTION_GROUP
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.testsupport.ApiClient
 import de.solidblocks.cloud.controller.testsupport.LibVirtStack
@@ -12,20 +14,27 @@ import de.solidblocks.cloud.controller.testsupport.LogStoreClient
 import de.solidblocks.cloud.controller.testsupport.RealSecurityTestConfiguration
 import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
 import de.solidblocks.cloud.model.ansible.AnsibleEventsRepository
+import de.solidblocks.cloud.model.artifacts.ArtifactType
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
+import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.servers.BaseServerEntity
+import de.solidblocks.infra.test.examples.JavaSpringExample
 import de.solidblocks.keycloak.KeycloakManager
 import de.solidblocks.provisioner.libvirt.LibvirtWrapper
 import de.solidblocks.victorialogs.LogsTenant
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldNotBeEmpty
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotBeBlank
 import org.awaitility.kotlin.atMost
 import org.awaitility.kotlin.await
 import org.awaitility.kotlin.until
 import org.awaitility.kotlin.withPollInterval
 import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -34,8 +43,13 @@ import org.springframework.context.annotation.Import
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
+import java.nio.file.Files
+import java.sql.Connection
+import java.sql.DriverManager
 import java.time.Duration.ofMinutes
 import java.time.Duration.ofSeconds
+import java.util.Properties
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService.Companion.PORT as POSTGRES_PORT
 
 /**
  * The java-spring path on the libvirt provider: the domain is booted and upgraded for real on
@@ -80,6 +94,15 @@ class JavaSpringServiceLibVirtIntegrationTest
             /** Claimed before the context starts, so the ansible events url can name it. */
             private val serverPort = LibVirtStack.freePort()
 
+            /**
+             * What the example expects to be linked to: the instance's name is the middle of every
+             * variable it reads, and the database is the one it connects to.
+             */
+            private const val DATABASE_SERVICE = "database1"
+            private const val DATABASE = "hello-world"
+
+            private const val POSTGRES_VERSION = 17
+
             @JvmStatic
             @DynamicPropertySource
             fun ports(registry: DynamicPropertyRegistry) {
@@ -105,6 +128,139 @@ class JavaSpringServiceLibVirtIntegrationTest
 
         /** A domain left behind keeps its disk image and its name. */
         override fun destroyMachine(name: String) = libvirt.destroy(name)
+
+        /**
+         * The whole setup the example is written for: a postgres instance holding the database it
+         * expects, an application linked to it, and the visit count it keeps in there.
+         *
+         * The database goes up first - a link is resolved when the application's roles are
+         * applied, so the instance has to be deployed and reachable by then. The application is
+         * then handed the connection and the database's own admin user, and nothing about either
+         * is typed into its configuration: the variable names come from the link, and the example
+         * reads exactly those.
+         *
+         * The count is the point. It is not a counter in the process: the rows are in the
+         * database, so it keeps rising across calls, and the instance can be asked how many
+         * visits it holds.
+         */
+        @Test
+        fun `an application linked to a database keeps its visits in it`() {
+            val registered = registerTenant()
+            val api = tenantApi(registered)
+
+            seedProvider(adminApi())
+            seedServerTypes(adminApi())
+
+            // the example reads BLCKS_DATABASE1_*, so the instance carries that name and the
+            // database inside it is the one the example connects to
+            val database =
+                api
+                    .post(
+                        "/api/v1/services/postgresql-standalone",
+                        mapOf("name" to DATABASE_SERVICE, "version" to POSTGRES_VERSION),
+                    ).successful()
+                    .json()
+
+            val configured =
+                api
+                    .put(
+                        "/api/v1/services/postgresql-standalone/${database["id"].asText()}",
+                        mapOf("databases" to listOf(mapOf("name" to DATABASE))),
+                    ).successful()
+                    .json()
+
+            // blcks made the database an admin user of its own, which is what the link hands over
+            val stored = configured["databases"].single()
+            stored["name"].asText() shouldBe DATABASE
+            stored["adminUser"].asText() shouldBe "${DATABASE}_admin"
+            val adminPassword = stored["adminPassword"].asText()
+            adminPassword.shouldNotBeBlank()
+
+            val deployedDatabase = deploy(api, registered.tenant, database)
+            val databaseAddress = deployedDatabase.server.ipAddressV4.shouldNotBeNull()
+
+            val service = api.post("/api/v1/services/java-spring", mapOf("name" to randomName("app"))).successful().json()
+            val serviceId = service["id"].asText()
+
+            val zip = JavaSpringExample.ensureBuilt().distZip
+            val uploaded =
+                api
+                    .postFile(
+                        "/api/v1/services/$serviceId/artifacts/${ArtifactType.JavaSpringJar.artifactName}",
+                        partName = "file",
+                        filename = "dist.zip",
+                        contentType = "application/zip",
+                        bytes = Files.readAllBytes(zip),
+                    ).successful()
+                    .json()
+
+            // the artifact and the link in one version: the deployment pins both
+            val linked =
+                api
+                    .put(
+                        "/api/v1/services/java-spring/$serviceId",
+                        mapOf(
+                            "artifact" to uploaded["id"].asText(),
+                            "links" to
+                                listOf(
+                                    mapOf(
+                                        "service" to database["id"].asText(),
+                                        "groups" to listOf(CONNECTION_GROUP, "database:$DATABASE"),
+                                    ),
+                                ),
+                        ),
+                    ).successful()
+                    .json()
+            linked["links"].single()["service"].asText() shouldBe database["id"].asText()
+
+            val address = deploy(api, registered.tenant, service).server.ipAddressV4.shouldNotBeNull()
+
+            // spring only finishes booting once liquibase has created its table in the linked
+            // database, so answering at all is already the connection having been made
+            await atMost ofMinutes(3) withPollInterval ofSeconds(5) until {
+                runCatching { httpGet("http://$address:8080/") }.getOrNull()?.statusCode() == 200
+            }
+
+            val first = visits(address)
+            val second = visits(address)
+            second shouldBe first + 1
+
+            // and they are rows in the deployed instance, not a number in the application: the
+            // database answers with the same count, reached with the credentials the link gave
+            connect(databaseAddress, adminPassword).use { connection ->
+                connection.query("SELECT count(*) FROM visits") shouldBe "$second"
+            }
+        }
+
+        /** One visit, as the example reports it in the format this test asks for. */
+        private fun visits(address: String): Long =
+            ObjectMapper()
+                .readTree(httpGet("http://$address:8080/", accept = "application/json").body())["visited"]
+                .asLong()
+
+        /** A connection to the linked database as its admin user, the way the example connects. */
+        private fun connect(
+            host: String,
+            password: String,
+        ): Connection {
+            val properties =
+                Properties().apply {
+                    setProperty("user", "${DATABASE}_admin")
+                    setProperty("password", password)
+                    setProperty("sslmode", "disable")
+                    setProperty("connectTimeout", "5")
+                    setProperty("loginTimeout", "5")
+                }
+            return DriverManager.getConnection("jdbc:postgresql://$host:$POSTGRES_PORT/$DATABASE", properties)
+        }
+
+        private fun Connection.query(sql: String): String =
+            createStatement().use { statement ->
+                statement.executeQuery(sql).use { rs ->
+                    rs.next()
+                    rs.getString(1)
+                }
+            }
 
         /**
          * The vector_service role shipped the application's journal: spring logged its start-up to

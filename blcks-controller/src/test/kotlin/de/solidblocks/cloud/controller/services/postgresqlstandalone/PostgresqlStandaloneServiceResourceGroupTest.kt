@@ -217,14 +217,22 @@ class PostgresqlStandaloneServiceResourceGroupTest
             val resources = postgresqlStandaloneService.createResourceGroup(deployment).resources
             val roles = resources.filterIsInstance<AnsibleRoles>().single()
 
-            // the database's own role owns it, and the configured user owns nothing
-            resources.filterIsInstance<PostgresqlUser>().map { it.name } shouldBe listOf("orders", "reporting")
+            // the database's own role owns it, the admin user blcks creates with it comes beside
+            // that, and the configured user owns nothing
+            resources.filterIsInstance<PostgresqlUser>().map { it.name } shouldBe listOf("orders", "orders_admin", "reporting")
             val database = resources.filterIsInstance<PostgresqlDatabase>().single()
             database.name shouldBe "orders"
             database.owner.name shouldBe "orders"
 
-            val grant = resources.filterIsInstance<PostgresqlDatabaseGrant>().single()
-            grant.user.name shouldBe "reporting"
+            // the admin user is given everything inside its own database, which is what a link
+            // hands over - the tenant never configured it
+            val adminGrant = resources.filterIsInstance<PostgresqlDatabaseGrant>().single { it.user.name == "orders_admin" }
+            adminGrant.database shouldBe database
+            adminGrant.admin shouldBe true
+            adminGrant.read shouldBe true
+            adminGrant.write shouldBe true
+
+            val grant = resources.filterIsInstance<PostgresqlDatabaseGrant>().single { it.user.name == "reporting" }
             grant.database shouldBe database
             grant.admin shouldBe false
             grant.read shouldBe true
@@ -238,7 +246,7 @@ class PostgresqlStandaloneServiceResourceGroupTest
 
             // nothing inside the cluster is attempted before the role installed it
             val ordered = ResourceGroup(resources = resources).hierarchicalResourceList()
-            listOf(database, grant, *resources.filterIsInstance<PostgresqlUser>().toTypedArray()).forEach {
+            listOf(database, grant, adminGrant, *resources.filterIsInstance<PostgresqlUser>().toTypedArray()).forEach {
                 ordered.indexOf(roles) shouldBeLessThan ordered.indexOf(it)
             }
             // and the owner is created before the database it owns and before the grant
@@ -281,11 +289,11 @@ class PostgresqlStandaloneServiceResourceGroupTest
 
             val resources = postgresqlStandaloneService.createResourceGroup(deployment).resources
 
-            // the two owners and the one shared role
+            // the two owners, their two admin users and the one shared role
             resources.filterIsInstance<PostgresqlUser>().map { it.name } shouldContainExactlyInAnyOrder
-                listOf("orders", "invoices", "reporting")
+                listOf("orders", "orders_admin", "invoices", "invoices_admin", "reporting")
 
-            val grants = resources.filterIsInstance<PostgresqlDatabaseGrant>()
+            val grants = resources.filterIsInstance<PostgresqlDatabaseGrant>().filter { it.user.name == "reporting" }
             grants.map { it.database.name } shouldContainExactlyInAnyOrder listOf("orders", "invoices")
             // both grants name the same role resource, so the graph orders them after one create
             grants.map { it.user }.distinct() shouldHaveSize 1

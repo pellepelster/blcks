@@ -266,6 +266,55 @@ class PostgresqlStandaloneServiceTest
             errors.map { it.code } shouldBe listOf(ErrorCodes.DUPLICATE_VALUE)
         }
 
+        /**
+         * The admin user comes with the database, so its password is minted with the rest - it is
+         * what a link hands over, and a link that resolved to nothing would fail the apply.
+         */
+        @Test
+        fun `a database is given an admin user with a password of its own`() {
+            val tenant = provisionTenant()
+            val service = create(tenant)
+
+            serviceService.update(service.id, databases("orders"), tenant.permissions)
+
+            val owner = postgresqlStandaloneService.rolePassword(service.id, "orders").shouldNotBeNull()
+            val admin = postgresqlStandaloneService.rolePassword(service.id, "orders_admin").shouldNotBeNull()
+
+            admin.shouldNotBeBlank()
+            (owner == admin) shouldBe false
+        }
+
+        /** The name is taken by the database's own admin user, so nothing else may claim it. */
+        @Test
+        fun `a user named after a database's admin user is refused`() {
+            val tenant = provisionTenant()
+            val service = create(tenant)
+
+            val errors =
+                shouldThrow<ValidationErrorsException> {
+                    serviceService.update(
+                        service.id,
+                        databases(database("orders", user("orders_admin", read = true))),
+                        tenant.permissions,
+                    )
+                }.errors
+
+            errors.map { it.code } shouldBe listOf(ErrorCodes.DUPLICATE_VALUE)
+        }
+
+        @Test
+        fun `a database named after another database's admin user is refused`() {
+            val tenant = provisionTenant()
+            val service = create(tenant)
+
+            val errors =
+                shouldThrow<ValidationErrorsException> {
+                    serviceService.update(service.id, databases("orders", "orders_admin"), tenant.permissions)
+                }.errors
+
+            errors.map { it.code } shouldBe listOf(ErrorCodes.DUPLICATE_VALUE)
+        }
+
         @Test
         fun `a database named after the superuser is refused`() {
             val tenant = provisionTenant()

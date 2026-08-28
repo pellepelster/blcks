@@ -22,6 +22,11 @@ repositories {
 
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-web")
+    // the visit log lives in postgres when the service is linked to one; liquibase creates
+    // the table it is kept in, so the application owns its schema rather than assuming one
+    implementation("org.springframework.boot:spring-boot-starter-jdbc")
+    implementation("org.liquibase:liquibase-core")
+    runtimeOnly("org.postgresql:postgresql")
 }
 
 application {
