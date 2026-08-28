@@ -2,10 +2,10 @@ package de.solidblocks.cloud.backend.artifact
 
 import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.entities.TenantName
-import de.solidblocks.cloud.backend.service.distributionZipBytes
-import de.solidblocks.cloud.backend.service.executableJarBytes
-import de.solidblocks.cloud.backend.service.zipBytes
 import de.solidblocks.cloud.controller.jobs.DisableJobs
+import de.solidblocks.cloud.controller.service.distributionZipBytes
+import de.solidblocks.cloud.controller.service.executableJarBytes
+import de.solidblocks.cloud.controller.service.zipBytes
 import de.solidblocks.cloud.controller.services.javaspring.JavaSpringController
 import de.solidblocks.cloud.controller.services.javaspring.model.CreateJavaSpringRequest
 import de.solidblocks.cloud.controller.services.javaspring.model.UpdateJavaSpringRequest

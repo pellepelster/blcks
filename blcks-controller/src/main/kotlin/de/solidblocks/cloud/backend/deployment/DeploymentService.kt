@@ -14,9 +14,9 @@ import de.solidblocks.cloud.backend.ansible.AnsibleEventsService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.server.ServerService
-import de.solidblocks.cloud.backend.service.ServiceManagerRegistry
-import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.controller.jobs.JobManager
+import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
+import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.controller.utils.throwIfInvalid
 import de.solidblocks.cloud.model.deployments.DeploymentEntity

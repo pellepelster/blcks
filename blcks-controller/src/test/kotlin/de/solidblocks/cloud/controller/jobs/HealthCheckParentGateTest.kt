@@ -7,7 +7,7 @@ import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.environment.EnvironmentHealthCheckJob
 import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.server.ServerHealthCheckJob
-import de.solidblocks.cloud.backend.service.ServiceHealthCheckJob
+import de.solidblocks.cloud.controller.service.ServiceHealthCheckJob
 import de.solidblocks.cloud.controller.tenant.TenantHealthCheckJob
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.model.environments.EnvironmentStatus

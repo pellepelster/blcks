@@ -5,9 +5,9 @@ import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.deployment.DeploymentService
-import de.solidblocks.cloud.backend.service.PagesService
-import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
+import de.solidblocks.cloud.controller.service.ServiceService
+import de.solidblocks.cloud.controller.services.pages.PagesService
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.ModelConstants.modelNow

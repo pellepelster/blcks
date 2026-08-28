@@ -5,9 +5,9 @@ import de.solidblocks.base.entities.TenantName
 import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.caddy.CaddyManager
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
-import de.solidblocks.cloud.backend.service.PageCredentials
-import de.solidblocks.cloud.backend.service.PagesService
-import de.solidblocks.cloud.backend.service.ServiceService
+import de.solidblocks.cloud.controller.service.ServiceService
+import de.solidblocks.cloud.controller.services.pages.PageCredentials
+import de.solidblocks.cloud.controller.services.pages.PagesService
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
 import de.solidblocks.cloud.controller.testsupport.CONTAINER_PAGES_ROOT

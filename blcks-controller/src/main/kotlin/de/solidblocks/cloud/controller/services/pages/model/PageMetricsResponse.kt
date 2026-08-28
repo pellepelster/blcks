@@ -1,6 +1,6 @@
 package de.solidblocks.cloud.controller.services.pages.model
 
-import de.solidblocks.cloud.controller.services.pages.PageMetrics
+import de.solidblocks.cloud.controller.services.pages.model.PageMetrics
 import java.time.Instant
 
 /**

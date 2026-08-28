@@ -1,8 +1,8 @@
 package de.solidblocks.cloud.backend.s3
 
 import de.solidblocks.base.entities.TenantName
-import de.solidblocks.cloud.backend.service.PagesService
-import de.solidblocks.cloud.backend.service.ServiceService
+import de.solidblocks.cloud.controller.service.ServiceService
+import de.solidblocks.cloud.controller.services.pages.PagesService
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest

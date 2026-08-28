@@ -5,12 +5,15 @@ import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.server.ServerService
-import de.solidblocks.cloud.backend.service.PostgresqlStandaloneService
-import de.solidblocks.cloud.backend.service.ServiceService
+import de.solidblocks.cloud.controller.service.ServiceService
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.CreatePostgresqlStandaloneRequest
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseConfiguration
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseResponse
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseUserConfiguration
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseUserResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneResponse
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.UpdatePostgresqlStandaloneRequest
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.toResponse
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -102,7 +105,7 @@ class PostgresqlStandaloneController(
         // the version is the one attribute the create wizard asks for; left out, the manager
         // seeds the newest supported one
         val configuration =
-            request.version?.let { mapOf(PostgresqlStandaloneService.VERSION to "$it") } ?: emptyMap()
+            request.version?.let { mapOf(PostgresqlStandaloneServiceConfig.VERSION to "$it") } ?: emptyMap()
 
         return serviceService
             .create(principal.tenant, PostgresqlStandaloneService.TYPE, request.name, configuration, principal.permissions())
@@ -134,21 +137,15 @@ class PostgresqlStandaloneController(
             request.databases
                 ?.let { databases ->
                     mapOf<String, Any>(
-                        PostgresqlStandaloneService.DATABASES to
-                            databases.map { database ->
-                                mapOf(
-                                    PostgresqlStandaloneService.NAME to database.name,
-                                    PostgresqlStandaloneService.USERS to
-                                        database.users.map {
-                                            mapOf(
-                                                PostgresqlStandaloneService.NAME to it.name,
-                                                PostgresqlStandaloneService.ADMIN to it.admin,
-                                                PostgresqlStandaloneService.READ to it.read,
-                                                PostgresqlStandaloneService.WRITE to it.write,
-                                            )
-                                        },
-                                )
-                            },
+                        PostgresqlStandaloneServiceConfig.DATABASES to
+                            PostgresqlStandaloneServiceConfig.databaseAttributes(
+                                databases.map { database ->
+                                    PostgresqlDatabaseConfiguration(
+                                        database.name,
+                                        database.users.map { PostgresqlDatabaseUserConfiguration(it.name, it.admin, it.read, it.write) },
+                                    )
+                                },
+                            ),
                     )
                 }.orEmpty()
 
@@ -171,8 +168,10 @@ class PostgresqlStandaloneController(
         // shows are both this deployment's
         val deployment = deploymentService.listActive(id, permissions).firstOrNull()
 
+        val config = PostgresqlStandaloneServiceConfig.from(configuration)
+
         return toResponse(
-            version = postgresqlStandaloneService.version(configuration),
+            version = config.version,
             port = PostgresqlStandaloneService.PORT,
             superuser = PostgresqlStandaloneService.SUPERUSER,
             // a service created before the secret existed has none; the response says so as an
@@ -180,7 +179,7 @@ class PostgresqlStandaloneController(
             password = postgresqlStandaloneService.password(id).orEmpty(),
             // a role whose password went missing reads as an empty one, for the same reason
             databases =
-                postgresqlStandaloneService.databases(configuration).map { database ->
+                config.databases.map { database ->
                     PostgresqlDatabaseResponse(
                         database.name,
                         database.name,

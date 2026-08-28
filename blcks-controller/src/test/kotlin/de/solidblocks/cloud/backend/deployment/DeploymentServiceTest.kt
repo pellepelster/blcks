@@ -5,10 +5,11 @@ import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.cloud.backend.Constants.JOB_DATA_ENTITY_ID_KEY
-import de.solidblocks.cloud.backend.service.JavaSpringService
-import de.solidblocks.cloud.backend.service.ServiceService
-import de.solidblocks.cloud.backend.service.executableJarBytes
 import de.solidblocks.cloud.controller.jobs.DisableJobs
+import de.solidblocks.cloud.controller.service.ServiceService
+import de.solidblocks.cloud.controller.service.executableJarBytes
+import de.solidblocks.cloud.controller.services.javaspring.JavaSpringService
+import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.controller.testsupport.hasJob
 import de.solidblocks.cloud.controller.testsupport.jobKeyFor
@@ -102,7 +103,7 @@ class DeploymentServiceTest
         ): Int {
             serviceService.update(
                 service,
-                mapOf(JavaSpringService.ARTIFACT to artifact, "foo" to foo),
+                mapOf(JavaSpringServiceConfig.ARTIFACT to artifact, "foo" to foo),
                 adminPermissions(),
             )
             return servicesRepository.latestConfigurationVersion(service)!!
@@ -280,7 +281,7 @@ class DeploymentServiceTest
 
             deployment.version shouldBe firstVersion
             val configuration = serviceService.getConfiguration(service, adminPermissions(), deployment.version)!!
-            configuration[JavaSpringService.ARTIFACT] shouldBe first.id.uuid.toString()
+            configuration[JavaSpringServiceConfig.ARTIFACT] shouldBe first.id.uuid.toString()
             configuration["foo"] shouldBe "bar"
         }
 

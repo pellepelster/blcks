@@ -3,11 +3,11 @@ package de.solidblocks.cloud.backend.deployment
 import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.cloud.backend.server.ServerService
-import de.solidblocks.cloud.backend.service.ServiceManagerRegistry
-import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.controller.jobs.BaseResourceGroupApplyJob
 import de.solidblocks.cloud.controller.providers.ProviderCredentialsService
 import de.solidblocks.cloud.controller.provisioner.AnsibleTarget
+import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
+import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.deployments.DeploymentsRepository

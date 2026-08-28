@@ -1,7 +1,7 @@
 package de.solidblocks.cloud.backend.s3
 
 import de.solidblocks.base.StorageConstants
-import de.solidblocks.cloud.backend.service.PagesService
+import de.solidblocks.cloud.controller.services.pages.PagesService
 import de.solidblocks.s3.storage.S3BucketPathResolver
 import de.solidblocks.storage.BlobPath
 import org.springframework.context.annotation.Lazy

@@ -3,8 +3,8 @@ package de.solidblocks.cloud.controller.testsupport
 import de.solidblocks.base.entities.ProviderName
 import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
-import de.solidblocks.cloud.backend.service.PagesService
-import de.solidblocks.cloud.backend.service.ServiceService
+import de.solidblocks.cloud.controller.service.ServiceService
+import de.solidblocks.cloud.controller.services.pages.PagesService
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.servertypes.DiskType
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity

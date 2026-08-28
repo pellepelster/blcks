@@ -2,11 +2,11 @@ package de.solidblocks.cloud.controller.utils
 
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.entities.DomainName
-import de.solidblocks.cloud.backend.service.model.LengthValidator
-import de.solidblocks.cloud.backend.service.model.RegexValidator
-import de.solidblocks.cloud.backend.service.model.RequiredValidator
-import de.solidblocks.cloud.backend.service.model.Validator
-import de.solidblocks.cloud.backend.service.model.validate
+import de.solidblocks.cloud.controller.service.model.LengthValidator
+import de.solidblocks.cloud.controller.service.model.RegexValidator
+import de.solidblocks.cloud.controller.service.model.RequiredValidator
+import de.solidblocks.cloud.controller.service.model.Validator
+import de.solidblocks.cloud.controller.service.model.validate
 
 val domainNameValidators: List<Validator> =
     listOf(

@@ -1,7 +1,6 @@
 package de.solidblocks.cloud.controller.services.javaspring.model
 
-import de.solidblocks.cloud.backend.service.JavaSpringService
-import de.solidblocks.cloud.backend.service.model.ServiceLinkConfigurationOption
+import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig
 import de.solidblocks.cloud.controller.services.model.ServiceLinkResponse
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.services.ServiceStatus
@@ -35,8 +34,9 @@ data class JavaSpringResponse(
     val links: List<ServiceLinkResponse>,
 )
 
-fun ServiceEntity.toResponse(configuration: Map<String, Any>): JavaSpringResponse =
-    JavaSpringResponse(
+fun ServiceEntity.toResponse(configuration: Map<String, Any>): JavaSpringResponse {
+    val config = JavaSpringServiceConfig.from(configuration)
+    return JavaSpringResponse(
         id = id.uuid.toString(),
         name = name.name,
         type = type,
@@ -45,19 +45,9 @@ fun ServiceEntity.toResponse(configuration: Map<String, Any>): JavaSpringRespons
         health = health.status.name,
         created = created,
         updated = updated,
-        artifact = (configuration[JavaSpringService.ARTIFACT] as? String)?.takeIf { it.isNotBlank() },
-        ports =
-            (configuration[JavaSpringService.PORTS] as? List<*>).orEmpty().mapNotNull { entry ->
-                val item = entry as? Map<*, *> ?: return@mapNotNull null
-                val port = item["port"]?.toString()?.toIntOrNull() ?: return@mapNotNull null
-                JavaSpringPortResponse(port, item["protocol"]?.toString().orEmpty())
-            },
-        structuredLogging = configuration[JavaSpringService.STRUCTURED_LOGGING] as? Boolean ?: false,
-        links =
-            (configuration[JavaSpringService.LINKS] as? List<*>).orEmpty().mapNotNull { entry ->
-                val item = entry as? Map<*, *> ?: return@mapNotNull null
-                val service = item[ServiceLinkConfigurationOption.SERVICE]?.toString()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                val groups = (item[ServiceLinkConfigurationOption.GROUPS] as? List<*>).orEmpty().mapNotNull { it?.toString() }
-                ServiceLinkResponse(service, groups)
-            },
+        artifact = config.artifact?.uuid?.toString(),
+        ports = config.ports.map { JavaSpringPortResponse(it.port, it.protocol) },
+        structuredLogging = config.structuredLogging,
+        links = config.links.map { ServiceLinkResponse(it.target.uuid.toString(), it.groups.toList()) },
     )
+}

@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.controller.services.pages
 
 import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.base.entities.DomainId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.domain.DomainService
@@ -8,11 +9,12 @@ import de.solidblocks.cloud.backend.metrics.MetricsRange
 import de.solidblocks.cloud.backend.model.NamedResourceReferenceResponse
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
-import de.solidblocks.cloud.backend.service.PagesService
-import de.solidblocks.cloud.backend.service.ServiceService
+import de.solidblocks.cloud.controller.service.ServiceService
+import de.solidblocks.cloud.controller.services.pages.PagesService
 import de.solidblocks.cloud.controller.services.pages.model.CreatePageRequest
 import de.solidblocks.cloud.controller.services.pages.model.PageMetricsResponse
 import de.solidblocks.cloud.controller.services.pages.model.PageResponse
+import de.solidblocks.cloud.controller.services.pages.model.PagesServiceConfig
 import de.solidblocks.cloud.controller.services.pages.model.UpdatePageRequest
 import de.solidblocks.cloud.controller.services.pages.model.toResponse
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -145,7 +147,7 @@ class PagesController(
         val updated =
             serviceService.update(
                 ServiceId(id),
-                mapOf(PagesService.DOMAINS to request.domains.map { it.toString() }),
+                PagesServiceConfig(request.domains.map(::DomainId)).toConfiguration(),
                 permissions,
             ) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 

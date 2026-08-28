@@ -2,9 +2,9 @@ package de.solidblocks.cloud.controller.services.postgresqlstandalone
 
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantName
-import de.solidblocks.cloud.backend.service.PostgresqlStandaloneService
-import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
+import de.solidblocks.cloud.controller.service.ServiceService
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.CreatePostgresqlStandaloneRequest
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseRequest
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseUserRequest

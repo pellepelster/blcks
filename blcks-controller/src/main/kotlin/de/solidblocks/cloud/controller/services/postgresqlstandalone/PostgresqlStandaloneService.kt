@@ -1,0 +1,592 @@
+package de.solidblocks.cloud.controller.services.postgresqlstandalone
+
+import de.solidblocks.base.ErrorCodes
+import de.solidblocks.base.ErrorMessage
+import de.solidblocks.base.RandomSecrets
+import de.solidblocks.base.StorageConstants
+import de.solidblocks.base.StorageType
+import de.solidblocks.base.entities.ServerResourceId
+import de.solidblocks.base.entities.ServiceId
+import de.solidblocks.cloud.ansible.roles.CommonRole
+import de.solidblocks.cloud.ansible.roles.PostgresStandaloneRole
+import de.solidblocks.cloud.ansible.roles.StorageRole
+import de.solidblocks.cloud.ansible.roles.VectorFileFormat
+import de.solidblocks.cloud.ansible.roles.VectorServiceRole
+import de.solidblocks.cloud.api.ensureDataVolumeDevice
+import de.solidblocks.cloud.api.resources.BaseInfrastructureResource
+import de.solidblocks.cloud.api.resources.ResourceGroup
+import de.solidblocks.cloud.backend.log.ActivityLogMessage
+import de.solidblocks.cloud.backend.server.ServerService
+import de.solidblocks.cloud.controller.providers.ServerResourcesFactoryRegistry
+import de.solidblocks.cloud.controller.service.ServiceManager
+import de.solidblocks.cloud.controller.service.ServiceService
+import de.solidblocks.cloud.controller.service.model.BooleanConfigurationOption
+import de.solidblocks.cloud.controller.service.model.ChoiceConfigurationOption
+import de.solidblocks.cloud.controller.service.model.ConfigurationOptionContainer
+import de.solidblocks.cloud.controller.service.model.ConfigurationOptionContainerType
+import de.solidblocks.cloud.controller.service.model.ConfigurationWizardStep
+import de.solidblocks.cloud.controller.service.model.DropdownChoice
+import de.solidblocks.cloud.controller.service.model.ListConfigurationOption
+import de.solidblocks.cloud.controller.service.model.RegexValidator
+import de.solidblocks.cloud.controller.service.model.RequiredValidator
+import de.solidblocks.cloud.controller.service.model.ServiceFrontendConfiguration
+import de.solidblocks.cloud.controller.service.model.ServiceFrontendConfigurationCreateWizard
+import de.solidblocks.cloud.controller.service.model.ServiceFrontendConfigurationEditor
+import de.solidblocks.cloud.controller.service.model.ServiceLinkVariable
+import de.solidblocks.cloud.controller.service.model.ServiceLinkVariableGroup
+import de.solidblocks.cloud.controller.service.model.TextConfigurationOption
+import de.solidblocks.cloud.controller.service.model.validate
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig.Companion.ADMIN
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig.Companion.DATABASES
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig.Companion.NAME
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig.Companion.READ
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig.Companion.USERS
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig.Companion.VERSION
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig.Companion.WRITE
+import de.solidblocks.cloud.model.ModelConstants
+import de.solidblocks.cloud.model.deployments.DeploymentEntity
+import de.solidblocks.cloud.model.references.TenantEntityReference
+import de.solidblocks.cloud.model.resources.ResourcePermissions
+import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.secrets.SecretType
+import de.solidblocks.cloud.model.secrets.SecretType.ServicePostgresqlUserPassword
+import de.solidblocks.cloud.model.services.ServiceEntity
+import de.solidblocks.core.lookup.SecretLookup
+import de.solidblocks.core.secret.SecretService
+import de.solidblocks.provisioner.ansible.AnsibleRoles
+import de.solidblocks.provisioner.postgresql.PostgresqlInstance
+import de.solidblocks.provisioner.postgresql.database.PostgresqlDatabase
+import de.solidblocks.provisioner.postgresql.grant.PostgresqlDatabaseGrant
+import de.solidblocks.provisioner.postgresql.user.PostgresqlUser
+import de.solidblocks.victorialogs.LogsTenant
+import de.solidblocks.victorialogs.LogsTokenMinter
+import de.solidblocks.victorialogs.VictoriaLogsProperties
+import org.springframework.context.annotation.Lazy
+import org.springframework.stereotype.Component
+
+@Component
+class PostgresqlStandaloneService(
+    private val serverService: ServerService,
+    private val serverResourcesFactoryRegistry: ServerResourcesFactoryRegistry,
+    private val secretService: SecretService,
+    private val victoriaLogsProperties: VictoriaLogsProperties,
+    private val logsTokenMinter: LogsTokenMinter,
+    @Lazy private val serviceService: ServiceService,
+) : ServiceManager {
+    override val type = TYPE
+
+    private val versionChoices = SUPPORTED_VERSIONS.map { DropdownChoice("PostgreSQL $it", "$it") }
+
+    private val createVersionOption =
+        ChoiceConfigurationOption.dropdown(
+            VERSION,
+            choices = versionChoices,
+            required = true,
+            title = "Version",
+            description = "The PostgreSQL major version this instance runs. It cannot be changed afterwards.",
+        )
+
+    private val versionOption =
+        ChoiceConfigurationOption.dropdown(
+            VERSION,
+            choices = versionChoices,
+            title = "Version",
+            description = "The PostgreSQL major version this instance runs; chosen on create.",
+            readonly = true,
+        )
+
+    private val usersOption =
+        ListConfigurationOption(
+            attribute = USERS,
+            options =
+                listOf(
+                    TextConfigurationOption(
+                        NAME,
+                        required = true,
+                        title = "Name",
+                        validators = listOf(RequiredValidator(), identifierValidator("user")),
+                    ),
+                    BooleanConfigurationOption(
+                        ADMIN,
+                        title = "Admin",
+                        description = "May create and drop tables, and read and write all of them.",
+                    ),
+                    BooleanConfigurationOption(READ, title = "Read", description = "May read all tables."),
+                    BooleanConfigurationOption(WRITE, title = "Write", description = "May insert, update and delete rows."),
+                ),
+            title = "Users",
+            description =
+                "The users that may reach this database. A user that is removed here keeps the " +
+                    "permissions it was given until they are taken away on the instance.",
+            summary = "{$NAME}",
+        )
+
+    private val databasesOption =
+        ListConfigurationOption(
+            attribute = DATABASES,
+            options =
+                listOf(
+                    TextConfigurationOption(
+                        NAME,
+                        required = true,
+                        title = "Name",
+                        validators = listOf(RequiredValidator(), identifierValidator("database")),
+                    ),
+                ),
+            title = "Databases",
+            description =
+                "The databases this instance holds. Each database is owned by a role with the " +
+                    "same name. A database that is removed here stays on the instance.",
+            summary = "{$NAME}",
+            lists = listOf(usersOption),
+        )
+
+    override val frontendConfiguration =
+        ServiceFrontendConfiguration(
+            type,
+            ServiceFrontendConfigurationCreateWizard(
+                "PostgreSQL",
+                listOf(
+                    ConfigurationWizardStep(
+                        id = INSTANCE_STEP,
+                        title = "Instance",
+                        description = "The version is fixed for the life of the instance.",
+                        children =
+                            listOf(
+                                ConfigurationOptionContainer(
+                                    id = INSTANCE_STEP,
+                                    type = ConfigurationOptionContainerType.vertical,
+                                    options = listOf(createVersionOption),
+                                ),
+                            ),
+                    ),
+                ),
+                description = "PostgreSQL databases, installed and kept running",
+            ),
+            ServiceFrontendConfigurationEditor(
+                "PostgreSQL",
+                listOf(
+                    ConfigurationOptionContainer(
+                        id = "general",
+                        type = ConfigurationOptionContainerType.vertical,
+                        title = "General",
+                        options =
+                            listOf(
+                                TextConfigurationOption("name", title = "Name", readonly = true),
+                                versionOption,
+                            ),
+                    ),
+                    ConfigurationOptionContainer(
+                        id = CONTENTS_SECTION,
+                        type = ConfigurationOptionContainerType.vertical,
+                        title = "Databases",
+                        description = "What the instance holds, and who may use it.",
+                        options = listOf(databasesOption),
+                    ),
+                ),
+            ),
+        )
+
+    override fun defaultConfiguration(configuration: Map<String, Any>): Map<String, Any> {
+        val withVersion =
+            if (configuration.containsKey(VERSION)) configuration else configuration + (VERSION to "$DEFAULT_VERSION")
+
+        return if (withVersion.containsKey(DATABASES)) withVersion else withVersion + (DATABASES to emptyList<Any>())
+    }
+
+    override fun validateStep(
+        stepId: String,
+        attributes: Map<String, Any>,
+    ): List<ErrorMessage> =
+        if (stepId == INSTANCE_STEP) {
+            frontendConfiguration.create.validate(attributes, createVersionOption)
+        } else {
+            emptyList()
+        }
+
+    override fun validateOnCreate(
+        tenant: TenantEntityReference,
+        name: String,
+        configuration: Map<String, Any>,
+    ): List<ErrorMessage> = frontendConfiguration.create.validate(configuration, createVersionOption) + validateContents(configuration)
+
+    override fun validateOnUpdate(
+        existing: ServiceEntity,
+        configuration: Map<String, Any>,
+    ): List<ErrorMessage> {
+        val permissions = ResourcePermissions.tenantPermissions(existing.resourceGroup.tenant.name)
+        val stored = serviceService.getConfiguration(existing.id, permissions).orEmpty()
+
+        val current = PostgresqlStandaloneServiceConfig.from(stored).version
+        val posted = PostgresqlStandaloneServiceConfig.from(configuration).version
+        if (current == posted) return validateContents(configuration)
+
+        return listOf(
+            ErrorMessage(
+                ErrorCodes.IMMUTABLE,
+                versionOption.attribute,
+                "the version of '${existing.name.name}' is '$current' and cannot be changed",
+            ),
+        )
+    }
+
+    private fun validateContents(configuration: Map<String, Any>): List<ErrorMessage> {
+        val optionErrors = frontendConfiguration.editor.validate(configuration, databasesOption)
+        if (optionErrors.isNotEmpty()) return optionErrors
+
+        val databases = PostgresqlStandaloneServiceConfig.from(configuration).databases
+
+        val duplicateDatabases =
+            databases
+                .map { it.name }
+                .duplicates()
+                .map { ErrorMessage(ErrorCodes.DUPLICATE_VALUE, databasesOption.attribute, "database '$it' is listed twice") }
+
+        val duplicateUsers =
+            databases.flatMap { database ->
+                database.users
+                    .map { it.name }
+                    .duplicates()
+                    .map {
+                        ErrorMessage(
+                            ErrorCodes.DUPLICATE_VALUE,
+                            databasesOption.attribute,
+                            "user '$it' is listed twice for database '${database.name}'",
+                        )
+                    }
+            }
+
+        val names = databases.map { it.name }.toSet()
+        val usersNamedAfterADatabase =
+            databases
+                .flatMap { it.users }
+                .map { it.name }
+                .filter { it in names }
+                .distinct()
+                .map {
+                    ErrorMessage(
+                        ErrorCodes.DUPLICATE_VALUE,
+                        databasesOption.attribute,
+                        "'$it' is the name of a database, so it is already the name of that database's owner",
+                    )
+                }
+
+        val reserved =
+            (databases.map { it.name } + databases.flatMap { database -> database.users.map { it.name } })
+                .filter { it in RESERVED_NAMES }
+                .distinct()
+                .map { ErrorMessage(ErrorCodes.REJECTED, databasesOption.attribute, "'$it' is reserved by the instance itself") }
+
+        return duplicateDatabases + duplicateUsers + usersNamedAfterADatabase + reserved
+    }
+
+    override fun afterCreate(
+        service: ServiceEntity,
+        configuration: Map<String, Any>,
+        permissions: ResourcePermissions,
+    ) {
+        secretService.create(SecretType.ServicePostgresqlPassword, service.id, RandomSecrets.urlSafeToken())
+        createMissingRolePasswords(service, configuration)
+    }
+
+    override fun afterUpdate(
+        service: ServiceEntity,
+        configuration: Map<String, Any>,
+        permissions: ResourcePermissions,
+    ) = createMissingRolePasswords(service, configuration).map { ActivityLogMessage("password created for postgresql role '$it'") }
+
+    private fun createMissingRolePasswords(
+        service: ServiceEntity,
+        configuration: Map<String, Any>,
+    ): List<String> =
+        PostgresqlStandaloneServiceConfig
+            .from(configuration)
+            .roleNames()
+            .filter { secretService.get(ServicePostgresqlUserPassword(it), service.id) == null }
+            .onEach { secretService.create(ServicePostgresqlUserPassword(it), service.id, RandomSecrets.urlSafeToken()) }
+
+    fun rolePassword(
+        id: ServiceId,
+        role: String,
+    ): String? = secretService.get(ServicePostgresqlUserPassword(role), id)
+
+    fun password(id: ServiceId): String? = secretService.get(SecretType.ServicePostgresqlPassword, id)
+
+    override fun validateOnDeploy(
+        service: ServiceEntity,
+        configuration: Map<String, Any>,
+    ): List<ErrorMessage> =
+        if (password(service.id) != null) {
+            emptyList()
+        } else {
+            listOf(
+                ErrorMessage(
+                    ErrorCodes.REJECTED,
+                    "",
+                    "service '${service.name.name}' has no superuser password",
+                ),
+            )
+        }
+
+    override fun linkVariableGroups(
+        service: ServiceEntity,
+        configuration: Map<String, Any>,
+    ): List<ServiceLinkVariableGroup> =
+        listOf(
+            ServiceLinkVariableGroup(
+                id = CONNECTION_GROUP,
+                title = "Connection",
+                description = "Where the instance listens.",
+                segment = null,
+                variables =
+                    listOf(
+                        ServiceLinkVariable(HOST_VARIABLE, "The address of the machine the instance runs on."),
+                        ServiceLinkVariable(PORT_VARIABLE, "The port the instance listens on."),
+                    ),
+            ),
+            ServiceLinkVariableGroup(
+                id = ADMIN_GROUP,
+                title = "Superuser",
+                description = "The account blcks makes databases and roles with. It may do anything on the instance.",
+                segment = ADMIN_SEGMENT,
+                variables =
+                    listOf(
+                        ServiceLinkVariable(USER_VARIABLE, "The name of the superuser."),
+                        ServiceLinkVariable(PASSWORD_VARIABLE, "The password of the superuser.", secret = true),
+                    ),
+            ),
+        ) +
+            PostgresqlStandaloneServiceConfig.from(configuration).databases.map { database ->
+                ServiceLinkVariableGroup(
+                    id = databaseGroupId(database.name),
+                    title = "Database '${database.name}'",
+                    description = "The database and its owner, which may do anything inside it.",
+                    segment = database.name,
+                    variables =
+                        listOf(
+                            ServiceLinkVariable(DATABASE_VARIABLE, "The name of the database."),
+                            ServiceLinkVariable(USER_VARIABLE, "The owner of the database."),
+                            ServiceLinkVariable(PASSWORD_VARIABLE, "The password of the owner.", secret = true),
+                        ),
+                )
+            }
+
+    override fun linkVariableValues(
+        deployment: DeploymentEntity,
+        configuration: Map<String, Any>,
+    ): Map<String, Map<String, String>> {
+        val service = deployment.service
+        val server =
+            deployment.server
+                ?: throw IllegalStateException("${deployment.logText()} has no server to link to")
+        val host =
+            serverService.get(server.id, adminPermissions())?.server?.ipAddressV4
+                ?: throw IllegalStateException("${deployment.logText()} has no address to link to yet")
+        val password =
+            password(service.id)
+                ?: throw IllegalStateException("${service.logText()} has no superuser password")
+
+        val databases =
+            PostgresqlStandaloneServiceConfig.from(configuration).databases.associate { database ->
+                val ownerPassword =
+                    rolePassword(service.id, database.name)
+                        ?: throw IllegalStateException("${service.logText()} has no password for database '${database.name}'")
+                databaseGroupId(database.name) to
+                    mapOf(
+                        DATABASE_VARIABLE to database.name,
+                        USER_VARIABLE to database.name,
+                        PASSWORD_VARIABLE to ownerPassword,
+                    )
+            }
+
+        return mapOf(
+            CONNECTION_GROUP to mapOf(HOST_VARIABLE to host, PORT_VARIABLE to PORT.toString()),
+            ADMIN_GROUP to mapOf(USER_VARIABLE to SUPERUSER, PASSWORD_VARIABLE to password),
+        ) + databases
+    }
+
+    override fun createResourceGroup(deployment: DeploymentEntity): ResourceGroup {
+        val groupName = ModelConstants.resourceGroupName(deployment)
+
+        val server = deployment.server ?: return ResourceGroup(groupName)
+
+        val view =
+            serverService.get(server.id, adminPermissions())
+                ?: throw IllegalStateException("deployment ${deployment.id.uuid} references unknown server ${server.id.uuid}")
+
+        val machine =
+            serverResourcesFactoryRegistry
+                .forProvider(view.serverType.provider)
+                .lookup(server.name.name)
+
+        val roles =
+            AnsibleRoles(
+                machine,
+                SecretLookup(SecretType.ServerSshPrivateKey, server.id),
+            ) {
+                val postgres = postgresRole(deployment, version(deployment))
+
+                listOf(
+                    CommonRole(),
+                    StorageRole(it.ensureDataVolumeDevice(machine)),
+                    postgres,
+                    vectorServiceRole(deployment, server.resourceId, postgres),
+                )
+            }
+
+        val sshPrivateKey = SecretLookup(SecretType.ServerSshPrivateKey, server.id)
+        val instance =
+            PostgresqlInstance(
+                machine,
+                sshPrivateKey,
+                SUPERUSER,
+                SecretLookup(SecretType.ServicePostgresqlPassword, deployment.service.id),
+                PORT,
+            )
+
+        return ResourceGroup(groupName, listOf(roles) + contents(deployment, instance, roles))
+    }
+
+    private fun contents(
+        deployment: DeploymentEntity,
+        instance: PostgresqlInstance,
+        roles: AnsibleRoles,
+    ): List<BaseInfrastructureResource<*>> {
+        val service = deployment.service
+        val config = config(deployment)
+
+        val allRoles = mutableMapOf<String, PostgresqlUser>()
+
+        fun role(name: String) = allRoles.getOrPut(name) { postgresqlUser(service.id, name, instance, roles) }
+
+        val grants = mutableListOf<PostgresqlDatabaseGrant>()
+        val databases =
+            config.databases.map { database ->
+                val owner = role(database.name)
+                val resource = PostgresqlDatabase(database.name, owner, instance, setOf(roles))
+
+                database.users.forEach { user ->
+                    grants.add(
+                        PostgresqlDatabaseGrant(
+                            role(user.name),
+                            resource,
+                            user.admin,
+                            user.read,
+                            user.write,
+                            instance,
+                            setOf(roles),
+                        ),
+                    )
+                }
+
+                resource
+            }
+
+        return allRoles.values + databases + grants
+    }
+
+    private fun postgresqlUser(
+        service: ServiceId,
+        name: String,
+        instance: PostgresqlInstance,
+        roles: AnsibleRoles,
+    ) = PostgresqlUser(name, SecretLookup(ServicePostgresqlUserPassword(name), service), instance, setOf(roles))
+
+    private fun postgresRole(
+        deployment: DeploymentEntity,
+        version: Int,
+    ): PostgresStandaloneRole {
+        val service = deployment.service
+        val password =
+            password(service.id)
+                ?: throw IllegalStateException("${service.logText()} has no superuser password")
+
+        return PostgresStandaloneRole(
+            id = service.resourceId.id,
+            baseDataDir = ModelConstants.deploymentDataDir(StorageType.VOLUME, deployment, StorageConstants.POSTGRESQL_DIRECTORY),
+            password = password,
+            port = PORT,
+            version = version,
+        )
+    }
+
+    private fun vectorServiceRole(
+        deployment: DeploymentEntity,
+        serverResourceId: ServerResourceId,
+        postgres: PostgresStandaloneRole,
+    ): VectorServiceRole {
+        val service = deployment.service
+        val tenant = LogsTenant(service.resourceGroup.tenant.logsAccountId, deployment.environment.logsProjectId)
+
+        return VectorServiceRole(
+            units = listOf(unitName(service.resourceId.id, postgres.version)),
+            logFiles = listOf("${postgres.logDir}/*.json"),
+            logFilesFormat = VectorFileFormat.postgres_json,
+            logFilesGroup = LOG_GROUP,
+            tenantResourceId = service.resourceGroup.tenant.resourceId,
+            environmentResourceId = deployment.environment.resourceId,
+            serviceResourceId = service.resourceId,
+            deploymentResourceId = deployment.resourceId,
+            serverResourceId = serverResourceId,
+            victoriaLogsUrl = victoriaLogsProperties.effectiveIngestUrl,
+            victoriaLogsToken = logsTokenMinter.mint(serverResourceId, tenant),
+            dataDir = ModelConstants.deploymentDataDir(StorageType.LOCAL, deployment, StorageConstants.VECTOR_DIRECTORY),
+            structuredLogging = false,
+        )
+    }
+
+    private fun version(deployment: DeploymentEntity): Int = config(deployment).version
+
+    private fun config(deployment: DeploymentEntity): PostgresqlStandaloneServiceConfig {
+        val service = deployment.service
+        val permissions = ResourcePermissions.tenantPermissions(service.resourceGroup.tenant.name)
+        return PostgresqlStandaloneServiceConfig.from(
+            serviceService.getConfiguration(service.id, permissions, deployment.version).orEmpty(),
+        )
+    }
+
+    companion object {
+        const val TYPE = "postgresql-standalone"
+
+        const val CONTENTS_SECTION = "contents"
+
+        val RESERVED_NAMES = setOf(SUPERUSER, "postgres", "template0", "template1")
+
+        const val INSTANCE_STEP = "instance"
+
+        val SUPPORTED_VERSIONS = listOf(16, 17, 18)
+
+        val DEFAULT_VERSION = SUPPORTED_VERSIONS.max()
+
+        const val PORT = 5432
+
+        const val SUPERUSER = "rds"
+
+        const val CONNECTION_GROUP = "connection"
+        const val ADMIN_GROUP = "admin"
+        const val ADMIN_SEGMENT = "ADMIN"
+        const val HOST_VARIABLE = "HOST"
+        const val PORT_VARIABLE = "PORT"
+        const val USER_VARIABLE = "USER"
+        const val PASSWORD_VARIABLE = "PASSWORD"
+        const val DATABASE_VARIABLE = "DATABASE"
+
+        fun databaseGroupId(database: String) = "database:$database"
+
+        const val LOG_GROUP = "postgres"
+
+        fun unitName(
+            instanceId: String,
+            version: Int,
+        ) = "postgresql@$version-$instanceId.service"
+    }
+}
+
+private fun identifierValidator(kind: String) =
+    RegexValidator(
+        "[a-z][a-z0-9_-]{0,62}",
+        "a $kind name starts with a lowercase letter and continues with lowercase letters, digits, underscores or dashes",
+    )
+
+private fun List<String>.duplicates() = groupingBy { it }.eachCount().filterValues { it > 1 }.keys

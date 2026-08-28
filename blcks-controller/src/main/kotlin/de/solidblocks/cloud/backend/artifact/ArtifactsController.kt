@@ -7,10 +7,10 @@ import de.solidblocks.cloud.backend.artifact.model.toResponse
 import de.solidblocks.cloud.backend.download.blobDownload
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
-import de.solidblocks.cloud.backend.service.ServiceManagerRegistry
-import de.solidblocks.cloud.backend.service.ServiceService
-import de.solidblocks.cloud.backend.service.model.ArtifactConfigurationOption
-import de.solidblocks.cloud.backend.service.model.artifactOptions
+import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
+import de.solidblocks.cloud.controller.service.ServiceService
+import de.solidblocks.cloud.controller.service.model.ArtifactConfigurationOption
+import de.solidblocks.cloud.controller.service.model.artifactOptions
 import de.solidblocks.cloud.model.artifacts.ArtifactType
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.services.ServiceEntity

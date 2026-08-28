@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.base.entities.EntityResourceId
+import de.solidblocks.cloud.controller.services.javaspring.JavaSpringService
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.victorialogs.LogRecord
@@ -39,7 +40,7 @@ data class DeploymentLogPage(
 /**
  * Reads the journal a deployment's machine shipped to the log store: the records the
  * vector_service role labelled with this deployment, filed under the tenant and environment the
- * machine's token names - the same pair [de.solidblocks.cloud.backend.service.JavaSpringService]
+ * machine's token names - the same pair [de.solidblocks.cloud.controller.services.javaspring.JavaSpringService]
  * mints that token for, never the root tenant the platform's own writers use.
  *
  * A page is read newest first out of a window that ends at [page]'s `until`: the caller freezes

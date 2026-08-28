@@ -1,6 +1,6 @@
 package de.solidblocks.cloud.backend.s3
 
-import de.solidblocks.cloud.backend.service.PagesService
+import de.solidblocks.cloud.controller.services.pages.PagesService
 import de.solidblocks.s3.S3AccessCallback
 import de.solidblocks.s3.S3AccessResult
 import de.solidblocks.s3.S3Operation

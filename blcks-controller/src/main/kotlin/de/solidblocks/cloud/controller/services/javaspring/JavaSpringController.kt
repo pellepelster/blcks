@@ -3,11 +3,13 @@ package de.solidblocks.cloud.controller.services.javaspring
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
-import de.solidblocks.cloud.backend.service.JavaSpringService
-import de.solidblocks.cloud.backend.service.ServiceService
-import de.solidblocks.cloud.backend.service.model.ServiceLinkConfigurationOption
+import de.solidblocks.cloud.controller.service.ServiceService
+import de.solidblocks.cloud.controller.service.model.ServiceLinkConfiguration
+import de.solidblocks.cloud.controller.services.javaspring.JavaSpringService
 import de.solidblocks.cloud.controller.services.javaspring.model.CreateJavaSpringRequest
+import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringPort
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringResponse
+import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig
 import de.solidblocks.cloud.controller.services.javaspring.model.UpdateJavaSpringRequest
 import de.solidblocks.cloud.controller.services.javaspring.model.toResponse
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -122,21 +124,20 @@ class JavaSpringController(
         // update, which merges it over the stored configuration.
         val configuration =
             buildMap {
-                put(JavaSpringService.ARTIFACT, request.artifact.orEmpty())
+                put(JavaSpringServiceConfig.ARTIFACT, request.artifact.orEmpty())
                 request.ports?.let { ports ->
-                    // the configuration keeps option values as strings, the port included
-                    put(JavaSpringService.PORTS, ports.map { mapOf("port" to it.port.toString(), "protocol" to it.protocol) })
+                    put(
+                        JavaSpringServiceConfig.PORTS,
+                        JavaSpringServiceConfig.portAttributes(ports.map { JavaSpringPort(it.port, it.protocol) }),
+                    )
                 }
-                request.structuredLogging?.let { put(JavaSpringService.STRUCTURED_LOGGING, it) }
+                request.structuredLogging?.let { put(JavaSpringServiceConfig.STRUCTURED_LOGGING, it) }
                 request.links?.let { links ->
                     put(
-                        JavaSpringService.LINKS,
-                        links.map {
-                            mapOf(
-                                ServiceLinkConfigurationOption.SERVICE to it.service.toString(),
-                                ServiceLinkConfigurationOption.GROUPS to it.groups,
-                            )
-                        },
+                        JavaSpringServiceConfig.LINKS,
+                        JavaSpringServiceConfig.linkAttributes(
+                            links.map { ServiceLinkConfiguration(ServiceId(it.service), it.groups.toSet()) },
+                        ),
                     )
                 }
             }

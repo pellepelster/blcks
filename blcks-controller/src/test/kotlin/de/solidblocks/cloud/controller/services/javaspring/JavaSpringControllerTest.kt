@@ -3,9 +3,9 @@ package de.solidblocks.cloud.controller.services.javaspring
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.deployment.DeploymentService
-import de.solidblocks.cloud.backend.service.JavaSpringService
-import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
+import de.solidblocks.cloud.controller.service.ServiceService
+import de.solidblocks.cloud.controller.services.javaspring.JavaSpringService
 import de.solidblocks.cloud.controller.services.javaspring.model.CreateJavaSpringRequest
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringPortRequest
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringPortResponse

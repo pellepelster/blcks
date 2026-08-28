@@ -5,6 +5,11 @@ import de.solidblocks.cloud.backend.metrics.MetricsRange
 import de.solidblocks.cloud.backend.metrics.TimeSeriesGrid
 import de.solidblocks.cloud.backend.metrics.UserAgentClassifier
 import de.solidblocks.cloud.backend.metrics.UserAgentGroup
+import de.solidblocks.cloud.controller.services.pages.model.PageMetrics
+import de.solidblocks.cloud.controller.services.pages.model.PageMetricsSeries
+import de.solidblocks.cloud.controller.services.pages.model.PageMetricsStatusCodeSeries
+import de.solidblocks.cloud.controller.services.pages.model.PageUserAgentSummary
+import de.solidblocks.cloud.controller.services.pages.model.StatusClass
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.victorialogs.LogsTenant
 import de.solidblocks.victorialogs.StatsSeries

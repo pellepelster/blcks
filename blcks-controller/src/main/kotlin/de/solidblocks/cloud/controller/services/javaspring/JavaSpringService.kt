@@ -1,0 +1,406 @@
+package de.solidblocks.cloud.controller.services.javaspring
+
+import de.solidblocks.base.ErrorCodes
+import de.solidblocks.base.ErrorMessage
+import de.solidblocks.base.StorageConstants
+import de.solidblocks.base.StorageType
+import de.solidblocks.base.entities.ArtifactId
+import de.solidblocks.base.entities.ServerResourceId
+import de.solidblocks.base.entities.ServiceId
+import de.solidblocks.cloud.ansible.roles.CommonRole
+import de.solidblocks.cloud.ansible.roles.JavaServiceRole
+import de.solidblocks.cloud.ansible.roles.RoleFile
+import de.solidblocks.cloud.ansible.roles.StorageRole
+import de.solidblocks.cloud.ansible.roles.VectorServiceRole
+import de.solidblocks.cloud.api.ensureDataVolumeDevice
+import de.solidblocks.cloud.api.resources.ResourceGroup
+import de.solidblocks.cloud.backend.server.ServerService
+import de.solidblocks.cloud.controller.providers.ServerResourcesFactoryRegistry
+import de.solidblocks.cloud.controller.service.ServiceLinkService
+import de.solidblocks.cloud.controller.service.ServiceManager
+import de.solidblocks.cloud.controller.service.ServiceService
+import de.solidblocks.cloud.controller.service.model.ArtifactConfigurationOption
+import de.solidblocks.cloud.controller.service.model.BooleanConfigurationOption
+import de.solidblocks.cloud.controller.service.model.ChoiceConfigurationOption
+import de.solidblocks.cloud.controller.service.model.ConfigurationOptionContainer
+import de.solidblocks.cloud.controller.service.model.ConfigurationOptionContainerType
+import de.solidblocks.cloud.controller.service.model.DropdownChoice
+import de.solidblocks.cloud.controller.service.model.ListConfigurationOption
+import de.solidblocks.cloud.controller.service.model.NumberConfigurationOption
+import de.solidblocks.cloud.controller.service.model.RangeValidator
+import de.solidblocks.cloud.controller.service.model.RequiredValidator
+import de.solidblocks.cloud.controller.service.model.ServiceFrontendConfiguration
+import de.solidblocks.cloud.controller.service.model.ServiceFrontendConfigurationCreateWizard
+import de.solidblocks.cloud.controller.service.model.ServiceFrontendConfigurationEditor
+import de.solidblocks.cloud.controller.service.model.ServiceLinkConfigurationOption
+import de.solidblocks.cloud.controller.service.model.TextConfigurationOption
+import de.solidblocks.cloud.controller.service.model.validate
+import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringPort
+import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig
+import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig.Companion.ARTIFACT
+import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig.Companion.LINKS
+import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig.Companion.PORTS
+import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig.Companion.STRUCTURED_LOGGING
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService
+import de.solidblocks.cloud.model.ModelConstants
+import de.solidblocks.cloud.model.artifacts.ArtifactType
+import de.solidblocks.cloud.model.deployments.DeploymentEntity
+import de.solidblocks.cloud.model.resources.ResourcePermissions
+import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.secrets.SecretType
+import de.solidblocks.cloud.model.services.ServiceEntity
+import de.solidblocks.core.artifact.ArtifactService
+import de.solidblocks.core.lookup.SecretLookup
+import de.solidblocks.provisioner.ansible.AnsibleRoles
+import de.solidblocks.victorialogs.LogsTenant
+import de.solidblocks.victorialogs.LogsTokenMinter
+import de.solidblocks.victorialogs.VictoriaLogsProperties
+import org.springframework.context.annotation.Lazy
+import org.springframework.stereotype.Component
+
+@Component
+class JavaSpringService(
+    private val artifactService: ArtifactService,
+    private val serverService: ServerService,
+    private val serverResourcesFactoryRegistry: ServerResourcesFactoryRegistry,
+    private val victoriaLogsProperties: VictoriaLogsProperties,
+    private val logsTokenMinter: LogsTokenMinter,
+    @Lazy private val serviceService: ServiceService,
+    @Lazy private val serviceLinkService: ServiceLinkService,
+) : ServiceManager {
+    override val type = TYPE
+
+    private val artifactOption =
+        ArtifactConfigurationOption(
+            attribute = ARTIFACT,
+            artifactType = ArtifactType.JavaSpringJar.artifactName,
+            title = "Application archive",
+            description = "The jar or distribution this service runs. Uploading keeps the previous one, so a deployment can stay on it.",
+            accept = ".jar,.zip",
+            maxSizeBytes = MAX_JAR_SIZE_BYTES,
+        )
+
+    private val portsOption =
+        ListConfigurationOption(
+            attribute = PORTS,
+            options =
+                listOf(
+                    NumberConfigurationOption(
+                        "port",
+                        required = true,
+                        title = "Port",
+                        validators = listOf(RequiredValidator(), RangeValidator(min = 1, max = MAX_PORT)),
+                    ),
+                    ChoiceConfigurationOption.dropdown(
+                        "protocol",
+                        choices = listOf(DropdownChoice("HTTP", "http"), DropdownChoice("TCP", "tcp")),
+                        required = true,
+                        title = "Protocol",
+                    ),
+                ),
+            title = "Ports",
+            description = "The ports the application listens on.",
+            summary = "{port}/{protocol}",
+        )
+
+    private val structuredLoggingOption =
+        BooleanConfigurationOption(
+            attribute = STRUCTURED_LOGGING,
+            title = "Enable structured logging",
+            description =
+                "Write the application log as ECS json instead of plain text, so the log store keeps " +
+                    "the level, logger and stack trace as fields of their own.",
+        )
+
+    private val linksOption =
+        ServiceLinkConfigurationOption(
+            attribute = LINKS,
+            targetTypes = listOf(PostgresqlStandaloneService.TYPE),
+            title = "Links",
+            description = "Services this application is handed connection details of, as environment variables.",
+        )
+
+    override val frontendConfiguration =
+        ServiceFrontendConfiguration(
+            type,
+            ServiceFrontendConfigurationCreateWizard(
+                "Java Spring",
+                emptyList(),
+                description = "Spring Boot applications, deployed and run",
+            ),
+            ServiceFrontendConfigurationEditor(
+                "Java Spring",
+                listOf(
+                    ConfigurationOptionContainer(
+                        id = "general",
+                        type = ConfigurationOptionContainerType.vertical,
+                        title = "General",
+                        options =
+                            listOf(
+                                TextConfigurationOption("name", title = "Name", readonly = true),
+                                artifactOption,
+                            ),
+                    ),
+                    ConfigurationOptionContainer(
+                        id = "network",
+                        type = ConfigurationOptionContainerType.vertical,
+                        title = "Ports",
+                        options = listOf(portsOption),
+                    ),
+                    ConfigurationOptionContainer(
+                        id = "logging",
+                        type = ConfigurationOptionContainerType.vertical,
+                        title = "Logging",
+                        options = listOf(structuredLoggingOption),
+                    ),
+                    ConfigurationOptionContainer(
+                        id = "links",
+                        type = ConfigurationOptionContainerType.vertical,
+                        title = "Links",
+                        options = listOf(linksOption),
+                    ),
+                ),
+            ),
+        )
+
+    override fun createResourceGroup(deployment: DeploymentEntity): ResourceGroup {
+        val groupName = ModelConstants.resourceGroupName(deployment)
+
+        val server = deployment.server ?: return ResourceGroup(groupName)
+
+        val view =
+            serverService.get(server.id, adminPermissions())
+                ?: throw IllegalStateException("deployment ${deployment.id.uuid} references unknown server ${server.id.uuid}")
+
+        val machine =
+            serverResourcesFactoryRegistry
+                .forProvider(view.serverType.provider)
+                .lookup(server.name.name)
+
+        val roles =
+            AnsibleRoles(
+                machine,
+                SecretLookup(SecretType.ServerSshPrivateKey, server.id),
+            ) {
+                val structuredLogging = structuredLogging(deployment)
+
+                listOfNotNull(
+                    CommonRole(),
+                    StorageRole(it.ensureDataVolumeDevice(machine)),
+                    javaServiceRole(deployment, structuredLogging),
+                    vectorServiceRole(deployment, server.resourceId, structuredLogging),
+                )
+            }
+
+        return ResourceGroup(groupName, listOf(roles))
+    }
+
+    private fun vectorServiceRole(
+        deployment: DeploymentEntity,
+        serverResourceId: ServerResourceId,
+        structuredLogging: Boolean,
+    ): VectorServiceRole {
+        val service = deployment.service
+        val tenant = LogsTenant(service.resourceGroup.tenant.logsAccountId, deployment.environment.logsProjectId)
+
+        return VectorServiceRole(
+            units = listOf("${service.resourceId.id}.service"),
+            tenantResourceId = service.resourceGroup.tenant.resourceId,
+            environmentResourceId = deployment.environment.resourceId,
+            serviceResourceId = service.resourceId,
+            deploymentResourceId = deployment.resourceId,
+            serverResourceId = serverResourceId,
+            victoriaLogsUrl = victoriaLogsProperties.effectiveIngestUrl,
+            victoriaLogsToken = logsTokenMinter.mint(serverResourceId, tenant),
+            dataDir = ModelConstants.deploymentDataDir(StorageType.LOCAL, deployment, StorageConstants.VECTOR_DIRECTORY),
+            structuredLogging = structuredLogging,
+        )
+    }
+
+    private fun structuredLogging(deployment: DeploymentEntity): Boolean = config(deployment)?.structuredLogging ?: false
+
+    private fun config(deployment: DeploymentEntity): JavaSpringServiceConfig? {
+        val service = deployment.service
+        val permissions = ResourcePermissions.tenantPermissions(service.resourceGroup.tenant.name)
+        return serviceService.getConfiguration(service.id, permissions, deployment.version)?.let(JavaSpringServiceConfig::from)
+    }
+
+    private fun javaServiceRole(
+        deployment: DeploymentEntity,
+        structuredLogging: Boolean,
+    ): JavaServiceRole? {
+        val service = deployment.service
+        val permissions = ResourcePermissions.tenantPermissions(service.resourceGroup.tenant.name)
+
+        val config = config(deployment) ?: return null
+        val selected = config.artifact ?: return null
+
+        val artifact = artifactService.get(selected, permissions) ?: return null
+
+        val fileType =
+            artifactService.open(artifact)?.use { detectFileType(it) }
+                ?: throw IllegalStateException("artifact ${artifact.id.uuid} of service '${service.name.name}' has no content")
+
+        val file =
+            RoleFile(artifact.filename) {
+                artifactService.open(artifact)
+                    ?: throw IllegalStateException("artifact ${artifact.id.uuid} of service '${service.name.name}' has no content")
+            }
+
+        val environment = serviceLinkService.variables(deployment, config.links, permissions)
+
+        return when (fileType) {
+            is JavaSpringFileType.Jar ->
+                JavaServiceRole(service.resourceId.id, jar = file, structuredLogging = structuredLogging, environment = environment)
+            is JavaSpringFileType.Dist ->
+                JavaServiceRole(
+                    service.resourceId.id,
+                    zip = file,
+                    zipBin = fileType.bin,
+                    structuredLogging = structuredLogging,
+                    environment = environment,
+                )
+
+            is JavaSpringFileType.Error ->
+                throw IllegalStateException("'${artifact.filename}' of service '${service.name.name}' ${fileType.message}")
+        }
+    }
+
+    override fun defaultConfiguration(configuration: Map<String, Any>): Map<String, Any> {
+        val withPorts =
+            if (configuration.containsKey(PORTS)) {
+                configuration
+            } else {
+                configuration + (PORTS to JavaSpringServiceConfig.portAttributes(listOf(JavaSpringPort(DEFAULT_PORT, DEFAULT_PROTOCOL))))
+            }
+
+        return if (withPorts.containsKey(STRUCTURED_LOGGING)) withPorts else withPorts + (STRUCTURED_LOGGING to false)
+    }
+
+    override fun validateOnUpdate(
+        existing: ServiceEntity,
+        configuration: Map<String, Any>,
+    ): List<ErrorMessage> {
+        val config = JavaSpringServiceConfig.from(configuration)
+        return duplicatePorts(config) + validateSelectedArtifact(existing, config) +
+            (frontendConfiguration.editor.validate(configuration, linksOption).ifEmpty { validateLinks(existing, config) })
+    }
+
+    private fun validateLinks(
+        existing: ServiceEntity,
+        config: JavaSpringServiceConfig,
+    ): List<ErrorMessage> {
+        val permissions = ResourcePermissions.tenantPermissions(existing.resourceGroup.tenant.name)
+        val links = config.links
+
+        val duplicates =
+            links
+                .groupingBy { it.target }
+                .eachCount()
+                .filterValues { it > 1 }
+                .keys
+                .map { ErrorMessage(ErrorCodes.DUPLICATE_VALUE, linksOption.attribute, "service ${it.uuid} is linked more than once") }
+
+        val unresolvable =
+            links.flatMap { link ->
+                val target = serviceService.get(link.target, permissions)
+                when {
+                    target == null || target.type !in linksOption.targetTypes ->
+                        listOf(
+                            ErrorMessage(
+                                ErrorCodes.INVALID_LINK,
+                                linksOption.attribute,
+                                "${link.target.uuid} is not a service that can be linked",
+                            ),
+                        )
+                    target.id == existing.id ->
+                        listOf(ErrorMessage(ErrorCodes.INVALID_LINK, linksOption.attribute, "${existing.logText()} cannot link to itself"))
+                    else -> {
+                        val offered =
+                            serviceLinkService
+                                .groups(target.id, permissions)
+                                .orEmpty()
+                                .map { it.group.id }
+                                .toSet()
+                        (link.groups - offered).map {
+                            ErrorMessage(
+                                ErrorCodes.INVALID_LINK,
+                                linksOption.attribute,
+                                "${target.logText()} offers no variable group '$it'",
+                            )
+                        }
+                    }
+                }
+            }
+
+        return duplicates + unresolvable
+    }
+
+    override fun validateOnDeploy(
+        service: ServiceEntity,
+        configuration: Map<String, Any>,
+    ): List<ErrorMessage> {
+        val config = JavaSpringServiceConfig.from(configuration)
+        if (config.artifact == null) {
+            return listOf(
+                ErrorMessage(
+                    ErrorCodes.REQUIRED,
+                    artifactOption.attribute,
+                    "service '${service.name.name}' has no artifact to deploy",
+                ),
+            )
+        }
+        return validateSelectedArtifact(service, config)
+    }
+
+    private fun duplicatePorts(config: JavaSpringServiceConfig): List<ErrorMessage> =
+        config.ports
+            .map { "${it.port}/${it.protocol}" }
+            .groupingBy { it }
+            .eachCount()
+            .filterValues { it > 1 }
+            .keys
+            .map { ErrorMessage(ErrorCodes.DUPLICATE_VALUE, portsOption.attribute, "port '$it' is listed more than once") }
+
+    private fun validateSelectedArtifact(
+        existing: ServiceEntity,
+        config: JavaSpringServiceConfig,
+    ): List<ErrorMessage> {
+        val selected = config.artifact ?: return emptyList()
+
+        val permissions = ResourcePermissions.tenantPermissions(existing.resourceGroup.tenant.name)
+        val artifact = artifactService.get(selected, permissions)
+
+        if (artifact == null || artifact.scope != existing.id || artifact.type != ArtifactType.JavaSpringJar) {
+            return listOf(
+                ErrorMessage(ErrorCodes.UNKNOWN_ARTIFACT, artifactOption.attribute, "'${selected.uuid}' is not a jar of this service"),
+            )
+        }
+
+        val fileType = artifactService.open(artifact)?.use { detectFileType(it) } ?: return emptyList()
+
+        return when (fileType) {
+            is JavaSpringFileType.Jar, is JavaSpringFileType.Dist -> emptyList()
+            is JavaSpringFileType.Error ->
+                listOf(ErrorMessage(fileType.code, artifactOption.attribute, "'${artifact.filename}' ${fileType.message}"))
+        }
+    }
+
+    override fun referencedServices(configuration: Map<String, Any>): List<ServiceId> =
+        JavaSpringServiceConfig.from(configuration).links.map { it.target }
+
+    override fun referencedArtifacts(configuration: Map<String, Any>): List<ArtifactId> =
+        listOfNotNull(JavaSpringServiceConfig.from(configuration).artifact)
+
+    companion object {
+        const val TYPE = "java-spring"
+
+        const val MAX_PORT = 65535
+
+        const val DEFAULT_PORT = 8080
+
+        const val DEFAULT_PROTOCOL = "http"
+
+        const val MAX_JAR_SIZE_BYTES = 512L * 1024 * 1024
+    }
+}

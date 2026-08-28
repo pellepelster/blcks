@@ -1,0 +1,108 @@
+package de.solidblocks.cloud.controller.services.pages
+
+import de.solidblocks.base.ErrorCodes
+import de.solidblocks.base.entities.TenantName
+import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
+import de.solidblocks.cloud.controller.jobs.DisableJobs
+import de.solidblocks.cloud.controller.service.ServiceService
+import de.solidblocks.cloud.controller.tenant.TenantService
+import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
+import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
+import de.solidblocks.cloud.controller.testsupport.createPage
+import de.solidblocks.cloud.controller.utils.ValidationErrorsException
+import de.solidblocks.cloud.model.ModelConstants
+import de.solidblocks.cloud.model.randomName
+import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.tenants.TenantEntity
+import de.solidblocks.cloud.model.tenants.TenantsRepository
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import java.util.UUID
+
+/**
+ * A page's files live in a `<tenant name>-<page name>` bucket and that name has to lead
+ * back to exactly one page, so a name whose bucket is already claimed is refused on
+ * create. Two pages can reach for one bucket name from within a tenant or across two,
+ * and both are covered here.
+ */
+@BackendServiceTest
+@DisableJobs
+class PagesServiceBucketNamesTest
+    @Autowired
+    constructor(
+        private val serviceService: ServiceService,
+        private val pagesService: PagesService,
+        private val tenantProvisioner: TenantProvisioner,
+        private val tenantService: TenantService,
+        private val tenantsRepository: TenantsRepository,
+        private val resourceGroupService: ResourceGroupService,
+    ) {
+        private fun provisionTenant(): TenantEntity {
+            val name = randomName("tenant")
+            tenantProvisioner.provision(name, UUID.randomUUID().toString())
+            return tenantService.getByName(TenantName(name), adminPermissions())!!
+        }
+
+        /**
+         * A tenant whose name TenantService.create refuses today, written straight to the
+         * model: the rule keeping tenant names out of each other's bucket namespace only
+         * binds names taken after it, so this is the pair that can still exist - and the
+         * one the create check has to catch.
+         */
+        private fun provisionLegacyTenantNamed(name: String): TenantEntity {
+            val tenant = tenantsRepository.create(name, adminPermissions())
+            resourceGroupService.create(tenant.id, ModelConstants.DEFAULT_RESOURCE_GROUP_NAME, adminPermissions())
+            return tenant
+        }
+
+        @Test
+        fun `a page name free of any other page's bucket is accepted`() {
+            val tenant = provisionTenant()
+
+            pagesService.validateOnCreate(tenant.toReference(), "my-site", emptyMap()).shouldBeEmpty()
+            createPage(serviceService, tenant, "my-site")
+
+            pagesService.pageForBucket(PagesService.bucket(tenant.name.name, "my-site"))!!.name.name shouldBe "my-site"
+        }
+
+        @Test
+        fun `a second tenant cannot take a page name that would share a bucket with the first`() {
+            // 'x-my-site' is 'x' plus page 'my-site' just as much as 'x-my' plus page 'site'
+            val tenant = provisionTenant()
+            val other = provisionLegacyTenantNamed("${tenant.name.name}-my")
+            createPage(serviceService, tenant, "my-site")
+
+            val errors = pagesService.validateOnCreate(other.toReference(), "site", emptyMap())
+            errors.single().code shouldBe ErrorCodes.NAME_TAKEN
+
+            shouldThrow<ValidationErrorsException> { createPage(serviceService, other, "site") }
+            // the first page still owns the bucket, rather than the two sharing it
+            pagesService
+                .pageForBucket(PagesService.bucket(tenant.name.name, "my-site"))!!
+                .resourceGroup.tenant.id shouldBe tenant.id
+        }
+
+        @Test
+        fun `the page created first keeps the bucket regardless of which tenant is which`() {
+            // the same pair the other way round: the longer tenant name gets there first
+            val tenant = provisionTenant()
+            val other = provisionLegacyTenantNamed("${tenant.name.name}-my")
+            createPage(serviceService, other, "site")
+
+            shouldThrow<ValidationErrorsException> { createPage(serviceService, tenant, "my-site") }
+            pagesService
+                .pageForBucket(PagesService.bucket(other.name.name, "site"))!!
+                .resourceGroup.tenant.id shouldBe other.id
+        }
+
+        @Test
+        fun `a page name already used within the tenant is refused as a validation error`() {
+            val tenant = provisionTenant()
+            createPage(serviceService, tenant, "my-site")
+
+            shouldThrow<ValidationErrorsException> { createPage(serviceService, tenant, "my-site") }
+        }
+    }

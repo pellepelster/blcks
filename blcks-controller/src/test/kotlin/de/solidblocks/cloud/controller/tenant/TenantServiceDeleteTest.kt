@@ -3,9 +3,9 @@ package de.solidblocks.cloud.controller.tenant
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.s3.TenantStorageManager
-import de.solidblocks.cloud.backend.service.PagesService
-import de.solidblocks.cloud.backend.service.ServiceService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
+import de.solidblocks.cloud.controller.service.ServiceService
+import de.solidblocks.cloud.controller.services.pages.PagesService
 import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS

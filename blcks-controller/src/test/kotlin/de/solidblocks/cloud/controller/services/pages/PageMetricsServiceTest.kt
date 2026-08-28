@@ -13,6 +13,7 @@ import de.solidblocks.base.entities.TenantName
 import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.cloud.backend.metrics.MetricsRange
 import de.solidblocks.cloud.backend.metrics.UserAgentGroup
+import de.solidblocks.cloud.controller.services.pages.model.StatusClass
 import de.solidblocks.cloud.model.detachedHealth
 import de.solidblocks.cloud.model.detachedStatus
 import de.solidblocks.cloud.model.references.ResourceGroupEntityReference
