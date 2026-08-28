@@ -31,13 +31,14 @@ class ServicesControllerStatusTest
     @Autowired
     constructor(
         private val serviceService: ServiceService,
+        private val serviceLinkService: ServiceLinkService,
         private val serviceManagerRegistry: ServiceManagerRegistry,
         private val entityStatusService: EntityStatusService,
         private val entityHealthService: EntityHealthService,
         private val tenantProvisioner: TenantProvisioner,
         private val tenantService: TenantService,
     ) {
-        private val controller = ServicesController(serviceService, serviceManagerRegistry, entityStatusService)
+        private val controller = ServicesController(serviceService, serviceLinkService, serviceManagerRegistry, entityStatusService)
 
         private fun provisionTenant(): TenantEntity {
             val name = randomName("tenant")

@@ -1,6 +1,6 @@
 import { Component, inject } from '@angular/core';
 
-import { JavaSpringControllerService, JavaSpringPortRequest } from '../../api';
+import { JavaSpringControllerService, JavaSpringPortRequest, ServiceLinkRequest } from '../../api';
 import { ServiceEditor } from '../../services/service-editor/service-editor';
 import { ServiceLoader, ServiceSaver } from '../../services/editable-service';
 
@@ -8,7 +8,8 @@ import { ServiceLoader, ServiceSaver } from '../../services/editable-service';
  * Editor for services of type `java-spring`: hosts the generic {@link ServiceEditor} scoped to
  * the type, reading and saving through the java-spring endpoints.
  *
- * The jar selection, the ports and the logging switch are editable - the name is immutable. The
+ * The jar selection, the ports, the logging switch and the links are editable - the name is
+ * immutable. The
  * jar's bytes never travel through here: the artifact control uploads them to the artifacts
  * endpoint itself, and saving only records which of the stored generations the service runs.
  */
@@ -28,7 +29,19 @@ export class JavaSpringEditor {
       artifact: (configuration['artifact'] as string) || undefined,
       ports: toPortRequests(configuration['ports']),
       structuredLogging: configuration['structuredLogging'] === true,
+      links: toLinkRequests(configuration['links']),
     });
+}
+
+/** The link control's entries, as the endpoint takes them. */
+function toLinkRequests(links: unknown): ServiceLinkRequest[] {
+  if (!Array.isArray(links)) {
+    return [];
+  }
+  return links.map((item: Record<string, unknown>) => ({
+    service: String(item['service'] ?? ''),
+    groups: Array.isArray(item['groups']) ? item['groups'].map(String) : [],
+  }));
 }
 
 /** The list option's items, whose port is whatever string the number input holds. */

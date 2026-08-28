@@ -61,7 +61,28 @@ sealed class SecretType<ID : EntityId>(
 
     data object ServiceSecretKey : SecretType<ServiceId>("secret-key", false, SECRETS.SERVICE, ::ServiceId)
 
+    // The password of the superuser the postgres_standalone role creates. It belongs to the
+    // service rather than to a deployment: a deployment is one rollout of the service, and a
+    // replacement machine has to come up with the password its clients already hold.
+    data object ServicePostgresqlPassword :
+        SecretType<ServiceId>("postgresql-superuser-password", false, SECRETS.SERVICE, ::ServiceId)
+
+    /**
+     * The password of one login role inside a postgresql instance. The only type carrying a
+     * parameter: a service holds as many roles as it has databases and database users, and which
+     * ones those are is configuration rather than vocabulary, so there is no fixed set of them to
+     * declare. [user] is the role's name, which is unique within the service, so the name this
+     * builds is still one secret per role per service - exactly what the active-generation index
+     * already enforces.
+     */
+    data class ServicePostgresqlUserPassword(
+        val user: String,
+    ) : SecretType<ServiceId>("$SERVICE_POSTGRESQL_USER_PREFIX$user", false, SECRETS.SERVICE, ::ServiceId)
+
     companion object {
+        /** What tells a parameterised user password apart from the fixed names in [all]. */
+        const val SERVICE_POSTGRESQL_USER_PREFIX = "postgresql-user-password-"
+
         // Lazy so initializing a data object (which runs this class's static init) can't
         // capture a not-yet-constructed sibling as null.
         val all: List<SecretType<*>> by lazy {
@@ -83,11 +104,18 @@ sealed class SecretType<ID : EntityId>(
                 ServerApiSecret,
                 ServiceAccessKey,
                 ServiceSecretKey,
+                ServicePostgresqlPassword,
             )
         }
 
         fun fromRecord(record: Record): SecretType<*> {
             val name = record.get(SECRETS.NAME)
+
+            // The parameterised family first: its members are not in `all`, because the set of
+            // them is whatever roles the services happen to be configured with.
+            if (name != null && name.startsWith(SERVICE_POSTGRESQL_USER_PREFIX) && record.get(SECRETS.SERVICE) != null) {
+                return ServicePostgresqlUserPassword(name.removePrefix(SERVICE_POSTGRESQL_USER_PREFIX))
+            }
 
             return all.singleOrNull {
                 it.secretName == name && record.get(it.tableField) != null

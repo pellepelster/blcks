@@ -1,18 +1,5 @@
 # blcks
 
-Multi-project Gradle build:
-
-| Module                 | Is                                                                                                                            |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `blcks-controller`     | Spring Boot (Kotlin) REST API; `dockerBuild` packages the `blcks-controller` image (`mise dev:controller:build`)               |
-| `blcks-model`          | jOOQ data model/repositories; codegen applies the Liquibase changelog to the local `jooq` db (`mise env:local:clean-start`) |
-| `blcks-frontend`       | Angular app; API client generated from the controller's OpenAPI spec                                                          |
-| `blcks-theme`          | design system (npm `blcks-theme`): tokens, Bootstrap overrides, components. A `file:` dependency of the frontend and Keycloak theme |
-| `blcks-keycloak`       | Kotlin library for the Keycloak admin API (`KeycloakManager`, `KeycloakConfig`); the controller imports the latter for its beans |
-| `blcks-keycloak-theme` | Keycloakify (Angular) login theme; `dockerBuild` bakes it into the `blcks-keycloak` image, preview via `mise dev:keycloak:storybook` |
-
-> **Read [ARCHITECTURE.md](ARCHITECTURE.md) before naming a type, writing a signature or deciding where data goes** - [naming](ARCHITECTURE.md#naming), [entity types](ARCHITECTURE.md#entity-types) (never carried as `String` or `UUID`), and the [storage layout](ARCHITECTURE.md#storage-layout). Those are the standing rules, and the reasoning behind each is beside it.
-
 ## Architecture
 
 What the names in [ARCHITECTURE.md](ARCHITECTURE.md#naming) stand for: which class may talk to which.
@@ -60,4 +47,4 @@ What the names in [ARCHITECTURE.md](ARCHITECTURE.md#naming) stand for: which cla
 
 Use ASD-STE100 Simplified Technical English, Issue 9 (January 2025), including its controlled dictionary, for all new or changed documentation in this repository. This scope includes the docs website.
 
-Use canonical product, API, user-interface, and configuration terms as technical terms. For blcks terms, use the canonical vocabulary in docs/GLOSSARY.md. Do not change code, commands, literal names, or quotations.
+Use canonical product, API, user-interface, and configuration terms as technical terms. For blcks terms, use the canonical vocabulary in [doc/GLOSSARY.md](doc/GLOSSARY.md). Do not change code, commands, literal names, or quotations.

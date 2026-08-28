@@ -4,6 +4,7 @@ import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfiguration
+import de.solidblocks.cloud.backend.service.model.ServiceLinkGroupResponse
 import de.solidblocks.cloud.backend.service.model.ServiceResponse
 import de.solidblocks.cloud.backend.service.model.ServiceStatusResponse
 import de.solidblocks.cloud.backend.service.model.ServiceVersionResponse
@@ -34,6 +35,7 @@ import java.util.UUID
 @RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
 class ServicesController(
     private val serviceService: ServiceService,
+    private val serviceLinkService: ServiceLinkService,
     private val serviceManagerRegistry: ServiceManagerRegistry,
     private val entityStatusService: EntityStatusService,
 ) {
@@ -95,6 +97,21 @@ class ServicesController(
             serviceService.listConfigurationVersions(ServiceId(id), principal.permissions())
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         ).map { ServiceVersionResponse(it.version, it.timestamp) }
+
+    /**
+     * What a link to the service can export, as of its newest configuration - what the link
+     * dialog offers once a target is picked. Empty for a type nothing can link to.
+     */
+    @Operation(operationId = "getServiceLinkVariables")
+    @GetMapping(value = ["/services/{id}/link-variables"])
+    fun linkVariables(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+    ): List<ServiceLinkGroupResponse> =
+        (
+            serviceLinkService.groups(ServiceId(id), principal.permissions())
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        ).map { it.toResponse() }
 
     @Operation(operationId = "delete")
     @DeleteMapping(value = ["/services/{id}"])

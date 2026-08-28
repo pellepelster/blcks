@@ -12,6 +12,20 @@ sources:
     # the current boot only, which is vector's default: reading earlier boots is
     # refused on the systemd debian 13 ships (250 through 257), and the shipper
     # is installed in the boot the service starts in anyway
+{% if vector_service_log_files_normalized %}
+  files:
+    type: file
+    include: {{ vector_service_log_files_normalized | to_json }}
+    # from the top of what is on disk: a service that wrote its log before the
+    # shipper was installed still has that log shipped, and the checkpoint in
+    # the data directory keeps a restart from sending it twice
+    read_from: beginning
+    # a rotation that recycles a name writes a different file under it, and the
+    # first lines are what tell them apart
+    fingerprint:
+      strategy: checksum
+      ignored_header_bytes: 0
+{% endif %}
 
 transforms:
   units_labelled:
@@ -77,11 +91,86 @@ transforms:
       }
 {% endif %}
 
+{% if vector_service_log_files_normalized %}
+  files_labelled:
+    type: remap
+    inputs:
+      - files
+    source: |
+      # the same fixed set of fields the journal records carry, so one query
+      # reads a service's log whether it went to the journal or to a file
+      . = {
+        "time": format_timestamp!(now(), format: "%+"),
+        "message": to_string(.message) ?? "",
+        "unit": {{ vector_service_log_files_unit_effective | to_json }},
+        "priority": "-",
+        "host": to_string(.host) ?? "-",
+        "scope": {{ vector_service_scope | to_json }},
+        "tenant_resource_id": {{ vector_service_tenant_resource_id | to_json }},
+        "environment_resource_id": {{ vector_service_environment_resource_id | to_json }},
+        "service_resource_id": {{ vector_service_service_resource_id | to_json }},
+        "deployment_resource_id": {{ vector_service_deployment_resource_id | to_json }},
+        "server_resource_id": {{ vector_service_server_resource_id | to_json }}
+      }
+{% if vector_service_log_files_format == 'postgres_json' %}
+
+      # PostgreSQL writes one json document per record with log_destination =
+      # 'jsonlog'. Read best-effort: a line that is not a document is shipped as
+      # it arrived rather than dropped.
+      parsed, parse_error = parse_json(.message)
+      if parse_error == null {
+        fields = object(parsed) ?? {}
+
+        # the server's own timestamp, not the moment the shipper read the line: a
+        # shipper that starts late would otherwise stamp a whole day of log with
+        # the same minute. A line whose timestamp does not parse keeps the read
+        # time set above.
+        written = string(fields.timestamp) ?? ""
+        if written != "" {
+          written_at, time_error = parse_timestamp(written, "%Y-%m-%d %H:%M:%S%.3f %Z")
+          if time_error == null {
+            .time = format_timestamp!(written_at, format: "%+")
+          }
+        }
+
+        # what the record says, then what postgres puts beside it: the detail, the
+        # hint and the statement are fields of their own, and a message without
+        # them is half the story
+        message = string(fields.message) ?? to_string(.message)
+        detail = string(fields.detail) ?? ""
+        if detail != "" {
+          message = message + "\nDETAIL:  " + detail
+        }
+        hint = string(fields.hint) ?? ""
+        if hint != "" {
+          message = message + "\nHINT:  " + hint
+        }
+        statement = string(fields.statement) ?? ""
+        if statement != "" {
+          message = message + "\nSTATEMENT:  " + statement
+        }
+        .message = message
+
+        # `level` is the first name the controller looks a record's level up
+        # under, so LOG, ERROR and FATAL reach the log view as levels
+        .level = string(fields.error_severity) ?? "-"
+        # what a reader narrows by when one instance serves several databases
+        .database = string(fields.dbname) ?? "-"
+        .user = string(fields.user) ?? "-"
+        # the SQLSTATE, the one machine readable thing an error carries
+        .state_code = string(fields.state_code) ?? "-"
+      }
+{% endif %}
+{% endif %}
+
 sinks:
   victorialogs:
     type: elasticsearch
     inputs:
       - units_labelled
+{% if vector_service_log_files_normalized %}
+      - files_labelled
+{% endif %}
     # VictoriaLogs has no Vector sink of its own; it accepts the elasticsearch
     # bulk protocol, and the query parameters below tell it how to read the
     # documents Vector sends

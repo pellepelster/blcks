@@ -3,16 +3,21 @@ package de.solidblocks.cloud.backend.service
 import com.nimbusds.jwt.SignedJWT
 import de.solidblocks.base.StorageType
 import de.solidblocks.cloud.ansible.roles.CommonRole
+import de.solidblocks.cloud.ansible.roles.JavaServiceRole
 import de.solidblocks.cloud.ansible.roles.StorageRole
 import de.solidblocks.cloud.ansible.roles.VectorServiceRole
 import de.solidblocks.cloud.api.TestRuntimeContext
 import de.solidblocks.cloud.api.resources.ServerResourceRuntime
+import de.solidblocks.cloud.backend.service.model.ServiceLinkConfigurationOption
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.model.ModelConstants
+import de.solidblocks.cloud.model.artifacts.ArtifactType
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
+import de.solidblocks.core.artifact.ArtifactService
+import de.solidblocks.core.secret.SecretService
 import de.solidblocks.provisioner.ansible.AnsibleRoles
 import de.solidblocks.provisioner.libvirt.LibvirtVmLookup
 import de.solidblocks.victorialogs.LogsTokenMinter
@@ -25,6 +30,7 @@ import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import java.io.ByteArrayInputStream
 
 /**
  * What a deployment of a java-spring service provisions: the roles, applied over a lookup of the
@@ -38,6 +44,8 @@ class JavaSpringServiceResourceGroupTest
     @Autowired
     constructor(
         private val javaSpringService: JavaSpringService,
+        private val artifactService: ArtifactService,
+        private val secretService: SecretService,
         private val victoriaLogsProperties: VictoriaLogsProperties,
         private val logsTokenMinter: LogsTokenMinter,
     ) {
@@ -153,6 +161,97 @@ class JavaSpringServiceResourceGroupTest
             // told whether or not an application was ever selected: the shipper is applied either
             // way, and one reading json as text is worse than one reading text
             vector.structuredLogging shouldBe true
+        }
+
+        /**
+         * A linked postgres instance, deployed beside the application: the application's role is
+         * handed the ticked groups as its environment, named after the instance, from the
+         * version the deployment pinned.
+         */
+        @Test
+        fun `a link to a deployed postgres instance reaches the application as its environment`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+
+            val database =
+                modelTestbed.servicesRepository.create(
+                    fixture.resourceGroup.id,
+                    "database-1",
+                    PostgresqlStandaloneService.TYPE,
+                    adminPermissions(),
+                    mapOf(PostgresqlStandaloneService.VERSION to "17", PostgresqlStandaloneService.DATABASES to emptyList<Any>()),
+                )
+            secretService.create(SecretType.ServicePostgresqlPassword, database.id, "super-secret")
+            modelTestbed.serversRepository.updateIpAddresses(fixture.server.id, "10.0.0.5", null, adminPermissions())
+            modelTestbed.deploymentsRepository.create(
+                database.id,
+                fixture.environment.id,
+                adminPermissions(),
+                version = 0,
+                server = fixture.server.id,
+            )
+
+            val artifact =
+                artifactService.store(
+                    ArtifactType.JavaSpringJar,
+                    fixture.service.id,
+                    "app.jar",
+                    "application/java-archive",
+                    adminPermissions(),
+                ) {
+                    ByteArrayInputStream(executableJarBytes())
+                }
+            val version =
+                modelTestbed.servicesRepository
+                    .update(
+                        fixture.service.id,
+                        mapOf(
+                            JavaSpringService.ARTIFACT to artifact.id.uuid.toString(),
+                            JavaSpringService.LINKS to
+                                listOf(
+                                    mapOf(
+                                        ServiceLinkConfigurationOption.SERVICE to database.id.uuid.toString(),
+                                        ServiceLinkConfigurationOption.GROUPS to
+                                            listOf(PostgresqlStandaloneService.CONNECTION_GROUP, PostgresqlStandaloneService.ADMIN_GROUP),
+                                    ),
+                                ),
+                        ),
+                        adminPermissions(),
+                    )!!
+                    .configurationVersion!!
+            // the application's own machine; the instance sits on the fixture's server
+            val server =
+                modelTestbed.environmentServersRepository.create(
+                    fixture.serverType.id,
+                    "app-server",
+                    fixture.environment.id,
+                    adminPermissions(),
+                )
+            val deployment =
+                modelTestbed.deploymentsRepository.create(
+                    fixture.service.id,
+                    fixture.environment.id,
+                    adminPermissions(),
+                    version = version,
+                    server = server.id,
+                )
+
+            val java =
+                javaSpringService
+                    .createResourceGroup(deployment)
+                    .resources
+                    .single()
+                    .shouldBeInstanceOf<AnsibleRoles>()
+                    .roles(TestRuntimeContext(machineRuntime("/dev/vdb")))
+                    .filterIsInstance<JavaServiceRole>()
+                    .single()
+
+            java.environment shouldBe
+                mapOf(
+                    "BLCKS_DATABASE_1_HOST" to "10.0.0.5",
+                    "BLCKS_DATABASE_1_PORT" to "5432",
+                    "BLCKS_DATABASE_1_ADMIN_USER" to PostgresqlStandaloneService.SUPERUSER,
+                    "BLCKS_DATABASE_1_ADMIN_PASSWORD" to "super-secret",
+                )
         }
 
         @Test

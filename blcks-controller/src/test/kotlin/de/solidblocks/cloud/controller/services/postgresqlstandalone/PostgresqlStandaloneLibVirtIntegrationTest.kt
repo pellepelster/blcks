@@ -1,0 +1,338 @@
+package de.solidblocks.cloud.controller.services.postgresqlstandalone
+
+import de.solidblocks.base.entities.ServiceResourceId
+import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
+import de.solidblocks.cloud.backend.deployment.DeploymentService
+import de.solidblocks.cloud.backend.health.EntityHealthService
+import de.solidblocks.cloud.backend.server.ServerService
+import de.solidblocks.cloud.backend.service.PostgresqlStandaloneService
+import de.solidblocks.cloud.controller.tenant.TenantService
+import de.solidblocks.cloud.controller.testsupport.ApiClient
+import de.solidblocks.cloud.controller.testsupport.LibVirtStack
+import de.solidblocks.cloud.controller.testsupport.LogStoreClient
+import de.solidblocks.cloud.controller.testsupport.RealSecurityTestConfiguration
+import de.solidblocks.cloud.controller.testsupport.ServiceDeploymentIntegrationTestBase
+import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
+import de.solidblocks.cloud.model.ansible.AnsibleEventsRepository
+import de.solidblocks.cloud.model.deployments.DeploymentEntity
+import de.solidblocks.cloud.model.extension.ModelTestbedExtension
+import de.solidblocks.cloud.model.randomName
+import de.solidblocks.keycloak.KeycloakManager
+import de.solidblocks.provisioner.libvirt.LibvirtWrapper
+import de.solidblocks.victorialogs.LogsTenant
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.collections.shouldNotBeEmpty
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotBeBlank
+import org.awaitility.kotlin.atMost
+import org.awaitility.kotlin.await
+import org.awaitility.kotlin.until
+import org.awaitility.kotlin.withPollInterval
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.web.server.LocalServerPort
+import org.springframework.context.annotation.Import
+import org.springframework.test.context.ActiveProfiles
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
+import java.sql.Connection
+import java.sql.DriverManager
+import java.sql.SQLException
+import java.time.Duration.ofMinutes
+import java.time.Duration.ofSeconds
+import java.util.Properties
+
+/**
+ * The postgresql-standalone path on the libvirt provider: a service is created with a version, the
+ * deployment boots a domain on this machine and the `postgres_standalone` role installs the
+ * instance on it - and at the end of it the test connects to that instance and asks it what it is.
+ * `mise dev:controller:test:integration:libvirt:postgresql` runs it.
+ *
+ * Tagged `integration` because it needs qemu and the local stack up
+ * (`mise env:local:clean-start`), the latter because the deployment ships the instance's journal
+ * to the stack's log store.
+ */
+@ActiveProfiles(TEST_PROFILE)
+@SpringBootTest(
+    classes = [BackendServiceTestConfiguration::class],
+    // a fixed (but free) port rather than a random one: the machine has to be told where to post
+    // its ansible events before the context exists, so the port cannot be discovered afterwards
+    webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT,
+)
+@Import(RealSecurityTestConfiguration::class)
+@Tag("integration")
+@ExtendWith(ModelTestbedExtension::class)
+class PostgresqlStandaloneLibVirtIntegrationTest
+    @Autowired
+    constructor(
+        @param:LocalServerPort port: Int,
+        tenantService: TenantService,
+        deploymentService: DeploymentService,
+        serverService: ServerService,
+        entityHealthService: EntityHealthService,
+        ansibleEventsRepository: AnsibleEventsRepository,
+        keycloakManager: KeycloakManager,
+    ) : ServiceDeploymentIntegrationTestBase(
+            port,
+            tenantService,
+            deploymentService,
+            serverService,
+            entityHealthService,
+            ansibleEventsRepository,
+            keycloakManager,
+        ) {
+        companion object {
+            /** Claimed before the context starts, so the ansible events url can name it. */
+            private val serverPort = LibVirtStack.freePort()
+
+            /**
+             * Not the default: what the create asked for has to be what ends up installed, and a
+             * version that is also the default proves nothing about that.
+             */
+            private const val VERSION = 17
+
+            /** What every instance writes once it is up; the record this test waits for. */
+            private const val READY_MESSAGE = "ready to accept connections"
+
+            /**
+             * The databases the second test configures, and the user listed under both - with a
+             * read grant on one and an admin grant on the other.
+             */
+            private const val DATABASE = "orders"
+            private const val OTHER_DATABASE = "invoices"
+            private const val READER = "reporting"
+
+            @JvmStatic
+            @DynamicPropertySource
+            fun ports(registry: DynamicPropertyRegistry) {
+                LibVirtStack.properties(registry, serverPort, ansibleEventsUrl(serverPort))
+            }
+        }
+
+        private val libvirt = LibvirtWrapper()
+
+        private val logStore = LogStoreClient(LibVirtStack.storeUrl)
+
+        override val serverTypeName = "small"
+
+        override fun seedProvider(admin: ApiClient) {
+            admin.post("/api/v1/admin/providers/libvirt", mapOf("name" to LibVirtStack.PROVIDER)).successful()
+        }
+
+        override fun seedServerTypes(admin: ApiClient) {
+            LibVirtStack.serverTypes().forEach { admin.post("/api/v1/admin/server-types", it).successful() }
+        }
+
+        override fun machineExists(name: String) = libvirt.list().contains(name)
+
+        /** A domain left behind keeps its disk image and its name. */
+        override fun destroyMachine(name: String) = libvirt.destroy(name)
+
+        @Test
+        fun `a postgresql-standalone service is created with a version and deployed as a running database`() {
+            val registered = registerTenant()
+            val api = tenantApi(registered)
+
+            seedProvider(adminApi())
+            seedServerTypes(adminApi())
+
+            val service =
+                api
+                    .post(
+                        "/api/v1/services/postgresql-standalone",
+                        mapOf("name" to randomName("db"), "version" to VERSION),
+                    ).successful()
+                    .json()
+            service["type"].asText() shouldBe PostgresqlStandaloneService.TYPE
+            // the version the create asked for, and the credentials its clients need, are the
+            // service - both are there before anything is deployed
+            service["version"].asInt() shouldBe VERSION
+            service["port"].asInt() shouldBe PostgresqlStandaloneService.PORT
+            service["superuser"].asText() shouldBe PostgresqlStandaloneService.SUPERUSER
+            val password = service["password"].asText()
+            password.shouldNotBeBlank()
+            // nothing is deployed yet, so there is nowhere to reach it
+            service["host"].isNull shouldBe true
+
+            val deployed = deploy(api, registered.tenant, service)
+
+            // the service now reports the machine its instance runs on, which is the machine the
+            // deployment created
+            val address = deployed.server.ipAddressV4.shouldNotBeNull()
+            api
+                .get("/api/v1/services/postgresql-standalone/${service["id"].asText()}")
+                .successful()
+                .json()["host"]
+                .asText() shouldBe address
+
+            // The point of the whole path: the role did not just run, it left a database behind.
+            // The instance answers on its port, the superuser logs in with the password the
+            // service was created with, and the cluster is the major version that was chosen -
+            // not the role's own default.
+            await atMost ofMinutes(2) withPollInterval ofSeconds(5) until {
+                runCatching { connect(address, password).use { true } }.getOrDefault(false)
+            }
+
+            connect(address, password).use { connection ->
+                connection.query("SELECT current_setting('is_superuser')") shouldBe "on"
+                connection.query("SELECT current_setting('server_version_num')::int / 10000") shouldBe "$VERSION"
+            }
+
+            verifyLogsShipped(deployed.deployment)
+        }
+
+        /**
+         * The other half of what a deployment provisions: the role installs the cluster, and the
+         * postgresql provisioners then reach into it over an ssh tunnel and create what the
+         * service says it holds. The point of the test is the last two blocks - the grant is not
+         * a row somewhere, it is what the reporting user may and may not do.
+         */
+        @Test
+        fun `the databases and users a service is configured with are created inside the instance`() {
+            val registered = registerTenant()
+            val api = tenantApi(registered)
+
+            seedProvider(adminApi())
+            seedServerTypes(adminApi())
+
+            val service =
+                api
+                    .post(
+                        "/api/v1/services/postgresql-standalone",
+                        mapOf("name" to randomName("db"), "version" to VERSION),
+                    ).successful()
+                    .json()
+
+            // configured before the deployment, so the version it pins is the one holding them
+            val configured =
+                api
+                    .put(
+                        "/api/v1/services/postgresql-standalone/${service["id"].asText()}",
+                        mapOf(
+                            "databases" to
+                                listOf(
+                                    mapOf("name" to DATABASE, "users" to listOf(mapOf("name" to READER, "read" to true))),
+                                    // the same role again, so the apply has to create it once and
+                                    // grant it twice rather than build two roles of one name
+                                    mapOf("name" to OTHER_DATABASE, "users" to listOf(mapOf("name" to READER, "admin" to true))),
+                                ),
+                        ),
+                    ).successful()
+                    .json()
+
+            val superuserPassword = configured["password"].asText()
+            val database = configured["databases"].single { it["name"].asText() == DATABASE }
+            val ownerPassword = database["password"].asText()
+            val readerPassword = database["users"].single()["password"].asText()
+            listOf(superuserPassword, ownerPassword, readerPassword).forEach { it.shouldNotBeBlank() }
+            // one role, so both databases report the same password for it
+            configured["databases"].flatMap { it["users"] }.map { it["password"].asText() }.distinct() shouldHaveSize 1
+
+            val address = deploy(api, registered.tenant, service).server.ipAddressV4.shouldNotBeNull()
+
+            await atMost ofMinutes(2) withPollInterval ofSeconds(5) until {
+                runCatching { connect(address, superuserPassword).use { true } }.getOrDefault(false)
+            }
+
+            // the database is there, and its owner is the role named after it
+            connect(address, superuserPassword).use {
+                it.query("SELECT pg_catalog.pg_get_userbyid(datdba) FROM pg_database WHERE datname = '$DATABASE'") shouldBe DATABASE
+            }
+
+            // the owner connects with its own password and owns what it creates
+            connect(address, ownerPassword, user = DATABASE, database = DATABASE).use {
+                it.createStatement().use { statement ->
+                    statement.execute("CREATE TABLE numbers (id INT)")
+                    statement.execute("INSERT INTO numbers VALUES (1)")
+                }
+            }
+
+            // and the read grant is a read grant: the table was created after it was applied, so
+            // this is the default privileges the grant set doing their work
+            connect(address, readerPassword, user = READER, database = DATABASE).use { connection ->
+                connection.query("SELECT count(*) FROM numbers") shouldBe "1"
+                shouldThrow<SQLException> {
+                    connection.createStatement().use { statement -> statement.execute("INSERT INTO numbers VALUES (2)") }
+                }
+            }
+
+            // the same role in the other database, where it was given admin instead - which is
+            // the point of one role holding a grant per database rather than one grant
+            connect(address, readerPassword, user = READER, database = OTHER_DATABASE).use { connection ->
+                connection.createStatement().use { statement -> statement.execute("CREATE TABLE letters (letter TEXT)") }
+            }
+        }
+
+        /**
+         * The server's own log reached the store. A PostgreSQL instance writes what it has to say
+         * to its own log file rather than to the journal, so this is the half of the shipping that
+         * the unit's journal alone would not cover - and the level is a field, because the shipper
+         * read the record as the json document postgres wrote.
+         *
+         * Filed under the deployment's own tenant, which is what the machine's token names, and
+         * not under the root tenant the platform's own writers use.
+         */
+        private fun verifyLogsShipped(deployment: DeploymentEntity) {
+            val serviceResourceId = deployment.service.resourceId
+            val tenant = LogsTenant(deployment.service.resourceGroup.tenant.logsAccountId, deployment.environment.logsProjectId)
+
+            await atMost ofMinutes(3) withPollInterval ofSeconds(10) until {
+                queryLogs(serviceResourceId, tenant).any { it.contains(READY_MESSAGE) }
+            }
+
+            val records = queryLogs(serviceResourceId, tenant)
+            records.shouldNotBeEmpty()
+            records.first { it.contains(READY_MESSAGE) }.let { record ->
+                // the severity postgres calls its ordinary one, arriving as a field rather than
+                // as text somebody has to scrape it back out of
+                record shouldContain "\"level\":\"LOG\""
+                record shouldContain "\"deployment_resource_id\":\"${deployment.resourceId.id}\""
+                record shouldContain "\"unit\":\"postgresql@$VERSION-$serviceResourceId.service\""
+            }
+
+            // the deployment log view reads this tenant and no other, so a record in root is a
+            // record the view never shows
+            queryLogs(serviceResourceId, LogsTenant.ROOT).shouldBeEmpty()
+        }
+
+        private fun queryLogs(
+            serviceResourceId: ServiceResourceId,
+            tenant: LogsTenant,
+        ) = logStore.query("service_resource_id:\"$serviceResourceId\"", tenant)
+
+        /** A connection to the deployed instance; tls is off, the same way a client on the machine's network reaches it. */
+        private fun connect(
+            host: String,
+            password: String,
+            user: String = PostgresqlStandaloneService.SUPERUSER,
+            database: String = "postgres",
+        ): Connection {
+            val properties =
+                Properties().apply {
+                    setProperty("user", user)
+                    setProperty("password", password)
+                    setProperty("sslmode", "disable")
+                    setProperty("connectTimeout", "5")
+                    setProperty("loginTimeout", "5")
+                }
+            return DriverManager.getConnection(
+                "jdbc:postgresql://$host:${PostgresqlStandaloneService.PORT}/$database",
+                properties,
+            )
+        }
+
+        private fun Connection.query(sql: String): String =
+            createStatement().use { statement ->
+                statement.executeQuery(sql).use { rs ->
+                    rs.next()
+                    rs.getString(1)
+                }
+            }
+    }

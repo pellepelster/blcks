@@ -56,6 +56,7 @@ export const OPTION_TYPE = {
   typedKeyValue: 'typedkeyvalue',
   entityList: 'entitylist',
   artifact: 'artifact',
+  serviceLink: 'servicelink',
 } as const;
 
 export const BUILTIN_OPTION_TYPES: ReadonlySet<string> = new Set(Object.values(OPTION_TYPE));
@@ -87,7 +88,11 @@ export function isMultiValueChoice(option: ConfigurationOption): boolean {
 }
 
 export function isArrayValueOption(option: ConfigurationOption): boolean {
-  return isMultiValueChoice(option) || option.type === OPTION_TYPE.entityList;
+  return (
+    isMultiValueChoice(option) ||
+    option.type === OPTION_TYPE.entityList ||
+    option.type === OPTION_TYPE.serviceLink
+  );
 }
 
 /**
@@ -98,7 +103,9 @@ export function isArrayValueOption(option: ConfigurationOption): boolean {
 export function defaultOptionValue(
   option: ConfigurationOption,
 ): string | string[] | boolean | null {
-  if (isArrayValueOption(option)) {
+  // a list nested in a list item falls back through here, and an empty array is what its
+  // FormArray holds; `isArrayValueOption` is left alone because buildSectionGroup consults it
+  if (isArrayValueOption(option) || option.type === OPTION_TYPE.list) {
     return [];
   }
   if (option.type === OPTION_TYPE.boolean) {
@@ -295,15 +302,10 @@ export function sectionToJson(
 
     for (const option of container.options) {
       if (option.type === OPTION_TYPE.list) {
-        const array = containerGroup.get(optionId(option.attribute)) as FormArray;
-        const items = array.controls.map((item) => {
-          const itemResult: Record<string, unknown> = {};
-          for (const sub of (option as ListConfigurationOption).options) {
-            itemResult[sub.attribute] = item.get(optionId(sub.attribute))?.value;
-          }
-          return itemResult;
-        });
-        containerResult[option.attribute] = items;
+        containerResult[option.attribute] = listItemsToJson(
+          option as ListConfigurationOption,
+          containerGroup.get(optionId(option.attribute)) as FormArray,
+        );
       } else if (option.type === OPTION_TYPE.keyValue) {
         const array = containerGroup.get(optionId(option.attribute)) as FormArray;
         const map: Record<string, string> = {};
@@ -363,17 +365,12 @@ export function populateSectionGroup(
       const optionValue = containerValue[option.attribute];
 
       if (option.type === OPTION_TYPE.list) {
-        const array = containerGroup.get(optionId(option.attribute)) as FormArray;
-        array.clear();
-        const items = Array.isArray(optionValue) ? optionValue : [];
-        for (const item of items) {
-          const group = buildListItemGroup(fb, option as ListConfigurationOption);
-          for (const sub of (option as ListConfigurationOption).options) {
-            const subValue = (item as Record<string, unknown>)?.[sub.attribute];
-            group.get(optionId(sub.attribute))?.setValue(subValue ?? defaultOptionValue(sub));
-          }
-          array.push(group);
-        }
+        populateListArray(
+          fb,
+          option as ListConfigurationOption,
+          containerGroup.get(optionId(option.attribute)) as FormArray,
+          optionValue,
+        );
       } else if (option.type === OPTION_TYPE.keyValue) {
         const array = containerGroup.get(optionId(option.attribute)) as FormArray;
         array.clear();
@@ -403,9 +400,15 @@ export function populateSectionGroup(
           array.push(group);
         }
       } else {
+        // a choice's value is one of its `choices[].name`, which are strings; a service
+        // reporting a number (a postgresql version) would match no option and render empty
+        const value =
+          option.type === OPTION_TYPE.choice && typeof optionValue === 'number'
+            ? String(optionValue)
+            : optionValue;
         containerGroup
           .get(optionId(option.attribute))
-          ?.setValue(optionValue ?? defaultOptionValue(option));
+          ?.setValue(value ?? defaultOptionValue(option));
       }
     }
   }
@@ -447,7 +450,67 @@ export function buildListItemGroup(fb: FormBuilder, option: ListConfigurationOpt
       group.addControl(optionId(sub.attribute), fb.control('', { validators }));
     }
   }
+  // an item's own lists start empty, so an item added through the dialog has the array its
+  // card renders rather than a missing control
+  for (const nested of option.lists ?? []) {
+    group.addControl(
+      optionId(nested.attribute),
+      fb.array([], { validators: optionValidators(nested) }),
+    );
+  }
   return group;
+}
+
+/**
+ * One list's items as json, reading each value back under the attribute the backend named it.
+ * Not `FormArray.value`: that is keyed by {@link optionId}, which lowercases and collapses
+ * whatever is not alphanumeric, so a `maxConnections` sub-option would arrive as
+ * `maxconnections` and be refused as a key the option does not have.
+ */
+export function listItemsToJson(
+  option: ListConfigurationOption,
+  array: FormArray,
+): Record<string, unknown>[] {
+  return array.controls.map((item) => {
+    const itemResult: Record<string, unknown> = {};
+    for (const sub of option.options) {
+      itemResult[sub.attribute] = item.get(optionId(sub.attribute))?.value;
+    }
+    for (const nested of option.lists ?? []) {
+      itemResult[nested.attribute] = listItemsToJson(
+        nested,
+        item.get(optionId(nested.attribute)) as FormArray,
+      );
+    }
+    return itemResult;
+  });
+}
+
+/** Fills [array] with one item group per stored item, recursing into the items' own lists. */
+export function populateListArray(
+  fb: FormBuilder,
+  option: ListConfigurationOption,
+  array: FormArray,
+  items: unknown,
+): void {
+  array.clear();
+  for (const item of Array.isArray(items) ? items : []) {
+    const group = buildListItemGroup(fb, option);
+    for (const sub of option.options) {
+      const subValue = (item as Record<string, unknown>)?.[sub.attribute];
+      group.get(optionId(sub.attribute))?.setValue(subValue ?? defaultOptionValue(sub));
+    }
+    // setValue would throw on a nested array: it wants one value per control already in it
+    for (const nested of option.lists ?? []) {
+      populateListArray(
+        fb,
+        nested,
+        group.get(optionId(nested.attribute)) as FormArray,
+        (item as Record<string, unknown>)?.[nested.attribute],
+      );
+    }
+    array.push(group);
+  }
 }
 
 /**

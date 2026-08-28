@@ -6,6 +6,7 @@ import de.solidblocks.core.CoreConfiguration
 import de.solidblocks.keycloak.KeycloakConfig
 import de.solidblocks.provisioner.ansible.AnsibleProviderConfiguration
 import de.solidblocks.provisioner.libvirt.LibvirtConfiguration
+import de.solidblocks.provisioner.postgresql.PostgresqlProvisionerConfiguration
 import de.solidblocks.s3.S3Configuration
 import de.solidblocks.victorialogs.VictoriaLogsConfiguration
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan
@@ -21,6 +22,7 @@ import org.springframework.scheduling.annotation.EnableScheduling
 @Import(
     LibvirtConfiguration::class,
     AnsibleProviderConfiguration::class,
+    PostgresqlProvisionerConfiguration::class,
     ModelConfiguration::class,
     CoreConfiguration::class,
     KeycloakConfig::class,

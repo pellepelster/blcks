@@ -35,10 +35,6 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import java.net.URLDecoder
 import kotlin.reflect.KClass
 
-/**
- * IAM is a global service, so its client is built for [IAM_REGION] whatever region the resources
- * the user is given access to live in.
- */
 class AwsIamUserProvisioner(
     private val accessKeyId: String,
     private val secretAccessKey: String,
@@ -122,9 +118,6 @@ class AwsIamUserProvisioner(
                 }
 
             if (!exists) {
-                // Asked before the user is created, not after the key is minted: the secret half
-                // of an access key is readable exactly once, so a key created with nowhere to put
-                // it is lost the moment this call returns.
                 val sink =
                     context.attribute<AwsAccessKeySink>()
                         ?: return@use Error("no access key sink for ${resource.logText()}, refusing to create a key nobody can read")
@@ -165,23 +158,35 @@ class AwsIamUserProvisioner(
     ): Boolean {
         iamClient().use { client ->
             try {
-                client.listUserPolicies(ListUserPoliciesRequest { userName = lookup.name }).policyNames.forEach { policy ->
-                    client.deleteUserPolicy(
-                        DeleteUserPolicyRequest {
+                client
+                    .listUserPolicies(
+                        ListUserPoliciesRequest {
                             userName = lookup.name
-                            policyName = policy
                         },
-                    )
-                }
+                    ).policyNames
+                    .forEach { policy ->
+                        client.deleteUserPolicy(
+                            DeleteUserPolicyRequest {
+                                userName = lookup.name
+                                policyName = policy
+                            },
+                        )
+                    }
 
-                client.listAccessKeys(ListAccessKeysRequest { userName = lookup.name }).accessKeyMetadata.forEach { key ->
-                    client.deleteAccessKey(
-                        DeleteAccessKeyRequest {
+                client
+                    .listAccessKeys(
+                        ListAccessKeysRequest {
                             userName = lookup.name
-                            accessKeyId = key.accessKeyId
                         },
-                    )
-                }
+                    ).accessKeyMetadata
+                    .forEach { key ->
+                        client.deleteAccessKey(
+                            DeleteAccessKeyRequest {
+                                userName = lookup.name
+                                accessKeyId = key.accessKeyId
+                            },
+                        )
+                    }
 
                 logger.info { "deleting ${lookup.logText()}" }
                 client.deleteUser(DeleteUserRequest { userName = lookup.name })

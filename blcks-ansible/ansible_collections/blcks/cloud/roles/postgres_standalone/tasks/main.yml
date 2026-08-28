@@ -22,6 +22,21 @@
       systemd resolve postgresql@{{ postgres_standalone_version }}-{{ postgres_standalone_instance_id }}.service
       to a path under /etc/postgresql that does not exist
 
+# initdb creates the cluster's data directory as 0700, so nothing but the postgres
+# user can even enter it - a log below it could never be read by a shipper. A
+# backup of the data directory would carry the log with it as well.
+- name: Ensure the log directory is outside the cluster's data directory
+  ansible.builtin.assert:
+    that:
+      - not postgres_standalone_log_dir.startswith(
+          postgres_standalone_base_data_dir ~ '/' ~ postgres_standalone_instance_id
+          ~ '/' ~ postgres_standalone_version ~ '/')
+    fail_msg: >-
+      postgres_standalone_log_dir must not be inside the cluster's data
+      directory: that directory is 0700, so nothing but the postgres user could
+      read a log below it, and a backup would carry the log with it
+      (found "{{ postgres_standalone_log_dir }}")
+
 - name: Ensure the TLS options are consistent
   ansible.builtin.assert:
     that:
@@ -116,6 +131,17 @@
         path: "{{ postgres_standalone_base_data_dir }}/{{ postgres_standalone_instance_id }}"
         state: directory
         mode: "0755"
+
+    # Group readable, so a log shipper reads it as a member of the postgres group
+    # rather than as postgres itself. Beside the cluster's data directory and not
+    # below it - see the assertion at the top of this role for why.
+    - name: Ensure the {{ postgres_standalone_instance_id }} log directory exists
+      ansible.builtin.file:
+        path: "{{ postgres_standalone_log_dir }}"
+        state: directory
+        owner: postgres
+        group: postgres
+        mode: "0750"
 
     - name: Check whether the {{ postgres_standalone_instance_id }} cluster already exists
       ansible.builtin.stat:

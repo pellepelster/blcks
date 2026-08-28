@@ -7,6 +7,7 @@ import de.solidblocks.base.ErrorMessage
 import io.swagger.v3.oas.annotations.media.ArraySchema
 import io.swagger.v3.oas.annotations.media.DiscriminatorMapping
 import io.swagger.v3.oas.annotations.media.Schema
+import java.util.UUID
 
 /** the `type` indicates which kind of input control to render on the frontend */
 @JsonTypeInfo(
@@ -26,6 +27,7 @@ import io.swagger.v3.oas.annotations.media.Schema
     JsonSubTypes.Type(value = TypedKeyValueConfigurationOption::class, name = "typedkeyvalue"),
     JsonSubTypes.Type(value = EntityListConfigurationOption::class, name = "entitylist"),
     JsonSubTypes.Type(value = ArtifactConfigurationOption::class, name = "artifact"),
+    JsonSubTypes.Type(value = ServiceLinkConfigurationOption::class, name = "servicelink"),
 )
 @Schema(
     discriminatorProperty = "type",
@@ -39,6 +41,7 @@ import io.swagger.v3.oas.annotations.media.Schema
         DiscriminatorMapping(value = "typedkeyvalue", schema = TypedKeyValueConfigurationOption::class),
         DiscriminatorMapping(value = "entitylist", schema = EntityListConfigurationOption::class),
         DiscriminatorMapping(value = "artifact", schema = ArtifactConfigurationOption::class),
+        DiscriminatorMapping(value = "servicelink", schema = ServiceLinkConfigurationOption::class),
     ],
 )
 sealed class ConfigurationOption(
@@ -341,6 +344,19 @@ class ListConfigurationOption(
      * `attribute: value`, which stays readable for items the caller has no phrasing for.
      */
     val summary: String? = null,
+    /**
+     * Lists of its own each item carries - the users of a database, say. A separate property from
+     * [options] rather than a wider element type for both, because the two are rendered in
+     * different places: [options] is what the add dialog asks for and what [summary] is built
+     * from, and these are shown in the item's card underneath it. Nesting one dialog inside
+     * another is what that avoids.
+     *
+     * It also keeps out what has no business in an item: an artifact option nested here would
+     * never be seen by `artifactOptions()`, which walks containers and not list items, and would
+     * slip past the check that refuses an artifact in a create wizard.
+     */
+    @get:ArraySchema(schema = Schema(ref = "#/components/schemas/ListConfigurationOption"))
+    val lists: List<ListConfigurationOption> = emptyList(),
 ) : ConfigurationOption(attribute, required, title, description),
     Typed<List<Map<String, Any?>>> {
     override val type = "list"
@@ -349,6 +365,11 @@ class ListConfigurationOption(
      * Items are validated by the sub-options they are made of, so a rule declared once holds on
      * the client and here. Rules *across* items - no duplicates, no overlap - belong to the
      * service that knows what the items mean.
+     *
+     * A sub-option's error is re-filed under the item it came from, `ports[0].port`. Its own
+     * attribute is only unique inside the item: a list of databases each with a `name` sits in
+     * the same editor as the service's own `name`, and an error carrying the bare attribute would
+     * be rendered against whichever field the console happens to bind that name to.
      */
     override fun validateValue(value: Any?): List<ErrorMessage> {
         if (value !is List<*>) {
@@ -358,14 +379,17 @@ class ListConfigurationOption(
             if (item !is Map<*, *>) {
                 listOf(ErrorMessage(ErrorCodes.INVALID_VALUE, attribute, "item ${index + 1} of '$attribute' must be a json object"))
             } else {
-                val known = options.map { it.attribute }.toSet()
-                options.flatMap { it.validate(item[it.attribute]) } +
+                val known = (options + lists).map { it.attribute }.toSet()
+                (options + lists).flatMap { option -> option.validate(item[option.attribute]).map { it.inItem(index) } } +
                     item.keys.map { it.toString() }.filter { it !in known }.map {
                         ErrorMessage(ErrorCodes.UNKNOWN_KEY, attribute, "'$it' is not a valid key for '$attribute'")
                     }
             }
         }
     }
+
+    private fun ErrorMessage.inItem(index: Int) =
+        ErrorMessage(code, "$attribute[$index].$field", "item ${index + 1} of '$attribute': $message")
 }
 
 /**
@@ -454,6 +478,57 @@ class ArtifactConfigurationOption(
 ) : ConfigurationOption(attribute, required, title, description),
     Typed<String> {
     override val type = "artifact"
+}
+
+/**
+ * links to other services of the tenant: the frontend renders the linked services as rows and an
+ * add dialog that offers the services of [targetTypes], then the variable groups the picked one
+ * exports (`GET /services/{id}/link-variables`) as tickboxes. The value is a list of
+ * `{ "service": "<id>", "groups": ["<group id>", ...] }`, one entry per linked service - checked
+ * for shape here, and for what it names (a service of the tenant, a group it offers) by the
+ * owning service manager, which is the one that can look them up.
+ */
+class ServiceLinkConfigurationOption(
+    attribute: String,
+    /** the service types that may be linked; the picker offers nothing else */
+    val targetTypes: List<String>,
+    required: Boolean = false,
+    title: String? = null,
+    description: String? = null,
+) : ConfigurationOption(attribute, required, title, description),
+    Typed<List<Map<String, Any?>>> {
+    override val type = "servicelink"
+
+    override fun validateValue(value: Any?): List<ErrorMessage> {
+        if (value !is List<*>) {
+            return listOf(ErrorMessage(ErrorCodes.INVALID_VALUE, attribute, "'$attribute' must be a json array"))
+        }
+        return value.flatMapIndexed { index, item ->
+            val field = "$attribute[$index]"
+            if (item !is Map<*, *>) {
+                return@flatMapIndexed listOf(ErrorMessage(ErrorCodes.INVALID_VALUE, field, "link ${index + 1} must be a json object"))
+            }
+            buildList {
+                val service = item[SERVICE] as? String
+                if (service.isNullOrBlank() || runCatching { UUID.fromString(service) }.isFailure) {
+                    add(ErrorMessage(ErrorCodes.INVALID_VALUE, "$field.$SERVICE", "link ${index + 1} must name a service"))
+                }
+                val groups = item[GROUPS]
+                if (groups !is List<*> || groups.any { it !is String || it.isBlank() }) {
+                    add(ErrorMessage(ErrorCodes.INVALID_VALUE, "$field.$GROUPS", "link ${index + 1} must list its variable groups"))
+                }
+                item.keys.map { it.toString() }.filter { it != SERVICE && it != GROUPS }.forEach {
+                    add(ErrorMessage(ErrorCodes.UNKNOWN_KEY, field, "'$it' is not a valid key for a link"))
+                }
+            }
+        }
+    }
+
+    companion object {
+        /** Keys of one link entry. */
+        const val SERVICE = "service"
+        const val GROUPS = "groups"
+    }
 }
 
 /**

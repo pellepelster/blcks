@@ -27,6 +27,29 @@
       java_service_zip needs java_service_zip_bin as a path relative to the
       zip root
 
+# The Kotlin role wrapper can only pass string variables, so a caller from there
+# hands the map over as JSON; a playbook passes a plain map.
+- name: Normalize the environment
+  ansible.builtin.set_fact:
+    java_service_environment_normalized: >-
+      {{ (java_service_environment | from_json) if java_service_environment is string
+         else java_service_environment }}
+
+# An environment file is one name=value per line, and systemd refuses the whole
+# file - so the service does not start - when a line is not one.
+- name: Ensure every environment variable has a usable name and a one-line value
+  ansible.builtin.assert:
+    that:
+      - item.key is match('^[A-Za-z_][A-Za-z0-9_]*\Z')
+      - item.value | string is not search('\n')
+    fail_msg: >-
+      environment variable {{ item.key }} needs a name matching [A-Za-z_][A-Za-z0-9_]*
+      and a value on one line
+    quiet: true
+  loop: "{{ java_service_environment_normalized | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+
 - name: Set up the {{ java_service_id }} service
   become: true
   block:
@@ -112,6 +135,19 @@
         mode: "0640"
       register: java_service_properties
 
+    # the same rule as the properties file: written either way, so a variable a link no
+    # longer hands over is taken off the machine. Group-readable only - a link carries
+    # passwords, and the unit file itself is world-readable.
+    - name: Write the {{ java_service_id }} environment
+      ansible.builtin.template:
+        src: environment.j2
+        dest: "/opt/{{ java_service_id }}/config/environment"
+        owner: root
+        group: "{{ java_service_id }}"
+        mode: "0640"
+      no_log: true
+      register: java_service_environment_file
+
     - name: Install the {{ java_service_id }} systemd unit
       ansible.builtin.template:
         src: java-service.service.j2
@@ -135,5 +171,6 @@
               or java_service_jar_copy is changed
               or java_service_zip_extract is changed
               or java_service_properties is changed
+              or java_service_environment_file is changed
             else 'started'
           }}

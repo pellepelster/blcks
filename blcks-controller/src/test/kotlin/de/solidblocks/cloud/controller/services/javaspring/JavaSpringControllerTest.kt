@@ -113,6 +113,7 @@ class JavaSpringControllerTest
                         artifact = null,
                         ports = listOf(JavaSpringPortRequest(8080, "http"), JavaSpringPortRequest(9090, "tcp")),
                         structuredLogging = null,
+                        links = null,
                     ),
                 )
 
@@ -129,7 +130,7 @@ class JavaSpringControllerTest
                 controller.update(
                     tenantPrincipal(tenant),
                     UUID.fromString(created.id),
-                    UpdateJavaSpringRequest(artifact = null, ports = null, structuredLogging = null),
+                    UpdateJavaSpringRequest(artifact = null, ports = null, structuredLogging = null, links = null),
                 )
 
             updated.ports shouldBe listOf(JavaSpringPortResponse(8080, "http"))
@@ -148,6 +149,7 @@ class JavaSpringControllerTest
                         artifact = null,
                         ports = listOf(JavaSpringPortRequest(8080, "http"), JavaSpringPortRequest(8080, "http")),
                         structuredLogging = null,
+                        links = null,
                     ),
                 )
             }
@@ -164,7 +166,7 @@ class JavaSpringControllerTest
                 controller.update(
                     tenantPrincipal(tenant),
                     UUID.fromString(created.id),
-                    UpdateJavaSpringRequest(artifact = null, ports = null, structuredLogging = true),
+                    UpdateJavaSpringRequest(artifact = null, ports = null, structuredLogging = true, links = null),
                 )
 
             updated.structuredLogging shouldBe true
@@ -178,14 +180,14 @@ class JavaSpringControllerTest
             controller.update(
                 tenantPrincipal(tenant),
                 UUID.fromString(created.id),
-                UpdateJavaSpringRequest(artifact = null, ports = null, structuredLogging = true),
+                UpdateJavaSpringRequest(artifact = null, ports = null, structuredLogging = true, links = null),
             )
 
             val updated =
                 controller.update(
                     tenantPrincipal(tenant),
                     UUID.fromString(created.id),
-                    UpdateJavaSpringRequest(artifact = null, ports = null, structuredLogging = null),
+                    UpdateJavaSpringRequest(artifact = null, ports = null, structuredLogging = null, links = null),
                 )
 
             updated.structuredLogging shouldBe true
@@ -203,6 +205,7 @@ class JavaSpringControllerTest
                     artifact = null,
                     ports = listOf(JavaSpringPortRequest(9090, "tcp")),
                     structuredLogging = null,
+                    links = null,
                 ),
             )
 

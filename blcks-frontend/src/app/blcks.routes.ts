@@ -30,6 +30,14 @@ export const routes: Routes = [
     loadChildren: () => import('./java-spring/java-spring.routes').then((m) => m.javaSpringRoutes),
   },
   {
+    path: 'services/postgresql-standalone',
+    canActivate: [authGuard],
+    loadChildren: () =>
+      import('./postgresql-standalone/postgresql-standalone.routes').then(
+        (m) => m.postgresqlStandaloneRoutes,
+      ),
+  },
+  {
     path: 'services',
     canActivate: [authGuard],
     loadChildren: () => import('./services/services.routes').then((m) => m.servicesRoutes),

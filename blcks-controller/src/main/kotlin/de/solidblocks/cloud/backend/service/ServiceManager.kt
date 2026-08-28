@@ -2,9 +2,11 @@ package de.solidblocks.cloud.backend.service
 
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.entities.ArtifactId
+import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.log.ActivityLogMessage
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfiguration
+import de.solidblocks.cloud.backend.service.model.ServiceLinkVariableGroup
 import de.solidblocks.cloud.backend.takeout.TakeoutZipSink
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
@@ -109,6 +111,36 @@ interface ServiceManager {
      * it pins already determines one.
      */
     fun referencedArtifacts(configuration: Map<String, Any>): List<ArtifactId> = emptyList()
+
+    /**
+     * The services [configuration] links to, empty for a type that links to none.
+     *
+     * Called when a configuration version is written, for the same reason as [referencedArtifacts]:
+     * the link is recorded as a row a foreign key can hold, which is what stops a linked service
+     * being deleted and keeps a link inside one tenant.
+     */
+    fun referencedServices(configuration: Map<String, Any>): List<ServiceId> = emptyList()
+
+    /**
+     * The variable groups a link to a service of this type can export, given its configuration -
+     * the declaration the link dialog shows, with no values in it. A type nothing can link to
+     * offers none.
+     */
+    fun linkVariableGroups(
+        service: ServiceEntity,
+        configuration: Map<String, Any>,
+    ): List<ServiceLinkVariableGroup> = emptyList()
+
+    /**
+     * The values of those groups for one deployment of this service, keyed by group id and then by
+     * the bare variable name [linkVariableGroups] declared. Read at apply time, because a host is
+     * only knowable once the deployment's machine exists; a value that cannot be resolved is
+     * reported by throwing, so the linking service is not started with half its environment.
+     */
+    fun linkVariableValues(
+        deployment: DeploymentEntity,
+        configuration: Map<String, Any>,
+    ): Map<String, Map<String, String>> = emptyMap()
 
     /** Whether this type can export its data; a takeout of a type that cannot is refused up front. */
     val supportsTakeout: Boolean get() = false

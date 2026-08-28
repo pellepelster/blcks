@@ -15,7 +15,7 @@
 
     <div class="card">
       <div class="card-body">
-        <blcks-form-errors [errors]="errors()" />
+        <blcks-form-errors [errors]="errors()" [inlineFields]="inlineFields()" />
 
         @for (section of sections(); track section.id; let first = $first) {
           @if (!first) {

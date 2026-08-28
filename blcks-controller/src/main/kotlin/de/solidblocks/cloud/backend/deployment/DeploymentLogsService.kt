@@ -247,7 +247,7 @@ class DeploymentLogsService(
 
         /** The names a writer files its level under; the store flattens a nested one to a dotted key. */
         private val LEVEL_FIELDS =
-            listOf("level", "log.level", "log_level", "loglevel", "severity", "severity_text")
+            listOf("level", "log.level", "log_level", "loglevel", "severity", "severity_text", "error_severity")
 
         private val RESOURCE_ID = Regex("^[a-z0-9]{1,64}$")
     }

@@ -118,6 +118,10 @@ import de.solidblocks.provisioner.hetzner.cloud.volume.HetznerVolumeLookup
 import de.solidblocks.provisioner.hetzner.utils.ByteSize
 import de.solidblocks.provisioner.libvirt.LibvirtVm
 import de.solidblocks.provisioner.libvirt.LibvirtVmLookup
+import de.solidblocks.provisioner.postgresql.PostgresqlInstance
+import de.solidblocks.provisioner.postgresql.database.PostgresqlDatabase
+import de.solidblocks.provisioner.postgresql.grant.PostgresqlDatabaseGrant
+import de.solidblocks.provisioner.postgresql.user.PostgresqlUser
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
@@ -405,6 +409,37 @@ class LogTextTest {
     @Test
     fun `AnsibleRolesLookup reads like the roles it stands for`() {
         ANSIBLE_ROLES_LOOKUP shouldBeAndPrint "ansible roles 'web-1-ansible-roles'"
+    }
+
+    @Test
+    fun `PostgresqlUser names itself by its name`() {
+        POSTGRESQL_USER shouldBeAndPrint "postgresql user 'reporting'"
+    }
+
+    @Test
+    fun `PostgresqlUserLookup reads like the user it stands for`() {
+        POSTGRESQL_USER_LOOKUP shouldBeAndPrint "postgresql user 'reporting'"
+    }
+
+    @Test
+    fun `PostgresqlDatabase names itself by its name`() {
+        POSTGRESQL_DATABASE shouldBeAndPrint "postgresql database 'orders'"
+    }
+
+    @Test
+    fun `PostgresqlDatabaseLookup reads like the database it stands for`() {
+        POSTGRESQL_DATABASE_LOOKUP shouldBeAndPrint "postgresql database 'orders'"
+    }
+
+    /** A grant is not a thing with a name of its own - it is who may use what. */
+    @Test
+    fun `PostgresqlDatabaseGrant names the user and the database`() {
+        POSTGRESQL_GRANT shouldBeAndPrint "postgresql grant for user 'reporting' on database 'orders'"
+    }
+
+    @Test
+    fun `PostgresqlDatabaseGrantLookup reads like the grant it stands for`() {
+        POSTGRESQL_GRANT_LOOKUP shouldBeAndPrint "postgresql grant for user 'reporting' on database 'orders'"
     }
 
     /** A secret's name is its type and what it belongs to; the value never gets written anywhere. */
@@ -950,5 +985,34 @@ class LogTextTest {
         private val ANSIBLE_ROLES = AnsibleRoles(HETZNER_SERVER_LOOKUP, SSH_PRIVATE_KEY) { emptyList() }
 
         private val ANSIBLE_ROLES_LOOKUP = AnsibleRolesLookup("web-1-ansible-roles")
+
+        private val POSTGRESQL_INSTANCE =
+            PostgresqlInstance(
+                HETZNER_SERVER_LOOKUP,
+                SSH_PRIVATE_KEY,
+                "rds",
+                SecretLookup(SecretType.ServicePostgresqlPassword, ServiceId(ID)),
+            )
+
+        private val POSTGRESQL_OWNER =
+            PostgresqlUser("orders", SecretLookup(SecretType.ServicePostgresqlUserPassword("orders"), ServiceId(ID)), POSTGRESQL_INSTANCE)
+
+        private val POSTGRESQL_USER =
+            PostgresqlUser(
+                "reporting",
+                SecretLookup(SecretType.ServicePostgresqlUserPassword("reporting"), ServiceId(ID)),
+                POSTGRESQL_INSTANCE,
+            )
+
+        private val POSTGRESQL_USER_LOOKUP = POSTGRESQL_USER.asLookup()
+
+        private val POSTGRESQL_DATABASE = PostgresqlDatabase("orders", POSTGRESQL_OWNER, POSTGRESQL_INSTANCE)
+
+        private val POSTGRESQL_DATABASE_LOOKUP = POSTGRESQL_DATABASE.asLookup()
+
+        private val POSTGRESQL_GRANT =
+            PostgresqlDatabaseGrant(POSTGRESQL_USER, POSTGRESQL_DATABASE, false, true, false, POSTGRESQL_INSTANCE)
+
+        private val POSTGRESQL_GRANT_LOOKUP = POSTGRESQL_GRANT.asLookup()
     }
 }

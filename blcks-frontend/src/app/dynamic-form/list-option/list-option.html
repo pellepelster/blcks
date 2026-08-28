@@ -25,6 +25,13 @@
             {{ t().common.delete }}
           </button>
         </div>
+        @if (nestedLists().length > 0) {
+          <div class="card-body border-top pt-2">
+            @for (nested of nestedLists(); track nested.attribute) {
+              <blcks-config-option [option]="nested" [group]="item" [errors]="errors()" />
+            }
+          </div>
+        }
       </div>
     }
   </div>

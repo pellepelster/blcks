@@ -134,6 +134,7 @@ describe('JavaSpringEditor', () => {
         { port: 9090, protocol: 'tcp' },
       ],
       structuredLogging: false,
+      links: [],
     });
   });
 

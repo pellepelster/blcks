@@ -8,10 +8,24 @@ import de.solidblocks.base.entities.TenantResourceId
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
+/** How a line in a shipped log file is written. */
+@Suppress("ktlint:standard:enum-entry-name-case")
+enum class VectorFileFormat {
+    /** One line per record, shipped as it stands. */
+    text,
+
+    /** What PostgreSQL writes with `log_destination = 'jsonlog'`: one json document per record. */
+    postgres_json,
+}
+
 /**
  * Ships the journal of [units] to VictoriaLogs, every record labelled with the ids of what runs
  * on the machine, with [victoriaLogsToken] as the machine's own write credential. The units are
  * passed as JSON because a role variable can only be a string; the role reads either form.
+ *
+ * [logFiles] are shipped beside the journal, for a service that writes its own log rather than
+ * writing to the journal - a database, whose log is a file its own logging collector owns. They
+ * arrive as finished absolute patterns, from whoever owns the path.
  *
  * [dataDir] is where the shipper keeps how far it got. It arrives finished, from
  * `ModelConstants`: the role holds the ids it labels records with, but it must not join them
@@ -27,6 +41,20 @@ data class VectorServiceRole(
     val victoriaLogsUrl: String,
     val victoriaLogsToken: String,
     val dataDir: String,
+    /** Log files shipped beside the journal, as absolute path patterns. */
+    val logFiles: List<String> = emptyList(),
+    /** How a line in [logFiles] is written. */
+    val logFilesFormat: VectorFileFormat = VectorFileFormat.text,
+    /**
+     * Group that may read [logFiles]; the shipper's own user joins it. A log file belongs to
+     * whoever wrote it, and the shipper does not run as that user.
+     */
+    val logFilesGroup: String? = null,
+    /**
+     * The unit label put on records read from [logFiles]. Null takes the single shipped unit,
+     * which is where such a file comes from when a service has only one.
+     */
+    val logFilesUnit: String? = null,
     /**
      * Whether the shipped units write their log as ECS json. The shipper then reads a record's
      * message as a document rather than a line, so the level, logger and stack trace the writer
@@ -38,6 +66,12 @@ data class VectorServiceRole(
         require(units.isNotEmpty()) { "at least one unit is required" }
         require(units.all { it.endsWith(".service") }) { "units must be full unit names ending in .service" }
         require(dataDir.startsWith("/")) { "dataDir must be an absolute path, got '$dataDir'" }
+        // a relative pattern would resolve against whatever directory the shipper was started
+        // in, which is not a directory anybody chose
+        require(logFiles.all { it.startsWith("/") }) { "logFiles must be absolute path patterns, got $logFiles" }
+        require(logFiles.isNotEmpty() || logFilesFormat == VectorFileFormat.text) {
+            "logFilesFormat says how a shipped file is read, and no file is shipped"
+        }
     }
 
     override val name = "blcks.cloud.vector_service"
@@ -53,6 +87,10 @@ data class VectorServiceRole(
             "vector_service_victorialogs_url" to victoriaLogsUrl,
             "vector_service_victorialogs_token" to victoriaLogsToken,
             "vector_service_data_dir" to dataDir,
+            "vector_service_log_files" to Json.encodeToString(logFiles),
+            "vector_service_log_files_format" to logFilesFormat.name,
+            "vector_service_log_files_group" to logFilesGroup.orEmpty(),
+            "vector_service_log_files_unit" to logFilesUnit.orEmpty(),
             "vector_service_structured_logging" to structuredLogging.toString(),
         )
 }

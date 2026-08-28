@@ -30,6 +30,7 @@ import {
   formToJson,
   populateForm,
 } from '../../dynamic-form';
+import { OPTION_TYPE } from '../../dynamic-form/wizard-form';
 
 /**
  * Generic, config-driven service editor. It loads the service together with the
@@ -96,6 +97,19 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
 
   protected readonly editor = computed(() => this.selected()?.editor ?? null);
   protected readonly sections = computed(() => this.editor()?.sections ?? []);
+
+  /**
+   * The fields the form renders a control for. A backend error naming anything else - a field
+   * inside a list item, or a list as a whole - has no control to appear under, and the alert
+   * shows it instead of it being lost.
+   */
+  protected readonly inlineFields = computed(() =>
+    editorSections(this.editor() ?? { title: '', sections: [] })
+      .flatMap((section) => section.containers)
+      .flatMap((container) => container.options)
+      .filter((option) => option.type !== OPTION_TYPE.list)
+      .map((option) => option.attribute),
+  );
 
   protected sectionGroup(id: string): FormGroup {
     return this.form()?.get(id) as FormGroup;

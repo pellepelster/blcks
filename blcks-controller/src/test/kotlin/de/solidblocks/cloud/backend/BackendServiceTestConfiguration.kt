@@ -12,6 +12,7 @@ import de.solidblocks.keycloak.KeycloakManager
 import de.solidblocks.keycloak.KeycloakProperties
 import de.solidblocks.provisioner.ansible.AnsibleProviderConfiguration
 import de.solidblocks.provisioner.libvirt.LibvirtConfiguration
+import de.solidblocks.provisioner.postgresql.PostgresqlProvisionerConfiguration
 import de.solidblocks.s3.S3Properties
 import de.solidblocks.s3.storage.S3StorageBackend
 import de.solidblocks.storage.FilesystemBinaryStorage
@@ -56,6 +57,7 @@ import java.nio.file.Files
 @Import(
     LibvirtConfiguration::class,
     AnsibleProviderConfiguration::class,
+    PostgresqlProvisionerConfiguration::class,
     ModelConfiguration::class,
     CoreConfiguration::class,
     JobsContextConfiguration::class,

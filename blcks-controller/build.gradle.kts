@@ -40,6 +40,7 @@ dependencies {
     implementation(project(":blcks-provisioner-aws"))
     implementation(project(":blcks-provisioner-hetzner"))
     implementation(project(":blcks-provisioner-libvirt"))
+    implementation(project(":blcks-provisioner-postgresql"))
     implementation(project(":blcks-s3"))
     implementation(project(":blcks-victorialogs"))
     implementation("org.liquibase:liquibase-core")
@@ -151,6 +152,7 @@ tasks.named("forkedSpringBootRun") {
         ":blcks-provisioner-aws:jar",
         ":blcks-provisioner-hetzner:jar",
         ":blcks-provisioner-libvirt:jar",
+        ":blcks-provisioner-postgresql:jar",
         ":blcks-s3:jar",
         ":blcks-victorialogs:jar",
     )

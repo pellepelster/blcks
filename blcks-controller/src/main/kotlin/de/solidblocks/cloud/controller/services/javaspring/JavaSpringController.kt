@@ -5,6 +5,7 @@ import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.service.JavaSpringService
 import de.solidblocks.cloud.backend.service.ServiceService
+import de.solidblocks.cloud.backend.service.model.ServiceLinkConfigurationOption
 import de.solidblocks.cloud.controller.services.javaspring.model.CreateJavaSpringRequest
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringResponse
 import de.solidblocks.cloud.controller.services.javaspring.model.UpdateJavaSpringRequest
@@ -127,6 +128,17 @@ class JavaSpringController(
                     put(JavaSpringService.PORTS, ports.map { mapOf("port" to it.port.toString(), "protocol" to it.protocol) })
                 }
                 request.structuredLogging?.let { put(JavaSpringService.STRUCTURED_LOGGING, it) }
+                request.links?.let { links ->
+                    put(
+                        JavaSpringService.LINKS,
+                        links.map {
+                            mapOf(
+                                ServiceLinkConfigurationOption.SERVICE to it.service.toString(),
+                                ServiceLinkConfigurationOption.GROUPS to it.groups,
+                            )
+                        },
+                    )
+                }
             }
 
         val updated =

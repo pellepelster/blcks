@@ -1,5 +1,7 @@
 package de.solidblocks.cloud.controller.services.javaspring.model
 
+import de.solidblocks.cloud.controller.services.model.ServiceLinkRequest
+
 /**
  * What is editable about a java-spring service: which uploaded jar it runs, the ports it listens
  * on, and how it writes its log. The name is immutable, and the jar's bytes are uploaded
@@ -15,4 +17,6 @@ data class UpdateJavaSpringRequest(
     val artifact: String?,
     val ports: List<JavaSpringPortRequest>?,
     val structuredLogging: Boolean?,
+    /** Like ports: null leaves the stored links alone, a posted list replaces them whole. */
+    val links: List<ServiceLinkRequest>?,
 )

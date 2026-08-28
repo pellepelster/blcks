@@ -22,6 +22,38 @@ argument_specs:
         description: >-
           Systemd units whose journal is shipped, each a full unit name ending
           in C(.service). At least one; nothing else on the machine is read.
+      vector_service_log_files:
+        # Declared as "raw" like the units, because the role also accepts the
+        # JSON encoded form the Kotlin role wrapper produces.
+        type: raw
+        default: []
+        description: >-
+          Log files shipped beside the journal, as absolute path patterns. For a
+          service that writes its own log instead of writing to the journal, e.g.
+          a PostgreSQL instance. Empty ships the journal alone.
+      vector_service_log_files_format:
+        type: str
+        default: text
+        choices:
+          - text
+          - postgres_json
+        description: >-
+          How a line in C(vector_service_log_files) is written. C(text) is one line
+          per record. C(postgres_json) is what PostgreSQL writes with
+          C(log_destination = 'jsonlog'); the shipper then reads the record's
+          level, database, user and SQLSTATE as fields of their own.
+      vector_service_log_files_group:
+        type: str
+        default: ""
+        description: >-
+          Group that may read C(vector_service_log_files); the vector user joins it.
+          Empty when the files need no group to be read.
+      vector_service_log_files_unit:
+        type: str
+        default: ""
+        description: >-
+          Unit name put on the records read from C(vector_service_log_files). Empty
+          takes the single shipped unit, and C(-) when there are several.
       vector_service_tenant_resource_id:
         type: str
         required: true

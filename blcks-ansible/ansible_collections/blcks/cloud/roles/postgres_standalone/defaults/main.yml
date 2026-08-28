@@ -11,6 +11,7 @@ postgres_standalone_superuser_name: rds
 #   postgres_standalone_instance_id          name of the cluster/instance to create
 #   postgres_standalone_base_data_dir        base dir; data lives in <base>/<instance_id>/<version>
 #   postgres_standalone_superuser_password   password for the superuser role
+#   postgres_standalone_log_dir              directory the server writes its json log to
 
 # --- TLS -----------------------------------------------------------------------
 # PEM server certificate and key; when set (both together), TLS is enabled and

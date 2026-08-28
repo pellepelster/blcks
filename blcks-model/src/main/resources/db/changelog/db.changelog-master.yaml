@@ -1717,3 +1717,71 @@ databaseChangeLog:
         - dropColumn:
             tableName: takeouts
             columnName: path
+
+  - changeSet:
+      id: service-links
+      author: pelle
+      changes:
+        # Which services a service's configuration version links to. Like service_artifacts, the
+        # link is a value inside that version's document, lifted into a row so a foreign key can
+        # hold it: a linked service cannot be hard-deleted, and a link can only name a service of
+        # the same tenant - the two (id, tenant) keys make a cross-tenant row impossible to write.
+        # ServiceService writes the document and these rows in one transaction.
+        - createTable:
+            tableName: service_links
+            columns:
+              - column:
+                  name: service
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: version
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: target
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: tenant
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        # the natural key: a relationship, not an entity, so no id or resource id
+        - addPrimaryKey:
+            tableName: service_links
+            columnNames: service, version, target
+            constraintName: pk_service_links
+        - addForeignKeyConstraint:
+            baseTableName: service_links
+            baseColumnNames: service, version
+            referencedTableName: service_configurations
+            referencedColumnNames: service, version
+            constraintName: fk_service_links_configuration
+        - addForeignKeyConstraint:
+            baseTableName: service_links
+            baseColumnNames: service, tenant
+            referencedTableName: services
+            referencedColumnNames: id, tenant
+            constraintName: fk_service_links_service_tenant
+        - addForeignKeyConstraint:
+            baseTableName: service_links
+            baseColumnNames: target, tenant
+            referencedTableName: services
+            referencedColumnNames: id, tenant
+            constraintName: fk_service_links_target_tenant
+        # the delete guard's lookup, which asks by target rather than by service
+        - createIndex:
+            columns:
+              - column:
+                  name: target
+            indexName: idx_service_links_target
+            tableName: service_links

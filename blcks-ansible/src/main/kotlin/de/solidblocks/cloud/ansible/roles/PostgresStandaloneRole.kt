@@ -42,12 +42,33 @@ data class PostgresStandaloneRole(
         }
     }
 
+    /**
+     * The cluster's data directory. The role appends `<instance id>/<version>` to the base
+     * directory itself - a cluster restores only into its own major version, and two instances
+     * must not share a directory - and this says the same thing on this side, for the paths a
+     * caller has to know about.
+     */
+    val dataDir: String get() = "$baseDataDir/$id/$version"
+
+    /**
+     * Where the server writes its log, one json document per record.
+     *
+     * Beside the cluster's data directory rather than below it: initdb creates that directory as
+     * 0700, so nothing but the postgres user could enter it, and a log shipper does not run as
+     * postgres. It stays on the storage the data lives on all the same, so a log outlives the
+     * machine the way the data does.
+     *
+     * Whoever ships this log is given this path rather than building one of its own.
+     */
+    val logDir: String get() = "$baseDataDir/$id/logs"
+
     override val name = "blcks.cloud.postgres_standalone"
     override val vars: Map<String, String> =
         buildMap {
             put("postgres_standalone_version", "$version")
             put("postgres_standalone_instance_id", id)
             put("postgres_standalone_base_data_dir", baseDataDir)
+            put("postgres_standalone_log_dir", logDir)
             put("postgres_standalone_port", "$port")
             put("postgres_standalone_superuser_password", password)
             serverCertificate?.let {

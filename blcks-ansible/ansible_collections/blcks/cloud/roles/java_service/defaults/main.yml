@@ -18,5 +18,10 @@ java_service_zip_bin: ""
 # from its working directory. The file is written either way, so turning this off
 # takes the property away again.
 java_service_structured_logging: false
+# Environment variables the application starts with, a map of name to value. Rendered
+# into /opt/<id>/config/environment, which the unit reads as its EnvironmentFile. The
+# file is written either way, so a variable taken out here is taken off the machine.
+# A caller from the Kotlin role wrapper hands the map over JSON encoded.
+java_service_environment: {}
 # Required, no default (see meta/argument_specs.yml):
 #   java_service_id   name of the service, its user/group and its /opt directory

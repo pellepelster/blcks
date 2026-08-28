@@ -16,6 +16,7 @@ import de.solidblocks.cloud.model.db.tables.references.SERVER_TYPES
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_ARTIFACTS
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_CONFIGURATIONS
+import de.solidblocks.cloud.model.db.tables.references.SERVICE_LINKS
 import de.solidblocks.cloud.model.db.tables.references.SHEDLOCK
 import de.solidblocks.cloud.model.db.tables.references.TAKEOUTS
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
@@ -189,6 +190,7 @@ class ModelTestbed(
                 // deployments own the server link (fk_deployments_server), so they go before servers
                 DEPLOYMENTS,
                 SERVERS,
+                SERVICE_LINKS,
                 SERVICE_ARTIFACTS,
                 ARTIFACTS,
                 SERVICE_CONFIGURATIONS,

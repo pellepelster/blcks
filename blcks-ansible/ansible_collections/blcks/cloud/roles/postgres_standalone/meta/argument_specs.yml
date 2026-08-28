@@ -26,6 +26,15 @@ argument_specs:
         description: >-
           Base data directory; the cluster's data directory is
           <base_data_dir>/<instance_id>/<version>.
+      postgres_standalone_log_dir:
+        type: path
+        required: true
+        description: >-
+          Directory the server writes its log to, one json document per record.
+          The caller states it, the role joins nothing to it. It must be outside
+          the cluster's data directory, which is 0700 and therefore unreadable by
+          anything but the postgres user; the role creates it group readable so a
+          log shipper reads it as a member of the postgres group.
       postgres_standalone_port:
         type: int
         default: 5432

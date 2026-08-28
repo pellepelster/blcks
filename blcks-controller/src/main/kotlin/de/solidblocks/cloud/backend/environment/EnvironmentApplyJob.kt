@@ -31,8 +31,6 @@ class EnvironmentApplyJob(
     override fun credentials(entity: EnvironmentEntity) =
         applicationContext.getBean(ProviderCredentialsService::class.java).forEnvironment(entity.id)
 
-    // AWS hands out the secret half of an access key only at creation, so the run is given
-    // somewhere to put it before it creates the IAM user that writes to the environment's bucket.
     override fun runAttributes(entity: EnvironmentEntity) =
         listOf(applicationContext.getBean(AwsProviderService::class.java).accessKeySink(entity.id))
 

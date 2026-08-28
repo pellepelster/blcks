@@ -19,6 +19,7 @@ import { provideEntitySource } from './dynamic-form/entity-source/entity-source'
 import { Translations } from './i18n';
 import { JavaSpringCreator } from './java-spring/java-spring-creator';
 import { PagesCreator } from './pages/pages-creator';
+import { PostgresqlStandaloneCreator } from './postgresql-standalone/postgresql-standalone-creator';
 import { provideServiceCreator } from './services/service-creator';
 
 export const appConfig: ApplicationConfig = {
@@ -50,5 +51,6 @@ export const appConfig: ApplicationConfig = {
     // Creators posting the wizard's inputs to each type's own create endpoint.
     provideServiceCreator('pages', PagesCreator),
     provideServiceCreator('java-spring', JavaSpringCreator),
+    provideServiceCreator('postgresql-standalone', PostgresqlStandaloneCreator),
   ],
 };

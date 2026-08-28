@@ -21,10 +21,16 @@ import de.solidblocks.cloud.ansible.roles.PostgresStandaloneRole
 import de.solidblocks.pki.CaUtils
 import de.solidblocks.pki.CertificateWithKey
 import de.solidblocks.provisioner.libvirt.LibvirtWrapper
+import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.should
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNot
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.bouncycastle.openssl.PEMKeyPair
 import org.bouncycastle.openssl.PEMParser
 import org.bouncycastle.openssl.jcajce.JcaPEMKeyConverter
@@ -199,6 +205,50 @@ class AnsiblePostgresStandaloneTest {
         val privateKey = JcaPEMKeyConverter().getKeyPair(pemKeyPair).private
         return dir.resolve(name).apply { writeBytes(privateKey.encoded) }
     }
+
+    /**
+     * The server's own log, which is where everything it says goes: the journal only holds what
+     * systemd says around a start. One json document per record, so a shipper reads a level, a
+     * database and a SQLSTATE rather than a line of text, and readable by the postgres group,
+     * because the shipper does not run as postgres.
+     */
+    @Test
+    fun `writes its own log as json where a shipper can read it`(vm: LibvirtWrapper.LibVirtVm) {
+        val role = PostgresStandaloneRole(generateTestId(), "/data", "log-secret")
+
+        Ansible().applyRoles(
+            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile),
+            listOf(role),
+            notifyUrl,
+        )
+
+        // a login that cannot succeed, so the instance has something to complain about
+        vm.ip shouldNot acceptSuperuserLogin(5432, "not-the-password")
+
+        val records =
+            ssh(vm, "sudo sh -c 'cat ${role.logDir}/*.json'")
+                .lines()
+                .filter { it.isNotBlank() }
+                .map { Json.parseToJsonElement(it).jsonObject }
+
+        records.shouldNotBeEmpty()
+        // the start-up the collector wrote, at the severity postgres calls its ordinary one
+        records.any {
+            it.string("error_severity") == "LOG" &&
+                it.string("message")?.contains("ready to accept connections") == true
+        } shouldBe true
+        // and the refused login, which is the record a reader goes looking for
+        records.any {
+            it.string("error_severity") == "FATAL" &&
+                it.string("message")?.contains("password authentication failed") == true
+        } shouldBe true
+
+        // the log directory belongs to postgres and its group; the shipper joins that group
+        ssh(vm, "sudo stat -c %U:%G:%a ${role.logDir}") shouldBe "postgres:postgres:750"
+        ssh(vm, "sudo sh -c 'stat -c %U:%G:%a ${role.logDir}/*.json'") shouldBe "postgres:postgres:640"
+    }
+
+    private fun JsonObject.string(name: String) = this[name]?.jsonPrimitive?.contentOrNull
 
     @Test
     fun `re-applying the role changes nothing`(vm: LibvirtWrapper.LibVirtVm) {

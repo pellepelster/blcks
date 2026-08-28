@@ -107,6 +107,7 @@ export const en = {
     deployments: 'Deployments',
     environments: 'Environments',
     javaSpring: 'Java Spring',
+    postgresql: 'PostgreSQL',
     activityLog: 'Activity log',
     logout: 'Log out',
   },
@@ -286,6 +287,42 @@ export const en = {
       newer: 'Newer version',
       current: 'Current version',
       notFound: 'This version does not exist.',
+    },
+  },
+  postgresql: {
+    list: {
+      title: 'PostgreSQL',
+      subtitle: 'Add PostgreSQL services to run databases on blcks.',
+      errorText: 'Could not load PostgreSQL services.',
+      emptyText: 'No PostgreSQL services yet. Add your first one.',
+      action: 'Add service',
+      column: {
+        version: 'Version',
+      },
+    },
+    view: {
+      subtitle: 'postgresql-standalone',
+      edit: 'Edit',
+      actions: 'Service actions',
+      tab: {
+        configuration: 'Configuration',
+        connection: 'Connection',
+        logs: 'Logs',
+      },
+    },
+    logs: {
+      notDeployed: 'The instance writes a log once the service is deployed.',
+    },
+    connection: {
+      errorText: 'Could not load the connection details.',
+      host: 'Host',
+      port: 'Port',
+      user: 'User',
+      password: 'Password',
+      url: 'connection url',
+      copyPassword: 'the password',
+      copyUrl: 'the connection url',
+      notDeployed: 'The instance gets an address when the service is deployed.',
     },
   },
   pages: {
@@ -480,6 +517,9 @@ export const en = {
       artifact: {
         sha256: 'SHA-256',
       },
+      link: {
+        unknownService: 'unknown service',
+      },
     },
   },
   dynamicForm: {
@@ -500,6 +540,22 @@ export const en = {
       generation: 'Version {generation}',
       tooLarge: 'The file is larger than {size}.',
       wrongType: 'Only {accept} files can be uploaded.',
+    },
+    serviceLink: {
+      needsService: 'Available once the service has been created.',
+      empty: 'No links yet.',
+      add: 'Add link',
+      remove: 'Remove link',
+      service: 'Service',
+      pickService: 'Choose a service…',
+      groups: 'Variables',
+      groupsHint: 'Tick the groups of variables the application is handed.',
+      noGroups: 'This service offers no variables.',
+      loadFailed: 'Could not load the services.',
+      groupsFailed: 'Could not load the variables of this service.',
+      secret: 'secret',
+      cancel: 'Cancel',
+      confirm: 'Link',
     },
   },
 };

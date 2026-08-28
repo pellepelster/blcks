@@ -34,4 +34,21 @@ class JavaServiceRoleTest {
         JavaServiceRole("abc123", jar = jar, structuredLogging = true).vars shouldContain
             ("java_service_structured_logging" to "true")
     }
+
+    @Test
+    fun `hands the environment over as json, empty included, so a removed variable reaches the machine`() {
+        JavaServiceRole("abc123", jar = jar).vars shouldContain ("java_service_environment" to "{}")
+        JavaServiceRole(
+            "abc123",
+            jar = jar,
+            environment = mapOf("BLCKS_DB_HOST" to "10.0.0.5", "BLCKS_DB_PORT" to "5432"),
+        ).vars shouldContain
+            ("java_service_environment" to """{"BLCKS_DB_HOST":"10.0.0.5","BLCKS_DB_PORT":"5432"}""")
+    }
+
+    @Test
+    fun `refuses an environment variable the unit could not carry`() {
+        shouldThrow<IllegalArgumentException> { JavaServiceRole("abc123", jar = jar, environment = mapOf("1BAD" to "x")) }
+        shouldThrow<IllegalArgumentException> { JavaServiceRole("abc123", jar = jar, environment = mapOf("KEY" to "a\nb")) }
+    }
 }

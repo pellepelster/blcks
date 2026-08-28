@@ -16,6 +16,7 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.services.ServiceArtifactsRepository
 import de.solidblocks.cloud.model.services.ServiceEntity
+import de.solidblocks.cloud.model.services.ServiceLinksRepository
 import de.solidblocks.cloud.model.services.ServicesRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
@@ -26,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional
 class ServiceService(
     private val servicesRepository: ServicesRepository,
     private val serviceArtifactsRepository: ServiceArtifactsRepository,
+    private val serviceLinksRepository: ServiceLinksRepository,
     private val resourceGroupService: ResourceGroupService,
     private val serviceManagerRegistry: ServiceManagerRegistry,
     private val jobManager: JobManager,
@@ -58,7 +60,7 @@ class ServiceService(
 
         return servicesRepository
             .create(resourceGroup.id, name, type, permissions, effective)
-            .also { linkArtifacts(it.id, manager, effective) }
+            .also { linkReferences(it, manager, effective) }
             .also {
                 activityLogService.log(
                     it,
@@ -148,7 +150,7 @@ class ServiceService(
 
         val updated = servicesRepository.update(id, merged, permissions) ?: return null
         val service = updated.service
-        updated.configurationVersion?.let { serviceArtifactsRepository.link(id, it, manager.referencedArtifacts(merged)) }
+        updated.configurationVersion?.let { linkReferences(service, it, manager, merged) }
 
         // the hook's messages hang under the update entry: what changed reads as one tree,
         // and a hook that throws rolls the whole tree back with the update
@@ -165,14 +167,29 @@ class ServiceService(
     }
 
     /**
-     * Soft-deletes the service, unless it still has an active deployment - in that case an unbound
-     * (field-less) validation error is raised. Returns false when the service does not exist.
+     * Soft-deletes the service, unless it still has an active deployment or another service still
+     * links to it - in either case an unbound (field-less) validation error is raised. Returns
+     * false when the service does not exist.
      */
     fun delete(
         id: ServiceId,
         permissions: ResourcePermissions,
     ): Boolean {
         val service = servicesRepository.get(id, permissions) ?: return false
+
+        // a soft delete is not stopped by the link table's foreign key, so this is the guard: the
+        // linking service would otherwise be deployed against a service that is gone
+        if (serviceLinksRepository.isReferenced(id)) {
+            throw ValidationErrorsException(
+                listOf(
+                    ErrorMessage(
+                        ErrorCodes.SERVICE_LINKED,
+                        "",
+                        "service '${service.name.name}' cannot be deleted because another service links to it",
+                    ),
+                ),
+            )
+        }
 
         // The repository guard is the source of truth (DeploymentService depends on this service,
         // so asking it would be circular); translate its failure into the wire-error convention.
@@ -207,18 +224,28 @@ class ServiceService(
     }
 
     /**
-     * Records the artifacts a freshly written configuration references, in the same transaction
-     * that wrote it - the document and the link rows are one fact stored twice, so nothing may
-     * commit one without the other. The version is read back rather than assumed: it is whatever
-     * the configuration write allocated.
+     * Records the artifacts and services a freshly created service's configuration references, in
+     * the same transaction that wrote it - the document and the link rows are one fact stored
+     * twice, so nothing may commit one without the other. The version is read back rather than
+     * assumed: it is whatever the configuration write allocated.
      */
-    private fun linkArtifacts(
-        id: ServiceId,
+    private fun linkReferences(
+        service: ServiceEntity,
         manager: ServiceManager,
         configuration: Map<String, Any>,
     ) {
-        val version = servicesRepository.latestConfigurationVersion(id) ?: return
-        serviceArtifactsRepository.link(id, version, manager.referencedArtifacts(configuration))
+        val version = servicesRepository.latestConfigurationVersion(service.id) ?: return
+        linkReferences(service, version, manager, configuration)
+    }
+
+    private fun linkReferences(
+        service: ServiceEntity,
+        version: Int,
+        manager: ServiceManager,
+        configuration: Map<String, Any>,
+    ) {
+        serviceArtifactsRepository.link(service.id, version, manager.referencedArtifacts(configuration))
+        serviceLinksRepository.link(service.id, service.resourceGroup.tenant.id, version, manager.referencedServices(configuration))
     }
 
     private fun requireManager(type: String): ServiceManager =

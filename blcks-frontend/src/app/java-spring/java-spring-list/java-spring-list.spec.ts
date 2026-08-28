@@ -28,6 +28,7 @@ describe('JavaSpringList', () => {
       created: '2026-08-09T10:00:00Z',
       ports: [{ port: 8080, protocol: 'http' }],
       structuredLogging: false,
+      links: [],
       ...overrides,
     };
   }

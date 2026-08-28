@@ -1,0 +1,40 @@
+import { Routes } from '@angular/router';
+
+import { SectionOutlet } from '../shared';
+import { PostgresqlStandaloneConfiguration } from './postgresql-standalone-configuration/postgresql-standalone-configuration';
+import { PostgresqlStandaloneConnection } from './postgresql-standalone-connection/postgresql-standalone-connection';
+import { PostgresqlStandaloneEditor } from './postgresql-standalone-editor/postgresql-standalone-editor';
+import { PostgresqlStandaloneList } from './postgresql-standalone-list/postgresql-standalone-list';
+import { PostgresqlStandaloneLogs } from './postgresql-standalone-logs/postgresql-standalone-logs';
+import { PostgresqlStandaloneView } from './postgresql-standalone-view/postgresql-standalone-view';
+
+// Type-scoped section under /services/postgresql-standalone: the list, and the read-only view at
+// /services/postgresql-standalone/:id whose tabs are child routes rendered in the view shell's
+// outlet - `configuration` is what the instance is, `connection` is what a client needs to reach
+// it, and `logs` is what it says while it runs.
+//
+// The single instance sits outside the SectionOutlet, whose container centres a page inside a
+// fixed width: one of its tabs is the instance's log, which reads far better when the lines have
+// the whole window and stop wrapping. The same reason deployments.routes.ts does it.
+//
+// The editor is its own page rather than a tab, as it is for every other type: the summary panel
+// above the tabs describes the service, and editing is a form that replaces it. What it changes is
+// what the instance holds - the name and the version are chosen on create and rendered readonly.
+export const postgresqlStandaloneRoutes: Routes = [
+  {
+    path: '',
+    component: SectionOutlet,
+    children: [{ path: '', component: PostgresqlStandaloneList }],
+  },
+  {
+    path: ':id',
+    component: PostgresqlStandaloneView,
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'configuration' },
+      { path: 'configuration', component: PostgresqlStandaloneConfiguration },
+      { path: 'connection', component: PostgresqlStandaloneConnection },
+      { path: 'logs', component: PostgresqlStandaloneLogs },
+    ],
+  },
+  { path: ':id/edit', component: PostgresqlStandaloneEditor },
+];

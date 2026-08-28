@@ -243,7 +243,7 @@ class ArtifactsControllerTest
             javaSpringController.update(
                 tenantPrincipal(tenant),
                 id,
-                UpdateJavaSpringRequest(first.id, ports = null, structuredLogging = null),
+                UpdateJavaSpringRequest(first.id, ports = null, structuredLogging = null, links = null),
             )
 
             // a newer upload does not change what the service is set to run
@@ -264,7 +264,7 @@ class ArtifactsControllerTest
                     javaSpringController.update(
                         tenantPrincipal(tenant),
                         id,
-                        UpdateJavaSpringRequest(artifact.id, ports = null, structuredLogging = null),
+                        UpdateJavaSpringRequest(artifact.id, ports = null, structuredLogging = null, links = null),
                     )
                 }
 
@@ -291,7 +291,7 @@ class ArtifactsControllerTest
                     javaSpringController.update(
                         tenantPrincipal(tenant),
                         id,
-                        UpdateJavaSpringRequest(artifact.id, ports = null, structuredLogging = null),
+                        UpdateJavaSpringRequest(artifact.id, ports = null, structuredLogging = null, links = null),
                     )
                 }
 
@@ -309,7 +309,7 @@ class ArtifactsControllerTest
             javaSpringController.update(
                 tenantPrincipal(tenant),
                 id,
-                UpdateJavaSpringRequest(artifact.id, ports = null, structuredLogging = null),
+                UpdateJavaSpringRequest(artifact.id, ports = null, structuredLogging = null, links = null),
             )
 
             javaSpringController.get(tenantPrincipal(tenant), id).artifact shouldBe artifact.id
@@ -333,7 +333,7 @@ class ArtifactsControllerTest
                 javaSpringController.update(
                     tenantPrincipal(tenant),
                     UUID.fromString(service.id),
-                    UpdateJavaSpringRequest(artifact.id, ports = null, structuredLogging = null),
+                    UpdateJavaSpringRequest(artifact.id, ports = null, structuredLogging = null, links = null),
                 )
             }
         }

@@ -4,6 +4,7 @@ import de.solidblocks.base.ErrorCodes
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
 
 class ConfigurationOptionValidationTest {
@@ -190,12 +191,27 @@ class ConfigurationOptionValidationTest {
             .shouldBeEmpty()
     }
 
+    /**
+     * The field names the item it came from: a sub-option's own attribute is unique only inside
+     * the item, and the console binds an error to whichever field carries its name.
+     */
     @Test
     fun `a list option validates each item against the sub options`() {
         val errors = ports.validate(listOf(mapOf("port" to "70000", "protocol" to "tcp")))
         errors shouldHaveSize 1
         errors.first().code shouldBe ErrorCodes.MAX
-        errors.first().field shouldBe "port"
+        errors.first().field shouldBe "ports[0].port"
+    }
+
+    @Test
+    fun `a list option names the item an error came from`() {
+        val errors =
+            ports.validate(
+                listOf(mapOf("port" to "8080", "protocol" to "tcp"), mapOf("port" to "70000", "protocol" to "tcp")),
+            )
+        errors shouldHaveSize 1
+        errors.first().field shouldBe "ports[1].port"
+        errors.first().message shouldContain "item 2 of 'ports'"
     }
 
     @Test
@@ -203,6 +219,61 @@ class ConfigurationOptionValidationTest {
         val errors = ports.validate(listOf(mapOf("protocol" to "tcp")))
         errors shouldHaveSize 1
         errors.first().code shouldBe ErrorCodes.REQUIRED
+        errors.first().field shouldBe "ports[0].port"
+    }
+
+    private val databases =
+        ListConfigurationOption(
+            "databases",
+            listOf(TextConfigurationOption("name", required = true)),
+            lists =
+                listOf(
+                    ListConfigurationOption(
+                        "users",
+                        listOf(
+                            TextConfigurationOption("name", required = true),
+                            BooleanConfigurationOption("read"),
+                        ),
+                    ),
+                ),
+        )
+
+    @Test
+    fun `a list option accepts an item carrying a list of its own`() {
+        databases
+            .validate(
+                listOf(
+                    mapOf("name" to "orders", "users" to listOf(mapOf("name" to "reporting", "read" to true))),
+                    mapOf("name" to "invoices", "users" to emptyList<Any>()),
+                ),
+            ).shouldBeEmpty()
+    }
+
+    /** The field walks in from the outside, so it says which item of which list went wrong. */
+    @Test
+    fun `a nested list option names the item of the item an error came from`() {
+        val errors =
+            databases.validate(
+                listOf(
+                    mapOf("name" to "orders", "users" to listOf(mapOf("name" to "ok"), mapOf("read" to true))),
+                ),
+            )
+
+        errors shouldHaveSize 1
+        errors.first().code shouldBe ErrorCodes.REQUIRED
+        errors.first().field shouldBe "databases[0].users[1].name"
+    }
+
+    @Test
+    fun `a nested list is a known key of its item`() {
+        databases.validate(listOf(mapOf("name" to "orders", "users" to emptyList<Any>()))).shouldBeEmpty()
+    }
+
+    @Test
+    fun `a list option rejects an unknown key beside a nested list`() {
+        val errors = databases.validate(listOf(mapOf("name" to "orders", "bogus" to "x")))
+        errors shouldHaveSize 1
+        errors.first().code shouldBe ErrorCodes.UNKNOWN_KEY
     }
 
     @Test

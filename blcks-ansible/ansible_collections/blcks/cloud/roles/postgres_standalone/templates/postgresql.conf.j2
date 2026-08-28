@@ -2,13 +2,34 @@
 # Minimal, fully role-managed configuration for the {{ postgres_standalone_instance_id }}
 # instance. Replaces Debian's generated postgresql.conf in place. Everything not
 # set below intentionally falls back to the server's built-in defaults (e.g.
-# shared_buffers, locale, logging via the Debian socket activation).
+# shared_buffers and locale).
 
 data_directory = '{{ postgres_standalone_base_data_dir }}/{{ postgres_standalone_instance_id }}/{{ postgres_standalone_version }}'
 hba_file = '/etc/postgresql/{{ postgres_standalone_version }}/{{ postgres_standalone_instance_id }}/pg_hba.conf'
 ident_file = '/etc/postgresql/{{ postgres_standalone_version }}/{{ postgres_standalone_instance_id }}/pg_ident.conf'
 external_pid_file = '/var/run/postgresql/{{ postgres_standalone_version }}-{{ postgres_standalone_instance_id }}.pid'
 cluster_name = '{{ postgres_standalone_version }}/{{ postgres_standalone_instance_id }}'
+
+# The server's own log, as one json document per record. Without the collector
+# the server writes to stderr, which pg_ctlcluster redirects into a file under
+# /var/log/postgresql that nothing else knows about; the collector puts it in the
+# directory the caller named, in a format a log shipper reads as fields rather
+# than as a line of text.
+logging_collector = on
+log_destination = 'jsonlog'
+log_directory = '{{ postgres_standalone_log_dir }}'
+# A file per weekday, truncated when that weekday comes round again, which is
+# what bounds the directory to seven files without a cleanup job of its own.
+# jsonlog replaces the .log suffix with .json.
+log_filename = 'postgresql-%a.log'
+log_rotation_age = 1d
+# Off on purpose: a size rotation reopens the same weekday file and appends
+# rather than truncating, so it would not bound anything and would only lose the
+# rotation point. What bounds this directory is the seven day cycle above.
+log_rotation_size = 0
+log_truncate_on_rotation = on
+# Readable by the postgres group, which is how the log shipper reads it.
+log_file_mode = 0640
 
 unix_socket_directories = '/var/run/postgresql'
 port = {{ postgres_standalone_port }}

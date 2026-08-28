@@ -42,9 +42,18 @@ enum class LogLevel {
                 "verbose" to trace,
                 "debug" to debug,
                 "fine" to debug,
+                // postgres numbers its debug levels; nothing else does
+                "debug1" to debug,
+                "debug2" to debug,
+                "debug3" to debug,
+                "debug4" to debug,
+                "debug5" to debug,
                 "info" to info,
                 "information" to info,
                 "notice" to info,
+                // postgres calls its ordinary severity LOG, which is the one most of its
+                // records carry - read as anything else, a healthy instance logs no levels
+                "log" to info,
                 "warn" to warn,
                 "warning" to warn,
                 "error" to error,

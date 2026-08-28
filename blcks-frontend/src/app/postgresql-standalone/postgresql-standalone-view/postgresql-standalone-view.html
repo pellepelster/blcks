@@ -1,0 +1,34 @@
+<div class="page page-full pb-0">
+  <blcks-page-header [title]="service()?.name ?? ''" [subtitle]="t().postgresql.view.subtitle">
+    <div
+      class="btn-group btn-group-sm"
+      role="group"
+      [attr.aria-label]="t().postgresql.view.actions"
+    >
+      <a routerLink="edit" class="btn btn-primary">✎ {{ t().postgresql.view.edit }}</a>
+    </div>
+  </blcks-page-header>
+
+  <blcks-entity-overview-panel
+    [name]="service()?.name ?? ''"
+    [created]="service()?.created"
+    [updated]="service()?.updated"
+    [status]="status()?.status"
+    [statusTone]="status()?.statusTone"
+    [health]="status()?.health"
+  />
+
+  <nav class="nav nav-underline tab-nav">
+    <a class="nav-link" routerLink="configuration" routerLinkActive="active">{{
+      t().postgresql.view.tab.configuration
+    }}</a>
+    <a class="nav-link" routerLink="connection" routerLinkActive="active">{{
+      t().postgresql.view.tab.connection
+    }}</a>
+    <a class="nav-link" routerLink="logs" routerLinkActive="active">{{
+      t().postgresql.view.tab.logs
+    }}</a>
+  </nav>
+</div>
+
+<router-outlet />

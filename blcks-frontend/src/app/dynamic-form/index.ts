@@ -14,6 +14,7 @@ export { TagSelect } from './tag-select/tag-select';
 export { ConfigOption } from './config-option/config-option';
 export { ConfigContainer } from './config-container/config-container';
 export { ListOption } from './list-option/list-option';
+export { listItemSummary } from './list-option/list-summary';
 export { KeyValueEditor } from './key-value-editor/key-value-editor';
 export { TypedKeyValueEditor } from './typed-key-value-editor/typed-key-value-editor';
 export { DynamicFormModel } from './dynamic-form-model';
@@ -32,6 +33,7 @@ export {
 export { EntitySourceRegistry } from './entity-source/entity-source-registry';
 export { EntityListSelect } from './entity-list-select/entity-list-select';
 export { ArtifactUpload } from './artifact-upload/artifact-upload';
+export { ServiceLinkSelect } from './service-link-select/service-link-select';
 // Only the helpers the form hosts (wizard/editor) drive; the rest of wizard-form
 // is internal to this folder and imported by its components via relative path.
 export {

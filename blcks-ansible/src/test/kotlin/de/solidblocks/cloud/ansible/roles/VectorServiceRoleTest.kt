@@ -15,6 +15,10 @@ class VectorServiceRoleTest {
         units: List<String> = listOf("abc123.service"),
         dataDir: String = "/storage/local/data/tenants/tenant1/environments/env1/services/abc123/vector",
         structuredLogging: Boolean = false,
+        logFiles: List<String> = emptyList(),
+        logFilesFormat: VectorFileFormat = VectorFileFormat.text,
+        logFilesGroup: String? = null,
+        logFilesUnit: String? = null,
     ) = VectorServiceRole(
         units = units,
         tenantResourceId = TenantResourceId("tenant1"),
@@ -26,6 +30,10 @@ class VectorServiceRoleTest {
         victoriaLogsToken = "the-token",
         dataDir = dataDir,
         structuredLogging = structuredLogging,
+        logFiles = logFiles,
+        logFilesFormat = logFilesFormat,
+        logFilesGroup = logFilesGroup,
+        logFilesUnit = logFilesUnit,
     )
 
     @Test
@@ -59,6 +67,43 @@ class VectorServiceRoleTest {
     fun `states the logging switch either way, so turning it off reaches the machine`() {
         role().vars shouldContain ("vector_service_structured_logging" to "false")
         role(structuredLogging = true).vars shouldContain ("vector_service_structured_logging" to "true")
+    }
+
+    @Test
+    fun `ships no files unless it is given some`() {
+        val vars = role().vars
+
+        vars shouldContain ("vector_service_log_files" to "[]")
+        vars shouldContain ("vector_service_log_files_format" to "text")
+        vars shouldContain ("vector_service_log_files_group" to "")
+        vars shouldContain ("vector_service_log_files_unit" to "")
+    }
+
+    @Test
+    fun `passes the shipped files, how they are written and who may read them`() {
+        val vars =
+            role(
+                logFiles = listOf("/storage/volume/data/db/logs/*.json"),
+                logFilesFormat = VectorFileFormat.postgres_json,
+                logFilesGroup = "postgres",
+                logFilesUnit = "postgresql@17-abc123.service",
+            ).vars
+
+        vars shouldContain ("vector_service_log_files" to """["/storage/volume/data/db/logs/*.json"]""")
+        vars shouldContain ("vector_service_log_files_format" to "postgres_json")
+        vars shouldContain ("vector_service_log_files_group" to "postgres")
+        vars shouldContain ("vector_service_log_files_unit" to "postgresql@17-abc123.service")
+    }
+
+    @Test
+    fun `refuses a file pattern that is not absolute`() {
+        // a relative pattern resolves against whatever directory the shipper was started in
+        shouldThrow<IllegalArgumentException> { role(logFiles = listOf("logs/*.json")) }
+    }
+
+    @Test
+    fun `refuses a file format when no file is shipped`() {
+        shouldThrow<IllegalArgumentException> { role(logFilesFormat = VectorFileFormat.postgres_json) }
     }
 
     @Test

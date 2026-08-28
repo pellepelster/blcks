@@ -20,6 +20,11 @@ export function toErrorMessages(
  *
  * A form without inputs - a wizard of choices - has nowhere to show a field error
  * inline, so it sets [includeFieldErrors] and every error lands here.
+ *
+ * A host that knows which fields it renders passes them as [inlineFields]. An error
+ * naming any other field has nowhere to appear - the field is inside a list item, or
+ * the whole list - and would otherwise be swallowed, leaving a refused save looking
+ * like nothing happened. Left unset, every field error counts as rendered inline.
  */
 @Component({
   selector: 'blcks-form-errors',
@@ -28,8 +33,15 @@ export function toErrorMessages(
 export class FormErrors {
   readonly errors = input<ErrorMessageResponse[]>([]);
   readonly includeFieldErrors = input(false);
+  readonly inlineFields = input<string[] | undefined>(undefined);
 
-  protected readonly general = computed(() =>
-    this.errors().filter((error) => this.includeFieldErrors() || !error.field),
-  );
+  protected readonly general = computed(() => {
+    const inline = this.inlineFields();
+    return this.errors().filter(
+      (error) =>
+        this.includeFieldErrors() ||
+        !error.field ||
+        (inline !== undefined && !inline.includes(error.field)),
+    );
+  });
 }

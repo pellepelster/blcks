@@ -90,6 +90,7 @@ export const de: Messages = {
     deployments: 'Deployments',
     environments: 'Umgebungen',
     javaSpring: 'Java Spring',
+    postgresql: 'PostgreSQL',
     activityLog: 'Protokoll',
     logout: 'Abmelden',
   },
@@ -272,6 +273,42 @@ export const de: Messages = {
       newer: 'Neuere Version',
       current: 'Aktuelle Version',
       notFound: 'Diese Version gibt es nicht.',
+    },
+  },
+  postgresql: {
+    list: {
+      title: 'PostgreSQL',
+      subtitle: 'Füge PostgreSQL-Services hinzu, um Datenbanken auf blcks zu betreiben.',
+      errorText: 'PostgreSQL-Services konnten nicht geladen werden.',
+      emptyText: 'Noch keine PostgreSQL-Services. Füge deinen ersten hinzu.',
+      action: 'Service hinzufügen',
+      column: {
+        version: 'Version',
+      },
+    },
+    view: {
+      subtitle: 'postgresql-standalone',
+      edit: 'Bearbeiten',
+      actions: 'Service-Aktionen',
+      tab: {
+        configuration: 'Konfiguration',
+        connection: 'Verbindung',
+        logs: 'Logs',
+      },
+    },
+    logs: {
+      notDeployed: 'Die Instanz schreibt ein Log, sobald der Service deployt ist.',
+    },
+    connection: {
+      errorText: 'Die Verbindungsdaten konnten nicht geladen werden.',
+      host: 'Host',
+      port: 'Port',
+      user: 'Benutzer',
+      password: 'Passwort',
+      url: 'Verbindungs-URL',
+      copyPassword: 'das Passwort',
+      copyUrl: 'die Verbindungs-URL',
+      notDeployed: 'Die Instanz bekommt eine Adresse, sobald der Service deployt ist.',
     },
   },
   pages: {
@@ -465,6 +502,9 @@ export const de: Messages = {
       artifact: {
         sha256: 'SHA-256',
       },
+      link: {
+        unknownService: 'unbekannter Service',
+      },
     },
   },
   dynamicForm: {
@@ -483,6 +523,22 @@ export const de: Messages = {
       generation: 'Version {generation}',
       tooLarge: 'Die Datei ist größer als {size}.',
       wrongType: 'Es können nur {accept}-Dateien hochgeladen werden.',
+    },
+    serviceLink: {
+      needsService: 'Verfügbar, sobald der Service angelegt ist.',
+      empty: 'Noch keine Verknüpfungen.',
+      add: 'Verknüpfung hinzufügen',
+      remove: 'Verknüpfung entfernen',
+      service: 'Service',
+      pickService: 'Service wählen…',
+      groups: 'Variablen',
+      groupsHint: 'Wähle die Variablengruppen, die die Anwendung erhält.',
+      noGroups: 'Dieser Service bietet keine Variablen an.',
+      loadFailed: 'Die Services konnten nicht geladen werden.',
+      groupsFailed: 'Die Variablen dieses Services konnten nicht geladen werden.',
+      secret: 'geheim',
+      cancel: 'Abbrechen',
+      confirm: 'Verknüpfen',
     },
   },
 };

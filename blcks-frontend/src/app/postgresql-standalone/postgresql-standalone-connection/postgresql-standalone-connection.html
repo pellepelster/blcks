@@ -1,0 +1,52 @@
+<div class="page">
+  @if (loadError()) {
+    <div class="alert alert-danger" role="alert">{{ t().postgresql.connection.errorText }}</div>
+  } @else if (service(); as service) {
+    <div class="card">
+      <div class="card-body">
+        <dl class="row mb-0">
+          <dt class="col-sm-3 label-mono">{{ t().postgresql.connection.host }}</dt>
+          <dd class="col-sm-9 font-mono">{{ host() }}</dd>
+
+          <dt class="col-sm-3 label-mono">{{ t().postgresql.connection.port }}</dt>
+          <dd class="col-sm-9 font-mono">{{ service.port }}</dd>
+
+          <dt class="col-sm-3 label-mono">{{ t().postgresql.connection.user }}</dt>
+          <dd class="col-sm-9 font-mono">{{ service.superuser }}</dd>
+
+          <dt class="col-sm-3 label-mono">{{ t().postgresql.connection.password }}</dt>
+          <dd class="col-sm-9 font-mono">
+            <span #passwordText>{{ service.password }}</span>
+            <blcks-copy-button
+              [text]="service.password"
+              [selectTarget]="passwordText"
+              [label]="t().postgresql.connection.copyPassword"
+            />
+          </dd>
+        </dl>
+      </div>
+    </div>
+
+    @if (url(); as url) {
+      <div class="terminal mt-3">
+        <div class="terminal__bar">
+          <span class="dot dot--g"></span>
+          <span class="dot dot--y"></span>
+          <span class="dot dot--a"></span>
+          <span>{{ t().postgresql.connection.url }}</span>
+          <blcks-copy-button
+            class="ms-auto"
+            [text]="url"
+            [selectTarget]="urlText"
+            [label]="t().postgresql.connection.copyUrl"
+          />
+        </div>
+        <div class="terminal__body">
+          <pre class="mb-0" #urlText>{{ url }}</pre>
+        </div>
+      </div>
+    } @else {
+      <p class="text-muted mt-3 mb-0">{{ t().postgresql.connection.notDeployed }}</p>
+    }
+  }
+</div>

@@ -9,6 +9,7 @@ import {
   ErrorMessageResponse,
   KeyValueConfigurationOption,
   ListConfigurationOption,
+  ServiceLinkConfigurationOption,
   TypedKeyValueConfigurationOption,
 } from '../../api';
 import { ArtifactUpload } from '../artifact-upload/artifact-upload';
@@ -18,6 +19,7 @@ import { EntityListSelect } from '../entity-list-select/entity-list-select';
 import { Input } from '../input/input';
 import { MultiSelect } from '../multi-select/multi-select';
 import { Select } from '../select/select';
+import { ServiceLinkSelect } from '../service-link-select/service-link-select';
 import { TagSelect } from '../tag-select/tag-select';
 import { CustomControlHost } from '../custom-control/custom-control-host';
 import { KeyValueEditor } from '../key-value-editor/key-value-editor';
@@ -46,6 +48,7 @@ import { CHOICE_DISPLAY, isBuiltInType, OPTION_TYPE, optionId, optionTitle } fro
     TypedKeyValueEditor,
     CustomControlHost,
     ArtifactUpload,
+    ServiceLinkSelect,
   ],
   templateUrl: './config-option.html',
 })
@@ -76,6 +79,9 @@ export class ConfigOption {
     () => this.option() as EntityListConfigurationOption,
   );
   protected readonly artifactOption = computed(() => this.option() as ArtifactConfigurationOption);
+  protected readonly serviceLinkOption = computed(
+    () => this.option() as ServiceLinkConfigurationOption,
+  );
 
   /** HTML input type for the reused {@link Input} control. */
   protected readonly inputType = computed(() => {

@@ -28,6 +28,14 @@
         [errors]="errors()"
       />
     }
+    @case (optionType.serviceLink) {
+      <blcks-service-link-select
+        [option]="serviceLinkOption()"
+        [control]="control()"
+        [field]="field()"
+        [errors]="errors()"
+      />
+    }
     @case (optionType.entityList) {
       <blcks-entity-list-select
         [label]="title()"

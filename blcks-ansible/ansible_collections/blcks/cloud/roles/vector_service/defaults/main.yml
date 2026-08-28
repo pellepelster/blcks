@@ -21,6 +21,19 @@ vector_service_stream_fields:
   - scope
 # Value of the scope stream field; marks the records of a service's own machine.
 vector_service_scope: service
+# Log files shipped beside the journal, as absolute path patterns, e.g. a
+# database that writes its own log rather than to the journal. Empty ships the
+# journal alone.
+vector_service_log_files: []
+# How a line in those files is written: "text" is one line per record, and
+# "postgres_json" is what PostgreSQL writes with log_destination = 'jsonlog'.
+vector_service_log_files_format: text
+# Group that may read the shipped files; the vector user joins it. Empty when
+# the files are readable without one.
+vector_service_log_files_group: ""
+# The unit name put on records read from those files. Empty takes the single
+# shipped unit, which is where such a file comes from when there is only one.
+vector_service_log_files_unit: ""
 # Whether the shipped units write their log as ECS json. The shipper then reads a
 # record's message as a document rather than a line, so the level, logger and stack
 # trace the writer named arrive as fields instead of as text nothing can query.

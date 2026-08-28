@@ -104,8 +104,6 @@ class ProvisionerFactory(
     private fun credentialedApi(credentials: ProviderCredentials): CredentialedApi =
         when (credentials) {
             is ProviderCredentials.Aws -> {
-                // the aws clients are built per call and closed there, so the set has nothing
-                // that outlives the run to release
                 CredentialedApi(
                     AutoCloseable { },
                     lookupProviders = emptyList(),

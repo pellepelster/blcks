@@ -6,6 +6,7 @@ import de.solidblocks.base.StorageConstants
 import de.solidblocks.base.StorageType
 import de.solidblocks.base.entities.ArtifactId
 import de.solidblocks.base.entities.ServerResourceId
+import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.ansible.roles.CommonRole
 import de.solidblocks.cloud.ansible.roles.JavaServiceRole
 import de.solidblocks.cloud.ansible.roles.RoleFile
@@ -27,7 +28,9 @@ import de.solidblocks.cloud.backend.service.model.RequiredValidator
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfiguration
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationCreateWizard
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationEditor
+import de.solidblocks.cloud.backend.service.model.ServiceLinkConfigurationOption
 import de.solidblocks.cloud.backend.service.model.TextConfigurationOption
+import de.solidblocks.cloud.backend.service.model.validate
 import de.solidblocks.cloud.backend.service.model.valueOf
 import de.solidblocks.cloud.controller.providers.ServerResourcesFactoryRegistry
 import de.solidblocks.cloud.model.ModelConstants
@@ -67,6 +70,8 @@ class JavaSpringService(
     private val logsTokenMinter: LogsTokenMinter,
     // lazy: it collects all managers, this one included
     @Lazy private val serviceService: ServiceService,
+    // lazy for the same reason: it dispatches to the manager of whatever service is linked
+    @Lazy private val serviceLinkService: ServiceLinkService,
 ) : ServiceManager {
     override val type = TYPE
 
@@ -125,6 +130,19 @@ class JavaSpringService(
                     "the level, logger and stack trace as fields of their own.",
         )
 
+    /**
+     * The services this one is handed connection details of, as environment variables named
+     * after each target. Only what can answer with variables is offered; the mechanism is the
+     * same for any type that declares groups.
+     */
+    private val linksOption =
+        ServiceLinkConfigurationOption(
+            attribute = LINKS,
+            targetTypes = listOf(PostgresqlStandaloneService.TYPE),
+            title = "Links",
+            description = "Services this application is handed connection details of, as environment variables.",
+        )
+
     override val frontendConfiguration =
         ServiceFrontendConfiguration(
             type,
@@ -161,6 +179,13 @@ class JavaSpringService(
                         type = ConfigurationOptionContainerType.vertical,
                         title = "Logging",
                         options = listOf(structuredLoggingOption),
+                    ),
+                    // what the application is told about the services beside it
+                    ConfigurationOptionContainer(
+                        id = "links",
+                        type = ConfigurationOptionContainerType.vertical,
+                        title = "Links",
+                        options = listOf(linksOption),
                     ),
                 ),
             ),
@@ -302,11 +327,22 @@ class JavaSpringService(
                     ?: throw IllegalStateException("artifact ${artifact.id.uuid} of service '${service.name.name}' has no content")
             }
 
+        // resolved here, at apply time, from the pinned version: a target's address is only
+        // knowable once its machine exists, and a link the version holds that cannot be resolved
+        // fails the apply rather than starting the application without it
+        val environment = serviceLinkService.variables(deployment, configuration, LINKS, permissions)
+
         return when (fileType) {
             is JavaSpringFileType.Jar ->
-                JavaServiceRole(service.resourceId.id, jar = file, structuredLogging = structuredLogging)
+                JavaServiceRole(service.resourceId.id, jar = file, structuredLogging = structuredLogging, environment = environment)
             is JavaSpringFileType.Dist ->
-                JavaServiceRole(service.resourceId.id, zip = file, zipBin = fileType.bin, structuredLogging = structuredLogging)
+                JavaServiceRole(
+                    service.resourceId.id,
+                    zip = file,
+                    zipBin = fileType.bin,
+                    structuredLogging = structuredLogging,
+                    environment = environment,
+                )
             // selecting it checked this, so bytes that cannot be started here are a changed
             // artifact or a storage fault - either way the deployment must not silently skip it
             is JavaSpringFileType.Error ->
@@ -337,7 +373,68 @@ class JavaSpringService(
     override fun validateOnUpdate(
         existing: ServiceEntity,
         configuration: Map<String, Any>,
-    ): List<ErrorMessage> = duplicatePorts(configuration) + validateSelectedArtifact(existing, configuration)
+    ): List<ErrorMessage> =
+        duplicatePorts(configuration) + validateSelectedArtifact(existing, configuration) + validateLinks(existing, configuration)
+
+    /**
+     * The option checks each link's shape; what it names is checked here, since the manager is
+     * what can look it up. A target has to be a service the tenant can see - the id arrives from
+     * the client - of a type the option offers, every ticked group one it exports as of now, and
+     * no service may be linked twice: two links to one service would render the same variable
+     * names, and one would silently win.
+     */
+    private fun validateLinks(
+        existing: ServiceEntity,
+        configuration: Map<String, Any>,
+    ): List<ErrorMessage> {
+        val optionErrors = frontendConfiguration.editor.validate(configuration, linksOption)
+        if (optionErrors.isNotEmpty()) return optionErrors
+
+        val permissions = ResourcePermissions.tenantPermissions(existing.resourceGroup.tenant.name)
+        val links = serviceLinkService.links(configuration, LINKS)
+
+        val duplicates =
+            links
+                .groupingBy { it.target }
+                .eachCount()
+                .filterValues { it > 1 }
+                .keys
+                .map { ErrorMessage(ErrorCodes.DUPLICATE_VALUE, linksOption.attribute, "service ${it.uuid} is linked more than once") }
+
+        val unresolvable =
+            links.flatMap { link ->
+                val target = serviceService.get(link.target, permissions)
+                when {
+                    target == null || target.type !in linksOption.targetTypes ->
+                        listOf(
+                            ErrorMessage(
+                                ErrorCodes.INVALID_LINK,
+                                linksOption.attribute,
+                                "${link.target.uuid} is not a service that can be linked",
+                            ),
+                        )
+                    target.id == existing.id ->
+                        listOf(ErrorMessage(ErrorCodes.INVALID_LINK, linksOption.attribute, "${existing.logText()} cannot link to itself"))
+                    else -> {
+                        val offered =
+                            serviceLinkService
+                                .groups(target.id, permissions)
+                                .orEmpty()
+                                .map { it.group.id }
+                                .toSet()
+                        (link.groups - offered).map {
+                            ErrorMessage(
+                                ErrorCodes.INVALID_LINK,
+                                linksOption.attribute,
+                                "${target.logText()} offers no variable group '$it'",
+                            )
+                        }
+                    }
+                }
+            }
+
+        return duplicates + unresolvable
+    }
 
     /**
      * There is nothing to run without an application. Selecting one already checked that it is
@@ -411,6 +508,9 @@ class JavaSpringService(
         }
     }
 
+    override fun referencedServices(configuration: Map<String, Any>): List<ServiceId> =
+        serviceLinkService.referencedServices(configuration, LINKS)
+
     override fun referencedArtifacts(configuration: Map<String, Any>): List<ArtifactId> =
         listOfNotNull(
             frontendConfiguration.editor
@@ -431,6 +531,9 @@ class JavaSpringService(
 
         /** Configuration attribute the structured logging switch is stored under. */
         const val STRUCTURED_LOGGING = "structuredLogging"
+
+        /** Configuration attribute the links to other services are stored under. */
+        const val LINKS = "links"
 
         /** Highest port a machine can listen on. */
         const val MAX_PORT = 65535

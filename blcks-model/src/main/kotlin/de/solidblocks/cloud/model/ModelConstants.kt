@@ -65,6 +65,22 @@ object ModelConstants {
 
     fun resourceGroupName(entity: BaseServerEntity) = "server-${entity.resourceId}"
 
+    /**
+     * The environment variable a link hands the linking service: `BLCKS`, the target's name,
+     * the group's segment when it has one, then the variable, all upper-cased and joined by `_`.
+     * A service name is immutable, so a variable named after it never moves; every character a
+     * shell would not accept in a name becomes `_`.
+     */
+    fun linkVariableName(
+        target: ServiceName,
+        segment: String?,
+        variable: String,
+    ) = listOfNotNull(LINK_VARIABLE_PREFIX, target.name, segment, variable).joinToString("_") { variableSegment(it) }
+
+    private const val LINK_VARIABLE_PREFIX = "BLCKS"
+
+    private fun variableSegment(value: String) = value.uppercase().replace(Regex("[^A-Z0-9]"), "_")
+
     // --- storage paths ---------------------------------------------------------------------
     //
     // The only place a storage path is assembled. Every consumer - an ansible role variable,

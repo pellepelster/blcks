@@ -11,6 +11,11 @@ import { listItemSummary } from './list-summary';
  * Renders a list option as a stack of cards. Each card is one item (a group of
  * the option's sub-options); new items are added through a modal dialog and
  * removed via a per-card delete button.
+ *
+ * An item may carry lists of its own (`option.lists`), which render inside its card - a
+ * database's users under the database. The dialog asks only for `option.options`, so adding
+ * a database never opens a second dialog on top of the first: its users are added afterwards,
+ * from the card.
  */
 @Component({
   selector: 'blcks-list-option',
@@ -35,6 +40,9 @@ export class ListOption {
     return this.array().controls as FormGroup[];
   }
 
+  /** The lists an item carries, rendered in its card; empty for a list of plain items. */
+  protected readonly nestedLists = computed(() => this.option().lists ?? []);
+
   protected readonly optionTitle = optionTitle;
 
   /** "Add <option title>" - the title is server-supplied, so it is filled in. */
@@ -42,6 +50,7 @@ export class ListOption {
     this.translations.format(this.t().dynamicForm.addItem, { title: optionTitle(this.option()) }),
   );
 
+  /** Built from the item's own fields only - a nested list is shown in the card, not the label. */
   protected summary(item: FormGroup): string {
     const option = this.option();
     const values = Object.fromEntries(

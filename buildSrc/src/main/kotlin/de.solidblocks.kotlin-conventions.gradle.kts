@@ -15,9 +15,6 @@ repositories {
 	mavenCentral()
 }
 
-// Mockito must be loaded as a Java agent instead of self-attaching at runtime
-// (self-attach is deprecated and will stop working in future JDKs). Version must
-// match the mockito-core managed by the Spring Boot BOM.
 val mockitoAgent = configurations.create("mockitoAgent")
 
 val junitBom = "org.junit:junit-bom:5.12.2"
@@ -34,14 +31,14 @@ dependencies {
     mockitoAgent("org.mockito:mockito-core:5.17.0") { isTransitive = false }
 }
 
-// testFixtures implementing JUnit extensions (e.g. blcks-provisioner-libvirt's cleanup
-// extension) need the Jupiter API on their own classpath.
 plugins.withId("java-test-fixtures") {
     dependencies {
         "testFixturesImplementation"(platform(junitBom))
         "testFixturesImplementation"("org.junit.jupiter:junit-jupiter-api")
     }
 }
+
+val passSecrets = gradle.sharedServices.registerIfAbsent("passSecrets", PassSecrets::class) {}
 
 tasks.test {
 	jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-javaagent:${mockitoAgent.asPath}") })
@@ -61,24 +58,15 @@ tasks.test {
 		}
 	}
 
-    environment(
-        mapOf(
-            "AWS_ACCESS_KEY_ID" to providers.of(PassSecretValueSource::class) {
-                this.parameters.path.set("aws/pelle/blcks-dev/admin/access_key")
-            }.get(),
-            "AWS_SECRET_ACCESS_KEY" to providers.of(PassSecretValueSource::class) {
-                this.parameters.path.set("aws/pelle/blcks-dev/admin/secret_access_key")
-            }.get(),
-            "AWS_REGION" to "eu-central-1",
-            // The same token mise hands the dev stack. Named after the variable itself, so an
-            // already exported HCLOUD_TOKEN (CI, or a shell mise set it in) is used as-is
-            // instead of shelling out to pass.
-            "HCLOUD_TOKEN" to providers.of(PassSecretValueSource::class) {
-                this.parameters.path.set("hetzner/blcks/dev/hcloud_api_token")
-                this.parameters.environment.set("HCLOUD_TOKEN")
-            }.get()
-        )
-    )
+    environment("AWS_REGION", "eu-central-1")
 
+    usesService(passSecrets)
+
+    doFirst {
+        val secrets = passSecrets.get()
+        environment("AWS_ACCESS_KEY_ID", secrets.secret("aws/pelle/blcks-dev/admin/access_key"))
+        environment("AWS_SECRET_ACCESS_KEY", secrets.secret("aws/pelle/blcks-dev/admin/secret_access_key"))
+        environment("HCLOUD_TOKEN", secrets.secret("hetzner/blcks/dev/hcloud_api_token", "HCLOUD_TOKEN"))
+    }
 
 }

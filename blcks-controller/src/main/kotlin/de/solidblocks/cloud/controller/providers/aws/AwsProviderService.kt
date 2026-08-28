@@ -53,11 +53,6 @@ class AwsProviderService(
         return providers.singleOrNull()
     }
 
-    /**
-     * Where the access key of the IAM user an [environment]'s apply creates is kept. Rotated
-     * rather than created: the first write has no active generation to retire, and a re-created
-     * user brings a new key that has to replace the one before it - a create would collide.
-     */
     fun accessKeySink(environment: EnvironmentId) =
         AwsAccessKeySink { userName, accessKeyId, secretAccessKey ->
             logger.info { "storing access key of IAM user '$userName' for environment ${environment.uuid}" }

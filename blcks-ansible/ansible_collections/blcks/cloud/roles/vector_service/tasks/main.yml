@@ -27,6 +27,34 @@
       vector_service_units must name at least one unit, each ending in .service
       (found {{ vector_service_units_normalized }})
 
+# Log files shipped beside the journal, in the same two forms as the units.
+- name: Normalize the file list
+  ansible.builtin.set_fact:
+    vector_service_log_files_normalized: >-
+      {{ (vector_service_log_files | from_json) if vector_service_log_files is string
+         else vector_service_log_files }}
+
+# A relative pattern would resolve against whatever directory the shipper was
+# started in, which is not a directory anybody chose.
+- name: Ensure the shipped files are absolute patterns
+  ansible.builtin.assert:
+    that:
+      - vector_service_log_files_normalized | select('match', '^/') | list | length
+        == vector_service_log_files_normalized | length
+    fail_msg: >-
+      vector_service_log_files must be absolute path patterns
+      (found {{ vector_service_log_files_normalized }})
+
+# Records read from a file carry a unit like the journal's do, so one query reads
+# both. The caller names it, or it is the single shipped unit - which is where
+# such a file comes from when a service has only one.
+- name: Determine the unit label for the shipped files
+  ansible.builtin.set_fact:
+    vector_service_log_files_unit_effective: >-
+      {{ vector_service_log_files_unit if vector_service_log_files_unit | length > 0
+         else (vector_service_units_normalized[0]
+               if vector_service_units_normalized | length == 1 else '-') }}
+
 # Every record is labelled with them, and an empty one would silently file the
 # logs under a stream nothing queries.
 - name: Ensure the resource ids are set
@@ -96,11 +124,13 @@
         allow_downgrade: true
 
     # The package's vector user may only read the journal as a member of the group
-    # systemd grants it to.
-    - name: Let the vector user read the journal
+    # systemd grants it to. A shipped log file belongs to whoever wrote it, so the
+    # caller names the group that may read it and the user joins that too - the
+    # same problem the journal has, answered the same way.
+    - name: Let the vector user read the journal and the shipped files
       ansible.builtin.user:
         name: vector
-        groups: systemd-journal
+        groups: "{{ ['systemd-journal'] + ([vector_service_log_files_group] if vector_service_log_files_group | length > 0 else []) }}"
         append: true
       register: vector_service_user
 

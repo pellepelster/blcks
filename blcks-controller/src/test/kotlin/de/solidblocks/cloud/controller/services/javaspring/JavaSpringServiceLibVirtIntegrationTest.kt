@@ -7,7 +7,7 @@ import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.testsupport.ApiClient
-import de.solidblocks.cloud.controller.testsupport.LocalProfile
+import de.solidblocks.cloud.controller.testsupport.LibVirtStack
 import de.solidblocks.cloud.controller.testsupport.LogStoreClient
 import de.solidblocks.cloud.controller.testsupport.RealSecurityTestConfiguration
 import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
@@ -34,7 +34,6 @@ import org.springframework.context.annotation.Import
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
-import java.net.ServerSocket
 import java.time.Duration.ofMinutes
 import java.time.Duration.ofSeconds
 
@@ -78,96 +77,28 @@ class JavaSpringServiceLibVirtIntegrationTest
             keycloakManager,
         ) {
         companion object {
-            /**
-             * Claimed before the context starts, so the ansible events url can name it. The socket
-             * is closed again right away - a port free now is free a moment later on a machine
-             * running one test.
-             */
-            private val serverPort = ServerSocket(0).use { it.localPort }
-
-            /**
-             * Where the machine ships to. `localhost` inside the domain is the domain itself, so
-             * the store is named by the address the host answers on for the network the domain is
-             * attached to - read from libvirt rather than assumed.
-             */
-            private val INGEST_URL: String =
-                System.getenv("BLCKS_TEST_VICTORIALOGS_INGEST_URL") ?: "http://${libvirtGateway()}:$VMAUTH_PORT"
-
-            /** Where the controller reads: the same vmauth, from this side of the bridge. */
-            private val QUERY_URL: String =
-                System.getenv("BLCKS_TEST_VICTORIALOGS_QUERY_URL") ?: "http://localhost:$VMAUTH_PORT"
-
-            /** Where the test reads: the store itself, which answers for any tenant it is asked for. */
-            private val STORE_URL: String =
-                System.getenv("BLCKS_TEST_VICTORIALOGS_STORE_URL") ?: "http://localhost:$STORE_PORT"
+            /** Claimed before the context starts, so the ansible events url can name it. */
+            private val serverPort = LibVirtStack.freePort()
 
             @JvmStatic
             @DynamicPropertySource
             fun ports(registry: DynamicPropertyRegistry) {
-                registry.add("server.port") { serverPort }
-                registry.add("solidblocks.addresses.ansible-events-url") { ansibleEventsUrl(serverPort) }
-                // the two sides of the store, set apart the way the properties are: the
-                // controller reads over the host's own loopback, the machine writes over the
-                // bridge. Pinned rather than left to resolve, so the test names the gateway
-                // libvirt reports instead of whichever address the host routes out of.
-                registry.add("victorialogs.url") { QUERY_URL }
-                registry.add("victorialogs.ingest-url") { INGEST_URL }
-                // the local stack's own account and signing key, so the machine's token is one
-                // its vmauth verifies and the records land in the deployment's tenant
-                registry.add("victorialogs.password") { LocalProfile["victorialogs.password"] }
-                registry.add("victorialogs.signing-key") { LocalProfile["victorialogs.signing-key"] }
+                LibVirtStack.properties(registry, serverPort, ansibleEventsUrl(serverPort))
             }
-
-            /**
-             * The gateway of the libvirt network the domains are attached to, which is this host.
-             * Falls back to libvirt's own default for that network, which is what a machine with
-             * no answer from `virsh` would have anyway. Everything it reads is a `const` or built
-             * here: it runs from [INGEST_URL]'s initializer, before any `val` below is assigned.
-             */
-            private fun libvirtGateway(): String {
-                val xml =
-                    runCatching {
-                        val process =
-                            ProcessBuilder("virsh", "-c", "qemu:///system", "net-dumpxml", NETWORK)
-                                .redirectErrorStream(true)
-                                .start()
-                        val output = process.inputStream.bufferedReader().readText()
-                        process.waitFor()
-                        output
-                    }.getOrDefault("")
-
-                return Regex("<ip address='([^']+)'").find(xml)?.groupValues?.get(1) ?: DEFAULT_GATEWAY
-            }
-
-            private const val PROVIDER = "libvirt-local"
-
-            /** The network `LibvirtVm` attaches a domain to unless it is told another one. */
-            private const val NETWORK = "default"
-
-            private const val DEFAULT_GATEWAY = "192.168.122.1"
-
-            /** The ports `environments/local/docker-compose.core.yml` publishes the log store on. */
-            private const val VMAUTH_PORT = 9428
-
-            private const val STORE_PORT = 9430
         }
 
         private val libvirt = LibvirtWrapper()
 
-        private val logStore = LogStoreClient(STORE_URL)
+        private val logStore = LogStoreClient(LibVirtStack.storeUrl)
 
         override val serverTypeName = "small"
 
         override fun seedProvider(admin: ApiClient) {
-            admin.post("/api/v1/admin/providers/libvirt", mapOf("name" to PROVIDER)).successful()
+            admin.post("/api/v1/admin/providers/libvirt", mapOf("name" to LibVirtStack.PROVIDER)).successful()
         }
 
-        /** The libvirt types `mise dev:seed` creates. */
         override fun seedServerTypes(admin: ApiClient) {
-            listOf(
-                serverType("small", PROVIDER, cpus = 2, memory = 2048, diskSize = 8, diskType = "ssd"),
-                serverType("large", PROVIDER, cpus = 4, memory = 4096, diskSize = 16, diskType = "ssd"),
-            ).forEach { admin.post("/api/v1/admin/server-types", it).successful() }
+            LibVirtStack.serverTypes().forEach { admin.post("/api/v1/admin/server-types", it).successful() }
         }
 
         override fun machineExists(name: String) = libvirt.list().contains(name)

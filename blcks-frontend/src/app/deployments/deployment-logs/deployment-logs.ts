@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import {
@@ -33,17 +33,30 @@ const SEARCH_DEBOUNCE_MS = 300;
  *
  * The second switch decides what is read at all: this deployment's own records, or those of
  * every deployment of the same service in the same environment.
+ *
+ * Which deployment is read comes from the route on the deployment's own page, or from
+ * [deploymentId] where a service page shows the log of what it currently runs.
  */
 @Component({
   selector: 'blcks-deployment-logs',
   imports: [LocalDateTimePipe, Paginator],
   templateUrl: './deployment-logs.html',
 })
-export class DeploymentLogs {
+export class DeploymentLogs implements OnInit {
   protected readonly t = inject(Translations).messages;
 
+  /**
+   * The deployment to read, for a page that is not the deployment's own. Unset, the route's
+   * `:id` is the deployment - which is what the deployment page's own tab relies on.
+   */
+  readonly deploymentId = input<string | null>(null);
+
   private readonly deploymentsService = inject(DeploymentsControllerService);
-  private readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
+  private readonly routeId = inject(ActivatedRoute).snapshot.paramMap.get('id');
+
+  private id(): string {
+    return this.deploymentId() ?? this.routeId!;
+  }
 
   protected readonly page = signal(0);
   protected readonly loading = signal(true);
@@ -75,8 +88,6 @@ export class DeploymentLogs {
   private until: string | null = null;
 
   constructor() {
-    this.load();
-
     this.searchTyped
       .pipe(debounceTime(SEARCH_DEBOUNCE_MS), distinctUntilChanged(), takeUntilDestroyed())
       .subscribe((term) => this.applySearch(term));
@@ -89,7 +100,7 @@ export class DeploymentLogs {
         switchMap(() =>
           this.deploymentsService
             .getDeploymentLogs(
-              this.id,
+              this.id(),
               undefined,
               PAGE_SIZE,
               this.appliedSearch() || undefined,
@@ -117,6 +128,11 @@ export class DeploymentLogs {
           total: current.total + update.lines.length,
         }));
       });
+  }
+
+  /** Not the constructor: an input is only set once the component is initialised. */
+  ngOnInit(): void {
+    this.load();
   }
 
   protected onSearchInput(term: string): void {
@@ -165,7 +181,7 @@ export class DeploymentLogs {
   private load(): void {
     load(
       this.deploymentsService.getDeploymentLogs(
-        this.id,
+        this.id(),
         this.page(),
         PAGE_SIZE,
         this.appliedSearch() || undefined,

@@ -62,6 +62,29 @@ const GENERATION = {
   referenced: true,
 };
 
+const LINK_CONFIG = {
+  type: 'pages',
+  create: { title: 'Pages', steps: [] },
+  editor: {
+    title: 'Pages',
+    sections: [
+      {
+        id: 'links',
+        type: 'vertical',
+        title: 'Links',
+        options: [
+          {
+            type: 'servicelink',
+            attribute: 'links',
+            targetTypes: ['postgresql-standalone'],
+            title: 'Links',
+          },
+        ],
+      },
+    ],
+  },
+};
+
 describe('ServiceView', () => {
   let httpTesting: HttpTestingController;
 
@@ -192,5 +215,52 @@ describe('ServiceView', () => {
     [...el.querySelectorAll('.view-entry dd')].forEach((dd) =>
       expect(dd.textContent?.trim()).toBe('-'),
     );
+  });
+
+  it('renders a link by the target name with the variables of its ticked groups', () => {
+    const fixture = TestBed.createComponent(ServiceView);
+    fixture.componentRef.setInput('expectedType', 'pages');
+    fixture.componentRef.setInput('load', () =>
+      of({
+        id: '1',
+        name: 'shop',
+        type: 'pages',
+        links: [{ service: 'db-1', groups: ['connection'] }],
+      }),
+    );
+    fixture.detectChanges();
+    httpTesting
+      .expectOne(
+        (req) => req.method === 'GET' && req.url.endsWith('/services/wizard/configuration'),
+      )
+      .flush([LINK_CONFIG]);
+    fixture.detectChanges();
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services'))
+      .flush([{ id: 'db-1', name: 'database-1', type: 'postgresql-standalone' }]);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/db-1/link-variables'))
+      .flush([
+        {
+          id: 'connection',
+          title: 'Connection',
+          variables: [
+            { name: 'BLCKS_DATABASE_1_HOST', description: 'The address.', secret: false },
+          ],
+        },
+        {
+          id: 'admin',
+          title: 'Superuser',
+          variables: [
+            { name: 'BLCKS_DATABASE_1_ADMIN_USER', description: 'The name.', secret: false },
+          ],
+        },
+      ]);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Links: database-1');
+    expect(el.textContent).toContain('BLCKS_DATABASE_1_HOST');
+    expect(el.textContent).not.toContain('BLCKS_DATABASE_1_ADMIN_USER');
   });
 });

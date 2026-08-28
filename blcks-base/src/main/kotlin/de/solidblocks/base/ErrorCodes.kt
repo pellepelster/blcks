@@ -67,6 +67,12 @@ enum class ErrorCodes {
     /** The service cannot be changed this way while it is deployed. */
     SERVICE_DEPLOYED,
 
+    /** Another service still links to this one, so it cannot be deleted. */
+    SERVICE_LINKED,
+
+    /** The link names a service that cannot be linked, or a variable group it does not offer. */
+    INVALID_LINK,
+
     /** The environment already runs exactly this version of the service. */
     ALREADY_DEPLOYED,
 
@@ -79,6 +85,9 @@ enum class ErrorCodes {
 
     /** The service type has no takeout of its own. */
     TAKEOUT_NOT_SUPPORTED,
+
+    /** The value is chosen on create and cannot be changed afterwards. */
+    IMMUTABLE,
 
     /** A service manager refused the value; used where the reason is the manager's own. */
     REJECTED,

@@ -175,6 +175,11 @@ description = "Run the libvirt java-spring integration test against the local st
 env = { TEST_INCLUDE_INTEGRATION = "1" }
 run = "./gradlew :blcks-controller:test --tests '*JavaSpringServiceLibVirtIntegrationTest*'"
 
+[tasks."dev:controller:test:integration:libvirt:postgresql"]
+description = "Run the libvirt postgresql-standalone integration test, which connects to the database it deploys (needs `mise env:local:clean-start`)"
+env = { TEST_INCLUDE_INTEGRATION = "1" }
+run = "./gradlew :blcks-controller:test --tests '*PostgresqlStandaloneLibVirtIntegrationTest*'"
+
 [tasks."dev:controller:test:integration:hetzner"]
 description = "Run the hetzner java-spring integration test against the dev stack's log store (needs `mise env:dev:logs:ui` tunnelled)"
 env = {

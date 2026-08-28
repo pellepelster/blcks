@@ -26,6 +26,20 @@ class LogLevelTest {
         LogLevel.ofWord("verbose") shouldBe LogLevel.trace
     }
 
+    // postgres writes its severity as a word of its own: LOG is what most of its records
+    // carry, and its debug levels are numbered
+    @Test
+    fun `the severities postgres writes fold onto the six`() {
+        LogLevel.ofWord("LOG") shouldBe LogLevel.info
+        LogLevel.ofWord("NOTICE") shouldBe LogLevel.info
+        LogLevel.ofWord("WARNING") shouldBe LogLevel.warn
+        LogLevel.ofWord("ERROR") shouldBe LogLevel.error
+        LogLevel.ofWord("FATAL") shouldBe LogLevel.fatal
+        LogLevel.ofWord("PANIC") shouldBe LogLevel.fatal
+        LogLevel.ofWord("DEBUG1") shouldBe LogLevel.debug
+        LogLevel.ofWord("DEBUG5") shouldBe LogLevel.debug
+    }
+
     @Test
     fun `a word that names no level is none`() {
         LogLevel.ofWord("chatty") shouldBe null

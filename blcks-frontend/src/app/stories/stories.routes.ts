@@ -47,6 +47,11 @@ export const storyRoutes: Routes = [
       import('./server-type-picker-stories').then((m) => m.ServerTypePickerStories),
   },
   {
+    path: 'stories/service-link-select',
+    loadComponent: () =>
+      import('./service-link-select-stories').then((m) => m.ServiceLinkSelectStories),
+  },
+  {
     path: 'stories/i18n',
     loadComponent: () => import('./i18n-stories').then((m) => m.I18nStories),
   },

@@ -57,3 +57,15 @@ argument_specs:
           C(/opt/<id>/config/application.properties) - which spring boot reads from
           the service's working directory. The file is written whatever this is set
           to, so turning it off takes the property away again.
+      java_service_environment:
+        # raw rather than dict: the role also accepts the JSON encoded form the
+        # Kotlin role wrapper produces, and normalizes it in tasks
+        type: raw
+        default: {}
+        no_log: true
+        description: >-
+          Environment variables the application starts with, a map of name to
+          value, written to C(/opt/<id>/config/environment) - the unit's
+          C(EnvironmentFile), readable by root and the service's group only. The
+          file is written whatever this holds, so a variable taken out is taken
+          off the machine. No value may span lines.

@@ -16,6 +16,7 @@ import de.solidblocks.cloud.backend.service.model.ConfigurationWizardStep
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfiguration
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationCreateWizard
 import de.solidblocks.cloud.backend.service.model.ServiceFrontendConfigurationEditor
+import de.solidblocks.cloud.backend.service.model.ServiceLinkConfigurationOption
 import de.solidblocks.cloud.backend.service.model.TextConfigurationOption
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
@@ -33,12 +34,14 @@ import de.solidblocks.cloud.model.references.TenantEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
+import de.solidblocks.cloud.model.services.ServiceLinksRepository
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.quartz.Scheduler
@@ -59,6 +62,7 @@ class ServiceServiceTest
     @Autowired
     constructor(
         private val serviceService: ServiceService,
+        private val serviceLinksRepository: ServiceLinksRepository,
         private val deploymentService: DeploymentService,
         private val tenantProvisioner: TenantProvisioner,
         private val tenantService: TenantService,
@@ -183,6 +187,77 @@ class ServiceServiceTest
             exception.errors.single().field shouldBe ""
 
             serviceService.get(service.id, tenant.permissions).shouldNotBeNull()
+        }
+
+        private fun link(target: ServiceEntity) =
+            mapOf(
+                JavaSpringService.LINKS to
+                    listOf(
+                        mapOf(
+                            ServiceLinkConfigurationOption.SERVICE to target.id.uuid.toString(),
+                            ServiceLinkConfigurationOption.GROUPS to listOf(PostgresqlStandaloneService.CONNECTION_GROUP),
+                        ),
+                    ),
+            )
+
+        @Test
+        fun `update records the services a version links to, and each version keeps its own`() {
+            val tenant = provisionTenant()
+            val database = serviceService.create(tenant.id, PostgresqlStandaloneService.TYPE, "database-1", emptyMap(), tenant.permissions)
+            val app = serviceService.create(tenant.id, JavaSpringService.TYPE, "app", emptyMap(), tenant.permissions)
+
+            val linked = serviceService.update(app.id, link(database), tenant.permissions)!!
+            val unlinked = serviceService.update(app.id, mapOf(JavaSpringService.LINKS to emptyList<Any>()), tenant.permissions)!!
+
+            serviceLinksRepository.targets(app.id, linked.version) shouldBe listOf(database.id)
+            serviceLinksRepository.targets(app.id, unlinked.version) shouldBe emptyList()
+        }
+
+        @Test
+        fun `update refuses a link to a service that cannot be linked`() {
+            val tenant = provisionTenant()
+            val other = serviceService.create(tenant.id, JavaSpringService.TYPE, "other", emptyMap(), tenant.permissions)
+            val app = serviceService.create(tenant.id, JavaSpringService.TYPE, "app", emptyMap(), tenant.permissions)
+
+            val exception = shouldThrow<ValidationErrorsException> { serviceService.update(app.id, link(other), tenant.permissions) }
+
+            exception.errors.single().code shouldBe ErrorCodes.INVALID_LINK
+        }
+
+        @Test
+        fun `update refuses a link to a variable group the target does not offer`() {
+            val tenant = provisionTenant()
+            val database = serviceService.create(tenant.id, PostgresqlStandaloneService.TYPE, "database-1", emptyMap(), tenant.permissions)
+            val app = serviceService.create(tenant.id, JavaSpringService.TYPE, "app", emptyMap(), tenant.permissions)
+            val configuration =
+                mapOf(
+                    JavaSpringService.LINKS to
+                        listOf(
+                            mapOf(
+                                ServiceLinkConfigurationOption.SERVICE to database.id.uuid.toString(),
+                                ServiceLinkConfigurationOption.GROUPS to listOf("database:missing"),
+                            ),
+                        ),
+                )
+
+            val exception = shouldThrow<ValidationErrorsException> { serviceService.update(app.id, configuration, tenant.permissions) }
+
+            exception.errors.single().code shouldBe ErrorCodes.INVALID_LINK
+            exception.errors.single().message shouldContain "database:missing"
+        }
+
+        @Test
+        fun `delete throws an unbound error while another service links to the service`() {
+            val tenant = provisionTenant()
+            val database = serviceService.create(tenant.id, PostgresqlStandaloneService.TYPE, "database-1", emptyMap(), tenant.permissions)
+            val app = serviceService.create(tenant.id, JavaSpringService.TYPE, "app", emptyMap(), tenant.permissions)
+            serviceService.update(app.id, link(database), tenant.permissions)
+
+            val exception = shouldThrow<ValidationErrorsException> { serviceService.delete(database.id, tenant.permissions) }
+            exception.errors.single().code shouldBe ErrorCodes.SERVICE_LINKED
+            exception.errors.single().field shouldBe ""
+
+            serviceService.get(database.id, tenant.permissions).shouldNotBeNull()
         }
 
         @Test

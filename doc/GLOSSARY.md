@@ -1,0 +1,233 @@
+# Glossary
+
+This file gives the canonical words for blcks. Use these words in documentation,
+in the console, in API names and in log messages. One thing has one name.
+
+The definitions follow ASD-STE100 Simplified Technical English. The blcks words
+themselves are technical names, and you keep them as they are written here.
+
+## How to use this glossary
+
+Find the thing you write about, then use its word. If two words are correct for
+one thing, this file names the one to use.
+
+The section [Words we do not use](#words-we-do-not-use) lists the words that
+readers see most often in the wrong place, and what to write in their place.
+
+## Tenants and users
+
+**tenant** — A customer account. A tenant holds resource groups, environments,
+domains and users. Every stored row belongs to one tenant.
+
+**user** — A person who signs in to the console. A user belongs to one tenant.
+Keycloak holds the login, and blcks holds the user row.
+
+**resource group** — A container for services in a tenant. Every tenant has a
+default resource group. The provisioner has a different thing with this name, so
+write **provisioner resource group** when you write about the provisioner.
+
+**environment** — A place in a tenant where services run. Every tenant has a
+default environment. An environment holds servers and its own log project.
+
+## Services
+
+**service** — The thing a tenant runs. A service belongs to a resource group. A
+service has a type and a configuration.
+
+**service type** — The kind of a service. The type is a word such as `pages`,
+`java-spring` or `postgresql-standalone`. One `ServiceManager` in the controller
+owns each type.
+
+**pages** — The service type for static websites. A page serves files from its
+own bucket, on the domains that point at it.
+
+**java-spring** — The service type for Spring Boot applications. The service runs
+the jar or the distribution archive that the tenant uploads.
+
+**postgresql-standalone** — The service type for PostgreSQL databases. The
+service runs one instance on the machine of its deployment.
+
+**link** — A connection from one service to a second service of the same tenant.
+The service that links gets environment variables from the target service. A link
+is part of the configuration of the service that links, so each configuration
+version has its own links.
+
+**link variable group** — A set of environment variables that a service gives to a
+service that links to it, for example the connection, the superuser, or one
+database. The tenant selects the groups in the link dialog. The name of each
+variable starts with `BLCKS_`, then the name of the target service.
+
+**instance** — One PostgreSQL cluster that the `postgres_standalone` role
+installs. Do not use this word for a machine.
+
+**database** — One PostgreSQL database in an instance. A service says which
+databases its instance holds. Do not use this word for the instance, and do not
+use it for the store that holds the blcks rows.
+
+**superuser** — The account that the `postgres_standalone` role makes in an
+instance. It is the account that blcks makes databases and roles with.
+
+**owner** — The role that a database belongs to. Each database has an owner with
+the same name as the database, and blcks makes the two together.
+
+**database user** — A role that blcks gives access to one database. A database
+user does not own the database. Write **database user** and not "user", because
+a user is a person who signs in to the console.
+
+**grant** — The permissions that a database user has in its database. A grant is
+one or more of admin, read and write. Admin includes read and write.
+
+## Deployments and machines
+
+**deployment** — One rollout of a service into an environment. A deployment holds
+the configuration version to roll out, and usually owns a server.
+
+**active deployment** — The deployment of a service that a newer one did not
+replace. It is what the service runs now.
+
+**superseded deployment** — A deployment that a newer deployment replaced. It
+stays as history, and nothing reconciles it again.
+
+**server** — A machine at a provider. A deployment owns its server. An
+environment can also own servers of its own.
+
+**server type** — The size of a machine: the cpus, the memory and the disk.
+Server types are global, and not part of a tenant.
+
+**provider** — The place that machines come from, such as `hetzner-cloud`,
+`libvirt` or `aws`.
+
+**domain** — A DNS name that a tenant owns. A domain can connect to one service.
+
+## Identifiers
+
+Each entity has three identifiers. Keep each one in its wrapper class, and do not
+carry it as a `String` or a `UUID`.
+
+**entity id** — The primary key of an entity, a UUID. The wrapper class is
+`<Entity>Id`.
+
+**resource id** — The short id that an entity has outside the database: twelve
+characters from `a-z` and `0-9`. It goes into paths, log labels, machine tokens
+and role variables. The wrapper class is `<Entity>ResourceId`.
+
+**entity name** — The name that a person types. A name is unique in its parent,
+and it does not change after the entity exists. The wrapper class is
+`<Entity>Name`.
+
+**srn** — A permission string with the shape
+`srn:<service>:<tenant>:<resourceGroup>:<environment>:<name>`. Names go into it
+as they are, and this is why names have a limited character set.
+
+**provisioner run** — One run of the provisioner. Its resource id groups
+everything that the run reported.
+
+## Configuration
+
+**configuration** — The JSON document of a service. The service type gives it its
+shape.
+
+**configuration version** — Each saved change makes a new version. Versions start
+at 0, and each change adds one. A deployment holds the version to roll out.
+
+**frontend configuration** — What the console shows for a service type: the
+create wizard and the editor.
+
+**create wizard** — The steps that the console shows to make a service. The
+tenant sets here what the service needs before it exists.
+
+**editor** — The form that the console shows to change a service.
+
+**configuration option** — One input in the wizard or in the editor, such as a
+text field or a dropdown. An option that is readonly shows its value, but the
+tenant cannot change it.
+
+**artifact** — A file that a tenant uploads for an entity, such as the jar of a
+java-spring service. An artifact has a type and a generation.
+
+**generation** — One upload of an artifact. An artifact type that keeps history
+keeps each generation, and a deployment can hold an older one.
+
+## Storage
+
+**binary storage** — The store for each file that blcks keeps. Code writes to it
+with a blob path, and not with a filesystem path.
+
+**blob path** — The address of a file in the binary storage. The path starts at
+the tenant, so a file outside a tenant has no address.
+
+**storage type** — `local` or `volume`. Local storage lives and dies with the
+machine. Volume storage comes over the network, and it stays.
+
+**storage root** — The mount point of one storage type, `/storage/<type>`.
+Nothing is stored at `/storage`.
+
+**data root** — `/storage/<type>/data`, where the live data is. This is what a
+service reads and writes while it runs.
+
+**backup root** — `/storage/<type>/backup`, where the backup repositories are.
+This is what a restore reads.
+
+**data type** — The last part of a machine path, such as `postgresql`, `vector`
+or `caddy`. One subsystem owns each data type.
+
+**takeout** — An archive of the data of a deployment. A tenant asks for a
+takeout, and downloads it when it is complete.
+
+**secret** — A value that blcks keeps encrypted, such as an SSH key or a
+password. A secret has a type and an owning entity.
+
+## The provisioner
+
+**provisioner** — The part that makes the infrastructure agree with the model.
+
+**diff** — The comparison of what the model says with what the provider has. A
+diff job makes it, and it finds the resources that are missing or changed.
+
+**apply** — The run that makes the missing or changed resources. An apply job
+makes it, and a diff job starts that job.
+
+**role** — An ansible role in the `blcks.cloud` collection. A role receives
+absolute paths that are complete, and it joins no path parts of its own.
+
+## Logs, health and status
+
+**log store** — The VictoriaLogs store of an environment. Machines send their
+journals to it, and the console reads them back.
+
+**logs tenant** — The account and project pair that the log store files records
+under. The root pair is `0/0`, and only the platform writes to it.
+
+**health** — Whether an entity answers now. The values are `healthy`, `unhealthy`
+and `unknown`.
+
+**status** — What the last reconcile of an entity found. The values are `ok`,
+`error` and `unknown`.
+
+**activity log** — The record of what changed for an entity. The console shows
+it, and a tenant reads it.
+
+## Parts of the system
+
+**console** — The Angular application that a tenant uses.
+
+**controller** — The Spring Boot application that holds the API, the model and
+the jobs.
+
+**admin CLI** — The `blcks-admin-cli` command line tool. An operator uses it for
+the admin API, where a person types names.
+
+## Words we do not use
+
+| Do not write     | Write            | Why                                            |
+| ---------------- | ---------------- | ---------------------------------------------- |
+| customer         | tenant           | The account is a tenant in the model and in the API. |
+| app, application | service          | An application is what a service runs, not the service. |
+| VM, node, host   | server           | A machine of a tenant is a server.             |
+| instance         | server           | An instance is a PostgreSQL cluster.           |
+| project          | resource group   | A project is only a part of a logs tenant.     |
+| release, rollout | deployment       | One rollout of a service is a deployment.      |
+| export, backup   | takeout          | A takeout is the archive that a tenant asks for. |
+| slug, key        | resource id      | The short id of an entity is a resource id.    |
+| credentials      | secret           | A stored, encrypted value is a secret.         |
+| bucket path      | blob path        | A file in the binary storage has a blob path.  |

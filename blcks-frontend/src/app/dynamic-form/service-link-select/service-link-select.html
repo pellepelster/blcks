@@ -1,0 +1,141 @@
+<blcks-field-shell
+  [for]="id"
+  [label]="label()"
+  [description]="option().description ?? ''"
+  [required]="option().required"
+  [fieldErrors]="fieldErrors()"
+  [blockFeedback]="true"
+>
+  @if (!serviceId()) {
+    <p class="text-muted mb-0">{{ t().dynamicForm.serviceLink.needsService }}</p>
+  } @else {
+    @if (loadFailed()) {
+      <div class="alert alert-danger mb-2" role="alert">
+        {{ t().dynamicForm.serviceLink.loadFailed }}
+      </div>
+    }
+
+    @if (links().length === 0) {
+      <p class="text-muted mb-2" data-testid="no-links">{{ t().dynamicForm.serviceLink.empty }}</p>
+    } @else {
+      <ul class="list-group mb-2" data-testid="links">
+        @for (link of links(); track link.service; let index = $index) {
+          <li class="list-group-item d-flex align-items-start gap-2" data-testid="link">
+            <div class="flex-grow-1">
+              <div class="fw-semibold" data-testid="link-service">
+                {{ serviceName(link.service) }}
+              </div>
+              @if (groupsFailed()[link.service]) {
+                <div class="text-danger small">{{ t().dynamicForm.serviceLink.groupsFailed }}</div>
+              }
+              @for (group of tickedGroups(link); track group.id) {
+                <div class="small mt-1">
+                  <span class="text-muted">{{ group.title }}:</span>
+                  @for (variable of group.variables; track variable.name) {
+                    <code class="ms-1">{{ variable.name }}</code>
+                  }
+                </div>
+              }
+            </div>
+            <button
+              type="button"
+              class="btn btn-outline-danger btn-sm"
+              [attr.aria-label]="t().dynamicForm.serviceLink.remove"
+              (click)="remove(index)"
+            >
+              ✕
+            </button>
+          </li>
+        }
+      </ul>
+    }
+
+    @if (draft(); as draft) {
+      <div class="card mb-2" data-testid="link-dialog">
+        <div class="card-body">
+          <label class="form-label" [for]="id">{{ t().dynamicForm.serviceLink.service }}</label>
+          <select
+            [id]="id"
+            class="form-select mb-3"
+            [value]="draft.service"
+            (change)="pick($event)"
+          >
+            <option value="">{{ t().dynamicForm.serviceLink.pickService }}</option>
+            @for (service of candidates(); track service.id) {
+              <option [value]="service.id">{{ service.name }} ({{ service.type }})</option>
+            }
+          </select>
+
+          @if (draft.service) {
+            <div class="form-label">{{ t().dynamicForm.serviceLink.groups }}</div>
+            <div class="form-text mb-2">{{ t().dynamicForm.serviceLink.groupsHint }}</div>
+            @if (groupsFailed()[draft.service]) {
+              <div class="alert alert-danger mb-2" role="alert">
+                {{ t().dynamicForm.serviceLink.groupsFailed }}
+              </div>
+            } @else if (offered()[draft.service]; as groups) {
+              @if (groups.length === 0) {
+                <p class="text-muted mb-2">{{ t().dynamicForm.serviceLink.noGroups }}</p>
+              }
+              @for (group of groups; track group.id) {
+                <div class="form-check mb-2" data-testid="link-group">
+                  <input
+                    class="form-check-input"
+                    type="checkbox"
+                    [id]="id + '-' + group.id"
+                    [checked]="draft.groups.includes(group.id)"
+                    (change)="toggleGroup(group.id, $event)"
+                  />
+                  <label class="form-check-label" [for]="id + '-' + group.id">
+                    <span class="fw-semibold">{{ group.title }}</span>
+                    @if (group.description) {
+                      <span class="text-muted"> - {{ group.description }}</span>
+                    }
+                  </label>
+                  <ul class="list-unstyled small mb-0 ms-1">
+                    @for (variable of group.variables; track variable.name) {
+                      <li>
+                        <code>{{ variable.name }}</code>
+                        <span class="text-muted"> {{ variable.description }}</span>
+                        @if (variable.secret) {
+                          <span class="badge text-bg-warning ms-1">{{
+                            t().dynamicForm.serviceLink.secret
+                          }}</span>
+                        }
+                      </li>
+                    }
+                  </ul>
+                </div>
+              }
+            } @else {
+              <p class="text-muted mb-2">{{ t().common.loading }}</p>
+            }
+          }
+
+          <div class="d-flex gap-2">
+            <button
+              type="button"
+              class="btn btn-primary btn-sm"
+              [disabled]="!draft.service || draft.groups.length === 0"
+              (click)="confirm()"
+            >
+              {{ t().dynamicForm.serviceLink.confirm }}
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" (click)="cancel()">
+              {{ t().dynamicForm.serviceLink.cancel }}
+            </button>
+          </div>
+        </div>
+      </div>
+    } @else {
+      <button
+        type="button"
+        class="btn btn-outline-primary btn-sm"
+        [disabled]="candidates().length === 0"
+        (click)="openDialog()"
+      >
+        + {{ t().dynamicForm.serviceLink.add }}
+      </button>
+    }
+  }
+</blcks-field-shell>

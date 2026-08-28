@@ -8,6 +8,7 @@ After=network-online.target
 User={{ java_service_id }}
 Group={{ java_service_id }}
 WorkingDirectory=/opt/{{ java_service_id }}
+EnvironmentFile=/opt/{{ java_service_id }}/config/environment
 {% if java_service_jar_file | length > 0 %}
 ExecStart=/usr/bin/java -jar /opt/{{ java_service_id }}/service.jar
 {% else %}
