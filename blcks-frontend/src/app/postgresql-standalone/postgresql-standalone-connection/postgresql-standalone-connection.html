@@ -2,6 +2,16 @@
   @if (loadError()) {
     <div class="alert alert-danger" role="alert">{{ t().postgresql.connection.errorText }}</div>
   } @else if (service(); as service) {
+    @if (selected(); as connection) {
+      <div class="mb-3">
+        <blcks-environment-picker
+          [choices]="choices()"
+          [selected]="connection.environmentId"
+          (selectedChange)="onEnvironmentChange($event)"
+        />
+      </div>
+    }
+
     <div class="card">
       <div class="card-body">
         <dl class="row mb-0">

@@ -34,6 +34,7 @@ describe('PostgresqlStandaloneList', () => {
       password: 'secret',
       databases: [],
       users: [],
+      connections: [],
       ...overrides,
     };
   }

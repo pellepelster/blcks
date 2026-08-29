@@ -70,8 +70,14 @@ describe('PostgresqlStandaloneView', () => {
     port: 5432,
     superuser: 'rds',
     password: 'secret',
-    host: '10.0.0.1',
-    deployment: 'dep-1',
+    connections: [
+      {
+        environmentId: 'env-default',
+        environmentName: 'default',
+        deployment: 'dep-1',
+        host: '10.0.0.1',
+      },
+    ],
   };
 
   function flushCommon(service: Record<string, unknown> = SERVICE): void {
@@ -116,6 +122,49 @@ describe('PostgresqlStandaloneView', () => {
     const actions = el.querySelectorAll('.page-actions a');
     expect(actions).toHaveLength(1);
     expect(actions[0].getAttribute('routerlink')).toBe('edit');
+  });
+
+  /** A service runs in more than one environment at once, and those are different machines. */
+  it('offers the environments on the connection tab and shows the chosen one', async () => {
+    const harness = await RouterTestingHarness.create(
+      '/services/postgresql-standalone/1/connection',
+    );
+
+    flushCommon({
+      ...SERVICE,
+      connections: [
+        {
+          environmentId: 'env-prod',
+          environmentName: 'prod',
+          deployment: 'dep-prod',
+          host: '10.0.0.9',
+        },
+        {
+          environmentId: 'env-dev',
+          environmentName: 'dev',
+          deployment: 'dep-dev',
+          host: '10.0.0.1',
+        },
+      ],
+    });
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    const select = el.querySelector('select') as HTMLSelectElement;
+    // in the order the backend answers them, which is by environment name
+    expect(Array.from(select.options).map((option) => option.textContent?.trim())).toEqual([
+      'prod',
+      'dev',
+    ]);
+    expect(el.textContent).toContain('10.0.0.9');
+
+    select.value = 'env-dev';
+    select.dispatchEvent(new Event('change'));
+    harness.detectChanges();
+
+    // the other environment is another machine, reached at another address
+    expect(el.textContent).toContain('10.0.0.1');
+    expect(el.textContent).toContain('postgresql://rds:secret@10.0.0.1:5432/postgres');
   });
 
   it('shows the connection details on the connection tab', async () => {
@@ -196,7 +245,7 @@ describe('PostgresqlStandaloneView', () => {
   it('says there is no log while the service was never deployed', async () => {
     const harness = await RouterTestingHarness.create('/services/postgresql-standalone/1/logs');
 
-    flushCommon({ ...SERVICE, deployment: undefined });
+    flushCommon({ ...SERVICE, connections: [] });
     flushDeployments([]);
     harness.detectChanges();
 
@@ -210,7 +259,17 @@ describe('PostgresqlStandaloneView', () => {
       '/services/postgresql-standalone/1/connection',
     );
 
-    flushCommon({ ...SERVICE, host: undefined });
+    flushCommon({
+      ...SERVICE,
+      connections: [
+        {
+          environmentId: 'env-default',
+          environmentName: 'default',
+          deployment: 'dep-1',
+          host: undefined,
+        },
+      ],
+    });
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;

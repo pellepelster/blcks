@@ -25,13 +25,26 @@ data class PostgresqlStandaloneResponse(
     val password: String,
     /** The databases the instance holds, each owned by a role of the same name. */
     val databases: List<PostgresqlDatabaseResponse>,
-    /** The address of the machine the instance runs on, or null while nothing is deployed yet. */
-    val host: String?,
     /**
-     * Id of the deployment the service runs right now, or null while it has none. It is what the
-     * console reads the instance's log from - a log belongs to the rollout that wrote it.
+     * Where the instance is reached, one entry per environment the service runs in. A service can
+     * run in several at once, and those are different machines with different addresses - so this
+     * is a list rather than the one address a reader would have to guess the origin of. Empty
+     * while the service is deployed nowhere.
      */
-    val deployment: String?,
+    val connections: List<PostgresqlConnectionResponse>,
+)
+
+/**
+ * One environment the instance runs in: the machine to reach it at, and the deployment that is
+ * running there. Everything else a client needs - the port, the superuser, its password - belongs
+ * to the service and is the same wherever it runs.
+ */
+data class PostgresqlConnectionResponse(
+    val environmentId: String,
+    val environmentName: String,
+    val deployment: String,
+    /** Null while the machine of that deployment has not reported its address back yet. */
+    val host: String?,
 )
 
 /**
@@ -61,8 +74,8 @@ data class PostgresqlDatabaseUserResponse(
 )
 
 /**
- * The passwords, the host and the deployment are read by the caller: the first are secrets only
- * the service manager decrypts, and the other two belong to whatever is deployed right now.
+ * The passwords and the connections are read by the caller: the first are secrets only the service
+ * manager decrypts, and the second belong to whatever is deployed right now.
  */
 fun ServiceEntity.toResponse(
     version: Int,
@@ -70,8 +83,7 @@ fun ServiceEntity.toResponse(
     superuser: String,
     password: String,
     databases: List<PostgresqlDatabaseResponse>,
-    host: String?,
-    deployment: String?,
+    connections: List<PostgresqlConnectionResponse>,
 ) = PostgresqlStandaloneResponse(
     id = id.uuid.toString(),
     name = name.name,
@@ -86,6 +98,5 @@ fun ServiceEntity.toResponse(
     superuser = superuser,
     password = password,
     databases = databases,
-    host = host,
-    deployment = deployment,
+    connections = connections,
 )

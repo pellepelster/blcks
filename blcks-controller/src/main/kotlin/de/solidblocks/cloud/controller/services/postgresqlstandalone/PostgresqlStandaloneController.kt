@@ -8,6 +8,7 @@ import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.CreatePostgresqlStandaloneRequest
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlConnectionResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseConfiguration
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseUserConfiguration
@@ -164,9 +165,9 @@ class PostgresqlStandaloneController(
         configuration: Map<String, Any>,
         permissions: ResourcePermissions,
     ): PostgresqlStandaloneResponse {
-        // read once: the machine to reach the instance at and the rollout whose log the console
-        // shows are both this deployment's
-        val deployment = deploymentService.listActive(id, permissions).firstOrNull()
+        // every environment the service runs in: each is a machine of its own, reached at its own
+        // address, and the console lets the reader pick between them
+        val deployments = deploymentService.listActive(id, permissions)
 
         val config = PostgresqlStandaloneServiceConfig.from(configuration)
 
@@ -197,10 +198,19 @@ class PostgresqlStandaloneController(
                         },
                     )
                 },
-            // null while nothing is deployed, and while a deployment's machine has not reported
-            // its address back yet
-            host = deployment?.server?.let { serverService.get(it.id, permissions)?.server?.ipAddressV4 },
-            deployment = deployment?.id?.uuid?.toString(),
+            connections =
+                deployments
+                    .map { deployment ->
+                        PostgresqlConnectionResponse(
+                            environmentId =
+                                deployment.environment.id.uuid
+                                    .toString(),
+                            environmentName = deployment.environment.name.name,
+                            deployment = deployment.id.uuid.toString(),
+                            // null while the machine has not reported its address back yet
+                            host = deployment.server?.let { serverService.get(it.id, permissions)?.server?.ipAddressV4 },
+                        )
+                    }.sortedBy { it.environmentName },
         )
     }
 }

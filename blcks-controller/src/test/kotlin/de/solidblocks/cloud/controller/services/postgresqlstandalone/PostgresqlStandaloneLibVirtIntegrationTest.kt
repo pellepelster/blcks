@@ -159,18 +159,23 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             val password = service["password"].asText()
             password.shouldNotBeBlank()
             // nothing is deployed yet, so there is nowhere to reach it
-            service["host"].isNull shouldBe true
+            service["connections"].shouldBeEmpty()
 
             val deployed = deploy(api, registered.tenant, service)
 
-            // the service now reports the machine its instance runs on, which is the machine the
-            // deployment created
+            // the service now reports the machine its instance runs on, under the environment it
+            // was deployed into - which is the machine the deployment created
             val address = deployed.server.ipAddressV4.shouldNotBeNull()
-            api
-                .get("/api/v1/services/postgresql-standalone/${service["id"].asText()}")
-                .successful()
-                .json()["host"]
-                .asText() shouldBe address
+            val connection =
+                api
+                    .get("/api/v1/services/postgresql-standalone/${service["id"].asText()}")
+                    .successful()
+                    .json()["connections"]
+                    .single()
+            connection["host"].asText() shouldBe address
+            connection["environmentId"].asText() shouldBe
+                deployed.deployment.environment.id.uuid
+                    .toString()
 
             // The point of the whole path: the role did not just run, it left a database behind.
             // The instance answers on its port, the superuser logs in with the password the

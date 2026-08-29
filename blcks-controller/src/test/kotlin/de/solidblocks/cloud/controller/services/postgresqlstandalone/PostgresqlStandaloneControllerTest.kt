@@ -99,7 +99,7 @@ class PostgresqlStandaloneControllerTest
             response.password.shouldNotBeBlank()
             response.port shouldBe PostgresqlStandaloneService.PORT
             // nothing deployed yet, so there is no machine to name
-            response.host shouldBe null
+            response.connections.shouldBeEmpty()
         }
 
         @Test
