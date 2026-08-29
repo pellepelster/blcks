@@ -18,6 +18,7 @@ import de.solidblocks.cloud.api.resources.BaseInfrastructureResource
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.log.ActivityLogMessage
 import de.solidblocks.cloud.backend.server.ServerService
+import de.solidblocks.cloud.controller.providers.ServerResourcesFactoryRegistry
 import de.solidblocks.cloud.controller.service.ServiceManager
 import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.service.model.BooleanConfigurationOption
@@ -74,6 +75,7 @@ import java.net.URLEncoder
 @Component
 class PostgresqlStandaloneService(
     private val serverService: ServerService,
+    private val serverResourcesFactoryRegistry: ServerResourcesFactoryRegistry,
     private val secretService: SecretService,
     private val victoriaLogsProperties: VictoriaLogsProperties,
     private val logsTokenMinter: LogsTokenMinter,
@@ -488,14 +490,14 @@ class PostgresqlStandaloneService(
 
         val server = deployment.server ?: return ResourceGroup(groupName)
 
-        val machineOwner =
-            serverService.get(server.id, adminPermissions())?.server
+        val view =
+            serverService.get(server.id, adminPermissions())
                 ?: throw IllegalStateException("deployment ${deployment.id.uuid} references unknown server ${server.id.uuid}")
 
-        // the machine itself, not only a lookup to it: its diff is then part of this run, so
-        // roles that ran on a machine which is gone or being replaced see that and run again
-        val serverResources = serverService.serverResources(machineOwner)
-        val machine = serverResources.server
+        val machine =
+            serverResourcesFactoryRegistry
+                .forProvider(view.serverType.provider)
+                .lookup(server.name.name)
 
         val roles =
             AnsibleRoles(
@@ -525,7 +527,7 @@ class PostgresqlStandaloneService(
                 PORT,
             )
 
-        return ResourceGroup(groupName, serverResources.resources + listOf(roles) + contents(deployment, instance, roles))
+        return ResourceGroup(groupName, listOf(roles) + contents(deployment, instance, roles))
     }
 
     private fun contents(
