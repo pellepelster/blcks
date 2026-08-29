@@ -44,11 +44,14 @@ sources:
       mountpoints:
         includes: {{ vector_service_metrics_mountpoints | to_json }}
 {% endif %}
-{% if vector_service_postgres_endpoints_normalized %}
-  postgres:
-    type: postgresql_metrics
-    endpoints: {{ vector_service_postgres_endpoints_normalized | to_json }}
+{% if vector_service_scrape_endpoints_normalized %}
+  scraped:
+    type: prometheus_scrape
+    endpoints: {{ vector_service_scrape_endpoints_normalized | to_json }}
     scrape_interval_secs: {{ vector_service_metrics_interval_seconds }}
+    # no instance or endpoint tag: what a reading is about is already in its own
+    # labels, and where it was read from is this machine, which the ids below say
+    # better than a loopback address would
 {% endif %}
 
 transforms:
@@ -192,8 +195,8 @@ transforms:
     type: remap
     inputs:
       - host
-{% if vector_service_postgres_endpoints_normalized %}
-      - postgres
+{% if vector_service_scrape_endpoints_normalized %}
+      - scraped
 {% endif %}
     source: |
       # the same ids the log records carry, so one id reads a service's logs and its

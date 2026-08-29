@@ -1,0 +1,24 @@
+---
+argument_specs:
+  main:
+    short_description: Run the Prometheus exporter for a PostgreSQL instance.
+    description:
+      - Installs C(prometheus-postgres-exporter) from Debian and points it at
+        one instance. It answers on C(postgres_exporter_port), which a shipper
+        beside it scrapes - the exporter itself sends nothing anywhere.
+      - Debian's own package rather than a release binary, so the exporter is
+        updated with the machine and its unit and account come with it.
+    options:
+      postgres_exporter_dsn:
+        type: str
+        required: true
+        no_log: true
+        description: >-
+          Connection string the exporter reads the instance with, e.g.
+          C(postgresql://user:password@localhost:5432/postgres?sslmode=disable).
+          The account needs the rights the exporter's own documentation names;
+          the instance's superuser has them.
+      postgres_exporter_port:
+        type: int
+        default: 9187
+        description: Port the exporter answers its metrics on.

@@ -1,0 +1,43 @@
+---
+- name: Ensure the target is a Debian-family system
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == 'Debian'
+    fail_msg: >-
+      the postgres_exporter role only supports Debian-family systems
+      (found {{ ansible_facts['os_family'] | default('unknown') }})
+
+- name: Set up the PostgreSQL exporter
+  become: true
+  block:
+    # Debian's package rather than a release binary: it brings the unit and the
+    # unprivileged account it runs as, and it is updated with the machine.
+    - name: Install the PostgreSQL exporter
+      ansible.builtin.apt:
+        name: prometheus-postgres-exporter
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    # The connection string is a credential, so it is readable by the account the
+    # unit runs as and by nobody else. The package's own unit reads this file.
+    - name: Write the exporter's connection string
+      ansible.builtin.copy:
+        content: |
+          # {{ ansible_managed }}
+          DATA_SOURCE_NAME='{{ postgres_exporter_dsn }}'
+          ARGS='--web.listen-address=127.0.0.1:{{ postgres_exporter_port }}'
+        dest: /etc/default/prometheus-postgres-exporter
+        owner: root
+        group: prometheus
+        mode: "0640"
+      no_log: true
+      register: postgres_exporter_environment
+
+    # Listening on the loopback alone: what reads it is the shipper on this
+    # machine, and the readings name the instance's databases.
+    - name: Enable and start the PostgreSQL exporter
+      ansible.builtin.systemd:
+        name: prometheus-postgres-exporter.service
+        enabled: true
+        state: "{{ 'restarted' if postgres_exporter_environment is changed else 'started' }}"

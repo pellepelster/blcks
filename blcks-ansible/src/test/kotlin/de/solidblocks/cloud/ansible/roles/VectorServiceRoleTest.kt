@@ -21,7 +21,7 @@ class VectorServiceRoleTest {
         logFilesUnit: String? = null,
         victoriaMetricsUrl: String? = null,
         metricsIntervalSeconds: Int = 30,
-        postgresMetricsEndpoints: List<String> = emptyList(),
+        scrapeEndpoints: List<String> = emptyList(),
     ) = VectorServiceRole(
         units = units,
         tenantResourceId = TenantResourceId("tenant1"),
@@ -39,7 +39,7 @@ class VectorServiceRoleTest {
         logFilesUnit = logFilesUnit,
         victoriaMetricsUrl = victoriaMetricsUrl,
         metricsIntervalSeconds = metricsIntervalSeconds,
-        postgresMetricsEndpoints = postgresMetricsEndpoints,
+        scrapeEndpoints = scrapeEndpoints,
     )
 
     @Test
@@ -133,18 +133,17 @@ class VectorServiceRoleTest {
     }
 
     @Test
-    fun `scraped databases cross as json, empty when there are none`() {
-        role().vars shouldContain ("vector_service_postgres_endpoints" to "[]")
+    fun `scraped endpoints cross as json, empty when there are none`() {
+        role().vars shouldContain ("vector_service_scrape_endpoints" to "[]")
         role(
             victoriaMetricsUrl = "http://metrics:9428",
-            postgresMetricsEndpoints = listOf("postgresql://rds:secret@localhost:5432/postgres"),
-        ).vars shouldContain
-            ("vector_service_postgres_endpoints" to """["postgresql://rds:secret@localhost:5432/postgres"]""")
+            scrapeEndpoints = listOf("http://localhost:9187/metrics"),
+        ).vars shouldContain ("vector_service_scrape_endpoints" to """["http://localhost:9187/metrics"]""")
     }
 
-    /** A scrape with nowhere to ship what it reads is a password on a machine for nothing. */
+    /** A scrape with nowhere to ship what it reads is work for nothing. */
     @Test
-    fun `scraping a database without a metric store is refused`() {
-        shouldThrow<IllegalArgumentException> { role(postgresMetricsEndpoints = listOf("postgresql://x")) }
+    fun `scraping without a metric store is refused`() {
+        shouldThrow<IllegalArgumentException> { role(scrapeEndpoints = listOf("http://localhost:9187/metrics")) }
     }
 }

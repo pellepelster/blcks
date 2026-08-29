@@ -168,14 +168,13 @@ argument_specs:
         description: >-
           Filesystems whose usage is shipped. Every other mount on the machine
           is a loop device or a tmpfs that says nothing about its capacity.
-      vector_service_postgres_endpoints:
+      vector_service_scrape_endpoints:
         # raw rather than list: the role also accepts the JSON encoded form the
         # Kotlin role wrapper produces, and normalizes it in tasks
         type: raw
         default: []
-        no_log: true
         description: >-
-          PostgreSQL instances scraped for their own metrics, as connection
-          strings (C(postgresql://user:password@host:port/database)). Empty
-          scrapes none. The account needs SELECT on C(pg_stat_database),
-          C(pg_stat_database_conflicts) and C(pg_stat_bgwriter).
+          Prometheus endpoints on this machine scraped beside the host's own
+          readings, as absolute urls (e.g.
+          C(http://localhost:9187/metrics), the exporter the C(postgres_exporter)
+          role installs). Empty scrapes none.

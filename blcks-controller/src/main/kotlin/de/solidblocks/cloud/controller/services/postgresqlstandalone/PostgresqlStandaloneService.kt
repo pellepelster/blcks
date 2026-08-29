@@ -8,6 +8,7 @@ import de.solidblocks.base.StorageType
 import de.solidblocks.base.entities.ServerResourceId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.ansible.roles.CommonRole
+import de.solidblocks.cloud.ansible.roles.PostgresExporterRole
 import de.solidblocks.cloud.ansible.roles.PostgresStandaloneRole
 import de.solidblocks.cloud.ansible.roles.StorageRole
 import de.solidblocks.cloud.ansible.roles.VectorFileFormat
@@ -347,37 +348,37 @@ class PostgresqlStandaloneService(
             )
         }
 
-    private fun scrapedEndpoints(deployment: DeploymentEntity): List<String> {
-        if (victoriaLogsProperties.effectiveMetricsIngestUrl == null) return emptyList()
+    private fun postgresExporterRole(deployment: DeploymentEntity): PostgresExporterRole? {
+        if (victoriaLogsProperties.effectiveMetricsIngestUrl == null) return null
 
-        val password = password(deployment.service.id) ?: return emptyList()
+        val password = password(deployment.service.id) ?: return null
         val encoded = URLEncoder.encode(password, Charsets.UTF_8)
 
-        return listOf("postgresql://$SUPERUSER:$encoded@localhost:$PORT/postgres")
+        return PostgresExporterRole("postgresql://$SUPERUSER:$encoded@localhost:$PORT/postgres?sslmode=disable")
     }
 
     override fun metricCharts(): List<MetricChartDefinition> =
         listOf(
             MetricChartDefinition(CONNECTIONS_CHART, "Connections", MetricsUnit.count) { context ->
-                listOf(MetricLineDefinition("""sum by (db) (${METRIC_PREFIX}numbackends${scoped(context)})""", label = DATABASE_LABEL))
+                listOf(MetricLineDefinition("""sum by (datname) (${METRIC_PREFIX}numbackends${scoped(context)})""", label = DATABASE_LABEL))
             },
             MetricChartDefinition(TRANSACTIONS_CHART, "Transactions", MetricsUnit.per_second) { context ->
                 listOf(
-                    MetricLineDefinition(rate("${METRIC_PREFIX}xact_commit_total", context), name = "committed"),
-                    MetricLineDefinition(rate("${METRIC_PREFIX}xact_rollback_total", context), name = "rolled back"),
+                    MetricLineDefinition(rate("${METRIC_PREFIX}xact_commit", context), name = "committed"),
+                    MetricLineDefinition(rate("${METRIC_PREFIX}xact_rollback", context), name = "rolled back"),
                 )
             },
             MetricChartDefinition(CACHE_CHART, "Cache hit ratio", MetricsUnit.percent) { context ->
-                val hits = rate("${METRIC_PREFIX}blks_hit_total", context)
-                val reads = rate("${METRIC_PREFIX}blks_read_total", context)
+                val hits = rate("${METRIC_PREFIX}blks_hit", context)
+                val reads = rate("${METRIC_PREFIX}blks_read", context)
                 listOf(MetricLineDefinition("100 * $hits / clamp_min($hits + $reads, 1)", name = "from cache"))
             },
             MetricChartDefinition(TEMP_FILES_CHART, "Temporary files", MetricsUnit.per_second) { context ->
-                listOf(MetricLineDefinition(rate("${METRIC_PREFIX}temp_files_total", context), name = "written"))
+                listOf(MetricLineDefinition(rate("${METRIC_PREFIX}temp_files", context), name = "written"))
             },
         )
 
-    private fun scoped(context: MetricsQueryContext) = """{server_resource_id="${context.server.id}",db!~"${TEMPLATE_DATABASES}"}"""
+    private fun scoped(context: MetricsQueryContext) = """{server_resource_id="${context.server.id}",datname!~"${TEMPLATE_DATABASES}"}"""
 
     private fun rate(
         name: String,
@@ -483,11 +484,14 @@ class PostgresqlStandaloneService(
             ) {
                 val postgres = postgresRole(deployment, version(deployment))
 
-                listOf(
+                val exporter = postgresExporterRole(deployment)
+
+                listOfNotNull(
                     CommonRole(),
                     StorageRole(it.ensureDataVolumeDevice(machine)),
                     postgres,
-                    vectorServiceRole(deployment, server.resourceId, postgres),
+                    exporter,
+                    vectorServiceRole(deployment, server.resourceId, postgres, exporter),
                 )
             }
 
@@ -583,6 +587,7 @@ class PostgresqlStandaloneService(
         deployment: DeploymentEntity,
         serverResourceId: ServerResourceId,
         postgres: PostgresStandaloneRole,
+        exporter: PostgresExporterRole?,
     ): VectorServiceRole {
         val service = deployment.service
         val tenant = LogsTenant(service.resourceGroup.tenant.logsAccountId, deployment.environment.logsProjectId)
@@ -603,7 +608,7 @@ class PostgresqlStandaloneService(
             structuredLogging = false,
             // where the machine's own cpu, memory and disk go; null ships none
             victoriaMetricsUrl = victoriaLogsProperties.effectiveMetricsIngestUrl,
-            postgresMetricsEndpoints = scrapedEndpoints(deployment),
+            scrapeEndpoints = listOfNotNull(exporter?.metricsUrl),
         )
     }
 
@@ -639,9 +644,9 @@ class PostgresqlStandaloneService(
         const val CACHE_CHART = "postgresql-cache"
         const val TEMP_FILES_CHART = "postgresql-temp-files"
 
-        const val METRIC_PREFIX = "postgresql_pg_stat_database_"
+        const val METRIC_PREFIX = "pg_stat_database_"
 
-        const val DATABASE_LABEL = "db"
+        const val DATABASE_LABEL = "datname"
 
         const val TEMPLATE_DATABASES = "template.*"
 

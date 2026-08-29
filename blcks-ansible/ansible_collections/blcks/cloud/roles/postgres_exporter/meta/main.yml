@@ -1,0 +1,10 @@
+---
+galaxy_info:
+  author: blcks
+  description: Prometheus exporter for a PostgreSQL instance.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - trixie

@@ -325,7 +325,7 @@ class PostgresqlStandaloneServiceResourceGroupTest
 
             charts.flatMap { it.lines(context) }.map { it.query }.forEach { query ->
                 query shouldContain """server_resource_id="srv000000001""""
-                query shouldContain """db!~"template.*""""
+                query shouldContain """datname!~"template.*""""
             }
             // a database appears as a line without anybody listing them
             charts

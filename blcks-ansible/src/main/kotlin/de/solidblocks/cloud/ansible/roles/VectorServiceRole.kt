@@ -71,11 +71,11 @@ data class VectorServiceRole(
     /** How often the host is sampled, in seconds. */
     val metricsIntervalSeconds: Int = DEFAULT_METRICS_INTERVAL_SECONDS,
     /**
-     * PostgreSQL instances scraped for their own metrics, as connection strings. Each carries the
-     * password of the account it connects with, which the rendered configuration already protects
-     * the way it protects the write token.
+     * Prometheus endpoints on this machine scraped beside the host's own readings - an exporter
+     * beside a database, an application's own metrics path. Absolute urls, from whoever installed
+     * what answers them.
      */
-    val postgresMetricsEndpoints: List<String> = emptyList(),
+    val scrapeEndpoints: List<String> = emptyList(),
 ) : TypedRole {
     init {
         require(units.isNotEmpty()) { "at least one unit is required" }
@@ -88,9 +88,9 @@ data class VectorServiceRole(
             "logFilesFormat says how a shipped file is read, and no file is shipped"
         }
         require(metricsIntervalSeconds > 0) { "metricsIntervalSeconds must be positive, got $metricsIntervalSeconds" }
-        // a scrape with nowhere to send what it reads is a password on a machine for nothing
-        require(postgresMetricsEndpoints.isEmpty() || victoriaMetricsUrl != null) {
-            "postgresMetricsEndpoints needs a metrics url to ship to"
+        // a scrape with nowhere to send what it reads is work for nothing
+        require(scrapeEndpoints.isEmpty() || victoriaMetricsUrl != null) {
+            "scrapeEndpoints needs a metrics url to ship to"
         }
     }
 
@@ -115,7 +115,7 @@ data class VectorServiceRole(
             // stated either way, so a machine that shipped metrics and no longer should stops
             "vector_service_metrics_url" to victoriaMetricsUrl.orEmpty(),
             "vector_service_metrics_interval_seconds" to metricsIntervalSeconds.toString(),
-            "vector_service_postgres_endpoints" to Json.encodeToString(postgresMetricsEndpoints),
+            "vector_service_scrape_endpoints" to Json.encodeToString(scrapeEndpoints),
         )
 
     companion object {
