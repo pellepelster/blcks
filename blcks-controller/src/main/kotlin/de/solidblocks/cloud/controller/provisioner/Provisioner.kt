@@ -49,13 +49,18 @@ open class Provisioner(
                 registry.lookup(lookup, this)
         }
 
-    private fun diffContext(): ProvisionerDiffContext {
+    /**
+     * [changed] is filled as the run's diffs complete, so a resource diffed after one of its
+     * parents sees that the parent is not staying as it is. A lookup answers for the resource it
+     * stands for, which is how a dependent names a parent it only holds a lookup to.
+     */
+    private fun diffContext(changed: Set<BaseInfrastructureResource<*>>): ProvisionerDiffContext {
         val lookupContext = lookupContext()
         return object : ProvisionerDiffContext {
             override fun <T : Any> attribute(type: KClass<T>) = this@Provisioner.attribute(type)
 
-            // The backend diffs every resource itself, so nothing is ever pending.
-            override fun hasPendingChange(resource: BaseResource) = false
+            override fun hasPendingChange(resource: BaseResource) =
+                changed.any { it === resource || (resource is BaseResourceLookup<*> && resource.isLookupFor(it)) }
 
             override fun <RuntimeType, ResourceLookupType : BaseResourceLookup<RuntimeType>> lookup(lookup: ResourceLookupType) =
                 lookupContext.lookup(lookup)
@@ -97,6 +102,8 @@ open class Provisioner(
     ): Result<Map<ResourceGroup, List<ResourceDiff>>> {
         val changedResources = mutableListOf<BaseInfrastructureResource<*>>()
         val taintedResources = mutableSetOf<BaseInfrastructureResource<*>>()
+        // what the diffs so far found changes for, which is what `hasPendingChange` answers from
+        val pendingChanges = mutableSetOf<BaseInfrastructureResource<*>>()
 
         val resourceGroupDiffs =
             resourceGroups
@@ -111,9 +118,10 @@ open class Provisioner(
                             val result =
                                 diff(
                                     resourceGroup,
-                                    diffContext(),
+                                    diffContext(pendingChanges),
                                     taintCallback,
                                     taintedResources,
+                                    pendingChanges,
                                     diffLogContext,
                                 )
                         ) {
@@ -165,6 +173,7 @@ open class Provisioner(
         context: ProvisionerDiffContext,
         taintCallback: (BaseInfrastructureResource<*>) -> Boolean,
         taintedResources: MutableSet<BaseInfrastructureResource<*>>,
+        pendingChanges: MutableSet<BaseInfrastructureResource<*>>,
         log: ActivityLogContext,
     ): Result<List<ResourceDiff>> =
         runBlocking {
@@ -182,6 +191,7 @@ open class Provisioner(
                 if (resource.dependsOnAnyOf(missingResources)) {
                     diffLog.debug("parent resource for ${resource.logText()} is missing, skipping diff")
                     missingResources.add(resource)
+                    pendingChanges.add(resource)
                     result.add(ResourceDiff(resource, missing))
                     continue
                 }
@@ -217,6 +227,11 @@ open class Provisioner(
 
                 if (diff.status == missing || diff.status == parent_missing) {
                     missingResources.add(resource)
+                }
+
+                // before the next resource is diffed, so one that depends on this reads it
+                if (diff.status != up_to_date) {
+                    pendingChanges.add(resource)
                 }
 
                 diffLog.debug("diff status for ${diff.resource.logText()} is '${diff.status}' (needsRecreate: ${diff.needsRecreate()})")

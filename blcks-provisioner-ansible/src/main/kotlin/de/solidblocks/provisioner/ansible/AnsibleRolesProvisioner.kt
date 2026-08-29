@@ -56,6 +56,14 @@ class AnsibleRolesProvisioner(
      * changes, so a failed apply gets retried instead of the next diff papering over it; no run at
      * all means the roles are missing outright. Without run tracking the roles stay up to date and
      * ride along whenever the surrounding group is applied, as they always did.
+     *
+     * All of that is about a run, and a run is about a machine. A machine being replaced, or not
+     * there at all, takes the roles a previous run applied with it - so either has changes
+     * whatever that run said, and the roles are applied again to whichever machine comes up.
+     *
+     * Both are asked, because they answer for different machines: a machine diffed in this run
+     * says so through its pending change, and a machine the run never diffed - the deployment's
+     * group holds a lookup to it, not the server itself - is only knowable by looking it up.
      */
     override suspend fun diff(
         resource: AnsibleRoles,
@@ -64,14 +72,29 @@ class AnsibleRolesProvisioner(
         Success(
             ResourceDiff(
                 resource,
-                when (context.attribute<PreviousRun>() ?: PreviousRun.UNKNOWN) {
-                    PreviousRun.NONE -> missing
-                    PreviousRun.FAILED -> has_changes
-                    PreviousRun.SUCCEEDED -> up_to_date
-                    PreviousRun.UNKNOWN -> up_to_date
+                if (context.hasPendingChange(resource.server) || machineIsGone(resource, context)) {
+                    has_changes
+                } else {
+                    when (context.attribute<PreviousRun>() ?: PreviousRun.UNKNOWN) {
+                        PreviousRun.NONE -> missing
+                        PreviousRun.FAILED -> has_changes
+                        PreviousRun.SUCCEEDED -> up_to_date
+                        PreviousRun.UNKNOWN -> up_to_date
+                    }
                 },
             ),
         )
+
+    /**
+     * Whether the machine the roles belong to is not there. A lookup this run cannot make - no
+     * provider for the machine's kind, or a provider that failed - says nothing either way, and
+     * says it about a machine that may well be running: the previous run decides then, which is
+     * what happened before there was a lookup here at all.
+     */
+    private fun machineIsGone(
+        resource: AnsibleRoles,
+        context: ProvisionerDiffContext,
+    ) = runCatching { context.lookup(resource.server) }.fold(onSuccess = { it == null }, onFailure = { false })
 
     override suspend fun apply(
         resource: AnsibleRoles,
