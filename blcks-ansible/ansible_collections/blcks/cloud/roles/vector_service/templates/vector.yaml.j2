@@ -44,6 +44,12 @@ sources:
       mountpoints:
         includes: {{ vector_service_metrics_mountpoints | to_json }}
 {% endif %}
+{% if vector_service_postgres_endpoints_normalized %}
+  postgres:
+    type: postgresql_metrics
+    endpoints: {{ vector_service_postgres_endpoints_normalized | to_json }}
+    scrape_interval_secs: {{ vector_service_metrics_interval_seconds }}
+{% endif %}
 
 transforms:
   units_labelled:
@@ -182,10 +188,13 @@ transforms:
 {% endif %}
 
 {% if vector_service_metrics_url | length > 0 %}
-  host_labelled:
+  metrics_labelled:
     type: remap
     inputs:
       - host
+{% if vector_service_postgres_endpoints_normalized %}
+      - postgres
+{% endif %}
     source: |
       # the same ids the log records carry, so one id reads a service's logs and its
       # metrics. The tenant is set here as well as enforced by the store's proxy: a
@@ -234,7 +243,7 @@ sinks:
   victoriametrics:
     type: prometheus_remote_write
     inputs:
-      - host_labelled
+      - metrics_labelled
     endpoint: {{ (vector_service_metrics_url | regex_replace('/+$', '') ~ '/api/v1/write') | to_json }}
     # the shipper starts before the metric store has to be reachable, for the same
     # reason the log sink says so

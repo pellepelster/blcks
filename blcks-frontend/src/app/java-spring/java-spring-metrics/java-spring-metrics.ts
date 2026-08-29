@@ -10,6 +10,6 @@ import { ServiceMetrics } from '../../services/service-metrics/service-metrics';
 @Component({
   selector: 'blcks-java-spring-metrics',
   imports: [ServiceMetrics],
-  template: `<blcks-service-metrics />`,
+  template: `<blcks-service-metrics serviceType="java-spring" />`,
 })
 export class JavaSpringMetrics {}

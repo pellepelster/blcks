@@ -1,15 +1,18 @@
 package de.solidblocks.cloud.controller.service
 
 import de.solidblocks.base.entities.ServiceId
+import de.solidblocks.cloud.backend.deployment.HostMetricCharts
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.controller.service.model.ServiceFrontendConfiguration
 import de.solidblocks.cloud.controller.service.model.ServiceLinkGroupResponse
+import de.solidblocks.cloud.controller.service.model.ServiceMetricsConfigResponse
 import de.solidblocks.cloud.controller.service.model.ServiceResponse
 import de.solidblocks.cloud.controller.service.model.ServiceStatusResponse
 import de.solidblocks.cloud.controller.service.model.ServiceVersionResponse
 import de.solidblocks.cloud.controller.service.model.ValidateWizardStepRequest
+import de.solidblocks.cloud.controller.service.model.metricsConfigResponse
 import de.solidblocks.cloud.controller.service.model.toResponse
 import de.solidblocks.cloud.model.services.ServiceStatus
 import io.swagger.v3.oas.annotations.Operation
@@ -108,6 +111,19 @@ class ServicesController(
             serviceLinkService.groups(ServiceId(id), principal.permissions())
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         ).map { it.toResponse() }
+
+    @Operation(operationId = "getServiceMetricsConfig")
+    @GetMapping(value = ["/services/{type}/metric/config"])
+    fun metricsConfig(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable type: String,
+    ): ServiceMetricsConfigResponse {
+        val manager =
+            serviceManagerRegistry.byType(type)
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+        return metricsConfigResponse(manager.metricRanges(), HostMetricCharts.charts + manager.metricCharts())
+    }
 
     @Operation(operationId = "delete")
     @DeleteMapping(value = ["/services/{id}"])

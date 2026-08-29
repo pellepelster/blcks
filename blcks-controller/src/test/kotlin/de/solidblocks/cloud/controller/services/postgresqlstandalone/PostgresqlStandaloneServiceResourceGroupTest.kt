@@ -2,6 +2,7 @@ package de.solidblocks.cloud.controller.services.postgresqlstandalone
 
 import de.solidblocks.base.StorageConstants
 import de.solidblocks.base.StorageType
+import de.solidblocks.base.entities.ServerResourceId
 import de.solidblocks.cloud.ansible.roles.CommonRole
 import de.solidblocks.cloud.ansible.roles.PostgresStandaloneRole
 import de.solidblocks.cloud.ansible.roles.StorageRole
@@ -11,6 +12,7 @@ import de.solidblocks.cloud.api.TestRuntimeContext
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.api.resources.ServerResourceRuntime
 import de.solidblocks.cloud.controller.jobs.DisableJobs
+import de.solidblocks.cloud.controller.service.model.MetricsQueryContext
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.model.ModelConstants
@@ -28,6 +30,7 @@ import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.comparables.shouldBeLessThan
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -299,6 +302,37 @@ class PostgresqlStandaloneServiceResourceGroupTest
             grants.map { it.user }.distinct() shouldHaveSize 1
             grants.single { it.database.name == "invoices" }.admin shouldBe true
             grants.single { it.database.name == "orders" }.read shouldBe true
+        }
+
+        /**
+         * The instance's own readings, beside the machine's: the queries name this machine, leave
+         * the databases every cluster is created with out, and read the window they were handed.
+         */
+        @Test
+        fun `the instance contributes its own charts, scoped to its machine`() {
+            val context = MetricsQueryContext(ServerResourceId("srv000000001"), "{}", "120s")
+
+            val charts = postgresqlStandaloneService.metricCharts()
+
+            charts.map { it.id } shouldBe
+                listOf(
+                    PostgresqlStandaloneService.CONNECTIONS_CHART,
+                    PostgresqlStandaloneService.TRANSACTIONS_CHART,
+                    PostgresqlStandaloneService.CACHE_CHART,
+                    PostgresqlStandaloneService.TEMP_FILES_CHART,
+                )
+            charts.map { it.title } shouldBe listOf("Connections", "Transactions", "Cache hit ratio", "Temporary files")
+
+            charts.flatMap { it.lines(context) }.map { it.query }.forEach { query ->
+                query shouldContain """server_resource_id="srv000000001""""
+                query shouldContain """db!~"template.*""""
+            }
+            // a database appears as a line without anybody listing them
+            charts
+                .first()
+                .lines(context)
+                .single()
+                .label shouldBe PostgresqlStandaloneService.DATABASE_LABEL
         }
 
         private fun database(

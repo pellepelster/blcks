@@ -31,27 +31,37 @@ const DEPLOYMENTS = [
   },
 ];
 
+const CONFIG = {
+  ranges: [
+    { key: '15m', label: '15 minutes' },
+    { key: '1h', label: '1 hour' },
+    { key: '24h', label: '24 hours' },
+  ],
+  charts: [
+    { id: 'cpu', title: 'CPU used', unit: 'percent' },
+    { id: 'memory', title: 'Memory used', unit: 'percent' },
+    { id: 'disk', title: 'Disk used', unit: 'percent' },
+    { id: 'network', title: 'Network throughput', unit: 'bytes_per_second' },
+    { id: 'postgresql-connections', title: 'Connections', unit: 'count' },
+  ],
+};
+
 function metrics(values: (number | null)[]) {
   return {
-    range: '24h',
-    stepSeconds: 3600,
+    range: '15m',
+    stepSeconds: 30,
     buckets: ['2026-08-09T10:00:00Z', '2026-08-09T11:00:00Z'],
     charts: [
-      { id: 'cpu', unit: 'percent', lines: [{ label: 'used', values }] },
-      { id: 'memory', unit: 'percent', lines: [{ label: 'used', values }] },
+      { id: 'cpu', lines: [{ label: 'used', values }] },
+      { id: 'memory', lines: [{ label: 'used', values }] },
       {
         id: 'disk',
-        unit: 'percent',
         lines: [
           { label: '/', values },
           { label: '/storage/volume', values },
         ],
       },
-      {
-        id: 'network',
-        unit: 'bytes_per_second',
-        lines: [{ label: 'received', values }],
-      },
+      { id: 'network', lines: [{ label: 'received', values }] },
     ],
   };
 }
@@ -59,7 +69,7 @@ function metrics(values: (number | null)[]) {
 @Component({
   selector: 'blcks-test-host',
   imports: [ServiceMetrics],
-  template: `<blcks-service-metrics />`,
+  template: `<blcks-service-metrics serviceType="postgresql-standalone" />`,
 })
 class TestHost {}
 
@@ -84,6 +94,11 @@ describe('ServiceMetrics', () => {
   function render(values: (number | null)[] = [10, 20]) {
     const fixture = TestBed.createComponent(TestHost);
     fixture.detectChanges();
+    // the config first: what the type can show, and over which windows
+    httpTesting
+      .expectOne((req) => req.url.endsWith('/services/postgresql-standalone/metric/config'))
+      .flush(CONFIG);
+    fixture.detectChanges();
     httpTesting.expectOne((req) => req.url.endsWith('/deployments')).flush(DEPLOYMENTS);
     fixture.detectChanges();
     httpTesting
@@ -93,13 +108,15 @@ describe('ServiceMetrics', () => {
     return fixture;
   }
 
-  it('draws a chart per measurement of the first environment', () => {
+  it('draws the charts the config declares, titled as it names them', () => {
     const el = render().nativeElement as HTMLElement;
 
     expect(el.textContent).toContain('CPU used');
     expect(el.textContent).toContain('Memory used');
     expect(el.textContent).toContain('Disk used');
     expect(el.textContent).toContain('Network throughput');
+    // declared by the type and answered by no reading here - still a chart, just an empty one
+    expect(el.textContent).toContain('Connections');
     // the environments the service runs in, the first one read
     const environments = el.querySelector('blcks-environment-picker select') as HTMLSelectElement;
     expect(Array.from(environments.options).map((option) => option.textContent?.trim())).toEqual([
@@ -121,26 +138,22 @@ describe('ServiceMetrics', () => {
     httpTesting.expectOne((req) => req.url.includes('/deployments/dep-prod/metrics'));
   });
 
-  it('offers every window, shortest first, and asks for the one that was picked', () => {
+  it('offers the windows the config lists and asks for the one that was picked', () => {
     const fixture = render();
     const el = fixture.nativeElement as HTMLElement;
 
     const window = el.querySelector('#service-metrics-window') as HTMLSelectElement;
-    expect(Array.from(window.options).map((option) => option.value)).toEqual([
-      '15m',
-      '1h',
-      '6h',
-      '12h',
-      '24h',
-      '7d',
-      '30d',
+    expect(Array.from(window.options).map((option) => option.textContent?.trim())).toEqual([
+      '15 minutes',
+      '1 hour',
+      '24 hours',
     ]);
 
-    window.value = '15m';
+    window.value = '24h';
     window.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    httpTesting.expectOne((req) => req.params.get('range') === '15m');
+    httpTesting.expectOne((req) => req.params.get('range') === '24h');
   });
 
   /** A machine that predates the shipper reports nothing, which is a sentence, not four empty charts. */

@@ -10,6 +10,6 @@ import { ServiceMetrics } from '../../services/service-metrics/service-metrics';
 @Component({
   selector: 'blcks-postgresql-standalone-metrics',
   imports: [ServiceMetrics],
-  template: `<blcks-service-metrics />`,
+  template: `<blcks-service-metrics serviceType="postgresql-standalone" />`,
 })
 export class PostgresqlStandaloneMetrics {}

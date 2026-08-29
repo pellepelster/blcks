@@ -5,7 +5,9 @@ import de.solidblocks.base.entities.ArtifactId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.log.ActivityLogMessage
+import de.solidblocks.cloud.backend.metrics.MetricsRange
 import de.solidblocks.cloud.backend.takeout.TakeoutZipSink
+import de.solidblocks.cloud.controller.service.model.MetricChartDefinition
 import de.solidblocks.cloud.controller.service.model.ServiceFrontendConfiguration
 import de.solidblocks.cloud.controller.service.model.ServiceLinkVariableGroup
 import de.solidblocks.cloud.model.ModelConstants
@@ -83,6 +85,10 @@ interface ServiceManager {
         deployment: DeploymentEntity,
         configuration: Map<String, Any>,
     ): Map<String, Map<String, String>> = emptyMap()
+
+    fun metricCharts(): List<MetricChartDefinition> = emptyList()
+
+    fun metricRanges(): List<MetricsRange> = MetricsRange.entries
 
     val supportsTakeout: Boolean get() = false
 

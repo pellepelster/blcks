@@ -17,8 +17,8 @@
           [value]="range()"
           (change)="onRangeChange($any($event.target).value)"
         >
-          @for (option of ranges; track option) {
-            <option [value]="option">{{ rangeLabel(option) }}</option>
+          @for (option of ranges(); track option.key) {
+            <option [value]="option.key">{{ option.label }}</option>
           }
         </select>
       </div>

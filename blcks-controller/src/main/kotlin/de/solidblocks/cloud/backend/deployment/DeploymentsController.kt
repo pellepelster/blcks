@@ -11,11 +11,13 @@ import de.solidblocks.cloud.backend.deployment.model.DeploymentResponse
 import de.solidblocks.cloud.backend.deployment.model.toResponse
 import de.solidblocks.cloud.backend.metrics.MetricsRange
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
+import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
 import de.solidblocks.victorialogs.VictoriaLogsException
 import de.solidblocks.victorialogs.VictoriaMetricsException
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.responses.ApiResponses
+import org.springframework.context.annotation.Lazy
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -37,6 +39,8 @@ class DeploymentsController(
     private val deploymentService: DeploymentService,
     private val deploymentLogsService: DeploymentLogsService,
     private val deploymentMetricsService: DeploymentMetricsService,
+    // lazy: the registry holds the managers, and one of them reaches back into deployments
+    @param:Lazy private val serviceManagerRegistry: ServiceManagerRegistry,
 ) {
     @Operation(operationId = "listDeployments")
     @GetMapping(value = ["/deployments"])
@@ -131,8 +135,11 @@ class DeploymentsController(
             deploymentService.get(DeploymentId(id), principal.permissions())
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
+        // against what the type offers, not merely what the enum knows: a window its metric config
+        // never advertised is a request the console could not have made
+        val offered = serviceManagerRegistry.byType(deployment.service.type)?.metricRanges() ?: MetricsRange.entries
         val window =
-            MetricsRange.from(range)
+            MetricsRange.from(range)?.takeIf { it in offered }
                 ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "unknown range '$range'")
 
         return try {

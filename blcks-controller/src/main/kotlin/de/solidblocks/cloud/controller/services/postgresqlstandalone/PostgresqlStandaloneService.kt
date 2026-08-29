@@ -27,6 +27,10 @@ import de.solidblocks.cloud.controller.service.model.ConfigurationOptionContaine
 import de.solidblocks.cloud.controller.service.model.ConfigurationWizardStep
 import de.solidblocks.cloud.controller.service.model.DropdownChoice
 import de.solidblocks.cloud.controller.service.model.ListConfigurationOption
+import de.solidblocks.cloud.controller.service.model.MetricChartDefinition
+import de.solidblocks.cloud.controller.service.model.MetricLineDefinition
+import de.solidblocks.cloud.controller.service.model.MetricsQueryContext
+import de.solidblocks.cloud.controller.service.model.MetricsUnit
 import de.solidblocks.cloud.controller.service.model.RegexValidator
 import de.solidblocks.cloud.controller.service.model.RequiredValidator
 import de.solidblocks.cloud.controller.service.model.ServiceFrontendConfiguration
@@ -64,6 +68,7 @@ import de.solidblocks.victorialogs.LogsTokenMinter
 import de.solidblocks.victorialogs.VictoriaLogsProperties
 import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Component
+import java.net.URLEncoder
 
 @Component
 class PostgresqlStandaloneService(
@@ -342,6 +347,43 @@ class PostgresqlStandaloneService(
             )
         }
 
+    private fun scrapedEndpoints(deployment: DeploymentEntity): List<String> {
+        if (victoriaLogsProperties.effectiveMetricsIngestUrl == null) return emptyList()
+
+        val password = password(deployment.service.id) ?: return emptyList()
+        val encoded = URLEncoder.encode(password, Charsets.UTF_8)
+
+        return listOf("postgresql://$SUPERUSER:$encoded@localhost:$PORT/postgres")
+    }
+
+    override fun metricCharts(): List<MetricChartDefinition> =
+        listOf(
+            MetricChartDefinition(CONNECTIONS_CHART, "Connections", MetricsUnit.count) { context ->
+                listOf(MetricLineDefinition("""sum by (db) (${METRIC_PREFIX}numbackends${scoped(context)})""", label = DATABASE_LABEL))
+            },
+            MetricChartDefinition(TRANSACTIONS_CHART, "Transactions", MetricsUnit.per_second) { context ->
+                listOf(
+                    MetricLineDefinition(rate("${METRIC_PREFIX}xact_commit_total", context), name = "committed"),
+                    MetricLineDefinition(rate("${METRIC_PREFIX}xact_rollback_total", context), name = "rolled back"),
+                )
+            },
+            MetricChartDefinition(CACHE_CHART, "Cache hit ratio", MetricsUnit.percent) { context ->
+                val hits = rate("${METRIC_PREFIX}blks_hit_total", context)
+                val reads = rate("${METRIC_PREFIX}blks_read_total", context)
+                listOf(MetricLineDefinition("100 * $hits / clamp_min($hits + $reads, 1)", name = "from cache"))
+            },
+            MetricChartDefinition(TEMP_FILES_CHART, "Temporary files", MetricsUnit.per_second) { context ->
+                listOf(MetricLineDefinition(rate("${METRIC_PREFIX}temp_files_total", context), name = "written"))
+            },
+        )
+
+    private fun scoped(context: MetricsQueryContext) = """{server_resource_id="${context.server.id}",db!~"${TEMPLATE_DATABASES}"}"""
+
+    private fun rate(
+        name: String,
+        context: MetricsQueryContext,
+    ) = """sum(rate($name${scoped(context)}[${context.window}]))"""
+
     override fun linkVariableGroups(
         service: ServiceEntity,
         configuration: Map<String, Any>,
@@ -561,6 +603,7 @@ class PostgresqlStandaloneService(
             structuredLogging = false,
             // where the machine's own cpu, memory and disk go; null ships none
             victoriaMetricsUrl = victoriaLogsProperties.effectiveMetricsIngestUrl,
+            postgresMetricsEndpoints = scrapedEndpoints(deployment),
         )
     }
 
@@ -590,6 +633,17 @@ class PostgresqlStandaloneService(
         const val PORT = 5432
 
         const val SUPERUSER = "rds"
+
+        const val CONNECTIONS_CHART = "postgresql-connections"
+        const val TRANSACTIONS_CHART = "postgresql-transactions"
+        const val CACHE_CHART = "postgresql-cache"
+        const val TEMP_FILES_CHART = "postgresql-temp-files"
+
+        const val METRIC_PREFIX = "postgresql_pg_stat_database_"
+
+        const val DATABASE_LABEL = "db"
+
+        const val TEMPLATE_DATABASES = "template.*"
 
         const val CONNECTION_GROUP = "connection"
         const val ADMIN_GROUP = "admin"

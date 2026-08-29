@@ -1,4 +1,13 @@
 ---
+# The Kotlin role wrapper can only pass string variables, so a caller from there hands
+# the endpoints over as JSON; a playbook passes a plain list.
+- name: Normalize the scraped PostgreSQL endpoints
+  ansible.builtin.set_fact:
+    vector_service_postgres_endpoints_normalized: >-
+      {{ (vector_service_postgres_endpoints | from_json) if vector_service_postgres_endpoints is string
+         else vector_service_postgres_endpoints }}
+  no_log: true
+
 - name: Ensure the target is a Debian-family system
   ansible.builtin.assert:
     that:

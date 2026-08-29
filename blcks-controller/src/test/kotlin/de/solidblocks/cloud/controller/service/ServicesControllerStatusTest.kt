@@ -2,9 +2,12 @@ package de.solidblocks.cloud.controller.service
 
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.api.health.HealthStatus
+import de.solidblocks.cloud.backend.deployment.HostMetricCharts
 import de.solidblocks.cloud.backend.health.EntityHealthService
+import de.solidblocks.cloud.backend.metrics.MetricsRange
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
@@ -91,5 +94,37 @@ class ServicesControllerStatusTest
             val exception =
                 shouldThrow<ResponseStatusException> { controller.status(tenantPrincipal(tenantB), service.id.uuid) }
             exception.statusCode shouldBe HttpStatus.NOT_FOUND
+        }
+
+        /**
+         * What a type's tab can show, before anything is drawn: the machine's charts, then the
+         * type's own, and the windows it offers. The console renders both from this.
+         */
+        @Test
+        fun `the metric config lists the machine's charts, then the type's, and its windows`() {
+            val config = controller.metricsConfig(tenantPrincipal(provisionTenant()), PostgresqlStandaloneService.TYPE)
+
+            config.charts.map { it.id } shouldBe
+                listOf(
+                    HostMetricCharts.CPU_CHART,
+                    HostMetricCharts.MEMORY_CHART,
+                    HostMetricCharts.DISK_CHART,
+                    HostMetricCharts.NETWORK_CHART,
+                    PostgresqlStandaloneService.CONNECTIONS_CHART,
+                    PostgresqlStandaloneService.TRANSACTIONS_CHART,
+                    PostgresqlStandaloneService.CACHE_CHART,
+                    PostgresqlStandaloneService.TEMP_FILES_CHART,
+                )
+            // named by the backend, which is where a chart's name lives now
+            config.charts.first().title shouldBe "CPU used"
+            config.ranges.map { it.key } shouldBe MetricsRange.entries.map { it.key }
+            config.ranges.first().label shouldBe MetricsRange.entries.first().label
+        }
+
+        @Test
+        fun `a type nothing is registered for has no metric config`() {
+            shouldThrow<ResponseStatusException> {
+                controller.metricsConfig(tenantPrincipal(provisionTenant()), "not-a-type")
+            }.statusCode shouldBe HttpStatus.NOT_FOUND
         }
     }

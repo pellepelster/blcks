@@ -1,7 +1,6 @@
 package de.solidblocks.cloud.backend.deployment.model
 
 import de.solidblocks.cloud.backend.deployment.DeploymentMetrics
-import de.solidblocks.cloud.backend.deployment.MetricsUnit
 import java.time.Instant
 
 /**
@@ -16,10 +15,13 @@ data class DeploymentMetricsResponse(
     val charts: List<DeploymentMetricsChartResponse>,
 )
 
+/**
+ * The readings of one chart. What it is called and what its values are in come from the type's
+ * metric config, which the console reads first - stated there and nowhere else, so the two cannot
+ * drift; this answers by [id] alone.
+ */
 data class DeploymentMetricsChartResponse(
-    /** `cpu`, `memory`, `disk` or `network`; what the console titles and formats it by. */
     val id: String,
-    val unit: MetricsUnit,
     val lines: List<DeploymentMetricsLineResponse>,
 )
 
@@ -38,7 +40,6 @@ fun DeploymentMetrics.toResponse() =
             charts.map { chart ->
                 DeploymentMetricsChartResponse(
                     chart.id,
-                    chart.unit,
                     chart.lines.map { DeploymentMetricsLineResponse(it.label, it.values) },
                 )
             },

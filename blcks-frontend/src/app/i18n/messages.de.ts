@@ -505,21 +505,6 @@ export const de: Messages = {
       window: 'Zeitraum',
       errorText: 'Die Metriken konnten nicht geladen werden.',
       noReadings: 'Diese Maschine hat noch keine Messwerte gemeldet.',
-      range: {
-        '15m': '15 Minuten',
-        '1h': '1 Stunde',
-        '6h': '6 Stunden',
-        '12h': '12 Stunden',
-        '24h': '24 Stunden',
-        '7d': '7 Tage',
-        '30d': '30 Tage',
-      },
-      chart: {
-        cpu: 'CPU-Auslastung',
-        memory: 'Speicherauslastung',
-        disk: 'Belegter Speicherplatz',
-        network: 'Netzwerkdurchsatz',
-      },
       line: {
         used: 'belegt',
         received: 'empfangen',

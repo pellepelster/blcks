@@ -47,6 +47,10 @@ vector_service_metrics_url: ""
 vector_service_metrics_interval_seconds: 30
 # Filesystems whose usage is shipped. The storage roots and the root filesystem; every
 # other mount on the machine is a loop device or a tmpfs nobody watches.
+# PostgreSQL instances scraped for their own metrics, as connection strings. Empty
+# scrapes none. Each carries the password of the account it connects with, which is why
+# the rendered configuration is written to root and the shipper's group alone.
+vector_service_postgres_endpoints: []
 vector_service_metrics_mountpoints:
   - /
   - /storage/local
