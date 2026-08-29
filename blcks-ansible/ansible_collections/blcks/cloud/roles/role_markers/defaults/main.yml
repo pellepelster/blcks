@@ -1,0 +1,12 @@
+---
+# Directory the markers live below, one directory per scope.
+role_markers_dir: /var/lib/blcks/roles
+# Ownership and permissions. The markers are read back over ssh as the login
+# account, so they are readable by everyone and written by root.
+role_markers_owner: root
+role_markers_group: root
+role_markers_file_mode: "0644"
+role_markers_dir_mode: "0755"
+# Required, no default (see meta/argument_specs.yml):
+#   role_markers_scope  the segment below role_markers_dir this run's markers live in
+#   role_markers        json object of role name to fingerprint

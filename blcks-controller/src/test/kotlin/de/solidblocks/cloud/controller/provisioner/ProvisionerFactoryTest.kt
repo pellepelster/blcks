@@ -13,6 +13,7 @@ import de.solidblocks.cloud.api.attribute
 import de.solidblocks.cloud.api.diff.ResourceDiff
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus
 import de.solidblocks.cloud.api.resources.ResourceGroup
+import de.solidblocks.cloud.api.resources.ServerResourceRuntime
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.core.lookup.SecretLookup
 import de.solidblocks.provisioner.ansible.AnsibleRoles
@@ -20,6 +21,7 @@ import de.solidblocks.provisioner.ansible.AnsibleRolesLookup
 import de.solidblocks.provisioner.ansible.AnsibleRolesProvisioner
 import de.solidblocks.provisioner.ansible.AnsibleRolesRuntime
 import de.solidblocks.provisioner.ansible.AnsibleRun
+import de.solidblocks.provisioner.ansible.RoleMarkerReader
 import de.solidblocks.provisioner.hetzner.cloud.server.HetznerServer
 import de.solidblocks.provisioner.hetzner.cloud.server.HetznerServerProvisioner
 import de.solidblocks.provisioner.hetzner.cloud.volume.HetznerVolume
@@ -74,6 +76,20 @@ class ProvisionerFactoryTest {
             disk = 4,
         )
 
+    /**
+     * No machine to read role markers off: this diffs a lone roles resource, with no provider for
+     * the machine it names, which is what a machine that cannot be asked looks like.
+     */
+    private val unreachableMachine =
+        object : RoleMarkerReader {
+            override fun read(
+                machine: ServerResourceRuntime,
+                user: String,
+                privateKey: String,
+                scope: String,
+            ): Map<String, String>? = null
+        }
+
     /** What a diff of a lone roles resource reports, through the whole scoped provisioner. */
     private fun rolesDiffStatus(
         outcome: Boolean?,
@@ -83,7 +99,7 @@ class ProvisionerFactoryTest {
         val factory =
             ProvisionerFactory(
                 emptyList(),
-                listOf(AnsibleRolesProvisioner(Ansible())),
+                listOf(AnsibleRolesProvisioner(Ansible(), unreachableMachine)),
                 "http://localhost:8080/api/v1/ansible/events",
                 lastRunSuccessful,
             )

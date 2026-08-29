@@ -1,0 +1,57 @@
+---
+argument_specs:
+  main:
+    short_description: Record which roles were applied to the host.
+    description:
+      - Writes one marker file per role below
+        C(role_markers_dir)/C(role_markers_scope), holding a fingerprint of the
+        role and the inputs it was applied with.
+      - Removes the markers of roles that C(role_markers) does not name, so a
+        role that is no longer applied stops claiming it is.
+      - Applied as the last role of a run. Ansible stops a play at the first
+        failing task, so the markers only appear when every role before them ran
+        through - a run that failed leaves the markers of the run before it,
+        which no longer match what is being applied.
+      - The markers are what a later diff reads back over ssh. A host that was
+        deleted and created again carries none of them, however cleanly the
+        roles ran on the host before it.
+    options:
+      role_markers_scope:
+        type: str
+        required: true
+        description: >-
+          Segment below C(role_markers_dir) this run's markers live in. Required:
+          several deployments can apply roles to one host, and two of them
+          applying the same role with different inputs must not overwrite each
+          other's marker.
+      role_markers:
+        type: str
+        required: true
+        description: >-
+          Json object of role name to fingerprint - the roles this run applies.
+          Json rather than a mapping because a role var is a string.
+      role_markers_dir:
+        type: str
+        default: /var/lib/blcks/roles
+        description: >-
+          Directory the markers live below. State a role maintains, which the FHS
+          puts under C(/var/lib/<subsystem>) rather than in C(/etc), where an
+          operator's configuration lives.
+      role_markers_owner:
+        type: str
+        default: root
+        description: Owner of the marker directory and the markers.
+      role_markers_group:
+        type: str
+        default: root
+        description: Group of the marker directory and the markers.
+      role_markers_file_mode:
+        type: str
+        default: "0644"
+        description: >-
+          Permissions of a marker. Readable by everyone: the diff reads them as
+          the login account, which is not root on every image.
+      role_markers_dir_mode:
+        type: str
+        default: "0755"
+        description: Permissions of the marker directories.

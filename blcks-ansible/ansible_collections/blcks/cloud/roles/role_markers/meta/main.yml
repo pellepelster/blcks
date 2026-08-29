@@ -1,0 +1,10 @@
+---
+galaxy_info:
+  author: blcks
+  description: Record which roles were applied to the host.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - trixie

@@ -1,8 +1,13 @@
 package de.solidblocks.provisioner.ansible
 
+import de.solidblocks.base.entities.DeploymentResourceId
+import de.solidblocks.base.entities.ProvisionerRunResourceId
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.cloud.ansible.Ansible
 import de.solidblocks.cloud.ansible.roles.CommonRole
+import de.solidblocks.cloud.ansible.roles.RoleMarkers
+import de.solidblocks.cloud.ansible.roles.StorageRole
+import de.solidblocks.cloud.ansible.roles.TypedRole
 import de.solidblocks.cloud.api.Error
 import de.solidblocks.cloud.api.ProvisionerLookupContext
 import de.solidblocks.cloud.api.ResourceLookupProvider
@@ -12,8 +17,10 @@ import de.solidblocks.cloud.api.TestProvisionerContext
 import de.solidblocks.cloud.api.diff.ResourceDiff
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus
 import de.solidblocks.cloud.api.resources.BaseResource
+import de.solidblocks.cloud.api.resources.ServerResourceRuntime
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.core.lookup.SecretLookup
+import de.solidblocks.core.lookup.SecretRuntime
 import de.solidblocks.provisioner.libvirt.LibvirtVm
 import de.solidblocks.provisioner.libvirt.LibvirtVmLookup
 import de.solidblocks.provisioner.libvirt.LibvirtVmRuntime
@@ -26,8 +33,6 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 
 class AnsibleRolesProvisionerTest {
-    private val provisioner = AnsibleRolesProvisioner(Ansible())
-
     private val serverId = ServerId(UUID.randomUUID())
 
     private val vm =
@@ -39,6 +44,8 @@ class AnsibleRolesProvisionerTest {
             memory = 1,
             disk = 4,
         )
+
+    private val applied = listOf(CommonRole(), StorageRole(volumeDevice = "/dev/vdb"))
 
     /**
      * Stands in for the machine's own provider: a runtime when the machine is there, null when it
@@ -55,6 +62,33 @@ class AnsibleRolesProvisionerTest {
         ) = runtime
     }
 
+    /** The key the diff opens the machine with; resolved like every other lookup. */
+    private object PrivateKey : ResourceLookupProvider<SecretLookup<*>, SecretRuntime> {
+        override val supportedLookupType = SecretLookup::class
+
+        override suspend fun lookup(
+            lookup: SecretLookup<*>,
+            context: ProvisionerLookupContext,
+        ) = SecretRuntime("the-private-key")
+    }
+
+    /** Stands in for the machine's answer, and records what it was asked for. */
+    private class Markers(
+        private val markers: Map<String, String>?,
+    ) : RoleMarkerReader {
+        var readScope: String? = null
+
+        override fun read(
+            machine: ServerResourceRuntime,
+            user: String,
+            privateKey: String,
+            scope: String,
+        ): Map<String, String>? {
+            readScope = scope
+            return markers
+        }
+    }
+
     /** A context that answers a pending change for everything, the way a replaced parent reads. */
     private class PendingContext(
         lookupProviders: List<ResourceLookupProvider<*, *>>,
@@ -63,52 +97,152 @@ class AnsibleRolesProvisionerTest {
         override fun hasPendingChange(resource: BaseResource) = true
     }
 
+    /** A machine that cannot be asked - down, still booting, no address yet. */
+    private val unreachable = Markers(null)
+
     private fun diffFor(
         previousRun: PreviousRun? = null,
         machineExists: Boolean = true,
         machineHasPendingChange: Boolean = false,
+        markers: RoleMarkerReader = unreachable,
+        run: AnsibleRun? = null,
+        roles: List<TypedRole> = applied,
     ): ResourceDiff =
         runBlocking {
-            val resource = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey) { listOf(CommonRole()) }
+            val resource = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey) { roles }
             val runtime =
                 if (machineExists) LibvirtVmRuntime("server1", true, "10.0.0.1", 1, 1, 4) else null
             // the outcome of the previous run is a property of the run, so it arrives as a
             // context attribute rather than through the provisioner
-            val providers = listOf(VmLookup(runtime))
+            val providers = listOf(VmLookup(runtime), PrivateKey)
+            val attributes = listOfNotNull(previousRun, run)
             val context =
                 if (machineHasPendingChange) {
-                    PendingContext(providers, listOfNotNull(previousRun))
+                    PendingContext(providers, attributes)
                 } else {
-                    TestProvisionerContext(providers, attributes = listOfNotNull(previousRun))
+                    TestProvisionerContext(providers, attributes)
                 }
-            val diff = provisioner.diff(resource, context)
+            val diff = AnsibleRolesProvisioner(Ansible(), markers).diff(resource, context)
             diff.shouldBeInstanceOf<Success<ResourceDiff>>()
             diff.data
         }
 
     @Test
-    fun `roles that never ran are missing`() {
-        diffFor(PreviousRun.NONE).status shouldBe ResourceDiffStatus.missing
-    }
+    fun `a machine carrying the markers of the roles being applied is up to date`() {
+        val diff = diffFor(PreviousRun.SUCCEEDED, markers = Markers(RoleMarkers.of(applied)))
 
-    @Test
-    fun `a failed previous run means changes, so the apply is retried`() {
-        diffFor(PreviousRun.FAILED).status shouldBe ResourceDiffStatus.has_changes
-    }
-
-    @Test
-    fun `a clean previous run is up to date`() {
-        val diff = diffFor(PreviousRun.SUCCEEDED)
         diff.status shouldBe ResourceDiffStatus.up_to_date
         diff.changes.shouldBeEmpty()
         diff.needsRecreate() shouldBe false
     }
 
+    /**
+     * The case a machine that was deleted and created again reads as: it comes up bare, however
+     * cleanly the roles ran on the machine before it, and the run that succeeded said so about
+     * a machine that is gone.
+     */
     @Test
-    fun `without run tracking the roles stay up to date, as before`() {
+    fun `a machine carrying no markers has the roles missing, whatever the previous run said`() {
+        diffFor(PreviousRun.SUCCEEDED, markers = Markers(emptyMap())).status shouldBe ResourceDiffStatus.missing
+        diffFor(PreviousRun.UNKNOWN, markers = Markers(emptyMap())).status shouldBe ResourceDiffStatus.missing
+    }
+
+    @Test
+    fun `a role the machine does not carry a marker for has changes`() {
+        val partial = RoleMarkers.of(listOf(CommonRole()))
+
+        diffFor(PreviousRun.SUCCEEDED, markers = Markers(partial)).status shouldBe ResourceDiffStatus.has_changes
+    }
+
+    /** What a rotated password or a changed port comes to: the same roles, applied differently. */
+    @Test
+    fun `roles whose inputs changed since they were applied have changes`() {
+        val ranWith = RoleMarkers.of(listOf(CommonRole(), StorageRole(volumeDevice = "/dev/vdc")))
+
+        diffFor(PreviousRun.SUCCEEDED, markers = Markers(ranWith)).status shouldBe ResourceDiffStatus.has_changes
+    }
+
+    /**
+     * A failed run leaves the markers of the run before it, which can still match - the failing
+     * role may be one whose marker was already there. The run decides then, so a failed apply is
+     * retried rather than papered over by a marker it did not write.
+     */
+    @Test
+    fun `a failed previous run means changes, whatever the machine carries`() {
+        diffFor(PreviousRun.FAILED, markers = Markers(RoleMarkers.of(applied))).status shouldBe ResourceDiffStatus.has_changes
+        diffFor(PreviousRun.FAILED).status shouldBe ResourceDiffStatus.has_changes
+    }
+
+    /** A machine that cannot be asked says nothing either way, and the recorded run decides. */
+    @Test
+    fun `an unreachable machine falls back to what the previous run said`() {
+        diffFor(PreviousRun.NONE).status shouldBe ResourceDiffStatus.missing
+        diffFor(PreviousRun.SUCCEEDED).status shouldBe ResourceDiffStatus.up_to_date
         diffFor(PreviousRun.UNKNOWN).status shouldBe ResourceDiffStatus.up_to_date
         // an absent attribute means the same, so a run without tracking keeps the old behaviour
         diffFor().status shouldBe ResourceDiffStatus.up_to_date
+    }
+
+    /**
+     * Several deployments can apply roles to one machine, so the markers are read under the
+     * deployment the run belongs to - and a run with nobody to answer to has only the resource to
+     * name itself by.
+     */
+    @Test
+    fun `the markers are read under the deployment of the run`() {
+        val markers = Markers(emptyMap())
+        val run =
+            AnsibleRun(
+                "http://localhost/events",
+                "token",
+                DeploymentResourceId("deployment1"),
+                ProvisionerRunResourceId("run1"),
+            )
+
+        diffFor(PreviousRun.SUCCEEDED, markers = markers, run = run)
+        markers.readScope shouldBe "deployment1"
+
+        diffFor(PreviousRun.SUCCEEDED, markers = markers)
+        markers.readScope shouldBe "server1-ansible-roles"
+    }
+
+    /**
+     * A machine this run is about to replace is not the machine the roles were applied to, so
+     * nothing it carries is about the machine that will come up.
+     */
+    @Test
+    fun `a machine with a pending change has changes, whatever it carries`() {
+        val markers = Markers(RoleMarkers.of(applied))
+
+        diffFor(PreviousRun.SUCCEEDED, machineHasPendingChange = true, markers = markers).status shouldBe
+            ResourceDiffStatus.has_changes
+        diffFor(PreviousRun.UNKNOWN, machineHasPendingChange = true, markers = markers).status shouldBe
+            ResourceDiffStatus.has_changes
+    }
+
+    /** A machine that is not there took the roles with it, and there is nothing to read them off. */
+    @Test
+    fun `a missing machine has changes, whatever the previous run said`() {
+        diffFor(PreviousRun.SUCCEEDED, machineExists = false).status shouldBe ResourceDiffStatus.has_changes
+        diffFor(PreviousRun.UNKNOWN, machineExists = false).status shouldBe ResourceDiffStatus.has_changes
+    }
+
+    /** Roles that cannot be assembled cannot be compared either; the apply reports why. */
+    @Test
+    fun `roles that cannot be assembled have changes rather than reading as applied`() {
+        runBlocking {
+            val resource =
+                AnsibleRoles(vm.asLookup(), vm.sshPrivateKey) { throw RuntimeException("no storage volume to mount") }
+            val context =
+                TestProvisionerContext(
+                    listOf(VmLookup(LibvirtVmRuntime("server1", true, "10.0.0.1", 1, 1, 4)), PrivateKey),
+                    listOf(PreviousRun.SUCCEEDED),
+                )
+
+            val diff = AnsibleRolesProvisioner(Ansible(), Markers(emptyMap())).diff(resource, context)
+
+            diff.shouldBeInstanceOf<Success<ResourceDiff>>().data.status shouldBe ResourceDiffStatus.has_changes
+        }
     }
 
     @Test
@@ -121,7 +255,7 @@ class AnsibleRolesProvisionerTest {
                     throw RuntimeException("no storage volume to mount")
                 }
 
-            val result = provisioner.apply(resource, TestProvisionerContext(emptyList()))
+            val result = AnsibleRolesProvisioner(Ansible(), unreachable).apply(resource, TestProvisionerContext(emptyList()))
 
             result
                 .shouldBeInstanceOf<Error<AnsibleRolesRuntime>>()
@@ -132,27 +266,9 @@ class AnsibleRolesProvisionerTest {
     @Test
     fun `lookup returns null`() {
         runBlocking {
-            provisioner.lookup(AnsibleRolesLookup("server1-ansible-roles"), TestLookupContext).shouldBeNull()
+            AnsibleRolesProvisioner(Ansible(), unreachable)
+                .lookup(AnsibleRolesLookup("server1-ansible-roles"), TestLookupContext)
+                .shouldBeNull()
         }
-    }
-
-    /**
-     * A machine this run is about to replace is not the machine the roles were applied to, so what
-     * the previous run said about them is about a machine that is on its way out.
-     */
-    @Test
-    fun `a machine with a pending change has changes, whatever the previous run said`() {
-        diffFor(PreviousRun.SUCCEEDED, machineHasPendingChange = true).status shouldBe ResourceDiffStatus.has_changes
-        diffFor(PreviousRun.UNKNOWN, machineHasPendingChange = true).status shouldBe ResourceDiffStatus.has_changes
-    }
-
-    /**
-     * A machine that was deleted and created again comes up bare, however cleanly the roles were
-     * applied to the one before it - so the run that succeeded says nothing about this machine.
-     */
-    @Test
-    fun `a missing machine has changes, whatever the previous run said`() {
-        diffFor(PreviousRun.SUCCEEDED, machineExists = false).status shouldBe ResourceDiffStatus.has_changes
-        diffFor(PreviousRun.UNKNOWN, machineExists = false).status shouldBe ResourceDiffStatus.has_changes
     }
 }

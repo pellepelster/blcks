@@ -1,5 +1,7 @@
 package de.solidblocks.cloud.ansible
 
+import de.solidblocks.cloud.ansible.roles.RoleMarkers
+import de.solidblocks.cloud.ansible.roles.RoleMarkersRole
 import de.solidblocks.cloud.ansible.roles.TypedRole
 import de.solidblocks.utils.runProcess
 import kotlinx.serialization.encodeToString
@@ -18,14 +20,24 @@ class Ansible(
         val openSshPrivateKey: Path,
     )
 
+    /**
+     * [markerScope] is where this run records what it applied, so a later diff can read it back off
+     * the machine (see [RoleMarkers]). Null applies the roles and records nothing, which is what a
+     * run with nobody to answer to does.
+     */
     fun applyRoles(
         vm: Host,
         roles: List<TypedRole>,
         httpNotifyUrl: String? = null,
         httpNotifyToken: String? = null,
         eventMetadata: Map<String, String> = emptyMap(),
+        markerScope: String? = null,
         log: (String) -> Unit = ::println,
     ) {
+        // last, so the markers are only written once every role before them ran through
+        val applied =
+            roles + listOfNotNull(markerScope?.let { RoleMarkersRole(it, RoleMarkers.of(roles)) })
+
         val workdir = Files.createTempDirectory("blcks-ansible-").toFile()
 
         try {
@@ -49,7 +61,7 @@ class Ansible(
             // the ansible process, which needs a real path for content the caller holds as bytes
             val filesDir = File(workdir, "files").apply { mkdirs() }
             val stagedFiles =
-                roles.mapIndexed { index, role ->
+                applied.mapIndexed { index, role ->
                     role.files.mapValues { (key, file) ->
                         File(filesDir, "$index-$key-${file.filename}").also { staged ->
                             file.open().use { content -> staged.outputStream().use(content::copyTo) }
@@ -61,7 +73,7 @@ class Ansible(
             playbookFile.writeText(
                 playbook {
                     play("all") {
-                        roles.forEachIndexed { index, it ->
+                        applied.forEachIndexed { index, it ->
                             role(it.name) {
                                 (it.vars + stagedFiles[index].mapValues { (_, file) -> file.absolutePath })
                                     .forEach { (key, value) -> key to value }

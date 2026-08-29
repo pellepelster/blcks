@@ -1,16 +1,19 @@
 package de.solidblocks.provisioner.ansible
 
 import de.solidblocks.cloud.ansible.Ansible
+import de.solidblocks.cloud.ansible.roles.RoleMarkers
 import de.solidblocks.cloud.api.Error
 import de.solidblocks.cloud.api.ProvisionerApplyContext
 import de.solidblocks.cloud.api.ProvisionerDiffContext
 import de.solidblocks.cloud.api.ProvisionerLookupContext
+import de.solidblocks.cloud.api.ProvisionerRunContext
 import de.solidblocks.cloud.api.ResourceLookupProvider
 import de.solidblocks.cloud.api.ResourceProvisioner
 import de.solidblocks.cloud.api.Result
 import de.solidblocks.cloud.api.Success
 import de.solidblocks.cloud.api.attribute
 import de.solidblocks.cloud.api.diff.ResourceDiff
+import de.solidblocks.cloud.api.diff.ResourceDiffStatus
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.has_changes
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.missing
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.up_to_date
@@ -40,6 +43,7 @@ import kotlin.reflect.KClass
 @Component
 class AnsibleRolesProvisioner(
     private val ansible: Ansible,
+    private val markerReader: RoleMarkerReader,
 ) : ResourceLookupProvider<AnsibleRolesLookup, AnsibleRolesRuntime>,
     ResourceProvisioner<AnsibleRoles, AnsibleRolesRuntime, AnsibleRolesLookup> {
     private val logger = KotlinLogging.logger {}
@@ -51,50 +55,85 @@ class AnsibleRolesProvisioner(
     ): AnsibleRolesRuntime? = null
 
     /**
-     * Ansible-playbook has no plan mode, so the machine's state cannot be diffed - but whether the
-     * last application went through can. A clean previous run is up to date; a failed one has
-     * changes, so a failed apply gets retried instead of the next diff papering over it; no run at
-     * all means the roles are missing outright. Without run tracking the roles stay up to date and
-     * ride along whenever the surrounding group is applied, as they always did.
+     * Ansible-playbook has no plan mode, so the machine's state cannot be diffed - but what was
+     * applied to the machine last can be read back off it. Every run writes a marker per role,
+     * holding a fingerprint of the role and its inputs (see [RoleMarkers]); this compares the
+     * markers the machine carries against the ones the roles about to be applied would leave.
      *
-     * All of that is about a run, and a run is about a machine. A machine being replaced, or not
-     * there at all, takes the roles a previous run applied with it - so either has changes
-     * whatever that run said, and the roles are applied again to whichever machine comes up.
+     * That is what answers a machine which was deleted and created again: it carries no markers,
+     * however cleanly the roles ran on the machine before it. It also answers a role whose inputs
+     * changed - a rotated password, a new port - which no record of runs can.
      *
-     * Both are asked, because they answer for different machines: a machine diffed in this run
-     * says so through its pending change, and a machine the run never diffed - the deployment's
-     * group holds a lookup to it, not the server itself - is only knowable by looking it up.
+     * A machine that cannot be asked - no address yet, ssh not answering - says nothing either
+     * way, and the recorded run decides instead, as it did before there were markers: a clean run
+     * is up to date, a failed one has changes so it is retried rather than papered over, no run at
+     * all means the roles are missing outright. A failed run has changes whatever the markers say,
+     * because the markers a failed run left are the ones of the run before it.
      */
     override suspend fun diff(
         resource: AnsibleRoles,
         context: ProvisionerDiffContext,
-    ): Result<ResourceDiff> =
-        Success(
-            ResourceDiff(
-                resource,
-                if (context.hasPendingChange(resource.server) || machineIsGone(resource, context)) {
-                    has_changes
-                } else {
-                    when (context.attribute<PreviousRun>() ?: PreviousRun.UNKNOWN) {
-                        PreviousRun.NONE -> missing
-                        PreviousRun.FAILED -> has_changes
-                        PreviousRun.SUCCEEDED -> up_to_date
-                        PreviousRun.UNKNOWN -> up_to_date
-                    }
-                },
-            ),
-        )
+    ): Result<ResourceDiff> {
+        val previousRun = context.attribute<PreviousRun>() ?: PreviousRun.UNKNOWN
+
+        val status =
+            when {
+                context.hasPendingChange(resource.server) -> has_changes
+                previousRun == PreviousRun.FAILED -> has_changes
+                else -> markerStatus(resource, context) ?: previousRun.status()
+            }
+
+        return Success(ResourceDiff(resource, status))
+    }
+
+    private fun PreviousRun.status() =
+        when (this) {
+            PreviousRun.NONE -> missing
+            PreviousRun.FAILED -> has_changes
+            PreviousRun.SUCCEEDED -> up_to_date
+            PreviousRun.UNKNOWN -> up_to_date
+        }
 
     /**
-     * Whether the machine the roles belong to is not there. A lookup this run cannot make - no
-     * provider for the machine's kind, or a provider that failed - says nothing either way, and
-     * says it about a machine that may well be running: the previous run decides then, which is
-     * what happened before there was a lookup here at all.
+     * What the machine says about the roles applied to it, or null when it could not be asked -
+     * which is not the same as a machine that answered with nothing.
      */
-    private fun machineIsGone(
+    private suspend fun markerStatus(
         resource: AnsibleRoles,
         context: ProvisionerDiffContext,
-    ) = runCatching { context.lookup(resource.server) }.fold(onSuccess = { it == null }, onFailure = { false })
+    ): ResourceDiffStatus? {
+        // a machine that is not there took the roles a previous run applied with it, whatever
+        // that run said - and there is nothing to read markers off
+        val machine = runCatching { context.lookup(resource.server) }.getOrElse { return null } ?: return has_changes
+
+        // roles that cannot even be assembled cannot be compared; the apply says why
+        val roles = runCatching { resource.roles(context) }.getOrElse { return has_changes }
+        val privateKey = runCatching { context.lookup(resource.sshPrivateKey) }.getOrNull() ?: return null
+
+        val markers =
+            markerReader.read(
+                machine,
+                resource.user ?: machine.sshUser,
+                privateKey.value,
+                markerScope(resource, context),
+            ) ?: return null
+
+        return when {
+            markers.isEmpty() -> missing
+            markers != RoleMarkers.of(roles) -> has_changes
+            else -> up_to_date
+        }
+    }
+
+    /**
+     * Where this deployment's markers live on the machine. Several deployments can apply roles to
+     * one machine, so the deployment the run belongs to is the scope; a run with nobody to answer
+     * to has only the resource to name itself by.
+     */
+    private fun markerScope(
+        resource: AnsibleRoles,
+        context: ProvisionerRunContext,
+    ) = RoleMarkers.scopeOf(context.attribute<AnsibleRun>()?.deploymentResourceId?.id ?: resource.name)
 
     override suspend fun apply(
         resource: AnsibleRoles,
@@ -139,6 +178,9 @@ class AnsibleRolesProvisioner(
                 httpNotifyUrl = run?.notifyUrl,
                 httpNotifyToken = run?.notifyToken,
                 eventMetadata = run?.eventMetadata().orEmpty(),
+                // recorded on the machine as the last thing this run does, so the next diff can
+                // read back what was applied to it
+                markerScope = markerScope(resource, context),
                 // Every playbook line under the machine it ran against: several servers apply
                 // roles at once, and the run is only findable in the log if its lines say which.
                 log = { line -> logger.info { "[${resource.server.name}] $line" } },
