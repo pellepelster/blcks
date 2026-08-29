@@ -20,9 +20,11 @@ import de.solidblocks.cloud.model.artifacts.ArtifactType
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
+import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import de.solidblocks.core.artifact.ArtifactService
 import de.solidblocks.core.secret.SecretService
 import de.solidblocks.provisioner.ansible.AnsibleRoles
+import de.solidblocks.provisioner.libvirt.LibvirtVm
 import de.solidblocks.provisioner.libvirt.LibvirtVmLookup
 import de.solidblocks.victorialogs.LogsTokenMinter
 import de.solidblocks.victorialogs.VictoriaLogsProperties
@@ -61,6 +63,15 @@ class JavaSpringServiceResourceGroupTest
                 override val dataVolumeDevice = device
             }
 
+        /**
+         * The key pair a server is minted when it is created. The fixture writes the server row
+         * directly, so the deployment's group - which carries the machine now - has to be given one.
+         */
+        private fun keyPair(server: EnvironmentServerEntity) {
+            secretService.create(SecretType.ServerSshPublicKey, server.id, "ssh-ed25519 AAAA public")
+            secretService.create(SecretType.ServerSshPrivateKey, server.id, "the-private-key")
+        }
+
         @Test
         fun `a deployment without a server provisions nothing`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -73,6 +84,7 @@ class JavaSpringServiceResourceGroupTest
         @Test
         fun `a deployment on a server applies the common role over a lookup of its machine`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
+            keyPair(fixture.server)
 
             val deployment =
                 modelTestbed.deploymentsRepository.create(
@@ -85,8 +97,15 @@ class JavaSpringServiceResourceGroupTest
 
             val group = javaSpringService.createResourceGroup(deployment)
 
-            // the machine belongs to the server's own group; the deployment only references it
-            val roles = group.resources.single().shouldBeInstanceOf<AnsibleRoles>()
+            // the machine is part of this group too, so its diff runs in the same pass and roles
+            // that ran on a machine which is gone or being replaced see that and run again
+            val machine = group.resources.filterIsInstance<LibvirtVm>().single()
+            machine.name shouldBe fixture.server.name.name
+
+            val roles = group.resources.filterIsInstance<AnsibleRoles>().single()
+            // and it is applied before them, ordered by the lookup the roles hold
+            val ordered = group.hierarchicalResourceList()
+            ordered.indexOf(machine) shouldBeLessThan ordered.indexOf(roles)
             val applied = roles.roles(TestRuntimeContext(machineRuntime("/dev/vdb")))
             applied.first().shouldBeInstanceOf<CommonRole>()
             // the storage roots are prepared before the roles that write below them, and the
@@ -109,6 +128,7 @@ class JavaSpringServiceResourceGroupTest
         @Test
         fun `a machine reporting no volume fails the roles rather than storing on its local disk`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
+            keyPair(fixture.server)
 
             val deployment =
                 modelTestbed.deploymentsRepository.create(
@@ -123,8 +143,8 @@ class JavaSpringServiceResourceGroupTest
                 javaSpringService
                     .createResourceGroup(deployment)
                     .resources
+                    .filterIsInstance<AnsibleRoles>()
                     .single()
-                    .shouldBeInstanceOf<AnsibleRoles>()
 
             shouldThrow<RuntimeException> {
                 roles.roles(TestRuntimeContext(machineRuntime(null)))
@@ -134,6 +154,7 @@ class JavaSpringServiceResourceGroupTest
         @Test
         fun `the logging switch reaches the shipper, which has to read what the application writes`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
+            keyPair(fixture.server)
             val version =
                 modelTestbed.servicesRepository
                     .update(
@@ -156,8 +177,8 @@ class JavaSpringServiceResourceGroupTest
                 javaSpringService
                     .createResourceGroup(deployment)
                     .resources
+                    .filterIsInstance<AnsibleRoles>()
                     .single()
-                    .shouldBeInstanceOf<AnsibleRoles>()
                     .roles(TestRuntimeContext(machineRuntime("/dev/vdb")))
                     .filterIsInstance<VectorServiceRole>()
                     .single()
@@ -175,6 +196,7 @@ class JavaSpringServiceResourceGroupTest
         @Test
         fun `a link to a deployed postgres instance reaches the application as its environment`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
+            keyPair(fixture.server)
 
             val database =
                 modelTestbed.servicesRepository.create(
@@ -233,6 +255,7 @@ class JavaSpringServiceResourceGroupTest
                     fixture.environment.id,
                     adminPermissions(),
                 )
+            keyPair(server)
             val deployment =
                 modelTestbed.deploymentsRepository.create(
                     fixture.service.id,
@@ -246,8 +269,8 @@ class JavaSpringServiceResourceGroupTest
                 javaSpringService
                     .createResourceGroup(deployment)
                     .resources
+                    .filterIsInstance<AnsibleRoles>()
                     .single()
-                    .shouldBeInstanceOf<AnsibleRoles>()
                     .roles(TestRuntimeContext(machineRuntime("/dev/vdb")))
                     .filterIsInstance<JavaServiceRole>()
                     .single()
@@ -264,6 +287,7 @@ class JavaSpringServiceResourceGroupTest
         @Test
         fun `a deployment on a server ships the application's journal labelled with its ids`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
+            keyPair(fixture.server)
 
             val deployment =
                 modelTestbed.deploymentsRepository.create(
@@ -278,8 +302,8 @@ class JavaSpringServiceResourceGroupTest
                 javaSpringService
                     .createResourceGroup(deployment)
                     .resources
+                    .filterIsInstance<AnsibleRoles>()
                     .single()
-                    .shouldBeInstanceOf<AnsibleRoles>()
 
             // shipped even before an application is selected, so the shipper is there when it arrives
             val vector =

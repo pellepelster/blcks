@@ -71,9 +71,12 @@ private fun List<BaseResource>.createResourceGraph(): Graph<BaseResource, Defaul
     val infrastructureLookupResources =
         allResources.filterIsInstance<BaseResourceLookup<*>>().toSet()
 
+    // a lookup stands for the resource of its type that carries its name - matched the same way
+    // everything else that resolves a lookup matches, so two resources sharing a lookup type in one
+    // group each order behind the right one
     val lookupMappings =
         infrastructureLookupResources.associateWith { lookup ->
-            infrastructureResources.firstOrNull { it.lookupType == lookup::class }
+            infrastructureResources.firstOrNull { lookup.isLookupFor(it) }
         }
     allResources.forEach { graph.addVertex(it) }
 

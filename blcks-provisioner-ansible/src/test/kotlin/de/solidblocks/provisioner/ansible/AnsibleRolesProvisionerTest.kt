@@ -65,13 +65,11 @@ class AnsibleRolesProvisionerTest {
 
     private fun diffFor(
         previousRun: PreviousRun? = null,
-        machineExists: Boolean = true,
         machineHasPendingChange: Boolean = false,
     ): ResourceDiff =
         runBlocking {
             val resource = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey) { listOf(CommonRole()) }
-            val runtime =
-                if (machineExists) LibvirtVmRuntime("server1", true, "10.0.0.1", 1, 1, 4) else null
+            val runtime = LibvirtVmRuntime("server1", true, "10.0.0.1", 1, 1, 4)
             // the outcome of the previous run is a property of the run, so it arrives as a
             // context attribute rather than through the provisioner
             val providers = listOf(VmLookup(runtime))
@@ -137,22 +135,13 @@ class AnsibleRolesProvisionerTest {
     }
 
     /**
-     * A machine this run is about to replace is not the machine the roles were applied to, so what
-     * the previous run said about them is about a machine that is on its way out.
+     * A machine this run is creating or replacing is not the machine the roles were applied to, so
+     * what the previous run said about them is about a machine on its way out - or one that was
+     * never there.
      */
     @Test
     fun `a machine with a pending change has changes, whatever the previous run said`() {
         diffFor(PreviousRun.SUCCEEDED, machineHasPendingChange = true).status shouldBe ResourceDiffStatus.has_changes
         diffFor(PreviousRun.UNKNOWN, machineHasPendingChange = true).status shouldBe ResourceDiffStatus.has_changes
-    }
-
-    /**
-     * A machine that was deleted and created again comes up bare, however cleanly the roles were
-     * applied to the one before it - so the run that succeeded says nothing about this machine.
-     */
-    @Test
-    fun `a missing machine has changes, whatever the previous run said`() {
-        diffFor(PreviousRun.SUCCEEDED, machineExists = false).status shouldBe ResourceDiffStatus.has_changes
-        diffFor(PreviousRun.UNKNOWN, machineExists = false).status shouldBe ResourceDiffStatus.has_changes
     }
 }

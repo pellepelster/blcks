@@ -57,13 +57,10 @@ class AnsibleRolesProvisioner(
      * all means the roles are missing outright. Without run tracking the roles stay up to date and
      * ride along whenever the surrounding group is applied, as they always did.
      *
-     * All of that is about a run, and a run is about a machine. A machine being replaced, or not
-     * there at all, takes the roles a previous run applied with it - so either has changes
-     * whatever that run said, and the roles are applied again to whichever machine comes up.
-     *
-     * Both are asked, because they answer for different machines: a machine diffed in this run
-     * says so through its pending change, and a machine the run never diffed - the deployment's
-     * group holds a lookup to it, not the server itself - is only knowable by looking it up.
+     * All of that is about a run, and a run is about a machine. A machine being created or
+     * replaced in this same run takes the roles a previous run applied with it, so it has changes
+     * whatever that run said - which is why the machine is in the group beside these roles rather
+     * than only referred to by a lookup.
      */
     override suspend fun diff(
         resource: AnsibleRoles,
@@ -72,7 +69,7 @@ class AnsibleRolesProvisioner(
         Success(
             ResourceDiff(
                 resource,
-                if (context.hasPendingChange(resource.server) || machineIsGone(resource, context)) {
+                if (context.hasPendingChange(resource.server)) {
                     has_changes
                 } else {
                     when (context.attribute<PreviousRun>() ?: PreviousRun.UNKNOWN) {
@@ -84,17 +81,6 @@ class AnsibleRolesProvisioner(
                 },
             ),
         )
-
-    /**
-     * Whether the machine the roles belong to is not there. A lookup this run cannot make - no
-     * provider for the machine's kind, or a provider that failed - says nothing either way, and
-     * says it about a machine that may well be running: the previous run decides then, which is
-     * what happened before there was a lookup here at all.
-     */
-    private fun machineIsGone(
-        resource: AnsibleRoles,
-        context: ProvisionerDiffContext,
-    ) = runCatching { context.lookup(resource.server) }.fold(onSuccess = { it == null }, onFailure = { false })
 
     override suspend fun apply(
         resource: AnsibleRoles,

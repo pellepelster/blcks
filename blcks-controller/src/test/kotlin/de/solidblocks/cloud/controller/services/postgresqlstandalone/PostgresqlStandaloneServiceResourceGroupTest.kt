@@ -20,6 +20,7 @@ import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
+import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import de.solidblocks.core.secret.SecretService
 import de.solidblocks.provisioner.ansible.AnsibleRoles
 import de.solidblocks.provisioner.libvirt.LibvirtVmLookup
@@ -57,9 +58,19 @@ class PostgresqlStandaloneServiceResourceGroupTest
                 override val dataVolumeDevice = device
             }
 
+        /**
+         * The key pair a server is minted when it is created. The fixture writes the server row
+         * directly, so the deployment's group - which carries the machine now - has to be given one.
+         */
+        private fun keyPair(server: EnvironmentServerEntity) {
+            secretService.create(SecretType.ServerSshPublicKey, server.id, "ssh-ed25519 AAAA public")
+            secretService.create(SecretType.ServerSshPrivateKey, server.id, "the-private-key")
+        }
+
         @Test
         fun `a deployment without a server provisions nothing`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
+            keyPair(fixture.server)
             val deployment =
                 modelTestbed.deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
 
@@ -69,6 +80,7 @@ class PostgresqlStandaloneServiceResourceGroupTest
         @Test
         fun `a deployment on a server installs the instance below the volume root`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
+            keyPair(fixture.server)
             // the password the manager creates on create; the fixture's service was written by the
             // repository, which knows nothing about service types
             secretService.create(SecretType.ServicePostgresqlPassword, fixture.service.id, "instance-secret")
@@ -90,8 +102,8 @@ class PostgresqlStandaloneServiceResourceGroupTest
                 postgresqlStandaloneService
                     .createResourceGroup(deployment)
                     .resources
+                    .filterIsInstance<AnsibleRoles>()
                     .single()
-                    .shouldBeInstanceOf<AnsibleRoles>()
             val applied = roles.roles(TestRuntimeContext(machineRuntime("/dev/vdb")))
 
             applied.first().shouldBeInstanceOf<CommonRole>()
@@ -126,6 +138,7 @@ class PostgresqlStandaloneServiceResourceGroupTest
         @Test
         fun `the shipper reads the unit the role installs for the version that was chosen`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
+            keyPair(fixture.server)
             secretService.create(SecretType.ServicePostgresqlPassword, fixture.service.id, "instance-secret")
             val version =
                 modelTestbed.servicesRepository
@@ -145,8 +158,8 @@ class PostgresqlStandaloneServiceResourceGroupTest
                 postgresqlStandaloneService
                     .createResourceGroup(deployment)
                     .resources
+                    .filterIsInstance<AnsibleRoles>()
                     .single()
-                    .shouldBeInstanceOf<AnsibleRoles>()
                     .roles(TestRuntimeContext(machineRuntime("/dev/vdb")))
                     .filterIsInstance<VectorServiceRole>()
                     .single()
@@ -158,8 +171,8 @@ class PostgresqlStandaloneServiceResourceGroupTest
                 postgresqlStandaloneService
                     .createResourceGroup(deployment)
                     .resources
+                    .filterIsInstance<AnsibleRoles>()
                     .single()
-                    .shouldBeInstanceOf<AnsibleRoles>()
                     .roles(TestRuntimeContext(machineRuntime("/dev/vdb")))
                     .filterIsInstance<PostgresStandaloneRole>()
                     .single()
@@ -182,6 +195,7 @@ class PostgresqlStandaloneServiceResourceGroupTest
         @Test
         fun `the databases and users the configuration names are provisioned inside the instance`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
+            keyPair(fixture.server)
             secretService.create(SecretType.ServicePostgresqlPassword, fixture.service.id, "instance-secret")
             val version =
                 modelTestbed.servicesRepository
@@ -265,6 +279,7 @@ class PostgresqlStandaloneServiceResourceGroupTest
         @Test
         fun `a user two databases share is one role with a grant on each`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
+            keyPair(fixture.server)
             secretService.create(SecretType.ServicePostgresqlPassword, fixture.service.id, "instance-secret")
             val version =
                 modelTestbed.servicesRepository

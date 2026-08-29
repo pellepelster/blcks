@@ -13,6 +13,7 @@ import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.controller.providers.ServerRequest
+import de.solidblocks.cloud.controller.providers.ServerResources
 import de.solidblocks.cloud.controller.providers.ServerResourcesFactoryRegistry
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
@@ -196,7 +197,19 @@ class ServerService(
      * the machine comes up with it installed, the private half stays a lookup that is resolved by
      * whatever connects later.
      */
-    fun createResourceGroup(server: EnvironmentServerEntity): ResourceGroup {
+    fun createResourceGroup(server: EnvironmentServerEntity): ResourceGroup =
+        ResourceGroup(ModelConstants.resourceGroupName(server), serverResources(server).resources)
+
+    /**
+     * The machine of [server], as the resources that describe it and the lookup everything else
+     * refers to it by.
+     *
+     * A deployment puts these in its own group beside the roles that run on the machine, rather
+     * than only the lookup: a machine that is missing or being replaced is then a diff the roles
+     * can see, and roles that ran on a machine which is no longer there are applied again to the
+     * one that takes its place.
+     */
+    fun serverResources(server: BaseServerEntity): ServerResources {
         val serverType =
             serverTypeService.get(server.serverType.id, adminPermissions())
                 ?: throw IllegalStateException("${server.logText()} references unknown server type ${server.serverType.id.uuid}")
@@ -205,21 +218,18 @@ class ServerService(
             secretService.get(SecretType.ServerSshPublicKey, server.id)
                 ?: throw IllegalStateException("${server.logText()} has no ssh public key")
 
-        val machine =
-            serverResourcesFactoryRegistry
-                .forProvider(serverType.provider)
-                .create(
-                    ServerRequest(
-                        server.name.name,
-                        server.id,
-                        serverType,
-                        sshPublicKey = publicKey,
-                        sshPublicKeyLookup = SecretLookup(SecretType.ServerSshPublicKey, server.id),
-                        sshPrivateKey = SecretLookup(SecretType.ServerSshPrivateKey, server.id),
-                    ),
-                )
-
-        return ResourceGroup(ModelConstants.resourceGroupName(server), machine.resources)
+        return serverResourcesFactoryRegistry
+            .forProvider(serverType.provider)
+            .create(
+                ServerRequest(
+                    server.name.name,
+                    server.id,
+                    serverType,
+                    sshPublicKey = publicKey,
+                    sshPublicKeyLookup = SecretLookup(SecretType.ServerSshPublicKey, server.id),
+                    sshPrivateKey = SecretLookup(SecretType.ServerSshPrivateKey, server.id),
+                ),
+            )
     }
 
     @Transactional
