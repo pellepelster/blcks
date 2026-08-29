@@ -1,11 +1,27 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { signal } from '@angular/core';
-import { BarController, BarElement, CategoryScale, LinearScale, Tooltip } from 'chart.js';
+import {
+  BarController,
+  BarElement,
+  CategoryScale,
+  LineController,
+  LineElement,
+  LinearScale,
+  PointElement,
+  Tooltip,
+} from 'chart.js';
 import { BaseChartDirective, provideCharts } from 'ng2-charts';
 
 import { Translations } from '../../i18n';
 import { LocalDateTimePipe } from '../local-date-time.pipe';
-import { ChartInputs, TimeSeries, bucketLabel, toChartData, toChartOptions } from './chart-config';
+import {
+  ChartInputs,
+  TimeSeries,
+  TimeSeriesStyle,
+  bucketLabel,
+  toChartData,
+  toChartOptions,
+} from './chart-config';
 
 /**
  * A stacked column chart over time buckets, with the two accessible twins every chart in
@@ -27,7 +43,16 @@ import { ChartInputs, TimeSeries, bucketLabel, toChartData, toChartOptions } fro
   // nothing throws, the canvas just stays empty.
   providers: [
     provideCharts({
-      registerables: [BarController, BarElement, CategoryScale, LinearScale, Tooltip],
+      registerables: [
+        BarController,
+        BarElement,
+        LineController,
+        LineElement,
+        PointElement,
+        CategoryScale,
+        LinearScale,
+        Tooltip,
+      ],
     }),
   ],
   templateUrl: './time-series-chart.html',
@@ -43,6 +68,8 @@ export class TimeSeriesChart {
   /** Names the chart above the card; a single series chart relies on it for identity. */
   readonly title = input<string>();
   readonly ariaLabel = input.required<string>();
+  /** Columns by default; a line for a reading that exists between the buckets too. */
+  readonly style = input<TimeSeriesStyle>('bar');
   readonly valueFormatter = input<(value: number) => string>();
   readonly tooltipLines = input<(index: number) => string[]>();
 
@@ -52,6 +79,7 @@ export class TimeSeriesChart {
     buckets: this.buckets(),
     stepSeconds: this.stepSeconds(),
     series: this.series(),
+    style: this.style(),
     valueFormatter: this.valueFormatter(),
     tooltipLines: this.tooltipLines(),
   }));

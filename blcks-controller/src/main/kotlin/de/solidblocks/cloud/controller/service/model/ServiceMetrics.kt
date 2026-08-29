@@ -16,10 +16,17 @@ enum class MetricsUnit {
     per_second,
 }
 
+@Suppress("ktlint:standard:enum-entry-name-case")
+enum class MetricChartStyle {
+    bar,
+    line,
+}
+
 data class MetricChartDefinition(
     val id: String,
     val title: String,
     val unit: MetricsUnit,
+    val style: MetricChartStyle = MetricChartStyle.bar,
     val lines: (MetricsQueryContext) -> List<MetricLineDefinition>,
 )
 

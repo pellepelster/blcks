@@ -1,3 +1,4 @@
+import { ChartDataset } from 'chart.js';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -45,11 +46,31 @@ describe('toChartData', () => {
   });
 
   it('draws a 2px surface coloured gap between stacked segments', () => {
-    for (const dataset of toChartData(inputs()).datasets) {
+    // bar is the default, so these are the bar controller's own dataset options
+    for (const dataset of toChartData(inputs()).datasets as ChartDataset<'bar'>[]) {
       expect(dataset.borderColor).toBe(CHART_SURFACE);
       expect(dataset.borderWidth).toEqual({ top: 2, right: 0, bottom: 0, left: 0 });
       expect(dataset.borderSkipped).toBe(false);
     }
+  });
+
+  /**
+   * A level rather than a total per bucket: two filesystems at 40% are not one at 80%, so a
+   * line series is neither stacked nor filled, and a gap in the readings stays a gap.
+   */
+  it('draws a line series unstacked, unfilled and without dots', () => {
+    const data = toChartData({ ...inputs(), style: 'line' });
+
+    for (const dataset of data.datasets as ChartDataset<'line'>[]) {
+      expect(dataset.fill).toBe(false);
+      expect(dataset.pointRadius).toBe(0);
+      expect(dataset.tension).toBe(0);
+    }
+    expect(data.datasets.map((d) => d.borderColor)).toEqual(['#30c070', '#e0604f']);
+
+    const options = toChartOptions({ ...inputs(), style: 'line' })!;
+    expect(options.scales!['x']!.stacked).toBe(false);
+    expect(options.scales!['y']!.stacked).toBe(false);
   });
 });
 

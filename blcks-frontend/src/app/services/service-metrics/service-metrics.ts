@@ -10,7 +10,7 @@ import {
 } from '../../api';
 import { Translations } from '../../i18n';
 import { formatBytes, formatPercent } from '../../shared';
-import { TimeSeries, TimeSeriesChart } from '../../shared/charts';
+import { TimeSeries, TimeSeriesChart, TimeSeriesStyle } from '../../shared/charts';
 import { EnvironmentPicker } from '../environment-picker/environment-picker';
 import { ServiceEnvironment, serviceEnvironments } from '../service-environments';
 
@@ -29,6 +29,7 @@ export interface MetricsChart {
   id: string;
   title: string;
   ariaLabel: string;
+  style: TimeSeriesStyle;
   series: TimeSeries[];
   formatter: (value: number) => string;
 }
@@ -166,6 +167,8 @@ export class ServiceMetrics implements OnInit {
       id: chart.id,
       title: chart.title,
       ariaLabel: chart.title,
+      // how it is drawn is the chart's own, stated with what it measures
+      style: chart.style as TimeSeriesStyle,
       series: lines.map((line, index) => ({
         key: line.label,
         label: this.lineLabel(line.label),

@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.backend.deployment
 
 import de.solidblocks.cloud.controller.service.model.MetricChartDefinition
+import de.solidblocks.cloud.controller.service.model.MetricChartStyle
 import de.solidblocks.cloud.controller.service.model.MetricLineDefinition
 import de.solidblocks.cloud.controller.service.model.MetricsUnit
 
@@ -24,7 +25,7 @@ object HostMetricCharts {
 
     val charts =
         listOf(
-            MetricChartDefinition(CPU_CHART, "CPU used", MetricsUnit.percent) { context ->
+            MetricChartDefinition(CPU_CHART, "CPU used", MetricsUnit.percent, MetricChartStyle.line) { context ->
                 // what the machine was not idle for, which is what "busy" means for a cpu
                 listOf(
                     MetricLineDefinition(
@@ -34,7 +35,7 @@ object HostMetricCharts {
                     ),
                 )
             },
-            MetricChartDefinition(MEMORY_CHART, "Memory used", MetricsUnit.percent) { context ->
+            MetricChartDefinition(MEMORY_CHART, "Memory used", MetricsUnit.percent, MetricChartStyle.line) { context ->
                 listOf(
                     MetricLineDefinition(
                         """100 * (1 - host_memory_available_bytes${context.of} / host_memory_total_bytes${context.of})""",
@@ -42,7 +43,7 @@ object HostMetricCharts {
                     ),
                 )
             },
-            MetricChartDefinition(DISK_CHART, "Disk used", MetricsUnit.percent) { context ->
+            MetricChartDefinition(DISK_CHART, "Disk used", MetricsUnit.percent, MetricChartStyle.line) { context ->
                 // one line per filesystem: the root disk filling up and the volume filling up are
                 // different problems with different answers
                 listOf(

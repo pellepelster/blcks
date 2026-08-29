@@ -44,7 +44,7 @@
       <div class="metrics-chart">
         <canvas
           baseChart
-          type="bar"
+          [type]="style()"
           role="img"
           [attr.aria-label]="ariaLabel()"
           [data]="chartData()"

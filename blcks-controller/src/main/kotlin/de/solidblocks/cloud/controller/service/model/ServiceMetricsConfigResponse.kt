@@ -16,6 +16,7 @@ data class ServiceMetricsChartResponse(
     val id: String,
     val title: String,
     val unit: MetricsUnit,
+    val style: MetricChartStyle,
 )
 
 fun metricsConfigResponse(
@@ -23,5 +24,5 @@ fun metricsConfigResponse(
     charts: List<MetricChartDefinition>,
 ) = ServiceMetricsConfigResponse(
     ranges.map { ServiceMetricsRangeResponse(it.key, it.label) },
-    charts.map { ServiceMetricsChartResponse(it.id, it.title, it.unit) },
+    charts.map { ServiceMetricsChartResponse(it.id, it.title, it.unit, it.style) },
 )
