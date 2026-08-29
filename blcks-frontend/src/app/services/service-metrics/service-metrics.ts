@@ -12,8 +12,12 @@ import { TimeSeries, TimeSeriesChart } from '../../shared/charts';
 import { EnvironmentPicker } from '../environment-picker/environment-picker';
 import { ServiceEnvironment, serviceEnvironments } from '../service-environments';
 
-/** The windows the backend answers for; the range picks the bucket width, not the column count. */
-const RANGES = ['24h', '7d', '30d'] as const;
+/**
+ * The windows the backend answers for, shortest first - the same order and the same keys
+ * `MetricsRange` lists. A range picks the bucket width rather than the column count, so a longer
+ * window is wider buckets, not more of them.
+ */
+const RANGES = ['15m', '1h', '6h', '12h', '24h', '7d', '30d'] as const;
 type Range = (typeof RANGES)[number];
 
 type ChartKey = keyof Messages['services']['metrics']['chart'];

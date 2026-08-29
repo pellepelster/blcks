@@ -6,6 +6,7 @@ import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.victorialogs.MetricSeries
 import de.solidblocks.victorialogs.VictoriaMetricsManager
 import org.springframework.stereotype.Service
+import java.time.Duration
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
@@ -77,9 +78,11 @@ class DeploymentMetricsService(
         buckets: List<Instant>,
     ): List<DeploymentMetricsChart> {
         val of = """{server_resource_id="${server.id}"}"""
-        // a rate needs a window that holds at least two samples, and the shipper's interval is
-        // what decides that - one bucket always does, whatever the range
-        val window = "${range.step.seconds}s"
+        // A rate is computed over the bucket it belongs to, but never over less than
+        // [MIN_RATE_WINDOW]: a rate needs two samples inside its window, and the shortest windows
+        // have buckets as narrow as the interval the shipper samples at - one of those can hold a
+        // single sample, which answers nothing rather than a low number.
+        val window = "${maxOf(range.step, MIN_RATE_WINDOW).seconds}s"
 
         return listOf(
             DeploymentMetricsChart(
@@ -178,5 +181,12 @@ class DeploymentMetricsService(
 
         /** What `host_metrics` calls the filesystem a reading is about. */
         const val MOUNTPOINT_LABEL = "mountpoint"
+
+        /**
+         * Shortest window a rate is computed over: four samples at the interval the `vector_service`
+         * role defaults to, so a counter still has something to differentiate on the 15 minute view.
+         * It costs nothing where the buckets are already wider - the window is the bucket then.
+         */
+        val MIN_RATE_WINDOW: Duration = Duration.ofMinutes(2)
     }
 }

@@ -101,7 +101,8 @@ describe('ServiceMetrics', () => {
     expect(el.textContent).toContain('Disk used');
     expect(el.textContent).toContain('Network throughput');
     // the environments the service runs in, the first one read
-    expect(Array.from(el.querySelectorAll('option')).map((o) => o.textContent?.trim())).toEqual([
+    const environments = el.querySelector('blcks-environment-picker select') as HTMLSelectElement;
+    expect(Array.from(environments.options).map((option) => option.textContent?.trim())).toEqual([
       'dev',
       'prod',
     ]);
@@ -110,7 +111,7 @@ describe('ServiceMetrics', () => {
   it('reads the other environment when it is chosen', () => {
     const fixture = render();
     const select = (fixture.nativeElement as HTMLElement).querySelector(
-      'select',
+      'blcks-environment-picker select',
     ) as HTMLSelectElement;
 
     select.value = 'env-prod';
@@ -120,15 +121,26 @@ describe('ServiceMetrics', () => {
     httpTesting.expectOne((req) => req.url.includes('/deployments/dep-prod/metrics'));
   });
 
-  it('asks for the window that was picked', () => {
+  it('offers every window, shortest first, and asks for the one that was picked', () => {
     const fixture = render();
     const el = fixture.nativeElement as HTMLElement;
 
-    const buttons = Array.from(el.querySelectorAll('.btn-group button'));
-    (buttons.find((button) => button.textContent?.includes('7 days')) as HTMLButtonElement).click();
+    const window = el.querySelector('#service-metrics-window') as HTMLSelectElement;
+    expect(Array.from(window.options).map((option) => option.value)).toEqual([
+      '15m',
+      '1h',
+      '6h',
+      '12h',
+      '24h',
+      '7d',
+      '30d',
+    ]);
+
+    window.value = '15m';
+    window.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    httpTesting.expectOne((req) => req.params.get('range') === '7d');
+    httpTesting.expectOne((req) => req.params.get('range') === '15m');
   });
 
   /** A machine that predates the shipper reports nothing, which is a sentence, not four empty charts. */

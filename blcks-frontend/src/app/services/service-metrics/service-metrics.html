@@ -7,22 +7,20 @@
         (selectedChange)="onEnvironmentChange($event)"
       />
 
-      <div
-        class="btn-group btn-group-sm"
-        role="group"
-        [attr.aria-label]="t().services.metrics.window"
-      >
-        @for (option of ranges; track option) {
-          <button
-            type="button"
-            class="btn"
-            [class.btn-primary]="option === range()"
-            [class.btn-outline-secondary]="option !== range()"
-            (click)="onRangeChange(option)"
-          >
-            {{ rangeLabel(option) }}
-          </button>
-        }
+      <div class="d-flex align-items-center gap-2">
+        <label for="service-metrics-window" class="form-label mb-0">{{
+          t().services.metrics.window
+        }}</label>
+        <select
+          id="service-metrics-window"
+          class="form-select form-select-sm w-auto"
+          [value]="range()"
+          (change)="onRangeChange($any($event.target).value)"
+        >
+          @for (option of ranges; track option) {
+            <option [value]="option">{{ rangeLabel(option) }}</option>
+          }
+        </select>
       </div>
     </div>
 
