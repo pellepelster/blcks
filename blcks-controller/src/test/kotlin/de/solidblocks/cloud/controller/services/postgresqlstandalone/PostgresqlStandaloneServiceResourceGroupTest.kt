@@ -12,6 +12,7 @@ import de.solidblocks.cloud.api.TestRuntimeContext
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.api.resources.ServerResourceRuntime
 import de.solidblocks.cloud.controller.jobs.DisableJobs
+import de.solidblocks.cloud.controller.service.model.MetricChartStyle
 import de.solidblocks.cloud.controller.service.model.MetricsQueryContext
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
@@ -319,9 +320,13 @@ class PostgresqlStandaloneServiceResourceGroupTest
                     PostgresqlStandaloneService.CONNECTIONS_CHART,
                     PostgresqlStandaloneService.TRANSACTIONS_CHART,
                     PostgresqlStandaloneService.CACHE_CHART,
+                    PostgresqlStandaloneService.IO_TIME_CHART,
+                    PostgresqlStandaloneService.ROWS_CHART,
+                    PostgresqlStandaloneService.DEADLOCKS_CHART,
                     PostgresqlStandaloneService.TEMP_FILES_CHART,
                 )
-            charts.map { it.title } shouldBe listOf("Connections", "Transactions", "Cache hit ratio", "Temporary files")
+            // a reading of the instance is a level over time, so every one of them is a line
+            charts.map { it.style }.toSet() shouldBe setOf(MetricChartStyle.line)
 
             charts.flatMap { it.lines(context) }.map { it.query }.forEach { query ->
                 query shouldContain """server_resource_id="srv000000001""""

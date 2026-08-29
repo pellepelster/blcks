@@ -14,6 +14,7 @@ enum class MetricsUnit {
     bytes_per_second,
     count,
     per_second,
+    milliseconds_per_second,
 }
 
 @Suppress("ktlint:standard:enum-entry-name-case")

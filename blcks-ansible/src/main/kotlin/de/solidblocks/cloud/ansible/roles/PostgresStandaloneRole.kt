@@ -29,6 +29,8 @@ data class PostgresStandaloneRole(
     val password: String,
     val port: Int = 5432,
     val version: Int = 18,
+    /** Whether the instance times its block reads and writes, which is what makes I/O latency readable. */
+    val trackIoTiming: Boolean = true,
     val pgbackrest: PgbackrestS3Config? = null,
     // When set, TLS is enabled and remote connections must use it.
     val serverCertificate: CertificateWithKey? = null,
@@ -69,6 +71,7 @@ data class PostgresStandaloneRole(
             put("postgres_standalone_instance_id", id)
             put("postgres_standalone_base_data_dir", baseDataDir)
             put("postgres_standalone_log_dir", logDir)
+            put("postgres_standalone_track_io_timing", trackIoTiming.toString())
             put("postgres_standalone_port", "$port")
             put("postgres_standalone_superuser_password", password)
             serverCertificate?.let {

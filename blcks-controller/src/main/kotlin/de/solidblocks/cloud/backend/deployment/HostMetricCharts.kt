@@ -53,7 +53,7 @@ object HostMetricCharts {
                     ),
                 )
             },
-            MetricChartDefinition(NETWORK_CHART, "Network throughput", MetricsUnit.bytes_per_second) { context ->
+            MetricChartDefinition(NETWORK_CHART, "Network throughput", MetricsUnit.bytes_per_second, MetricChartStyle.line) { context ->
                 listOf(
                     MetricLineDefinition(
                         """sum(rate(host_network_receive_bytes_total${context.of}[${context.window}]))""",

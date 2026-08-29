@@ -29,6 +29,7 @@ import de.solidblocks.cloud.controller.service.model.ConfigurationWizardStep
 import de.solidblocks.cloud.controller.service.model.DropdownChoice
 import de.solidblocks.cloud.controller.service.model.ListConfigurationOption
 import de.solidblocks.cloud.controller.service.model.MetricChartDefinition
+import de.solidblocks.cloud.controller.service.model.MetricChartStyle
 import de.solidblocks.cloud.controller.service.model.MetricLineDefinition
 import de.solidblocks.cloud.controller.service.model.MetricsQueryContext
 import de.solidblocks.cloud.controller.service.model.MetricsUnit
@@ -359,21 +360,42 @@ class PostgresqlStandaloneService(
 
     override fun metricCharts(): List<MetricChartDefinition> =
         listOf(
-            MetricChartDefinition(CONNECTIONS_CHART, "Connections", MetricsUnit.count) { context ->
+            MetricChartDefinition(CONNECTIONS_CHART, "Connections", MetricsUnit.count, MetricChartStyle.line) { context ->
                 listOf(MetricLineDefinition("""sum by (datname) (${METRIC_PREFIX}numbackends${scoped(context)})""", label = DATABASE_LABEL))
             },
-            MetricChartDefinition(TRANSACTIONS_CHART, "Transactions", MetricsUnit.per_second) { context ->
+            MetricChartDefinition(TRANSACTIONS_CHART, "Transactions", MetricsUnit.per_second, MetricChartStyle.line) { context ->
                 listOf(
                     MetricLineDefinition(rate("${METRIC_PREFIX}xact_commit", context), name = "committed"),
                     MetricLineDefinition(rate("${METRIC_PREFIX}xact_rollback", context), name = "rolled back"),
                 )
             },
-            MetricChartDefinition(CACHE_CHART, "Cache hit ratio", MetricsUnit.percent) { context ->
+            MetricChartDefinition(CACHE_CHART, "Cache hit ratio", MetricsUnit.percent, MetricChartStyle.line) { context ->
                 val hits = rate("${METRIC_PREFIX}blks_hit", context)
                 val reads = rate("${METRIC_PREFIX}blks_read", context)
                 listOf(MetricLineDefinition("100 * $hits / clamp_min($hits + $reads, 1)", name = "from cache"))
             },
-            MetricChartDefinition(TEMP_FILES_CHART, "Temporary files", MetricsUnit.per_second) { context ->
+            // What track_io_timing buys: how long the disk took, not only how often it was
+            // asked. Time spent per second rather than per block - pg_stat_database counts the
+            // blocks it read but not the ones it wrote, so per block would only be answerable
+            // for half of it, and two halves in different units are not one chart.
+            MetricChartDefinition(IO_TIME_CHART, "I/O wait", MetricsUnit.milliseconds_per_second, MetricChartStyle.line) { context ->
+                listOf(
+                    MetricLineDefinition(rate("${METRIC_PREFIX}blk_read_time", context), name = "reading"),
+                    MetricLineDefinition(rate("${METRIC_PREFIX}blk_write_time", context), name = "writing"),
+                )
+            },
+            MetricChartDefinition(ROWS_CHART, "Rows", MetricsUnit.per_second, MetricChartStyle.line) { context ->
+                listOf(
+                    MetricLineDefinition(rate("${METRIC_PREFIX}tup_fetched", context), name = "fetched"),
+                    MetricLineDefinition(rate("${METRIC_PREFIX}tup_inserted", context), name = "inserted"),
+                    MetricLineDefinition(rate("${METRIC_PREFIX}tup_updated", context), name = "updated"),
+                    MetricLineDefinition(rate("${METRIC_PREFIX}tup_deleted", context), name = "deleted"),
+                )
+            },
+            MetricChartDefinition(DEADLOCKS_CHART, "Deadlocks", MetricsUnit.per_second, MetricChartStyle.line) { context ->
+                listOf(MetricLineDefinition(rate("${METRIC_PREFIX}deadlocks", context), name = "deadlocks"))
+            },
+            MetricChartDefinition(TEMP_FILES_CHART, "Temporary files", MetricsUnit.per_second, MetricChartStyle.line) { context ->
                 listOf(MetricLineDefinition(rate("${METRIC_PREFIX}temp_files", context), name = "written"))
             },
         )
@@ -642,6 +664,9 @@ class PostgresqlStandaloneService(
         const val CONNECTIONS_CHART = "postgresql-connections"
         const val TRANSACTIONS_CHART = "postgresql-transactions"
         const val CACHE_CHART = "postgresql-cache"
+        const val IO_TIME_CHART = "postgresql-io-time"
+        const val ROWS_CHART = "postgresql-rows"
+        const val DEADLOCKS_CHART = "postgresql-deadlocks"
         const val TEMP_FILES_CHART = "postgresql-temp-files"
 
         const val METRIC_PREFIX = "pg_stat_database_"

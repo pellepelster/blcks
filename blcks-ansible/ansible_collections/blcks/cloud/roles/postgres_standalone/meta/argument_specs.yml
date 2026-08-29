@@ -35,6 +35,14 @@ argument_specs:
           the cluster's data directory, which is 0700 and therefore unreadable by
           anything but the postgres user; the role creates it group readable so a
           log shipper reads it as a member of the postgres group.
+      postgres_standalone_track_io_timing:
+        type: bool
+        default: true
+        description: >-
+          Whether the instance times its block reads and writes
+          (C(track_io_timing)), which is what turns the I/O counters into
+          latencies. It reads the clock twice per block access; C(pg_test_timing)
+          says what that costs on a machine.
       postgres_standalone_port:
         type: int
         default: 5432

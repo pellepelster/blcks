@@ -113,6 +113,9 @@ class ServicesControllerStatusTest
                     PostgresqlStandaloneService.CONNECTIONS_CHART,
                     PostgresqlStandaloneService.TRANSACTIONS_CHART,
                     PostgresqlStandaloneService.CACHE_CHART,
+                    PostgresqlStandaloneService.IO_TIME_CHART,
+                    PostgresqlStandaloneService.ROWS_CHART,
+                    PostgresqlStandaloneService.DEADLOCKS_CHART,
                     PostgresqlStandaloneService.TEMP_FILES_CHART,
                 )
             // named by the backend, which is where a chart's name lives now

@@ -3,6 +3,10 @@
 postgres_standalone_version: 18
 # TCP port the instance listens on.
 postgres_standalone_port: 5432
+# Whether the instance times its block reads and writes. On, so the metrics tab can say
+# how long the disk takes rather than only how often it was asked; off returns the
+# counters to zero.
+postgres_standalone_track_io_timing: true
 # Addresses the instance listens on (postgresql.conf listen_addresses); "*" = all.
 postgres_standalone_listen_address: "*"
 # Name of the superuser role created with the configured password.

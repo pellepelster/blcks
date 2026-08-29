@@ -10,7 +10,14 @@ class PostgresStandaloneRoleTest {
         id: String = "abc123",
         baseDataDir: String = "/storage/volume/data/tenants/t1/environments/e1/services/abc123/postgresql",
         version: Int = 17,
-    ) = PostgresStandaloneRole(id = id, baseDataDir = baseDataDir, password = "secret", version = version)
+        trackIoTiming: Boolean = true,
+    ) = PostgresStandaloneRole(
+        id = id,
+        baseDataDir = baseDataDir,
+        password = "secret",
+        version = version,
+        trackIoTiming = trackIoTiming,
+    )
 
     @Test
     fun `the data directory is the base directory, the instance and the version`() {
@@ -42,5 +49,12 @@ class PostgresStandaloneRoleTest {
         shouldThrow<IllegalArgumentException> {
             PostgresStandaloneRole("abc123", "/data", "secret", clientCaCertificate = "-----BEGIN CERTIFICATE-----")
         }
+    }
+
+    /** Stated either way, so turning the timing off reaches the instance's configuration. */
+    @Test
+    fun `states whether the instance times its block reads`() {
+        role().vars shouldContain ("postgres_standalone_track_io_timing" to "true")
+        role(trackIoTiming = false).vars shouldContain ("postgres_standalone_track_io_timing" to "false")
     }
 }

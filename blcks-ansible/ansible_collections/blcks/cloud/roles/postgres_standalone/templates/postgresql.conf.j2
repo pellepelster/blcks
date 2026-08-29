@@ -31,6 +31,13 @@ log_truncate_on_rotation = on
 # Readable by the postgres group, which is how the log shipper reads it.
 log_file_mode = 0640
 
+{% if postgres_standalone_track_io_timing | bool %}
+# What turns the block read and write counters into times, which is the only way to tell
+# a slow disk from a busy one. It reads the clock twice per block access, so it is worth
+# what a machine's clocksource costs - `pg_test_timing` is what says that for a machine.
+track_io_timing = on
+{% endif %}
+
 unix_socket_directories = '/var/run/postgresql'
 port = {{ postgres_standalone_port }}
 listen_addresses = '{{ postgres_standalone_listen_address }}'

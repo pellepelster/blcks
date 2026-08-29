@@ -9,7 +9,7 @@ import {
   ServicesControllerService,
 } from '../../api';
 import { Translations } from '../../i18n';
-import { formatBytes, formatPercent } from '../../shared';
+import { formatBytes, formatCount, formatPercent } from '../../shared';
 import { TimeSeries, TimeSeriesChart, TimeSeriesStyle } from '../../shared/charts';
 import { EnvironmentPicker } from '../environment-picker/environment-picker';
 import { ServiceEnvironment, serviceEnvironments } from '../service-environments';
@@ -179,7 +179,7 @@ export class ServiceMetrics implements OnInit {
         if (Number.isNaN(value)) {
           return NO_READING;
         }
-        return chart.unit === 'percent' ? formatPercent(value / 100) : `${formatBytes(value)}/s`;
+        return formatValue(chart.unit, value);
       },
     };
   }
@@ -191,5 +191,21 @@ export class ServiceMetrics implements OnInit {
   private lineLabel(label: string): string {
     const known = this.t().services.metrics.line as Record<string, string | undefined>;
     return known[label] ?? label;
+  }
+}
+
+/** How a reading reads, by what the backend says it is measured in. */
+function formatValue(unit: ServiceMetricsChartResponse['unit'], value: number): string {
+  switch (unit) {
+    case 'percent':
+      return formatPercent(value / 100);
+    case 'bytes_per_second':
+      return `${formatBytes(value)}/s`;
+    case 'milliseconds_per_second':
+      return `${value.toFixed(0)} ms/s`;
+    case 'per_second':
+      return `${value.toFixed(2)}/s`;
+    default:
+      return formatCount(value);
   }
 }
