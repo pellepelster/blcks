@@ -12,7 +12,7 @@ its own stack. And no other program on the machine can reach the far side.
 
 ```
 blcks login
-blcks connect --environment prod postgres-1
+blcks connect postgres-1
 ```
 
 The first connection to a service also installs this machine as a peer on the server,
@@ -23,6 +23,26 @@ public half goes to the controller. Do not copy this directory to a second machi
 peers with one key confuse the endpoint that the server records for the peer, and then
 neither connection works. Run `blcks connect` on the second machine instead, which makes
 a device of its own.
+
+## Which blcks
+
+The CLI reaches one of three installations. It is a closed set: a tunnel is opened with
+what the far side says, so where the far side is has to be chosen and not typed.
+
+It is a variable rather than a flag on purpose. `connect --environment` already means the
+environment a service runs in, and one word for two things is how somebody ends up
+tunnelling into the wrong installation.
+
+| `$BLCKS_ENV`                   | API                       | Sign-in                |
+| ------------------------------ | ------------------------- | ---------------------- |
+| nothing, or `prod`             | `https://api.blcks.de`    | `https://idp.blcks.de` |
+| `test`                         | `https://api.blcks-test.de` | `https://idp.blcks-test.de` |
+| `local`                        | `http://localhost:8080`   | `http://localhost:8081` |
+
+Sessions are kept per installation, so signing in to more than one is not signing out of
+the others.
+
+`mise run dev:cli:run -- <arguments>` sets `BLCKS_ENV=local` for you.
 
 ### Which port
 

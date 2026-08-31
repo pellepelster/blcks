@@ -291,7 +291,7 @@ run = "go test ./..."
 [tasks."dev:cli:run"]
 description = "Run the connect CLI against the local stack"
 dir = "{{config_root}}/blcks-cli"
-env = { BLCKS_API_URL = "http://localhost:8080" }
+env = { BLCKS_ENV = "local" }
 run = 'go run . "$@"'
 
 [tasks."dev:controller:build"]

@@ -19,9 +19,6 @@ import (
 )
 
 const (
-	DefaultIssuer   = "http://localhost:8081/realms/blcks"
-	DefaultClientID = "blcks-cli"
-
 	deviceGrantType  = "urn:ietf:params:oauth:grant-type:device_code"
 	refreshGrantType = "refresh_token"
 

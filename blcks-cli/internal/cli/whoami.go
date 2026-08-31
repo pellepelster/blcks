@@ -28,10 +28,11 @@ func newWhoamiCommand(opts *options) *cobra.Command {
 			}
 
 			if !response.Authenticated {
-				return fmt.Errorf("not signed in to %s, run `blcks login`", session.apiURL)
+				return fmt.Errorf("not signed in to %s, run `blcks login`", session.environment.Name)
 			}
 
-			fmt.Fprintf(out, "%-12s %s\n", "api", session.apiURL)
+			fmt.Fprintf(out, "%-12s %s\n", "environment", session.environment.Name)
+			fmt.Fprintf(out, "%-12s %s\n", "api", session.apiURL())
 			fmt.Fprintf(out, "%-12s %s\n", "user", value(response.Username))
 			fmt.Fprintf(out, "%-12s %s\n", "tenant", value(response.Tenant))
 			fmt.Fprintf(out, "%-12s %s\n", "config", session.dir.Path())

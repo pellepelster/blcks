@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	"github.com/spf13/cobra"
@@ -15,57 +16,56 @@ import (
 	"github.com/pellepelster/blcks/blcks-cli/internal/auth"
 	"github.com/pellepelster/blcks/blcks-cli/internal/client"
 	"github.com/pellepelster/blcks/blcks-cli/internal/config"
+	"github.com/pellepelster/blcks/blcks-cli/internal/environment"
 )
 
 // Version is stamped at build time; see the dev:cli:build mise task.
 var Version = "dev"
 
+// EnvironmentVariable names the installation to reach: prod, test or local. It is the only way to
+// say so, and deliberately not a flag - `connect --environment` already means the environment a
+// service runs in, and one word for two things is how somebody tunnels into the wrong place.
+const EnvironmentVariable = "BLCKS_ENV"
+
 type options struct {
-	apiURL     string
 	configHome string
-	issuer     string
-	clientID   string
 	verbose    bool
 }
 
 // session is the state every command shares once the flags are resolved.
 type session struct {
-	options *options
-	dir     *config.Dir
-	apiURL  string
+	options     *options
+	dir         *config.Dir
+	environment environment.Environment
 }
 
 func newSession(opts *options) (*session, error) {
+	// Only from the environment, deliberately: `connect --environment` already means the
+	// environment a service runs in, and one word for two things is how somebody ends up
+	// tunnelling into the wrong installation.
+	resolved, err := environment.Resolve(os.Getenv(EnvironmentVariable))
+	if err != nil {
+		return nil, err
+	}
+
 	dir := config.At(opts.configHome)
 	if opts.configHome == "" {
-		var err error
 		if dir, err = config.Default(); err != nil {
 			return nil, err
 		}
 	}
-	return &session{options: opts, dir: dir, apiURL: client.APIURL(opts.apiURL)}, nil
+
+	return &session{options: opts, dir: dir, environment: resolved}, nil
 }
 
+func (s *session) apiURL() string { return s.environment.APIURL }
+
 func (s *session) authConfig() auth.Config {
-	issuer := s.options.issuer
-	if issuer == "" {
-		if fromEnv := os.Getenv("BLCKS_OIDC_ISSUER"); fromEnv != "" {
-			issuer = fromEnv
-		} else {
-			issuer = auth.DefaultIssuer
-		}
+	return auth.Config{
+		Issuer:   s.environment.Issuer,
+		ClientID: s.environment.ClientID,
+		Scopes:   []string{"openid"},
 	}
-
-	clientID := s.options.clientID
-	if clientID == "" {
-		if fromEnv := os.Getenv("BLCKS_OIDC_CLIENT_ID"); fromEnv != "" {
-			clientID = fromEnv
-		} else {
-			clientID = auth.DefaultClientID
-		}
-	}
-
-	return auth.Config{Issuer: issuer, ClientID: clientID, Scopes: []string{"openid"}}
 }
 
 // tokenSource hands the stored access token to each request, refreshing it first when it
@@ -73,18 +73,18 @@ func (s *session) authConfig() auth.Config {
 // user being sent through the browser again.
 func (s *session) tokenSource(ctx context.Context) client.TokenSource {
 	return func() (string, error) {
-		token, found, err := s.dir.Token(s.apiURL)
+		token, found, err := s.dir.Token(s.apiURL())
 		if err != nil {
 			return "", err
 		}
 		if !found {
-			return "", fmt.Errorf("not signed in to %s, run `blcks login`", s.apiURL)
+			return "", fmt.Errorf("not signed in to %s, run `blcks login`", s.environment.Name)
 		}
 		if !token.Expired() {
 			return token.AccessToken, nil
 		}
 		if token.RefreshToken == "" {
-			return "", fmt.Errorf("the session for %s expired, run `blcks login`", s.apiURL)
+			return "", fmt.Errorf("the session for %s expired, run `blcks login`", s.environment.Name)
 		}
 
 		cfg := s.authConfig()
@@ -94,7 +94,7 @@ func (s *session) tokenSource(ctx context.Context) client.TokenSource {
 		}
 		refreshed, err := auth.Refresh(ctx, cfg, endpoints, token.RefreshToken)
 		if err != nil {
-			return "", fmt.Errorf("the session for %s could not be refreshed, run `blcks login`: %w", s.apiURL, err)
+			return "", fmt.Errorf("the session for %s could not be refreshed, run `blcks login`: %w", s.environment.Name, err)
 		}
 
 		stored := config.Token{
@@ -105,7 +105,7 @@ func (s *session) tokenSource(ctx context.Context) client.TokenSource {
 		if stored.RefreshToken == "" {
 			stored.RefreshToken = token.RefreshToken
 		}
-		if err := s.dir.SaveToken(s.apiURL, stored); err != nil {
+		if err := s.dir.SaveToken(s.apiURL(), stored); err != nil {
 			return "", err
 		}
 		return stored.AccessToken, nil
@@ -113,7 +113,7 @@ func (s *session) tokenSource(ctx context.Context) client.TokenSource {
 }
 
 func (s *session) api(ctx context.Context) *api.APIClient {
-	return client.New(s.apiURL, s.tokenSource(ctx))
+	return client.New(s.apiURL(), s.tokenSource(ctx))
 }
 
 func newRootCommand() *cobra.Command {
@@ -124,16 +124,15 @@ func newRootCommand() *cobra.Command {
 		Short: "Reach a blcks service from this machine",
 		Long: "blcks opens a local port that reaches a service running on its own machine,\n" +
 			"through a wireguard tunnel this process runs itself. No root, and no network\n" +
-			"interface on this machine.",
+			"interface on this machine.\n\n" +
+			"Set " + EnvironmentVariable + " to reach an installation other than " + environment.Default +
+			": " + strings.Join(environment.Names(), ", ") + ".",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
 
 	flags := root.PersistentFlags()
-	flags.StringVar(&opts.apiURL, "api-url", "", "Base url of the blcks API (default $BLCKS_API_URL, else "+client.DefaultAPIURL+")")
 	flags.StringVar(&opts.configHome, "config-home", "", "Directory holding the device key and tokens (default ~/.config/blcks)")
-	flags.StringVar(&opts.issuer, "oidc-issuer", "", "OIDC issuer to sign in against (default $BLCKS_OIDC_ISSUER)")
-	flags.StringVar(&opts.clientID, "oidc-client-id", "", "OIDC client id (default $BLCKS_OIDC_CLIENT_ID)")
 	flags.BoolVar(&opts.verbose, "verbose", false, "Log what the tunnel is doing")
 
 	root.AddCommand(

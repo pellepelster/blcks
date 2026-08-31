@@ -9,29 +9,14 @@ package client
 import (
 	"fmt"
 	"net/http"
-	"os"
 	"strings"
 
 	"github.com/pellepelster/blcks/blcks-cli/internal/api"
 )
 
-const DefaultAPIURL = "http://localhost:8080"
-
 // TokenSource hands out the access token for the next request. It is called per request
 // rather than once, so a refreshed token is picked up without rebuilding the client.
 type TokenSource func() (string, error)
-
-// APIURL resolves which backend to talk to: the flag if given, else $BLCKS_API_URL,
-// else the local stack.
-func APIURL(flag string) string {
-	if flag != "" {
-		return strings.TrimSuffix(flag, "/")
-	}
-	if fromEnv := os.Getenv("BLCKS_API_URL"); fromEnv != "" {
-		return strings.TrimSuffix(fromEnv, "/")
-	}
-	return DefaultAPIURL
-}
 
 func New(apiURL string, token TokenSource) *api.APIClient {
 	configuration := api.NewConfiguration()

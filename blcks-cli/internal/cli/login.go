@@ -53,7 +53,7 @@ func newLoginCommand(opts *options) *cobra.Command {
 				return err
 			}
 
-			if err := session.dir.SaveToken(session.apiURL, config.Token{
+			if err := session.dir.SaveToken(session.apiURL(), config.Token{
 				AccessToken:  token.AccessToken,
 				RefreshToken: token.RefreshToken,
 				Expires:      token.Expiry(nowFunc()),
@@ -61,7 +61,7 @@ func newLoginCommand(opts *options) *cobra.Command {
 				return err
 			}
 
-			fmt.Fprintf(out, "signed in to %s\n", session.apiURL)
+			fmt.Fprintf(out, "signed in to %s (%s)\n", session.environment.Name, session.apiURL())
 			return nil
 		},
 	}
@@ -79,10 +79,10 @@ func newLogoutCommand(opts *options) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err := session.dir.DeleteToken(session.apiURL); err != nil {
+			if err := session.dir.DeleteToken(session.apiURL()); err != nil {
 				return err
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "signed out of %s\n", session.apiURL)
+			fmt.Fprintf(cmd.OutOrStdout(), "signed out of %s\n", session.environment.Name)
 			return nil
 		},
 	}
