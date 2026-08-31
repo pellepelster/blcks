@@ -3,6 +3,7 @@ package de.solidblocks.cloud.backend.connect
 import de.solidblocks.base.entities.ConnectDeviceId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantId
+import de.solidblocks.cloud.ansible.roles.WireguardPeer
 import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.server.ServerService
@@ -65,6 +66,23 @@ class ConnectService(
         tenant: TenantId,
         permissions: ResourcePermissions,
     ): List<ConnectDeviceEntity> = repository.list(tenant, permissions)
+
+    /**
+     * The devices of [tenant] as the wireguard role takes them, which is what every machine of that
+     * tenant is configured with.
+     *
+     * A peer is named by the device's resource id rather than by its name: the name ends up in a
+     * comment in the machine's configuration, and a resource id is stable where a name a person
+     * chose is not. The whole list is returned each time - the role writes what it is given, so a
+     * device left out here is a device gone from the machine after the next run.
+     */
+    fun wireguardPeers(
+        tenant: TenantId,
+        permissions: ResourcePermissions,
+    ): List<WireguardPeer> =
+        repository.list(tenant, permissions).map {
+            WireguardPeer(name = it.resourceId.id, publicKey = it.publicKey, address = it.address)
+        }
 
     fun get(
         id: ConnectDeviceId,

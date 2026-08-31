@@ -4,6 +4,8 @@ import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantName
+import de.solidblocks.cloud.ansible.roles.RoleMarkers
+import de.solidblocks.cloud.ansible.roles.WireguardRole
 import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.provider.ProviderService
@@ -223,6 +225,50 @@ class ConnectServiceTest
         }
 
         @Test
+        fun `wireguardPeers is what every machine of the tenant is configured with`() {
+            val fixture = deployedPostgres()
+            connectService.connect(fixture.tenant.id, fixture.service, null, KEY_ONE, "laptop", fixture.tenant.permissions)
+            connectService.connect(fixture.tenant.id, fixture.service, null, KEY_TWO, "desktop", fixture.tenant.permissions)
+
+            val peers = connectService.wireguardPeers(fixture.tenant.id, fixture.tenant.permissions)
+
+            peers shouldHaveSize 2
+            peers.map { it.publicKey }.toSet() shouldBe setOf(KEY_ONE, KEY_TWO)
+            peers.map { it.address }.toSet() shouldBe setOf("10.190.0.2", "10.190.0.3")
+            // named by the resource id, which is stable where a name a person chose is not
+            peers.map { it.name }.toSet() shouldBe
+                connectService.list(fixture.tenant.id, fixture.tenant.permissions).map { it.resourceId.id }.toSet()
+        }
+
+        @Test
+        fun `wireguardPeers reads the same way twice, so the role fingerprint holds still`() {
+            val fixture = deployedPostgres()
+            connectService.connect(fixture.tenant.id, fixture.service, null, KEY_ONE, "laptop", fixture.tenant.permissions)
+            connectService.connect(fixture.tenant.id, fixture.service, null, KEY_TWO, "desktop", fixture.tenant.permissions)
+
+            val first = WireguardRole(SERVER_KEY, ConnectNetwork.SERVER_INTERFACE_ADDRESS, peersOf(fixture))
+            val second = WireguardRole(SERVER_KEY, ConnectNetwork.SERVER_INTERFACE_ADDRESS, peersOf(fixture))
+
+            // A role that read differently on each query would never match the marker a machine
+            // carries, and the roles would be applied again on every diff forever.
+            RoleMarkers.of(listOf(first)) shouldBe RoleMarkers.of(listOf(second))
+        }
+
+        @Test
+        fun `a device of another tenant is not a peer here`() {
+            val fixture = deployedPostgres()
+            val other = deployedPostgres()
+
+            connectService.connect(fixture.tenant.id, fixture.service, null, KEY_ONE, "laptop", fixture.tenant.permissions)
+            connectService.connect(other.tenant.id, other.service, null, KEY_TWO, "laptop", other.tenant.permissions)
+
+            connectService.wireguardPeers(fixture.tenant.id, fixture.tenant.permissions).map { it.publicKey } shouldBe
+                listOf(KEY_ONE)
+        }
+
+        private fun peersOf(fixture: Fixture) = connectService.wireguardPeers(fixture.tenant.id, fixture.tenant.permissions)
+
+        @Test
         fun `delete retires a device`() {
             val fixture = deployedPostgres()
             val access =
@@ -288,6 +334,8 @@ class ConnectServiceTest
         }
 
         companion object {
+            private const val SERVER_KEY = "6KpcbTGP9EPvRTHtL5xNtj+8fKzp7Q3TnaZqvBpZg1Y="
+
             private const val KEY_ONE = "xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg="
 
             private const val KEY_TWO = "TrMvSoP4jYQlY6RIzBgbssQqY3vxI2Pi+y71lOWWXX0="

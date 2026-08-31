@@ -23,6 +23,28 @@ class PlaybookTest {
     }
 
     @Test
+    fun `gathers facts unless the play says otherwise`() {
+        // The default is stated by its absence: ansible gathers unless told not to, so a play
+        // that wants facts renders nothing about them.
+        val rendered =
+            playbook {
+                play("all") {
+                    gatherFacts = false
+                    role("wireguard")
+                }
+            }.render()
+
+        rendered shouldBe
+            """
+            ---
+            - hosts: all
+              gather_facts: false
+              roles:
+                - role: wireguard
+            """.trimIndent() + "\n"
+    }
+
+    @Test
     fun `renders become, play vars and role vars`() {
         val rendered =
             playbook {

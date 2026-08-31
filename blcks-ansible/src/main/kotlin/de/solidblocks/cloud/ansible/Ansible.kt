@@ -73,6 +73,10 @@ class Ansible(
             playbookFile.writeText(
                 playbook {
                     play("all") {
+                        // A play gathers for whichever of its roles asks, so a run of roles that
+                        // all read nothing off the machine skips the round trip entirely.
+                        gatherFacts = applied.any { it.gathersFacts }
+
                         applied.forEachIndexed { index, it ->
                             role(it.name) {
                                 (it.vars + stagedFiles[index].mapValues { (_, file) -> file.absolutePath })
@@ -101,6 +105,11 @@ class Ansible(
             buildMap {
                 put("ANSIBLE_COLLECTIONS_PATH", collectionsRoot.absolutePathString())
                 put("ANSIBLE_HOST_KEY_CHECKING", "false")
+                // One ssh round trip per task instead of three: without it every task writes a
+                // module to a temp file, runs it, and cleans up. Needs requiretty off in sudoers,
+                // which is the default on the debian images every role here asserts it runs on.
+                // Connection reuse is already ansible's own default and is left alone.
+                put("ANSIBLE_PIPELINING", "true")
                 if (httpNotifyUrl != null) {
                     put("ANSIBLE_CALLBACKS_ENABLED", "blcks.cloud.http_notify")
                     put("ANSIBLE_HTTP_NOTIFY_URL", httpNotifyUrl)

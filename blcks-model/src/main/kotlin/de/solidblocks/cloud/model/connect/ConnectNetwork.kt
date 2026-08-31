@@ -19,6 +19,13 @@ object ConnectNetwork {
     /** The server's own address inside the tunnel. */
     const val SERVER_ADDRESS = "10.190.0.1"
 
+    /**
+     * What the machine's interface is configured with: the server's address and the prefix of the
+     * whole network. The prefix has to cover the device addresses, so an answer to a device is
+     * routed into the tunnel rather than out of the machine's default route.
+     */
+    const val SERVER_INTERFACE_ADDRESS = "$SERVER_ADDRESS/16"
+
     /** The udp port a server's wireguard listens on. */
     const val LISTEN_PORT = 51820
 

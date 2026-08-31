@@ -7,14 +7,18 @@ import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerName
 import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.TenantId
+import de.solidblocks.cloud.ansible.roles.WireguardRole
 import de.solidblocks.cloud.api.resources.ResourceGroup
+import de.solidblocks.cloud.backend.connect.ConnectService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.controller.providers.ServerRequest
+import de.solidblocks.cloud.controller.providers.ServerResources
 import de.solidblocks.cloud.controller.providers.ServerResourcesFactoryRegistry
 import de.solidblocks.cloud.model.ModelConstants
+import de.solidblocks.cloud.model.connect.ConnectNetwork
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -29,6 +33,7 @@ import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.core.lookup.SecretLookup
 import de.solidblocks.core.secret.SecretService
 import de.solidblocks.pki.WireguardKeys
+import de.solidblocks.provisioner.ansible.AnsibleRoles
 import de.solidblocks.ssh.SSHKeyUtils
 import de.solidblocks.ssh.toPem
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -64,6 +69,9 @@ class ServerService(
     private val serversConfiguration: SolidblocksServersConfiguration,
     // lazy: the factories report applied addresses back through this service
     @Lazy private val serverResourcesFactoryRegistry: ServerResourcesFactoryRegistry,
+    // lazy: connect resolves a machine through this service, and this service builds the
+    // wireguard peers out of the devices connect owns
+    @Lazy private val connectService: ConnectService,
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -228,8 +236,44 @@ class ServerService(
                     ),
                 )
 
-        return ResourceGroup(ModelConstants.resourceGroupName(server), machine.resources)
+        return ResourceGroup(ModelConstants.resourceGroupName(server), machine.resources + connectRoles(server, machine))
     }
+
+    /**
+     * The wireguard server every machine runs, so the tenant's connect devices can reach what
+     * listens on it.
+     *
+     * It belongs to the **server's** group rather than to a deployment's, for two reasons. Every
+     * machine has one, whatever runs on it, and this is the one place all of them go through. And
+     * the group is its own marker scope, so installing a device applies this role and nothing else
+     * - not the database, not the log shipper - which is what keeps a first connection to a few
+     * seconds rather than a full reconcile of the machine.
+     *
+     * Keep this group minimal for that reason: another role added here is another role that runs
+     * every time somebody connects.
+     */
+    private fun connectRoles(
+        server: EnvironmentServerEntity,
+        machine: ServerResources,
+    ) = listOf(
+        AnsibleRoles(
+            machine.server,
+            SecretLookup(SecretType.ServerSshPrivateKey, server.id),
+        ) {
+            val privateKey =
+                secretService.get(SecretType.ServerWireguardPrivateKey, server.id)
+                    ?: throw IllegalStateException("${server.logText()} has no wireguard key")
+
+            listOf(
+                WireguardRole(
+                    privateKey = privateKey,
+                    address = ConnectNetwork.SERVER_INTERFACE_ADDRESS,
+                    listenPort = ConnectNetwork.LISTEN_PORT,
+                    peers = connectService.wireguardPeers(server.environment.tenant.id, adminPermissions()),
+                ),
+            )
+        },
+    )
 
     @Transactional
     fun updateIpAddresses(
