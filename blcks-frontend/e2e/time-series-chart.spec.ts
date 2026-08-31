@@ -107,7 +107,7 @@ test.describe('Time series chart story', () => {
     const legend = story.locator('.metrics-legend li');
     await expect(legend).toHaveCount(5);
     await expect(legend.nth(0)).toContainText('user');
-    await expect(legend.nth(2)).toContainText('iowait');
+    await expect(legend.nth(2)).toContainText('io_wait');
     await expect(story.locator('.metrics-legend-swatch').nth(0)).toHaveCSS(
       'background-color',
       'rgb(42, 120, 214)',

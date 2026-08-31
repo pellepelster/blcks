@@ -85,6 +85,43 @@ describe('DeploymentMetrics from a deployment', () => {
     expect(el.querySelector('blcks-environment-picker')).toBeNull();
   });
 
+  /**
+   * The bands of a breakdown are coloured by the part they are about, under the names the shipper
+   * emits - which are snake_case, and not the ones /proc/stat uses. A key that does not match is
+   * a grey band and nothing else saying so.
+   */
+  it('colours a cpu band by the mode the shipper named it', () => {
+    const fixture = TestBed.createComponent(DeploymentMetricsTab);
+    fixture.detectChanges();
+    httpTesting.expectOne((req) => req.url.endsWith('/deployments/dep-dev')).flush(DEPLOYMENT);
+    fixture.detectChanges();
+    httpTesting
+      .expectOne((req) => req.url.endsWith('/services/java-spring/metric/config'))
+      .flush(CONFIG);
+    fixture.detectChanges();
+    httpTesting
+      .expectOne((req) => req.url.includes('/deployments/dep-dev/metrics'))
+      .flush({
+        ...METRICS,
+        charts: [
+          {
+            id: 'cpu',
+            lines: [
+              { label: 'user', values: [10, 20] },
+              { label: 'io_wait', values: [1, 2] },
+            ],
+          },
+        ],
+      });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const swatches = Array.from(el.querySelectorAll('.metrics-legend-swatch')).map(
+      (swatch) => (swatch as HTMLElement).style.backgroundColor,
+    );
+    expect(swatches).toEqual(['rgb(42, 120, 214)', 'rgb(235, 104, 52)']);
+  });
+
   it('asks for the window that was picked, for this deployment', () => {
     const fixture = render();
     const el = fixture.nativeElement as HTMLElement;

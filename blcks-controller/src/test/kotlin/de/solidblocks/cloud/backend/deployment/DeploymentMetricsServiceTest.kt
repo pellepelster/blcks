@@ -43,6 +43,7 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.any
@@ -217,10 +218,30 @@ class DeploymentMetricsServiceTest {
         val query = ArgumentCaptor.forClass(String::class.java)
         verify(manager, org.mockito.Mockito.atLeastOnce()).queryRange(query.capture() ?: "", anyInstant(), anyInstant(), anyDuration())
         val memory = query.allValues.filter { it.contains("host_memory_") }
-        memory.map { it.substringAfter("100 * ").substringBefore("{") } shouldBe
+        memory.map { it.substringAfter("avg(").substringBefore("{") } shouldBe
             listOf("host_memory_used_bytes", "host_memory_buffers_bytes", "host_memory_cached_bytes")
-        memory.forEach { it shouldContain "/ host_memory_total_bytes" }
+        memory.forEach { it shouldContain "/ avg(host_memory_total_bytes" }
         memory.none { it.contains("host_memory_shared_bytes") } shouldBe true
+    }
+
+    /**
+     * The shipper labels every reading with the deployment that installed it, so a machine carries
+     * one series per deployment it has ever run - the same reading under a label that changed. A
+     * query that does not aggregate answers a window spanning a redeployment twice: two lines for
+     * one filesystem, or, where the lines stack, every part counted twice while both reported.
+     */
+    @Test
+    fun `every machine query aggregates away the deployment a reading was labelled with`() {
+        `when`(manager.queryRange(anyString(), anyInstant(), anyInstant(), anyDuration())).thenReturn(emptyList())
+
+        service.metrics(deployment(), MetricsRange.LAST_24_HOURS, NOW)
+
+        val query = ArgumentCaptor.forClass(String::class.java)
+        verify(manager, org.mockito.Mockito.atLeastOnce()).queryRange(query.capture() ?: "", anyInstant(), anyInstant(), anyDuration())
+        query.allValues.forEach { it shouldContain "avg" }
+        // what identifies a reading is the machine and, where there is more than one of a thing,
+        // which one - never which deployment happened to be current
+        query.allValues.forEach { it shouldNotContain "deployment_resource_id" }
     }
 
     /**

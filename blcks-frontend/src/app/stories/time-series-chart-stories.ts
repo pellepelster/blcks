@@ -284,7 +284,7 @@ export class TimeSeriesChartStories {
   protected readonly cpu: TimeSeries[] = [
     { key: 'user', label: 'user', color: '#2a78d6', peak: 34 },
     { key: 'system', label: 'system', color: '#1baf7a', peak: 12 },
-    { key: 'iowait', label: 'iowait', color: '#eb6834', peak: 7 },
+    { key: 'io_wait', label: 'io_wait', color: '#eb6834', peak: 7 },
     { key: 'irq', label: 'irq', color: '#eda100', peak: 3 },
     { key: 'steal', label: 'steal', color: '#e34948', peak: 2 },
   ].map(({ key, label, color, peak }, index) => ({

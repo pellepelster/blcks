@@ -29,18 +29,21 @@ const MEMORY_CHART = 'memory';
  * the eight validated hues the page metrics charts stack.
  *
  * Warm for time the machine chose to spend (`user`, `nice`), cool for time it was made to
- * (`system`, `irq`, `softirq`), and red for time it was kept from spending at all - `iowait`
+ * (`system`, `irq`, `soft_irq`), and red for time it was kept from spending at all - `io_wait`
  * waiting on a disk, `steal` taken by another tenant of the host.
+ *
+ * Keyed by the names the shipper emits, which are snake_case and not the ones `/proc/stat` uses:
+ * `io_wait`, not `iowait`. A mode under any other name still draws, in the unknown colour.
  */
 const CPU_MODE_COLORS: Record<string, string> = {
   user: '#2a78d6',
   system: '#1baf7a',
   nice: '#008300',
-  iowait: '#eb6834',
+  io_wait: '#eb6834',
   irq: '#eda100',
-  softirq: '#e87ba4',
+  soft_irq: '#e87ba4',
   steal: '#e34948',
-  idle: '#4a3aa7',
+  guest: '#4a3aa7',
 };
 
 /**
