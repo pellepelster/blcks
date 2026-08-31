@@ -123,8 +123,18 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             /** Where the takeout test restores its dump; a database of its own, so it proves one. */
             private const val RESTORED_DATABASE = "orders_restored"
 
+            /** And where it runs the sql the dump renders to, which is a different claim. */
+            private const val SQL_DATABASE = "orders_sql"
+
             /** Scratch on the machine, for handing the dump back to the pg_restore that reads it. */
             private const val REMOTE_DUMP = "/tmp/takeout.dump"
+
+            private const val REMOTE_SQL = "/tmp/takeout.sql"
+
+            /** The cluster's own binaries, run as the user its `pg_hba.conf` takes by peer. */
+            private const val AS_POSTGRES = "sudo -n -u postgres /usr/lib/postgresql/$VERSION/bin"
+
+            private const val SOCKET = "--host=/var/run/postgresql --port=${PostgresqlStandaloneService.PORT}"
 
             @JvmStatic
             @DynamicPropertySource
@@ -297,12 +307,13 @@ class PostgresqlStandaloneLibVirtIntegrationTest
 
         /**
          * The takeout path, all of it: a deployed instance with a row in it is exported, the
-         * archive is downloaded over the api the way a tenant downloads it, and what `pg_dump`
-         * produced is restored back into the instance and read out again. Nothing short of a
-         * restore says a dump is a backup rather than a file.
+         * archive is downloaded over the api the way a tenant downloads it, and what came out of
+         * `pg_dump` is read back two ways - as the sql it renders to, run statement by statement,
+         * and as the archive it is, restored straight into a database. Nothing short of that says
+         * a dump is a backup rather than a file.
          */
         @Test
-        fun `a takeout of a deployed instance is an archive that restores into a working database`() {
+        fun `a takeout of a deployed instance holds valid sql that restores into a working database`() {
             val registered = registerTenant()
             val api = tenantApi(registered)
 
@@ -368,20 +379,47 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             manifest["databases"].single()["name"].asText() shouldBe DATABASE
             manifest["databases"].single()["dumpBytes"].asLong() shouldBe entries.getValue("data/$DATABASE.dump").size.toLong()
 
-            // the roles the databases are owned by, and not a hash of anybody's password
+            // sql, and all of it: pg_dumpall writes that last line once it has written everything
+            // before it, so a stream that broke half way cannot carry it
             val globals = String(entries.getValue("data/globals.sql"))
             globals shouldContain "CREATE ROLE"
             globals shouldContain DATABASE
+            globals shouldContain "PostgreSQL database cluster dump complete"
+            // the passwords are blcks secrets; an archive anyone with the link holds is no place
+            // for the hashes of them
             globals shouldNotContain "SCRAM-SHA-256"
 
             connect(address, superuserPassword).use { connection ->
-                connection.createStatement().use { it.execute("CREATE DATABASE $RESTORED_DATABASE") }
+                connection.createStatement().use {
+                    it.execute("CREATE DATABASE $SQL_DATABASE")
+                    it.execute("CREATE DATABASE $RESTORED_DATABASE")
+                }
             }
 
-            restore(deployed, entries.getValue("data/$DATABASE.dump"))
+            onMachine(deployed, entries.getValue("data/$DATABASE.dump")) { ssh ->
+                // what the dump holds, written out as the sql that would recreate it. The
+                // identifiers are quoted because the dump was taken that way.
+                val sql = ssh.execute("$AS_POSTGRES/pg_restore --file=- $REMOTE_DUMP")
+                sql shouldContain "CREATE TABLE \"public\".\"numbers\""
+                sql shouldContain "COPY \"public\".\"numbers\""
+                sql shouldContain "PostgreSQL database dump complete"
 
-            connect(address, superuserPassword, database = RESTORED_DATABASE).use {
-                it.query("SELECT id FROM numbers") shouldBe "42"
+                // and it is valid sql rather than sql-shaped text: postgres parses and runs every
+                // statement of it, and ON_ERROR_STOP makes the first one it cannot fail the run
+                ssh.execute("$AS_POSTGRES/pg_restore --file=$REMOTE_SQL $REMOTE_DUMP")
+                ssh.execute(
+                    "$AS_POSTGRES/psql $SOCKET --dbname=$SQL_DATABASE --set=ON_ERROR_STOP=1 --quiet --file=$REMOTE_SQL",
+                )
+
+                // the archive also restores as an archive, which is how a tenant restores it
+                ssh.execute("$AS_POSTGRES/pg_restore $SOCKET --dbname=$RESTORED_DATABASE --exit-on-error $REMOTE_DUMP")
+            }
+
+            // both ways round: the row is there, which is what all of it was for
+            listOf(SQL_DATABASE, RESTORED_DATABASE).forEach { database ->
+                connect(address, superuserPassword, database = database).use {
+                    it.query("SELECT id FROM numbers") shouldBe "42"
+                }
             }
         }
 
@@ -391,35 +429,39 @@ class PostgresqlStandaloneLibVirtIntegrationTest
         ): JsonNode = api.get("/api/v1/takeouts/$takeoutId/status").successful().json()
 
         /**
-         * Restores [dump] into a database of its own on the instance it came from, with the
-         * machine's own `pg_restore` - the binaries that produced it, and the ones a tenant
-         * restoring elsewhere would have to match.
+         * Hands [block] a session on the machine the archive came from, with [dump] put back on it
+         * - so what reads the dump is the same `pg_dump` build that wrote it, which is also what a
+         * tenant restoring elsewhere has to match.
+         *
+         * The upload carries the local file's mode and a temporary file is created private to its
+         * owner, so without the chmod the postgres user could not read what it is handed.
          */
-        private fun restore(
+        private fun <T> onMachine(
             deployed: Deployed,
             dump: ByteArray,
-        ) {
+            block: (SSHClient) -> T,
+        ): T {
             val access = servers.sshAccess(deployed.server).shouldNotBeNull()
             val local = Files.createTempFile("takeout", ".dump")
 
             try {
                 Files.write(local, dump)
 
-                SSHClient(access.host, SSHKeyUtils.loadKey(access.privateKey), null, username = access.user).use { ssh ->
+                return SSHClient(access.host, SSHKeyUtils.loadKey(access.privateKey), null, username = access.user).use { ssh ->
                     ssh.upload(local, REMOTE_DUMP)
-
-                    val result =
-                        ssh.command(
-                            "sudo -n -u postgres /usr/lib/postgresql/$VERSION/bin/pg_restore " +
-                                "--host=/var/run/postgresql --port=${PostgresqlStandaloneService.PORT} " +
-                                "--dbname=$RESTORED_DATABASE --exit-on-error $REMOTE_DUMP",
-                        )
-
-                    withClue(result.stdErr) { result.exitCode shouldBe 0 }
+                    ssh.execute("chmod 0644 $REMOTE_DUMP")
+                    block(ssh)
                 }
             } finally {
                 Files.deleteIfExists(local)
             }
+        }
+
+        /** Runs [line] and hands back its stdout, failing with what it wrote to stderr. */
+        private fun SSHClient.execute(line: String): String {
+            val result = command(line)
+            withClue("'$line' said: ${result.stdErr}") { result.exitCode shouldBe 0 }
+            return result.stdOut
         }
 
         private fun entries(archive: ByteArray): Map<String, ByteArray> =
