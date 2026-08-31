@@ -5,8 +5,38 @@ import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import java.io.InputStream
 import java.io.OutputStream
 import java.time.Instant
+import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+
+/**
+ * Counts what passes through and turns [close] into a flush: a producer handed one entry of an
+ * archive must not be able to close the archive itself.
+ */
+private class CountingOutputStream(
+    private val delegate: OutputStream,
+) : OutputStream() {
+    var count = 0L
+        private set
+
+    override fun write(byte: Int) {
+        delegate.write(byte)
+        count++
+    }
+
+    override fun write(
+        buffer: ByteArray,
+        offset: Int,
+        length: Int,
+    ) {
+        delegate.write(buffer, offset, length)
+        count += length
+    }
+
+    override fun flush() = delegate.flush()
+
+    override fun close() = delegate.flush()
+}
 
 /**
  * Writes entries into an open archive. Content is streamed rather than handed over as
@@ -29,6 +59,41 @@ class TakeoutZipSink internal constructor(
         )
         content().use { it.copyTo(zip) }
         zip.closeEntry()
+    }
+
+    /**
+     * Opens an entry and hands [content] the stream to fill it, for a producer that writes rather
+     * than reads - the output of a command arriving as it runs. Returns the bytes it wrote, which
+     * is the only place they can be counted: the archive knows the compressed size, not this one.
+     *
+     * [compress] off stores the entry as it arrives. Content a producer already compressed gains
+     * nothing from being deflated a second time, and pays for it in cpu on every byte.
+     */
+    fun stream(
+        name: String,
+        lastModified: Instant? = null,
+        compress: Boolean = true,
+        content: (OutputStream) -> Unit,
+    ): Long {
+        // the level applies to entries opened after it is set, so it goes before putNextEntry
+        // and is put back before anything else is written
+        if (!compress) zip.setLevel(Deflater.NO_COMPRESSION)
+
+        try {
+            zip.putNextEntry(
+                ZipEntry(validName(name)).apply {
+                    lastModified?.let { time = it.toEpochMilli() }
+                },
+            )
+
+            val counting = CountingOutputStream(zip)
+            content(counting)
+            zip.closeEntry()
+
+            return counting.count
+        } finally {
+            if (!compress) zip.setLevel(Deflater.DEFAULT_COMPRESSION)
+        }
     }
 
     fun json(

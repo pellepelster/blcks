@@ -14,7 +14,8 @@ import { EntityOverviewPanel } from '../../shared';
 
 /**
  * Read-only shell for services of type `postgresql-standalone`: what the instance is, what a
- * client needs to reach it, and what it says while it runs. There is no edit action and no
+ * client needs to reach it, what it says while it runs, and takeouts of what it holds. There is
+ * no edit action and no
  * version history - the name and the version are chosen on create and nothing about such a
  * service changes afterwards.
  *

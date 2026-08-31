@@ -18,6 +18,7 @@ import de.solidblocks.cloud.api.resources.BaseInfrastructureResource
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.log.ActivityLogMessage
 import de.solidblocks.cloud.backend.server.ServerService
+import de.solidblocks.cloud.backend.takeout.TakeoutZipSink
 import de.solidblocks.cloud.controller.providers.ServerResourcesFactoryRegistry
 import de.solidblocks.cloud.controller.service.ServiceManager
 import de.solidblocks.cloud.controller.service.ServiceService
@@ -79,6 +80,7 @@ class PostgresqlStandaloneService(
     private val secretService: SecretService,
     private val victoriaLogsProperties: VictoriaLogsProperties,
     private val logsTokenMinter: LogsTokenMinter,
+    private val postgresqlDump: PostgresqlDump,
     @Lazy private val serviceService: ServiceService,
 ) : ServiceManager {
     override val type = TYPE
@@ -641,6 +643,26 @@ class PostgresqlStandaloneService(
             victoriaMetricsUrl = victoriaLogsProperties.effectiveMetricsIngestUrl,
             scrapeEndpoints = listOfNotNull(exporter?.metricsUrl),
         )
+    }
+
+    override val supportsTakeout = true
+
+    /**
+     * The export needs the superuser password to ask the cluster what there is to dump; the dumps
+     * themselves are authenticated by the machine. Reading the secret stays here, where the rest of
+     * this service's secrets are read.
+     */
+    override fun createTakeout(
+        deployment: DeploymentEntity,
+        zip: TakeoutZipSink,
+        permissions: ResourcePermissions,
+    ) {
+        val service = deployment.service
+        val password =
+            password(service.id)
+                ?: throw IllegalStateException("${service.logText()} has no superuser password")
+
+        postgresqlDump.createTakeout(deployment, version(deployment), password, zip)
     }
 
     private fun version(deployment: DeploymentEntity): Int = config(deployment).version
