@@ -5,5 +5,6 @@
  * from lazily loaded routes.
  */
 export { TimeSeriesChart } from './time-series-chart';
+export type { SeriesSummary } from './time-series-chart';
 export { CHART_SURFACE, bucketLabel, toChartData, toChartOptions } from './chart-config';
 export type { ChartInputs, TimeSeries, TimeSeriesStyle } from './chart-config';
