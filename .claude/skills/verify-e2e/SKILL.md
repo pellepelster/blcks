@@ -5,42 +5,34 @@ description: Verify changes end-to-end against the real local stack in the blcks
 
 # verify-e2e
 
-Exercise the real app from a clean state. Run the steps **in order**.
+Exercise the real app rather than a test double. Run the steps **in order**.
 
-## 1. Kill running dev instances
+## 1. Have the app running
 
-Stale processes cause port conflicts and misleading results:
+The suite drives a running app - `AppFlows` points Playwright at `http://localhost:4200` and
+`http://localhost:8080` - and starts nothing itself. Keycloak (:8081) and Mailpit (:8025) have to
+be up too, since the registration journeys go through both.
 
-```bash
-eval "$(mise activate zsh)"
-./gradlew --stop
-pkill -f "bootRun" || true      # backend
-pkill -f "ng serve" || true     # frontend
-pkill -f "npm start" || true
-```
+**Use the `local-dev` skill for this**, and follow it as written: it covers the docker stack, the
+two dev servers, what to poll to know each is up, and the seed data. Do not restate its commands
+here or improvise around them - in particular, `env:local:clean-start` destroys the local
+environment and `local-dev` says to ask before running it.
 
-## 2. Start the local environment
+Nothing about this suite needs a wiped environment: every journey mints its accounts with a
+timestamp suffix, so a rerun against an environment that has already been used is fine. Clear the
+environment only for a reason of its own, and only after asking.
 
-```bash
-mise env:local:clean-start
-```
-
-Cleans, regenerates, builds the Keycloak image and brings up the base + core stacks (`--wait`).
-
-## 3. Run the app
-
-`mise dev:run` starts the backend (`bootRun`) and frontend (`npm start`) dev servers - both
-long-running, so **start it in the background** and wait until both are healthy.
-
-If the change needs seed data, run `mise dev:seed` once the backend is up. It registers the
-`tenant1` user, the `hetzner-cloud-shared` and `libvirt-local` providers, and the `CX23`/`CX33`
-(hetzner) and `small`/`large` (libvirt) server types. It reads a hcloud token from `pass`, so it
-fails without that entry.
-
-## 4. Run the e2e tests
+## 2. Run the e2e tests
 
 ```bash
-mise dev:test:e2e
+mise run dev:test:e2e
 ```
 
-Report the outcome faithfully: surface failing output, and say so if a step was skipped.
+The Playwright suite, `@Tag("e2e")`, which `test` and `check` exclude - `TEST_INCLUDE_E2E=1` is
+what the task adds. Every Keycloak step is screenshotted to
+`blcks-e2e/build/screenshots/<test>/`, which is the first place to look at a failure.
+
+## 3. Report what happened
+
+Faithfully: surface the failing output, and say plainly if a step was skipped or an environment
+problem stopped the run. A suite that did not run is not a suite that passed.

@@ -21,8 +21,28 @@ starting anything:
 ss -ltn | grep -qE ':8081|:8888' && echo "stack up" || echo "stack down"
 ```
 
-Down: `mise run env:local:clean-start`. It resets and rebuilds everything, so only run it when
-the stack really is down or is wedged - it destroys the local data.
+Up: go to step 2, and leave the stack alone. It is meant to outlive a dev server restart.
+
+Down or wedged, the way back is:
+
+```bash
+mise run env:local:clean-start
+```
+
+> [!WARNING]
+> **Ask first, every time.** This is not a start command. It runs `env:local:clean` before it
+> starts anything, which takes both docker stacks down `--volumes` - the application database,
+> the Keycloak realm and the log store all go with them. Every tenant, service, deployment and
+> machine record in the local environment is destroyed, and the reader has to seed and click
+> them back. There is no undo and no dump unless someone ran `mise run dev:data:dump` first.
+>
+> Ask, name what will be lost, and wait for an answer. "The stack looks down" is not consent,
+> and neither is a request to start the app. If the answer does not come, say the stack is down
+> and stop there rather than clearing it to get going.
+
+It also regenerates code, rebuilds the Keycloak image and re-runs both terraform stacks, so it
+takes minutes. When only the data is wanted back and the stack is otherwise healthy,
+`mise run dev:data:restore` reloads the last dump without destroying anything.
 
 ## 2. Backend
 
@@ -88,4 +108,6 @@ pkill -f "bootRun"; pkill -f "ng serve"; ./gradlew --stop
 `./gradlew --stop` matters for the backend: the `-t` watcher is a Gradle daemon and outlives a
 killed `bootRun`, and the next start then fights it for the build directory.
 
-Leaving the docker stack up between runs is normal - only `env:local:clean-start` tears it down.
+Stopping the dev servers leaves the docker stack up, which is what should happen: the data lives
+there, and the next start wants it. Nothing in this skill tears it down - `env:local:clean-start`
+is the only thing that does, and it is not to be run without asking (step 1).
