@@ -11,7 +11,7 @@ import de.solidblocks.base.entities.TakeoutResourceId
 import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.base.entities.UserResourceId
 
-/** Locally attached storage, or storage attached over the network - see ARCHITECTURE.md. */
+/** Locally attached storage, or storage attached over the network - see doc/STORAGE.md. */
 enum class StorageType(
     val directory: String,
 ) {

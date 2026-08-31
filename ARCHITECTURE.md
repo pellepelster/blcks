@@ -88,7 +88,7 @@ result, and `.id` / `.uuid` marks exactly where a value stops being an entity
 reference and becomes text, so the places worth auditing are the places those calls
 appear.
 
-The [storage layout](#storage-layout) depends on this: a path segment is a resource
+The [storage layout](doc/STORAGE.md) depends on this: a path segment is a resource
 id, and the type is what guarantees it is the id of the entity the path claims it
 belongs to.
 
@@ -108,132 +108,7 @@ code that creates it.
 
 ## Storage layout
 
-Every byte a machine keeps on disk lives at a path this layout derives. A path is
-never assembled at a call site, and never built from anything a human can change.
-
-### Roots
-
-A machine has at most two storage types, mounted at `/storage/<type>`. Nothing is
-stored at `/storage` itself.
-
-| Type     | Is                                                       |
-| -------- | -------------------------------------------------------- |
-| `local`  | attached to the machine; lives and dies with it           |
-| `volume` | attached over the network; survives, and can be moved     |
-
-Each carries exactly two roots:
-
-```
-/storage/<type>/data      live data - what a service reads and writes while it runs
-/storage/<type>/backup    backup repositories - what a restore reads
-```
-
-They never overlap, so no single wrong segment points a restore at live data. Both
-carry the same structure underneath: a repository's path is its data's path with
-the root swapped. A repository is a backup whatever it belongs to - pgBackRest,
-restic and the volume snapshot all live below `backup`.
-
-### Paths
-
-```
-/storage/<type>/data/<data type>                                     platform's own
-/storage/<type>/data/tenants/<t>                                     a tenant's
-/storage/<type>/data/tenants/<t>/services/<s>/<data type>            a service's own files
-/storage/<type>/data/tenants/<t>/environments/<e>/services/<s>/<dt>  a deployment's, on a machine
-
-/storage/volume/data/caddy          e.g. the ingress caddy's certificates, config and logs
-/storage/volume/data/postgresql     e.g. the controller's own database
-```
-
-Each owning entity contributes two segments: the plural of its kind (`tenants`,
-`services`, `environments`, `deployments`, `servers`) then its **own** resource id,
-outermost first. Never a composite - `environmentResourceId` renders
-`<tenant>-<environment>` for the provider account, but a path segment uses the bare
-id, or two spellings of one path would exist.
-
-Which entities appear follows from the context, not from preference:
-
-- **On a machine** the data belongs to a deployment, which names an environment and
-  a service, so both appear.
-- **In the blob store** a service's own files belong to it across every deployment,
-  and no environment appears. A service is not scoped to an environment - it is
-  owned by a resource group under a tenant, and an environment reaches it only
-  through a deployment.
-- Data owned by a tenant and nothing smaller stops at the tenant directory.
-
-The last segment is always the **data type**, owned exclusively by one subsystem, so
-two subsystems of one service never share a directory:
-
-```
-/storage/local/data/tenants/<t>/environments/<e>/services/<s>/postgresql
-/storage/local/backup/tenants/<t>/environments/<e>/services/<s>/pgbackrest
-```
-
-### Why data cannot be overwritten by accident
-
-The layout is the guard, not the code using it. Each rule removes one way two
-things end up at one path:
-
-- **Every segment is a resource id, never a name.** A name is unique only inside its
-  parent and can be taken again by a new entity once the old one is gone.
-- **A path is complete or it is not used.** No prefix of a data directory is itself
-  a data directory.
-- **Every path is derived in one place** - `ModelConstants`, then the role variable
-  it is passed in.
-- **Nothing writes to `/storage/<type>` unless the intended filesystem is mounted
-  there.** A volume that failed to mount fails the run rather than filling the local
-  disk with data the next successful mount hides.
-- **Created, never replaced.** A filesystem only on a device that has none; a data
-  directory only if absent. Provisioning adds and updates, it does not remove.
-- **Initialising into a non-empty data directory fails.** A database initialises
-  into an empty directory or not at all.
-
-### Every role takes a finished path
-
-An ansible role receives absolute paths and joins nothing. It never learns a
-tenant, environment or service id in order to build a path from it, and declares no
-default for a path data goes to - a default is a path built inside the role.
-
-A path variable a role stores data under is **required**, and the caller passes what
-`ModelConstants` derived. `vector_service_data_dir` is the shape to copy: the role
-gets the resource ids because it labels log records with them, and the directory
-separately, already finished.
-
-This holds for the roots themselves: `storage_volume_dir` and `storage_local_dir`
-are required, and `StorageRole` defaults them from `StorageConstants`. A default in
-the role would put the two roots in the role's own file as well as in the constants
-every path below them is derived from, and the machine's roots and those paths would
-then agree only for as long as nobody edited one of them.
-
-The same holds for a device a role mounts: `storage_volume_device` is required, and
-the caller resolves it from the machine. Nothing a role needs is optional because it
-happens to be knowable only late - `AnsibleRoles` takes a block that assembles its
-roles when they are applied, so what only the running machine knows is looked up
-there instead of leaving a hole for someone downstream to fill.
-
-Two things a role may still do:
-
-- **Name a location that is not ours to place** - `/etc/vector`, `/opt/<id>`,
-  `/etc/postgresql/<version>/<instance>` - where the software or the FHS decides.
-  No tenant data goes there.
-- **Descend below the path it was given**, as long as what it appends is its own
-  invariant and not an entity's identity. The postgres role appends
-  `<instance id>/<version>`: a cluster restores only into its own major version, and
-  two instances must not share a directory.
-
-### Where a path comes from
-
-`ModelConstants` is the only place a storage path is assembled - typed entity ids
-in, finished absolute path out.
-
-The directory names, the single rendering of the tenant chain, and the two storage
-roots live in `StorageConstants` in `blcks-base`, the common parent of the model, the
-blob store and the ansible roles. The roots are there rather than in `ModelConstants`
-because `StorageRole` has to be given the root it prepares and cannot reach the model.
-Two implementations of one layout can disagree, and a disagreement puts a reader at a
-path the writer never wrote to.
-
-Load-bearing today: the directory caddy serves a page from is
-`ModelConstants.pageDataDir`, built from the segments the page's own `BlobPath` is
-built from - so the web server is rooted at the directory the storage writes to by
-construction, not by two pieces of code agreeing to stay in step.
+Every byte a machine keeps on disk lives at a path derived in `ModelConstants` and
+handed to a role finished - never assembled at a call site, never built from anything
+a human can change. The roots, the path shapes, and what a role may still join are in
+[doc/STORAGE.md](doc/STORAGE.md).
