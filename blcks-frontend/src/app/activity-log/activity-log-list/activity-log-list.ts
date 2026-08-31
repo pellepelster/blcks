@@ -44,7 +44,8 @@ export class ActivityLogList {
   });
   protected readonly total = computed(() => this.pageData().total);
 
-  private readonly pageChanged = new Subject<void>();
+  /** A page change and the refresh button both ask for the next read now, not on the next tick. */
+  private readonly reload = new Subject<void>();
 
   /** The log grows on its own while the page is open, so it is polled rather than loaded. */
   constructor() {
@@ -52,13 +53,17 @@ export class ActivityLogList {
       () => this.activityLogService.listTenantActivityLog(this.page(), PAGE_SIZE),
       REFRESH_INTERVAL_MS,
       { loading: this.loading, error: this.loadError, value: this.pageData },
-      this.pageChanged,
+      this.reload,
     );
   }
 
   protected onPageChange(page: number): void {
     this.page.set(page);
-    this.pageChanged.next();
+    this.reload.next();
+  }
+
+  protected refresh(): void {
+    this.reload.next();
   }
 
   protected severityClass(severity: string): string {

@@ -12,13 +12,6 @@ import type { Messages } from './messages.en';
  */
 export const de: Messages = {
   common: {
-    chart: {
-      view: 'Ansicht',
-      chart: 'Diagramm',
-      table: 'Tabelle',
-      time: 'Zeit',
-      total: 'Gesamt',
-    },
     loading: 'Wird geladen…',
     cancel: 'Abbrechen',
     close: 'Schließen',
@@ -34,6 +27,7 @@ export const de: Messages = {
     select: 'Auswählen…',
     back: 'Zurück',
     continue: 'Weiter',
+    refresh: 'Aktualisieren',
     checking: 'Wird geprüft…',
     list: {
       errorText: 'Daten konnten nicht geladen werden.',
@@ -150,6 +144,7 @@ export const de: Messages = {
       errorText: 'Das Deployment konnte nicht geladen werden.',
       tab: {
         logs: 'Logs',
+        metrics: 'Metriken',
       },
       logs: {
         errorText: 'Die Logs konnten nicht geladen werden.',
@@ -157,7 +152,6 @@ export const de: Messages = {
         searchPlaceholder: 'Nachrichten durchsuchen…',
         live: 'Live',
         deploymentOnly: 'Nur dieses Deployment',
-        refresh: 'Aktualisieren',
         column: {
           version: 'Version',
           time: 'Zeit',
@@ -510,6 +504,26 @@ export const de: Messages = {
         received: 'empfangen',
         transmitted: 'gesendet',
       },
+    },
+    deploy: {
+      action: 'Ausrollen…',
+      title: '{service} ausrollen',
+      intro: 'Was das in jeder Umgebung bedeutet:',
+      errorText: 'Die Umgebungen konnten nicht geladen werden.',
+      emptyText: 'Es gibt keine Umgebung zum Ausrollen.',
+      upToDate: 'aktuell',
+      first: 'erster Rollout',
+      serverType: 'Servertyp für erste Rollouts',
+      chooseServerType: 'Servertyp wählen',
+      submit: plural({
+        one: '{count} Umgebung ausrollen',
+        other: '{count} Umgebungen ausrollen',
+      }),
+      submitting: 'Wird ausgerollt…',
+      deployed: 'ausgerollt',
+      failed: 'Der Rollout ist fehlgeschlagen.',
+      done: 'Fertig. Was in jeder Umgebung passiert ist:',
+      allDeployments: 'Zu den Rollouts',
     },
     view: {
       notFound: 'Service nicht gefunden.',
