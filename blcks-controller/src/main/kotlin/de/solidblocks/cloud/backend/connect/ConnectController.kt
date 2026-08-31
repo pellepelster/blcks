@@ -3,6 +3,7 @@ package de.solidblocks.cloud.backend.connect
 import de.solidblocks.base.entities.ConnectDeviceId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.backend.connect.model.ConnectDeviceResponse
+import de.solidblocks.cloud.backend.connect.model.ConnectInfoResponse
 import de.solidblocks.cloud.backend.connect.model.ConnectRequest
 import de.solidblocks.cloud.backend.connect.model.ConnectResponse
 import de.solidblocks.cloud.backend.connect.model.toResponse
@@ -32,6 +33,20 @@ import java.util.UUID
 class ConnectController(
     private val connectService: ConnectService,
 ) {
+    /**
+     * What connecting to this service would involve: which ports it exports and which environments
+     * it runs in. Read-only, which is what the console needs - the POST below enrols a device, and
+     * a browser has no device key to enrol.
+     */
+    @Operation(operationId = "getServiceConnectInfo")
+    @GetMapping(value = ["/services/{id}/connect"])
+    fun info(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+    ): ConnectInfoResponse =
+        connectService.info(ServiceId(id), principal.permissions())?.toResponse()
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
     /**
      * Asks for access to a service from this machine.
      *

@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.backend.connect.model
 
 import de.solidblocks.cloud.backend.connect.ConnectAccess
+import de.solidblocks.cloud.backend.connect.ConnectInfo
 import de.solidblocks.cloud.controller.service.model.ServiceConnectPort
 import de.solidblocks.cloud.model.connect.ConnectDeviceEntity
 
@@ -57,6 +58,34 @@ data class ConnectDeviceResponse(
     val created: String,
     val lastSeen: String?,
 )
+
+/** One environment the service is deployed in, as the connect page offers it. */
+data class ConnectEnvironmentResponse(
+    val id: String,
+    val name: String,
+)
+
+/**
+ * What the console shows on a service's connect page: the command's ingredients, rather than a
+ * tunnel. Nothing here enrols anything.
+ */
+data class ConnectInfoResponse(
+    val serviceName: String,
+    val serviceType: String,
+    /** False when the service type exports nothing, so there is no tunnel worth opening. */
+    val connectable: Boolean,
+    val ports: List<ConnectPortResponse>,
+    val environments: List<ConnectEnvironmentResponse>,
+)
+
+fun ConnectInfo.toResponse() =
+    ConnectInfoResponse(
+        serviceName = serviceName,
+        serviceType = serviceType,
+        connectable = ports.isNotEmpty(),
+        ports = ports.map { it.toResponse() },
+        environments = environments.map { ConnectEnvironmentResponse(it.id, it.name) },
+    )
 
 fun ConnectAccess.toResponse() =
     ConnectResponse(

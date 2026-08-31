@@ -44,6 +44,25 @@ data class ConnectAccess(
     val ports: List<ServiceConnectPort>,
 )
 
+/** One environment a service is deployed in, as something to connect to. */
+data class ConnectEnvironment(
+    val id: String,
+    val name: String,
+)
+
+/**
+ * What connecting to a service would involve, without doing any of it.
+ *
+ * A service type that exports no ports has none here, and there is nothing to connect to - which is
+ * a thing to say on the page rather than an error.
+ */
+data class ConnectInfo(
+    val serviceName: String,
+    val serviceType: String,
+    val ports: List<ServiceConnectPort>,
+    val environments: List<ConnectEnvironment>,
+)
+
 /**
  * Owns the connect devices of a tenant.
  *
@@ -88,6 +107,37 @@ class ConnectService(
         id: ConnectDeviceId,
         permissions: ResourcePermissions,
     ): ConnectDeviceEntity? = repository.get(id, permissions)
+
+    /**
+     * What a person needs to know before connecting to [service]: which ports it exports and which
+     * environments it runs in.
+     *
+     * Read-only, unlike [connect]. The console shows this, and the console has no device key of its
+     * own - asking it to call [connect] would enrol a device that can never open a tunnel.
+     */
+    fun info(
+        service: ServiceId,
+        permissions: ResourcePermissions,
+    ): ConnectInfo? {
+        val resolvedService = serviceService.get(service, permissions) ?: return null
+        val manager = serviceManagerRegistry.byType(resolvedService.type) ?: return null
+
+        val ports = manager.connectPorts(resolvedService, serviceService.getConfiguration(service, permissions).orEmpty())
+
+        return ConnectInfo(
+            serviceName = resolvedService.name.name,
+            serviceType = resolvedService.type,
+            ports = ports,
+            environments =
+                deploymentService.listActive(service, permissions).map {
+                    ConnectEnvironment(
+                        it.environment.id.uuid
+                            .toString(),
+                        it.environment.name.name,
+                    )
+                },
+        )
+    }
 
     /**
      * Retires a device. The peer stays on every machine until each is reconciled, so this is

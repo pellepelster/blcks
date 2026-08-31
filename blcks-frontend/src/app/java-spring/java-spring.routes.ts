@@ -8,6 +8,7 @@ import { JavaSpringLogs } from './java-spring-logs/java-spring-logs';
 import { JavaSpringMetrics } from './java-spring-metrics/java-spring-metrics';
 import { JavaSpringVersion } from './java-spring-version/java-spring-version';
 import { JavaSpringView } from './java-spring-view/java-spring-view';
+import { ServiceConnect } from '../services/service-connect/service-connect';
 
 // Type-scoped section under /services/java-spring, mirroring pages.routes.ts: the list
 // and the read-only view at /services/java-spring/:id, whose `configuration` and `logs` tabs are
@@ -36,6 +37,7 @@ export const javaSpringRoutes: Routes = [
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'configuration' },
       { path: 'configuration', component: JavaSpringConfiguration },
+      { path: 'connect', component: ServiceConnect },
       { path: 'logs', component: JavaSpringLogs },
       { path: 'metrics', component: JavaSpringMetrics },
     ],

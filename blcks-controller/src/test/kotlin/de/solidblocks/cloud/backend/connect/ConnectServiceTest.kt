@@ -28,6 +28,7 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminP
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -267,6 +268,48 @@ class ConnectServiceTest
         }
 
         private fun peersOf(fixture: Fixture) = connectService.wireguardPeers(fixture.tenant.id, fixture.tenant.permissions)
+
+        @Test
+        fun `info reports the ports and the environments without enrolling anything`() {
+            val fixture = deployedPostgres()
+
+            val info = connectService.info(fixture.service, fixture.tenant.permissions)!!
+
+            info.serviceName shouldBe "svc"
+            info.serviceType shouldBe PostgresqlStandaloneService.TYPE
+            info.ports.single().name shouldBe "postgresql"
+            info.environments.single().name shouldBe "default"
+            // the console has no device key, so looking at the page must not make a device
+            connectService.list(fixture.tenant.id, fixture.tenant.permissions) shouldHaveSize 0
+        }
+
+        @Test
+        fun `info reports no ports for a service type that exports nothing`() {
+            val tenant = provisionTenant()
+            val service = createPage(serviceService, tenant, "site")
+
+            val info = connectService.info(service.id, tenant.permissions)!!
+
+            info.ports shouldHaveSize 0
+            info.serviceType shouldBe PagesService.TYPE
+        }
+
+        @Test
+        fun `info reports every environment the service is deployed in`() {
+            val fixture = deployedPostgres()
+            deployAlsoInto(fixture, "staging")
+
+            val info = connectService.info(fixture.service, fixture.tenant.permissions)!!
+
+            info.environments.map { it.name }.toSet() shouldBe setOf("default", "staging")
+        }
+
+        @Test
+        fun `info has nothing to say about an unknown service`() {
+            val tenant = provisionTenant()
+
+            connectService.info(ServiceId(newId()), tenant.permissions).shouldBeNull()
+        }
 
         @Test
         fun `delete retires a device`() {

@@ -259,6 +259,7 @@ export const de: Messages = {
       actions: 'Service-Aktionen',
       tab: {
         configuration: 'Konfiguration',
+        connect: 'Verbinden',
         logs: 'Protokoll',
         metrics: 'Metriken',
       },
@@ -289,6 +290,7 @@ export const de: Messages = {
       tab: {
         configuration: 'Konfiguration',
         connection: 'Verbindung',
+        connect: 'Verbinden',
         logs: 'Logs',
         metrics: 'Metriken',
       },
@@ -463,6 +465,44 @@ export const de: Messages = {
     },
   },
   services: {
+    connect: {
+      description:
+        'Erreiche diesen Service von deinem eigenen Rechner mit der blcks CLI. Sie öffnet einen ' +
+        'lokalen Port und schickt, was sie empfängt, durch einen Tunnel an die Maschine des Services.',
+      errorText: 'Die Verbindungsdaten konnten nicht geladen werden.',
+      command: 'Das hier ausführen',
+      copyCommand: 'den Connect-Befehl',
+      notConnectable:
+        'Dieser Service-Typ wird über den blcks-Ingress ausgeliefert und läuft auf keiner eigenen ' +
+        'Maschine. Es gibt nichts, wohin ein Tunnel führen könnte.',
+      notDeployed: 'Deploye den Service zuerst. Vorher gibt es keine Maschine zu erreichen.',
+      ports: {
+        title: 'Ports',
+        one: 'Dieser Service exportiert einen Port, und die CLI nimmt ihn.',
+        several: 'Dieser Service exportiert mehrere Ports. Wähle einen mit --port aus.',
+        column: {
+          name: 'Name',
+          port: 'Port',
+          description: 'Beschreibung',
+        },
+      },
+      devices: {
+        title: 'Geräte',
+        description:
+          'Die Rechner, die deine Services erreichen dürfen. Ein Rechner meldet sich beim ersten ' +
+          'Verbinden selbst an, mit einem Schlüssel, den er erzeugt und behält.',
+        errorText: 'Die Geräte konnten nicht geladen werden.',
+        emptyText: 'Noch keine Geräte. Das erste `blcks connect` meldet den Rechner an.',
+        remove: 'Entfernen',
+        removeHint:
+          'Ein entferntes Gerät kann sich nicht mehr verbinden, sobald jede Maschine abgeglichen wurde.',
+        column: {
+          device: 'Gerät',
+          address: 'Adresse',
+          lastSeen: 'Zuletzt benutzt',
+        },
+      },
+    },
     list: {
       title: 'Services',
       subtitle: 'Alles, was du auf blcks betreibst, unabhängig vom Typ.',
