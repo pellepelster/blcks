@@ -118,7 +118,7 @@ argument_specs:
         description: >-
           Directory Vector keeps its journal cursor in. Required and absolute: the
           role holds the ids it labels records with but must not join them into a
-          path of its own, so the caller passes the finished one (see ARCHITECTURE.md).
+          path of its own, so the caller passes the finished one (see doc/STORAGE.md).
       vector_service_stream_fields:
         type: list
         elements: str

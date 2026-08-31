@@ -34,7 +34,7 @@
       ('{{ storage_volume_dir }}') must not lie inside each other
 
 # The layout's roots. Spelled here, in the role that creates them, so nothing
-# else joins '/data' or '/backup' onto a directory of its own (see ARCHITECTURE.md).
+# else joins '/data' or '/backup' onto a directory of its own (see doc/STORAGE.md).
 - name: Resolve the directories below the storage roots
   ansible.builtin.set_fact:
     storage_volume_data_dir: "{{ storage_volume_dir }}/data"

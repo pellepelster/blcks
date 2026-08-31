@@ -9,7 +9,7 @@ What the names in [ARCHITECTURE.md](ARCHITECTURE.md#naming) stand for: which cla
 - Secrets cross the model boundary only as `EncryptedSecret`; services own encryption and keys, repositories never see plaintext.
 - **Every stored file goes through `BinaryStorage`, addressed by a `BlobPath`** - no `java.nio.file` writing, no path built from a configured root, no path stored in the database.
   - Exception: **scratch for an external process** needing a real path (`AnsibleRolesProvisioner`'s inventory; `LibvirtWrapper`'s domain XML, seeds and images). Throwaway, never tenant data, never outlives the call.
-- Paths on a machine follow the [storage layout](ARCHITECTURE.md#storage-layout): derived in `ModelConstants`, passed to a role, never assembled at a call site.
+- Paths on a machine follow the [storage layout](doc/STORAGE.md): derived in `ModelConstants`, passed to a role, never assembled at a call site.
 - Required `<Type>Request` attributes are non-nullable; only genuinely optional inputs are nullable.
 - **The frontend references an entity by id, never name**: a `UUID` in the request, the `id` on the `<Type>Response`. Name lookups stay where a human types one - the admin API and `blcks-admin-cli`.
 

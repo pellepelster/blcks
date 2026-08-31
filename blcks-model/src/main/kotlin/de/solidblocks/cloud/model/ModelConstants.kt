@@ -87,7 +87,7 @@ object ModelConstants {
     // the root caddy is told to serve - takes a finished path from here, so a path cannot be
     // half-built in one place and finished in another, and the two halves cannot drift onto
     // different data. The directory names come from StorageConstants, which the blob store
-    // renders its addresses with too. See ARCHITECTURE.md.
+    // renders its addresses with too. See doc/STORAGE.md.
 
     /**
      * Mount point of a storage type: `/storage/<type>`. Rendered in `StorageConstants`, because
