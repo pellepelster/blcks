@@ -305,7 +305,12 @@ export const en = {
         connection: 'Connection',
         logs: 'Logs',
         metrics: 'Metrics',
+        exports: 'Exports',
       },
+    },
+    exports: {
+      description:
+        'Export every database on this instance as a zip archive of dumps. Preparing one takes a while; the archive is deleted after a few days.',
     },
     connection: {
       errorText: 'Could not load the connection details.',
@@ -345,21 +350,6 @@ export const en = {
     exports: {
       description:
         'Export everything this page has published as a zip archive. Preparing one takes a while; the archive is deleted after a few days.',
-      action: 'New export',
-      pendingHint: 'An export is already running.',
-      errorText: 'Could not load the exports.',
-      emptyText: 'No exports yet.',
-      column: {
-        export: 'Export',
-        size: 'Size',
-        expires: 'Expires',
-      },
-      download: 'Download',
-      createFailed: 'Could not start the export.',
-      downloadFailed: 'Could not download the archive.',
-      notFinished: 'The export is not finished yet.',
-      gone: 'The archive has expired and is no longer available.',
-      notFound: 'The export no longer exists.',
     },
     metrics: {
       errorText: 'Could not load the metrics.',
@@ -505,6 +495,23 @@ export const en = {
       notFound: 'Service not found.',
       back: 'Back to overview',
       failed: 'Could not update service.',
+    },
+    exports: {
+      action: 'New export',
+      pendingHint: 'An export is already running.',
+      errorText: 'Could not load the exports.',
+      emptyText: 'No exports yet.',
+      column: {
+        export: 'Export',
+        size: 'Size',
+        expires: 'Expires',
+      },
+      download: 'Download',
+      createFailed: 'Could not start the export.',
+      downloadFailed: 'Could not download the archive.',
+      notFinished: 'The export is not finished yet.',
+      gone: 'The archive has expired and is no longer available.',
+      notFound: 'The export no longer exists.',
     },
     logs: {
       environment: 'Environment',

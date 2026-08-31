@@ -1,15 +1,15 @@
 <div class="page">
   <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
-    <p class="text-muted mb-0">{{ t().pages.exports.description }}</p>
+    <p class="text-muted mb-0">{{ description() }}</p>
     <div class="page-actions">
       <button
         type="button"
         class="btn btn-primary"
         [disabled]="submitting() || pending()"
-        [title]="pending() ? t().pages.exports.pendingHint : ''"
+        [title]="pending() ? t().services.exports.pendingHint : ''"
         (click)="create()"
       >
-        + {{ t().pages.exports.action }}
+        + {{ t().services.exports.action }}
       </button>
     </div>
   </div>
@@ -19,19 +19,19 @@
   @if (loading()) {
     <p class="text-muted">{{ t().common.loading }}</p>
   } @else if (loadError()) {
-    <div class="alert alert-danger" role="alert">{{ t().pages.exports.errorText }}</div>
+    <div class="alert alert-danger" role="alert">{{ t().services.exports.errorText }}</div>
   } @else if (takeouts().length === 0) {
-    <p class="text-muted">{{ t().pages.exports.emptyText }}</p>
+    <p class="text-muted">{{ t().services.exports.emptyText }}</p>
   } @else {
     <div class="card overflow-hidden">
       <table class="table table-hover align-middle mb-0">
         <thead>
           <tr>
-            <th scope="col" class="label-mono">{{ t().pages.exports.column.export }}</th>
+            <th scope="col" class="label-mono">{{ t().services.exports.column.export }}</th>
             <th scope="col" class="label-mono">{{ t().common.column.status }}</th>
-            <th scope="col" class="label-mono">{{ t().pages.exports.column.size }}</th>
+            <th scope="col" class="label-mono">{{ t().services.exports.column.size }}</th>
             <th scope="col" class="label-mono">{{ t().common.column.created }}</th>
-            <th scope="col" class="label-mono">{{ t().pages.exports.column.expires }}</th>
+            <th scope="col" class="label-mono">{{ t().services.exports.column.expires }}</th>
             <th scope="col"></th>
           </tr>
         </thead>
@@ -58,7 +58,7 @@
                     [disabled]="downloading() === takeout.id"
                     (click)="download(takeout)"
                   >
-                    {{ t().pages.exports.download }}
+                    {{ t().services.exports.download }}
                   </button>
                 }
               </td>
