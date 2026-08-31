@@ -3,10 +3,12 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 
-import { PageExports } from './page-exports';
+import { ServiceExports } from './service-exports';
 import { TakeoutResponse } from '../../api';
 
 const SERVICE = 'service-1';
+
+const DESCRIPTION = 'Export everything this service holds.';
 
 function takeout(overrides: Partial<TakeoutResponse> = {}): TakeoutResponse {
   return {
@@ -25,12 +27,12 @@ function takeout(overrides: Partial<TakeoutResponse> = {}): TakeoutResponse {
   };
 }
 
-describe('PageExports', () => {
+describe('ServiceExports', () => {
   let httpTesting: HttpTestingController;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [PageExports],
+      imports: [ServiceExports],
       providers: [
         provideRouter([]),
         provideHttpClient(),
@@ -51,7 +53,8 @@ describe('PageExports', () => {
   }
 
   function render(respond: () => void) {
-    const fixture = TestBed.createComponent(PageExports);
+    const fixture = TestBed.createComponent(ServiceExports);
+    fixture.componentRef.setInput('description', DESCRIPTION);
     respond();
     fixture.detectChanges();
     return fixture;
@@ -61,7 +64,12 @@ describe('PageExports', () => {
     return render(respond).nativeElement as HTMLElement;
   }
 
-  it('lists the exports of the page it is scoped to', () => {
+  it('says what the type it is hosted by exports', () => {
+    const el = element(() => flushList([]));
+    expect(el.textContent).toContain(DESCRIPTION);
+  });
+
+  it('lists the exports of the service it is scoped to', () => {
     const el = element(() => {
       const request = httpTesting.expectOne((req) => req.url.endsWith('/takeouts'));
       // the list is service scoped, so a redeploy does not hide older exports
@@ -75,7 +83,7 @@ describe('PageExports', () => {
     expect(el.textContent).toContain('Download');
   });
 
-  it('shows an empty state when the page was never exported', () => {
+  it('shows an empty state when the service was never exported', () => {
     const el = element(() => flushList([]));
     expect(el.textContent).toContain('No exports yet');
   });

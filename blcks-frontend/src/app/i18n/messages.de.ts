@@ -293,7 +293,12 @@ export const de: Messages = {
         connect: 'Verbinden',
         logs: 'Logs',
         metrics: 'Metriken',
+        exports: 'Exporte',
       },
+    },
+    exports: {
+      description:
+        'Exportiere jede Datenbank dieser Instanz als Zip-Archiv mit Dumps. Die Vorbereitung dauert einen Moment; das Archiv wird nach einigen Tagen gelöscht.',
     },
     connection: {
       errorText: 'Die Verbindungsdaten konnten nicht geladen werden.',
@@ -334,21 +339,6 @@ export const de: Messages = {
     exports: {
       description:
         'Exportiere alles, was diese Page veröffentlicht hat, als Zip-Archiv. Die Vorbereitung dauert einen Moment; das Archiv wird nach einigen Tagen gelöscht.',
-      action: 'Neuer Export',
-      pendingHint: 'Es läuft bereits ein Export.',
-      errorText: 'Die Exporte konnten nicht geladen werden.',
-      emptyText: 'Noch keine Exporte.',
-      column: {
-        export: 'Export',
-        size: 'Größe',
-        expires: 'Läuft ab',
-      },
-      download: 'Herunterladen',
-      createFailed: 'Der Export konnte nicht gestartet werden.',
-      downloadFailed: 'Das Archiv konnte nicht heruntergeladen werden.',
-      notFinished: 'Der Export ist noch nicht fertig.',
-      gone: 'Das Archiv ist abgelaufen und nicht mehr verfügbar.',
-      notFound: 'Der Export existiert nicht mehr.',
     },
     metrics: {
       errorText: 'Die Metriken konnten nicht geladen werden.',
@@ -530,6 +520,23 @@ export const de: Messages = {
       notFound: 'Service nicht gefunden.',
       back: 'Zurück zur Übersicht',
       failed: 'Der Service konnte nicht aktualisiert werden.',
+    },
+    exports: {
+      action: 'Neuer Export',
+      pendingHint: 'Es läuft bereits ein Export.',
+      errorText: 'Die Exporte konnten nicht geladen werden.',
+      emptyText: 'Noch keine Exporte.',
+      column: {
+        export: 'Export',
+        size: 'Größe',
+        expires: 'Läuft ab',
+      },
+      download: 'Herunterladen',
+      createFailed: 'Der Export konnte nicht gestartet werden.',
+      downloadFailed: 'Das Archiv konnte nicht heruntergeladen werden.',
+      notFinished: 'Der Export ist noch nicht fertig.',
+      gone: 'Das Archiv ist abgelaufen und nicht mehr verfügbar.',
+      notFound: 'Der Export existiert nicht mehr.',
     },
     logs: {
       environment: 'Umgebung',

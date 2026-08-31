@@ -4,6 +4,7 @@ import { SectionOutlet } from '../shared';
 import { PostgresqlStandaloneConfiguration } from './postgresql-standalone-configuration/postgresql-standalone-configuration';
 import { PostgresqlStandaloneConnection } from './postgresql-standalone-connection/postgresql-standalone-connection';
 import { PostgresqlStandaloneEditor } from './postgresql-standalone-editor/postgresql-standalone-editor';
+import { PostgresqlStandaloneExports } from './postgresql-standalone-exports/postgresql-standalone-exports';
 import { PostgresqlStandaloneList } from './postgresql-standalone-list/postgresql-standalone-list';
 import { PostgresqlStandaloneLogs } from './postgresql-standalone-logs/postgresql-standalone-logs';
 import { PostgresqlStandaloneMetrics } from './postgresql-standalone-metrics/postgresql-standalone-metrics';
@@ -13,7 +14,7 @@ import { ServiceConnect } from '../services/service-connect/service-connect';
 // Type-scoped section under /services/postgresql-standalone: the list, and the read-only view at
 // /services/postgresql-standalone/:id whose tabs are child routes rendered in the view shell's
 // outlet - `configuration` is what the instance is, `connection` is what a client needs to reach
-// it, and `logs` is what it says while it runs.
+// it, `logs` is what it says while it runs, and `exports` is a takeout of what it holds.
 //
 // The single instance sits outside the SectionOutlet, whose container centres a page inside a
 // fixed width: one of its tabs is the instance's log, which reads far better when the lines have
@@ -38,6 +39,7 @@ export const postgresqlStandaloneRoutes: Routes = [
       { path: 'connect', component: ServiceConnect },
       { path: 'logs', component: PostgresqlStandaloneLogs },
       { path: 'metrics', component: PostgresqlStandaloneMetrics },
+      { path: 'exports', component: PostgresqlStandaloneExports },
     ],
   },
   { path: ':id/edit', component: PostgresqlStandaloneEditor },

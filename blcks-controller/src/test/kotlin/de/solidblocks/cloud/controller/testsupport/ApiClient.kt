@@ -23,6 +23,17 @@ data class ApiResponse(
     }
 }
 
+/** A response that is not text, read as the bytes it is rather than through a decoder. */
+class BinaryApiResponse(
+    val status: Int,
+    val bytes: ByteArray,
+) {
+    fun successful(): BinaryApiResponse {
+        check(status in 200..299) { "expected a successful response but got $status" }
+        return this
+    }
+}
+
 /**
  * Calls the api the way a client does: over http, with an Authorization header the real filter
  * chain has to accept. Deliberately thin - no generated client, so a test states the wire format
@@ -37,6 +48,12 @@ class ApiClient(
     private val mapper = ObjectMapper()
 
     fun get(path: String): ApiResponse = send(request(path).GET())
+
+    /** For a download rather than a document: an archive read as a string would not survive it. */
+    fun getBytes(path: String): BinaryApiResponse {
+        val response = client.send(request(path).GET().build(), HttpResponse.BodyHandlers.ofByteArray())
+        return BinaryApiResponse(response.statusCode(), response.body())
+    }
 
     fun post(
         path: String,
