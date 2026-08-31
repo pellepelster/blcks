@@ -102,6 +102,7 @@ class InterruptibleStatusTestJob(
     ) {
     override fun entityStatus(
         entity: TenantEntity,
+        currentStatus: TenantStatus?,
         jobData: JobDataMap,
     ): TenantStatus {
         DrainTestJobState.started.countDown()

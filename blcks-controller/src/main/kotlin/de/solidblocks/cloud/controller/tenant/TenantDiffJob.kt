@@ -34,6 +34,7 @@ class TenantDiffJob(
     ) {
     override fun entityStatus(
         entity: TenantEntity,
+        currentStatus: TenantStatus?,
         jobData: JobDataMap,
     ) = TenantStatus.ok
 

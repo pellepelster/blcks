@@ -26,6 +26,7 @@ class ServerApplyJob(
         repository,
         ServerApplyJob::class,
         ServerStatus.ok,
+        ServerStatus.working,
         ServerStatus.error,
     ) {
     override fun createResourceGroup(entity: EnvironmentServerEntity) = service.createResourceGroup(entity)

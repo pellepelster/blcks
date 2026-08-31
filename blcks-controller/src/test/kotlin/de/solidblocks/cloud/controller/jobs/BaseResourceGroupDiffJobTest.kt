@@ -4,7 +4,6 @@ import de.solidblocks.base.entities.TenantId
 import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.log.ActivityLogService
-import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.controller.provisioner.mock.DiffBehaviour
 import de.solidblocks.cloud.controller.provisioner.mock.Resource2
 import de.solidblocks.cloud.controller.provisioner.mock.Resource2Provisioner
@@ -43,7 +42,6 @@ class BaseResourceGroupDiffJobTest
     constructor(
         private val applicationContext: ApplicationContext,
         private val tenantsRepository: TenantsRepository,
-        private val entityStatusService: EntityStatusService,
         private val activityLogService: ActivityLogService,
         private val mockProvisioner: Resource2Provisioner,
     ) {
@@ -104,7 +102,7 @@ class BaseResourceGroupDiffJobTest
                 recorded(tenant) {
                     status =
                         TestDiffJob(listOf(Resource2(name, DiffBehaviour.change_no_recreate)))
-                            .entityStatus(tenant, JobDataMap())
+                            .entityStatus(tenant, null, JobDataMap())
                 }
 
             status shouldBe TenantStatus.pending
@@ -126,7 +124,7 @@ class BaseResourceGroupDiffJobTest
             val entries =
                 recorded(tenant) {
                     TestDiffJob(listOf(Resource2(name, DiffBehaviour.up_to_date_or_missing)))
-                        .entityStatus(tenant, JobDataMap())
+                        .entityStatus(tenant, null, JobDataMap())
                 }
 
             entries.map { it.line } shouldContainExactly listOf("resource resource2 '$name' is missing")
@@ -147,7 +145,7 @@ class BaseResourceGroupDiffJobTest
                             Resource2(settled, DiffBehaviour.up_to_date_or_missing),
                             Resource2(changed, DiffBehaviour.change_no_recreate),
                         ),
-                    ).entityStatus(tenant, JobDataMap())
+                    ).entityStatus(tenant, null, JobDataMap())
                 }
 
             entries.map { it.line } shouldContainExactly
@@ -169,7 +167,7 @@ class BaseResourceGroupDiffJobTest
                 recorded(tenant) {
                     status =
                         TestDiffJob(listOf(Resource2(name, DiffBehaviour.up_to_date_or_missing)))
-                            .entityStatus(tenant, JobDataMap())
+                            .entityStatus(tenant, null, JobDataMap())
                 }
 
             status shouldBe TenantStatus.ok
@@ -179,14 +177,13 @@ class BaseResourceGroupDiffJobTest
         @Test
         fun `an entity that is already pending records nothing`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant
-            entityStatusService.updateStatus(tenant, TenantStatus.pending)
 
             lateinit var status: TenantStatus
             val entries =
                 recorded(tenant) {
                     status =
                         TestDiffJob(listOf(Resource2(randomName("resource"), DiffBehaviour.change_no_recreate)))
-                            .entityStatus(tenant, JobDataMap())
+                            .entityStatus(tenant, TenantStatus.pending, JobDataMap())
                 }
 
             status shouldBe TenantStatus.pending
@@ -202,7 +199,7 @@ class BaseResourceGroupDiffJobTest
                 recorded(tenant) {
                     status =
                         TestDiffJob(listOf(Resource2(randomName("resource"), DiffBehaviour.error_on_diff)))
-                            .entityStatus(tenant, JobDataMap())
+                            .entityStatus(tenant, null, JobDataMap())
                 }
 
             status shouldBe TenantStatus.error
@@ -212,12 +209,11 @@ class BaseResourceGroupDiffJobTest
         @Test
         fun `an entity that is already in error records nothing`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant
-            entityStatusService.updateStatus(tenant, TenantStatus.error)
 
             val entries =
                 recorded(tenant) {
                     TestDiffJob(listOf(Resource2(randomName("resource"), DiffBehaviour.error_on_diff)))
-                        .entityStatus(tenant, JobDataMap())
+                        .entityStatus(tenant, TenantStatus.error, JobDataMap())
                 }
 
             entries.shouldBeEmpty()
