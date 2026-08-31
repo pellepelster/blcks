@@ -33,6 +33,31 @@ class RoleMarkersTest {
         RoleMarkers.of(listOf(storage)) shouldNotBe RoleMarkers.of(listOf(StorageRole(volumeDevice = "/dev/vdc")))
     }
 
+    /** A credential minted per call would otherwise fingerprint differently on every diff. */
+    @Test
+    fun `a var the role calls volatile is left out of the fingerprint`() {
+        fun role(token: String) =
+            object : TypedRole {
+                override val name = "blcks.cloud.example"
+                override val vars = mapOf("port" to "5432", "token" to token)
+                override val volatileVars = setOf("token")
+            }
+
+        RoleMarkers.of(listOf(role("first"))) shouldBe RoleMarkers.of(listOf(role("second")))
+    }
+
+    @Test
+    fun `the vars beside a volatile one still say what the role was told`() {
+        fun role(port: String) =
+            object : TypedRole {
+                override val name = "blcks.cloud.example"
+                override val vars = mapOf("port" to port, "token" to "minted-anew")
+                override val volatileVars = setOf("token")
+            }
+
+        RoleMarkers.of(listOf(role("5432"))) shouldNotBe RoleMarkers.of(listOf(role("5433")))
+    }
+
     @Test
     fun `the fingerprint does not depend on the order the vars were built in`() {
         val one =
