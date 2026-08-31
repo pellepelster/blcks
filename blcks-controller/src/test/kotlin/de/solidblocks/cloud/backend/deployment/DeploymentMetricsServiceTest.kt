@@ -143,6 +143,87 @@ class DeploymentMetricsServiceTest {
     }
 
     /**
+     * A machine at 40% is a different machine when that is `user` than when it is `iowait` or
+     * `steal`, and only the breakdown says which.
+     */
+    @Test
+    fun `the cpu chart carries a line per mode, named by it, stacked into what the machine is doing`() {
+        `when`(manager.queryRange(anyString(), anyInstant(), anyInstant(), anyDuration())).thenReturn(
+            listOf(
+                MetricSeries(mapOf("mode" to "system"), listOf(MetricPoint(NOW, 4.0))),
+                MetricSeries(mapOf("mode" to "user"), listOf(MetricPoint(NOW, 12.0))),
+                MetricSeries(mapOf("mode" to "iowait"), listOf(MetricPoint(NOW, 1.0))),
+            ),
+        )
+
+        val cpu =
+            service.metrics(deployment(), MetricsRange.LAST_24_HOURS, NOW).charts.first {
+                it.id == HostMetricCharts.CPU_CHART
+            }
+
+        cpu.lines.map { it.label } shouldBe listOf("iowait", "system", "user")
+    }
+
+    /**
+     * Idle is all but the whole of every reading, so a stack carrying it would be a flat band of
+     * idle with the work invisible under it. What the stack does not reach is what was spare.
+     */
+    @Test
+    fun `the cpu breakdown leaves out the mode a machine is in when it does nothing`() {
+        `when`(manager.queryRange(anyString(), anyInstant(), anyInstant(), anyDuration())).thenReturn(emptyList())
+
+        service.metrics(deployment(), MetricsRange.LAST_24_HOURS, NOW)
+
+        val query = ArgumentCaptor.forClass(String::class.java)
+        verify(manager, org.mockito.Mockito.atLeastOnce()).queryRange(query.capture() ?: "", anyInstant(), anyInstant(), anyDuration())
+        val cpu = query.allValues.first { it.contains("host_cpu_seconds_total") }
+        cpu shouldContain """mode!="idle""""
+        // averaged over the cores, as the single busy line it replaced was, so the two read alike
+        cpu shouldContain "avg by (mode)"
+    }
+
+    /**
+     * What a process holds is a different problem from what the kernel is caching for it, and the
+     * cache is given back the moment anything asks - so the two are separate bands rather than one
+     * "used" line covering both.
+     */
+    @Test
+    fun `the memory chart carries a band per part, in the order they stack`() {
+        `when`(manager.queryRange(anyString(), anyInstant(), anyInstant(), anyDuration())).thenReturn(
+            listOf(MetricSeries(emptyMap(), listOf(MetricPoint(NOW, 20.0)))),
+        )
+
+        val memory =
+            service.metrics(deployment(), MetricsRange.LAST_24_HOURS, NOW).charts.first {
+                it.id == HostMetricCharts.MEMORY_CHART
+            }
+
+        // named here rather than by a label: the parts are a fixed set, and naming them is also
+        // what fixes the order they stack in
+        memory.lines.map { it.label } shouldBe listOf("used", "buffers", "cached")
+    }
+
+    /**
+     * procfs defines used as what is left when free, buffers and cached come off the total, so the
+     * three are shares of one whole. Shmem is already inside Cached, so a band for it would count
+     * the same pages twice.
+     */
+    @Test
+    fun `every memory band is a share of the machine's total`() {
+        `when`(manager.queryRange(anyString(), anyInstant(), anyInstant(), anyDuration())).thenReturn(emptyList())
+
+        service.metrics(deployment(), MetricsRange.LAST_24_HOURS, NOW)
+
+        val query = ArgumentCaptor.forClass(String::class.java)
+        verify(manager, org.mockito.Mockito.atLeastOnce()).queryRange(query.capture() ?: "", anyInstant(), anyInstant(), anyDuration())
+        val memory = query.allValues.filter { it.contains("host_memory_") }
+        memory.map { it.substringAfter("100 * ").substringBefore("{") } shouldBe
+            listOf("host_memory_used_bytes", "host_memory_buffers_bytes", "host_memory_cached_bytes")
+        memory.forEach { it shouldContain "/ host_memory_total_bytes" }
+        memory.none { it.contains("host_memory_shared_bytes") } shouldBe true
+    }
+
+    /**
      * What a type adds comes after the machine's own, and is asked for on the same window: the
      * manager states what its charts mean, and nothing about when or where they are read.
      */
