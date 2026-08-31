@@ -80,7 +80,9 @@ object RoleMarkers {
 
     /**
      * What a role and its inputs come to. The vars are what a role is told to do, so a changed
-     * password or a changed port is a changed fingerprint and the roles are applied again.
+     * password or a changed port is a changed fingerprint and the roles are applied again - all
+     * but the ones the role calls volatile, which are new on every read and would make a
+     * fingerprint that never matches twice.
      *
      * Staged files are named but not read: their bytes are an artifact in the blob storage, which
      * would have to be fetched on every diff to hash, and an artifact only ever changes with the
@@ -92,9 +94,12 @@ object RoleMarkers {
 
         occurrences.forEach { role ->
             digest.update(role.name.toByteArray())
-            role.vars.toSortedMap().forEach { (key, value) ->
-                digest.update("$key=$value".toByteArray())
-            }
+            role.vars
+                .filterKeys { it !in role.volatileVars }
+                .toSortedMap()
+                .forEach { (key, value) ->
+                    digest.update("$key=$value".toByteArray())
+                }
             role.files.toSortedMap().forEach { (key, file) ->
                 digest.update("$key:${file.filename}".toByteArray())
             }

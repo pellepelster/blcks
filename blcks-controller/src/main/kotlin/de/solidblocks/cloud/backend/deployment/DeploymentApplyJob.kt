@@ -31,6 +31,7 @@ class DeploymentApplyJob(
         repository,
         DeploymentApplyJob::class,
         DeploymentStatus.ok,
+        DeploymentStatus.working,
         DeploymentStatus.error,
     ) {
     override fun createResourceGroup(entity: DeploymentEntity) = service.createResourceGroup(entity)

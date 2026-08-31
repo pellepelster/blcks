@@ -112,7 +112,7 @@ describe('PostgresqlStandaloneView', () => {
   });
 
   // the databases and users the instance holds can be changed; the name and version cannot
-  it('offers the editor as its only header action', async () => {
+  it('offers the editor and the deploy action in its header', async () => {
     const harness = await RouterTestingHarness.create('/services/postgresql-standalone/1');
 
     flushCommon();
@@ -122,6 +122,11 @@ describe('PostgresqlStandaloneView', () => {
     const actions = el.querySelectorAll('.page-actions a');
     expect(actions).toHaveLength(1);
     expect(actions[0].getAttribute('routerlink')).toBe('edit');
+    // deploying is an action on the service, so it sits beside the editor
+    const buttons = [...el.querySelectorAll('.page-actions button')].map((b) =>
+      b.textContent?.trim(),
+    );
+    expect(buttons).toEqual(['Deploy…']);
   });
 
   /** A service runs in more than one environment at once, and those are different machines. */

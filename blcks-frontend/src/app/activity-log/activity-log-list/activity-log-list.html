@@ -8,6 +8,9 @@
   [emptyText]="t().activityLog.list.emptyText"
   [fullWidth]="true"
 >
+  <button pageAction type="button" class="btn btn-outline-secondary" (click)="refresh()">
+    {{ t().common.refresh }}
+  </button>
   <thead>
     <tr>
       <th scope="col" class="label-mono">{{ t().activityLog.list.column.time }}</th>

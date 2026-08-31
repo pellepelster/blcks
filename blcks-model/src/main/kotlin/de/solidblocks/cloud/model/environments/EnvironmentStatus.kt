@@ -11,7 +11,10 @@ enum class EnvironmentStatus(
     unknown(StatusTone.unknown),
 
     /** The diff found changes that have not been applied yet. */
-    pending(StatusTone.working),
+    pending(StatusTone.pending),
+
+    /** An apply is running right now. */
+    working(StatusTone.working),
     ok(StatusTone.ok),
     error(StatusTone.error),
 }

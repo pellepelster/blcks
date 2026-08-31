@@ -3,7 +3,7 @@
  * package's components.scss): each tone has a pill class (`status-<tone>`) and a
  * text color class (`status-text-<tone>`).
  */
-export type StatusTone = 'running' | 'provisioning' | 'failed' | 'stopped';
+export type StatusTone = 'running' | 'provisioning' | 'degraded' | 'failed' | 'stopped';
 
 /**
  * The classification the backend ships next to a status, as `statusTone` (see
@@ -12,10 +12,12 @@ export type StatusTone = 'running' | 'provisioning' | 'failed' | 'stopped';
  * by the tone and leaves the value to the label pipe. Adding an entity status is then
  * an i18n entry, never a color decision made twice.
  */
-export type EntityStatusTone = 'ok' | 'working' | 'error' | 'unknown';
+export type EntityStatusTone = 'ok' | 'pending' | 'working' | 'error' | 'unknown';
 
 const TONE_COLORS: Record<EntityStatusTone, StatusTone> = {
   ok: 'running',
+  // work outstanding, nothing doing it yet - apart from the amber of work in flight
+  pending: 'degraded',
   working: 'provisioning',
   error: 'failed',
   unknown: 'stopped',

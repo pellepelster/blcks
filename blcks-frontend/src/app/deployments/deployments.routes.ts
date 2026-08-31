@@ -2,7 +2,8 @@ import { Routes } from '@angular/router';
 
 import { SectionOutlet } from '../shared';
 import { DeploymentList } from './deployment-list/deployment-list';
-import { DeploymentLogs } from './deployment-logs/deployment-logs';
+import { DeploymentLogsTab } from './deployment-logs/deployment-logs-tab';
+import { DeploymentMetricsTab } from './deployment-metrics/deployment-metrics-tab';
 import { DeploymentView } from './deployment-view/deployment-view';
 import { DeploymentWizard } from './deployment-wizard/deployment-wizard';
 
@@ -23,7 +24,8 @@ export const deploymentsRoutes: Routes = [
     component: DeploymentView,
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'logs' },
-      { path: 'logs', component: DeploymentLogs },
+      { path: 'logs', component: DeploymentLogsTab },
+      { path: 'metrics', component: DeploymentMetricsTab },
     ],
   },
 ];

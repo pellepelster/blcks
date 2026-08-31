@@ -7,6 +7,7 @@ import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.metrics.MetricsRange
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
+import de.solidblocks.cloud.controller.service.model.MetricChartStyle
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
@@ -120,6 +121,12 @@ class ServicesControllerStatusTest
                 )
             // named by the backend, which is where a chart's name lives now
             config.charts.first().title shouldBe "CPU used"
+            // the modes a cpu spends its time in are parts of one whole, so they stack - and so
+            // do the parts a machine's memory is divided into
+            config.charts.first().style shouldBe MetricChartStyle.area
+            config.charts
+                .first { it.id == HostMetricCharts.MEMORY_CHART }
+                .style shouldBe MetricChartStyle.area
             config.ranges.map { it.key } shouldBe MetricsRange.entries.map { it.key }
             config.ranges.first().label shouldBe MetricsRange.entries.first().label
         }

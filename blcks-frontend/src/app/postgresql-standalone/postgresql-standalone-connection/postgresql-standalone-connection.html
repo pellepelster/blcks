@@ -14,18 +14,18 @@
 
     <div class="card">
       <div class="card-body">
-        <dl class="row mb-0">
-          <dt class="col-sm-3 label-mono">{{ t().postgresql.connection.host }}</dt>
-          <dd class="col-sm-9 font-mono">{{ host() }}</dd>
+        <dl class="detail-list">
+          <dt class="label-mono">{{ t().postgresql.connection.host }}</dt>
+          <dd class="font-mono">{{ host() }}</dd>
 
-          <dt class="col-sm-3 label-mono">{{ t().postgresql.connection.port }}</dt>
-          <dd class="col-sm-9 font-mono">{{ service.port }}</dd>
+          <dt class="label-mono">{{ t().postgresql.connection.port }}</dt>
+          <dd class="font-mono">{{ service.port }}</dd>
 
-          <dt class="col-sm-3 label-mono">{{ t().postgresql.connection.user }}</dt>
-          <dd class="col-sm-9 font-mono">{{ service.superuser }}</dd>
+          <dt class="label-mono">{{ t().postgresql.connection.user }}</dt>
+          <dd class="font-mono">{{ service.superuser }}</dd>
 
-          <dt class="col-sm-3 label-mono">{{ t().postgresql.connection.password }}</dt>
-          <dd class="col-sm-9 font-mono">
+          <dt class="label-mono">{{ t().postgresql.connection.password }}</dt>
+          <dd class="font-mono">
             <span #passwordText>{{ service.password }}</span>
             <blcks-copy-button
               [text]="service.password"

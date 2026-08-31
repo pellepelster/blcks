@@ -72,9 +72,36 @@ describe('toChartData', () => {
     expect(options.scales!['x']!.stacked).toBe(false);
     expect(options.scales!['y']!.stacked).toBe(false);
   });
+
+  /**
+   * The modes of one cpu are shares of one whole, so unlike a line they stack - and each band is
+   * filled down to the axis, which under a stacked scale puts it on top of the one below.
+   */
+  it('draws an area series filled and stacked', () => {
+    const data = toChartData({ ...inputs(), style: 'area' });
+
+    for (const dataset of data.datasets as ChartDataset<'line'>[]) {
+      expect(dataset.fill).toBe('origin');
+      expect(dataset.pointRadius).toBe(0);
+    }
+    // the line keeps the caller's colour; the band under it is the same colour, softened
+    expect(data.datasets.map((d) => d.borderColor)).toEqual(['#30c070', '#e0604f']);
+    expect(data.datasets.map((d) => d.backgroundColor)).toEqual(['#30c070cc', '#e0604fcc']);
+
+    const options = toChartOptions({ ...inputs(), style: 'area' })!;
+    expect(options.scales!['x']!.stacked).toBe(true);
+    expect(options.scales!['y']!.stacked).toBe(true);
+  });
 });
 
 describe('toChartOptions', () => {
+  /** A stack of shares means nothing without the whole it is a share of. */
+  it('bounds the value axis where the caller says what the whole is', () => {
+    expect(toChartOptions(inputs({ style: 'area', max: 100 }))!.scales!['y']!.max).toBe(100);
+    // left off, the readings decide it, so a quiet window still fills its chart
+    expect(toChartOptions(inputs())!.scales!['y']!.max).toBeUndefined();
+  });
+
   it('stacks both axes and suppresses the canvas legend', () => {
     const options = toChartOptions(inputs())!;
 

@@ -231,7 +231,6 @@ the admin API, where a person types names.
 | app, application | service          | An application is what a service runs, not the service. |
 | VM, node, host   | server           | A machine of a tenant is a server.             |
 | instance         | server           | An instance is a PostgreSQL cluster.           |
-| project          | resource group   | A project is only a part of a logs tenant.     |
 | release, rollout | deployment       | One rollout of a service is a deployment.      |
 | export, backup   | takeout          | A takeout is the archive that a tenant asks for. |
 | slug, key        | resource id      | The short id of an entity is a resource id.    |

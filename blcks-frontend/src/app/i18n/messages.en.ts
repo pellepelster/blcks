@@ -26,13 +26,6 @@ import { plural } from './message-format';
  */
 export const en = {
   common: {
-    chart: {
-      view: 'View',
-      chart: 'Chart',
-      table: 'Table',
-      time: 'Time',
-      total: 'Total',
-    },
     loading: 'Loading…',
     cancel: 'Cancel',
     close: 'Close',
@@ -48,6 +41,7 @@ export const en = {
     select: 'Select…',
     back: 'Back',
     continue: 'Continue',
+    refresh: 'Refresh',
     checking: 'Checking…',
     list: {
       errorText: 'Could not load data.',
@@ -167,6 +161,7 @@ export const en = {
       errorText: 'Could not load the deployment.',
       tab: {
         logs: 'Logs',
+        metrics: 'Metrics',
       },
       logs: {
         errorText: 'Could not load the logs.',
@@ -174,7 +169,6 @@ export const en = {
         searchPlaceholder: 'Search messages…',
         live: 'Live',
         deploymentOnly: 'This deployment only',
-        refresh: 'Refresh',
         column: {
           version: 'Version',
           time: 'Time',
@@ -514,7 +508,7 @@ export const en = {
     },
     logs: {
       environment: 'Environment',
-      notDeployed: 'This service is not deployed anywhere, so there is no log yet.',
+      notDeployed: 'This service is not deployed anywhere, so there is no log or metrics yet.',
     },
     metrics: {
       window: 'Window',
@@ -525,6 +519,23 @@ export const en = {
         received: 'received',
         transmitted: 'transmitted',
       },
+    },
+    deploy: {
+      action: 'Deploy…',
+      title: 'Deploy {service}',
+      intro: 'What this does in each environment:',
+      errorText: 'Could not read the environments.',
+      emptyText: 'There are no environments to deploy into.',
+      upToDate: 'up to date',
+      first: 'first deployment',
+      serverType: 'Server type for first deployments',
+      chooseServerType: 'Choose a server type',
+      submit: plural({ one: 'Deploy {count} environment', other: 'Deploy {count} environments' }),
+      submitting: 'Deploying…',
+      deployed: 'deployed',
+      failed: 'Could not deploy.',
+      done: 'Done. What happened in each environment:',
+      allDeployments: 'Go to deployments',
     },
     view: {
       notFound: 'Service not found.',

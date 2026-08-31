@@ -51,6 +51,7 @@ class BaseResourceGroupApplyJobTest
                 tenantsRepository,
                 TestApplyJob::class,
                 TenantStatus.ok,
+                TenantStatus.working,
                 TenantStatus.error,
             ) {
             override fun createResourceGroup(entity: TenantEntity) = ResourceGroup(entity.resourceId.id, resources)
@@ -69,7 +70,7 @@ class BaseResourceGroupApplyJobTest
             mockProvisioner.resources[name] = Resource2(name, DiffBehaviour.up_to_date_or_missing)
             val changed = Resource2(name, DiffBehaviour.force_recreate_change)
 
-            val status = TestApplyJob(listOf(changed)).entityStatus(tenant, JobDataMap())
+            val status = TestApplyJob(listOf(changed)).entityStatus(tenant, null, JobDataMap())
 
             status shouldBe TenantStatus.ok
             mockProvisioner.isDestroyed(name) shouldBe true
@@ -90,7 +91,7 @@ class BaseResourceGroupApplyJobTest
                         Resource2(settled, DiffBehaviour.up_to_date_or_missing),
                         Resource2(missing, DiffBehaviour.up_to_date_or_missing),
                     ),
-                ).entityStatus(tenant, JobDataMap())
+                ).entityStatus(tenant, null, JobDataMap())
 
             status shouldBe TenantStatus.ok
             mockProvisioner.isApplied(missing) shouldBe true
@@ -110,7 +111,7 @@ class BaseResourceGroupApplyJobTest
                         Resource2(duplicate, DiffBehaviour.duplicate_on_diff),
                         Resource2(innocent, DiffBehaviour.up_to_date_or_missing),
                     ),
-                ).entityStatus(tenant, JobDataMap())
+                ).entityStatus(tenant, null, JobDataMap())
 
             status shouldBe TenantStatus.error
             mockProvisioner.isApplied(duplicate) shouldBe false

@@ -23,6 +23,7 @@ class ServiceDiffJob(
     ) {
     override fun entityStatus(
         entity: ServiceEntity,
+        currentStatus: ServiceStatus?,
         jobData: JobDataMap,
     ) = ServiceStatus.ok
 

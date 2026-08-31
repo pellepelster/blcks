@@ -1,12 +1,12 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
-import { DeploymentLogs } from './deployment-logs';
+import { DeploymentLogs, LogSource } from './deployment-logs';
 import {
   DeploymentLogLineResponse,
   DeploymentLogPageResponse,
+  DeploymentResponse,
   DeploymentsControllerService,
 } from '../../api';
 
@@ -14,23 +14,32 @@ describe('DeploymentLogs', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  function configure(response: (...args: unknown[]) => Observable<DeploymentLogPageResponse>) {
+  function configure(
+    response: (...args: unknown[]) => Observable<DeploymentLogPageResponse>,
+    deployments: Partial<DeploymentResponse>[] = [],
+  ) {
     const getDeploymentLogs = vi.fn(response);
     TestBed.configureTestingModule({
       imports: [DeploymentLogs],
       providers: [
-        { provide: DeploymentsControllerService, useValue: { getDeploymentLogs } },
         {
-          provide: ActivatedRoute,
-          useValue: { snapshot: { paramMap: convertToParamMap({ id: 'dep-1' }) } },
+          provide: DeploymentsControllerService,
+          useValue: { getDeploymentLogs, listDeployments: () => of(deployments) },
         },
       ],
     });
     return getDeploymentLogs;
   }
 
-  function create() {
+  const deployment = (id: string, environment: string) => ({
+    id,
+    service: { id: 'svc-1', name: 'db', type: 'postgresql-standalone' },
+    environment: { id: `env-${environment}`, name: environment, tenant: 'tenant-1' },
+  });
+
+  function create(source: LogSource = { kind: 'deployment', deploymentId: 'dep-1' }) {
     const fixture = TestBed.createComponent(DeploymentLogs);
+    fixture.componentRef.setInput('source', source);
     fixture.detectChanges();
     return fixture;
   }
@@ -201,6 +210,98 @@ describe('DeploymentLogs', () => {
     vi.advanceTimersByTime(6000);
 
     expect(spy).toHaveBeenCalledTimes(callsAfterPaging);
+  });
+
+  it('a deployment source reads it without offering an environment to choose', () => {
+    const spy = configure(() => of(page([line('2026-08-25T09:00:00Z', 'x')])));
+
+    const el = create().nativeElement as HTMLElement;
+
+    // the deployment runs in exactly one environment, and its page already says which
+    expect(el.querySelector('blcks-environment-picker')).toBeNull();
+    expect(spy).toHaveBeenCalledWith('dep-1', 0, 100, undefined, undefined, undefined, true);
+  });
+
+  it('a service source reads the first environment and offers the others', () => {
+    const spy = configure(
+      () => of(page([line('2026-08-25T09:00:00Z', 'x')])),
+      [
+        deployment('dep-prod', 'production'),
+        deployment('dep-def', 'default'),
+        { ...deployment('dep-old', 'default'), supersededBy: 'dep-def' },
+      ],
+    );
+
+    const el = create({ kind: 'service', serviceId: 'svc-1' }).nativeElement as HTMLElement;
+
+    // by environment name, and only what is running: the superseded rollout has no machine left
+    const options = Array.from(el.querySelectorAll('option')).map((o) => o.textContent?.trim());
+    expect(options).toEqual(['default', 'production']);
+    // a service page reads every rollout in the environment, not just the newest one
+    expect(spy).toHaveBeenCalledWith('dep-def', 0, 100, undefined, undefined, undefined, false);
+  });
+
+  // the reader named a service and an environment, not one of its rollouts
+  it('a service source offers no records switch and reads every rollout', () => {
+    const spy = configure(
+      () => of(page([line('2026-08-25T09:00:00Z', 'x')])),
+      [deployment('dep-def', 'default')],
+    );
+
+    const el = create({ kind: 'service', serviceId: 'svc-1' }).nativeElement as HTMLElement;
+
+    expect(el.querySelector('#deployment-logs-deployment-only')).toBeNull();
+    expect(el.querySelector('blcks-environment-picker')).not.toBeNull();
+    expect(spy).toHaveBeenCalledWith('dep-def', 0, 100, undefined, undefined, undefined, false);
+  });
+
+  it('a deployment source offers the records switch and widens the read when it is off', () => {
+    const spy = configure(() => of(page([line('2026-08-25T09:00:00Z', 'x')])));
+
+    const fixture = create();
+    const el = fixture.nativeElement as HTMLElement;
+    const toggle = el.querySelector('#deployment-logs-deployment-only') as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+
+    toggle.checked = false;
+    toggle.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    // a different set of records, so the frozen window starts over
+    expect(spy).toHaveBeenLastCalledWith('dep-1', 0, 100, undefined, undefined, undefined, false);
+  });
+
+  it('picking another environment keeps the search and starts a new window', () => {
+    const spy = configure(
+      () => of(page([line('2026-08-25T09:00:00Z', 'x')], 250)),
+      [deployment('dep-def', 'default'), deployment('dep-prod', 'production')],
+    );
+    const fixture = create({ kind: 'service', serviceId: 'svc-1' });
+    const el = fixture.nativeElement as HTMLElement;
+
+    const search = el.querySelector('input[type="search"]') as HTMLInputElement;
+    search.value = 'error';
+    search.dispatchEvent(new Event('input'));
+    vi.advanceTimersByTime(300);
+    fixture.detectChanges();
+
+    const select = el.querySelector('select') as HTMLSelectElement;
+    select.value = 'env-production';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    // another machine's journal, same reader with the same question: no frozen window, page one
+    expect(spy).toHaveBeenLastCalledWith('dep-prod', 0, 100, 'error', undefined, undefined, false);
+  });
+
+  it('a service that is not deployed says so instead of showing an empty log', () => {
+    const spy = configure(() => of(page([])), []);
+
+    const el = create({ kind: 'service', serviceId: 'svc-1' }).nativeElement as HTMLElement;
+
+    expect(el.textContent).toContain('not deployed anywhere');
+    expect(el.querySelector('input[type="search"]')).toBeNull();
+    expect(spy).not.toHaveBeenCalled();
   });
 
   it('shows an error when the request fails', () => {

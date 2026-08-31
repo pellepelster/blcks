@@ -118,6 +118,15 @@ data class VectorServiceRole(
             "vector_service_scrape_endpoints" to Json.encodeToString(scrapeEndpoints),
         )
 
+    /**
+     * The token is minted per call and signed with a random nonce, so it is a different string
+     * every time this role is built for the same machine - it says who the machine is, not what
+     * the role should do. In the fingerprint it would differ on every diff and the roles would be
+     * applied again forever. What the token actually carries - the tenant, the environment, the
+     * service - is in the vars beside it, so a real change is still seen.
+     */
+    override val volatileVars = setOf("vector_service_victorialogs_token")
+
     companion object {
         /** Often enough to see a machine fill up or run hot, rarely enough to stay cheap. */
         const val DEFAULT_METRICS_INTERVAL_SECONDS = 30

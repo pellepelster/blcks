@@ -18,13 +18,25 @@ import org.quartz.JobDataMap
 import org.springframework.context.ApplicationContext
 import kotlin.reflect.KClass
 
+/**
+ * [workingStatus] is required rather than defaulted for the same reason the diff job spells its
+ * three out: an apply takes as long as the provisioner does, so a subclass that has not said what
+ * the entity reads meanwhile is a compile error instead of an entity stuck at its old status.
+ */
 abstract class BaseResourceGroupApplyJob<T, ID, RESOURCE, S>(
     applicationContext: ApplicationContext,
     repository: Repository<T, ID>,
     loggerName: KClass<*>,
     private val okStatus: S,
+    workingStatus: S,
     errorStatus: S,
-) : BaseEntityStatusJob<T, ID, S>(applicationContext, repository, loggerName, errorStatus)
+) : BaseEntityStatusJob<T, ID, S>(
+        applicationContext,
+        repository,
+        loggerName,
+        errorStatus,
+        runningStatus = workingStatus,
+    )
     where T : ResourceEntity<ID, RESOURCE>,
           T : HasEntityStatus<S>,
           ID : EntityId,
@@ -58,6 +70,7 @@ abstract class BaseResourceGroupApplyJob<T, ID, RESOURCE, S>(
 
     override fun entityStatus(
         entity: T,
+        currentStatus: S?,
         jobData: JobDataMap,
     ): S {
         logger.info { "running apply for ${entity.logText()}" }

@@ -1,18 +1,21 @@
-@if (selected(); as choice) {
+@if (deploymentId()) {
   <div class="page page-full">
     <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
-      <blcks-environment-picker
-        [choices]="choices()"
-        [selected]="choice.environmentId"
-        (selectedChange)="onEnvironmentChange($event)"
-      />
+      <!-- Only a service source has an environment to choose; a deployment runs in exactly one. -->
+      @if (selected(); as choice) {
+        <blcks-environment-picker
+          [choices]="choices()"
+          [selected]="choice.environmentId"
+          (selectedChange)="onEnvironmentChange($event)"
+        />
+      }
 
       <div class="d-flex align-items-center gap-2">
-        <label for="service-metrics-window" class="form-label mb-0">{{
+        <label for="deployment-metrics-window" class="form-label mb-0">{{
           t().services.metrics.window
         }}</label>
         <select
-          id="service-metrics-window"
+          id="deployment-metrics-window"
           class="form-select form-select-sm w-auto"
           [value]="range()"
           (change)="onRangeChange($any($event.target).value)"
@@ -30,19 +33,19 @@
       @if (empty()) {
         <p class="text-muted mb-0">{{ t().services.metrics.noReadings }}</p>
       } @else {
-        <div class="row g-3">
+        <div class="metrics-charts">
           @for (chart of charts(); track chart.id) {
-            <div class="col-12 col-xl-6">
-              <blcks-time-series-chart
-                [buckets]="answered.buckets"
-                [stepSeconds]="answered.stepSeconds"
-                [series]="chart.series"
-                [style]="chart.style"
-                [title]="chart.title"
-                [ariaLabel]="chart.ariaLabel"
-                [valueFormatter]="chart.formatter"
-              />
-            </div>
+            <blcks-time-series-chart
+              [buckets]="answered.buckets"
+              [stepSeconds]="answered.stepSeconds"
+              [series]="chart.series"
+              [style]="chart.style"
+              [title]="chart.title"
+              [ariaLabel]="chart.ariaLabel"
+              [valueFormatter]="chart.formatter"
+              [summary]="chart.summary"
+              [max]="chart.max"
+            />
           }
         </div>
       }

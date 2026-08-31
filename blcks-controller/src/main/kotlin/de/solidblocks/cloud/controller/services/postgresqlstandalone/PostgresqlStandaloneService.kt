@@ -361,7 +361,10 @@ class PostgresqlStandaloneService(
     override fun metricCharts(): List<MetricChartDefinition> =
         listOf(
             MetricChartDefinition(CONNECTIONS_CHART, "Connections", MetricsUnit.count, MetricChartStyle.line) { context ->
-                listOf(MetricLineDefinition("""sum by (datname) (${METRIC_PREFIX}numbackends${scoped(context)})""", label = DATABASE_LABEL))
+                // averaged, not summed: the shipper labels a reading with the deployment that
+                // installed it, so a machine carries the same reading once per deployment it has
+                // run and summing them counts one database's backends twice
+                listOf(MetricLineDefinition("""avg by (datname) (${METRIC_PREFIX}numbackends${scoped(context)})""", label = DATABASE_LABEL))
             },
             MetricChartDefinition(TRANSACTIONS_CHART, "Transactions", MetricsUnit.per_second, MetricChartStyle.line) { context ->
                 listOf(
@@ -402,10 +405,16 @@ class PostgresqlStandaloneService(
 
     private fun scoped(context: MetricsQueryContext) = """{server_resource_id="${context.server.id}",datname!~"${TEMPLATE_DATABASES}"}"""
 
+    /**
+     * The instance's rate of [name] over every database it holds. Averaged per database before
+     * they are added up: a machine carries the same reading once per deployment it has run - the
+     * shipper labels each with the deployment that installed it - and summing those would count
+     * one database's rate as many times as the service has been rolled out.
+     */
     private fun rate(
         name: String,
         context: MetricsQueryContext,
-    ) = """sum(rate($name${scoped(context)}[${context.window}]))"""
+    ) = """sum(avg by (datname) (rate($name${scoped(context)}[${context.window}])))"""
 
     override fun linkVariableGroups(
         service: ServiceEntity,

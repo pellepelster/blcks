@@ -8,6 +8,7 @@ import de.solidblocks.base.entities.TenantResourceId
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.maps.shouldContain
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import org.junit.jupiter.api.Test
 
 class VectorServiceRoleTest {
@@ -22,6 +23,7 @@ class VectorServiceRoleTest {
         victoriaMetricsUrl: String? = null,
         metricsIntervalSeconds: Int = 30,
         scrapeEndpoints: List<String> = emptyList(),
+        victoriaLogsToken: String = "the-token",
     ) = VectorServiceRole(
         units = units,
         tenantResourceId = TenantResourceId("tenant1"),
@@ -30,7 +32,7 @@ class VectorServiceRoleTest {
         deploymentResourceId = DeploymentResourceId("dep1"),
         serverResourceId = ServerResourceId("srv1"),
         victoriaLogsUrl = "http://logs:9428",
-        victoriaLogsToken = "the-token",
+        victoriaLogsToken = victoriaLogsToken,
         dataDir = dataDir,
         structuredLogging = structuredLogging,
         logFiles = logFiles,
@@ -41,6 +43,23 @@ class VectorServiceRoleTest {
         metricsIntervalSeconds = metricsIntervalSeconds,
         scrapeEndpoints = scrapeEndpoints,
     )
+
+    /**
+     * The token is signed with a random nonce and carries the minute it was issued, so it is a
+     * new string every time the role is built for the same machine. In the fingerprint that would
+     * differ on every diff and the roles would be applied again forever.
+     */
+    @Test
+    fun `a freshly minted token does not change what the role fingerprints as`() {
+        RoleMarkers.of(listOf(role())) shouldBe
+            RoleMarkers.of(listOf(role(victoriaLogsToken = "a-token-minted-a-second-later")))
+    }
+
+    @Test
+    fun `what the token is for is stated beside it, so a real change is still seen`() {
+        RoleMarkers.of(listOf(role())) shouldNotBe
+            RoleMarkers.of(listOf(role(units = listOf("other.service"))))
+    }
 
     @Test
     fun `passes the units as json and the ids as they are`() {

@@ -32,6 +32,7 @@ class DomainDiffJob(
     ) {
     override fun entityStatus(
         entity: DomainEntity,
+        currentStatus: DomainStatus?,
         jobData: JobDataMap,
     ) = DomainStatus.ok
 

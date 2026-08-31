@@ -10,10 +10,19 @@ private val logger = KotlinLogging.logger {}
  * The coarse classification every entity-specific status enum maps onto. Statuses differ per
  * entity, but the handful of things that have to reason about one without knowing the entity -
  * job gating, activity log severity, the color the frontend paints - only ever need this.
+ *
+ * [pending] and [working] are deliberately apart: a diff that found changes leaves work that has
+ * to be done, an apply that is running is work being done right now. Telling them apart is the
+ * whole point of a tone, since nothing outside the entity knows its status vocabulary.
  */
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class StatusTone {
     ok,
+
+    /** Work is outstanding, and nothing is doing it yet. */
+    pending,
+
+    /** Work is happening right now. */
     working,
     error,
     unknown,

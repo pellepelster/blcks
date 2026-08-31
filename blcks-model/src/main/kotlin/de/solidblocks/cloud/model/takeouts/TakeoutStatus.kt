@@ -15,7 +15,7 @@ enum class TakeoutStatus(
 ) : EntityStatusValue {
     /** No status row - a takeout whose own is missing, which its create writes in the same transaction. */
     unknown(StatusTone.unknown),
-    created(StatusTone.working),
+    created(StatusTone.pending),
     running(StatusTone.working),
     finished(StatusTone.ok),
     failed(StatusTone.error),

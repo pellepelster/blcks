@@ -76,7 +76,7 @@ class EntityStatusService(
             entity,
             when (status.tone) {
                 StatusTone.error -> ActivityLogSeverity.error
-                StatusTone.working -> ActivityLogSeverity.warning
+                StatusTone.pending, StatusTone.working -> ActivityLogSeverity.warning
                 StatusTone.ok, StatusTone.unknown -> ActivityLogSeverity.info
             },
             "${entity.logText()} status changed from $previous to $status",

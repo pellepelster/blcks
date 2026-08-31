@@ -21,6 +21,13 @@ enum class MetricsUnit {
 enum class MetricChartStyle {
     bar,
     line,
+
+    /**
+     * Lines filled to the one below, stacking into a total per bucket. For readings that are
+     * parts of one whole - the modes a cpu spends its time in - where the height of the stack is
+     * as much of the answer as any single line.
+     */
+    area,
 }
 
 data class MetricChartDefinition(

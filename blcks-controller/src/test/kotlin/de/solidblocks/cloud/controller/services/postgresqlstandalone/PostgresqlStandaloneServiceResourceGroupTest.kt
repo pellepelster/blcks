@@ -5,6 +5,7 @@ import de.solidblocks.base.StorageType
 import de.solidblocks.base.entities.ServerResourceId
 import de.solidblocks.cloud.ansible.roles.CommonRole
 import de.solidblocks.cloud.ansible.roles.PostgresStandaloneRole
+import de.solidblocks.cloud.ansible.roles.RoleMarkers
 import de.solidblocks.cloud.ansible.roles.StorageRole
 import de.solidblocks.cloud.ansible.roles.VectorFileFormat
 import de.solidblocks.cloud.ansible.roles.VectorServiceRole
@@ -64,6 +65,38 @@ class PostgresqlStandaloneServiceResourceGroupTest
                 modelTestbed.deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
 
             postgresqlStandaloneService.createResourceGroup(deployment).resources.shouldBeEmpty()
+        }
+
+        /**
+         * What the diff compares: the markers an apply wrote against the ones the roles it would
+         * apply now come to. The group is built afresh for each, and anything in it that is new
+         * on every build - the machine's logs token is minted per call - would make the two
+         * differ and the roles be applied again on every diff, forever.
+         */
+        @Test
+        fun `the roles fingerprint the same however often the group is built`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            secretService.create(SecretType.ServicePostgresqlPassword, fixture.service.id, "instance-secret")
+            val deployment =
+                modelTestbed.deploymentsRepository.create(
+                    fixture.service.id,
+                    fixture.environment.id,
+                    adminPermissions(),
+                    version = 0,
+                    server = fixture.server.id,
+                )
+
+            fun markers() =
+                RoleMarkers.of(
+                    postgresqlStandaloneService
+                        .createResourceGroup(deployment)
+                        .resources
+                        .filterIsInstance<AnsibleRoles>()
+                        .single()
+                        .roles(TestRuntimeContext(machineRuntime("/dev/vdb"))),
+                )
+
+            markers() shouldBe markers()
         }
 
         @Test

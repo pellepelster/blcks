@@ -10,6 +10,7 @@ import {
 } from '../../api';
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
+import { ServiceDeploy } from '../../services/service-deploy/service-deploy';
 import { EntityOverviewPanel } from '../../shared';
 
 /**
@@ -22,7 +23,14 @@ import { EntityOverviewPanel } from '../../shared';
  */
 @Component({
   selector: 'blcks-java-spring-view',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, PageHeader, EntityOverviewPanel],
+  imports: [
+    RouterLink,
+    RouterLinkActive,
+    RouterOutlet,
+    PageHeader,
+    EntityOverviewPanel,
+    ServiceDeploy,
+  ],
   templateUrl: './java-spring-view.html',
 })
 export class JavaSpringView {
@@ -46,6 +54,17 @@ export class JavaSpringView {
   protected readonly previousVersion = computed(() => {
     const stored = this.versions().map((entry) => entry.version);
     return stored.length > 1 ? stored[stored.length - 2] : null;
+  });
+
+  /**
+   * The newest stored version, which is what the service currently is and what deploying it
+   * rolls out. Unlike postgresql-standalone this type's response carries no version, so it is
+   * read off the history the header already loads. Null until that answer is in - version 0 is
+   * a real version and a falsy number, so callers test against null.
+   */
+  protected readonly currentVersion = computed(() => {
+    const stored = this.versions();
+    return stored.length > 0 ? stored[stored.length - 1].version : null;
   });
 
   constructor() {

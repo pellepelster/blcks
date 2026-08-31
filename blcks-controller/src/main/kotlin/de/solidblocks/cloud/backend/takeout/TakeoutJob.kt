@@ -44,6 +44,7 @@ class TakeoutJob(
     ) {
     override fun entityStatus(
         entity: TakeoutEntity,
+        currentStatus: TakeoutStatus?,
         jobData: JobDataMap,
     ): TakeoutStatus {
         // claim it: the row only leaves `created` once, so a second runner finds nothing

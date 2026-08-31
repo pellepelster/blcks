@@ -142,7 +142,7 @@ describe('ServiceMetrics', () => {
     const fixture = render();
     const el = fixture.nativeElement as HTMLElement;
 
-    const window = el.querySelector('#service-metrics-window') as HTMLSelectElement;
+    const window = el.querySelector('#deployment-metrics-window') as HTMLSelectElement;
     expect(Array.from(window.options).map((option) => option.textContent?.trim())).toEqual([
       '15 minutes',
       '1 hour',

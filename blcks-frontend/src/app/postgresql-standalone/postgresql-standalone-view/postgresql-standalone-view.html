@@ -7,6 +7,13 @@
     >
       <a routerLink="edit" class="btn btn-primary">✎ {{ t().postgresql.view.edit }}</a>
     </div>
+    @if (service(); as service) {
+      <blcks-service-deploy
+        [serviceId]="service.id"
+        [serviceName]="service.name"
+        [version]="service.version"
+      />
+    }
   </blcks-page-header>
 
   <blcks-entity-overview-panel

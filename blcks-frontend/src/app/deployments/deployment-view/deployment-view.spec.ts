@@ -63,7 +63,7 @@ describe('DeploymentView', () => {
       );
   }
 
-  it('shows the service and version, the summary and the logs tab', async () => {
+  it('shows the service and version, the summary and its tabs', async () => {
     const harness = await RouterTestingHarness.create('/deployments/1');
 
     flushDeployment();
@@ -78,7 +78,9 @@ describe('DeploymentView', () => {
     expect(el.querySelector('h1')?.textContent).toContain('checkout v3');
     expect(el.textContent).toContain('default');
     expect(el.querySelector('.status-text-running')?.textContent).toContain('ok');
-    expect(el.querySelectorAll('.tab-nav .nav-link')).toHaveLength(1);
+    expect(
+      Array.from(el.querySelectorAll('.tab-nav .nav-link')).map((tab) => tab.textContent?.trim()),
+    ).toEqual(['Logs', 'Metrics']);
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Logs');
     expect(el.textContent).toContain('No log lines');
   });

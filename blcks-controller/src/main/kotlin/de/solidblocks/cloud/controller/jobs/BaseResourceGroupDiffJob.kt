@@ -42,16 +42,15 @@ abstract class BaseResourceGroupDiffJob<T, ID, RESOURCE, S>(
           S : EntityStatusValue {
     private val activityLogService = applicationContext.getBean(ActivityLogService::class.java)
 
+    // The status this diff found the entity in - handed down by the base class rather than read
+    // again, so it stays the status from before this run whatever the run records. Both what is
+    // recorded and whether an apply is scheduled hang off it.
     override fun entityStatus(
         entity: T,
+        currentStatus: S?,
         jobData: JobDataMap,
     ): S {
         logger.info { "running diff for ${entity.logText()}" }
-
-        // The status this diff found the entity in, read before the status this run reports
-        // replaces it - nothing else writes it while this run holds the entity's lock. Both what
-        // is recorded and whether an apply is scheduled hang off it.
-        val currentStatus = entityStatusService.latest(entity)?.status
 
         val resourceGroup = createResourceGroup(entity)
         if (resourceGroup == null) {

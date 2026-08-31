@@ -1,9 +1,9 @@
-import { Component, computed, inject, input } from '@angular/core';
-import { signal } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import {
   BarController,
   BarElement,
   CategoryScale,
+  Filler,
   LineController,
   LineElement,
   LinearScale,
@@ -12,22 +12,27 @@ import {
 } from 'chart.js';
 import { BaseChartDirective, provideCharts } from 'ng2-charts';
 
-import { Translations } from '../../i18n';
-import { LocalDateTimePipe } from '../local-date-time.pipe';
 import {
   ChartInputs,
   TimeSeries,
   TimeSeriesStyle,
-  bucketLabel,
   toChartData,
   toChartOptions,
 } from './chart-config';
 
 /**
- * A stacked column chart over time buckets, with the two accessible twins every chart in
- * this app ships: an html legend and a table view. Both are load-bearing rather than
- * decoration - fills sit close enough under colour blindness, and light enough against
- * the paper surface, that a series must also be readable as text.
+ * What the number beside a series in the legend reads off it. `total` adds the buckets up, which
+ * is what a count is - requests served over the window. `latest` takes the newest bucket the
+ * machine reported, which is the only thing a level or a rate can say: adding up thirty buckets
+ * of "23% of the disk is used" gives 690%, which is not a reading of anything.
+ */
+export type SeriesSummary = 'total' | 'latest';
+
+/**
+ * A stacked column chart over time buckets, with the html legend every chart in this app
+ * ships. The legend is load-bearing rather than decoration - fills sit close enough under
+ * colour blindness, and light enough against the paper surface, that a series must also
+ * be named as text.
  *
  * The only component importing chart.js, which is what keeps the charting stack inside
  * the lazy chunks of the routes that use it. Do not re-export it from
@@ -36,7 +41,7 @@ import {
  */
 @Component({
   selector: 'blcks-time-series-chart',
-  imports: [BaseChartDirective, LocalDateTimePipe],
+  imports: [BaseChartDirective],
   // registered here rather than app wide, or the whole charting stack would move into
   // the initial bundle. Only the pieces a stacked bar chart needs are listed;
   // withDefaultRegisterables() would pull in all of chart.js. Without this provider
@@ -52,14 +57,15 @@ import {
         CategoryScale,
         LinearScale,
         Tooltip,
+        // what draws an area's band; without it `fill` is silently ignored and an area
+        // renders as bare lines
+        Filler,
       ],
     }),
   ],
   templateUrl: './time-series-chart.html',
 })
 export class TimeSeriesChart {
-  protected readonly t = inject(Translations).messages;
-
   /** Bucket starts as ISO timestamps, oldest first. */
   readonly buckets = input.required<string[]>();
   /** Bucket width; picks the resolution of the axis labels. */
@@ -68,18 +74,29 @@ export class TimeSeriesChart {
   /** Names the chart above the card; a single series chart relies on it for identity. */
   readonly title = input<string>();
   readonly ariaLabel = input.required<string>();
-  /** Columns by default; a line for a reading that exists between the buckets too. */
+  /**
+   * Columns by default; a line for a reading that exists between the buckets too, an area for
+   * lines that stack into one whole.
+   */
   readonly style = input<TimeSeriesStyle>('bar');
+  /** Upper bound of the value axis; left off, the readings decide it. */
+  readonly max = input<number | undefined>(undefined);
   readonly valueFormatter = input<(value: number) => string>();
   readonly tooltipLines = input<(index: number) => string[]>();
+  /** How the legend reads a series; a level or a rate does not add up - see {@link SeriesSummary}. */
+  readonly summary = input<SeriesSummary>('total');
 
-  protected readonly view = signal<'chart' | 'table'>('chart');
+  /** An area is a filled, stacked line; chart.js knows only the two types. */
+  protected readonly chartType = computed<'bar' | 'line'>(() =>
+    this.style() === 'bar' ? 'bar' : 'line',
+  );
 
   private readonly inputs = computed<ChartInputs>(() => ({
     buckets: this.buckets(),
     stepSeconds: this.stepSeconds(),
     series: this.series(),
     style: this.style(),
+    max: this.max(),
     valueFormatter: this.valueFormatter(),
     tooltipLines: this.tooltipLines(),
   }));
@@ -103,22 +120,21 @@ export class TimeSeriesChart {
           key: series.key,
           label: series.label,
           color: series.color,
-          total: this.format()(series.values.reduce((sum, value) => sum + value, 0)),
+          value: this.format()(this.summarize(series.values)),
         })),
   );
 
-  /** One row per bucket: the table view of the same numbers. */
-  protected readonly rows = computed(() => {
-    const series = this.series();
-    return this.buckets().map((bucket, index) => ({
-      bucket,
-      label: bucketLabel(bucket, this.stepSeconds()),
-      values: series.map((s) => this.format()(s.values[index] ?? 0)),
-      total: this.format()(series.reduce((sum, s) => sum + (s.values[index] ?? 0), 0)),
-    }));
-  });
-
-  protected setView(view: 'chart' | 'table'): void {
-    this.view.set(view);
+  /**
+   * A bucket the machine reported nothing for is NaN, and is skipped rather than counted: a
+   * window with one gap in it would otherwise summarise as no reading at all.
+   */
+  private summarize(values: number[]): number {
+    const reported = values.filter((value) => !Number.isNaN(value));
+    if (reported.length === 0) {
+      return Number.NaN;
+    }
+    return this.summary() === 'total'
+      ? reported.reduce((sum, value) => sum + value, 0)
+      : reported[reported.length - 1];
   }
 }

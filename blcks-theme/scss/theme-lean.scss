@@ -19,6 +19,7 @@ $utilities: map-get-multiple(
     'flex',
     'flex-direction',
     'flex-wrap',
+    'flex-grow',
     'flex-shrink',
     'justify-content',
     'align-items',
@@ -47,7 +48,8 @@ $utilities: map-get-multiple(
     'color',
     'text-decoration',
     'white-space',
-    'overflow'
+    'overflow',
+    'width'
   )
 );
 

@@ -83,22 +83,7 @@ test.describe('Time series chart story', () => {
     await canvas.screenshot({ path: 'e2e/__screenshots__/time-series-chart-tooltip.png' });
   });
 
-  test('switches to a table view carrying the same numbers', async ({ page }) => {
-    const story = page.locator('[data-story="day"]');
-    await chartReady(page, 'day');
-
-    await story.getByRole('button', { name: 'Table' }).click();
-
-    const rows = story.locator('tbody tr');
-    await expect(rows).toHaveCount(24);
-    // time, the four classes, the row total
-    await expect(story.locator('thead th')).toHaveCount(6);
-    await expect(story.locator('canvas')).toHaveCount(0);
-
-    await story.screenshot({ path: 'e2e/__screenshots__/time-series-chart-table.png' });
-  });
-
-  test('drops the legend for a single series and formats its values', async ({ page }) => {
+  test('drops the legend for a single series', async ({ page }) => {
     const story = page.locator('[data-story="bytes"]');
     await chartReady(page, 'bytes');
 
@@ -106,16 +91,45 @@ test.describe('Time series chart story', () => {
     await expect(story.locator('.metrics-legend')).toHaveCount(0);
     await expect(story.locator('.label-mono').first()).toContainText('Response sizes');
 
-    // the value formatter reaches the table, which is where it can be read as text
-    await story.getByRole('button', { name: 'Table' }).click();
-    await expect(story.locator('tbody tr').first()).toContainText('MB');
-    // one series needs no total column: it would repeat the only value
-    await expect(story.locator('thead th')).toHaveCount(2);
-
-    await story.screenshot({ path: 'e2e/__screenshots__/time-series-chart-bytes-table.png' });
-    await story.getByRole('button', { name: 'Chart' }).click();
-    await chartReady(page, 'bytes');
     await story.screenshot({ path: 'e2e/__screenshots__/time-series-chart-bytes.png' });
+  });
+
+  /**
+   * Bands rather than lines, and a fixed 100% behind them: the height of the stack is what the
+   * machine is doing and the gap above it is what it has spare. jsdom draws no canvas, so this
+   * is the only place the fill and the bound can be seen at all.
+   */
+  test('stacks the cpu modes into shares of one whole', async ({ page }) => {
+    const story = page.locator('[data-story="cpu"]');
+    await chartReady(page, 'cpu');
+
+    // every mode named, in the colours the metrics tab keys them by
+    const legend = story.locator('.metrics-legend li');
+    await expect(legend).toHaveCount(5);
+    await expect(legend.nth(0)).toContainText('user');
+    await expect(legend.nth(2)).toContainText('io_wait');
+    await expect(story.locator('.metrics-legend-swatch').nth(0)).toHaveCSS(
+      'background-color',
+      'rgb(42, 120, 214)',
+    );
+
+    await story.screenshot({ path: 'e2e/__screenshots__/time-series-chart-cpu-area.png' });
+  });
+
+  /** The kernel's cache is a band of its own: it is given back the moment anything asks. */
+  test('stacks the memory parts and keeps what the kernel holds apart from what a process does', async ({
+    page,
+  }) => {
+    const story = page.locator('[data-story="memory"]');
+    await chartReady(page, 'memory');
+
+    const legend = story.locator('.metrics-legend li');
+    await expect(legend).toHaveCount(3);
+    await expect(legend.nth(0)).toContainText('used');
+    await expect(legend.nth(1)).toContainText('buffers');
+    await expect(legend.nth(2)).toContainText('cached');
+
+    await story.screenshot({ path: 'e2e/__screenshots__/time-series-chart-memory-area.png' });
   });
 
   test('keeps the y axis on whole numbers when traffic is tiny', async ({ page }) => {

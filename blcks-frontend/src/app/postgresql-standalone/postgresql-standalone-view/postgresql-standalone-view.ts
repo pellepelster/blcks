@@ -9,6 +9,7 @@ import {
 } from '../../api';
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
+import { ServiceDeploy } from '../../services/service-deploy/service-deploy';
 import { EntityOverviewPanel } from '../../shared';
 
 /**
@@ -23,7 +24,14 @@ import { EntityOverviewPanel } from '../../shared';
  */
 @Component({
   selector: 'blcks-postgresql-standalone-view',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, PageHeader, EntityOverviewPanel],
+  imports: [
+    RouterLink,
+    RouterLinkActive,
+    RouterOutlet,
+    PageHeader,
+    EntityOverviewPanel,
+    ServiceDeploy,
+  ],
   templateUrl: './postgresql-standalone-view.html',
 })
 export class PostgresqlStandaloneView {
