@@ -132,6 +132,20 @@
   color: var(--bs-secondary-color);
 }
 
+/* Label/value pairs on a detail card (the connection tab). A grid rather than
+   bootstrap's .row/.col, which the lean theme build leaves out. */
+.detail-list {
+  display: grid;
+  grid-template-columns: minmax(6rem, max-content) 1fr;
+  column-gap: 1.5rem;
+  row-gap: 0.35rem;
+  margin-bottom: 0;
+}
+
+.detail-list dd {
+  margin-bottom: 0;
+}
+
 /* Stat tiles above the page metrics chart. Deliberately not .card-tile: that one is a
    selectable control and advertises it with a pointer cursor and a hover border. */
 .metrics-kpis {
@@ -144,6 +158,15 @@
   font-size: 1.75rem;
   font-weight: 600;
   line-height: 1.2;
+}
+
+/* The chart set on a metrics tab. A grid rather than bootstrap's .row/.col: the lean
+   theme build leaves the grid layer out, so those classes render as nothing. Two
+   columns once both are wide enough to read, one below that. */
+.metrics-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(480px, 1fr));
+  gap: 1.5rem;
 }
 
 /* Fixed height so the canvas has something to be responsive against; chart.js needs a
