@@ -16,11 +16,17 @@ const val APP_URL = "http://localhost:4200"
 /** Keycloak, at the address it mints its own urls under (see KC_HOSTNAME in the core stack). */
 const val KEYCLOAK_URL = "http://localhost:8081"
 
-/** The backend, addressed directly: its S3 API is mounted under /s3. */
-const val S3_API_URL = "http://localhost:8080/s3"
+/** The backend, addressed directly rather than through the frontend's proxy. */
+const val API_URL = "http://localhost:8080"
+
+/** The backend's S3 API, which is mounted under /s3. */
+const val S3_API_URL = "$API_URL/s3"
 
 /** Port the local caddy publishes its http listener on (see the core stack). */
 const val CADDY_PORT = 8888
+
+/** What keycloak labels the "grant access" answer on the oauth grant page. */
+const val GRANT_ACCEPT = "Yes"
 
 /** The root domain the local backend serves its hosts under (see application.yml). */
 const val ROOT_DOMAIN = "blcks.local"
@@ -164,6 +170,80 @@ class AppFlows(
             }
         }
         screenshots.capture(page, "$step-completed")
+    }
+
+    /**
+     * Approves a device sign-in in the browser, which is the half of `blcks login` a person does.
+     *
+     * The CLI prints [verificationUri] and waits; opening it leads through as many as three pages -
+     * a confirmation of the code, the login form, and a grant page - and which of them appear
+     * depends on whether the browser already has a session and on how the client is configured. So
+     * each is clicked through when it is there rather than assumed, and every step is
+     * screenshotted: when this fails, the page it stopped on is the only evidence left.
+     */
+    fun approveDeviceLogin(
+        page: Page,
+        verificationUri: String,
+        username: String,
+        password: String,
+    ) {
+        page.navigate(verificationUri)
+        screenshots.capture(page, "device-code-opened")
+
+        // the code is already in the url, so this page only wants confirming
+        clickIfPresent(page, "#kc-login, button[type='submit'], input[type='submit']")
+
+        if (isPresent(page, "#username")) {
+            submitCredentials(page, username, password)
+        }
+
+        // Matched by what the control is rather than by how it is written: the themed page renders
+        // a button and keycloakify's fallback an input, and this flow should not care which of them
+        // a given build of the login theme happens to serve.
+        //
+        // The page arrives from the login POST, so it is waited for rather than assumed to be
+        // there: clicking on a timeout that was quietly swallowed turned into a device sign-in that
+        // was never approved, and that only surfaced a minute later as a polling timeout.
+        val grant =
+            page
+                .getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(GRANT_ACCEPT))
+                .or(page.locator("#kc-login, input[name='accept'], button[name='accept']"))
+                .first()
+        try {
+            grant.waitFor(Locator.WaitForOptions().setTimeout(15_000.0))
+        } catch (e: TimeoutError) {
+            screenshots.capture(page, "device-grant-missing")
+            throw IllegalStateException("no grant page to approve the device sign-in on, at ${page.url()}", e)
+        }
+
+        screenshots.capture(page, "device-grant")
+        grant.click()
+        page.waitForLoadState()
+        screenshots.capture(page, "device-approved")
+    }
+
+    /** Whether [selector] is on the page, waiting briefly for a page that is still arriving. */
+    private fun isPresent(
+        page: Page,
+        selector: String,
+    ): Boolean =
+        try {
+            page.locator(selector).first().waitFor(Locator.WaitForOptions().setTimeout(4_000.0))
+            true
+        } catch (ignored: TimeoutError) {
+            false
+        }
+
+    /** Clicks the first match of [selector] if there is one, and does nothing if there is not. */
+    private fun clickIfPresent(
+        page: Page,
+        selector: String,
+    ) {
+        try {
+            page.locator(selector).first().click(Locator.ClickOptions().setTimeout(4_000.0))
+        } catch (ignored: TimeoutError) {
+            // the page this step handles was not part of this flow
+        }
     }
 
     /** Clicks a "» Click here to proceed" interstitial if one is shown. */

@@ -2,6 +2,9 @@ package de.solidblocks.cloud.e2e
 
 import com.microsoft.playwright.Browser
 import com.microsoft.playwright.Playwright
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotBeBlank
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
@@ -51,6 +54,47 @@ class RegistrationE2ETest {
         browser.newContext().use { context ->
             flows.login(context.newPage(), email, password)
         }
+    }
+
+    /**
+     * The other way in: `blcks login`, which signs in with the device authorization grant instead
+     * of a redirect, because a command line program has no browser of its own to be redirected in.
+     *
+     * The CLI is not the subject here - its own tests cover the flow against a fake provider. What
+     * this covers is whether the three things it depends on agree: the keycloak client terraform
+     * provisions, the grant that client offers, and the api's willingness to accept what comes out.
+     * They did not once, and nothing would have noticed: the CLI signed in perfectly and was then
+     * refused by every endpoint it called, because the api compared the token's client against the
+     * console's alone.
+     */
+    @Test
+    fun `sign in from the cli and reach the api with the token`() {
+        val suffix = System.currentTimeMillis().toString()
+        val name = "e2e-cli-$suffix"
+        val email = "e2e-cli-$suffix@blcks.local"
+        val password = "Sup3r-Secret-$suffix"
+
+        browser.newContext().use { context ->
+            flows.registerAndActivate(context.newPage(), name, email, password)
+        }
+
+        val cli = CliLogin()
+
+        // what `blcks login` prints and then waits on
+        val authorization = cli.authorize()
+        authorization.userCode.shouldNotBeBlank()
+        authorization.verificationUriComplete shouldContain authorization.userCode
+
+        // the half a person does, in the browser the CLI sent them to
+        browser.newContext().use { context ->
+            flows.approveDeviceLogin(context.newPage(), authorization.verificationUriComplete, email, password)
+        }
+
+        val accessToken = cli.awaitAccessToken(authorization)
+        accessToken.shouldNotBeBlank()
+
+        // and the half that broke: the api has to accept a token minted for the CLI's own client
+        cli.apiStatus("/api/v1/environments", accessToken) shouldBe 200
     }
 
     @Test
