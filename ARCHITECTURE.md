@@ -169,25 +169,6 @@ two subsystems of one service never share a directory:
 /storage/local/backup/tenants/<t>/environments/<e>/services/<s>/pgbackrest
 ```
 
-### Why data cannot be overwritten by accident
-
-The layout is the guard, not the code using it. Each rule removes one way two
-things end up at one path:
-
-- **Every segment is a resource id, never a name.** A name is unique only inside its
-  parent and can be taken again by a new entity once the old one is gone.
-- **A path is complete or it is not used.** No prefix of a data directory is itself
-  a data directory.
-- **Every path is derived in one place** - `ModelConstants`, then the role variable
-  it is passed in.
-- **Nothing writes to `/storage/<type>` unless the intended filesystem is mounted
-  there.** A volume that failed to mount fails the run rather than filling the local
-  disk with data the next successful mount hides.
-- **Created, never replaced.** A filesystem only on a device that has none; a data
-  directory only if absent. Provisioning adds and updates, it does not remove.
-- **Initialising into a non-empty data directory fails.** A database initialises
-  into an empty directory or not at all.
-
 ### Every role takes a finished path
 
 An ansible role receives absolute paths and joins nothing. It never learns a
