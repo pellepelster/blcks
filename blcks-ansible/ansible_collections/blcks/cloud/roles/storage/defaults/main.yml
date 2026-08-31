@@ -17,4 +17,4 @@ storage_local_snapshot: false
 #                           itself, lives and dies with it
 # The two roots are the caller's layout, not the role's: a default here would be a
 # path built inside the role, spelled a second time next to the one the caller's
-# paths are derived from (see ARCHITECTURE.md).
+# paths are derived from (see doc/STORAGE.md).

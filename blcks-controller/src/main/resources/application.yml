@@ -48,7 +48,7 @@ solidblocks:
   aws:
     region: ${BLCKS_AWS_REGION:eu-central-1}
   s3:
-    # the machine's volume storage root (see ARCHITECTURE.md); the tenant tree
+    # the machine's volume storage root (see doc/STORAGE.md); the tenant tree
     # hangs below it, and caddy mounts that tree at the same path, so a pushed
     # file_server root needs no remapping
     data-dir: ${BLCKS_S3_ROOT:/storage/volume/data}
