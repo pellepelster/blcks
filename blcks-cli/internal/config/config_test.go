@@ -134,3 +134,46 @@ func TestTokenExpiry(t *testing.T) {
 		})
 	}
 }
+
+func TestSanitizeName(t *testing.T) {
+	// The API constrains an entity name because names appear verbatim in permission strings,
+	// so the obvious user@host has to be turned into something it will accept.
+	cases := []struct {
+		in   string
+		want string
+	}{
+		{"pelle@laptop", "pelle-laptop"},
+		{"pelle-laptop", "pelle-laptop"},
+		{"host.example.com", "host.example.com"},
+		{"under_score", "under_score"},
+		{"-leading-dash", "leading-dash"},
+		{"...", "device"},
+		{"", "device"},
+		{"space and slash/", "space-and-slash-"},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.in, func(t *testing.T) {
+			if got := config.SanitizeName(testCase.in); got != testCase.want {
+				t.Fatalf("SanitizeName(%q) is %q, want %q", testCase.in, got, testCase.want)
+			}
+		})
+	}
+}
+
+func TestDeviceNameIsAcceptable(t *testing.T) {
+	name := config.DeviceName()
+
+	if name == "" {
+		t.Fatal("the device name is empty")
+	}
+	for _, character := range name {
+		valid := character == '.' || character == '-' || character == '_' ||
+			(character >= 'a' && character <= 'z') ||
+			(character >= 'A' && character <= 'Z') ||
+			(character >= '0' && character <= '9')
+		if !valid {
+			t.Fatalf("device name %q holds %q, which an entity name does not allow", name, character)
+		}
+	}
+}

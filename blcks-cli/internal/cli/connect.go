@@ -20,6 +20,9 @@ import (
 )
 
 const (
+	// statusReady means the peer is installed on the machine and the tunnel can be opened.
+	statusReady = "ready"
+
 	// How long to wait for the peer to be installed on the server. Installing it is an
 	// ansible run, which is why this is minutes rather than seconds.
 	peerInstallTimeout  = 5 * time.Minute
@@ -59,7 +62,7 @@ func newConnectCommand(opts *options) *cobra.Command {
 	flags.StringVar(&connectOpts.port, "port", "", "Which exported port to forward, by name (only needed when the service exports more than one)")
 	flags.IntVar(&connectOpts.localPort, "local-port", 0, "Local port to listen on (default the service's own port, else a free one)")
 	flags.StringVar(&connectOpts.localHost, "local-host", "127.0.0.1", "Local address to listen on")
-	flags.StringVar(&connectOpts.deviceName, "device-name", "", "How this machine is named in the device list (default user@hostname)")
+	flags.StringVar(&connectOpts.deviceName, "device-name", "", "How this machine is named in the device list (default user-hostname)")
 
 	return command
 }
@@ -91,16 +94,17 @@ func runConnect(cmd *cobra.Command, opts *options, connectOpts *connectOptions, 
 		deviceName = config.DeviceName()
 	}
 
-	access, err := awaitAccess(ctx, out, session, service.Id, client.ConnectRequest{
-		Environment: connectOpts.environment,
-		PublicKey:   deviceKey.Public().String(),
-		DeviceName:  deviceName,
-	})
+	request := api.ConnectRequest{PublicKey: deviceKey.Public().String(), DeviceName: deviceName}
+	if connectOpts.environment != "" {
+		request.Environment = &connectOpts.environment
+	}
+
+	access, err := awaitAccess(ctx, out, session, service.Id, request)
 	if err != nil {
 		return err
 	}
 
-	target, err := ports.Resolve(access.Ports, connectOpts.port, access.ServiceType)
+	target, err := ports.Resolve(exportedPorts(access), connectOpts.port, access.ServiceType)
 	if err != nil {
 		return err
 	}
@@ -131,21 +135,47 @@ func resolveService(ctx context.Context, session *session, name string) (api.Ser
 	return api.ServiceResponse{}, fmt.Errorf("no service %q, available: %s", name, strings.Join(known, ", "))
 }
 
+// exportedPorts is what the service manager on the far side said this service exports.
+func exportedPorts(access *api.ConnectResponse) []ports.Port {
+	exported := make([]ports.Port, 0, len(access.Ports))
+	for _, port := range access.Ports {
+		exported = append(exported, ports.Port{
+			Name:        port.Name,
+			Port:        int(port.Port),
+			Title:       port.Title,
+			Description: port.Description,
+		})
+	}
+	return exported
+}
+
 // awaitAccess asks for access and waits while the peer is installed on the server.
+//
+// The same call is what enrols the device and what asks again afterwards: it is idempotent,
+// so repeating it is the way to wait rather than a second endpoint.
 func awaitAccess(
 	ctx context.Context,
 	out io.Writer,
 	session *session,
 	serviceID string,
-	request client.ConnectRequest,
-) (client.ConnectResponse, error) {
-	connectClient := session.connectClient(ctx)
-
-	access, err := connectClient.Request(ctx, serviceID, request)
-	if err != nil {
-		return client.ConnectResponse{}, err
+	request api.ConnectRequest,
+) (*api.ConnectResponse, error) {
+	ask := func() (*api.ConnectResponse, error) {
+		access, httpResponse, err := session.api(ctx).ConnectControllerAPI.
+			ConnectToService(ctx, serviceID).
+			ConnectRequest(request).
+			Execute()
+		if err != nil {
+			return nil, client.Error(err, httpResponse)
+		}
+		return access, nil
 	}
-	if access.Ready() {
+
+	access, err := ask()
+	if err != nil {
+		return nil, err
+	}
+	if access.Status == statusReady {
 		return access, nil
 	}
 
@@ -155,19 +185,19 @@ func awaitAccess(
 	for {
 		select {
 		case <-ctx.Done():
-			return client.ConnectResponse{}, ctx.Err()
+			return nil, ctx.Err()
 		case <-time.After(peerInstallInterval):
 		}
 
-		access, err = connectClient.Request(ctx, serviceID, request)
+		access, err = ask()
 		if err != nil {
-			return client.ConnectResponse{}, err
+			return nil, err
 		}
-		if access.Ready() {
+		if access.Status == statusReady {
 			return access, nil
 		}
 		if time.Now().After(deadline) {
-			return client.ConnectResponse{}, fmt.Errorf(
+			return nil, fmt.Errorf(
 				"tunnel access on %s was not installed within %s; the server may be unreachable",
 				access.Server, peerInstallTimeout)
 		}
@@ -180,7 +210,7 @@ func serve(
 	opts *options,
 	connectOpts *connectOptions,
 	deviceKey wgkey.Key,
-	access client.ConnectResponse,
+	access *api.ConnectResponse,
 	target ports.Port,
 	serviceName string,
 ) error {
@@ -197,12 +227,14 @@ func serve(
 		return fmt.Errorf("the controller gave an unusable server key: %w", err)
 	}
 
+	endpoint := fmt.Sprintf("%s:%d", access.Endpoint.Host, access.Endpoint.Port)
+
 	wireguardTunnel, err := tunnel.Open(tunnel.Config{
 		PrivateKey:    deviceKey,
 		Address:       clientAddress,
 		PeerPublicKey: serverKey,
 		PeerAddress:   peerAddress,
-		Endpoint:      access.Endpoint.Address(),
+		Endpoint:      endpoint,
 		Verbose:       opts.verbose,
 	})
 	if err != nil {
@@ -218,7 +250,7 @@ func serve(
 	}
 	defer forwarder.Close()
 
-	diagnose(ctx, out, wireguardTunnel, remote, access)
+	diagnose(ctx, out, wireguardTunnel, remote, endpoint)
 
 	fmt.Fprintf(out, "%s %s -> %s:%d on %s\n",
 		serviceName, target.Name, access.Server, target.Port, forwarder.Addr())
@@ -252,7 +284,7 @@ func listenLocally(
 // the far port and starts the tunnel. Whether a handshake happened is what separates
 // "the tunnel is not up" from "the tunnel is fine and nothing is listening" - two
 // failures that otherwise look the same to whoever is holding the psql prompt.
-func diagnose(ctx context.Context, out io.Writer, wireguardTunnel *tunnel.Tunnel, remote string, access client.ConnectResponse) {
+func diagnose(ctx context.Context, out io.Writer, wireguardTunnel *tunnel.Tunnel, remote string, endpoint string) {
 	probeCtx, cancelProbe := context.WithTimeout(ctx, probeTimeout)
 	defer cancelProbe()
 
@@ -266,7 +298,7 @@ func diagnose(ctx context.Context, out io.Writer, wireguardTunnel *tunnel.Tunnel
 	defer cancelHandshake()
 
 	if err := wireguardTunnel.AwaitHandshake(handshakeCtx); err != nil {
-		fmt.Fprintf(out, "warning: no wireguard handshake with %s yet.\n", access.Endpoint.Address())
+		fmt.Fprintf(out, "warning: no wireguard handshake with %s yet.\n", endpoint)
 		fmt.Fprintln(out, "         the endpoint may be unreachable, or this device may not be installed on the server.")
 		return
 	}

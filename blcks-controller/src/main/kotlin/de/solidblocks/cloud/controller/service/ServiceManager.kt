@@ -8,6 +8,7 @@ import de.solidblocks.cloud.backend.log.ActivityLogMessage
 import de.solidblocks.cloud.backend.metrics.MetricsRange
 import de.solidblocks.cloud.backend.takeout.TakeoutZipSink
 import de.solidblocks.cloud.controller.service.model.MetricChartDefinition
+import de.solidblocks.cloud.controller.service.model.ServiceConnectPort
 import de.solidblocks.cloud.controller.service.model.ServiceFrontendConfiguration
 import de.solidblocks.cloud.controller.service.model.ServiceLinkVariableGroup
 import de.solidblocks.cloud.model.ModelConstants
@@ -85,6 +86,18 @@ interface ServiceManager {
         deployment: DeploymentEntity,
         configuration: Map<String, Any>,
     ): Map<String, Map<String, String>> = emptyMap()
+
+    /**
+     * The ports this service exports to a connect tunnel.
+     *
+     * Empty by default, so a type opts in rather than out: a type that serves through the ingress
+     * rather than on a machine of its own - `pages` - has nothing to forward to, and connecting to
+     * it should say so instead of opening a tunnel to nothing.
+     */
+    fun connectPorts(
+        service: ServiceEntity,
+        configuration: Map<String, Any>,
+    ): List<ServiceConnectPort> = emptyList()
 
     fun metricCharts(): List<MetricChartDefinition> = emptyList()
 

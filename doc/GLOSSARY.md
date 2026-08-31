@@ -105,6 +105,27 @@ Server types are global, and not part of a tenant.
 
 **domain** — A DNS name that a tenant owns. A domain can connect to one service.
 
+## Connect
+
+**connect** — The way a tenant reaches a service that listens only on its own
+machine. The CLI opens a local port and sends what it receives through a tunnel to
+the machine.
+
+**connect device** — One machine that a tenant connects from. The device makes its
+own key and sends only the public half. blcks installs the device as a peer on the
+machines of that tenant. A device keeps its address for as long as it is enrolled.
+
+**tunnel** — The wireguard connection between a connect device and one machine. The
+CLI runs the tunnel in its own process. There is no network interface and no route
+on the device, and no other program on the device can use the tunnel.
+
+**exported port** — A port that a service type says a connect device can reach. Each
+port has a name, and the person selects the port by that name. The list tells the
+person what is worth a connection; it is not a permission.
+
+**peer** — One side of a tunnel, as wireguard names it. A machine holds one peer for
+each connect device of its tenant.
+
 ## Identifiers
 
 Each entity has three identifiers. Keep each one in its wrapper class, and do not

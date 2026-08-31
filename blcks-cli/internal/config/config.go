@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/pellepelster/blcks/blcks-cli/internal/wgkey"
@@ -167,15 +168,54 @@ func (d *Dir) writeTokens(tokens map[string]Token) error {
 }
 
 // DeviceName is what this machine is called in the device list, unless the user names it.
+//
+// The login and the host it runs on is what makes one machine recognisable among a tenant's
+// others. It is sanitized rather than sent as it comes: an entity name in blcks is constrained
+// because names appear verbatim in permission strings, so the "@" of the obvious user@host is not
+// allowed and would be refused at the far end.
 func DeviceName() string {
 	host, err := os.Hostname()
 	if err != nil || host == "" {
 		host = "unknown"
 	}
+
+	name := host
 	if current, err := user.Current(); err == nil && current.Username != "" {
-		return current.Username + "@" + host
+		name = current.Username + "-" + host
 	}
-	return host
+	return SanitizeName(name)
+}
+
+// maxNameLength is what an entity name allows.
+const maxNameLength = 255
+
+// SanitizeName turns text into something the API accepts as an entity name: it must start with a
+// letter or digit and hold only letters, digits, dots, dashes and underscores.
+func SanitizeName(text string) string {
+	var name strings.Builder
+
+	for _, character := range text {
+		switch {
+		case character >= 'a' && character <= 'z',
+			character >= 'A' && character <= 'Z',
+			character >= '0' && character <= '9',
+			character == '.', character == '-', character == '_':
+			name.WriteRune(character)
+		default:
+			name.WriteRune('-')
+		}
+	}
+
+	// A leading dot, dash or underscore is not allowed either, and trimming is friendlier than
+	// prefixing something the user never typed.
+	sanitized := strings.TrimLeft(name.String(), "._-")
+	if sanitized == "" {
+		return "device"
+	}
+	if len(sanitized) > maxNameLength {
+		sanitized = sanitized[:maxNameLength]
+	}
+	return sanitized
 }
 
 func trimNewline(text string) string {

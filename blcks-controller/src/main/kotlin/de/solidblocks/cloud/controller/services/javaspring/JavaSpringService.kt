@@ -29,6 +29,7 @@ import de.solidblocks.cloud.controller.service.model.ListConfigurationOption
 import de.solidblocks.cloud.controller.service.model.NumberConfigurationOption
 import de.solidblocks.cloud.controller.service.model.RangeValidator
 import de.solidblocks.cloud.controller.service.model.RequiredValidator
+import de.solidblocks.cloud.controller.service.model.ServiceConnectPort
 import de.solidblocks.cloud.controller.service.model.ServiceFrontendConfiguration
 import de.solidblocks.cloud.controller.service.model.ServiceFrontendConfigurationCreateWizard
 import de.solidblocks.cloud.controller.service.model.ServiceFrontendConfigurationEditor
@@ -162,6 +163,32 @@ class JavaSpringService(
                 ),
             ),
         )
+
+    /**
+     * Whatever the application says it listens on. Both protocols on offer are tcp underneath, so
+     * both can be forwarded.
+     *
+     * A port is named after its protocol where that is unambiguous, so the usual single-port
+     * service is reached with `--port http` rather than by remembering a number. Where a protocol
+     * appears twice the number settles it, and either way `--port 8080` also works.
+     */
+    override fun connectPorts(
+        service: ServiceEntity,
+        configuration: Map<String, Any>,
+    ): List<ServiceConnectPort> {
+        val ports = JavaSpringServiceConfig.from(configuration).ports
+        val protocolCounts = ports.groupingBy { it.protocol }.eachCount()
+
+        return ports.map {
+            val unique = protocolCounts[it.protocol] == 1
+            ServiceConnectPort(
+                name = if (unique) it.protocol else "${it.protocol}-${it.port}",
+                port = it.port,
+                title = "${it.protocol.uppercase()} ${it.port}",
+                description = "A port the application listens on.",
+            )
+        }
+    }
 
     override fun createResourceGroup(deployment: DeploymentEntity): ResourceGroup {
         val groupName = ModelConstants.resourceGroupName(deployment)

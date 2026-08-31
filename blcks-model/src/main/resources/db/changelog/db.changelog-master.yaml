@@ -1785,3 +1785,113 @@ databaseChangeLog:
                   name: target
             indexName: idx_service_links_target
             tableName: service_links
+
+  - changeSet:
+      id: connect-devices
+      author: pelle
+      changes:
+        # One machine a tenant reaches its services from, as a wireguard peer. The device
+        # generates its own key and sends only the public half, so the row holds nothing
+        # that could open a tunnel by itself.
+        #
+        # A device belongs to a tenant and to nothing smaller: it is installed as a peer on
+        # every server that tenant has, so scoping it to one service or environment would
+        # describe access it does not actually have.
+        - createTable:
+            tableName: connect_devices
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: name
+                  type: varchar(256)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: varchar(12)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: tenant
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_connect_devices_tenant
+                    references: tenants(id)
+              # base64 curve25519, which is how wireguard itself spells a key
+              - column:
+                  name: public_key
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              # the device's own address inside the tunnel, allocated once and kept
+              - column:
+                  name: address
+                  type: varchar(45)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              # when the device last asked to connect, which is what says a device has
+              # fallen out of use and can be retired
+              - column:
+                  name: last_seen
+                  type: timestamptz
+                  constraints:
+                    nullable: true
+
+        # One key is one device. Connecting from a machine that is already enrolled has to
+        # find its own row rather than make a second: two peers sharing a key would fight
+        # over the endpoint the server records, and neither tunnel would work.
+        - createIndex:
+            columns:
+              - column:
+                  name: tenant
+              - column:
+                  name: public_key
+            indexName: idx_connect_devices_tenant_public_key
+            tableName: connect_devices
+            unique: true
+
+        # Two devices on one address inside the tunnel is a routing ambiguity, so the
+        # allocation is made to fail rather than be resolved after the fact.
+        - createIndex:
+            columns:
+              - column:
+                  name: tenant
+              - column:
+                  name: address
+            indexName: idx_connect_devices_tenant_address
+            tableName: connect_devices
+            unique: true
+
+        - createIndex:
+            columns:
+              - column:
+                  name: tenant
+              - column:
+                  name: name
+            indexName: idx_connect_devices_tenant_name
+            tableName: connect_devices
+            unique: true
+
+        # When this server last had a peer list applied to it. Whether a device can already
+        # reach a server is otherwise only answerable by reading the role markers off the
+        # machine, which is an ssh round trip on a path whose whole point is to avoid one.
+        # Written by the apply, read by the connect endpoint.
+        - addColumn:
+            tableName: servers
+            columns:
+              - column:
+                  name: wireguard_peers_applied
+                  type: timestamptz
+                  constraints:
+                    nullable: true

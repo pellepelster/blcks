@@ -9,6 +9,7 @@ import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.cloud.model.artifacts.ArtifactEntity
+import de.solidblocks.cloud.model.connect.ConnectDeviceEntity
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.domains.DomainEntity
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
@@ -73,6 +74,10 @@ fun Entity<*>.expand(): ExpandedEntity =
                 service = service.id,
                 deployment = id,
             )
+
+        // A device belongs to a tenant and to nothing smaller, so the tenant is the whole
+        // scope; which device it was is in the message, through its logText.
+        is ConnectDeviceEntity -> ExpandedEntity(tenant = tenant.id)
 
         is ServerEntity -> ExpandedEntity(server = id)
         is TenantServerEntity -> ExpandedEntity(tenant = tenant.id, server = id)

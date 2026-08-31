@@ -28,6 +28,7 @@ import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.core.lookup.SecretLookup
 import de.solidblocks.core.secret.SecretService
+import de.solidblocks.pki.WireguardKeys
 import de.solidblocks.ssh.SSHKeyUtils
 import de.solidblocks.ssh.toPem
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -36,6 +37,7 @@ import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.security.MessageDigest
+import java.time.Instant
 
 data class ServerView(
     val server: BaseServerEntity,
@@ -163,6 +165,13 @@ class ServerService(
             SSHKeyUtils.ED25519.publicKeyToOpenSsh(sshKey.publicKey),
         )
         secretService.create(SecretType.ServerApiSecret, server.id, RandomSecrets.urlSafeToken())
+
+        // Minted with the machine rather than when somebody first connects: the wireguard identity
+        // is a property of the machine, and a key made on demand would be a key the running
+        // configuration does not yet hold.
+        val wireguardKey = WireguardKeys.generate()
+        secretService.create(SecretType.ServerWireguardPrivateKey, server.id, wireguardKey.privateKey)
+        secretService.create(SecretType.ServerWireguardPublicKey, server.id, wireguardKey.publicKey)
 
         createJobs(server)
         environmentService.scheduleDiff(resolvedEnvironment)
@@ -300,6 +309,38 @@ class ServerService(
         id: ServerId,
         permissions: ResourcePermissions,
     ): String? = secret(SecretType.ServerApiSecret, id, permissions)
+
+    /**
+     * The half of the machine's wireguard identity a device is told to expect. The private half is
+     * deliberately not exposed here: only the role that configures the machine reads it, and it
+     * does so through a [SecretLookup] the provisioner resolves.
+     */
+    fun wireguardPublicKey(
+        id: ServerId,
+        permissions: ResourcePermissions,
+    ): String? = secret(SecretType.ServerWireguardPublicKey, id, permissions)
+
+    /** When this machine last had a connect peer list applied to it, or null if it never has. */
+    fun wireguardPeersApplied(
+        id: ServerId,
+        permissions: ResourcePermissions,
+    ): Instant? = repository.get(id, permissions)?.let { repository.wireguardPeersApplied(it.id) }
+
+    /** Records that the peer list was applied; see [ServersRepository.updateWireguardPeersApplied]. */
+    fun updateWireguardPeersApplied(
+        id: ServerId,
+        applied: Instant,
+    ) = repository.updateWireguardPeersApplied(id, applied)
+
+    /**
+     * Reconciles [server] now rather than at the next scheduled diff.
+     *
+     * Installing a connect device is a change to a role variable, and waiting out the diff interval
+     * for it would mean a first connection sits there for minutes with nothing to show for it.
+     */
+    fun scheduleApply(server: EnvironmentServerEntity) {
+        jobManager.scheduleOneShot(server, ServerApplyJob::class.java)
+    }
 
     /**
      * Resolves the server owning [candidate] as its api secret, or null if no server matches.

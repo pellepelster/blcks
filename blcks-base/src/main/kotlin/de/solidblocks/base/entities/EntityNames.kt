@@ -77,6 +77,14 @@ class TakeoutName(
     name: String,
 ) : EntityName(name)
 
+/**
+ * What a machine is called in the device list. The CLI proposes the login and the host it runs on,
+ * which is what makes one device recognisable among a tenant's others, but a person may rename it.
+ */
+class ConnectDeviceName(
+    name: String,
+) : EntityName(name)
+
 class DomainName(
     name: String,
 ) : EntityName(name) {

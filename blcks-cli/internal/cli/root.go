@@ -116,10 +116,6 @@ func (s *session) api(ctx context.Context) *api.APIClient {
 	return client.New(s.apiURL, s.tokenSource(ctx))
 }
 
-func (s *session) connectClient(ctx context.Context) *client.Connect {
-	return client.NewConnect(s.apiURL, s.tokenSource(ctx))
-}
-
 func newRootCommand() *cobra.Command {
 	opts := &options{}
 
