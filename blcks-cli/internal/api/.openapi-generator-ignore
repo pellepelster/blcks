@@ -1,0 +1,11 @@
+# Only the client itself is wanted here. The scaffolding the go generator emits beside it
+# - docs, test stubs, a copy of the spec, CI config, a push script - would be committed
+# noise that nothing reads. Regenerate with `mise run dev:generate`.
+docs/
+api/
+test/
+*_test.go
+README.md
+.travis.yml
+git_push.sh
+.gitignore

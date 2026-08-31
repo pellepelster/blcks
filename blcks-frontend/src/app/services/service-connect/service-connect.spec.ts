@@ -1,0 +1,151 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
+
+import { ServiceConnect } from './service-connect';
+
+const PORT = {
+  name: 'postgresql',
+  port: 5432,
+  title: 'PostgreSQL',
+  description: 'The port the instance listens on.',
+};
+
+const HTTP_PORT = { name: 'http', port: 8080, title: 'HTTP 8080', description: 'A port.' };
+
+const DEVICE = {
+  id: 'device-1',
+  name: 'pelle-laptop',
+  address: '10.190.0.2',
+  publicKey: 'xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg=',
+  created: '2026-08-31T10:00:00Z',
+  lastSeen: '2026-08-31T11:00:00Z',
+};
+
+function info(overrides: Record<string, unknown> = {}) {
+  return {
+    serviceName: 'postgres-1',
+    serviceType: 'postgresql-standalone',
+    connectable: true,
+    ports: [PORT],
+    environments: [{ id: 'env-1', name: 'default' }],
+    ...overrides,
+  };
+}
+
+describe('ServiceConnect', () => {
+  let httpTesting: HttpTestingController;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [ServiceConnect],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { paramMap: convertToParamMap({ id: '1' }), data: {} } },
+        },
+      ],
+    }).compileComponents();
+    httpTesting = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => httpTesting.verify());
+
+  function render(connectInfo: object = info(), devices: object[] = [DEVICE]) {
+    const fixture = TestBed.createComponent(ServiceConnect);
+    fixture.detectChanges();
+    httpTesting.expectOne((req) => req.url.endsWith('/services/1/connect')).flush(connectInfo);
+    httpTesting.expectOne((req) => req.url.endsWith('/connect/devices')).flush(devices);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  function text(fixture: ReturnType<typeof render>) {
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  it('shows the command to run', () => {
+    const fixture = render();
+
+    expect(text(fixture)).toContain('blcks connect postgres-1');
+  });
+
+  it('names the environment only when the service runs in more than one', () => {
+    const fixture = render(
+      info({
+        environments: [
+          { id: 'env-1', name: 'default' },
+          { id: 'env-2', name: 'staging' },
+        ],
+      }),
+    );
+
+    // otherwise the CLI would refuse to guess which one
+    expect(text(fixture)).toContain('blcks connect --environment default postgres-1');
+  });
+
+  it('lists the ports the service exports', () => {
+    const fixture = render();
+
+    expect(text(fixture)).toContain('postgresql');
+    expect(text(fixture)).toContain('5432');
+  });
+
+  it('says a port has to be picked when the service exports more than one', () => {
+    const fixture = render(info({ ports: [PORT, HTTP_PORT] }));
+
+    expect(text(fixture)).toContain('--port');
+  });
+
+  it('lists the enrolled devices', () => {
+    const fixture = render();
+
+    expect(text(fixture)).toContain('pelle-laptop');
+    expect(text(fixture)).toContain('10.190.0.2');
+  });
+
+  it('says so when no device is enrolled yet', () => {
+    const fixture = render(info(), []);
+
+    expect(text(fixture)).toContain('No devices yet');
+    expect((fixture.nativeElement as HTMLElement).querySelector('tbody tr td.text-end')).toBeNull();
+  });
+
+  it('removes a device and reloads the list', () => {
+    const fixture = render();
+
+    const remove = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'tbody tr td.text-end button',
+    );
+    remove!.click();
+    fixture.detectChanges();
+
+    httpTesting.expectOne((req) => req.url.endsWith('/connect/devices/device-1')).flush(null);
+    httpTesting.expectOne((req) => req.url.endsWith('/connect/devices')).flush([]);
+    fixture.detectChanges();
+
+    expect(text(fixture)).not.toContain('pelle-laptop');
+  });
+
+  it('offers no command for a service type that exports nothing', () => {
+    // pages serves through the ingress and owns no machine, so there is nowhere to tunnel to
+    const fixture = render(info({ serviceType: 'pages', connectable: false, ports: [] }));
+
+    expect(text(fixture)).not.toContain('blcks connect');
+  });
+
+  it('reports a connect info that could not be loaded', () => {
+    const fixture = TestBed.createComponent(ServiceConnect);
+    fixture.detectChanges();
+    httpTesting
+      .expectOne((req) => req.url.endsWith('/services/1/connect'))
+      .flush(null, { status: 500, statusText: 'error' });
+    httpTesting.expectOne((req) => req.url.endsWith('/connect/devices')).flush([]);
+    fixture.detectChanges();
+
+    expect(text(fixture)).toContain('Could not load');
+  });
+});

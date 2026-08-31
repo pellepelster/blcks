@@ -4,6 +4,9 @@ import de.solidblocks.base.EncryptedSecret
 import de.solidblocks.base.entities.ActivityLogId
 import de.solidblocks.base.entities.ArtifactId
 import de.solidblocks.base.entities.ArtifactResourceId
+import de.solidblocks.base.entities.ConnectDeviceId
+import de.solidblocks.base.entities.ConnectDeviceName
+import de.solidblocks.base.entities.ConnectDeviceResourceId
 import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.base.entities.DomainId
@@ -52,6 +55,7 @@ import de.solidblocks.cloud.api.resources.BaseResourceLookup
 import de.solidblocks.cloud.model.User
 import de.solidblocks.cloud.model.artifacts.ArtifactEntity
 import de.solidblocks.cloud.model.artifacts.ArtifactType
+import de.solidblocks.cloud.model.connect.ConnectDeviceEntity
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.domains.DomainEntity
@@ -213,6 +217,11 @@ class LogTextTest {
     @Test
     fun `DomainEntity names itself by its name`() {
         DOMAIN shouldBeAndPrint "domain 'site.example.com'"
+    }
+
+    @Test
+    fun `ConnectDeviceEntity names itself by its name`() {
+        CONNECT_DEVICE shouldBeAndPrint "connect device 'pelle-laptop'"
     }
 
     @Test
@@ -891,6 +900,18 @@ class LogTextTest {
                 status = StatusEntity(StatusId(ID), ID, DomainStatus.ok, TIMESTAMP),
                 created = TIMESTAMP,
                 updated = null,
+            )
+
+        private val CONNECT_DEVICE =
+            ConnectDeviceEntity(
+                id = ConnectDeviceId(ID),
+                resourceId = ConnectDeviceResourceId("device-rid"),
+                name = ConnectDeviceName("pelle-laptop"),
+                tenant = TENANT_REFERENCE,
+                publicKey = "xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg=",
+                address = "10.190.0.2",
+                created = TIMESTAMP,
+                lastSeen = null,
             )
 
         private val SERVER =

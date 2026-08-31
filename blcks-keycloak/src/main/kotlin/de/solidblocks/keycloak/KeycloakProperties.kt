@@ -12,7 +12,17 @@ data class KeycloakProperties(
     val serverUrl: String,
     val publicUrl: String = serverUrl,
     val realm: String,
+    /**
+     * The console's client. It is also what a registration email's redirect is issued against, so
+     * it names the client a person arrives back in - not merely one whose tokens are accepted.
+     */
     val clientId: String,
+    /**
+     * The CLI's client. `blcks login` uses the device authorization grant, which the console's
+     * client does not offer, so the two sign in as different clients and their tokens name
+     * different ones in `azp`. Both are ours, and the api accepts both.
+     */
+    val cliClientId: String = "blcks-cli",
     val appRedirectUri: String,
     val admin: Admin,
 ) {

@@ -25,6 +25,8 @@ import org.jooq.DSLContext
 import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
+import java.time.Instant
+import java.time.ZoneOffset
 
 /**
  * A server is in exactly one assignment state, mapped from the mutually exclusive
@@ -171,6 +173,39 @@ class ServersRepository(
             .execute()
 
         return get(id, permissions)
+    }
+
+    /**
+     * When this machine last had a connect peer list applied to it, or null if it never has.
+     *
+     * Deliberately not a field on the entity, for the reason the status is not one either: it is
+     * what the apply job wrote about a reconcile, read by the one code path that needs it, rather
+     * than something the entity is about.
+     */
+    fun wireguardPeersApplied(id: ServerId): Instant? =
+        dsl
+            .select(SERVERS.WIREGUARD_PEERS_APPLIED)
+            .from(SERVERS)
+            .where(SERVERS.ID.eq(id.uuid))
+            .fetchOne()
+            ?.value1()
+            ?.toInstant()
+
+    /**
+     * Records that the peer list was applied. The apply job states the time its run started, not
+     * the time it finished: a device enrolled while a run was already going may not be in what
+     * that run applied, and stamping the end would claim it was.
+     */
+    @Transactional
+    fun updateWireguardPeersApplied(
+        id: ServerId,
+        applied: Instant,
+    ) {
+        dsl
+            .update(SERVERS)
+            .set(SERVERS.WIREGUARD_PEERS_APPLIED, applied.atOffset(ZoneOffset.UTC))
+            .where(SERVERS.ID.eq(id.uuid))
+            .execute()
     }
 
     override fun get(

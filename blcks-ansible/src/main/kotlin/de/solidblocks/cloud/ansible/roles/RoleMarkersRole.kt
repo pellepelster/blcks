@@ -20,6 +20,13 @@ data class RoleMarkersRole(
 
     override val name = "blcks.cloud.role_markers"
 
+    /**
+     * It writes files under a path it is given and reads nothing off the machine. It is applied on
+     * every run, so a role that gathered here would gather for every run there is - and a run of
+     * roles that all need no facts is exactly the short one worth keeping short.
+     */
+    override val gathersFacts = false
+
     override val vars: Map<String, String> =
         mapOf(
             "role_markers_scope" to scope,

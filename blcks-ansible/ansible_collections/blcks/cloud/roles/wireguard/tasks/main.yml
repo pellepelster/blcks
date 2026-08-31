@@ -1,0 +1,77 @@
+---
+# The Kotlin role wrapper can only pass string variables, so a caller from there hands
+# the peers over as JSON; a playbook passes a plain list.
+- name: Normalize the peer list
+  ansible.builtin.set_fact:
+    wireguard_peers_normalized: >-
+      {{ (wireguard_peers | from_json) if wireguard_peers is string
+         else wireguard_peers }}
+
+# A peer whose address is not a single address would be given a route it must not have,
+# and one without a key is a configuration wg refuses to load at all - which would take
+# the interface down for everybody rather than just for the peer that was wrong.
+- name: Ensure every peer names a key and an address
+  ansible.builtin.assert:
+    that:
+      - wireguard_peers_normalized | rejectattr('publicKey', 'defined') | list | length == 0
+      - wireguard_peers_normalized | rejectattr('address', 'defined') | list | length == 0
+      - wireguard_peers_normalized | map(attribute='address') | select('search', '/') | list | length == 0
+    fail_msg: >-
+      every wireguard peer needs a publicKey and a single address without a prefix
+      (found {{ wireguard_peers_normalized }})
+
+- name: Install and configure wireguard
+  become: true
+  block:
+    - name: Install wireguard
+      ansible.builtin.apt:
+        name:
+          - wireguard-tools
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    # The interface's key lives here, so nothing but root may enter the directory.
+    - name: Create the wireguard configuration directory
+      ansible.builtin.file:
+        path: /etc/wireguard
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+
+    - name: Write the wireguard configuration
+      ansible.builtin.template:
+        src: wireguard.conf.j2
+        dest: /etc/wireguard/{{ wireguard_interface }}.conf
+        owner: root
+        group: root
+        mode: "0600"
+      register: wireguard_config
+
+    - name: Enable and start the wireguard interface
+      ansible.builtin.systemd:
+        name: wg-quick@{{ wireguard_interface }}.service
+        enabled: true
+        state: started
+        daemon_reload: true
+      register: wireguard_unit
+
+    # Not a restart: taking the interface down drops every tunnel on it, so adding one
+    # device would disconnect everyone else. syncconf applies the difference to a running
+    # interface and leaves the sessions of unchanged peers alone.
+    #
+    # Only when the unit was already running: a unit this run started has read the new
+    # configuration already, and syncconf against an interface that was just brought up
+    # would be work for nothing.
+    - name: Apply the changed peers to the running interface
+      ansible.builtin.shell:
+        cmd: >-
+          set -o pipefail &&
+          wg syncconf {{ wireguard_interface | quote }}
+          <(wg-quick strip {{ wireguard_interface | quote }})
+        executable: /bin/bash
+      when:
+        - wireguard_config is changed
+        - wireguard_unit is not changed
+      changed_when: true

@@ -9,6 +9,7 @@ import { PostgresqlStandaloneList } from './postgresql-standalone-list/postgresq
 import { PostgresqlStandaloneLogs } from './postgresql-standalone-logs/postgresql-standalone-logs';
 import { PostgresqlStandaloneMetrics } from './postgresql-standalone-metrics/postgresql-standalone-metrics';
 import { PostgresqlStandaloneView } from './postgresql-standalone-view/postgresql-standalone-view';
+import { ServiceConnect } from '../services/service-connect/service-connect';
 
 // Type-scoped section under /services/postgresql-standalone: the list, and the read-only view at
 // /services/postgresql-standalone/:id whose tabs are child routes rendered in the view shell's
@@ -35,6 +36,7 @@ export const postgresqlStandaloneRoutes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'configuration' },
       { path: 'configuration', component: PostgresqlStandaloneConfiguration },
       { path: 'connection', component: PostgresqlStandaloneConnection },
+      { path: 'connect', component: ServiceConnect },
       { path: 'logs', component: PostgresqlStandaloneLogs },
       { path: 'metrics', component: PostgresqlStandaloneMetrics },
       { path: 'exports', component: PostgresqlStandaloneExports },

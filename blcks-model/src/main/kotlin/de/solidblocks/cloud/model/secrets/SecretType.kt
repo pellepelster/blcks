@@ -57,6 +57,16 @@ sealed class SecretType<ID : EntityId>(
 
     data object ServerApiSecret : SecretType<ServerId>("api-secret", false, SECRETS.SERVER, ::ServerId)
 
+    // The wireguard identity of the machine a connect tunnel terminates on. The private half
+    // is installed by the role and never leaves the controller otherwise; the public half is
+    // what a device is told to expect, so it can tell the machine it dialed from anything else
+    // answering on that address.
+    data object ServerWireguardPrivateKey :
+        SecretType<ServerId>("wireguard-private-key", false, SECRETS.SERVER, ::ServerId)
+
+    data object ServerWireguardPublicKey :
+        SecretType<ServerId>("wireguard-public-key", false, SECRETS.SERVER, ::ServerId)
+
     data object ServiceAccessKey : SecretType<ServiceId>("access-key", false, SECRETS.SERVICE, ::ServiceId)
 
     data object ServiceSecretKey : SecretType<ServiceId>("secret-key", false, SECRETS.SERVICE, ::ServiceId)
@@ -102,6 +112,8 @@ sealed class SecretType<ID : EntityId>(
                 EnvironmentAwsAccessKeyId,
                 EnvironmentAwsSecretAccessKey,
                 ServerApiSecret,
+                ServerWireguardPrivateKey,
+                ServerWireguardPublicKey,
                 ServiceAccessKey,
                 ServiceSecretKey,
                 ServicePostgresqlPassword,

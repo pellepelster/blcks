@@ -1,0 +1,45 @@
+---
+argument_specs:
+  main:
+    short_description: Run a wireguard server that connect devices reach the machine through.
+    description:
+      - Installs wireguard, writes the interface configuration and brings it up
+        under C(wg-quick@<interface>).
+      - The peers are the devices of the tenant this machine belongs to. A changed
+        peer list is applied with C(wg syncconf) rather than by restarting the
+        interface, so a device that is connected while another one is added keeps
+        its tunnel.
+      - The role gathers no facts, because a connection is held up while it runs and
+        fact gathering is most of what a run of this role would otherwise cost.
+    options:
+      wireguard_private_key:
+        type: str
+        required: true
+        description: >-
+          The machine's own wireguard private key, base64 as C(wg genkey) writes it.
+          It is written to a file only root can read.
+      wireguard_address:
+        type: str
+        required: true
+        description: >-
+          The address and prefix of the interface on this machine, for example
+          10.190.0.1/16. The prefix has to cover the peer addresses, so that the
+          answers to a device are routed into the tunnel.
+      wireguard_listen_port:
+        type: int
+        default: 51820
+        description: The udp port wireguard listens on.
+      wireguard_interface:
+        type: str
+        default: blcks
+        description: >-
+          The name of the interface, which is also the name of its configuration file
+          and of its C(wg-quick@) unit.
+      wireguard_peers:
+        type: raw
+        default: []
+        description:
+          - The devices that may reach this machine. Each entry has a C(name), a
+            base64 C(publicKey) and an C(address) inside the tunnel.
+          - A caller from Kotlin hands this over as JSON, because a role variable
+            there can only be a string; a playbook passes a plain list.

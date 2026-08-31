@@ -20,6 +20,16 @@ interface TypedRole {
     val volatileVars: Set<String> get() = emptySet()
 
     /**
+     * Whether this role reads anything ansible has to gather from the machine first.
+     *
+     * Gathering is one round trip and most of the cost of a short run, and a play gathers for
+     * whichever of its roles asks. A role that only installs a package, writes a file and starts a
+     * unit needs none of it - but a role that branches on the distribution does, so this is stated
+     * per role rather than turned off wholesale.
+     */
+    val gathersFacts: Boolean get() = true
+
+    /**
      * Content the role needs on the control node, keyed by the var naming it: the file is staged
      * in the run's working directory and the var is set to its path there. Lets a role take bytes
      * that have no filesystem path of their own (an artifact in the blob storage) without the

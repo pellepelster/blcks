@@ -65,3 +65,8 @@ class TakeoutResourceId(
 class ArtifactResourceId(
     id: String,
 ) : EntityResourceId(id)
+
+/** Names one device in the wireguard peer list of every server its tenant has. */
+class ConnectDeviceResourceId(
+    id: String,
+) : EntityResourceId(id)

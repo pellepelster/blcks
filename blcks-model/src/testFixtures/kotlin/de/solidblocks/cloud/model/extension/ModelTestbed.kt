@@ -3,6 +3,7 @@ package de.solidblocks.cloud.model.extension
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
 import de.solidblocks.cloud.model.db.tables.references.ARTIFACTS
+import de.solidblocks.cloud.model.db.tables.references.CONNECT_DEVICES
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.db.tables.references.DOMAINS
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_HEALTH
@@ -203,6 +204,7 @@ class ModelTestbed(
                 ENTITY_HEALTH,
                 PROVIDERS,
                 DOMAINS,
+                CONNECT_DEVICES,
                 TENANTS,
                 SHEDLOCK,
             )

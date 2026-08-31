@@ -10,6 +10,8 @@ node = "22.22.3"
 # (environments/local/process-compose.e2e.yaml)
 process-compose = "1.120.0"
 terraform = "1.9"
+# the connect cli (blcks-cli); its build is a mise task, never part of the gradle chain
+go = "1.26.0"
 python = "3.12"
 "ubi:gohugoio/hugo" = { version = "0.164.0", matching = "extended_withdeploy" }
 
@@ -20,7 +22,8 @@ run = """
   :blcks-model:generateJooq \
   :blcks-controller:generateOpenApiDocs \
   :blcks-frontend:openApiGenerate \
-  :blcks-admin-cli:openApiGenerate
+  :blcks-admin-cli:openApiGenerate \
+  :blcks-cli:openApiGenerate
 """
 
 [tasks."dev:backend:run"]
@@ -272,6 +275,24 @@ run = "mise run publish:ecr:prod -- blcks-keycloak keycloak_repository_url"
 description = "Production build of the Angular frontend"
 dir = "{{config_root}}/blcks-frontend"
 run = "npm run build -- --configuration production,dev"
+
+[tasks."dev:cli:build"]
+description = "Build the connect CLI"
+dir = "{{config_root}}/blcks-cli"
+run = "go build -o build/blcks ."
+
+[tasks."dev:cli:test"]
+description = "Run the connect CLI's tests"
+dir = "{{config_root}}/blcks-cli"
+run = "go test ./..."
+
+# Takes everything after `--`, so `mise run dev:cli:run -- connect --help` reaches the CLI
+# as its own arguments.
+[tasks."dev:cli:run"]
+description = "Run the connect CLI against the local stack"
+dir = "{{config_root}}/blcks-cli"
+env = { BLCKS_ENV = "local" }
+run = 'go run . "$@"'
 
 [tasks."dev:controller:build"]
 description = "Build the blcks-controller image"
@@ -665,9 +686,12 @@ dir = "{{config_root}}/contrib/pages/hugo"
 run = "hugo"
 
 [tasks."format"]
-description = "Run all formatters: Spotless and Prettier"
+description = "Run all formatters: Spotless, Prettier and gofmt"
 run = [
     "./gradlew spotlessApply",
+    # not blcks-cli/internal/api: it is generated, and reformatting it would be undone
+    # by the next `dev:generate` and show up as churn in every review
+    "find blcks-cli -name '*.go' -not -path '*/internal/api/*' -exec gofmt -w {} +",
     "npm --prefix blcks-frontend run format",
     "npm --prefix blcks-keycloak-theme run format",
     "npm --prefix blcks-theme run format",

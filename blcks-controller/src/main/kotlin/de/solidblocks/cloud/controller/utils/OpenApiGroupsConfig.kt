@@ -14,7 +14,8 @@ import org.springframework.context.annotation.Configuration
  * - [coreApiGroup] ("core") exposes everything except that one endpoint at
  *   `/v3/api-docs/core`. Those polymorphic schemas don't generate valid Kotlin and
  *   are not referenced by any other operation, so excluding the single UI path
- *   yields a spec that JVM clients (blcks-admin-cli) generate cleanly.
+ *   yields a spec that the other generated clients (blcks-admin-cli, and the go
+ *   client in blcks-cli) generate cleanly.
  *
  * The Gradle `generateOpenApiDocs` task dumps both groups (see build.gradle.kts):
  * the core group to `openapi.json` and the frontend group to `frontend-openapi.json`.

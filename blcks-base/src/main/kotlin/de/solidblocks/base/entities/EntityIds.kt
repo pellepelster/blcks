@@ -66,6 +66,10 @@ class ArtifactId(
     uuid: UUID,
 ) : EntityId(uuid)
 
+class ConnectDeviceId(
+    uuid: UUID,
+) : EntityId(uuid)
+
 /**
  * An entity's id where the kind is not known: what a request path carries, and what the activity
  * log is queried by - it holds entries of every kind, addressed by the id alone.

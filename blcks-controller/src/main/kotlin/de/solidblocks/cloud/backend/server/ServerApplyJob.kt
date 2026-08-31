@@ -2,6 +2,7 @@ package de.solidblocks.cloud.backend.server
 
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerResourceId
+import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.controller.jobs.BaseResourceGroupApplyJob
 import de.solidblocks.cloud.controller.providers.ProviderCredentialsService
@@ -10,6 +11,7 @@ import de.solidblocks.cloud.model.servers.EnvironmentServersRepository
 import de.solidblocks.cloud.model.servers.ServerStatus
 import de.solidblocks.cloud.model.status.ParentStatusReference
 import org.springframework.context.ApplicationContext
+import java.time.Instant
 import java.util.UUID
 
 /**
@@ -29,7 +31,23 @@ class ServerApplyJob(
         ServerStatus.working,
         ServerStatus.error,
     ) {
-    override fun createResourceGroup(entity: EnvironmentServerEntity) = service.createResourceGroup(entity)
+    /**
+     * When this run read the world. Stamped onto the server after a successful apply, as what the
+     * machine's connect peer list is known to be at least as new as.
+     *
+     * The start, not the end: the peers are read here, so a device enrolled while the run was
+     * already going is not in what it applied, and stamping the end would claim it was. A job
+     * instance serves a single fire, so this needs no synchronization.
+     */
+    private var startedAt: Instant? = null
+
+    override fun createResourceGroup(entity: EnvironmentServerEntity): ResourceGroup {
+        // Before the group is built, and so before the roles block reads the peers: a device
+        // created before this instant is certainly in what the run goes on to apply. Reading the
+        // clock afterwards could name a device the run had already looked past.
+        startedAt = Instant.now()
+        return service.createResourceGroup(entity)
+    }
 
     override fun parentEntity(entity: EnvironmentServerEntity): ParentStatusReference<*>? = null
 
@@ -44,6 +62,12 @@ class ServerApplyJob(
      * Deferred past the unlock so the ok status is written before their parent gate reads it.
      */
     override fun afterApply(entity: EnvironmentServerEntity) {
+        // Only a run that got here applied cleanly, so this is the point at which the machine is
+        // known to be running the peer list this run read. A run that found nothing to change
+        // stamps too: the machine is running that list either way, and without it a machine that
+        // is already correct would never be reported as ready.
+        startedAt?.let { service.updateWireguardPeersApplied(entity.id, it) }
+
         afterUnlock {
             applicationContext.getBean(DeploymentService::class.java).scheduleApplies(entity.id)
         }

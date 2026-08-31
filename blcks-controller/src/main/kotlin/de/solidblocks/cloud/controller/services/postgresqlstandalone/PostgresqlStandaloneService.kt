@@ -36,6 +36,7 @@ import de.solidblocks.cloud.controller.service.model.MetricsQueryContext
 import de.solidblocks.cloud.controller.service.model.MetricsUnit
 import de.solidblocks.cloud.controller.service.model.RegexValidator
 import de.solidblocks.cloud.controller.service.model.RequiredValidator
+import de.solidblocks.cloud.controller.service.model.ServiceConnectPort
 import de.solidblocks.cloud.controller.service.model.ServiceFrontendConfiguration
 import de.solidblocks.cloud.controller.service.model.ServiceFrontendConfigurationCreateWizard
 import de.solidblocks.cloud.controller.service.model.ServiceFrontendConfigurationEditor
@@ -495,6 +496,22 @@ class PostgresqlStandaloneService(
             ADMIN_GROUP to mapOf(USER_VARIABLE to SUPERUSER, PASSWORD_VARIABLE to password),
         ) + databases
     }
+
+    /**
+     * The instance listens on one port, the same one [CONNECTION_GROUP] publishes to a linked
+     * service - so a tunnel and a link name the same number, from the same constant.
+     */
+    override fun connectPorts(
+        service: ServiceEntity,
+        configuration: Map<String, Any>,
+    ) = listOf(
+        ServiceConnectPort(
+            name = "postgresql",
+            port = PORT,
+            title = "PostgreSQL",
+            description = "The port the instance listens on. Connect a psql or any postgres client to it.",
+        ),
+    )
 
     override fun createResourceGroup(deployment: DeploymentEntity): ResourceGroup {
         val groupName = ModelConstants.resourceGroupName(deployment)

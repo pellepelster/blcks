@@ -1,0 +1,4 @@
+---
+wireguard_interface: blcks
+wireguard_listen_port: 51820
+wireguard_peers: []

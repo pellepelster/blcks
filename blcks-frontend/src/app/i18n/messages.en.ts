@@ -273,6 +273,7 @@ export const en = {
       actions: 'Service actions',
       tab: {
         configuration: 'Configuration',
+        connect: 'Connect',
         logs: 'Logs',
         metrics: 'Metrics',
       },
@@ -303,6 +304,7 @@ export const en = {
       tab: {
         configuration: 'Configuration',
         connection: 'Connection',
+        connect: 'Connect',
         logs: 'Logs',
         metrics: 'Metrics',
         exports: 'Exports',
@@ -468,6 +470,44 @@ export const en = {
     },
   },
   services: {
+    connect: {
+      description:
+        'Reach this service from your own machine with the blcks CLI. It opens a local port and ' +
+        'sends what it receives through a tunnel to the machine the service runs on.',
+      errorText: 'Could not load the connect details.',
+      command: 'Run this',
+      copyCommand: 'the connect command',
+      notConnectable:
+        'This service type is served through the blcks ingress and runs on no machine of its own, ' +
+        'so there is nothing to connect a tunnel to.',
+      notDeployed: 'Deploy the service first. There is no machine to reach until then.',
+      ports: {
+        title: 'Ports',
+        one: 'This service exports one port, and the CLI uses it.',
+        several: 'This service exports more than one port. Name the one you want with --port.',
+        column: {
+          name: 'Name',
+          port: 'Port',
+          description: 'Description',
+        },
+      },
+      devices: {
+        title: 'Devices',
+        description:
+          'The machines that may reach your services. A machine enrols itself the first time it ' +
+          'connects, with a key it makes and keeps.',
+        errorText: 'Could not load the devices.',
+        emptyText: 'No devices yet. The first `blcks connect` enrols the machine it runs on.',
+        remove: 'Remove',
+        removeHint:
+          'A removed device stops being able to connect once each machine has been reconciled.',
+        column: {
+          device: 'Device',
+          address: 'Address',
+          lastSeen: 'Last used',
+        },
+      },
+    },
     list: {
       title: 'Services',
       subtitle: 'Everything you run on blcks, whatever its type.',

@@ -1,0 +1,290 @@
+package de.solidblocks.cloud.backend.connect
+
+import de.solidblocks.base.entities.ConnectDeviceId
+import de.solidblocks.base.entities.ServiceId
+import de.solidblocks.base.entities.TenantId
+import de.solidblocks.cloud.ansible.roles.WireguardPeer
+import de.solidblocks.cloud.backend.deployment.DeploymentService
+import de.solidblocks.cloud.backend.log.ActivityLogService
+import de.solidblocks.cloud.backend.server.ServerService
+import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
+import de.solidblocks.cloud.controller.service.ServiceService
+import de.solidblocks.cloud.controller.service.model.ServiceConnectPort
+import de.solidblocks.cloud.model.connect.ConnectDeviceEntity
+import de.solidblocks.cloud.model.connect.ConnectDevicesRepository
+import de.solidblocks.cloud.model.connect.ConnectNetwork
+import de.solidblocks.cloud.model.log.ActivityLogSeverity
+import de.solidblocks.cloud.model.resources.ResourcePermissions
+import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
+import de.solidblocks.pki.WireguardKeys
+import io.github.oshai.kotlinlogging.KotlinLogging
+import org.springframework.stereotype.Service
+
+/**
+ * Everything a device needs to open a tunnel to one service, and whether it can yet.
+ *
+ * [ready] is false while the device is not in the peer list the machine is running. The machine is
+ * reconciled to include it, which is an ansible run, so the caller asks again rather than waiting
+ * on the response.
+ */
+data class ConnectAccess(
+    val device: ConnectDeviceEntity,
+    val ready: Boolean,
+    val serverName: String,
+    val environmentName: String,
+    val serviceType: String,
+    /** Where the machine's wireguard listens, on the public internet. */
+    val endpointHost: String,
+    val endpointPort: Int,
+    val serverPublicKey: String,
+    /** The device's own address inside the tunnel. */
+    val clientAddress: String,
+    /** The machine's address inside the tunnel; everything is dialed there. */
+    val peerAddress: String,
+    val ports: List<ServiceConnectPort>,
+)
+
+/** One environment a service is deployed in, as something to connect to. */
+data class ConnectEnvironment(
+    val id: String,
+    val name: String,
+)
+
+/**
+ * What connecting to a service would involve, without doing any of it.
+ *
+ * A service type that exports no ports has none here, and there is nothing to connect to - which is
+ * a thing to say on the page rather than an error.
+ */
+data class ConnectInfo(
+    val serviceName: String,
+    val serviceType: String,
+    val ports: List<ServiceConnectPort>,
+    val environments: List<ConnectEnvironment>,
+)
+
+/**
+ * Owns the connect devices of a tenant.
+ *
+ * There is no enrolment step of its own: [connect] enrols a device it has not seen before, and
+ * recognises one it has. A separate step would be one more thing to explain and one more thing to
+ * forget, and everything it would do happens here anyway.
+ */
+@Service
+class ConnectService(
+    private val repository: ConnectDevicesRepository,
+    private val serviceService: ServiceService,
+    private val deploymentService: DeploymentService,
+    private val serverService: ServerService,
+    private val serviceManagerRegistry: ServiceManagerRegistry,
+    private val activityLogService: ActivityLogService,
+) {
+    private val logger = KotlinLogging.logger {}
+
+    fun list(
+        tenant: TenantId,
+        permissions: ResourcePermissions,
+    ): List<ConnectDeviceEntity> = repository.list(tenant, permissions)
+
+    /**
+     * The devices of [tenant] as the wireguard role takes them, which is what every machine of that
+     * tenant is configured with.
+     *
+     * A peer is named by the device's resource id rather than by its name: the name ends up in a
+     * comment in the machine's configuration, and a resource id is stable where a name a person
+     * chose is not. The whole list is returned each time - the role writes what it is given, so a
+     * device left out here is a device gone from the machine after the next run.
+     */
+    fun wireguardPeers(
+        tenant: TenantId,
+        permissions: ResourcePermissions,
+    ): List<WireguardPeer> =
+        repository.list(tenant, permissions).map {
+            WireguardPeer(name = it.resourceId.id, publicKey = it.publicKey, address = it.address)
+        }
+
+    fun get(
+        id: ConnectDeviceId,
+        permissions: ResourcePermissions,
+    ): ConnectDeviceEntity? = repository.get(id, permissions)
+
+    /**
+     * What a person needs to know before connecting to [service]: which ports it exports and which
+     * environments it runs in.
+     *
+     * Read-only, unlike [connect]. The console shows this, and the console has no device key of its
+     * own - asking it to call [connect] would enrol a device that can never open a tunnel.
+     */
+    fun info(
+        service: ServiceId,
+        permissions: ResourcePermissions,
+    ): ConnectInfo? {
+        val resolvedService = serviceService.get(service, permissions) ?: return null
+        val manager = serviceManagerRegistry.byType(resolvedService.type) ?: return null
+
+        val ports = manager.connectPorts(resolvedService, serviceService.getConfiguration(service, permissions).orEmpty())
+
+        return ConnectInfo(
+            serviceName = resolvedService.name.name,
+            serviceType = resolvedService.type,
+            ports = ports,
+            environments =
+                deploymentService.listActive(service, permissions).map {
+                    ConnectEnvironment(
+                        it.environment.id.uuid
+                            .toString(),
+                        it.environment.name.name,
+                    )
+                },
+        )
+    }
+
+    /**
+     * Retires a device. The peer stays on every machine until each is reconciled, so this is
+     * "revoked, and gone from the machines within the reconcile window" rather than "gone now".
+     */
+    fun delete(
+        id: ConnectDeviceId,
+        permissions: ResourcePermissions,
+    ): Boolean {
+        val device = repository.get(id, permissions) ?: return false
+
+        if (!repository.delete(id, permissions)) return false
+
+        activityLogService.log(device, ActivityLogSeverity.info, "${device.logText()} removed")
+        return true
+    }
+
+    /**
+     * Access to [service] in one environment for the device holding [publicKey], enrolling it if
+     * this tenant has not seen it before.
+     *
+     * The environment may be left out when the service runs in exactly one, which is the usual
+     * case; where it runs in several, naming one is required rather than guessed at.
+     */
+    fun connect(
+        tenant: TenantId,
+        service: ServiceId,
+        environmentName: String?,
+        publicKey: String,
+        deviceName: String,
+        permissions: ResourcePermissions,
+    ): ConnectAccess {
+        WireguardKeys.requireValidKey(publicKey)
+
+        val resolvedService =
+            serviceService.get(service, permissions)
+                ?: throw IllegalArgumentException("unknown service '${service.uuid}'")
+
+        val manager =
+            serviceManagerRegistry.byType(resolvedService.type)
+                ?: throw IllegalArgumentException("service type '${resolvedService.type}' is not known here")
+
+        // Before anything about machines: a type that exports nothing has no tunnel worth opening
+        // however well it is deployed, and saying so beats blaming a machine it is never going to
+        // have - `pages` serves through the ingress and owns none.
+        val ports = manager.connectPorts(resolvedService, serviceService.getConfiguration(service, permissions).orEmpty())
+        if (ports.isEmpty()) {
+            throw IllegalArgumentException("service type '${resolvedService.type}' exports no ports to connect to")
+        }
+
+        val deployments = deploymentService.listActive(service, permissions)
+        if (deployments.isEmpty()) {
+            throw IllegalArgumentException(
+                "${resolvedService.logText()} is not deployed anywhere, so there is nothing to connect to",
+            )
+        }
+
+        val deployment =
+            when {
+                environmentName != null ->
+                    deployments.firstOrNull { it.environment.name.name == environmentName }
+                        ?: throw IllegalArgumentException(
+                            "${resolvedService.logText()} is not deployed in environment '$environmentName', only in " +
+                                deployments.joinToString(", ") { "'${it.environment.name.name}'" },
+                        )
+
+                deployments.size == 1 -> deployments.single()
+
+                else ->
+                    throw IllegalArgumentException(
+                        "${resolvedService.logText()} is deployed in more than one environment, name one of " +
+                            deployments.joinToString(", ") { "'${it.environment.name.name}'" },
+                    )
+            }
+
+        val serverReference =
+            deployment.server
+                ?: throw IllegalArgumentException("${deployment.logText()} has no machine yet, try again once it is up")
+
+        val view =
+            serverService.get(serverReference.id, permissions)
+                ?: throw IllegalArgumentException("${deployment.logText()} references a machine that is not visible")
+
+        val server =
+            view.server as? EnvironmentServerEntity
+                ?: throw IllegalStateException("${view.server.logText()} is not assigned to an environment")
+
+        val endpointHost =
+            server.ipAddressV4
+                ?: throw IllegalArgumentException("${server.logText()} has no address yet, try again once it is up")
+
+        val serverPublicKey =
+            serverService.wireguardPublicKey(server.id, permissions)
+                ?: throw IllegalArgumentException(
+                    "${server.logText()} has no wireguard key; it was created before connect existed",
+                )
+
+        val known = repository.getByPublicKey(tenant, publicKey, permissions)
+        val device = repository.ensure(tenant, deviceName, publicKey, permissions)
+
+        if (known == null) {
+            // A device appears without anyone deliberately enrolling it, so the tenant is told.
+            activityLogService.log(
+                device,
+                ActivityLogSeverity.info,
+                "${device.logText()} enrolled at ${device.address}",
+            )
+            logger.info { "${device.logText()} enrolled for ${resolvedService.logText()}" }
+        }
+
+        repository.touch(device.id)
+
+        val ready = isPeerInstalled(server, device, permissions)
+        if (!ready) {
+            logger.info { "installing ${device.logText()} on ${server.logText()}" }
+            serverService.scheduleApply(server)
+        }
+
+        return ConnectAccess(
+            device = device,
+            ready = ready,
+            serverName = server.name.name,
+            environmentName = deployment.environment.name.name,
+            serviceType = resolvedService.type,
+            endpointHost = endpointHost,
+            endpointPort = ConnectNetwork.LISTEN_PORT,
+            serverPublicKey = serverPublicKey,
+            clientAddress = device.address,
+            peerAddress = ConnectNetwork.SERVER_ADDRESS,
+            ports = ports,
+        )
+    }
+
+    /**
+     * Whether [server] is already running a peer list that holds [device].
+     *
+     * Compared against when the apply *started*, not when it finished: a device enrolled while a
+     * run was already going may not be in what that run applied, and a finish stamp would claim it
+     * was. Being wrong in this direction costs one more apply; the other direction would hand out
+     * a tunnel that silently does not work.
+     */
+    private fun isPeerInstalled(
+        server: EnvironmentServerEntity,
+        device: ConnectDeviceEntity,
+        permissions: ResourcePermissions,
+    ): Boolean {
+        val applied = serverService.wireguardPeersApplied(server.id, permissions) ?: return false
+        return !applied.isBefore(device.created)
+    }
+}

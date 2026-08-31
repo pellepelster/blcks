@@ -1,0 +1,16 @@
+---
+galaxy_info:
+  role_name: wireguard
+  author: Solidblocks
+  description: Run a wireguard server that connect devices reach the machine through.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - trixie
+  galaxy_tags:
+    - debian
+    - network
+    - wireguard
+dependencies: []
