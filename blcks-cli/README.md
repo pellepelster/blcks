@@ -1,0 +1,57 @@
+# blcks-cli
+
+The connect CLI. It opens a local port that reaches a service on the machine of its
+deployment, through a WireGuard tunnel that the CLI runs in its own process.
+
+There is no network interface, no route and no root. The tunnel is wired to a userspace
+network stack, and the CLI dials that stack instead of the operating system. Two
+properties follow. Every server can use the same tunnel subnet, because each tunnel is
+its own stack. And no other program on the machine can reach the far side.
+
+## Use
+
+```
+blcks login
+blcks connect --environment prod postgres-1
+```
+
+The first connection to a service also installs this machine as a peer on the server,
+which takes a moment. Later connections do not.
+
+The device key is made on first use and kept in `~/.config/blcks/device.key`. Only its
+public half goes to the controller. Do not copy this directory to a second machine: two
+peers with one key confuse the endpoint that the server records for the peer, and then
+neither connection works. Run `blcks connect` on the second machine instead, which makes
+a device of its own.
+
+### Which port
+
+A service says which ports it exports. If it exports one, `connect` uses it. If it
+exports more, give `--port` the name of the one you want. `--port` also accepts the port
+number.
+
+## Build
+
+The API client in `internal/api` is generated from the backend's OpenAPI spec and is not
+in git, so generate it before the first build:
+
+```
+mise run dev:generate
+mise run dev:cli:build
+mise run dev:cli:test
+```
+
+`mise run dev:cli:run -- connect --help` runs the CLI against the local stack.
+
+## Layout
+
+| Package           | Holds                                                          |
+| ----------------- | -------------------------------------------------------------- |
+| `internal/api`    | the generated API client; never edit, it is rewritten           |
+| `internal/client` | what the spec does not say: which host, and the bearer token    |
+| `internal/auth`   | the OAuth 2.0 device authorization flow that `login` uses       |
+| `internal/config` | the device key and the tokens, in `~/.config/blcks`             |
+| `internal/tunnel` | the userspace WireGuard peer and its network stack              |
+| `internal/forward`| the local listener, and the copying between the two sides       |
+| `internal/ports`  | which exported port a connection forwards to                    |
+| `internal/cli`    | the commands                                                    |

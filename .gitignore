@@ -11,8 +11,12 @@ node_modules/
 blcks-frontend/dist/
 blcks-frontend/.angular/
 
-# Generated OpenAPI client (regenerated from the backend spec at build time)
+# Generated OpenAPI clients (regenerated from the backend spec by `mise run dev:generate`)
 blcks-frontend/src/app/api/
+# Contents only, so the generator's own ignore file - which is what keeps the docs and
+# test stubs out - stays tracked. `go build` needs this generated first.
+blcks-cli/internal/api/*
+!blcks-cli/internal/api/.openapi-generator-ignore
 
 # IDE
 .idea/
