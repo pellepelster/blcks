@@ -1,5 +1,7 @@
 package de.solidblocks.cloud.controller.services.postgresqlstandalone
 
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
 import de.solidblocks.base.entities.ServiceResourceId
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.deployment.DeploymentService
@@ -19,15 +21,20 @@ import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.keycloak.KeycloakManager
 import de.solidblocks.provisioner.libvirt.LibvirtWrapper
+import de.solidblocks.ssh.SSHClient
+import de.solidblocks.ssh.SSHKeyUtils
 import de.solidblocks.victorialogs.LogsTenant
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotBeBlank
+import io.kotest.matchers.string.shouldNotContain
 import org.awaitility.kotlin.atMost
 import org.awaitility.kotlin.await
 import org.awaitility.kotlin.until
@@ -42,12 +49,16 @@ import org.springframework.context.annotation.Import
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
+import java.io.ByteArrayInputStream
+import java.nio.file.Files
+import java.security.MessageDigest
 import java.sql.Connection
 import java.sql.DriverManager
 import java.sql.SQLException
 import java.time.Duration.ofMinutes
 import java.time.Duration.ofSeconds
 import java.util.Properties
+import java.util.zip.ZipInputStream
 
 /**
  * The postgresql-standalone path on the libvirt provider: a service is created with a version, the
@@ -109,12 +120,21 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             private const val OTHER_DATABASE = "invoices"
             private const val READER = "reporting"
 
+            /** Where the takeout test restores its dump; a database of its own, so it proves one. */
+            private const val RESTORED_DATABASE = "orders_restored"
+
+            /** Scratch on the machine, for handing the dump back to the pg_restore that reads it. */
+            private const val REMOTE_DUMP = "/tmp/takeout.dump"
+
             @JvmStatic
             @DynamicPropertySource
             fun ports(registry: DynamicPropertyRegistry) {
                 LibVirtStack.properties(registry, serverPort, ansibleEventsUrl(serverPort))
             }
         }
+
+        /** The base keeps its own; the takeout test needs one to open an ssh session of its own. */
+        private val servers = serverService
 
         private val libvirt = LibvirtWrapper()
 
@@ -274,6 +294,147 @@ class PostgresqlStandaloneLibVirtIntegrationTest
                 connection.createStatement().use { statement -> statement.execute("CREATE TABLE letters (letter TEXT)") }
             }
         }
+
+        /**
+         * The takeout path, all of it: a deployed instance with a row in it is exported, the
+         * archive is downloaded over the api the way a tenant downloads it, and what `pg_dump`
+         * produced is restored back into the instance and read out again. Nothing short of a
+         * restore says a dump is a backup rather than a file.
+         */
+        @Test
+        fun `a takeout of a deployed instance is an archive that restores into a working database`() {
+            val registered = registerTenant()
+            val api = tenantApi(registered)
+
+            seedProvider(adminApi())
+            seedServerTypes(adminApi())
+
+            val service =
+                api
+                    .post(
+                        "/api/v1/services/postgresql-standalone",
+                        mapOf("name" to randomName("db"), "version" to VERSION),
+                    ).successful()
+                    .json()
+
+            val configured =
+                api
+                    .put(
+                        "/api/v1/services/postgresql-standalone/${service["id"].asText()}",
+                        mapOf("databases" to listOf(mapOf("name" to DATABASE))),
+                    ).successful()
+                    .json()
+
+            val superuserPassword = configured["password"].asText()
+            val ownerPassword = configured["databases"].single { it["name"].asText() == DATABASE }["password"].asText()
+
+            val deployed = deploy(api, registered.tenant, service)
+            val address = deployed.server.ipAddressV4.shouldNotBeNull()
+
+            await atMost ofMinutes(2) withPollInterval ofSeconds(5) until {
+                runCatching { connect(address, superuserPassword).use { true } }.getOrDefault(false)
+            }
+
+            // something to find again on the other side of the archive
+            connect(address, ownerPassword, user = DATABASE, database = DATABASE).use {
+                it.createStatement().use { statement ->
+                    statement.execute("CREATE TABLE numbers (id INT)")
+                    statement.execute("INSERT INTO numbers VALUES (42)")
+                }
+            }
+
+            val takeout = api.post("/api/v1/takeouts", mapOf("service" to service["id"].asText())).successful().json()
+            val takeoutId = takeout["id"].asText()
+
+            await atMost ofMinutes(5) withPollInterval ofSeconds(5) until {
+                takeoutStatus(api, takeoutId)["status"].asText() in setOf("finished", "failed")
+            }
+
+            val finished = takeoutStatus(api, takeoutId)
+            withClue(finished.toString()) { finished["status"].asText() shouldBe "finished" }
+
+            val archive = api.getBytes("/api/v1/takeouts/$takeoutId").successful().bytes
+
+            // what the row promises about the archive is what the download is
+            archive.size.toLong() shouldBe finished["sizeBytes"].asLong()
+            sha256(archive) shouldBe finished["sha256"].asText()
+
+            val entries = entries(archive)
+            entries.keys shouldContainAll setOf("takeout.json", "data/globals.sql", "data/$DATABASE.dump")
+
+            val manifest = ObjectMapper().readTree(entries.getValue("takeout.json"))
+            manifest["postgresVersion"].asInt() shouldBe VERSION
+            manifest["serverVersion"].asText() shouldContain "PostgreSQL $VERSION"
+            manifest["databases"].single()["name"].asText() shouldBe DATABASE
+            manifest["databases"].single()["dumpBytes"].asLong() shouldBe entries.getValue("data/$DATABASE.dump").size.toLong()
+
+            // the roles the databases are owned by, and not a hash of anybody's password
+            val globals = String(entries.getValue("data/globals.sql"))
+            globals shouldContain "CREATE ROLE"
+            globals shouldContain DATABASE
+            globals shouldNotContain "SCRAM-SHA-256"
+
+            connect(address, superuserPassword).use { connection ->
+                connection.createStatement().use { it.execute("CREATE DATABASE $RESTORED_DATABASE") }
+            }
+
+            restore(deployed, entries.getValue("data/$DATABASE.dump"))
+
+            connect(address, superuserPassword, database = RESTORED_DATABASE).use {
+                it.query("SELECT id FROM numbers") shouldBe "42"
+            }
+        }
+
+        private fun takeoutStatus(
+            api: ApiClient,
+            takeoutId: String,
+        ): JsonNode = api.get("/api/v1/takeouts/$takeoutId/status").successful().json()
+
+        /**
+         * Restores [dump] into a database of its own on the instance it came from, with the
+         * machine's own `pg_restore` - the binaries that produced it, and the ones a tenant
+         * restoring elsewhere would have to match.
+         */
+        private fun restore(
+            deployed: Deployed,
+            dump: ByteArray,
+        ) {
+            val access = servers.sshAccess(deployed.server).shouldNotBeNull()
+            val local = Files.createTempFile("takeout", ".dump")
+
+            try {
+                Files.write(local, dump)
+
+                SSHClient(access.host, SSHKeyUtils.loadKey(access.privateKey), null, username = access.user).use { ssh ->
+                    ssh.upload(local, REMOTE_DUMP)
+
+                    val result =
+                        ssh.command(
+                            "sudo -n -u postgres /usr/lib/postgresql/$VERSION/bin/pg_restore " +
+                                "--host=/var/run/postgresql --port=${PostgresqlStandaloneService.PORT} " +
+                                "--dbname=$RESTORED_DATABASE --exit-on-error $REMOTE_DUMP",
+                        )
+
+                    withClue(result.stdErr) { result.exitCode shouldBe 0 }
+                }
+            } finally {
+                Files.deleteIfExists(local)
+            }
+        }
+
+        private fun entries(archive: ByteArray): Map<String, ByteArray> =
+            ZipInputStream(ByteArrayInputStream(archive)).use { zip ->
+                val entries = mutableMapOf<String, ByteArray>()
+
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    entries[entry.name] = zip.readBytes()
+                }
+
+                entries
+            }
+
+        private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
         /**
          * The server's own log reached the store. A PostgreSQL instance writes what it has to say
