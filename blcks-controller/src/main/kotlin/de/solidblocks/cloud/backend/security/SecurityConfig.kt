@@ -133,24 +133,29 @@ class SecurityConfig(
             DelegatingOAuth2TokenValidator(
                 JwtValidators.createDefault(),
                 JwtIssuerValidator(issuer),
-                audienceValidator(keycloakProperties.clientId),
+                audienceValidator(setOf(keycloakProperties.clientId, keycloakProperties.cliClientId)),
             ),
         )
         return decoder
     }
 
     /**
-     * Rejects tokens not issued for our client. Keycloak names the requesting client in `azp` and
-     * only includes it in `aud` when an audience mapper is configured, so accept either - a token
-     * minted for a different client in the same realm then fails.
+     * Rejects tokens not issued for one of our clients. Keycloak names the requesting client in
+     * `azp` and only includes it in `aud` when an audience mapper is configured, so accept either -
+     * a token minted for a different client in the same realm then fails.
+     *
+     * There is more than one of ours because the console and the CLI sign in differently: the CLI
+     * uses the device authorization grant, which the console's client does not offer, so it has a
+     * client of its own and its tokens name that one.
      */
-    private fun audienceValidator(clientId: String): OAuth2TokenValidator<Jwt> =
+    private fun audienceValidator(clientIds: Set<String>): OAuth2TokenValidator<Jwt> =
         OAuth2TokenValidator { jwt ->
-            if (clientId == jwt.getClaimAsString("azp") || clientId in jwt.audience.orEmpty()) {
+            val authorized = jwt.getClaimAsString("azp")
+            if (authorized in clientIds || clientIds.any { it in jwt.audience.orEmpty() }) {
                 OAuth2TokenValidatorResult.success()
             } else {
                 OAuth2TokenValidatorResult.failure(
-                    OAuth2Error("invalid_token", "the token is not intended for client '$clientId'", null),
+                    OAuth2Error("invalid_token", "the token is not intended for any of $clientIds", null),
                 )
             }
         }

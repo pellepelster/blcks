@@ -90,6 +90,10 @@ keycloak:
   server-url: http://localhost:8081
   realm: blcks
   client-id: blcks-frontend
+  # The CLI signs in as its own client, because the device authorization grant it uses is not
+  # enabled on the console's. Both are provisioned in environments/modules/blcks-keycloak, and
+  # this name has to match what blcks-cli asks for.
+  cli-client-id: blcks-cli
   app-redirect-uri: http://localhost:4200
   admin:
     realm: master

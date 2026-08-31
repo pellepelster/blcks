@@ -53,6 +53,8 @@ class ApiAuthenticationTest
             private const val ISSUER = "http://localhost:8081/realms/blcks"
 
             private const val CLIENT_ID = "blcks-frontend"
+
+            private const val CLI_CLIENT_ID = "blcks-cli"
         }
 
         private fun tenantApi(): ApiClient {
@@ -77,6 +79,29 @@ class ApiAuthenticationTest
             val subject = UUID.randomUUID().toString()
             val tenant = provisionTenant(tenantProvisioner, tenantService, subject = subject)
             val token = IntegrationAuth.tenantToken(subject, tenant.name.name, "http://elsewhere/realms/blcks", CLIENT_ID)
+
+            ApiClient("http://localhost:$port", "Bearer $token").get("/api/v1/environments").status shouldBe 401
+        }
+
+        /**
+         * `blcks login` signs in as its own keycloak client, so its tokens name that client in
+         * `azp` rather than the console's. Without this the CLI signs in fine and is then refused
+         * by every endpoint it calls.
+         */
+        @Test
+        fun `a token minted for the cli client is accepted`() {
+            val subject = UUID.randomUUID().toString()
+            val tenant = provisionTenant(tenantProvisioner, tenantService, subject = subject)
+            val token = IntegrationAuth.tenantToken(subject, tenant.name.name, ISSUER, CLI_CLIENT_ID)
+
+            ApiClient("http://localhost:$port", "Bearer $token").get("/api/v1/environments").status shouldBe 200
+        }
+
+        @Test
+        fun `a token minted for a client that is not ours is refused`() {
+            val subject = UUID.randomUUID().toString()
+            val tenant = provisionTenant(tenantProvisioner, tenantService, subject = subject)
+            val token = IntegrationAuth.tenantToken(subject, tenant.name.name, ISSUER, "some-other-client")
 
             ApiClient("http://localhost:$port", "Bearer $token").get("/api/v1/environments").status shouldBe 401
         }
