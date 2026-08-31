@@ -39,7 +39,8 @@ import { EntityStatusTone, HealthColorPipe, StatusColorPipe } from '../shared';
 export class EntityStatusStories {
   protected readonly statuses: { value: string; tone: EntityStatusTone }[] = [
     { value: 'ok', tone: 'ok' },
-    { value: 'pending', tone: 'working' },
+    { value: 'pending', tone: 'pending' },
+    { value: 'working', tone: 'working' },
     { value: 'error', tone: 'error' },
     { value: 'missing', tone: 'error' },
     { value: 'unknown', tone: 'unknown' },

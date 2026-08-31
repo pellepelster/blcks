@@ -82,6 +82,26 @@ class EntityStatusServiceTest
         }
 
         @Test
+        fun `records a transition into a pending status with warning severity`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+
+            entityStatusService.updateStatus(tenant, TenantStatus.ok)
+            entityStatusService.updateStatus(tenant, TenantStatus.pending)
+
+            statusChanges(tenant).first().severity shouldBe ActivityLogSeverity.warning
+        }
+
+        @Test
+        fun `records a transition into a working status with warning severity`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+
+            entityStatusService.updateStatus(tenant, TenantStatus.pending)
+            entityStatusService.updateStatus(tenant, TenantStatus.working)
+
+            statusChanges(tenant).first().severity shouldBe ActivityLogSeverity.warning
+        }
+
+        @Test
         fun `records a recovery as an informational entry`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant
 

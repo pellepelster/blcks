@@ -22,6 +22,13 @@ abstract class BaseEntityStatusJob<T, ID, S>(
     protected val errorStatus: S,
     /** The statuses this job runs for. An entity with no status row yet always runs. */
     private val runOnStatuses: Set<S> = errorStatus.declaringJavaClass.enumConstants.toSet(),
+    /**
+     * Recorded while [entityStatus] runs, for a job whose work takes long enough that the entity
+     * would otherwise read its old status throughout. Null for a job that runs every few seconds:
+     * a status change writes an activity log entry, so a cheap job announcing itself would bury
+     * the log under a repeating pair.
+     */
+    private val runningStatus: S? = null,
 ) : BaseEntityJob<T, ID>(applicationContext, repository, loggerName)
     where T : Entity<ID>, T : HasEntityStatus<S>, ID : EntityId, S : Enum<S>, S : EntityStatusValue {
     protected val entityStatusService = applicationContext.getBean(EntityStatusService::class.java)
@@ -29,6 +36,11 @@ abstract class BaseEntityStatusJob<T, ID, S>(
     // Fails the Spring context rather than the first fire, which used to pass silently until then.
     init {
         require(runOnStatuses.isNotEmpty()) { "'runOnStatuses' is empty, job will never run" }
+        // A run that dies mid-flight leaves 'runningStatus' behind, and only another run of this
+        // job clears it - excluded from the gate, that first crash wedges the entity for good.
+        require(runningStatus == null || runningStatus in runOnStatuses) {
+            "'runningStatus' $runningStatus is not in 'runOnStatuses', a crashed run would never be picked up again"
+        }
     }
 
     override fun executeForEntity(
@@ -42,9 +54,13 @@ abstract class BaseEntityStatusJob<T, ID, S>(
 
         checkInterrupted("status")
 
+        if (runningStatus != null) {
+            entityStatusService.updateStatus(entity, runningStatus)
+        }
+
         val status =
             try {
-                entityStatus(entity, jobData)
+                entityStatus(entity, current, jobData)
             } catch (e: JobInterruptedException) {
                 // Rethrown rather than mapped to [errorStatus]: an interrupted run is abandoned,
                 // and recording an error would attribute a failure to an entity that was retired.
@@ -63,8 +79,14 @@ abstract class BaseEntityStatusJob<T, ID, S>(
         return !status.isError
     }
 
+    /**
+     * [currentStatus] is what the entity read before this run started, null when it had no status
+     * row yet. Passed in rather than read again: [runningStatus] has replaced it by now, and a
+     * subclass reading the status itself would see this run instead of the one before it.
+     */
     abstract fun entityStatus(
         entity: T,
+        currentStatus: S?,
         jobData: JobDataMap,
     ): S
 

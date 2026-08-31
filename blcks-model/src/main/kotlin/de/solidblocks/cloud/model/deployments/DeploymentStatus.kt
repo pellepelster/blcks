@@ -9,7 +9,11 @@ enum class DeploymentStatus(
     override val tone: StatusTone,
 ) : EntityStatusValue {
     unknown(StatusTone.unknown),
-    pending(StatusTone.working),
+
+    /** The diff found changes that have not been applied yet. */
+    pending(StatusTone.pending),
+
+    /** An apply is running right now. */
     working(StatusTone.working),
     ok(StatusTone.ok),
     error(StatusTone.error),
