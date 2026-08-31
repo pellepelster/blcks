@@ -103,6 +103,20 @@ describe('JavaSpringView', () => {
     expect(el.querySelectorAll('.tab-nav .btn')).toHaveLength(0);
   });
 
+  // deploying is an action on the service, so it sits beside the editor rather than in a tab
+  it('offers the deploy action beside the edit button', async () => {
+    const harness = await RouterTestingHarness.create('/services/java-spring/1');
+
+    flushCommon();
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    const buttons = [...el.querySelectorAll('.page-actions button')].map((b) =>
+      b.textContent?.trim(),
+    );
+    expect(buttons).toEqual(['Deploy…']);
+  });
+
   it('offers no history button while there is only the version a service is born with', async () => {
     const harness = await RouterTestingHarness.create('/services/java-spring/1');
 
