@@ -135,6 +135,11 @@ describe('PostgresqlStandaloneView', () => {
       b.textContent?.trim(),
     );
     expect(buttons).toEqual(['Deploy…']);
+    // ... in the one group that holds every action of the view
+    const groups = el.querySelectorAll('.page-actions > .btn-group');
+    expect(groups).toHaveLength(1);
+    expect(groups[0].querySelectorAll('.btn')).toHaveLength(2);
+    expect(el.querySelectorAll('.page-actions .btn')).toHaveLength(2);
   });
 
   it('deploys the newest configuration version, not the PostgreSQL major version', async () => {

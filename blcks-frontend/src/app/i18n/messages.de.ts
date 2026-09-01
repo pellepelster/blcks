@@ -327,6 +327,7 @@ export const de: Messages = {
     view: {
       subtitle: 'Pages',
       edit: 'Bearbeiten',
+      actions: 'Service-Aktionen',
       errorText: 'Die Page konnte nicht geladen werden.',
       tab: {
         configuration: 'Konfiguration',

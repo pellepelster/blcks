@@ -34,7 +34,8 @@ export interface DeployRow {
 }
 
 /**
- * The "Deploy…" action of a service view: it deploys the service's current configuration
+ * The "Deploy…" action of a service view, one button of the view's action bar (FRONTEND.md,
+ * "A view's actions sit in one button bar"): it deploys the service's current configuration
  * version into every environment at once, so a service that runs in three of them is not three
  * walks through the deployment wizard answering the same two questions.
  *
@@ -52,6 +53,10 @@ export interface DeployRow {
   selector: 'blcks-service-deploy',
   imports: [RouterLink],
   templateUrl: './service-deploy.html',
+  // A nested `btn-group`: the view puts this element into its action bar, and bootstrap joins
+  // the borders of a nested group with its neighbours. The dialog is `position: fixed` and
+  // leaves the group's flex box.
+  host: { class: 'btn-group' },
 })
 export class ServiceDeploy {
   protected readonly translations = inject(Translations);

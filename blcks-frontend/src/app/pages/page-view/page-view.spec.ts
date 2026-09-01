@@ -119,6 +119,22 @@ describe('PageView', () => {
     );
   });
 
+  // one bar in the upper right holds every action: edit and deploy
+  it('holds every action in the one header group', async () => {
+    const harness = await RouterTestingHarness.create('/services/pages/1');
+
+    flushCommon();
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    const groups = el.querySelectorAll('.page-actions > .btn-group');
+    expect(groups).toHaveLength(1);
+    const labels = [...groups[0].querySelectorAll('.btn')].map((b) => b.textContent?.trim());
+    expect(labels).toEqual(['✎ Edit', 'Deploy…']);
+    // nothing sits beside the group
+    expect(el.querySelectorAll('.page-actions .btn')).toHaveLength(labels.length);
+  });
+
   it('renders the publishing add-ons on the publish tab', async () => {
     const harness = await RouterTestingHarness.create('/services/pages/1/publish');
 
