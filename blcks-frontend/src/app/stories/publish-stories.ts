@@ -10,12 +10,15 @@ import { PageHugoDeploymentHint } from '../pages/page-publish/page-hugo-deployme
   template: `
     <div class="container py-4" style="max-width: 48rem">
       <section data-story="publish">
-        <blcks-page-hugo-deployment-hint [page]="page" />
+        <!-- the publish tab owns the environment control and hands the choice down -->
+        <blcks-page-hugo-deployment-hint [page]="page" [environmentId]="environmentId" />
       </section>
     </div>
   `,
 })
 export class PublishStories {
+  protected readonly environmentId = 'environment-1';
+
   protected readonly page: PageResponse = {
     id: '1',
     name: 'blog',
