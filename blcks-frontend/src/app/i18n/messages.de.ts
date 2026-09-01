@@ -349,6 +349,10 @@ export const de: Messages = {
       errorText: 'Die Metriken konnten nicht geladen werden.',
       emptyText: 'Keine Requests im gewählten Zeitraum.',
       chartLabel: 'Requests nach HTTP-Statusklasse',
+      environment: {
+        label: 'Umgebung',
+        all: 'Alle',
+      },
       range: {
         label: 'Zeitraum',
         day: '24 h',

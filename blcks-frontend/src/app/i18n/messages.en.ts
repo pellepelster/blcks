@@ -362,6 +362,10 @@ export const en = {
       errorText: 'Could not load the metrics.',
       emptyText: 'No requests in the selected period.',
       chartLabel: 'Requests grouped by HTTP status class',
+      environment: {
+        label: 'Environment',
+        all: 'All',
+      },
       range: {
         label: 'Time range',
         day: '24 h',

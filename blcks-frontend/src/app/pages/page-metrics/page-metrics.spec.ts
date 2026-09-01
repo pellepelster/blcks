@@ -52,14 +52,31 @@ describe('PageMetrics', () => {
     httpTesting = TestBed.inject(HttpTestingController);
   });
 
+  /** What the shell answers for a page that is served in two environments. */
+  const twoEnvironments = {
+    environments: [
+      { environment: { id: 'env-1', resourceId: 'e00000000001', name: 'default' } },
+      { environment: { id: 'env-2', resourceId: 'e00000000002', name: 'staging' } },
+    ],
+  };
+
   /** Navigates to the tab and answers the shell's page load plus the metrics load. */
-  async function open(response: PageMetricsResponse | 'error' = metricsResponse()) {
+  async function open(
+    response: PageMetricsResponse | 'error' = metricsResponse(),
+    page: Record<string, unknown> = {},
+  ) {
     const harness = await RouterTestingHarness.create('/services/pages/1/metrics');
 
     // the PageView shell loads the page and its status alongside the tab
+    const shellAnswer = (url: string) => {
+      if (url.endsWith('/versions')) {
+        return [];
+      }
+      return url.endsWith('/pages/1') ? page : {};
+    };
     httpTesting
       .match((req) => !req.url.includes('/metrics'))
-      .forEach((req) => req.flush(req.request.url.endsWith('/versions') ? [] : {}));
+      .forEach((req) => req.flush(shellAnswer(req.request.url)));
 
     const request = httpTesting.expectOne((req) => req.url.endsWith('/pages/1/metrics'));
     if (response === 'error') {
@@ -154,6 +171,60 @@ describe('PageMetrics', () => {
 
     expect(el.querySelectorAll('.agent-share-label')).toHaveLength(0);
     expect(el.textContent).toContain('No client information');
+  });
+
+  /** The environments come from the page the shell already read, so this asks for no more. */
+  it('offers every environment the page is served in, and all of them together', async () => {
+    const { el } = await open(metricsResponse(), twoEnvironments);
+
+    const chooser = el.querySelector('[aria-label="Environment"]')!;
+    const labels = Array.from(chooser.querySelectorAll('button')).map((b) => b.textContent!.trim());
+    expect(labels).toEqual(['All', 'default', 'staging']);
+  });
+
+  // picking that one environment and picking all of them would answer the same window
+  it('offers no choice for a page served in a single environment', async () => {
+    const { el } = await open(metricsResponse(), {
+      environments: [{ environment: { id: 'env-1', resourceId: 'e00000000001', name: 'default' } }],
+    });
+
+    expect(el.querySelector('[aria-label="Environment"]')).toBeNull();
+  });
+
+  it('reads the window of the environment that was picked', async () => {
+    const { harness, el } = await open(metricsResponse(), twoEnvironments);
+
+    const chooser = el.querySelector('[aria-label="Environment"]')!;
+    Array.from(chooser.querySelectorAll('button'))
+      .find((b) => b.textContent?.includes('staging'))!
+      .click();
+    harness.detectChanges();
+
+    const request = httpTesting.expectOne((req) => req.url.endsWith('/pages/1/metrics'));
+    expect(request.request.params.get('environment')).toBe('env-2');
+    // the window stays what it was: the two choosers are independent
+    expect(request.request.params.get('range')).toBe('24h');
+    request.flush(metricsResponse());
+  });
+
+  it('asks for the page as a whole again when all environments are picked', async () => {
+    const { harness, el } = await open(metricsResponse(), twoEnvironments);
+    const button = (label: string) =>
+      Array.from(el.querySelectorAll<HTMLButtonElement>('[aria-label="Environment"] button')).find(
+        (b) => b.textContent?.includes(label),
+      )!;
+
+    button('staging').click();
+    harness.detectChanges();
+    httpTesting.expectOne((req) => req.url.endsWith('/pages/1/metrics')).flush(metricsResponse());
+    harness.detectChanges();
+
+    button('All').click();
+    harness.detectChanges();
+
+    const request = httpTesting.expectOne((req) => req.url.endsWith('/pages/1/metrics'));
+    expect(request.request.params.has('environment')).toBe(false);
+    request.flush(metricsResponse());
   });
 
   it('re-requests the metrics when another range is selected', async () => {
