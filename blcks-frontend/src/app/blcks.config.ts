@@ -5,11 +5,12 @@ import {
   provideBrowserGlobalErrorListeners,
   provideZonelessChangeDetection,
 } from '@angular/core';
-import { provideRouter, withRouterConfig } from '@angular/router';
+import { provideRouter, RouteReuseStrategy, withRouterConfig } from '@angular/router';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 
 import { environment } from '../environments/environment';
 import { routes } from './blcks.routes';
+import { ParamAwareRouteReuseStrategy } from './route-reuse';
 import { BASE_PATH } from './api/variables';
 import { Auth } from './auth/auth';
 import { authInterceptor } from './auth/auth-interceptor';
@@ -30,6 +31,8 @@ export const appConfig: ApplicationConfig = {
     // Params inherit into child routes, so tab children (e.g. /services/pages/:id/edit/…)
     // read :id from their own ActivatedRoute.
     provideRouter(routes, withRouterConfig({ paramsInheritanceStrategy: 'always' })),
+    // a page reads its entity id once, so another id has to be another component
+    { provide: RouteReuseStrategy, useClass: ParamAwareRouteReuseStrategy },
     provideHttpClient(withInterceptors([authInterceptor, unauthorizedInterceptor])),
     // Initialize Keycloak (check-sso), then resolve the locale from its token claim,
     // before the app renders. Both belong in one initializer: Angular invokes every

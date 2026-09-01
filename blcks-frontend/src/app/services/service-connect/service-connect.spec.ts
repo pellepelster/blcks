@@ -87,6 +87,41 @@ describe('ServiceConnect', () => {
     expect(text(fixture)).toContain('blcks connect --environment default postgres-1');
   });
 
+  // the console used to pick the first one for the reader, in exactly the case where the
+  // CLI refuses to - so the one they want was a command they could not get
+  it('names the environment the reader picked', () => {
+    const fixture = render(
+      info({
+        environments: [
+          { id: 'env-1', name: 'default' },
+          { id: 'env-2', name: 'staging' },
+        ],
+      }),
+    );
+
+    const select = (fixture.nativeElement as HTMLElement).querySelector(
+      'blcks-environment-picker select',
+    ) as HTMLSelectElement;
+    expect(Array.from(select.options).map((option) => option.textContent?.trim())).toEqual([
+      'default',
+      'staging',
+    ]);
+
+    select.value = 'env-2';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(text(fixture)).toContain('blcks connect --environment staging postgres-1');
+  });
+
+  it('offers no environment to pick when the service runs in one', () => {
+    const fixture = render();
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('blcks-environment-picker'),
+    ).toBeNull();
+  });
+
   it('lists the ports the service exports', () => {
     const fixture = render();
 

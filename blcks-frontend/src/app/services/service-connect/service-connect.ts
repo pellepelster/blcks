@@ -4,6 +4,7 @@ import { ActivatedRoute } from '@angular/router';
 import { ConnectControllerService, ConnectDeviceResponse, ConnectInfoResponse } from '../../api';
 import { Translations } from '../../i18n';
 import { CopyButton, load, LocalDateTimePipe } from '../../shared';
+import { EnvironmentPicker, PickableEnvironment } from '../environment-picker/environment-picker';
 
 /**
  * The "Connect" tab a service type's view hosts: how to reach a service that listens only on its
@@ -19,7 +20,7 @@ import { CopyButton, load, LocalDateTimePipe } from '../../shared';
  */
 @Component({
   selector: 'blcks-service-connect',
-  imports: [CopyButton, LocalDateTimePipe],
+  imports: [CopyButton, LocalDateTimePipe, EnvironmentPicker],
   templateUrl: './service-connect.html',
 })
 export class ServiceConnect {
@@ -41,9 +42,26 @@ export class ServiceConnect {
 
   protected readonly connectable = computed(() => this.info()?.connectable ?? false);
 
+  /** The environments the service runs in, as the shared picker takes them. */
+  protected readonly choices = computed<PickableEnvironment[]>(() =>
+    (this.info()?.environments ?? []).map((environment) => ({
+      environmentId: environment.id,
+      environmentName: environment.name,
+    })),
+  );
+
+  /** Null until a choice is made; the first environment the service runs in until then. */
+  private readonly picked = signal<string | null>(null);
+  protected readonly selectedEnvironment = computed(
+    () => this.picked() ?? this.info()?.environments[0]?.id ?? null,
+  );
+
+  /** More than one environment is exactly when the CLI refuses to guess, so it is named. */
+  protected readonly needsEnvironment = computed(() => (this.info()?.environments.length ?? 0) > 1);
+
   /**
-   * The command to run, with the environment named only when the service runs in more than one -
-   * which is exactly when the CLI would refuse to guess.
+   * The command to run. A service that runs in more than one environment has the chosen one
+   * named on the command, because the CLI would otherwise refuse to guess between them.
    */
   protected readonly command = computed(() => {
     const info = this.info();
@@ -51,10 +69,16 @@ export class ServiceConnect {
       return '';
     }
 
-    const environments = info.environments;
-    const environment = environments.length > 1 ? ` --environment ${environments[0].name}` : '';
+    const chosen = info.environments.find(
+      (environment) => environment.id === this.selectedEnvironment(),
+    );
+    const environment = this.needsEnvironment() && chosen ? ` --environment ${chosen.name}` : '';
     return `blcks connect${environment} ${info.serviceName}`;
   });
+
+  protected onEnvironmentChange(environmentId: string): void {
+    this.picked.set(environmentId);
+  }
 
   constructor() {
     load(this.connectService.getServiceConnectInfo(this.serviceId), {

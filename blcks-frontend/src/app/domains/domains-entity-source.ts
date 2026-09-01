@@ -1,8 +1,11 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable } from 'rxjs';
 
 import { DomainsControllerService, DropdownChoice } from '../api';
-import { EntitySource } from '../dynamic-form';
+// the helper is imported from its own file, not the dynamic-form barrel: these sources are
+// registered in blcks.config.ts, so a value taken from the barrel would pull every form
+// control into the initial bundle
+import { entityChoices, EntitySource } from '../dynamic-form/entity-source/entity-source';
 
 /**
  * Entity source backing `entitylist` options with `entity: "domains"` (e.g. the
@@ -14,8 +17,6 @@ export class DomainsEntitySource implements EntitySource {
   private readonly domainsService = inject(DomainsControllerService);
 
   choices(): Observable<DropdownChoice[]> {
-    return this.domainsService
-      .listDomains()
-      .pipe(map((domains) => domains.map((domain) => ({ label: domain.name, name: domain.id }))));
+    return entityChoices(this.domainsService.listDomains());
   }
 }

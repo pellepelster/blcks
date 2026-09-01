@@ -1,8 +1,11 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable } from 'rxjs';
 
 import { DropdownChoice, EnvironmentsControllerService } from '../api';
-import { EntitySource } from '../dynamic-form';
+// the helper is imported from its own file, not the dynamic-form barrel: these sources are
+// registered in blcks.config.ts, so a value taken from the barrel would pull every form
+// control into the initial bundle
+import { entityChoices, EntitySource } from '../dynamic-form/entity-source/entity-source';
 
 /**
  * Entity source backing options with `entity: "environments"` - the environment half of an
@@ -14,12 +17,6 @@ export class EnvironmentsEntitySource implements EntitySource {
   private readonly environmentsService = inject(EnvironmentsControllerService);
 
   choices(): Observable<DropdownChoice[]> {
-    return this.environmentsService
-      .listEnvironments()
-      .pipe(
-        map((environments) =>
-          environments.map((environment) => ({ label: environment.name, name: environment.id })),
-        ),
-      );
+    return entityChoices(this.environmentsService.listEnvironments());
   }
 }

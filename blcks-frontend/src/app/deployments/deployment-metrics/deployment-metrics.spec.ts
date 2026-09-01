@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 
 import { DeploymentMetricsTab } from './deployment-metrics-tab';
+import { DeploymentStore } from '../deployment-store';
 
 const DEPLOYMENT = {
   id: 'dep-dev',
@@ -45,6 +46,8 @@ describe('DeploymentMetrics from a deployment', () => {
     await TestBed.configureTestingModule({
       imports: [DeploymentMetricsTab],
       providers: [
+        // the deployment view provides this for its tabs; the tab reads what it holds
+        DeploymentStore,
         provideHttpClient(),
         provideHttpClientTesting(),
         {
@@ -59,7 +62,8 @@ describe('DeploymentMetrics from a deployment', () => {
   function render() {
     const fixture = TestBed.createComponent(DeploymentMetricsTab);
     fixture.detectChanges();
-    // the deployment first: it is what names the service type whose config is read
+    // the shell's read of the deployment: it is what names the service type whose config
+    // is read, and the tab makes no request of its own for it
     httpTesting.expectOne((req) => req.url.endsWith('/deployments/dep-dev')).flush(DEPLOYMENT);
     fixture.detectChanges();
     httpTesting

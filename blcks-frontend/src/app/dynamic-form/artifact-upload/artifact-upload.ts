@@ -10,6 +10,7 @@ import { ErrorMessageResponse } from '../../api';
 import { Translations } from '../../i18n';
 import { DynamicFormModel } from '../dynamic-form-model';
 import { FieldShell } from '../field-shell/field-shell';
+import { optionTitle } from '../wizard-form';
 
 /**
  * Control for an `artifact` option: the file the edited service runs.
@@ -67,9 +68,7 @@ export class ArtifactUpload implements OnInit {
     this.load();
   }
 
-  protected label(): string {
-    return this.option().title || this.option().attribute;
-  }
+  protected readonly label = computed(() => optionTitle(this.option()));
 
   /**
    * The stored file the control currently points at - what the service runs once the form is

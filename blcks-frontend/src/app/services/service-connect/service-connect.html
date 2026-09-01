@@ -9,6 +9,17 @@
     } @else {
       <p class="text-muted">{{ t().services.connect.description }}</p>
 
+      <!-- named on the command only when there is a choice to make, so the picker is too -->
+      @if (needsEnvironment() && selectedEnvironment(); as environment) {
+        <div class="mb-3">
+          <blcks-environment-picker
+            [choices]="choices()"
+            [selected]="environment"
+            (selectedChange)="onEnvironmentChange($event)"
+          />
+        </div>
+      }
+
       <div class="terminal">
         <div class="terminal__bar">
           <span class="dot dot--g"></span>

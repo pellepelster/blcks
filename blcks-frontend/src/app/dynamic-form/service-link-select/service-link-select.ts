@@ -11,6 +11,7 @@ import {
 import { Translations } from '../../i18n';
 import { DynamicFormModel } from '../dynamic-form-model';
 import { FieldShell } from '../field-shell/field-shell';
+import { optionTitle } from '../wizard-form';
 
 /** One link as the bound control holds it: the target's id and the ticked group ids. */
 export interface ServiceLinkValue {
@@ -101,9 +102,7 @@ export class ServiceLinkSelect implements OnInit {
     });
   }
 
-  protected label(): string {
-    return this.option().title || this.option().attribute;
-  }
+  protected readonly label = computed(() => optionTitle(this.option()));
 
   /** The stored links; a FormControl's value is not a signal, so {@link revision} stands in. */
   protected readonly links = computed<ServiceLinkValue[]>(() => {

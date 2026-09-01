@@ -17,11 +17,12 @@
         <select
           id="deployment-metrics-window"
           class="form-select form-select-sm w-auto"
-          [value]="range()"
           (change)="onRangeChange($any($event.target).value)"
         >
           @for (option of ranges(); track option.key) {
-            <option [value]="option.key">{{ option.label }}</option>
+            <option [value]="option.key" [selected]="option.key === range()">
+              {{ option.label }}
+            </option>
           }
         </select>
       </div>
