@@ -73,8 +73,22 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
   readonly load = input.required<ServiceLoader>();
   readonly save = input.required<ServiceSaver>();
 
-  /** Full configuration json assembled so far, exposed to custom controls via {@link DynamicFormModel}. */
-  readonly model = signal<Record<string, unknown>>({});
+  /**
+   * Full configuration json assembled so far, exposed to custom controls via
+   * {@link DynamicFormModel}. Assembled when it is read, not on every keystroke: only a
+   * custom control asks for it, and a form without one would otherwise rebuild the whole
+   * json on every character typed. {@link formRevision} is what makes it recompute - a
+   * FormGroup's value is not a signal.
+   */
+  readonly model = computed<Record<string, unknown>>(() => {
+    this.formRevision();
+    const form = this.form();
+    const editor = this.editor();
+    return form && editor ? formToJson(editorSections(editor), form) : {};
+  });
+
+  /** Bumped on every form change, so {@link model} is stale to no reader. */
+  private readonly formRevision = signal(0);
   /** The configured service's type, exposed to custom controls via {@link DynamicFormModel}. */
   readonly serviceType = computed(() => this.selected()?.type ?? '');
   /** The edited service's id, for controls that address the service itself (e.g. uploads). */
@@ -130,9 +144,9 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
         this.form.set(form);
         this.loading.set(false);
 
-        const update = () => this.model.set(formToJson(sections, form));
-        update();
-        form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(update);
+        form.valueChanges
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe(() => this.formRevision.update((revision) => revision + 1));
       },
     );
   }
