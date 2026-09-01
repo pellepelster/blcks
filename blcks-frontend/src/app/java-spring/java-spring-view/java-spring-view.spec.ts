@@ -43,6 +43,8 @@ describe('JavaSpringView', () => {
     id: '1',
     name: 'my-api',
     type: 'java-spring',
+    // runs on a machine of its own, and exports nothing
+    capabilities: { requiresServer: true, supportsTakeout: false },
     status: 'ok',
     statusTone: 'ok',
     health: 'healthy',

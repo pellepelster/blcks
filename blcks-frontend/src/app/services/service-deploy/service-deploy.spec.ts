@@ -59,18 +59,19 @@ describe('ServiceDeploy', () => {
     httpTesting = TestBed.inject(HttpTestingController);
   });
 
-  function render(): HTMLElement {
+  function render(requiresServer = true): HTMLElement {
     fixture = TestBed.createComponent(ServiceDeploy);
     fixture.componentRef.setInput('serviceId', 'service-1');
     fixture.componentRef.setInput('serviceName', 'orders');
     fixture.componentRef.setInput('version', 5);
+    fixture.componentRef.setInput('requiresServer', requiresServer);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
 
   /** Opens the dialog and answers the three requests the plan is read from. */
-  function open(deployments: unknown[]): HTMLElement {
-    const el = render();
+  function open(deployments: unknown[], requiresServer = true): HTMLElement {
+    const el = render(requiresServer);
     button(el, 'Deploy…').click();
     fixture.detectChanges();
 
@@ -134,6 +135,17 @@ describe('ServiceDeploy', () => {
 
   it('asks for a server type only while the plan holds a first deployment', () => {
     const el = open([deployment('prod', 3), deployment('staging', 3), deployment('dev', 3)]);
+
+    expect(el.querySelector('select')).toBeNull();
+    expect(button(el, 'Deploy 3 environments').disabled).toBe(false);
+  });
+
+  /**
+   * A page serves out of its bucket through the ingress, so there is no machine to choose and no
+   * question to ask - however new the deployment is.
+   */
+  it('asks for no server type at all for a type that runs on shared infrastructure', () => {
+    const el = open([], false);
 
     expect(el.querySelector('select')).toBeNull();
     expect(button(el, 'Deploy 3 environments').disabled).toBe(false);

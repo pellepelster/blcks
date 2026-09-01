@@ -122,6 +122,46 @@ describe('DeploymentWizard', () => {
     return el;
   }
 
+  /**
+   * A type that serves through shared infrastructure is deployed with no machine, so the wizard
+   * does not ask for one - the step is not there to be skipped.
+   */
+  it('leaves the server step out for a service that runs on shared infrastructure', () => {
+    const shared: ServiceResponse = {
+      ...service,
+      type: 'pages',
+      capabilities: { requiresServer: false, supportsTakeout: true },
+    };
+    const fixture = TestBed.createComponent(DeploymentWizard);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services'))
+      .flush([shared]);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/environments'))
+      .flush([environment]);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/deployments'))
+      .flush([]);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/server-types'))
+      .flush([serverType]);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    // four steps until a service is picked, because the wizard cannot know yet
+    expect(el.querySelectorAll('.stepper-item')).toHaveLength(4);
+
+    (el.querySelector('.option') as HTMLButtonElement).click();
+    httpTesting
+      .expectOne((req) => req.url.includes('/services/svc1/versions'))
+      .flush([{ version: 0, timestamp: '2026-06-01T00:00:00Z' }]);
+    fixture.detectChanges();
+
+    const steps = Array.from(el.querySelectorAll('.stepper-item')).map((step) => step.textContent);
+    expect(steps).toHaveLength(3);
+    expect(steps.join(' ')).not.toContain('Server');
+  });
+
   it('ignores the versions of a service the user moved away from before they arrived', () => {
     const fixture = TestBed.createComponent(DeploymentWizard);
     httpTesting

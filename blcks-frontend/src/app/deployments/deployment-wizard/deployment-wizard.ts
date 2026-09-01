@@ -41,10 +41,22 @@ export class DeploymentWizard {
   private readonly serversService = inject(ServersControllerService);
   private readonly router = inject(Router);
 
+  /**
+   * The server step exists only for a type that runs on a server of its own; a service that
+   * serves through shared infrastructure is deployed with no server at all, so it is not a
+   * question to ask. The service is picked in the first step, so the list shortens as soon as
+   * there is an answer.
+   */
   protected readonly steps = computed(() => {
     const step = this.t().deployments.wizard.step;
-    return [step.service, step.version, step.environment, step.server];
+    const steps = [step.service, step.version, step.environment];
+    return this.requiresServer() ? [...steps, step.server] : steps;
   });
+
+  /** True until a service is picked: the wizard offers the step it would otherwise take away. */
+  protected readonly requiresServer = computed(
+    () => this.selectedService()?.capabilities?.requiresServer ?? true,
+  );
   private readonly nav = stepNav(computed(() => this.steps().length));
   protected readonly stepIndex = this.nav.index;
 
@@ -111,6 +123,7 @@ export class DeploymentWizard {
       case 2:
         return this.selectedEnvironment() !== null;
       case 3:
+        // only reached while the type has a server step at all
         return this.activeDeployment() !== null || this.selectedServerType() !== null;
       default:
         return false;
@@ -202,7 +215,12 @@ export class DeploymentWizard {
         version: this.selectedVersion() ?? undefined,
         // Only the first deployment of a service/environment pair brings a server;
         // afterwards the backend inherits the superseded deployment's server.
-        serverType: this.activeDeployment() ? undefined : this.selectedServerType()?.id,
+        // A type that runs on shared infrastructure takes none, and after the first deployment
+        // of a pair the server is inherited; sending one anyway is refused either way.
+        serverType:
+          this.requiresServer() && !this.activeDeployment()
+            ? this.selectedServerType()?.id
+            : undefined,
       })
       .subscribe({
         next: () => this.router.navigate(['/deployments']),

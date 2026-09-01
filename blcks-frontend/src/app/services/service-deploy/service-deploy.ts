@@ -67,6 +67,13 @@ export class ServiceDeploy {
   /** The service's current configuration version - what every environment is brought to. */
   readonly version = input.required<number>();
 
+  /**
+   * Whether a deployment of this type runs on a server of its own, as the service's capabilities
+   * report it. A type that serves through shared infrastructure is deployed with no server type
+   * at all, so the dialog asks for none.
+   */
+  readonly requiresServer = input.required<boolean>();
+
   private readonly deployments = inject(DeploymentsControllerService);
   private readonly environments = inject(EnvironmentsControllerService);
   private readonly servers = inject(ServersControllerService);
@@ -87,9 +94,12 @@ export class ServiceDeploy {
     this.rows().filter((row) => row.action !== 'up-to-date'),
   );
 
-  /** A first deployment brings the server, so the plan needs a type as soon as it holds one. */
-  protected readonly needsServerType = computed(() =>
-    this.rows().some((row) => row.action === 'first'),
+  /**
+   * A first deployment brings the server, so the plan needs a type as soon as it holds one - but
+   * only for a type that runs on one at all.
+   */
+  protected readonly needsServerType = computed(
+    () => this.requiresServer() && this.rows().some((row) => row.action === 'first'),
   );
 
   protected readonly canSubmit = computed(
@@ -184,9 +194,10 @@ export class ServiceDeploy {
               service: this.serviceId(),
               environment: row.environmentId,
               version: this.version(),
-              // The server is inherited by every deployment after the first of the pair, and
-              // sending one anyway is refused.
-              serverType: row.action === 'first' ? serverType : undefined,
+              // The server is inherited by every deployment after the first of the pair, and a
+              // type that runs on shared infrastructure takes none at all - sending one anyway is
+              // refused either way.
+              serverType: this.needsServerType() && row.action === 'first' ? serverType : undefined,
             })
             .pipe(
               map(() => ({ row, errors: [] as ErrorMessageResponse[] })),
