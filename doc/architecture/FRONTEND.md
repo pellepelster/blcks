@@ -1,7 +1,7 @@
 # Frontend patterns
 
 How the Angular app in `blcks-frontend` talks to the API and shows the result. The
-class-level rules are in [CLAUDE.md](../CLAUDE.md#frontend-patterns); this document
+class-level rules are in [CODE.md](CODE.md#frontend-patterns); this document
 holds the patterns that need more than one line.
 
 ## A request has three states
@@ -104,5 +104,5 @@ quietly incomplete.
 
 ## Related
 
-- [ARCHITECTURE.md](../ARCHITECTURE.md#frontend) - why the frontend sends ids, never names
-- [GLOSSARY.md](GLOSSARY.md) - the words for the entities a page shows
+- [CODE.md](CODE.md#frontend-patterns) - why the frontend sends ids, never names
+- [GLOSSARY.md](../GLOSSARY.md) - the words for the entities a page shows

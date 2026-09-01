@@ -14,7 +14,7 @@ network - and the role creates `data` and `backup` below each:
 ```
 
 The full layout, and what keeps two things from ever landing on one path, is in
-[doc/STORAGE.md](../../../../../../doc/STORAGE.md).
+[doc/architecture/STORAGE.md](../../../../../../doc/architecture/STORAGE.md).
 
 Key behaviours:
 
