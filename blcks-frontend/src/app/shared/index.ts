@@ -12,15 +12,10 @@ export { WizardShell } from './wizard-shell/wizard-shell';
 export { HealthCell, StatusCell } from './entity-status/status-cells';
 export { HealthColorPipe, StatusColorPipe } from './entity-status/status-color.pipe';
 export { HealthLabelPipe, StatusLabelPipe } from './entity-status/status-label.pipe';
-export {
-  healthTone,
-  statusTone,
-  type EntityStatusTone,
-  type StatusTone,
-} from './entity-status/status-tone';
+export { statusTone, type EntityStatusTone, type StatusTone } from './entity-status/status-tone';
 export { LocalDateTimePipe } from './local-date-time.pipe';
 export { load, loaded, loadOn, poll, type LoadTarget } from './load';
-export { saveBlob, fileNameFrom } from './download';
+export { saveBlob } from './download';
 export { formatMemory, formatDisk, formatCount, formatPercent, formatBytes } from './format';
 // Charts live behind their own entry point (./charts) and are deliberately NOT
 // re-exported here: this barrel is imported by eagerly reachable routes in every feature

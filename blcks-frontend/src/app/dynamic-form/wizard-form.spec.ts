@@ -676,3 +676,66 @@ describe('required options', () => {
     expect((form.get('step1') as FormGroup).valid).toBe(true);
   });
 });
+
+/**
+ * A list whose items carry the option types whose empty value is an array. An item added
+ * through the dialog and an item read back from the backend have to start the same way -
+ * these controls hand their value to a multi-select, which cannot read a string.
+ */
+const arrayValuedSubOptions = [
+  { attribute: 'name', type: 'text', required: false, readonly: false },
+  { attribute: 'domains', type: 'entitylist', entity: 'domains', required: false },
+  { attribute: 'links', type: 'servicelink', targetTypes: ['postgresql-standalone'] },
+  {
+    attribute: 'sizes',
+    type: 'choice',
+    display: 'multi',
+    choices: [{ label: 'Small', name: 'small' }],
+  },
+  { attribute: 'enabled', type: 'boolean', required: false },
+];
+
+const listWithArrayValuedSubOptions = {
+  attribute: 'targets',
+  type: 'list',
+  options: arrayValuedSubOptions,
+} as never;
+
+describe('buildListItemGroup', () => {
+  it('starts an array-valued sub-option as an empty array, like a stored item does', () => {
+    const fb = new FormBuilder();
+
+    const item = buildListItemGroup(fb, listWithArrayValuedSubOptions);
+
+    expect(item.get('domains')!.value).toEqual([]);
+    expect(item.get('links')!.value).toEqual([]);
+    expect(item.get('sizes')!.value).toEqual([]);
+    expect(item.get('enabled')!.value).toBe(false);
+    expect(item.get('name')!.value).toBe('');
+  });
+
+  // the same option at the top of a section and inside a list item are the same control,
+  // so they cannot disagree about what "empty" is
+  it('agrees with buildSectionGroup about every empty value', () => {
+    const fb = new FormBuilder();
+    const sections = editorSections({
+      title: 'targets',
+      sections: [
+        {
+          id: 'general',
+          type: 'vertical',
+          options: arrayValuedSubOptions,
+          children: [],
+        },
+      ],
+    } as never);
+    const form = buildForm(fb, sections);
+    const item = buildListItemGroup(fb, listWithArrayValuedSubOptions);
+
+    for (const attribute of ['name', 'domains', 'links', 'sizes', 'enabled']) {
+      expect(item.get(attribute)!.value).toEqual(
+        form.get(['general', 'general', attribute])!.value,
+      );
+    }
+  });
+});

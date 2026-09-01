@@ -37,7 +37,7 @@
           <div>
             <div class="label-mono">{{ t().common.column.updated }}</div>
             <div class="font-mono fw-semibold">
-              {{ updated() ? (updated() | localDateTime) : '-' }}
+              {{ updated() | localDateTime }}
             </div>
           </div>
         }

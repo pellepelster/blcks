@@ -110,7 +110,6 @@ export class ServiceWizard implements DynamicFormModel {
   }
 
   /** Display title for a step: its `title` or the capitalized `id` (see {@link displayTitle}). */
-  protected readonly stepTitle = displayTitle;
 
   /** Public-folder path for a service type's logo (see `public/services/<type>/logo.png`). */
   protected logoUrl(type: string): string {

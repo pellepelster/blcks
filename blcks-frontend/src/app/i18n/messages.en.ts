@@ -31,7 +31,6 @@ export const en = {
     close: 'Close',
     yes: 'Yes',
     no: 'No',
-    actions: 'Actions',
     add: 'Add',
     remove: 'Remove',
     delete: 'Delete',
@@ -604,6 +603,7 @@ export const en = {
     // German puts the verb after it ("… hinzufügen").
     addItem: 'Add {title}',
     noEntries: 'No entries yet.',
+    noCustomControl: 'No control registered for "{type}".',
     noItems: 'No items yet.',
     removeEntry: 'Remove entry',
     removeItem: 'Remove item',

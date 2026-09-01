@@ -68,9 +68,6 @@ export class ServiceView {
    */
   readonly load = input.required<ServiceLoader>();
 
-  /** Emits the service once it is loaded, for the hosting view's custom components. */
-  readonly serviceLoaded = output<EditableService>();
-
   protected readonly loading = signal(true);
   protected readonly notFound = signal(false);
 
@@ -128,7 +125,7 @@ export class ServiceView {
     // component across such a navigation.
     effect((onCleanup) => {
       const loader = this.load();
-      const expectedType = this.expectedType() ?? this.route.snapshot.data['serviceType'];
+      const expectedType = this.expectedType();
       this.loading.set(true);
       this.notFound.set(false);
 
@@ -146,7 +143,6 @@ export class ServiceView {
 
         this.selected.set(resolved.config);
         this.service.set(resolved.service);
-        this.serviceLoaded.emit(resolved.service);
         this.loading.set(false);
       });
       onCleanup(() => subscription.unsubscribe());
@@ -286,8 +282,8 @@ export class ServiceView {
     ) {
       return '-';
     }
-    if (type === 'boolean') {
-      return value ? 'yes' : 'no';
+    if (type === OPTION_TYPE.boolean) {
+      return value ? this.t().common.yes : this.t().common.no;
     }
     if (type === OPTION_TYPE.list) {
       // the same summary the editor labels an item card with, so a database reads the same

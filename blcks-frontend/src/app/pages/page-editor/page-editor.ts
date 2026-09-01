@@ -11,8 +11,7 @@ import { ServiceLoader, ServiceSaver } from '../../services/editable-service';
  * scoped to the type, reading and saving through the pages endpoints so the
  * response can carry pages-specific attributes. The typed domain references are
  * flattened to `{entity, environment}` id pairs - the value the domains picker works
- * on, and what the update posts back as its explicit `domains` attribute. Pages-specific
- * components go through its `[before-form]` / `[after-form]` slots when needed.
+ * on, and what the update posts back as its explicit `domains` attribute.
  */
 @Component({
   selector: 'blcks-page-editor',

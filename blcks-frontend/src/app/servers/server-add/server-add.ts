@@ -4,7 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
 import { ErrorMessageResponse, ServersControllerService, ServerTypeResponse } from '../../api';
-import { Input } from '../../dynamic-form/input/input';
+import { Input } from '../../dynamic-form';
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';

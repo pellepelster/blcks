@@ -52,5 +52,4 @@ export {
   displayTitle,
   optionTitle,
   type ConfigSection,
-  type OptionValueEntry,
 } from './wizard-form';

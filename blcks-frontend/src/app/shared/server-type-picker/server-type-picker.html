@@ -13,11 +13,11 @@
         <span class="font-mono fw-semibold">{{ group.providerType }}</span>
       </div>
       <div class="card-body d-flex flex-wrap gap-2">
-        @for (serverType of group.serverTypes; track serverType.name) {
+        @for (serverType of group.serverTypes; track serverType.id) {
           <button
             type="button"
             class="btn btn-outline-primary text-start server-type-option"
-            [class.active]="selected()?.name === serverType.name"
+            [class.active]="selected()?.id === serverType.id"
             (click)="serverTypeSelected.emit(serverType)"
           >
             <span class="font-mono fw-semibold d-block">{{ serverType.name }}</span>
