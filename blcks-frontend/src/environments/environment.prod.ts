@@ -1,9 +1,9 @@
 import { Environment } from './environment.type';
 
 export const environment: Environment = {
-  apiBaseUrl: 'https://api.blcks.de',
+  apiBaseUrl: 'https://api.blcks-test.de',
   keycloak: {
-    url: 'https://idp.blcks.de',
+    url: 'https://idp.blcks-test.de',
     realm: 'blcks',
     clientId: 'blcks-frontend',
   },
