@@ -121,6 +121,12 @@ class RegexValidator(
     }
 }
 
+/**
+ * Bounds a number, whether it arrives as one or as the text a form field holds. A value that is
+ * neither - text that is not a number, or something else entirely - is reported rather than
+ * skipped: a range says the attribute is numeric, and a port of `"abc"` is not a value outside
+ * the range, it is no port at all. Null and blank are left to [RequiredValidator].
+ */
 class RangeValidator(
     val min: Int? = null,
     val max: Int? = null,
@@ -131,11 +137,24 @@ class RangeValidator(
         attribute: String,
         value: Any?,
     ): ErrorMessage? {
-        val number = (value as? String)?.toIntOrNull() ?: return null
+        val number =
+            when (value) {
+                null -> return null
+                is Number -> value.toLong()
+                is String -> {
+                    if (value.isBlank()) return null
+                    value.trim().toLongOrNull() ?: return notANumber(attribute)
+                }
+
+                else -> return notANumber(attribute)
+            }
+
         return when {
             min != null && number < min -> ErrorMessage(ErrorCodes.MIN, attribute, "'$attribute' must be at least $min")
             max != null && number > max -> ErrorMessage(ErrorCodes.MAX, attribute, "'$attribute' must be at most $max")
             else -> null
         }
     }
+
+    private fun notANumber(attribute: String) = ErrorMessage(ErrorCodes.INVALID_VALUE, attribute, "'$attribute' must be a number")
 }

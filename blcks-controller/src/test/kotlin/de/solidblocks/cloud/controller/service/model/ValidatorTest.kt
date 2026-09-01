@@ -49,10 +49,33 @@ class ValidatorTest {
         validator.validate("a", "100").shouldBeNull()
     }
 
+    /** A json number lands here as one; a port of 70000 is out of range however it was typed. */
+    @Test
+    fun `range validator bounds a number as well as a numeric string`() {
+        val validator = RangeValidator(min = 1, max = 65535)
+        validator.validate("a", 0)?.code shouldBe ErrorCodes.MIN
+        validator.validate("a", 70000)?.code shouldBe ErrorCodes.MAX
+        validator.validate("a", 70000L)?.code shouldBe ErrorCodes.MAX
+        validator.validate("a", 8080).shouldBeNull()
+        validator.validate("a", " 8080 ").shouldBeNull()
+    }
+
+    @Test
+    fun `range validator reports a value that is no number at all`() {
+        RangeValidator(min = 1).validate("a", "not-a-number")?.code shouldBe ErrorCodes.INVALID_VALUE
+        RangeValidator(min = 1).validate("a", listOf(1))?.code shouldBe ErrorCodes.INVALID_VALUE
+    }
+
+    @Test
+    fun `range validator leaves an absent value to the required validator`() {
+        RangeValidator(min = 1).validate("a", null).shouldBeNull()
+        RangeValidator(min = 1).validate("a", "").shouldBeNull()
+        RangeValidator(min = 1).validate("a", "  ").shouldBeNull()
+    }
+
     @Test
     fun `validators skip values of a type they do not apply to`() {
         LengthValidator(min = 3).validate("a", listOf("x")).shouldBeNull()
-        RangeValidator(min = 1).validate("a", "not-a-number").shouldBeNull()
         RegexValidator("[a-z]+", "letters only").validate("a", 42).shouldBeNull()
     }
 
