@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 
 import { Translations } from '../../i18n';
+import { EnvironmentPicker } from '../../services/environment-picker/environment-picker';
 import { PageStore } from '../page-store';
 import { PageHugoDeploymentHint } from './page-hugo-deployment-hint';
 
@@ -18,7 +19,7 @@ interface PublishVariant {
  */
 @Component({
   selector: 'blcks-page-publish',
-  imports: [PageHugoDeploymentHint],
+  imports: [PageHugoDeploymentHint, EnvironmentPicker],
   template: `
     <div class="page">
       @if (store.view.loading()) {
@@ -26,6 +27,18 @@ interface PublishVariant {
       } @else if (store.view.error()) {
         <div class="alert alert-danger" role="alert">{{ t().pages.publish.errorText }}</div>
       } @else {
+        <!-- the tab's own control, above the variants: every way of publishing writes to the
+             bucket of one environment, so the choice belongs to the tab and not to a variant -->
+        @if (choices().length > 0) {
+          <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+            <blcks-environment-picker
+              [choices]="choices()"
+              [selected]="environmentId()"
+              (selectedChange)="selectEnvironment($event)"
+            />
+          </div>
+        }
+
         <nav class="nav nav-underline tab-nav">
           @for (variant of variants; track variant.id) {
             <button
@@ -41,7 +54,7 @@ interface PublishVariant {
 
         @switch (activeVariant()) {
           @case ('hugo') {
-            <blcks-page-hugo-deployment-hint [page]="page()" />
+            <blcks-page-hugo-deployment-hint [page]="page()" [environmentId]="environmentId()" />
           }
         }
       }
@@ -57,4 +70,22 @@ export class PagePublish {
   /** The page the view shell already read; this tab asks for nothing of its own. */
   protected readonly store = inject(PageStore);
   protected readonly page = computed(() => this.store.view.value().page);
+
+  protected readonly choices = computed(() =>
+    (this.page()?.environments ?? []).map((entry) => ({
+      environmentId: entry.environment.id,
+      environmentName: entry.environment.name ?? entry.environment.id,
+    })),
+  );
+
+  /** The environment the reader picked, or the first one until they pick another. */
+  private readonly picked = signal<string | null>(null);
+
+  protected readonly environmentId = computed(
+    () => this.picked() ?? this.choices()[0]?.environmentId ?? '',
+  );
+
+  protected selectEnvironment(environmentId: string): void {
+    this.picked.set(environmentId);
+  }
 }

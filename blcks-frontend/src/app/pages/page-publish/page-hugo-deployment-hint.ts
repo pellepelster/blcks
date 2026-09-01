@@ -1,8 +1,7 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 
 import { PageResponse } from '../../api';
 import { Translations } from '../../i18n';
-import { EnvironmentPicker } from '../../services/environment-picker/environment-picker';
 import { CopyButton } from '../../shared';
 
 /**
@@ -11,13 +10,14 @@ import { CopyButton } from '../../shared';
  * and the address it is served under. The snippets are built in {@link snippet}
  * and {@link deploySnippet} so the rendered and the copied text cannot drift apart.
  *
- * Each environment holds its own content and so has its own bucket; the picker chooses
- * which one the snippet publishes to. The credentials are the page's own and are the
- * same for all of them.
+ * Each environment holds its own content and so has its own bucket, so the snippet is built for
+ * the environment the publish tab is set to - the tab owns that control, see the rule about a
+ * tab's controls in doc/architecture/FRONTEND.md. The credentials are the page's own and are the
+ * same for every environment.
  */
 @Component({
   selector: 'blcks-page-hugo-deployment-hint',
-  imports: [CopyButton, EnvironmentPicker],
+  imports: [CopyButton],
   templateUrl: './page-hugo-deployment-hint.html',
 })
 export class PageHugoDeploymentHint {
@@ -25,29 +25,14 @@ export class PageHugoDeploymentHint {
 
   readonly page = input.required<PageResponse | null>();
 
-  /** The environment the reader picked, or none while the default one still applies. */
-  private readonly picked = signal<string | null>(null);
-
-  protected readonly choices = computed(() =>
-    (this.page()?.environments ?? []).map((entry) => ({
-      environmentId: entry.environment.id,
-      environmentName: entry.environment.name ?? entry.environment.id,
-    })),
-  );
-
-  protected readonly selected = computed(
-    () => this.picked() ?? this.choices()[0]?.environmentId ?? '',
-  );
+  /** The environment the publish tab is set to; the snippet publishes to its bucket. */
+  readonly environmentId = input.required<string>();
 
   protected readonly bucket = computed(
     () =>
-      this.page()?.environments.find((entry) => entry.environment.id === this.selected())?.bucket ??
-      '',
+      this.page()?.environments.find((entry) => entry.environment.id === this.environmentId())
+        ?.bucket ?? '',
   );
-
-  protected select(environmentId: string): void {
-    this.picked.set(environmentId);
-  }
 
   protected readonly snippet = computed(() => {
     const page = this.page();

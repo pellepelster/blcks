@@ -45,6 +45,7 @@ describe('PageHugoDeploymentHint', () => {
     await TestBed.configureTestingModule({ imports: [PageHugoDeploymentHint] }).compileComponents();
     fixture = TestBed.createComponent(PageHugoDeploymentHint);
     fixture.componentRef.setInput('page', PAGE);
+    fixture.componentRef.setInput('environmentId', 'environment-1');
     fixture.detectChanges();
   });
 
@@ -62,15 +63,18 @@ describe('PageHugoDeploymentHint', () => {
     expect(element().textContent).not.toContain('Served at');
   });
 
-  // each environment holds its own content, so the target has to say which one it publishes to
-  it('publishes to the bucket of the picked environment', () => {
-    const select = element().querySelector('select') as HTMLSelectElement;
-    select.value = 'environment-2';
-    select.dispatchEvent(new Event('change'));
+  // each environment holds its own content, so the target has to say which one it publishes to.
+  // The publish tab owns that choice and hands it down, see the rule about a tab's controls.
+  it('publishes to the bucket of the environment the tab is set to', () => {
+    fixture.componentRef.setInput('environmentId', 'environment-2');
     fixture.detectChanges();
 
     const snippet = element().querySelector('.terminal__body pre')!.textContent!;
     expect(snippet).toContain('s3://tenant1-staging-my-site');
+  });
+
+  it('renders no control of its own; the tab carries it', () => {
+    expect(element().querySelector('blcks-environment-picker')).toBeNull();
   });
 
   it('renders the deploy command with the page credentials', () => {
@@ -102,6 +106,7 @@ describe('PageHugoDeploymentHint', () => {
 
     const rerendered = TestBed.createComponent(PageHugoDeploymentHint);
     rerendered.componentRef.setInput('page', PAGE);
+    rerendered.componentRef.setInput('environmentId', 'environment-1');
     rerendered.detectChanges();
     const el = rerendered.nativeElement as HTMLElement;
     const button = el.querySelector('.copy-button') as HTMLButtonElement;
