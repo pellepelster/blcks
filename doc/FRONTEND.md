@@ -93,7 +93,9 @@ quietly incomplete.
 - **The error text names what failed.** Each feature has its own `errorText` key;
   `common.list.errorText` is the list shell's fallback only.
 - **A repeated request must not land out of order.** `load()` does not cancel; `loadOn`
-  does. Drive the request from the signal the user changes.
+  does. Drive the request from the signal the user changes. Where two reads write the same
+  place - a log's page and its live tail - put both through one `switchMap`, so the newer
+  read drops the older instead of landing on top of it.
 - **Do not request the same entity twice.** A tab reads its view's store, as above.
 - **A control that fetches renders the same three states.** `entity-list-select` and
   `service-link-select` own theirs inline: nothing is empty until its listing has landed.

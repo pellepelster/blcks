@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { DeploymentLogs, LogSource } from './deployment-logs';
@@ -138,6 +138,80 @@ describe('DeploymentLogs', () => {
       undefined,
       true,
     );
+  });
+
+  // the toolbar stays live while a page is on its way, so a reader can refresh out of a page
+  // read; what the refresh asked for must be what ends up on screen
+  it('shows what was asked for last, not the answer that arrives last', () => {
+    const answers: Subject<DeploymentLogPageResponse>[] = [];
+    configure(() => {
+      const answer = new Subject<DeploymentLogPageResponse>();
+      answers.push(answer);
+      return answer;
+    });
+    const fixture = create();
+    const el = fixture.nativeElement as HTMLElement;
+
+    answers[0].next(page([line('2026-08-25T09:00:00Z', 'page one')], 250));
+    fixture.detectChanges();
+
+    Array.from(el.querySelectorAll<HTMLButtonElement>('.page-link'))
+      .find((b) => b.textContent?.trim() === 'Next')!
+      .click();
+    fixture.detectChanges();
+
+    // page 2 is still on its way when the reader asks for a fresh first page
+    Array.from(el.querySelectorAll('button'))
+      .find((b) => b.textContent?.includes('Refresh'))!
+      .click();
+    fixture.detectChanges();
+
+    answers[2].next(page([line('2026-08-25T09:00:03Z', 'fresh page one')], 250));
+    answers[1].next(page([line('2026-08-25T09:00:01Z', 'page two')], 250));
+    fixture.detectChanges();
+
+    expect(el.textContent).toContain('fresh page one');
+    expect(el.textContent).not.toContain('page two');
+  });
+
+  // the fresh page already carries what the tick was about to prepend, so landing it late
+  // would show those lines twice
+  it('drops a live answer that a refresh has overtaken', () => {
+    const answers: Subject<DeploymentLogPageResponse>[] = [];
+    configure(() => {
+      const answer = new Subject<DeploymentLogPageResponse>();
+      answers.push(answer);
+      return answer;
+    });
+    const fixture = create();
+    const el = fixture.nativeElement as HTMLElement;
+
+    answers[0].next(page([line('2026-08-25T09:00:05Z', 'Started')]));
+    fixture.detectChanges();
+
+    const live = el.querySelector('#deployment-logs-live') as HTMLInputElement;
+    live.checked = true;
+    live.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    // a tick goes out, and the reader hits refresh before it comes back
+    vi.advanceTimersByTime(3000);
+    fixture.detectChanges();
+    Array.from(el.querySelectorAll('button'))
+      .find((b) => b.textContent?.includes('Refresh'))!
+      .click();
+    fixture.detectChanges();
+
+    // the fresh window already contains the line the tick was carrying
+    answers[2].next(
+      page([line('2026-08-25T09:00:09Z', 'Serving'), line('2026-08-25T09:00:05Z', 'Started')]),
+    );
+    answers[1].next(page([line('2026-08-25T09:00:09Z', 'Serving')]));
+    fixture.detectChanges();
+
+    const messages = Array.from(el.querySelectorAll('tbody tr')).map((row) => row.textContent);
+    expect(messages.filter((text) => text?.includes('Serving'))).toHaveLength(1);
+    expect(messages).toHaveLength(2);
   });
 
   it('applies a search after the typing pauses, from the first page of a new window', () => {
