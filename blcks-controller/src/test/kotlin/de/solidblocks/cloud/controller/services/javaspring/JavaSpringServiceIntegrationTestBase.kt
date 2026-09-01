@@ -114,6 +114,11 @@ abstract class JavaSpringServiceIntegrationTestBase(
         }
         httpGet("http://$address:8080/").body() shouldContain "visited"
 
+        // And the controller reaches the same application the way its own health check does -
+        // over an ssh session to the machine and a forwarded port, not over the address this
+        // test dials directly.
+        awaitDeploymentHealthy(deployed)
+
         verifyDeployed(deployed.deployment, deployed.server)
     }
 }

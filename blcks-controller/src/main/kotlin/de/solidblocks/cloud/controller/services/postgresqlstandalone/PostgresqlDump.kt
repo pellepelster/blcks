@@ -113,7 +113,7 @@ class PostgresqlDump(
     ): PostgresqlCluster =
         DriverManager
             .getConnection(
-                "jdbc:postgresql://localhost:$localPort/$MAINTENANCE_DATABASE",
+                "jdbc:postgresql://localhost:$localPort/${PostgresqlStandaloneService.MAINTENANCE_DATABASE}",
                 PostgresqlStandaloneService.SUPERUSER,
                 superuserPassword,
             ).use { connection ->
@@ -206,8 +206,6 @@ class PostgresqlDump(
         /** gzip, always built into the packaged binaries; the newer methods are not always there. */
         const val COMPRESSION = 6
 
-        private const val MAINTENANCE_DATABASE = "postgres"
-
         private const val SOCKET_DIRECTORY = "/var/run/postgresql"
 
         private const val CONSISTENCY =
@@ -237,7 +235,7 @@ class PostgresqlDump(
             from pg_catalog.pg_database
             where not datistemplate
               and datallowconn
-              and datname <> '$MAINTENANCE_DATABASE'
+              and datname <> '${PostgresqlStandaloneService.MAINTENANCE_DATABASE}'
             order by datname
             """.trimIndent()
 

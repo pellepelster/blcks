@@ -14,6 +14,7 @@ import de.solidblocks.cloud.ansible.roles.StorageRole
 import de.solidblocks.cloud.ansible.roles.VectorFileFormat
 import de.solidblocks.cloud.ansible.roles.VectorServiceRole
 import de.solidblocks.cloud.api.ensureDataVolumeDevice
+import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.api.resources.BaseInfrastructureResource
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.log.ActivityLogMessage
@@ -27,6 +28,7 @@ import de.solidblocks.cloud.controller.service.model.ChoiceConfigurationOption
 import de.solidblocks.cloud.controller.service.model.ConfigurationOptionContainer
 import de.solidblocks.cloud.controller.service.model.ConfigurationOptionContainerType
 import de.solidblocks.cloud.controller.service.model.ConfigurationWizardStep
+import de.solidblocks.cloud.controller.service.model.DeploymentHealthContext
 import de.solidblocks.cloud.controller.service.model.DropdownChoice
 import de.solidblocks.cloud.controller.service.model.ListConfigurationOption
 import de.solidblocks.cloud.controller.service.model.MetricChartDefinition
@@ -70,9 +72,11 @@ import de.solidblocks.provisioner.postgresql.user.PostgresqlUser
 import de.solidblocks.victorialogs.LogsTenant
 import de.solidblocks.victorialogs.LogsTokenMinter
 import de.solidblocks.victorialogs.VictoriaLogsProperties
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Component
 import java.net.URLEncoder
+import java.sql.DriverManager
 
 @Component
 class PostgresqlStandaloneService(
@@ -84,6 +88,8 @@ class PostgresqlStandaloneService(
     private val postgresqlDump: PostgresqlDump,
     @Lazy private val serviceService: ServiceService,
 ) : ServiceManager {
+    private val logger = KotlinLogging.logger {}
+
     override val type = TYPE
 
     private val versionChoices = SUPPORTED_VERSIONS.map { DropdownChoice("PostgreSQL $it", "$it") }
@@ -668,6 +674,48 @@ class PostgresqlStandaloneService(
         )
     }
 
+    override val supportsHealthCheck = true
+
+    /**
+     * Connects to the instance over a forwarded port and asks it for a row. A cluster that
+     * completes the handshake, authenticates the superuser and answers a query is running - which
+     * a port that accepts a connection does not say, because the forward accepts one whatever
+     * listens at the other end.
+     *
+     * A service with no superuser password reports nothing rather than unhealthy: it was created
+     * before the secret existed, and that is not a fault of the instance.
+     */
+    override fun healthCheck(context: DeploymentHealthContext): HealthStatus {
+        val service = context.deployment.service
+
+        val password =
+            password(service.id) ?: run {
+                logger.info { "${service.logText()} has no superuser password, reporting no health" }
+                return HealthStatus.unknown
+            }
+
+        context.checkInterrupted("postgresql health check")
+
+        return context.forwardPort(PORT) { localPort ->
+            DriverManager.getConnection(healthProbeUrl(localPort), SUPERUSER, password).use { connection ->
+                connection.createStatement().use { statement ->
+                    statement.queryTimeout = PROBE_TIMEOUT_SECONDS
+                    statement.executeQuery("select 1").use { rows ->
+                        if (rows.next()) HealthStatus.healthy else HealthStatus.unhealthy
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * The timeouts are in the url, not in `DriverManager`, whose login timeout is global to the
+     * jvm. A probe that hangs holds the job, and the job holds the rollout that supersedes it.
+     */
+    private fun healthProbeUrl(localPort: Int) =
+        "jdbc:postgresql://localhost:$localPort/$MAINTENANCE_DATABASE" +
+            "?connectTimeout=$PROBE_TIMEOUT_SECONDS&socketTimeout=$PROBE_TIMEOUT_SECONDS&loginTimeout=$PROBE_TIMEOUT_SECONDS"
+
     override val supportsTakeout = true
 
     /**
@@ -714,6 +762,12 @@ class PostgresqlStandaloneService(
         const val PORT = 5432
 
         const val SUPERUSER = "rds"
+
+        /** The database the cluster keeps for itself, which is where a probe and a dump connect. */
+        const val MAINTENANCE_DATABASE = "postgres"
+
+        /** What a probe of a running cluster takes; see the note on [DeploymentHealthContext]. */
+        const val PROBE_TIMEOUT_SECONDS = 5
 
         const val CONNECTIONS_CHART = "postgresql-connections"
         const val TRANSACTIONS_CHART = "postgresql-transactions"

@@ -220,6 +220,11 @@ class PostgresqlStandaloneLibVirtIntegrationTest
                 connection.query("SELECT current_setting('server_version_num')::int / 10000") shouldBe "$VERSION"
             }
 
+            // And the controller reaches the same cluster the way its own health check does -
+            // over an ssh session to the machine and a forwarded port, not over the address this
+            // test dials directly.
+            awaitDeploymentHealthy(deployed)
+
             verifyLogsShipped(deployed.deployment)
         }
 

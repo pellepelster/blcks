@@ -3,10 +3,12 @@ package de.solidblocks.cloud.controller.service
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.entities.ArtifactId
 import de.solidblocks.base.entities.ServiceId
+import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.log.ActivityLogMessage
 import de.solidblocks.cloud.backend.metrics.MetricsRange
 import de.solidblocks.cloud.backend.takeout.TakeoutZipSink
+import de.solidblocks.cloud.controller.service.model.DeploymentHealthContext
 import de.solidblocks.cloud.controller.service.model.MetricChartDefinition
 import de.solidblocks.cloud.controller.service.model.ServiceConnectPort
 import de.solidblocks.cloud.controller.service.model.ServiceFrontendConfiguration
@@ -102,6 +104,28 @@ interface ServiceManager {
     fun metricCharts(): List<MetricChartDefinition> = emptyList()
 
     fun metricRanges(): List<MetricsRange> = MetricsRange.entries
+
+    /**
+     * Whether this type can say if what it deployed answers. Only a type that says so gets a
+     * [de.solidblocks.cloud.backend.deployment.DeploymentHealthCheckJob], because a job that can
+     * report nothing would run every few seconds to report nothing.
+     */
+    val supportsHealthCheck: Boolean get() = false
+
+    /**
+     * Whether the deployment [context] names answers right now. Only this type knows what a
+     * healthy instance of it says, which is why the job asks here instead of probing a port it
+     * guessed.
+     *
+     * [context] reaches the deployment's machine, so a probe can speak the protocol of the
+     * service over a forwarded port. Report
+     * [HealthStatus.unknown] for a deployment this type cannot say anything about, and let an
+     * exception out for a probe that failed - the job records that as
+     * [HealthStatus.unhealthy]. A machine that cannot be reached at all is not this type's
+     * business: [DeploymentHealthContext] reports it, and the job records `unknown`.
+     */
+    fun healthCheck(context: DeploymentHealthContext): HealthStatus =
+        throw UnsupportedOperationException("service type '$type' has no health check")
 
     val supportsTakeout: Boolean get() = false
 

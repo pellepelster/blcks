@@ -280,6 +280,21 @@ abstract class ServiceDeploymentIntegrationTestBase(
         return Deployed(deployment, deploymentEntity, provisioned)
     }
 
+    /**
+     * Waits for the deployment's own health check to report healthy, which is the whole chain the
+     * check hangs off: the job was scheduled because the type declares a check, the machine had
+     * been healthy at least once so the parent gate let it run, the context opened an ssh session
+     * to the machine, and the type's probe reached the service through a forwarded port.
+     *
+     * It is not immediate after the service answers: the check runs on its own interval, and a
+     * run that found the service still booting backs off to the failed interval before the next.
+     */
+    protected fun awaitDeploymentHealthy(deployed: Deployed) {
+        await atMost ofMinutes(3) withPollInterval ofSeconds(5) until {
+            entityHealthService.latest(deployed.deployment.id)?.status == HealthStatus.healthy
+        }
+    }
+
     protected fun httpGet(
         url: String,
         accept: String? = null,

@@ -13,6 +13,7 @@ import de.solidblocks.cloud.ansible.roles.RoleFile
 import de.solidblocks.cloud.ansible.roles.StorageRole
 import de.solidblocks.cloud.ansible.roles.VectorServiceRole
 import de.solidblocks.cloud.api.ensureDataVolumeDevice
+import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.controller.providers.ServerResourcesFactoryRegistry
@@ -24,6 +25,7 @@ import de.solidblocks.cloud.controller.service.model.BooleanConfigurationOption
 import de.solidblocks.cloud.controller.service.model.ChoiceConfigurationOption
 import de.solidblocks.cloud.controller.service.model.ConfigurationOptionContainer
 import de.solidblocks.cloud.controller.service.model.ConfigurationOptionContainerType
+import de.solidblocks.cloud.controller.service.model.DeploymentHealthContext
 import de.solidblocks.cloud.controller.service.model.DropdownChoice
 import de.solidblocks.cloud.controller.service.model.ListConfigurationOption
 import de.solidblocks.cloud.controller.service.model.NumberConfigurationOption
@@ -56,8 +58,11 @@ import de.solidblocks.provisioner.ansible.AnsibleRoles
 import de.solidblocks.victorialogs.LogsTenant
 import de.solidblocks.victorialogs.LogsTokenMinter
 import de.solidblocks.victorialogs.VictoriaLogsProperties
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Component
+import java.net.HttpURLConnection
+import java.net.URI
 
 @Component
 class JavaSpringService(
@@ -69,6 +74,8 @@ class JavaSpringService(
     @Lazy private val serviceService: ServiceService,
     @Lazy private val serviceLinkService: ServiceLinkService,
 ) : ServiceManager {
+    private val logger = KotlinLogging.logger {}
+
     override val type = TYPE
 
     private val artifactOption =
@@ -187,6 +194,60 @@ class JavaSpringService(
                 title = "${it.protocol.uppercase()} ${it.port}",
                 description = "A port the application listens on.",
             )
+        }
+    }
+
+    override val supportsHealthCheck = true
+
+    /**
+     * Asks every http port of the application for its root, over a forwarded port. Any http answer
+     * means the application serves - a 404 from an application that maps nothing at `/` is still a
+     * running application - so this reports that the process is up, not that it works. A deeper
+     * check needs a path to ask for, which the editor does not offer yet.
+     *
+     * A tcp port is not probed: the forward accepts a local connection whatever listens at the
+     * other end, so connecting to it would report every port as healthy. An application that
+     * declares no http port therefore reports nothing.
+     */
+    override fun healthCheck(context: DeploymentHealthContext): HealthStatus {
+        val ports = JavaSpringServiceConfig.from(context.configuration).ports.filter { it.protocol == DEFAULT_PROTOCOL }
+
+        if (ports.isEmpty()) {
+            logger.info { "${context.deployment.logText()} declares no http port, reporting no health" }
+            return HealthStatus.unknown
+        }
+
+        val unhealthy =
+            ports.filterNot { port ->
+                context.checkInterrupted("http probe of port ${port.port}")
+                context.forwardPort(port.port) { localPort -> answersHttp(localPort) }
+            }
+
+        return if (unhealthy.isEmpty()) {
+            HealthStatus.healthy
+        } else {
+            logger.info {
+                "${context.deployment.logText()} does not answer on port(s) ${unhealthy.joinToString { "${it.port}" }}"
+            }
+            HealthStatus.unhealthy
+        }
+    }
+
+    /** Whether anything answers http at [localPort]; the status it answers with does not matter. */
+    private fun answersHttp(localPort: Int): Boolean {
+        val connection = URI("http://localhost:$localPort/").toURL().openConnection() as HttpURLConnection
+
+        return try {
+            connection.requestMethod = "GET"
+            connection.connectTimeout = PROBE_TIMEOUT_MILLIS
+            connection.readTimeout = PROBE_TIMEOUT_MILLIS
+            // reading the status is what completes the exchange; nothing answering throws
+            connection.responseCode > 0
+        } catch (e: Exception) {
+            logger.debug(e) { "nothing answered http on the forwarded port $localPort" }
+            false
+        } finally {
+            connection.disconnect()
         }
     }
 
@@ -431,5 +492,8 @@ class JavaSpringService(
         const val DEFAULT_PROTOCOL = "http"
 
         const val MAX_JAR_SIZE_BYTES = 512L * 1024 * 1024
+
+        /** What a probe of a running application takes; see the note on [DeploymentHealthContext]. */
+        const val PROBE_TIMEOUT_MILLIS = 5000
     }
 }

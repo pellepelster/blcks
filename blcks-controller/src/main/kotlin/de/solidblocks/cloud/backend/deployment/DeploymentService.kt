@@ -200,6 +200,17 @@ class DeploymentService(
     private fun createJobs(deployment: DeploymentEntity) {
         logger.info { "creating jobs for ${deployment.logText()}" }
         jobManager.createAndScheduleDiffJob(deployment, DeploymentDiffJob::class.java, deploymentsConfiguration.diffCheckInterval)
+
+        // Only for a type that can answer: a health check job of a type without one would run
+        // every few seconds to record that it knows nothing, and `unknown` runs at the faster
+        // failed interval.
+        if (serviceManagerRegistry.byType(deployment.service.type)?.supportsHealthCheck == true) {
+            jobManager.createAndScheduleJob(
+                deployment,
+                DeploymentHealthCheckJob::class.java,
+                deploymentsConfiguration.healthCheckInterval,
+            )
+        }
     }
 
     /**
