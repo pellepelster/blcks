@@ -127,6 +127,73 @@ version.
 The list pages' `[pageAction]` slot is the list counterpart: one "+ Add" button in the same
 corner of `blcks-resource-list-page`.
 
+## A tab's controls stand at the top of the tab
+
+What scopes a tab - the environment it is about, the window it reads, a filter - stands in
+one row at the top of the tab, left aligned, before everything the tab shows.
+
+```html
+<div class="page">
+  <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+    <blcks-environment-picker ... />
+    <blcks-metrics-window-picker ... />
+  </div>
+
+  <!-- what the tab shows -->
+</div>
+```
+
+| Rule                        | Detail                                                                                                                                        |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| at the top                  | the control row is the first thing in the tab, above the description, the cards and the charts                                                 |
+| left aligned                | `d-flex flex-wrap align-items-center gap-3 mb-3`, never `justify-content-end`: the controls line up with what stands under them                |
+| one row                     | the environment first, then the window; a control that does not fit the row is a tab that does two things                                      |
+| the tab owns it             | a control that scopes a panel of the tab belongs to the tab: a sub tab that renders its own picker gives it up to the parent, and reads it as an input |
+| an action is not a control  | the tab's own action - `+ Export` - keeps the right of its row; the actions of the entity are the view's, see the button bar above             |
+
+## An environment is chosen in a dropdown
+
+A control that picks an environment is always a dropdown, and the dropdown is always
+`blcks-environment-picker`. A tab that shows one environment at a time - a log, a
+metric, a connection - puts the picker in the control row of the tab, never in the
+view's button bar.
+
+```html
+<blcks-environment-picker
+  [choices]="choices()"
+  [selected]="selected()"
+  (selectedChange)="onEnvironmentChange($event)"
+/>
+```
+
+| Rule                          | Detail                                                                                                                                                                   |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| always a dropdown             | never a button group, and never a list of cards: how many environments a tenant has is the tenant's business, and a control that holds two of them today holds ten later |
+| always the shared component   | `blcks-environment-picker` carries the label, the size and the element ids; a hand-written select repeats all three and drifts from them                                 |
+| rendered for one environment  | a reading that does not name its environment is one the reader has to guess the origin of                                                                                |
+| every environment together    | a view that also reads all of them offers that as the first entry of the same dropdown, with an empty id; it is not a control of its own                                 |
+| a row of a form picks its own | `environment-entity-list-select` gives each row a `form-select`, because a row carries a "pick one" placeholder that the shared picker has no place for                  |
+
+## The metrics window is chosen in a dropdown
+
+The window a metrics tab reads - 15 minutes, 24 hours, 30 days - is picked the same way
+an environment is, and for the same reason: which windows a type offers comes from its
+metrics config, so a control that holds three of them today holds seven later. The
+dropdown is `blcks-metrics-window-picker`, and it stands in the same control row as the
+environment, to the right of it.
+
+```html
+<blcks-metrics-window-picker
+  [choices]="ranges()"
+  [selected]="range()"
+  (selectedChange)="onRangeChange($event)"
+/>
+```
+
+Its `selected` takes a null, because a tab that reads the windows from the metrics config
+has none until that answer lands. The picker then shows the first window, and the tab asks
+for nothing until it has one.
+
 ## Rules
 
 - **Set the error signal in every error branch.** A `loaded` flag alone cannot tell
