@@ -15,6 +15,7 @@ import aws.sdk.kotlin.services.s3.model.NotFound
 import aws.sdk.kotlin.services.s3.model.ObjectIdentifier
 import aws.sdk.kotlin.services.s3.model.PublicAccessBlockConfiguration
 import aws.sdk.kotlin.services.s3.model.PutPublicAccessBlockRequest
+import aws.sdk.kotlin.services.s3.model.S3Exception
 import de.solidblocks.cloud.api.DestroyableResourceProvisioner
 import de.solidblocks.cloud.api.Error
 import de.solidblocks.cloud.api.ProvisionerApplyContext
@@ -34,7 +35,6 @@ import de.solidblocks.provisioner.aws.utils.waitForAbsence
 import de.solidblocks.provisioner.aws.utils.waitForConsecutive
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlin.reflect.KClass
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * A bucket exists or it does not - everything else about it (the public access block below) is
@@ -97,7 +97,7 @@ class AwsS3BucketProvisioner(
                 )
 
                 waitConfig.waitForConsecutive(
-                    5,
+                    CONSECUTIVE_ANSWERS,
                     { logger.info { "waiting for creation of ${resource.logText()}" } },
                 ) {
                     runCatching { lookup(resource.asLookup(), context) }.getOrNull()
@@ -133,6 +133,12 @@ class AwsS3BucketProvisioner(
         context: ProvisionerDestroyContext,
     ): Boolean {
         s3Client().use { client ->
+            // a bucket that is not there has nothing to destroy, and listing its contents
+            // below would answer with an error rather than with an empty bucket
+            if (!client.bucketExists(lookup.name)) {
+                return false
+            }
+
             try {
                 var truncated = true
                 while (truncated) {
@@ -166,14 +172,23 @@ class AwsS3BucketProvisioner(
                 client.deleteBucket(DeleteBucketRequest { bucket = lookup.name })
             } catch (e: NoSuchBucket) {
                 return false
+            } catch (e: S3Exception) {
+                // the bucket went away between the check and here; only some operations model
+                // that as NoSuchBucket, the others report it as a plain error code
+                if (e.sdkErrorMetadata.errorCode != NO_SUCH_BUCKET) {
+                    throw e
+                }
+                return false
             }
         }
 
-        return WaitConfig(60, 2.seconds).waitForAbsence(
-            3,
+        return waitConfig.waitForAbsence(
+            CONSECUTIVE_ANSWERS,
             { logger.info { "waiting for deletion of ${lookup.logText()}" } },
         ) {
-            runCatching { lookupInternal(lookup) }.getOrNull()
+            // a lookup that failed says nothing about the bucket, so it counts as the bucket
+            // still being there - an error passing for an absence would end the wait early
+            runCatching { lookupInternal(lookup) }.getOrElse { AwsS3BucketRuntime(lookup.name, region) }
         }
     }
 
@@ -203,5 +218,15 @@ class AwsS3BucketProvisioner(
 
     companion object {
         private const val US_EAST_1 = "us-east-1"
+
+        /** The error code S3 reports for a bucket that is not there. */
+        private const val NO_SUCH_BUCKET = "NoSuchBucket"
+
+        /**
+         * S3 answers for a bucket it has just created or deleted inconsistently, so neither a
+         * single hit nor a single miss is proof. A create and a delete flap the same way and
+         * are believed on the same evidence.
+         */
+        private const val CONSECUTIVE_ANSWERS = 5
     }
 }

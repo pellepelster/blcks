@@ -4,6 +4,7 @@ import de.solidblocks.base.entities.TenantName
 import de.solidblocks.caddy.CaddyManager
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
+import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.services.pages.PageCredentials
 import de.solidblocks.cloud.controller.services.pages.PagesService
@@ -79,6 +80,7 @@ class PagesControllerIntegrationTest
         private val caddyProxyManager: CaddyProxyManager,
         private val pagesService: PagesService,
         private val environmentService: de.solidblocks.cloud.backend.environment.EnvironmentService,
+        private val deploymentService: DeploymentService,
     ) {
         // the shared test configuration excludes the security auto configuration, so the
         // S3 security chain needs the web security infrastructure enabled explicitly
@@ -193,8 +195,13 @@ class PagesControllerIntegrationTest
             Files.readString(pageData.resolve("index.html")) shouldBe "<h1>hello hugo</h1>"
             Files.readString(pageData.resolve("css/main.css")) shouldBe "body { color: green }"
 
-            // and they are served by caddy under <page>.<tenant>.<root-domain>, configured
-            // by the caddy reconciliation the page service create triggered
+            // the page host serves an environment only once the page is rolled out there, and
+            // creating a deployment triggers no reconciliation of its own
+            deploymentService.create(page.id, environment.id, null, adminPermissions())
+            caddyProxyManager.reconcile()
+
+            // and they are served by caddy under <page>.<tenant>.<root-domain>, out of the
+            // directory the environment the page is deployed in writes to
             val pageHost = caddyProxyManager.pageHost(tenantName, page.name.name)
             rawHttpGet(caddy.host, caddy.getMappedPort(80), pageHost, "/") shouldContain "<h1>hello hugo</h1>"
             rawHttpGet(caddy.host, caddy.getMappedPort(80), pageHost, "/css/main.css") shouldContain "body { color: green }"

@@ -57,7 +57,9 @@ describe('PageMetrics', () => {
     const harness = await RouterTestingHarness.create('/services/pages/1/metrics');
 
     // the PageView shell loads the page and its status alongside the tab
-    httpTesting.match((req) => !req.url.includes('/metrics')).forEach((req) => req.flush({}));
+    httpTesting
+      .match((req) => !req.url.includes('/metrics'))
+      .forEach((req) => req.flush(req.request.url.endsWith('/versions') ? [] : {}));
 
     const request = httpTesting.expectOne((req) => req.url.endsWith('/pages/1/metrics'));
     if (response === 'error') {
@@ -71,7 +73,9 @@ describe('PageMetrics', () => {
 
   it('requests the last 24 hours by default', async () => {
     const harness = await RouterTestingHarness.create('/services/pages/1/metrics');
-    httpTesting.match((req) => !req.url.includes('/metrics')).forEach((req) => req.flush({}));
+    httpTesting
+      .match((req) => !req.url.includes('/metrics'))
+      .forEach((req) => req.flush(req.request.url.endsWith('/versions') ? [] : {}));
 
     const request = httpTesting.expectOne((req) => req.url.endsWith('/pages/1/metrics'));
 
