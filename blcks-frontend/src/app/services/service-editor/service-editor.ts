@@ -39,9 +39,8 @@ import { OPTION_TYPE } from '../../dynamic-form/wizard-form';
  * pre-fills it from the service's stored configuration. Container and option
  * rendering is shared with the create wizard (see {@link ConfigContainer}).
  *
- * Designed to be hosted by type-specific editors (e.g. the pages `PageEditor`):
- * scope it with [expectedType], listen to (serviceLoaded) for the loaded service,
- * and project custom components into the `[before-form]` / `[after-form]` slots.
+ * Designed to be hosted by type-specific editors (e.g. the pages `PageEditor`), which scope it
+ * with [expectedType] and hand it the [load] and [save] their type needs.
  */
 @Component({
   selector: 'blcks-service-editor',
@@ -73,9 +72,6 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
    */
   readonly load = input.required<ServiceLoader>();
   readonly save = input.required<ServiceSaver>();
-
-  /** Emits the service once it is loaded, for the hosting editor's custom components. */
-  readonly serviceLoaded = output<EditableService>();
 
   /** Full configuration json assembled so far, exposed to custom controls via {@link DynamicFormModel}. */
   readonly model = signal<Record<string, unknown>>({});
@@ -116,7 +112,7 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
   }
 
   ngOnInit(): void {
-    const expectedType = this.expectedType() ?? this.route.snapshot.data['serviceType'];
+    const expectedType = this.expectedType();
     resolveService(this.load(), this.id, this.serviceService, expectedType).subscribe(
       (resolved) => {
         if (!resolved) {
@@ -128,7 +124,6 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
         const { service, config } = resolved;
         this.selected.set(config);
         this.serviceName.set(service.name);
-        this.serviceLoaded.emit(service);
         const sections = editorSections(config.editor);
         const form = buildForm(this.fb, sections);
         populateForm(this.fb, sections, form, service);

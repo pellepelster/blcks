@@ -17,7 +17,6 @@ export const de: Messages = {
     close: 'Schließen',
     yes: 'Ja',
     no: 'Nein',
-    actions: 'Aktionen',
     add: 'Hinzufügen',
     remove: 'Entfernen',
     delete: 'Löschen',
@@ -590,6 +589,7 @@ export const de: Messages = {
   dynamicForm: {
     addItem: '{title} hinzufügen',
     noEntries: 'Noch keine Einträge.',
+    noCustomControl: 'Für "{type}" ist kein Bedienelement registriert.',
     noItems: 'Noch keine Elemente.',
     removeEntry: 'Eintrag entfernen',
     removeItem: 'Element entfernen',

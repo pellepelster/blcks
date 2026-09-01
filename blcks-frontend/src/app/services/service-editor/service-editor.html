@@ -11,8 +11,6 @@
       </button>
     </blcks-page-header>
 
-    <ng-content select="[before-form]" />
-
     <div class="card">
       <div class="card-body">
         <blcks-form-errors [errors]="errors()" [inlineFields]="inlineFields()" />
@@ -45,7 +43,5 @@
         </div>
       </div>
     </div>
-
-    <ng-content select="[after-form]" />
   }
 </div>

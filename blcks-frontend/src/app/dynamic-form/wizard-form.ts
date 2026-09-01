@@ -105,8 +105,8 @@ export function isArrayValueOption(option: ConfigurationOption): boolean {
 export function defaultOptionValue(
   option: ConfigurationOption,
 ): string | string[] | boolean | null {
-  // a list nested in a list item falls back through here, and an empty array is what its
-  // FormArray holds; `isArrayValueOption` is left alone because buildSectionGroup consults it
+  // the one place an empty value is decided: buildSectionGroup, buildListItemGroup and
+  // populateListArray all read it, so a new item and a stored one start the same way
   if (isArrayValueOption(option) || option.type === OPTION_TYPE.list) {
     return [];
   }
@@ -258,17 +258,11 @@ export function buildSectionGroup(
         option.type === OPTION_TYPE.typedKeyValue
       ) {
         containerGroup.addControl(optionId(option.attribute), fb.array([], validators));
-      } else if (isArrayValueOption(option)) {
+      } else {
         containerGroup.addControl(
           optionId(option.attribute),
-          fb.control<string[]>([], { validators }),
+          fb.control(defaultOptionValue(option), { validators }),
         );
-      } else if (option.type === OPTION_TYPE.boolean) {
-        containerGroup.addControl(optionId(option.attribute), fb.control(false, { validators }));
-      } else if (!isBuiltInType(option.type)) {
-        containerGroup.addControl(optionId(option.attribute), fb.control(null, { validators }));
-      } else {
-        containerGroup.addControl(optionId(option.attribute), fb.control('', { validators }));
       }
       // readonly options render disabled; their value still round-trips via sectionToJson
       if (option.readonly) {
@@ -443,14 +437,10 @@ export function typedKeyOption(
 export function buildListItemGroup(fb: FormBuilder, option: ListConfigurationOption): FormGroup {
   const group = fb.group({});
   for (const sub of option.options) {
-    const validators = optionValidators(sub);
-    if (isMultiValueChoice(sub)) {
-      group.addControl(optionId(sub.attribute), fb.control<string[]>([], { validators }));
-    } else if (sub.type === OPTION_TYPE.boolean) {
-      group.addControl(optionId(sub.attribute), fb.control(false, { validators }));
-    } else {
-      group.addControl(optionId(sub.attribute), fb.control('', { validators }));
-    }
+    group.addControl(
+      optionId(sub.attribute),
+      fb.control(defaultOptionValue(sub), { validators: optionValidators(sub) }),
+    );
   }
   // an item's own lists start empty, so an item added through the dialog has the array its
   // card renders rather than a missing control

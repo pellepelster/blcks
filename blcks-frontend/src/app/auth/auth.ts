@@ -38,7 +38,6 @@ export class Auth {
   });
 
   readonly authenticated = signal(false);
-  readonly username = signal<string | undefined>(undefined);
   /** The user's account language from the token's `locale` claim, if available. */
   readonly localeClaim = signal<string | undefined>(undefined);
 
@@ -51,7 +50,6 @@ export class Auth {
         silentCheckSsoRedirectUri: `${window.location.origin}/silent-check-sso.html`,
       });
       this.authenticated.set(authenticated);
-      this.username.set(this.keycloak.tokenParsed?.['preferred_username']);
       this.localeClaim.set(this.keycloak.tokenParsed?.['locale']);
     } catch (error) {
       // Keep the app usable even if Keycloak is unreachable in local dev.
@@ -105,7 +103,6 @@ export class Auth {
       return;
     }
     this.authenticated.set(false);
-    this.username.set(undefined);
 
     if (Date.now() - lastReauthAttempt() < REAUTH_LOOP_WINDOW_MS) {
       this.router.navigateByUrl('/');
