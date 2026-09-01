@@ -10,6 +10,7 @@ import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
 import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.controller.utils.throwIfInvalid
+import de.solidblocks.cloud.controller.utils.validateName
 import de.solidblocks.cloud.model.configuration.VersionedConfigurationsRepository
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -45,6 +46,10 @@ class ServiceService(
         permissions: ResourcePermissions,
     ): ServiceEntity {
         val manager = requireManager(type)
+
+        // The api's name rules, not only the model's: a service name ends up in a page host and
+        // a bucket name, and the wizard's own name step is validated in the console alone.
+        validateName(name).throwIfInvalid()
 
         val resourceGroup =
             resourceGroupService.getDefault(tenant, permissions)

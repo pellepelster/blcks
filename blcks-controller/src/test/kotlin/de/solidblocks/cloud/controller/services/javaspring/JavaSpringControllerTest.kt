@@ -75,9 +75,12 @@ class JavaSpringControllerTest
         fun `create rejects a malformed name`() {
             val tenant = provisionTenant()
 
-            shouldThrow<IllegalArgumentException> {
-                controller.create(tenantPrincipal(tenant), CreateJavaSpringRequest("Not A Name"))
-            }
+            // the api's name rules, reported against the field, rather than the model's last-resort guard
+            val exception =
+                shouldThrow<ValidationErrorsException> {
+                    controller.create(tenantPrincipal(tenant), CreateJavaSpringRequest("Not A Name"))
+                }
+            exception.errors.map { it.field } shouldBe listOf("name")
         }
 
         @Test
