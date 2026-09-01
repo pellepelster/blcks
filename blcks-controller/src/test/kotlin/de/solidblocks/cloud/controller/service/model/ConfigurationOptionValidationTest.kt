@@ -203,6 +203,17 @@ class ConfigurationOptionValidationTest {
         errors.first().field shouldBe "ports[0].port"
     }
 
+    /** What a client posting json numbers sends; the range holds either way. */
+    @Test
+    fun `a list option bounds a port posted as a number`() {
+        ports.validate(listOf(mapOf("port" to 8080, "protocol" to "tcp"))).shouldBeEmpty()
+
+        val errors = ports.validate(listOf(mapOf("port" to 70000, "protocol" to "tcp")))
+        errors shouldHaveSize 1
+        errors.first().code shouldBe ErrorCodes.MAX
+        errors.first().field shouldBe "ports[0].port"
+    }
+
     @Test
     fun `a list option names the item an error came from`() {
         val errors =
