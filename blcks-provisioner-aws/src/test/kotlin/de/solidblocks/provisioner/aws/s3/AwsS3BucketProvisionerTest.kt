@@ -7,6 +7,8 @@ import de.solidblocks.infra.test.SolidblocksTestContext
 import de.solidblocks.provisioner.aws.TEST_PROVISIONER_CONTEXT
 import de.solidblocks.provisioner.aws.diffData
 import de.solidblocks.provisioner.aws.testResourceName
+import de.solidblocks.provisioner.aws.utils.DEFAULT_WAIT
+import de.solidblocks.provisioner.aws.utils.waitForConsecutive
 import io.kotest.assertions.assertSoftly
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -48,29 +50,46 @@ class AwsS3BucketProvisionerTest {
                 .apply(resource, TEST_PROVISIONER_CONTEXT)
                 .shouldBeTypeOf<Success<AwsS3BucketRuntime>>()
 
-            assertSoftly(provisioner.lookup(resource.asLookup(), TEST_PROVISIONER_CONTEXT)) {
-                it.shouldNotBeNull()
-                it.name shouldBe name
-                it.region shouldBe region
-            }
+            eventually {
+                assertSoftly(provisioner.lookup(resource.asLookup(), TEST_PROVISIONER_CONTEXT)) {
+                    it.shouldNotBeNull()
+                    it.name shouldBe name
+                    it.region shouldBe region
+                }
 
-            assertSoftly(provisioner.diff(resource, TEST_PROVISIONER_CONTEXT).diffData()) {
-                it.status shouldBe ResourceDiffStatus.up_to_date
-                it.changes.shouldBeEmpty()
+                assertSoftly(provisioner.diff(resource, TEST_PROVISIONER_CONTEXT).diffData()) {
+                    it.status shouldBe ResourceDiffStatus.up_to_date
+                    it.changes.shouldBeEmpty()
+                }
             }
 
             // applying the existing bucket again changes nothing about it
             provisioner
                 .apply(resource, TEST_PROVISIONER_CONTEXT)
                 .shouldBeTypeOf<Success<AwsS3BucketRuntime>>()
-            provisioner.diff(resource, TEST_PROVISIONER_CONTEXT).diffData().status shouldBe ResourceDiffStatus.up_to_date
+            eventually {
+                provisioner.diff(resource, TEST_PROVISIONER_CONTEXT).diffData().status shouldBe ResourceDiffStatus.up_to_date
+            }
 
             // destroy
             provisioner.destroy(resource.asLookup(), TEST_PROVISIONER_CONTEXT) shouldBe true
-            provisioner.lookup(resource.asLookup(), TEST_PROVISIONER_CONTEXT) shouldBe null
+
+            eventually {
+                provisioner.lookup(resource.asLookup(), TEST_PROVISIONER_CONTEXT) shouldBe null
+            }
 
             // destroying a bucket that is already gone reports that it had nothing to do
             provisioner.destroy(resource.asLookup(), TEST_PROVISIONER_CONTEXT) shouldBe false
         }
+    }
+
+    /**
+     * Retries [block] until it holds. S3 answers for a bucket it has only just created or deleted
+     * inconsistently - it takes an answer back moments after giving it - so an assertion that reads
+     * it once fails on a bucket that is in every way correct. The last attempt runs outside the
+     * retry so a failure surfaces as the assertion error it is, not as a timeout.
+     */
+    private suspend fun eventually(block: suspend () -> Unit) {
+        DEFAULT_WAIT.waitForConsecutive { runCatching { block() }.getOrNull() } ?: block()
     }
 }

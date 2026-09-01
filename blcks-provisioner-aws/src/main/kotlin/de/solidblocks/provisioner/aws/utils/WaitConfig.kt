@@ -9,7 +9,12 @@ data class WaitConfig(
     val wait: Duration = 2.seconds,
 )
 
-val DEFAULT_WAIT = WaitConfig()
+/**
+ * Long enough for a streak of answers to form even when S3 flaps in between - a run of
+ * consecutive answers is out of reach in a handful of iterations, and the wait ends on the
+ * answer rather than on the budget.
+ */
+val DEFAULT_WAIT = WaitConfig(60, 2.seconds)
 
 /**
  * Waits until [callback] answered [consecutiveCount] times in a row, and returns its last answer.
