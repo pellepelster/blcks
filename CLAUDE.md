@@ -17,6 +17,7 @@ What the names in [ARCHITECTURE.md](ARCHITECTURE.md#naming) stand for: which cla
 
 - Reusable UI shells live in `blcks-frontend/src/app/shared`, imported via its index; each gets a dev-only story page under `/stories/*` (`app.routes.ts`) and a Playwright spec in `e2e/`.
 - Entity pages open with `app-entity-overview-panel` - name, status/health as colored text (`statusColor`/`healthColor` pipes), then created/updated. List pages use `app-resource-list-page` with the same pipes. Empty values render as `-` throughout.
+- **Every request a page makes goes through `load`/`loaded`/`poll` from `shared/load.ts`**, never a bare `subscribe({ next })`, and the template renders all three states - loading, error, value. A failed call shows an alert that names what failed; details in [doc/FRONTEND.md](doc/FRONTEND.md).
 
 ### Logging
 

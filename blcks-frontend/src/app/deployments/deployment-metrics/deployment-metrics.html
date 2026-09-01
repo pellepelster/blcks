@@ -53,8 +53,16 @@
       <p class="text-muted mb-0">{{ t().common.loading }}</p>
     }
   </div>
+} @else if (loadError()) {
+  <div class="page">
+    <div class="alert alert-danger" role="alert">{{ t().services.metrics.errorText }}</div>
+  </div>
 } @else if (loaded()) {
   <div class="page">
     <p class="text-muted mb-0">{{ t().services.logs.notDeployed }}</p>
+  </div>
+} @else {
+  <div class="page">
+    <p class="text-muted mb-0">{{ t().common.loading }}</p>
   </div>
 }

@@ -19,7 +19,7 @@ export {
   type StatusTone,
 } from './entity-status/status-tone';
 export { LocalDateTimePipe } from './local-date-time.pipe';
-export { load, loaded, poll, type LoadTarget } from './load';
+export { load, loaded, loadOn, poll, type LoadTarget } from './load';
 export { saveBlob, fileNameFrom } from './download';
 export { formatMemory, formatDisk, formatCount, formatPercent, formatBytes } from './format';
 // Charts live behind their own entry point (./charts) and are deliberately NOT

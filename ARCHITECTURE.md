@@ -112,3 +112,10 @@ Every byte a machine keeps on disk lives at a path derived in `ModelConstants` a
 handed to a role finished - never assembled at a call site, never built from anything
 a human can change. The roots, the path shapes, and what a role may still join are in
 [doc/STORAGE.md](doc/STORAGE.md).
+
+## Frontend
+
+The frontend sends ids and shows names; a request it makes is loading, failed or
+answered, and the page shows which - a failed list is an alert, never an empty
+table. The helpers that own those states, the order a page renders them in, and
+what a repeated request must not do are in [doc/FRONTEND.md](doc/FRONTEND.md).

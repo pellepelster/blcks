@@ -254,6 +254,7 @@ export const de: Messages = {
     },
     view: {
       subtitle: 'java-spring',
+      errorText: 'Der Java-Spring-Service konnte nicht geladen werden.',
       edit: 'Bearbeiten',
       history: 'Ältere Version',
       actions: 'Service-Aktionen',
@@ -287,6 +288,7 @@ export const de: Messages = {
       subtitle: 'postgresql-standalone',
       edit: 'Bearbeiten',
       actions: 'Service-Aktionen',
+      errorText: 'Der PostgreSQL-Service konnte nicht geladen werden.',
       tab: {
         configuration: 'Konfiguration',
         connection: 'Verbindung',
@@ -324,6 +326,7 @@ export const de: Messages = {
     view: {
       subtitle: 'Pages',
       edit: 'Bearbeiten',
+      errorText: 'Die Page konnte nicht geladen werden.',
       tab: {
         configuration: 'Konfiguration',
         publish: 'Veröffentlichen',

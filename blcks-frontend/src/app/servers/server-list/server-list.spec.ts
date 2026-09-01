@@ -85,4 +85,21 @@ describe('ServerList', () => {
     );
     expect(cells).toEqual(['alpha v2', '-']);
   });
+
+  // the last column is read off the deployments, so a table rendered without them would
+  // show every server as un-deployed rather than say the page could not be loaded
+  it('shows the error state when the deployments cannot be loaded', () => {
+    const fixture = TestBed.createComponent(ServerList);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/servers'))
+      .flush([server()]);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/deployments'))
+      .flush('down', { status: 503, statusText: 'Service Unavailable' });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.alert-danger')?.textContent).toContain('Could not load servers.');
+    expect(el.querySelector('tbody')).toBeNull();
+  });
 });

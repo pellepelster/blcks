@@ -1,5 +1,7 @@
 <div class="page">
-  @if (loadError()) {
+  @if (store.view.loading()) {
+    <p class="text-muted">{{ t().common.loading }}</p>
+  } @else if (store.view.error()) {
     <div class="alert alert-danger" role="alert">{{ t().postgresql.connection.errorText }}</div>
   } @else if (service(); as service) {
     @if (selected(); as connection) {

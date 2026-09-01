@@ -1,8 +1,7 @@
-import { Component, inject, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { Component, computed, inject, signal } from '@angular/core';
 
-import { PageResponse, PagesControllerService } from '../../api';
 import { Translations } from '../../i18n';
+import { PageStore } from '../page-store';
 import { PageHugoDeploymentHint } from './page-hugo-deployment-hint';
 
 /** A way of publishing a page, rendered as a local sub tab of the publish tab. */
@@ -22,7 +21,9 @@ interface PublishVariant {
   imports: [PageHugoDeploymentHint],
   template: `
     <div class="page">
-      @if (loadError()) {
+      @if (store.view.loading()) {
+        <p class="text-muted">{{ t().common.loading }}</p>
+      } @else if (store.view.error()) {
         <div class="alert alert-danger" role="alert">{{ t().pages.publish.errorText }}</div>
       } @else {
         <nav class="nav nav-underline tab-nav">
@@ -50,19 +51,10 @@ interface PublishVariant {
 export class PagePublish {
   protected readonly t = inject(Translations).messages;
 
-  private readonly pagesService = inject(PagesControllerService);
-  private readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
-
   protected readonly variants: PublishVariant[] = [{ id: 'hugo', label: 'Hugo' }];
   protected readonly activeVariant = signal(this.variants[0].id);
 
-  protected readonly page = signal<PageResponse | null>(null);
-  protected readonly loadError = signal(false);
-
-  constructor() {
-    this.pagesService.getPage(this.id).subscribe({
-      next: (page) => this.page.set(page),
-      error: () => this.loadError.set(true),
-    });
-  }
+  /** The page the view shell already read; this tab asks for nothing of its own. */
+  protected readonly store = inject(PageStore);
+  protected readonly page = computed(() => this.store.view.value().page);
 }

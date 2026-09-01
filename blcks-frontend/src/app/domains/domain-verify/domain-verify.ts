@@ -1,9 +1,9 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
 import { DomainsControllerService, DomainVerifyResponse } from '../../api';
 import { Translations } from '../../i18n';
-import { CopyButton, HealthColorPipe, HealthLabelPipe } from '../../shared';
+import { CopyButton, HealthColorPipe, HealthLabelPipe, loaded } from '../../shared';
 
 /**
  * "Verify" tab of the domain view: the DNS records the domain must point to
@@ -15,9 +15,11 @@ import { CopyButton, HealthColorPipe, HealthLabelPipe } from '../../shared';
   imports: [CopyButton, HealthColorPipe, HealthLabelPipe],
   template: `
     <div class="page">
-      @if (loadError()) {
+      @if (verification.loading()) {
+        <p class="text-muted">{{ t().common.loading }}</p>
+      } @else if (verification.error()) {
         <div class="alert alert-danger" role="alert">{{ t().domains.verify.errorText }}</div>
-      } @else if (verification(); as v) {
+      } @else if (verification.value(); as v) {
         <div class="card">
           <div class="card-body">
             <div class="label-mono">{{ t().domains.verify.title }}</div>
@@ -67,18 +69,13 @@ export class DomainVerify {
   private readonly translations = inject(Translations);
   protected readonly t = this.translations.messages;
 
-  private readonly domainsService = inject(DomainsControllerService);
-  private readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
-
-  protected readonly verification = signal<DomainVerifyResponse | null>(null);
-  protected readonly loadError = signal(false);
-
-  constructor() {
-    this.domainsService.getDomainVerification(this.id).subscribe({
-      next: (verification) => this.verification.set(verification),
-      error: () => this.loadError.set(true),
-    });
-  }
+  /** The verification is its own read: the view shell holds the domain, not its DNS state. */
+  protected readonly verification = loaded<DomainVerifyResponse | null>(
+    inject(DomainsControllerService).getDomainVerification(
+      inject(ActivatedRoute).snapshot.paramMap.get('id')!,
+    ),
+    null,
+  );
 
   protected copyLabel(type: string): string {
     return this.translations.format(this.t().domains.verify.copyLabel, { type });

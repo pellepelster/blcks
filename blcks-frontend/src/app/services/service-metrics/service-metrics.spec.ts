@@ -156,6 +156,52 @@ describe('ServiceMetrics', () => {
     httpTesting.expectOne((req) => req.params.get('range') === '24h');
   });
 
+  // "not deployed anywhere" is a fact about the service; a failed call is a fact about the
+  // request, and saying the first when the second happened sends the reader after a ghost
+  it('says the environments could not be loaded rather than that nothing is deployed', () => {
+    const fixture = TestBed.createComponent(TestHost);
+    fixture.detectChanges();
+    httpTesting
+      .expectOne((req) => req.url.endsWith('/services/postgresql-standalone/metric/config'))
+      .flush(CONFIG);
+    fixture.detectChanges();
+    httpTesting
+      .expectOne((req) => req.url.endsWith('/deployments'))
+      .flush('down', { status: 503, statusText: 'Service Unavailable' });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.alert-danger')).not.toBeNull();
+    expect(el.textContent).not.toContain('not deployed anywhere');
+  });
+
+  // both selects start a fresh read, and a slow answer for the window the user left behind
+  // must not be drawn under the window the select now shows
+  it('ignores the answer for a window the user has moved away from', () => {
+    const fixture = render();
+    const el = fixture.nativeElement as HTMLElement;
+    const window = el.querySelector('#deployment-metrics-window') as HTMLSelectElement;
+
+    window.value = '1h';
+    window.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    const stale = httpTesting.expectOne((req) => req.params.get('range') === '1h');
+
+    window.value = '24h';
+    window.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    const fresh = httpTesting.expectOne((req) => req.params.get('range') === '24h');
+
+    fresh.flush(metrics([1, 2]));
+    stale.flush(metrics([90, 90]));
+    fixture.detectChanges();
+
+    // the late answer for 1h is dropped, so the charts still show what 24h answered
+    expect(el.textContent).toContain('CPU used');
+    expect(el.querySelector('.alert-danger')).toBeNull();
+    expect(el.textContent).not.toContain('no measurements yet');
+  });
+
   /** A machine that predates the shipper reports nothing, which is a sentence, not four empty charts. */
   it('says so when the machine reported nothing at all', () => {
     const el = render([null, null]).nativeElement as HTMLElement;

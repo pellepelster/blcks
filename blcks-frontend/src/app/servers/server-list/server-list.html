@@ -1,8 +1,8 @@
 <blcks-resource-list-page
   [title]="t().servers.list.title"
   [subtitle]="t().servers.list.subtitle"
-  [loading]="loading()"
-  [error]="loadError()"
+  [loading]="data.loading()"
+  [error]="data.error()"
   [empty]="servers().length === 0"
   [errorText]="t().servers.list.errorText"
   [emptyText]="t().servers.list.emptyText"

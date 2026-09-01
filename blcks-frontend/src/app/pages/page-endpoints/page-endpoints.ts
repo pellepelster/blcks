@@ -1,14 +1,15 @@
-import { Component, inject, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { Component, computed, inject } from '@angular/core';
 
-import { PageResponse, PagesControllerService } from '../../api';
 import { Translations } from '../../i18n';
+import { PageStore } from '../page-store';
 
 @Component({
   selector: 'blcks-page-endpoints',
   template: `
     <div class="page">
-      @if (loadError()) {
+      @if (store.view.loading()) {
+        <p class="text-muted">{{ t().common.loading }}</p>
+      } @else if (store.view.error()) {
         <div class="alert alert-danger" role="alert">{{ t().pages.endpoints.errorText }}</div>
       } @else if (page(); as p) {
         <div class="card">
@@ -37,16 +38,7 @@ import { Translations } from '../../i18n';
 export class PageEndpoints {
   protected readonly t = inject(Translations).messages;
 
-  private readonly pagesService = inject(PagesControllerService);
-  private readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
-
-  protected readonly page = signal<PageResponse | null>(null);
-  protected readonly loadError = signal(false);
-
-  constructor() {
-    this.pagesService.getPage(this.id).subscribe({
-      next: (page) => this.page.set(page),
-      error: () => this.loadError.set(true),
-    });
-  }
+  /** The page the view shell already read; this tab asks for nothing of its own. */
+  protected readonly store = inject(PageStore);
+  protected readonly page = computed(() => this.store.view.value().page);
 }

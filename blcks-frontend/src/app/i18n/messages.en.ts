@@ -268,6 +268,7 @@ export const en = {
     },
     view: {
       subtitle: 'java-spring',
+      errorText: 'Could not load the Java Spring service.',
       edit: 'Edit',
       history: 'Older version',
       actions: 'Service actions',
@@ -301,6 +302,7 @@ export const en = {
       subtitle: 'postgresql-standalone',
       edit: 'Edit',
       actions: 'Service actions',
+      errorText: 'Could not load the PostgreSQL service.',
       tab: {
         configuration: 'Configuration',
         connection: 'Connection',
@@ -337,6 +339,7 @@ export const en = {
     view: {
       subtitle: 'pages',
       edit: 'Edit',
+      errorText: 'Could not load the page.',
       tab: {
         configuration: 'Configuration',
         publish: 'Publish',
