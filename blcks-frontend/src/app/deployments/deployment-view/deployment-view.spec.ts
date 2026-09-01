@@ -31,7 +31,7 @@ describe('DeploymentView', () => {
         req.flush({
           id: '1',
           resourceId: 'dep000000001',
-          service: { id: 's1', name: 'checkout', type: 'java-spring' },
+          service: { id: 's1', name: 'checkout', type: 'java-spring', supportsTakeout: false },
           server: {
             id: 'srv1',
             resourceId: 'srv000000001',

@@ -144,6 +144,11 @@ export const de: Messages = {
       tab: {
         logs: 'Logs',
         metrics: 'Metriken',
+        exports: 'Exporte',
+      },
+      exports: {
+        description:
+          'Exportiere die Daten dieses Deployments als ZIP-Archiv. Die Vorbereitung dauert eine Weile; das Archiv wird nach einigen Tagen gelöscht.',
       },
       logs: {
         errorText: 'Die Logs konnten nicht geladen werden.',
@@ -537,9 +542,12 @@ export const de: Messages = {
       emptyText: 'Noch keine Exporte.',
       column: {
         export: 'Export',
+        environment: 'Umgebung',
         size: 'Größe',
         expires: 'Läuft ab',
       },
+      notDeployed:
+        'Dieser Service ist nirgends ausgerollt, es gibt also noch nichts zu exportieren.',
       download: 'Herunterladen',
       createFailed: 'Der Export konnte nicht gestartet werden.',
       downloadFailed: 'Das Archiv konnte nicht heruntergeladen werden.',

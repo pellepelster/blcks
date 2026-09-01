@@ -8,10 +8,12 @@ import de.solidblocks.cloud.backend.deployment.model.CreateDeploymentRequest
 import de.solidblocks.cloud.backend.deployment.model.DeploymentLogPageResponse
 import de.solidblocks.cloud.backend.deployment.model.DeploymentMetricsResponse
 import de.solidblocks.cloud.backend.deployment.model.DeploymentResponse
+import de.solidblocks.cloud.backend.deployment.model.DeploymentServiceResponse
 import de.solidblocks.cloud.backend.deployment.model.toResponse
 import de.solidblocks.cloud.backend.metrics.MetricsRange
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
+import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.victorialogs.VictoriaLogsException
 import de.solidblocks.victorialogs.VictoriaMetricsException
 import io.swagger.v3.oas.annotations.Operation
@@ -46,7 +48,7 @@ class DeploymentsController(
     @GetMapping(value = ["/deployments"])
     fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
-    ): List<DeploymentResponse> = deploymentService.list(principal.permissions()).map { it.toResponse() }
+    ): List<DeploymentResponse> = deploymentService.list(principal.permissions()).map { it.response() }
 
     @Operation(operationId = "getDeployment")
     @GetMapping(value = ["/deployments/{id}"])
@@ -57,7 +59,10 @@ class DeploymentsController(
         (
             deploymentService.get(DeploymentId(id), principal.permissions())
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        ).toResponse()
+        ).response()
+
+    /** Answers [DeploymentServiceResponse.supportsTakeout] from the type's own manager. */
+    private fun DeploymentEntity.response() = toResponse(serviceManagerRegistry.byType(service.type)?.supportsTakeout == true)
 
     /**
      * The journal of the deployment's machine, newest first. A page reads a window that ends at
@@ -164,5 +169,5 @@ class DeploymentsController(
                 request.version,
                 principal.permissions(),
                 request.serverType?.let { ServerTypeId(it) },
-            ).toResponse()
+            ).response()
 }

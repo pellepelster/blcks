@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.takeout
 
+import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TakeoutId
 import de.solidblocks.cloud.backend.download.blobDownload
@@ -36,29 +37,54 @@ import java.util.UUID
 class TakeoutsController(
     private val takeoutService: TakeoutService,
 ) {
+    /**
+     * Exports either a whole service - its newest deployment - or the one deployment named,
+     * which is what a deployment page asks for. Exactly one of the two: naming both would
+     * leave which one wins to the reader of this code rather than to the caller.
+     */
     @Operation(operationId = "createTakeout")
     @PostMapping(value = ["/takeouts"], consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun create(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @RequestBody request: CreateTakeoutRequest,
     ): TakeoutResponse {
-        val service =
-            runCatching { UUID.fromString(request.service) }.getOrNull()
-                ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "'${request.service}' is not a valid id")
+        val takeout =
+            when {
+                request.service != null && request.deployment != null ->
+                    throw ResponseStatusException(HttpStatus.BAD_REQUEST, "name either a service or a deployment, not both")
 
-        return takeoutService.request(ServiceId(service), principal.permissions()).let { it.toResponse(takeoutService.expiresAt(it)) }
+                request.deployment != null ->
+                    takeoutService.request(DeploymentId(uuid(request.deployment)), principal.permissions())
+
+                request.service != null ->
+                    takeoutService.request(ServiceId(uuid(request.service)), principal.permissions())
+
+                else -> throw ResponseStatusException(HttpStatus.BAD_REQUEST, "name the service or the deployment to export")
+            }
+
+        return takeout.toResponse(takeoutService.expiresAt(takeout))
     }
 
+    private fun uuid(value: String) =
+        runCatching { UUID.fromString(value) }.getOrNull()
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "'$value' is not a valid id")
+
+    /**
+     * Every takeout the caller may see, or those of one [service] or one [deployment].
+     * A service's list spans all of its deployments, so a redeploy does not hide the
+     * exports taken before it; [deployment] narrows that to a single rollout.
+     */
     @Operation(operationId = "listTakeouts")
     @GetMapping(value = ["/takeouts"])
     fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @RequestParam(required = false) service: UUID?,
+        @RequestParam(required = false) deployment: UUID?,
     ): List<TakeoutResponse> =
-        if (service == null) {
-            takeoutService.list(principal.permissions())
-        } else {
-            takeoutService.list(ServiceId(service), principal.permissions())
+        when {
+            deployment != null -> takeoutService.list(DeploymentId(deployment), principal.permissions())
+            service != null -> takeoutService.list(ServiceId(service), principal.permissions())
+            else -> takeoutService.list(principal.permissions())
         }.map { it.toResponse(takeoutService.expiresAt(it)) }
 
     /**

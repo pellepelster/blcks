@@ -1,18 +1,34 @@
 <div class="page">
-  <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
     <p class="text-muted mb-0">{{ description() }}</p>
-    <div class="page-actions">
-      <button
-        type="button"
-        class="btn btn-primary"
-        [disabled]="submitting() || pending()"
-        [title]="pending() ? t().services.exports.pendingHint : ''"
-        (click)="create()"
-      >
-        + {{ t().services.exports.action }}
-      </button>
+    <div class="page-actions d-flex align-items-center gap-3">
+      <!-- Only a service source has an environment to choose; a deployment is exactly one.
+           It picks what the button exports, not what the table shows - the table is the
+           service's whole history, and names each row's environment in its own column. -->
+      @if (selectedEnvironment(); as environmentId) {
+        <blcks-environment-picker
+          [choices]="environments()"
+          [selected]="environmentId"
+          (selectedChange)="onEnvironmentChange($event)"
+        />
+      }
+      @if (!notDeployed()) {
+        <button
+          type="button"
+          class="btn btn-primary"
+          [disabled]="submitting() || pending() || !hasTarget()"
+          [title]="pending() ? t().services.exports.pendingHint : ''"
+          (click)="create()"
+        >
+          + {{ t().services.exports.action }}
+        </button>
+      }
     </div>
   </div>
+
+  @if (notDeployed()) {
+    <p class="text-muted">{{ t().services.exports.notDeployed }}</p>
+  }
 
   <blcks-form-errors [errors]="errors()" />
 
@@ -28,6 +44,11 @@
         <thead>
           <tr>
             <th scope="col" class="label-mono">{{ t().services.exports.column.export }}</th>
+            @if (showsEnvironment()) {
+              <th scope="col" class="label-mono">
+                {{ t().services.exports.column.environment }}
+              </th>
+            }
             <th scope="col" class="label-mono">{{ t().common.column.status }}</th>
             <th scope="col" class="label-mono">{{ t().services.exports.column.size }}</th>
             <th scope="col" class="label-mono">{{ t().common.column.created }}</th>
@@ -39,6 +60,9 @@
           @for (takeout of takeouts(); track takeout.id) {
             <tr>
               <td class="font-mono">{{ takeout.resourceId }}</td>
+              @if (showsEnvironment()) {
+                <td class="font-mono">{{ takeout.environmentName }}</td>
+              }
               <td>
                 <span class="font-mono" [class]="takeout.statusTone | statusColor">
                   {{ takeout.status | statusLabel }}
