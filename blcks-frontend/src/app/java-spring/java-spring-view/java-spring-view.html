@@ -14,17 +14,17 @@
         >
       }
       <a routerLink="edit" class="btn btn-primary">✎ {{ t().javaSpring.view.edit }}</a>
-    </div>
-    <!-- version 0 is a real version and a falsy number, so the guard is explicit -->
-    @if (service(); as service) {
-      @if (currentVersion() !== null) {
-        <blcks-service-deploy
-          [serviceId]="service.id"
-          [serviceName]="service.name"
-          [version]="currentVersion()!"
-        />
+      <!-- version 0 is a real version and a falsy number, so the guard is explicit -->
+      @if (service(); as service) {
+        @if (currentVersion() !== null) {
+          <blcks-service-deploy
+            [serviceId]="service.id"
+            [serviceName]="service.name"
+            [version]="currentVersion()!"
+          />
+        }
       }
-    }
+    </div>
   </blcks-page-header>
 
   <!-- the summary is what the load fills; the tabs below stay reachable either way -->

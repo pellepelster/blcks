@@ -128,7 +128,8 @@ describe('JavaSpringView', () => {
     expect(hrefs).toEqual(['/services/java-spring/1/edit']);
   });
 
-  it('groups the history and edit actions together', async () => {
+  // one bar in the upper right holds every action: history, edit and deploy, in that order
+  it('holds every action in the one header group', async () => {
     const harness = await RouterTestingHarness.create('/services/java-spring/1');
 
     flushCommon([
@@ -138,9 +139,12 @@ describe('JavaSpringView', () => {
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;
-    const groups = el.querySelectorAll('.page-actions .btn-group');
+    const groups = el.querySelectorAll('.page-actions > .btn-group');
     expect(groups).toHaveLength(1);
-    expect(groups[0].querySelectorAll('.btn')).toHaveLength(2);
+    const labels = [...groups[0].querySelectorAll('.btn')].map((b) => b.textContent?.trim());
+    expect(labels).toEqual(['←', '✎ Edit', 'Deploy…']);
+    // nothing sits beside the group
+    expect(el.querySelectorAll('.page-actions .btn')).toHaveLength(labels.length);
   });
 
   it('links the history button at the newest version it does not already show', async () => {

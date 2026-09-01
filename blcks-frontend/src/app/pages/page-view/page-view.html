@@ -1,16 +1,18 @@
 <div class="page pb-0">
   <blcks-page-header [title]="service()?.name ?? ''" [subtitle]="t().pages.view.subtitle">
-    <a routerLink="edit" class="btn btn-sm btn-primary">✎ {{ t().pages.view.edit }}</a>
-    <!-- version 0 is a real version and a falsy number, so the guard is explicit -->
-    @if (service(); as service) {
-      @if (currentVersion() !== null) {
-        <blcks-service-deploy
-          [serviceId]="service.id"
-          [serviceName]="service.name"
-          [version]="currentVersion()!"
-        />
+    <div class="btn-group btn-group-sm" role="group" [attr.aria-label]="t().pages.view.actions">
+      <a routerLink="edit" class="btn btn-primary">✎ {{ t().pages.view.edit }}</a>
+      <!-- version 0 is a real version and a falsy number, so the guard is explicit -->
+      @if (service(); as service) {
+        @if (currentVersion() !== null) {
+          <blcks-service-deploy
+            [serviceId]="service.id"
+            [serviceName]="service.name"
+            [version]="currentVersion()!"
+          />
+        }
       }
-    }
+    </div>
   </blcks-page-header>
 
   <!-- the summary is what the load fills; the tabs below stay reachable either way -->

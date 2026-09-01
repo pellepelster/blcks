@@ -340,6 +340,7 @@ export const en = {
     view: {
       subtitle: 'pages',
       edit: 'Edit',
+      actions: 'Service actions',
       errorText: 'Could not load the page.',
       tab: {
         configuration: 'Configuration',

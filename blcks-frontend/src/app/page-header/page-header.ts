@@ -1,10 +1,10 @@
 import { Component, input } from '@angular/core';
 
 /**
- * Standard page header: a title, an optional subtitle and the page's button bar in
- * the upper right - every button that invokes an action on the page's entity is
- * projected into it via `<ng-content>`. The bar itself is part of this shell, so a
- * call site projects the buttons alone, without a wrapper.
+ * Standard page header: a title, an optional subtitle and the page's action bar in the
+ * upper right, projected via `<ng-content>`. An entity view projects one `btn-group` that
+ * holds every action on its entity; a view without actions projects nothing. See
+ * FRONTEND.md, "A view's actions sit in one button bar".
  */
 @Component({
   selector: 'blcks-page-header',

@@ -84,6 +84,49 @@ What a shell reads together, it fails together: the entity, its status and its v
 are one `forkJoin`, because a page drawn with two of the three shows a summary that is
 quietly incomplete.
 
+## A view's actions sit in one button bar
+
+An entity view has one place for its actions: a `btn-group btn-group-sm` in the upper
+right corner, projected into `blcks-page-header`. Every action a reader can invoke on the
+entity - edit, older version, deploy - is a button of that group. No action sits outside
+the group, in the tab bar, in the summary panel, or in a tab.
+
+```html
+<blcks-page-header
+  [title]="service()?.name ?? ''"
+  [subtitle]="t().pages.view.subtitle"
+>
+  <div
+    class="btn-group btn-group-sm"
+    role="group"
+    [attr.aria-label]="t().pages.view.actions"
+  >
+    <a routerLink="edit" class="btn btn-primary">✎ {{ t().pages.view.edit }}</a>
+    <blcks-service-deploy
+      [serviceId]="..."
+      [serviceName]="..."
+      [version]="..."
+    />
+  </div>
+</blcks-page-header>
+```
+
+| Rule                                   | Detail                                                                                                                                                 |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| one group per view                     | `role="group"` with the feature's `view.actions` label; the buttons are `btn` without a size class, the group carries `btn-group-sm`                   |
+| order                                  | navigation first (older version `←`), then edit, then deploy; the edit action is the one `btn-primary`, the others are `btn-outline-secondary`         |
+| an action that is a component          | its host is a nested `btn-group` (`host: { class: 'btn-group' }`), so bootstrap joins its border with the neighbours; `blcks-service-deploy` does this |
+| an action that is not always available | guard the button, not the group; the group stays where it is                                                                                           |
+| a view without actions                 | projects nothing; the header renders the title and subtitle alone (`deployment-view`, `domain-view`)                                                   |
+| a tab's own controls                   | are not entity actions and stay in the tab: the metrics range picker, the log refresh button                                                           |
+
+A version page (`java-spring-version`) is a view of one stored version and follows the
+same rule: its group holds the older/newer navigation and the link back to the current
+version.
+
+The list pages' `[pageAction]` slot is the list counterpart: one "+ Add" button in the same
+corner of `blcks-resource-list-page`.
+
 ## Rules
 
 - **Set the error signal in every error branch.** A `loaded` flag alone cannot tell
