@@ -1,6 +1,11 @@
 <div class="d-flex align-items-center justify-content-between mb-1">
   <label class="form-label mb-0">{{ optionTitle(option()) }}</label>
-  <button type="button" class="btn btn-sm btn-outline-primary" (click)="openModal()">
+  <button
+    type="button"
+    class="btn btn-sm btn-outline-primary"
+    (click)="openModal()"
+    [disabled]="array().disabled"
+  >
     {{ t().common.add }}
   </button>
 </div>
@@ -20,6 +25,7 @@
             type="button"
             class="btn btn-sm btn-outline-danger"
             (click)="remove($index)"
+            [disabled]="array().disabled"
             [attr.aria-label]="t().dynamicForm.removeItem"
           >
             {{ t().common.delete }}

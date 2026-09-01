@@ -35,6 +35,9 @@ export class TagSelect extends MultiChoiceControl {
   }
 
   protected toggle(name: string): void {
+    if (this.disabled()) {
+      return;
+    }
     const picked = new Set(this.selected());
     if (picked.has(name)) {
       picked.delete(name);

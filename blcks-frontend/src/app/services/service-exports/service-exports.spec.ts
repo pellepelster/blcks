@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
+import { vi } from 'vitest';
 
 import { ServiceExports } from './service-exports';
 import { TakeoutResponse } from '../../api';
@@ -111,6 +112,31 @@ describe('ServiceExports', () => {
     expect(el.textContent).not.toContain('Download');
     // and no second one can be requested while that one is on its way
     expect(el.querySelector<HTMLButtonElement>('.btn-primary')?.disabled).toBe(true);
+  });
+
+  it('keeps polling a running export after a tick fails', () => {
+    vi.useFakeTimers();
+    try {
+      const running = takeout({ status: 'running', statusTone: 'working' });
+      const fixture = render(() => flushList([running]));
+      const el = fixture.nativeElement as HTMLElement;
+
+      vi.advanceTimersByTime(5000);
+      httpTesting
+        .expectOne((req) => req.method === 'GET' && req.url.endsWith('/takeouts'))
+        .flush('down', { status: 503, statusText: 'Service Unavailable' });
+      fixture.detectChanges();
+      expect(el.querySelector('.alert-danger')).not.toBeNull();
+
+      // the next tick still asks, and a good answer clears the error and shows the result
+      vi.advanceTimersByTime(5000);
+      flushList([takeout()]);
+      fixture.detectChanges();
+      expect(el.querySelector('.alert-danger')).toBeNull();
+      expect(el.textContent).toContain('Download');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('requests an export for the service and reloads the list', () => {

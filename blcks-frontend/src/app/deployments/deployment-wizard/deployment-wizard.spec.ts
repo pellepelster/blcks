@@ -116,6 +116,44 @@ describe('DeploymentWizard', () => {
     return el;
   }
 
+  it('ignores the versions of a service the user moved away from before they arrived', () => {
+    const fixture = TestBed.createComponent(DeploymentWizard);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services'))
+      .flush([service, { ...service, id: 'svc2', name: 'beta' }]);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/environments'))
+      .flush([environment]);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/deployments'))
+      .flush([]);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/server-types'))
+      .flush([serverType]);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    const options = el.querySelectorAll<HTMLButtonElement>('.option');
+    options[0].click();
+    const alpha = httpTesting.expectOne((req) => req.url.includes('/services/svc1/versions'));
+    options[1].click();
+    const beta = httpTesting.expectOne((req) => req.url.includes('/services/svc2/versions'));
+
+    beta.flush([{ version: 2, timestamp: '2026-06-02T00:00:00Z' }]);
+    alpha.flush([
+      { version: 0, timestamp: '2026-06-01T00:00:00Z' },
+      { version: 7, timestamp: '2026-06-03T00:00:00Z' },
+    ]);
+    fixture.detectChanges();
+
+    primary(el).click(); // to the version step
+    fixture.detectChanges();
+    const versions = Array.from(el.querySelectorAll('.option')).map((o) => o.textContent?.trim());
+    expect(versions).toHaveLength(1);
+    expect(versions[0]).toContain('2');
+    expect(el.textContent).not.toContain('7');
+  });
+
   it('walks service → version → environment → server and posts the deployment with the chosen server type', () => {
     const fixture = boot();
     const el = walkToServerStep(fixture);

@@ -1,4 +1,5 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import Keycloak from 'keycloak-js';
 
 import { environment } from '../../environments/environment';
@@ -29,6 +30,7 @@ function markReauthAttempt(): void {
 
 @Injectable({ providedIn: 'root' })
 export class Auth {
+  private readonly router = inject(Router);
   private readonly keycloak = new Keycloak({
     url: environment.keycloak.url,
     realm: environment.keycloak.realm,
@@ -91,8 +93,10 @@ export class Auth {
    *
    * Not every 401 is recoverable - a token rejected for a missing `email` claim or an
    * unknown tenant comes back rejected again - so an automatic re-auth that is itself
-   * followed by a 401 within {@link REAUTH_LOOP_WINDOW_MS} stops instead of looping,
-   * leaving the user on the landing page with a working login button. The marker is
+   * followed by a 401 within {@link REAUTH_LOOP_WINDOW_MS} stops instead of looping and
+   * sends the user to the landing page, where there is a working login button - the guards
+   * only run on navigation, so without it the user would stay on a page whose chrome just
+   * vanished. The marker is
    * deliberately never cleared on a successful login: clearing it there would reset
    * the guard on every bounce and let the loop run forever.
    */
@@ -104,6 +108,7 @@ export class Auth {
     this.username.set(undefined);
 
     if (Date.now() - lastReauthAttempt() < REAUTH_LOOP_WINDOW_MS) {
+      this.router.navigateByUrl('/');
       return;
     }
     markReauthAttempt();

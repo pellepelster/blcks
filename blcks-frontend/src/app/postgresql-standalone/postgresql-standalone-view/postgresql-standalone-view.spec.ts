@@ -88,6 +88,14 @@ describe('PostgresqlStandaloneView', () => {
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1/status'))
       .flush({ status: 'ok', statusTone: 'ok', health: 'healthy' });
+    // the header's deploy action rolls out the newest stored configuration version, so it
+    // reads the history - the response's own `version` is the PostgreSQL major version
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1/versions'))
+      .flush([
+        { version: 0, created: '2026-08-09T10:00:00Z' },
+        { version: 3, created: '2026-08-09T11:00:00Z' },
+      ]);
     httpTesting
       .match((req) => req.method === 'GET' && req.url.endsWith('/services/wizard/configuration'))
       .forEach((req) => req.flush([POSTGRESQL_CONFIG]));
@@ -127,6 +135,32 @@ describe('PostgresqlStandaloneView', () => {
       b.textContent?.trim(),
     );
     expect(buttons).toEqual(['Deploy…']);
+  });
+
+  it('deploys the newest configuration version, not the PostgreSQL major version', async () => {
+    const harness = await RouterTestingHarness.create('/services/postgresql-standalone/1');
+
+    flushCommon();
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    const deploy = [...el.querySelectorAll('.page-actions button')].find(
+      (b) => b.textContent?.trim() === 'Deploy…',
+    ) as HTMLButtonElement;
+    deploy.click();
+    harness.detectChanges();
+
+    flushDeployments([{ ...deployment('dep-1', 'default'), version: 0 }]);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/environments'))
+      .flush([{ id: 'env-default', name: 'default', tenant: 'tenant-1' }]);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/server-types'))
+      .flush([]);
+    harness.detectChanges();
+
+    expect(el.textContent).toContain('v0 → v3');
+    expect(el.textContent).not.toContain('v17');
   });
 
   /** A service runs in more than one environment at once, and those are different machines. */

@@ -130,6 +130,42 @@ describe('ServiceLinkSelect', () => {
     expect(options).toEqual(['', 'db-2']);
   });
 
+  it('stops offering a service once it is linked, and offers it again once removed', () => {
+    const fixture = render();
+    const el = fixture.nativeElement as HTMLElement;
+    const options = () =>
+      Array.from(el.querySelectorAll<HTMLOptionElement>('select option')).map((o) => o.value);
+
+    el.querySelector<HTMLButtonElement>('.btn-outline-primary')!.click();
+    fixture.detectChanges();
+    expect(options()).toEqual(['', 'db-1', 'db-2']);
+    const select = el.querySelector<HTMLSelectElement>('select')!;
+    select.value = 'db-1';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    flushGroups('db-1');
+    fixture.detectChanges();
+    el.querySelectorAll<HTMLInputElement>('[data-testid="link-group"] input')[0].click();
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('.btn-primary')!.click();
+    fixture.detectChanges();
+
+    // reopened, the picker no longer offers what was just linked
+    el.querySelector<HTMLButtonElement>('.btn-outline-primary')!.click();
+    fixture.detectChanges();
+    expect(options()).toEqual(['', 'db-2']);
+    el.querySelector<HTMLButtonElement>(
+      '[data-testid="link-dialog"] .btn-outline-secondary',
+    )!.click();
+    fixture.detectChanges();
+
+    el.querySelector<HTMLButtonElement>('.btn-outline-danger')!.click();
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('.btn-outline-primary')!.click();
+    fixture.detectChanges();
+    expect(options()).toEqual(['', 'db-1', 'db-2']);
+  });
+
   it('adds a link with the ticked groups without saving it, so the form has to be submitted', () => {
     const fixture = render();
     const host = fixture.componentInstance;

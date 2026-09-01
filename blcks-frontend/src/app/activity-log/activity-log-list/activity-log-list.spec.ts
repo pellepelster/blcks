@@ -240,6 +240,26 @@ describe('ActivityLogList', () => {
     expect(spans[1].style.paddingLeft).toBe('1.25rem');
   });
 
+  // the backend serializes a root's missing parent as null, not by leaving the field out
+  it('keeps a top-level entry flush left when its parent is null', () => {
+    configure(() =>
+      of(
+        page(
+          [
+            { ...entry('log-1', 'creating server'), parent: null as unknown as undefined },
+            { ...entry('log-2', 'creating disk'), parent: 'log-1' },
+          ],
+          1,
+        ),
+      ),
+    );
+
+    const spans = create().nativeElement.querySelectorAll('tbody tr td:last-child span');
+
+    expect(spans[0].style.paddingLeft).toBe('0rem');
+    expect(spans[1].style.paddingLeft).toBe('1.25rem');
+  });
+
   it('indents a sub-entry of a sub-entry one level deeper', () => {
     configure(() =>
       of(

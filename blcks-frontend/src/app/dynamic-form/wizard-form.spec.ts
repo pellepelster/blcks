@@ -419,6 +419,43 @@ describe('readonly options', () => {
 
     expect(formToJson(sections, form)).toEqual({ name: 'db', version: '16' });
   });
+
+  // a FormArray is enabled as soon as one of its rows is, so populating a readonly key/value
+  // or list option with stored rows would silently hand back an editable option
+  it('keeps a readonly key/value and list option disabled once populated', () => {
+    const editor: ServiceFrontendConfigurationEditor = {
+      title: 'readonly rows',
+      sections: [
+        {
+          id: 'general',
+          type: 'vertical',
+          options: [
+            { attribute: 'labels', type: 'keyvalue', required: false, readonly: true },
+            {
+              attribute: 'ports',
+              type: 'list',
+              required: false,
+              readonly: true,
+              options: [{ attribute: 'port', type: 'number', required: true, readonly: false }],
+            },
+          ] as never,
+          children: [],
+        },
+      ],
+    };
+    const sections = editorSections(editor);
+    const form = buildForm(fb, sections);
+
+    populateForm(fb, sections, form, { labels: { tier: 'db' }, ports: [{ port: 5432 }] });
+
+    const labels = form.get(['general', 'general', 'labels']) as FormArray;
+    const ports = form.get(['general', 'general', 'ports']) as FormArray;
+    expect(labels.disabled).toBe(true);
+    expect(labels.at(0).disabled).toBe(true);
+    expect(ports.disabled).toBe(true);
+    expect(ports.at(0).disabled).toBe(true);
+    expect(formToJson(sections, form)).toEqual({ labels: { tier: 'db' }, ports: [{ port: 5432 }] });
+  });
 });
 
 const keyValueWizard: ServiceFrontendConfigurationCreateWizard = {
