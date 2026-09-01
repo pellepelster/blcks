@@ -33,6 +33,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -225,6 +226,48 @@ class PagesControllerTest
                 it.buckets shouldHaveSize 30
                 it.stepSeconds shouldBe 86400
             }
+        }
+
+        @Test
+        fun `metrics of one environment answers that environment's window`() {
+            val tenant = provisionTenant()
+            val page = serviceService.create(tenant.id, "pages", "per-environment", emptyMap(), tenant.permissions)
+            val environment = environmentService.getDefault(tenant.id, tenant.permissions).shouldNotBeNull()
+
+            val metrics =
+                controller.metrics(tenantPrincipal(tenant), page.id.uuid, null, environment.id.uuid)
+
+            metrics.buckets shouldHaveSize 24
+            metrics.totalRequests shouldBe 0
+        }
+
+        @Test
+        fun `metrics rejects an unknown environment`() {
+            val tenant = provisionTenant()
+            val page = serviceService.create(tenant.id, "pages", "bad-environment", emptyMap(), tenant.permissions)
+
+            val exception =
+                shouldThrow<ResponseStatusException> {
+                    controller.metrics(tenantPrincipal(tenant), page.id.uuid, null, UUID.randomUUID())
+                }
+
+            exception.statusCode shouldBe HttpStatus.BAD_REQUEST
+        }
+
+        /** The permissions filter is the authorization, so a foreign environment is unknown. */
+        @Test
+        fun `metrics rejects an environment of another tenant`() {
+            val owner = provisionTenant()
+            val other = provisionTenant()
+            val page = serviceService.create(owner.id, "pages", "own-page", emptyMap(), owner.permissions)
+            val elsewhere = environmentService.getDefault(other.id, other.permissions).shouldNotBeNull()
+
+            val exception =
+                shouldThrow<ResponseStatusException> {
+                    controller.metrics(tenantPrincipal(owner), page.id.uuid, null, elsewhere.id.uuid)
+                }
+
+            exception.statusCode shouldBe HttpStatus.BAD_REQUEST
         }
 
         @Test

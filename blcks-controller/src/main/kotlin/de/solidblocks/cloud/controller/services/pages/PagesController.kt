@@ -79,27 +79,43 @@ class PagesController(
         )
     }
 
+    /**
+     * What the page served over [range]. [environment] narrows that to one environment of the
+     * page; left out, every environment it serves is counted together.
+     */
     @Operation(operationId = "getPageMetrics")
     @GetMapping(value = ["/services/pages/{id}/metrics"])
     @ApiResponses(
         ApiResponse(responseCode = "200", description = "Request counts for the page"),
+        ApiResponse(responseCode = "400", description = "Unknown range or environment"),
         ApiResponse(responseCode = "503", description = "The log store is unavailable"),
     )
     fun metrics(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @PathVariable id: UUID,
         @RequestParam(required = false) range: String?,
+        @RequestParam(required = false) environment: UUID? = null,
     ): PageMetricsResponse {
+        val permissions = principal.permissions()
+
         val page =
-            serviceService.get(ServiceId(id), principal.permissions())?.takeIf { it.type == PagesService.TYPE }
+            serviceService.get(ServiceId(id), permissions)?.takeIf { it.type == PagesService.TYPE }
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
         val metricsRange =
             MetricsRange.from(range)
                 ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "unknown range '$range'")
 
+        // resolved with the caller's permissions, so an environment of another tenant is as
+        // unknown as one that does not exist
+        val selected =
+            environment?.let {
+                environmentService.get(EnvironmentId(it), permissions)
+                    ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "unknown environment '$it'")
+            }
+
         return try {
-            pageMetricsService.metrics(page, metricsRange).toResponse()
+            pageMetricsService.metrics(page, metricsRange, selected?.resourceId).toResponse()
         } catch (e: VictoriaLogsException) {
             throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "the log store rejected the query", e)
         } catch (e: IOException) {

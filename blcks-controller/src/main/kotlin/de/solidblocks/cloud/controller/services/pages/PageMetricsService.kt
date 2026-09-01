@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.controller.services.pages
 
 import de.solidblocks.base.entities.EntityResourceId
+import de.solidblocks.base.entities.EnvironmentResourceId
 import de.solidblocks.cloud.backend.metrics.MetricsRange
 import de.solidblocks.cloud.backend.metrics.TimeSeriesGrid
 import de.solidblocks.cloud.backend.metrics.UserAgentClassifier
@@ -30,17 +31,22 @@ import java.time.Instant
 class PageMetricsService(
     private val victoriaLogsManager: VictoriaLogsManager,
 ) {
+    /**
+     * [environment] narrows the read to what one environment of the page served. Left out, every
+     * environment it serves is counted together, which is the page as a whole.
+     */
     fun metrics(
         page: ServiceEntity,
         range: MetricsRange,
+        environment: EnvironmentResourceId? = null,
         now: Instant = Instant.now(),
     ): PageMetrics {
         val grid = TimeSeriesGrid(range, now)
         return fold(
             grid,
             // caddy's access logs sit in the root tenant, told apart by their stream fields
-            victoriaLogsManager.statsQueryRange(query(page), grid.start, grid.end, range.step, LogsTenant.ROOT),
-            userAgents(page, grid),
+            victoriaLogsManager.statsQueryRange(query(page, environment), grid.start, grid.end, range.step, LogsTenant.ROOT),
+            userAgents(page, environment, grid),
         )
     }
 
@@ -57,11 +63,12 @@ class PageMetricsService(
      */
     private fun userAgents(
         page: ServiceEntity,
+        environment: EnvironmentResourceId?,
         grid: TimeSeriesGrid,
     ): List<PageUserAgentSummary> {
         val series =
             victoriaLogsManager.statsQueryRange(
-                "${streamFilter(page)} | stats by ($USER_AGENT_FIELD) count() $REQUESTS_AGGREGATION",
+                "${streamFilter(page, environment)} | stats by ($USER_AGENT_FIELD) count() $REQUESTS_AGGREGATION",
                 grid.start,
                 grid.end,
                 grid.range.step,
@@ -104,18 +111,26 @@ class PageMetricsService(
     }
 
     /**
-     * A stream filter is the fast path: tenant and service resource id are both stream
-     * fields, so whole streams are skipped without reading a record. The environment is
-     * deliberately not part of it - caddy only labels records with one once the page has
-     * an active deployment, so a page's records live in two streams across a rollout and
-     * filtering on the environment would lose the older half.
+     * A stream filter is the fast path: the tenant, the service and the environment are all
+     * stream fields (see the `vector_controller` role), so whole streams are skipped without a
+     * record being read. Naming an environment is therefore as cheap as leaving it out.
+     *
+     * A record that predates caddy labelling its environment carries no such field and is in no
+     * environment's stream, so it counts towards the page as a whole and towards no single
+     * environment.
      */
-    private fun query(page: ServiceEntity) =
-        "${streamFilter(page)} | stats by (status) count() $REQUESTS_AGGREGATION, sum(size) $BYTES_AGGREGATION"
+    private fun query(
+        page: ServiceEntity,
+        environment: EnvironmentResourceId?,
+    ) = "${streamFilter(page, environment)} | stats by (status) count() $REQUESTS_AGGREGATION, sum(size) $BYTES_AGGREGATION"
 
-    private fun streamFilter(page: ServiceEntity) =
-        "_stream:{tenant_resource_id=${quoted(page.resourceGroup.tenant.resourceId)}," +
-            "service_resource_id=${quoted(page.resourceId)}}"
+    private fun streamFilter(
+        page: ServiceEntity,
+        environment: EnvironmentResourceId?,
+    ) = "_stream:{tenant_resource_id=${quoted(page.resourceGroup.tenant.resourceId)}," +
+        "service_resource_id=${quoted(page.resourceId)}" +
+        environment?.let { ",environment_resource_id=${quoted(it)}" }.orEmpty() +
+        "}"
 
     private fun quoted(resourceId: EntityResourceId): String {
         // resource ids are generated, but this one crosses into a query string

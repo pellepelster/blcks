@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.controller.services.pages
 
 import com.sun.net.httpserver.HttpServer
+import de.solidblocks.base.entities.EnvironmentResourceId
 import de.solidblocks.base.entities.LogsAccountId
 import de.solidblocks.base.entities.ResourceGroupId
 import de.solidblocks.base.entities.ResourceGroupName
@@ -81,7 +82,7 @@ class PageMetricsServiceTest {
 
     @Test
     fun `metrics queries the page's own stream and groups by status`() {
-        service.metrics(page(), MetricsRange.LAST_24_HOURS, NOW)
+        service.metrics(page(), MetricsRange.LAST_24_HOURS, now = NOW)
 
         formField("query") shouldBe
             "_stream:{tenant_resource_id=\"tenant000001\",service_resource_id=\"service00001\"} " +
@@ -89,8 +90,29 @@ class PageMetricsServiceTest {
     }
 
     @Test
+    fun `metrics of one environment asks for that environment's stream`() {
+        service.metrics(page(), MetricsRange.LAST_24_HOURS, EnvironmentResourceId("environmen1"), NOW)
+
+        formField("query") shouldBe
+            "_stream:{tenant_resource_id=\"tenant000001\",service_resource_id=\"service00001\"," +
+            "environment_resource_id=\"environmen1\"} " +
+            "| stats by (status) count() requests, sum(size) bytes"
+    }
+
+    /** The clients are a second query, and it reads the same records as the charts. */
+    @Test
+    fun `the client query is narrowed to the same environment`() {
+        service.metrics(page(), MetricsRange.LAST_24_HOURS, EnvironmentResourceId("environmen1"), NOW)
+
+        formField("query", asking = USER_AGENT_QUERY) shouldBe
+            "_stream:{tenant_resource_id=\"tenant000001\",service_resource_id=\"service00001\"," +
+            "environment_resource_id=\"environmen1\"} " +
+            "| stats by (user_agent) count() requests"
+    }
+
+    @Test
     fun `metrics buckets the last 24 hours hourly with an exclusive end`() {
-        val metrics = service.metrics(page(), MetricsRange.LAST_24_HOURS, NOW)
+        val metrics = service.metrics(page(), MetricsRange.LAST_24_HOURS, now = NOW)
 
         // 09:30 falls in the 09:00 bucket, which is the last one; 23 hourly buckets precede it
         metrics.start shouldBe Instant.parse("2026-08-10T10:00:00Z")
@@ -102,10 +124,10 @@ class PageMetricsServiceTest {
 
     @Test
     fun `metrics widens the bucket rather than the column count for longer ranges`() {
-        service.metrics(page(), MetricsRange.LAST_7_DAYS, NOW).bucketStarts shouldHaveSize 28
+        service.metrics(page(), MetricsRange.LAST_7_DAYS, now = NOW).bucketStarts shouldHaveSize 28
         formField("step") shouldBe "21600s"
 
-        service.metrics(page(), MetricsRange.LAST_30_DAYS, NOW).bucketStarts shouldHaveSize 30
+        service.metrics(page(), MetricsRange.LAST_30_DAYS, now = NOW).bucketStarts shouldHaveSize 30
         formField("step") shouldBe "86400s"
     }
 
@@ -114,7 +136,7 @@ class PageMetricsServiceTest {
         // only two of the 24 hourly buckets carry records
         responseBody = result("200" to listOf(BUCKET_A to 5, BUCKET_B to 3))
 
-        val metrics = service.metrics(page(), MetricsRange.LAST_24_HOURS, NOW)
+        val metrics = service.metrics(page(), MetricsRange.LAST_24_HOURS, now = NOW)
 
         val success = metrics.classSeries.single { it.statusClass == StatusClass.SUCCESS }
         success.values shouldHaveSize 24
@@ -133,7 +155,7 @@ class PageMetricsServiceTest {
                 "502" to listOf(BUCKET_A to 1),
             )
 
-        val metrics = service.metrics(page(), MetricsRange.LAST_24_HOURS, NOW)
+        val metrics = service.metrics(page(), MetricsRange.LAST_24_HOURS, now = NOW)
         val totals = metrics.classSeries.associate { it.statusClass to it.total }
 
         totals[StatusClass.SUCCESS] shouldBe 12
@@ -153,7 +175,7 @@ class PageMetricsServiceTest {
                 "abc" to listOf(BUCKET_A to 9),
             )
 
-        val metrics = service.metrics(page(), MetricsRange.LAST_24_HOURS, NOW)
+        val metrics = service.metrics(page(), MetricsRange.LAST_24_HOURS, now = NOW)
 
         metrics.totalRequests shouldBe 10
         metrics.statusCodeSeries.map { it.status } shouldBe listOf("200")
@@ -168,7 +190,7 @@ class PageMetricsServiceTest {
                 "500" to listOf(BUCKET_A to 1),
             )
 
-        val metrics = service.metrics(page(), MetricsRange.LAST_24_HOURS, NOW)
+        val metrics = service.metrics(page(), MetricsRange.LAST_24_HOURS, now = NOW)
 
         metrics.totalRequests shouldBe 100
         metrics.errorRequests shouldBe 4
@@ -177,7 +199,7 @@ class PageMetricsServiceTest {
 
     @Test
     fun `metrics reports an empty window rather than a gap when nothing was served`() {
-        val metrics = service.metrics(page(), MetricsRange.LAST_24_HOURS, NOW)
+        val metrics = service.metrics(page(), MetricsRange.LAST_24_HOURS, now = NOW)
 
         // all four classes are present so nothing downstream has to invent a series
         metrics.classSeries shouldHaveSize 4
@@ -195,7 +217,7 @@ class PageMetricsServiceTest {
                 arrayOf("200" to listOf(BUCKET_A to 2048), "404" to listOf(BUCKET_A to 512)),
             )
 
-        val metrics = service.metrics(page(), MetricsRange.LAST_24_HOURS, NOW)
+        val metrics = service.metrics(page(), MetricsRange.LAST_24_HOURS, now = NOW)
 
         metrics.bytesValues shouldHaveSize 24
         // one column carries the sum over both codes, the rest are zero-filled
@@ -211,7 +233,7 @@ class PageMetricsServiceTest {
                 arrayOf("200" to listOf(BUCKET_B to 900)),
             )
 
-        val metrics = service.metrics(page(), MetricsRange.LAST_24_HOURS, NOW)
+        val metrics = service.metrics(page(), MetricsRange.LAST_24_HOURS, now = NOW)
         val requests = metrics.classSeries.single { it.statusClass == StatusClass.SUCCESS }.values
 
         // the window starts at 10:00Z, so BUCKET_A (14:00Z) is column 4 and BUCKET_B
@@ -229,7 +251,7 @@ class PageMetricsServiceTest {
                 arrayOf("200" to listOf(BUCKET_A to 100), "abc" to listOf(BUCKET_A to 9999)),
             )
 
-        val metrics = service.metrics(page(), MetricsRange.LAST_24_HOURS, NOW)
+        val metrics = service.metrics(page(), MetricsRange.LAST_24_HOURS, now = NOW)
 
         // the same guard as the request counts, so the two totals describe one set of records
         metrics.totalBytes shouldBe 100
@@ -237,7 +259,7 @@ class PageMetricsServiceTest {
 
     @Test
     fun `metrics reports zero bytes when nothing was served`() {
-        val metrics = service.metrics(page(), MetricsRange.LAST_24_HOURS, NOW)
+        val metrics = service.metrics(page(), MetricsRange.LAST_24_HOURS, now = NOW)
 
         metrics.bytesValues shouldBe List(24) { 0L }
         metrics.totalBytes shouldBe 0
@@ -245,7 +267,7 @@ class PageMetricsServiceTest {
 
     @Test
     fun `metrics asks the same stream and grid for the agents that asked`() {
-        val metrics = service.metrics(page(), MetricsRange.LAST_24_HOURS, NOW)
+        val metrics = service.metrics(page(), MetricsRange.LAST_24_HOURS, now = NOW)
 
         formField("query", USER_AGENT_QUERY) shouldBe
             "_stream:{tenant_resource_id=\"tenant000001\",service_resource_id=\"service00001\"} " +
@@ -267,7 +289,7 @@ class PageMetricsServiceTest {
                 "curl/8.7.1" to listOf(BUCKET_A to 5),
             )
 
-        val agents = service.metrics(page(), MetricsRange.LAST_24_HOURS, NOW).userAgents
+        val agents = service.metrics(page(), MetricsRange.LAST_24_HOURS, now = NOW).userAgents
 
         agents.map { it.group to it.requests } shouldBe
             listOf(
@@ -285,7 +307,7 @@ class PageMetricsServiceTest {
                 "curl/8.7.1" to listOf(BUCKET_A to 4, BUCKET_B to 6),
             )
 
-        val sdk = service.metrics(page(), MetricsRange.LAST_24_HOURS, NOW).userAgents.single()
+        val sdk = service.metrics(page(), MetricsRange.LAST_24_HOURS, now = NOW).userAgents.single()
 
         sdk.values shouldHaveSize 24
         // BUCKET_A is column 4 and BUCKET_B the last, the same columns the charts use
@@ -303,7 +325,7 @@ class PageMetricsServiceTest {
                 "curl/8.7.1" to listOf(BUCKET_A to 3),
             )
 
-        val agents = service.metrics(page(), MetricsRange.LAST_24_HOURS, NOW).userAgents
+        val agents = service.metrics(page(), MetricsRange.LAST_24_HOURS, now = NOW).userAgents
 
         agents.map { it.group to it.requests } shouldBe
             listOf(UserAgentGroup.OTHER to 7L, UserAgentGroup.SDK to 3L)
@@ -311,13 +333,13 @@ class PageMetricsServiceTest {
 
     @Test
     fun `metrics reports no agents for a window without records`() {
-        service.metrics(page(), MetricsRange.LAST_24_HOURS, NOW).userAgents.shouldBeEmpty()
+        service.metrics(page(), MetricsRange.LAST_24_HOURS, now = NOW).userAgents.shouldBeEmpty()
     }
 
     @Test
     fun `metrics rejects a resource id that is not a plain identifier`() {
         shouldThrow<IllegalArgumentException> {
-            service.metrics(page(serviceResourceId = ServiceResourceId("a\" or true")), MetricsRange.LAST_24_HOURS, NOW)
+            service.metrics(page(serviceResourceId = ServiceResourceId("a\" or true")), MetricsRange.LAST_24_HOURS, now = NOW)
         }
     }
 
