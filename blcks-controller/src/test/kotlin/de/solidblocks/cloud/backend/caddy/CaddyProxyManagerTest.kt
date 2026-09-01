@@ -2,6 +2,7 @@ package de.solidblocks.cloud.backend.caddy
 
 import de.solidblocks.base.SolidblocksAddressesConfiguration
 import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.base.entities.EnvironmentResourceId
 import de.solidblocks.base.entities.ServiceResourceId
 import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.caddy.CaddyManager
@@ -14,6 +15,7 @@ import de.solidblocks.caddy.model.CaddyStaticResponse
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager.Page
 import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.domain.DomainService
+import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.testsupport.anyArg
@@ -57,6 +59,7 @@ class CaddyProxyManagerTest {
         mock(ServiceService::class.java),
         mock(DomainService::class.java),
         mock(DeploymentService::class.java),
+        mock(EnvironmentService::class.java),
         S3Properties(dataDir = "/srv/pages"),
         "/srv/error-pages",
         "/var/log/caddy/access.log",
@@ -65,6 +68,30 @@ class CaddyProxyManagerTest {
     private val manager = manager()
 
     private fun routes(pages: List<Page>) = server(manager.config(pages))
+
+    private fun page(
+        tenantName: String,
+        pageName: String,
+        tenantResourceId: String,
+        environmentResourceId: String,
+        serviceResourceId: String,
+        environmentName: String = "default",
+        domains: List<String> = emptyList(),
+        default: Boolean = true,
+        deployed: Boolean = true,
+        logFields: Map<String, String> = emptyMap(),
+    ) = Page(
+        tenantName,
+        pageName,
+        environmentName,
+        TenantResourceId(tenantResourceId),
+        EnvironmentResourceId(environmentResourceId),
+        ServiceResourceId(serviceResourceId),
+        domains,
+        default = default,
+        deployed = deployed,
+        logFields = logFields,
+    )
 
     private fun server(config: CaddyConfig) =
         config.apps
@@ -250,8 +277,11 @@ class CaddyProxyManagerTest {
     fun `a page is served under its name, tenant and root domain from its own data directory`() {
         manager.pageHost("acme", "blog") shouldBe "blog.acme.example.com"
         // the host is named, the directory is keyed by resource ids
-        manager.pageRoot(TenantResourceId("tenant-1"), ServiceResourceId("service-1")) shouldBe
-            "/srv/pages/tenants/tenant-1/services/service-1/s3/data"
+        manager.pageRoot(
+            TenantResourceId("tenant-1"),
+            EnvironmentResourceId("environment-1"),
+            ServiceResourceId("service-1"),
+        ) shouldBe "/srv/pages/tenants/tenant-1/environments/environment-1/services/service-1/s3/data"
     }
 
     @Test
@@ -333,9 +363,9 @@ class CaddyProxyManagerTest {
         val routes =
             hostRoutes(
                 listOf(
-                    Page("acme", "blog", TenantResourceId("tenant-1"), ServiceResourceId("service-1"), emptyList()),
-                    Page("acme", "docs", TenantResourceId("tenant-1"), ServiceResourceId("service-2"), emptyList()),
-                    Page("globex", "www", TenantResourceId("tenant-2"), ServiceResourceId("service-3"), emptyList()),
+                    page("acme", "blog", "tenant-1", "environment-1", "service-1"),
+                    page("acme", "docs", "tenant-1", "environment-1", "service-2"),
+                    page("globex", "www", "tenant-2", "environment-2", "service-3"),
                 ),
             )
 
@@ -357,8 +387,80 @@ class CaddyProxyManagerTest {
                 .handle
                 .single()
                 .shouldBeInstanceOf<CaddyFileServer>()
-        fileServer.root shouldBe "/srv/pages/tenants/tenant-1/services/service-1/s3/data"
+        fileServer.root shouldBe "/srv/pages/tenants/tenant-1/environments/environment-1/services/service-1/s3/data"
         fileServer.indexNames shouldBe listOf("index.html")
+    }
+
+    @Test
+    fun `a domain serves the content of the environment it is assigned to`() {
+        val routes =
+            hostRoutes(
+                listOf(
+                    page("acme", "blog", "tenant-1", "environment-1", "service-1", domains = listOf("example.com")),
+                    page(
+                        "acme",
+                        "blog",
+                        "tenant-1",
+                        "environment-2",
+                        "service-1",
+                        environmentName = "staging",
+                        domains = listOf("staging.example.com"),
+                        default = false,
+                    ),
+                ),
+            )
+
+        // the page host and its domain for the default environment, the domain alone for staging
+        val pageRoutes = routes.drop(5)
+        pageRoutes.map {
+            it.match!!
+                .single()
+                .host!!
+                .single()
+        } shouldBe listOf("blog.acme.example.com", "example.com", "staging.example.com")
+
+        pageRoutes.map {
+            it.handle
+                .single()
+                .shouldBeInstanceOf<CaddyFileServer>()
+                .root
+        } shouldBe
+            listOf(
+                "/srv/pages/tenants/tenant-1/environments/environment-1/services/service-1/s3/data",
+                "/srv/pages/tenants/tenant-1/environments/environment-1/services/service-1/s3/data",
+                "/srv/pages/tenants/tenant-1/environments/environment-2/services/service-1/s3/data",
+            )
+    }
+
+    // a domain is assigned before the first rollout: the host exists so its certificate is
+    // issued, and answers with the maintenance page until there is something to serve
+    @Test
+    fun `an environment without a deployment answers with the maintenance page`() {
+        val routes =
+            hostRoutes(
+                listOf(
+                    page(
+                        "acme",
+                        "blog",
+                        "tenant-1",
+                        "environment-2",
+                        "service-1",
+                        environmentName = "staging",
+                        domains = listOf("staging.example.com"),
+                        default = false,
+                        deployed = false,
+                    ),
+                ),
+            )
+
+        val route = routes.drop(5).single()
+        route.handle
+            .filterIsInstance<CaddyRewrite>()
+            .single()
+            .uri shouldBe "/maintenance.html"
+        val fileServer = route.handle.filterIsInstance<CaddyFileServer>().single()
+        fileServer.root shouldBe "/srv/error-pages"
+        fileServer.statusCode shouldBe 503
     }
 
     @Test
@@ -408,13 +510,13 @@ class CaddyProxyManagerTest {
     @Test
     fun `a page route carries the resource fields identifying its page`() {
         val page =
-            Page(
+            page(
                 "acme",
                 "blog",
-                TenantResourceId("tenant-1"),
-                ServiceResourceId("service-1"),
-                emptyList(),
-                mapOf("tenant_resource_id" to "tenant-1", "service_resource_id" to "service-1"),
+                "tenant-1",
+                "environment-1",
+                "service-1",
+                logFields = mapOf("tenant_resource_id" to "tenant-1", "service_resource_id" to "service-1"),
             )
 
         val route =
@@ -434,13 +536,14 @@ class CaddyProxyManagerTest {
     @Test
     fun `a custom domain carries the same fields as the page it serves`() {
         val page =
-            Page(
+            page(
                 "acme",
                 "blog",
-                TenantResourceId("tenant-1"),
-                ServiceResourceId("service-1"),
-                listOf("www.acme.test"),
-                mapOf("service_resource_id" to "service-1"),
+                "tenant-1",
+                "environment-1",
+                "service-1",
+                domains = listOf("www.acme.test"),
+                logFields = mapOf("service_resource_id" to "service-1"),
             )
 
         val server = routes(listOf(page))

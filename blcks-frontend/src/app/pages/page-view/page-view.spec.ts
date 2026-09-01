@@ -62,7 +62,13 @@ describe('PageView', () => {
         environment: { id: 'environment-1', resourceId: null, name: 'default' },
       },
     ],
-    bucket: 'tenant1-my-site',
+    environments: [
+      {
+        environment: { id: 'environment-1', resourceId: 'env0000000001', name: 'default' },
+        bucket: 'tenant1-default-my-site',
+        deployed: true,
+      },
+    ],
     s3Endpoint: 'http://s3.blcks.local',
     accessKey: 'the-access-key',
     secretKey: 'the-secret-key',
@@ -122,7 +128,7 @@ describe('PageView', () => {
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Publish');
     // the publish variants are local sub tabs, not router children
     expect(el.querySelector('button.nav-link.active')?.textContent).toContain('Hugo');
-    expect(el.textContent).toContain('s3://tenant1-my-site');
+    expect(el.textContent).toContain('s3://tenant1-default-my-site');
     expect(el.textContent).toContain('endpoint=http://s3.blcks.local');
     // the summary stays visible above the tabs
     expect(el.querySelector('.status-text-running')?.textContent).toContain('ok');

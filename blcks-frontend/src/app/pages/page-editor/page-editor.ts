@@ -23,17 +23,15 @@ export class PageEditor {
   private readonly pagesService = inject(PagesControllerService);
 
   protected readonly loadPage: ServiceLoader = (id) =>
-    this.pagesService
-      .getPage(id)
-      .pipe(
-        map((page) => ({
-          ...page,
-          domains: page.domains.map((assigned) => ({
-            entity: assigned.domain.id,
-            environment: assigned.environment.id,
-          })),
+    this.pagesService.getPage(id).pipe(
+      map((page) => ({
+        ...page,
+        domains: page.domains.map((assigned) => ({
+          entity: assigned.domain.id,
+          environment: assigned.environment.id,
         })),
-      );
+      })),
+    );
 
   protected readonly savePage: ServiceSaver = (id, configuration) =>
     this.pagesService.updatePage(id, {

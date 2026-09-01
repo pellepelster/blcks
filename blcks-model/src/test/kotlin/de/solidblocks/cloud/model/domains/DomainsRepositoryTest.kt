@@ -133,8 +133,12 @@ class DomainsRepositoryTest
             val domain = repository.create(fixture.tenant.id, "example.com", adminPermissions())
 
             val assigned = repository.assign(domain.id, fixture.service.id, fixture.environment.id, adminPermissions())!!
-            assigned.assignment.shouldNotBeNull().service.id shouldBe fixture.service.id
-            assigned.assignment.shouldNotBeNull().environment.id shouldBe fixture.environment.id
+            assigned.assignment
+                .shouldNotBeNull()
+                .service.id shouldBe fixture.service.id
+            assigned.assignment
+                .shouldNotBeNull()
+                .environment.id shouldBe fixture.environment.id
 
             repository.list(fixture.service.id, adminPermissions()).map { it.id } shouldBe listOf(domain.id)
             repository.list(fixture.service.id, fixture.environment.id, adminPermissions()).map { it.id } shouldBe listOf(domain.id)
@@ -158,7 +162,9 @@ class DomainsRepositoryTest
             repository.assign(domain.id, fixture.service.id, fixture.environment.id, adminPermissions())
             val moved = repository.assign(domain.id, fixture.service.id, staging.id, adminPermissions())!!
 
-            moved.assignment.shouldNotBeNull().environment.id shouldBe staging.id
+            moved.assignment
+                .shouldNotBeNull()
+                .environment.id shouldBe staging.id
             repository.list(fixture.service.id, fixture.environment.id, adminPermissions()).shouldHaveSize(0)
             repository.list(fixture.service.id, staging.id, adminPermissions()).map { it.id } shouldBe listOf(domain.id)
         }

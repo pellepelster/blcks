@@ -82,8 +82,9 @@ class StoragePathTest {
         ModelConstants.pageDataDir(
             "/srv/pages",
             TenantResourceId("tenant-rid"),
+            EnvironmentResourceId("environment-rid"),
             ServiceResourceId("service-rid"),
-        ) shouldBe "/srv/pages/tenants/tenant-rid/services/service-rid/s3/data"
+        ) shouldBe "/srv/pages/tenants/tenant-rid/environments/environment-rid/services/service-rid/s3/data"
     }
 
     @Test
@@ -91,8 +92,9 @@ class StoragePathTest {
         ModelConstants.pageDataDir(
             "/srv/pages/",
             TenantResourceId("tenant-rid"),
+            EnvironmentResourceId("environment-rid"),
             ServiceResourceId("service-rid"),
-        ) shouldBe "/srv/pages/tenants/tenant-rid/services/service-rid/s3/data"
+        ) shouldBe "/srv/pages/tenants/tenant-rid/environments/environment-rid/services/service-rid/s3/data"
     }
 
     @Test

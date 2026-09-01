@@ -5,7 +5,9 @@ import de.solidblocks.base.entities.DomainId
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
+import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.domain.DomainService
+import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.metrics.MetricsRange
 import de.solidblocks.cloud.backend.model.NamedResourceReferenceResponse
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
@@ -15,6 +17,7 @@ import de.solidblocks.cloud.controller.services.pages.PagesService
 import de.solidblocks.cloud.controller.services.pages.model.CreatePageRequest
 import de.solidblocks.cloud.controller.services.pages.model.DomainAssignmentConfig
 import de.solidblocks.cloud.controller.services.pages.model.PageDomainResponse
+import de.solidblocks.cloud.controller.services.pages.model.PageEnvironmentResponse
 import de.solidblocks.cloud.controller.services.pages.model.PageMetricsResponse
 import de.solidblocks.cloud.controller.services.pages.model.PageResponse
 import de.solidblocks.cloud.controller.services.pages.model.PagesServiceConfig
@@ -43,6 +46,8 @@ class PagesController(
     private val caddyProxyManager: CaddyProxyManager,
     private val pagesService: PagesService,
     private val domainService: DomainService,
+    private val environmentService: EnvironmentService,
+    private val deploymentService: DeploymentService,
     private val pageMetricsService: PageMetricsService,
     private val baseConfiguration: SolidblocksBaseConfiguration,
 ) {
@@ -145,8 +150,8 @@ class PagesController(
         serviceService.get(ServiceId(id), permissions)?.takeIf { it.type == PagesService.TYPE }
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
-        // the option the domains are stored under is typed as a list of strings, and the
-        // configuration is persisted as json - the ids go over the boundary as strings
+        // the option the domains are stored under is a list of {entity, environment} objects,
+        // and the configuration is persisted as json - the ids go over the boundary as strings
         val updated =
             serviceService.update(
                 ServiceId(id),
@@ -192,9 +197,27 @@ class PagesController(
                 )
             }
 
+        // every environment the tenant has, whether or not the page runs there yet: the bucket
+        // is what a client publishes to, and publishing comes before the first rollout
+        val deployed =
+            deploymentService.listActive(page.id, permissions).map { it.environment.id }.toSet()
+        val environments =
+            environmentService.list(page.resourceGroup.tenant.id, permissions).map { environment ->
+                PageEnvironmentResponse(
+                    environment =
+                        NamedResourceReferenceResponse(
+                            id = environment.id.uuid.toString(),
+                            resourceId = environment.resourceId.id,
+                            name = environment.name.name,
+                        ),
+                    bucket = PagesService.bucket(tenantName, environment.name.name, page.name.name),
+                    deployed = environment.id in deployed,
+                )
+            }
+
         return page.toResponse(
             domains = domains,
-            bucket = PagesService.bucket(tenantName, page.name.name),
+            environments = environments,
             s3Endpoint = caddyProxyManager.s3Endpoint,
             accessKey = credentials.accessKey,
             secretKey = credentials.secretKey,

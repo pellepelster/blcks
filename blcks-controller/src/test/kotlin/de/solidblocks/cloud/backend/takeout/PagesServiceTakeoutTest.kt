@@ -29,7 +29,8 @@ import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.detachedHealth
 import de.solidblocks.cloud.model.detachedStatus
-import de.solidblocks.cloud.model.references.EnvironmentEntityReference
+import de.solidblocks.cloud.model.environments.EnvironmentEntity
+import de.solidblocks.cloud.model.environments.EnvironmentStatus
 import de.solidblocks.cloud.model.references.ResourceGroupEntityReference
 import de.solidblocks.cloud.model.references.ServiceEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -79,11 +80,13 @@ class PagesServiceTakeoutTest {
 
     private val tenantService = mock(TenantService::class.java)
 
+    private val environmentService = mock(EnvironmentService::class.java)
+
     private val service =
         PagesService(
             mock(CaddyProxyManager::class.java),
             serviceService,
-            mock(EnvironmentService::class.java),
+            environmentService,
             tenantService,
             mock(SecretService::class.java),
             mock(DomainService::class.java),
@@ -96,7 +99,7 @@ class PagesServiceTakeoutTest {
 
     private fun storedObject(content: String) = StoredObject(objectInfo("x")) { content.byteInputStream() }
 
-    /** The page being taken out; its bucket is `acme-blog`. */
+    /** The page being taken out; its bucket is `acme-default-blog`. */
     private val page = page("acme", "blog")
 
     /**
@@ -159,7 +162,7 @@ class PagesServiceTakeoutTest {
     @Test
     fun `a page that was never published takes out an empty archive rather than failing`() {
         `when`(storage.listObjects(anyString(), isNull(), isNull(), isNull(), anyInt()))
-            .thenThrow(NoSuchBucketException("acme-blog"))
+            .thenThrow(NoSuchBucketException("acme-default-blog"))
 
         takeOut()
 
@@ -179,17 +182,18 @@ class PagesServiceTakeoutTest {
 
     @Test
     fun `a bucket a second tenant's page also claims fails the takeout instead of exporting it`() {
-        // 'acme-my-site' reads as tenant 'acme' page 'my-site' just as well as tenant
-        // 'acme-my' page 'site', and a tenant name is picked at registration - so the
-        // second one is an attacker's to choose. Exporting whichever page the name
-        // happens to resolve to first would hand one tenant's files to the other.
+        // 'acme-default-my-site' reads as tenant 'acme' environment 'default' page 'my-site'
+        // just as well as tenant 'acme-default' environment 'my' page 'site', and a tenant
+        // name is picked at registration - so the second one is an attacker's to choose.
+        // Exporting whichever page the name happens to resolve to first would hand one
+        // tenant's files to the other.
         val mine = page("acme", "my-site")
-        val theirs = page("acme-my", "site")
+        val theirs = page("acme-default", "site", environmentName = "my")
         hostPages(mine, theirs)
 
         shouldThrow<IllegalStateException> {
             takeOut(mine)
-        }.message shouldContain "does not unambiguously own its bucket 'acme-my-site'"
+        }.message shouldContain "does not unambiguously own its bucket 'acme-default-my-site'"
 
         verify(storage, never()).listObjects(anyString(), isNull(), isNull(), isNull(), anyInt())
     }
@@ -210,9 +214,13 @@ class PagesServiceTakeoutTest {
 
     private fun <T> eq(value: T): T = org.mockito.ArgumentMatchers.eq(value)
 
-    /** A page service together with the tenant it belongs to - both sides of its bucket name. */
+    /**
+     * A page service together with the tenant and the environment it publishes through -
+     * the three parts of its bucket name.
+     */
     private data class Page(
         val tenant: TenantEntity,
+        val environment: EnvironmentEntity,
         val service: ServiceEntity,
     )
 
@@ -228,13 +236,30 @@ class PagesServiceTakeoutTest {
             environments = emptyList(),
         )
 
+    private fun environment(
+        tenant: TenantEntity,
+        name: String,
+    ) = EnvironmentEntity(
+        id = EnvironmentId(UUID.randomUUID()),
+        name = EnvironmentName(name),
+        resourceId = EnvironmentResourceId("environment1"),
+        logsProjectId = LogsProjectId(1),
+        health = health(),
+        status = detachedStatus(EnvironmentStatus.ok, timestamp = NOW),
+        tenant = tenant.toReference(),
+        publicDefault = true,
+        created = NOW,
+    )
+
     private fun page(
         tenant: TenantEntity,
         name: String,
+        environmentName: String = "default",
     ): Page {
         val id = ServiceId(UUID.randomUUID())
         return Page(
             tenant,
+            environment(tenant, environmentName),
             ServiceEntity(
                 id = id,
                 name = ServiceName(name),
@@ -253,7 +278,8 @@ class PagesServiceTakeoutTest {
     private fun page(
         tenantName: String,
         pageName: String,
-    ) = page(tenant(tenantName), pageName)
+        environmentName: String = "default",
+    ) = page(tenant(tenantName), pageName, environmentName)
 
     /** Makes [pages] the pages the lookups behind `pageForBucket` find. */
     private fun hostPages(vararg pages: Page) {
@@ -262,6 +288,8 @@ class PagesServiceTakeoutTest {
             `when`(tenantService.getByName(tenant.name, adminPermissions())).thenReturn(tenant)
             `when`(serviceService.listByType(tenant.id, PagesService.TYPE, tenantPermissions(tenant.name)))
                 .thenReturn(hosted.map { it.service })
+            `when`(environmentService.list(tenant.id, tenantPermissions(tenant.name)))
+                .thenReturn(hosted.map { it.environment }.distinctBy { it.name })
         }
     }
 
@@ -293,14 +321,7 @@ class PagesServiceTakeoutTest {
             server = null,
             version = 1,
             supersededBy = null,
-            environment =
-                EnvironmentEntityReference(
-                    EnvironmentId(UUID.randomUUID()),
-                    EnvironmentResourceId("environment1"),
-                    EnvironmentName("default"),
-                    tenant,
-                    LogsProjectId(1),
-                ),
+            environment = page.environment.toReference(),
             created = NOW,
             health = health(),
             status = detachedStatus(DeploymentStatus.ok, timestamp = NOW),

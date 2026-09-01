@@ -31,11 +31,9 @@ when it is fixed.
   services and artifacts do not (or only partly), so `srn:*:t1:*:env1:*` sees
   all users, domains and services of tenant `t1`. Document this in
   ARCHITECTURE.md, or apply the segments.
-- **Raw ids where a reference belongs.** `DomainEntity.tenant` / `service` and
-  `User.tenant` are `TenantId` / `ServiceId`; every other entity carries a
-  `TenantEntityReference`, and the domains query already joins `tenants`.
-  `StatusEntity.entity` and `HealthEntity.entity` are bare `UUID`s; use
-  `AnyEntityId`.
+- **Raw ids where a reference belongs.** `User.tenant` is a `TenantId`; every other
+  entity carries a `TenantEntityReference`. `StatusEntity.entity` and
+  `HealthEntity.entity` are bare `UUID`s; use `AnyEntityId`.
 - **`create(name: String)` on the named repositories.** ARCHITECTURE.md says a
   repository takes `<Entity>Name`; they take `String` and validate again.
 - **`ArtifactType.retainsHistory` is not applied.** The doc says a type that

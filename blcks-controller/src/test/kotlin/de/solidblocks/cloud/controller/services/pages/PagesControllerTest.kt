@@ -5,6 +5,7 @@ import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
+import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.health.EntityHealthService
@@ -22,6 +23,7 @@ import de.solidblocks.cloud.controller.testsupport.permissions
 import de.solidblocks.cloud.controller.testsupport.seedOkStatus
 import de.solidblocks.cloud.controller.testsupport.tenantPrincipal
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
+import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.services.ServiceStatus
@@ -52,6 +54,7 @@ class PagesControllerTest
         private val pagesService: PagesService,
         private val domainService: DomainService,
         private val environmentService: EnvironmentService,
+        private val deploymentService: DeploymentService,
         private val pageMetricsService: PageMetricsService,
     ) {
         private val controller =
@@ -60,6 +63,8 @@ class PagesControllerTest
                 caddyProxyManager,
                 pagesService,
                 domainService,
+                environmentService,
+                deploymentService,
                 pageMetricsService,
                 SolidblocksBaseConfiguration(
                     sslDisable = true,
@@ -83,8 +88,9 @@ class PagesControllerTest
 
             pages.keys shouldBe setOf("with-status", "without-status")
             pages["with-status"]!!.status shouldBe ServiceStatus.ok
-            // the publish coordinates a client needs
-            pages["with-status"]!!.bucket shouldBe "${tenant.name.name}-with-status"
+            // the publish coordinates a client needs: one bucket per environment
+            pages["with-status"]!!.environments.map { it.bucket } shouldBe
+                listOf("${tenant.name.name}-${ModelConstants.DEFAULT_ENVIRONMENT_NAME}-with-status")
             pages["with-status"]!!.s3Endpoint shouldBe caddyProxyManager.s3Endpoint
             val credentials = pagesService.credentials(page.id)!!
             pages["with-status"]!!.accessKey shouldBe credentials.accessKey
@@ -104,7 +110,10 @@ class PagesControllerTest
 
             response.name shouldBe "fresh"
             response.type shouldBe PagesService.TYPE
-            response.bucket shouldBe "${tenant.name.name}-fresh"
+            response.environments.map { it.bucket } shouldBe
+                listOf("${tenant.name.name}-${ModelConstants.DEFAULT_ENVIRONMENT_NAME}-fresh")
+            // nothing is rolled out until the page is deployed like any other service
+            response.environments.map { it.deployed } shouldBe listOf(false)
             response.domains.shouldBeEmpty()
             val created = serviceService.get(ServiceId(UUID.fromString(response.id)), tenant.permissions)!!
             response.accessKey shouldBe pagesService.credentials(created.id)!!.accessKey
@@ -146,7 +155,10 @@ class PagesControllerTest
             response.domains.map { it.domain.name } shouldBe listOf("posted.example.com")
             response.domains.map { it.environment.name } shouldBe listOf(environment.name.name)
             response.endpoints shouldContain "http://posted.example.com"
-            domainService.get(domain.id, adminPermissions())!!.assignment!!.service.id shouldBe page.id
+            domainService
+                .get(domain.id, adminPermissions())!!
+                .assignment!!
+                .service.id shouldBe page.id
         }
 
         // the list is the complete set, so an empty one is an unassign rather than a no-op

@@ -12,11 +12,13 @@ import de.solidblocks.caddy.model.CaddyActiveHealthCheck
 import de.solidblocks.caddy.model.CaddyConfig
 import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.domain.DomainService
+import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.services.pages.PagesService
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
+import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
@@ -55,6 +57,7 @@ class CaddyProxyManager(
     @Lazy private val serviceService: ServiceService,
     @Lazy private val domainService: DomainService,
     @Lazy private val deploymentService: DeploymentService,
+    @Lazy private val environmentService: EnvironmentService,
     private val s3Properties: S3Properties,
     /** Directory the maintenance page is visible under *inside Caddy*. */
     @Value("\${caddy.error-pages-root:/srv/error-pages}")
@@ -258,23 +261,38 @@ class CaddyProxyManager(
                 }
 
                 pages.forEach { page ->
-                    route {
-                        host(pageHost(page.tenantName, page.pageName))
-                        page.logFields.forEach { (key, value) -> logField(key, value) }
-                        fileServer(root = pageRoot(page.tenantResourceId, page.serviceResourceId), indexNames = listOf("index.html"))
-                        terminal()
-                    }
+                    // the page host serves the tenant's default environment; every other
+                    // environment is reached through the domains assigned to it
+                    val hosts =
+                        if (page.default) {
+                            listOf(pageHost(page.tenantName, page.pageName)) + page.domains
+                        } else {
+                            page.domains
+                        }
 
-                    // custom domains reach the same page, so they carry the same fields:
-                    // the host name alone does not identify the resource behind them
-                    page.domains.forEach { domain ->
+                    // one route per host, all carrying the same fields: the host name alone
+                    // does not identify the page and environment behind it
+                    hosts.forEach { name ->
                         route {
-                            host(domain)
+                            host(name)
                             page.logFields.forEach { (key, value) -> logField(key, value) }
-                            fileServer(
-                                root = pageRoot(page.tenantResourceId, page.serviceResourceId),
-                                indexNames = listOf("index.html"),
-                            )
+                            if (page.deployed) {
+                                fileServer(
+                                    root =
+                                        pageRoot(
+                                            page.tenantResourceId,
+                                            page.environmentResourceId,
+                                            page.serviceResourceId,
+                                        ),
+                                    indexNames = listOf("index.html"),
+                                )
+                            } else {
+                                // a domain is assigned before the first rollout, so the name
+                                // resolves and its certificate is issued while there is still
+                                // nothing to serve
+                                rewrite("/maintenance.html")
+                                fileServer(root = errorPagesRoot, statusCode = 503)
+                            }
                             terminal()
                         }
                     }

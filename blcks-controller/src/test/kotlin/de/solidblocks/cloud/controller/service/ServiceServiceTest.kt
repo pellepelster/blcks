@@ -449,9 +449,9 @@ class ServiceServiceTest
             validatingServiceManager.afterCreateCalls.none { it.first.name == ServiceName("rejected-hook") } shouldBe true
         }
 
-        @Test
         // a page is rolled out through the deployment endpoint like every other type; creating
         // or updating one changes what is stored, never what is running
+        @Test
         fun `creating and updating a page service deploys nothing on its own`() {
             val tenant = provisionTenant()
 

@@ -94,19 +94,21 @@ class PagesService(
         )
 
     /**
-     * A page's buckets are named after it, so two pages of one tenant sharing a name would
-     * share their content - the name has to be unique across the tenant, not only within a
-     * resource group.
+     * A page publishes to one bucket per environment, and a bucket name has to lead back to
+     * exactly one page, so every bucket the new page would claim has to be free. Checking the
+     * claim rather than the name alone also catches the page of another tenant whose name
+     * happens to render the same bucket (see [pageForBucket]).
      */
     override fun validateOnCreate(
         tenant: TenantEntityReference,
         name: String,
         configuration: Map<String, Any>,
     ): List<ErrorMessage> {
+        val permissions = ResourcePermissions.tenantPermissions(tenant.name)
         val taken =
-            serviceService
-                .listByType(tenant.id, TYPE, ResourcePermissions.tenantPermissions(tenant.name))
-                .any { it.name.name == name }
+            environmentService.list(tenant.id, permissions).any { environment ->
+                pagesClaimingBucket(bucket(tenant.name.name, environment.name.name, name)).isNotEmpty()
+            }
 
         return if (taken) {
             listOf(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "a page with this name already exists"))

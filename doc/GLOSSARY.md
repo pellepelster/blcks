@@ -38,8 +38,9 @@ service has a type and a configuration.
 `java-spring` or `postgresql-standalone`. One `ServiceManager` in the controller
 owns each type.
 
-**pages** - The service type for static websites. A page serves files from its
-own bucket, on the domains that point at it.
+**pages** - The service type for static websites. A page has one bucket for each
+environment, and it serves the files of that bucket on the domains that are assigned
+to that environment.
 
 **java-spring** - The service type for Spring Boot applications. The service runs
 the jar or the distribution archive that the tenant uploads.
@@ -103,7 +104,13 @@ Server types are global, and not part of a tenant.
 **provider** - The place that machines come from, such as `hetzner-cloud`,
 `libvirt` or `aws`.
 
-**domain** - A DNS name that a tenant owns. A domain can connect to one service.
+**domain** - A DNS name that a tenant owns. A domain is assigned to one service in
+one environment.
+
+**domain assignment** - The record that a domain serves one service in one
+environment. A domain has one assignment or none. The environment does not have to
+have a deployment: you assign a domain before the first rollout, and the domain shows
+the maintenance page until the environment has a deployment.
 
 ## Connect
 

@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.caddy
 
+import de.solidblocks.base.entities.EnvironmentResourceId
 import de.solidblocks.base.entities.ServiceResourceId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.base.entities.TenantResourceId
@@ -98,6 +99,7 @@ class CaddyProxyManagerIntegrationTest
         private val tenantProvisioner: TenantProvisioner,
         private val tenantService: TenantService,
         private val pagesService: PagesService,
+        private val environmentService: de.solidblocks.cloud.backend.environment.EnvironmentService,
     ) {
         @TestConfiguration
         @EnableWebSecurity
@@ -176,7 +178,8 @@ class CaddyProxyManagerIntegrationTest
                     ResourcePermissions.tenantPermissions(tenant.name),
                 )
             val credentials = pagesService.credentials(page.id)!!
-            val bucket = PagesService.bucket(tenantName, page.name.name)
+            val environment = environmentService.getDefault(tenant.id, adminPermissions())!!
+            val bucket = PagesService.bucket(tenantName, environment.name.name, page.name.name)
 
             val headers = signedS3Headers(caddyProxyManager.s3Host, "/$bucket", credentials)
             val response =
@@ -209,14 +212,31 @@ class CaddyProxyManagerIntegrationTest
         fun `a page is served from its own data directory`() {
             // the storage layout the S3 backend writes, keyed by resource ids
             val pageData =
-                Path.of(ModelConstants.pageDataDir(pagesRoot.toString(), TenantResourceId("tenant-1"), ServiceResourceId("service-1")))
+                Path.of(
+                    ModelConstants.pageDataDir(
+                        pagesRoot.toString(),
+                        TenantResourceId("tenant-1"),
+                        EnvironmentResourceId("environment-1"),
+                        ServiceResourceId("service-1"),
+                    ),
+                )
             Files.createDirectories(pageData)
             Files.writeString(pageData.resolve("index.html"), "<h1>acme blog</h1>")
 
             caddyManager.updateApps(
                 caddyProxyManager.config(
                     listOf(
-                        CaddyProxyManager.Page("acme", "blog", TenantResourceId("tenant-1"), ServiceResourceId("service-1"), emptyList()),
+                        CaddyProxyManager.Page(
+                            "acme",
+                            "blog",
+                            "default",
+                            TenantResourceId("tenant-1"),
+                            EnvironmentResourceId("environment-1"),
+                            ServiceResourceId("service-1"),
+                            emptyList(),
+                            default = true,
+                            deployed = true,
+                        ),
                     ),
                 ),
             )

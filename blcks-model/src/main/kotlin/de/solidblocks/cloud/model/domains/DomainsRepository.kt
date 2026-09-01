@@ -170,7 +170,11 @@ class DomainsRepository(
             .set(SERVICE_DOMAINS.ENVIRONMENT, environment.uuid)
             .execute()
 
-        dsl.update(DOMAINS).set(DOMAINS.UPDATED, modelNow()).where(DOMAINS.ID.eq(id.uuid)).execute()
+        dsl
+            .update(DOMAINS)
+            .set(DOMAINS.UPDATED, modelNow())
+            .where(DOMAINS.ID.eq(id.uuid))
+            .execute()
 
         return get(id, permissions)
     }
@@ -184,7 +188,11 @@ class DomainsRepository(
         get(id, permissions) ?: return null
 
         dsl.deleteFrom(SERVICE_DOMAINS).where(SERVICE_DOMAINS.DOMAIN.eq(id.uuid)).execute()
-        dsl.update(DOMAINS).set(DOMAINS.UPDATED, modelNow()).where(DOMAINS.ID.eq(id.uuid)).execute()
+        dsl
+            .update(DOMAINS)
+            .set(DOMAINS.UPDATED, modelNow())
+            .where(DOMAINS.ID.eq(id.uuid))
+            .execute()
 
         return get(id, permissions)
     }

@@ -1,10 +1,11 @@
-import { Component } from '@angular/core';
+import { Component, Injectable } from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { Observable, of } from 'rxjs';
 
 import { DropdownChoice, EnvironmentEntityListConfigurationOption } from '../api';
 import {
   EntitySource,
+  EntitySourceRegistry,
   EnvironmentEntityListSelect,
   provideEntitySource,
 } from '../dynamic-form';
@@ -20,6 +21,7 @@ const OPTION: EnvironmentEntityListConfigurationOption = {
 };
 
 /** Stands in for the backend: the tenant's domains. */
+@Injectable()
 class StubDomains implements EntitySource {
   choices(): Observable<DropdownChoice[]> {
     return of([
@@ -31,6 +33,7 @@ class StubDomains implements EntitySource {
 }
 
 /** Stands in for the backend: the tenant's environments. */
+@Injectable()
 class StubEnvironments implements EntitySource {
   choices(): Observable<DropdownChoice[]> {
     return of([
@@ -44,7 +47,12 @@ class StubEnvironments implements EntitySource {
 @Component({
   selector: 'blcks-environment-entity-list-select-stories',
   imports: [EnvironmentEntityListSelect],
+  // the registry is normally a root service reading the root injector's sources; provided
+  // here it reads the stubs below it instead, which is what makes the story self-contained
   providers: [
+    EntitySourceRegistry,
+    StubDomains,
+    StubEnvironments,
     provideEntitySource('domains', StubDomains),
     provideEntitySource('environments', StubEnvironments),
   ],

@@ -53,6 +53,10 @@ Which entities appear follows from the context, not from preference:
   and no environment appears. A service is not scoped to an environment - it is
   owned by a resource group under a tenant, and an environment reaches it only
   through a deployment.
+- **A page's published files are the exception**: a page holds different content in
+  each environment, and the domains assigned to an environment serve that content,
+  so the environment appears. The bucket a client publishes to names it as well:
+  `<tenant name>-<environment name>-<page name>`.
 - Data owned by a tenant and nothing smaller stops at the tenant directory.
 
 The last segment is always the **data type**, owned exclusively by one subsystem, so

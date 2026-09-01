@@ -3,6 +3,17 @@
     <div class="card-body">
       <p class="text-muted mb-2">{{ t().pages.publish.targetHint }}</p>
 
+      <!-- each environment publishes to a bucket of its own, so the target says which one -->
+      @if (choices().length > 0) {
+        <div class="mb-3">
+          <blcks-environment-picker
+            [choices]="choices()"
+            [selected]="selected()"
+            (selectedChange)="select($event)"
+          />
+        </div>
+      }
+
       <div class="terminal mb-3">
         <div class="terminal__bar">
           <span class="dot dot--g"></span>

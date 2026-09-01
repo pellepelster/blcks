@@ -30,7 +30,7 @@ class PageBucketAccessCallback(
         key: String?,
     ): S3AccessResult {
         val page = pagesService.pageForBucket(bucket) ?: return S3AccessResult.NO_SUCH_BUCKET
-        val credentials = pagesService.credentials(page.id) ?: return S3AccessResult.DENIED
+        val credentials = pagesService.credentials(page.service.id) ?: return S3AccessResult.DENIED
         return if (credentials.accessKey == accessKeyId) S3AccessResult.GRANTED else S3AccessResult.DENIED
     }
 }

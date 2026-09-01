@@ -60,7 +60,11 @@ class PagesServiceDomainsTest
         private fun assignedIn(
             domain: DomainId,
             environment: EnvironmentEntity,
-        ) = domainService.get(domain, adminPermissions())!!.assignment.shouldNotBeNull().environment.id shouldBe environment.id
+        ) = domainService
+            .get(domain, adminPermissions())!!
+            .assignment
+            .shouldNotBeNull()
+            .environment.id shouldBe environment.id
 
         @Test
         fun `updating a page with selected domains assigns them and deselection unassigns`() {
@@ -71,7 +75,11 @@ class PagesServiceDomainsTest
 
             serviceService.update(page.id, domains(domain.id to environment.id), tenant.permissions)
 
-            domainService.get(domain.id, adminPermissions())!!.assignment.shouldNotBeNull().service.id shouldBe page.id
+            domainService
+                .get(domain.id, adminPermissions())!!
+                .assignment
+                .shouldNotBeNull()
+                .service.id shouldBe page.id
             assignedIn(domain.id, environment)
             domainService.listForService(page.id, adminPermissions()).map { it.id } shouldBe listOf(domain.id)
             // the assignment is overlaid on configuration reads, not stored in the config json
@@ -122,7 +130,11 @@ class PagesServiceDomainsTest
 
             serviceService.update(page.id, mapOf("other" to "value"), tenant.permissions)
 
-            domainService.get(domain.id, adminPermissions())!!.assignment.shouldNotBeNull().service.id shouldBe page.id
+            domainService
+                .get(domain.id, adminPermissions())!!
+                .assignment
+                .shouldNotBeNull()
+                .service.id shouldBe page.id
         }
 
         @Test
