@@ -18,9 +18,9 @@ describe('LocalDateTimePipe', () => {
     expect(pipe.transform('not-a-date')).toBe('not-a-date');
   });
 
-  it('returns an empty string for nullish or empty input', () => {
-    expect(pipe.transform(null)).toBe('');
-    expect(pipe.transform(undefined)).toBe('');
-    expect(pipe.transform('')).toBe('');
+  it('returns the empty-value dash for nullish or empty input', () => {
+    expect(pipe.transform(null)).toBe('-');
+    expect(pipe.transform(undefined)).toBe('-');
+    expect(pipe.transform('')).toBe('-');
   });
 });

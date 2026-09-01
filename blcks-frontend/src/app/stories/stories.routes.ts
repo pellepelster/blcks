@@ -24,6 +24,18 @@ export const storyRoutes: Routes = [
     loadComponent: () => import('./publish-stories').then((m) => m.PublishStories),
   },
   {
+    path: 'stories/paginator',
+    loadComponent: () => import('./paginator-stories').then((m) => m.PaginatorStories),
+  },
+  {
+    path: 'stories/wizard-shell',
+    loadComponent: () => import('./wizard-shell-stories').then((m) => m.WizardShellStories),
+  },
+  {
+    path: 'stories/resource-list',
+    loadComponent: () => import('./resource-list-stories').then((m) => m.ResourceListStories),
+  },
+  {
     path: 'stories/copy-button',
     loadComponent: () => import('./copy-button-stories').then((m) => m.CopyButtonStories),
   },

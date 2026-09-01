@@ -282,8 +282,8 @@ export class ServiceView {
     ) {
       return '-';
     }
-    if (type === 'boolean') {
-      return value ? 'yes' : 'no';
+    if (type === OPTION_TYPE.boolean) {
+      return value ? this.t().common.yes : this.t().common.no;
     }
     if (type === OPTION_TYPE.list) {
       // the same summary the editor labels an item card with, so a database reads the same
