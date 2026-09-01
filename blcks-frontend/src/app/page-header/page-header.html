@@ -1,7 +1,10 @@
 <div class="page-header d-flex align-items-start justify-content-between">
   <div>
     <h1 class="mb-1">{{ title() }}</h1>
-    <div class="page-subtitle">{{ subtitle() }}</div>
+    <!-- a page whose heading says it all leaves this out rather than reserving a blank line -->
+    @if (subtitle()) {
+      <div class="page-subtitle">{{ subtitle() }}</div>
+    }
   </div>
   <div class="page-actions"><ng-content /></div>
 </div>

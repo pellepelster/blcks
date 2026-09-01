@@ -15,7 +15,8 @@ export { HealthColorPipe, StatusColorPipe } from './entity-status/status-color.p
 export { HealthLabelPipe, StatusLabelPipe } from './entity-status/status-label.pipe';
 export { statusTone, type EntityStatusTone, type StatusTone } from './entity-status/status-tone';
 export { LocalDateTimePipe } from './local-date-time.pipe';
-export { ServiceTypeLabelPipe } from './service-type-label.pipe';
+export { ServiceTypeLabelPipe, serviceTypeLabel } from './service-type-label.pipe';
+export { serviceListTitle, serviceTitle } from './service-title';
 export { load, loaded, loadOn, poll, type LoadTarget } from './load';
 export { saveBlob } from './download';
 export { formatMemory, formatDisk, formatCount, formatPercent, formatBytes } from './format';

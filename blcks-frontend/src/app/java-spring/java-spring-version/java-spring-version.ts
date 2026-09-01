@@ -12,7 +12,7 @@ import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
 import { ServiceLoader } from '../../services/editable-service';
 import { ServiceView } from '../../services/service-view/service-view';
-import { EntityOverviewPanel } from '../../shared';
+import { EntityOverviewPanel, serviceTitle } from '../../shared';
 
 /**
  * One stored configuration version of a java-spring service, read-only. The newest version
@@ -29,7 +29,8 @@ import { EntityOverviewPanel } from '../../shared';
   templateUrl: './java-spring-version.html',
 })
 export class JavaSpringVersion {
-  protected readonly t = inject(Translations).messages;
+  private readonly translations = inject(Translations);
+  protected readonly t = this.translations.messages;
 
   private readonly javaSpringService = inject(JavaSpringControllerService);
   private readonly serviceService = inject(ServicesControllerService);
@@ -48,6 +49,11 @@ export class JavaSpringVersion {
   );
 
   protected readonly serviceName = signal('');
+
+  /** The version this page is of, named the way every other service view names itself. */
+  protected readonly title = computed(() =>
+    serviceTitle(this.translations, 'java-spring', this.serviceName(), this.version()),
+  );
   protected readonly versions = signal<ServiceVersionResponse[]>([]);
   protected readonly versionsLoaded = signal(false);
   /** The history could not be read, which is not the same as the version not being in it. */

@@ -31,6 +31,7 @@ import {
   populateForm,
 } from '../../dynamic-form';
 import { OPTION_TYPE } from '../../dynamic-form/wizard-form';
+import { ServiceTypeLabelPipe } from '../../shared';
 
 /**
  * Generic, config-driven service editor. It loads the service together with the
@@ -44,7 +45,7 @@ import { OPTION_TYPE } from '../../dynamic-form/wizard-form';
  */
 @Component({
   selector: 'blcks-service-editor',
-  imports: [ConfigContainer, RouterLink, FormErrors, PageHeader],
+  imports: [ConfigContainer, RouterLink, FormErrors, PageHeader, ServiceTypeLabelPipe],
   templateUrl: './service-editor.html',
   providers: [{ provide: DynamicFormModel, useExisting: ServiceEditor }],
 })

@@ -4,7 +4,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
 import { ServiceDeploy } from '../../services/service-deploy/service-deploy';
-import { EntityOverviewPanel } from '../../shared';
+import { EntityOverviewPanel, serviceTitle } from '../../shared';
 import { JavaSpringStore } from '../java-spring-store';
 
 /**
@@ -32,7 +32,8 @@ import { JavaSpringStore } from '../java-spring-store';
   providers: [JavaSpringStore],
 })
 export class JavaSpringView {
-  protected readonly t = inject(Translations).messages;
+  private readonly translations = inject(Translations);
+  protected readonly t = this.translations.messages;
 
   protected readonly store = inject(JavaSpringStore);
 
@@ -59,6 +60,16 @@ export class JavaSpringView {
    * read off the history the header already loads. Null until that answer is in - version 0 is
    * a real version and a falsy number, so callers test against null.
    */
+  /** What this view is of: the kind of service, its name and the version it currently is. */
+  protected readonly title = computed(() =>
+    serviceTitle(
+      this.translations,
+      this.service()?.type,
+      this.service()?.name,
+      this.currentVersion(),
+    ),
+  );
+
   protected readonly currentVersion = computed(() => {
     const stored = this.versions();
     return stored.length > 0 ? stored[stored.length - 1].version : null;

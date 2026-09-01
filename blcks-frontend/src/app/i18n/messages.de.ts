@@ -69,6 +69,8 @@ export const de: Messages = {
       expired: 'abgelaufen',
     },
     // Phrased as availability, to match the Verfügbarkeit column heading.
+    serviceTitle: '{type}-Service {name} Version {version}',
+    serviceListTitle: '{type}-Services',
     serviceType: {
       'java-spring': 'Java Spring',
       'postgresql-standalone': 'PostgreSQL',

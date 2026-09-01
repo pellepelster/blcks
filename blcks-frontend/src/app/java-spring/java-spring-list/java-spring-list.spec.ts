@@ -61,6 +61,13 @@ describe('JavaSpringList', () => {
 
   // the columns name the environments the service runs in, not the service entity's own status
   // and health, which are written `ok` and `healthy` for every service whatever runs
+  // the heading names the type the way a reader knows it, like the views and the other lists
+  it('is titled after the type it lists', () => {
+    const el = render(() => flushList([service()]));
+
+    expect(el.querySelector('h1')?.textContent?.trim()).toBe('Java Spring services');
+  });
+
   it('lists the services returned by the API with the environments they run in', () => {
     const el = render(() => flushList([service()]));
     expect(el.textContent).toContain('checkout');

@@ -93,7 +93,12 @@ describe('JavaSpringView', () => {
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('my-api');
+    // the heading says what kind of thing this is, what it is called and which version it is
+    expect(el.querySelector('h1')?.textContent?.trim()).toBe(
+      'Java Spring service my-api version 0',
+    );
+    // the type is in the heading now, so the sentence that used to repeat it is gone
+    expect(el.querySelector('.page-subtitle')).toBeNull();
     expect(el.textContent).toContain('Created');
     expect(el.textContent).toContain('Updated');
     expect(el.querySelectorAll('.status-text-running')).toHaveLength(2); // status + health

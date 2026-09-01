@@ -1,6 +1,16 @@
 import { inject, Pipe, PipeTransform } from '@angular/core';
 
-import { Translations } from '../i18n';
+import { type Messages, Translations } from '../i18n';
+
+/**
+ * The name a reader knows a service type by, for the callers that hold the catalog already - the
+ * pipe below, and the title of a service view. A type the catalog has not learned yet is returned
+ * as it arrived.
+ */
+export function serviceTypeLabel(messages: Messages, type: string): string {
+  const labels: Record<string, string> = messages.common.serviceType;
+  return labels[type] ?? type;
+}
 
 /**
  * Renders a service type as the name a reader knows it by: `java-spring` as "Java Spring",
@@ -20,7 +30,6 @@ export class ServiceTypeLabelPipe implements PipeTransform {
   private readonly messages = inject(Translations).messages;
 
   transform(type: string): string {
-    const labels: Record<string, string> = this.messages().common.serviceType;
-    return labels[type] ?? type;
+    return serviceTypeLabel(this.messages(), type);
   }
 }

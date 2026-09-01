@@ -5,7 +5,7 @@
     <div class="alert alert-danger" role="alert">{{ t().services.editor.notFound }}</div>
     <a [routerLink]="serviceRoute()" class="btn btn-link px-0">{{ t().services.editor.back }}</a>
   } @else {
-    <blcks-page-header [title]="serviceName()" [subtitle]="selected()!.type">
+    <blcks-page-header [title]="serviceName()" [subtitle]="selected()!.type | serviceTypeLabel">
       <button type="button" [routerLink]="serviceRoute()" class="btn btn-link px-0">
         × {{ t().common.cancel }}
       </button>

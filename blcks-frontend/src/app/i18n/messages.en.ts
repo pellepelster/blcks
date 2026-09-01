@@ -91,6 +91,10 @@ export const en = {
      * the canonical term in urls, routes and configuration; these are the same words the
      * navigation uses.
      */
+    /** The heading of a service view; see `serviceTitle`. */
+    serviceTitle: '{type} service {name} version {version}',
+    /** The heading of a type's own list; see `serviceListTitle`. */
+    serviceListTitle: '{type} services',
     serviceType: {
       'java-spring': 'Java Spring',
       'postgresql-standalone': 'PostgreSQL',

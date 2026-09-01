@@ -1,5 +1,5 @@
 <div class="page pb-0">
-  <blcks-page-header [title]="service()?.name ?? ''" [subtitle]="t().pages.view.subtitle">
+  <blcks-page-header [title]="title()">
     <div class="btn-group btn-group-sm" role="group" [attr.aria-label]="t().pages.view.actions">
       <a routerLink="edit" class="btn btn-primary">✎ {{ t().pages.view.edit }}</a>
       <!-- version 0 is a real version and a falsy number, so the guard is explicit -->

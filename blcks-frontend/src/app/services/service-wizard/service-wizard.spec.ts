@@ -79,7 +79,8 @@ describe('ServiceWizard', () => {
     const el = render();
 
     expect(el.textContent).toContain('Choose a service type');
-    expect(el.querySelector('.type-card')?.textContent).toContain('pages');
+    // the card names the type the way a reader knows it, not by the id that addresses the route
+    expect(el.querySelector('.type-card')?.textContent).toContain('Pages');
   });
 
   it('skips the type chooser when the requested type exists', () => {
@@ -104,7 +105,7 @@ describe('ServiceWizard', () => {
     const el = render([PAGES_CONFIG, UNCREATABLE_CONFIG]);
 
     const types = Array.from(el.querySelectorAll('.type-card')).map((card) => card.textContent);
-    expect(types.join()).toContain('pages');
+    expect(types.join()).toContain('Pages');
     expect(types.join()).not.toContain('surprise');
   });
 
