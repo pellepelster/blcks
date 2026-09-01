@@ -77,7 +77,16 @@ describe('PostgresqlStandaloneView', () => {
         deployment: 'dep-1',
         host: '10.0.0.1',
         password: 'secret',
-        databases: [],
+        databases: [
+          {
+            name: 'orders',
+            owner: 'orders',
+            password: 'owner-secret',
+            adminUser: 'orders_admin',
+            adminPassword: 'admin-secret',
+            users: [],
+          },
+        ],
       },
     ],
   };
@@ -227,7 +236,13 @@ describe('PostgresqlStandaloneView', () => {
     // the other environment is another machine, reached at another address and with its own
     // password - a credential of one environment never opens the other
     expect(el.textContent).toContain('10.0.0.1');
-    expect(el.textContent).toContain('postgresql://rds:dev-secret@10.0.0.1:5432/postgres');
+    expect(el.textContent).toContain('jdbc:postgresql://10.0.0.1:5432/postgres');
+
+    (el.querySelector('.secret-value__button') as HTMLButtonElement).click();
+    harness.detectChanges();
+
+    expect(el.textContent).toContain('dev-secret');
+    expect(el.textContent).not.toContain('prod-secret');
   });
 
   it('shows the connection details on the connection tab', async () => {
@@ -242,8 +257,68 @@ describe('PostgresqlStandaloneView', () => {
     expect(el.textContent).toContain('10.0.0.1');
     expect(el.textContent).toContain('5432');
     expect(el.textContent).toContain('rds');
-    expect(el.textContent).toContain('postgresql://rds:secret@10.0.0.1:5432/postgres');
+    // a driver on the jvm takes the url without the account in it
+    expect(el.textContent).toContain('jdbc:postgresql://10.0.0.1:5432/postgres');
+    // who this connects as is said, because two of the sub tabs differ only in their values
+    expect(el.textContent).toContain('Connect to database "postgres" as the superuser.');
+    // the instance first, then one sub tab per database it holds
+    expect(ways(el)).toEqual(['General', 'orders']);
+    expect(
+      el.querySelector('blcks-postgresql-standalone-connection button.nav-link.active')
+        ?.textContent,
+    ).toContain('General');
   });
+
+  /** A password on screen is read by whoever is behind the reader; see the shared secret value. */
+  it('hides the superuser password until the reader asks for it', async () => {
+    const harness = await RouterTestingHarness.create(
+      '/services/postgresql-standalone/1/connection',
+    );
+
+    flushCommon();
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    expect(el.textContent).not.toContain('secret');
+
+    (el.querySelector('.secret-value__button') as HTMLButtonElement).click();
+    harness.detectChanges();
+
+    expect(el.textContent).toContain('secret');
+  });
+
+  /** An application connects with the account blcks made with the database, not the superuser. */
+  it('holds every database on a sub tab of its own', async () => {
+    const harness = await RouterTestingHarness.create(
+      '/services/postgresql-standalone/1/connection',
+    );
+
+    flushCommon();
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    const tabs = el.querySelectorAll('blcks-postgresql-standalone-connection button.nav-link');
+    (tabs[1] as HTMLButtonElement).click();
+    harness.detectChanges();
+
+    expect(el.textContent).toContain('Connect to database "orders" as the admin user.');
+    expect(el.textContent).toContain('orders_admin');
+    expect(el.textContent).toContain('jdbc:postgresql://10.0.0.1:5432/orders');
+    // the admin password is a secret like any other
+    expect(el.textContent).not.toContain('admin-secret');
+
+    (el.querySelector('.secret-value__button') as HTMLButtonElement).click();
+    harness.detectChanges();
+
+    expect(el.textContent).toContain('admin-secret');
+  });
+
+  /** The ways of connecting this tab offers, in the order it offers them. */
+  function ways(el: HTMLElement): (string | undefined)[] {
+    return Array.from(
+      el.querySelectorAll('blcks-postgresql-standalone-connection button.nav-link'),
+    ).map((way) => way.textContent?.trim());
+  }
 
   /** One active deployment of this service, in [environment]. */
   function deployment(id: string, environment: string) {
@@ -342,6 +417,7 @@ describe('PostgresqlStandaloneView', () => {
 
     const el = harness.fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('gets an address when the service is deployed');
-    expect(el.textContent).not.toContain('postgresql://');
+    // a url naming no machine reaches nothing, so none is offered
+    expect(el.textContent).not.toContain('jdbc:');
   });
 });

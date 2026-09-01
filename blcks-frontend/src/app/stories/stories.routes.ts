@@ -36,6 +36,10 @@ export const storyRoutes: Routes = [
     loadComponent: () => import('./resource-list-stories').then((m) => m.ResourceListStories),
   },
   {
+    path: 'stories/secret-value',
+    loadComponent: () => import('./secret-value-stories').then((m) => m.SecretValueStories),
+  },
+  {
     path: 'stories/copy-button',
     loadComponent: () => import('./copy-button-stories').then((m) => m.CopyButtonStories),
   },

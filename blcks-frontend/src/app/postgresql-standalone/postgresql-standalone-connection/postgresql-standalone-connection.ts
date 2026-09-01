@@ -1,10 +1,30 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 
-import { PostgresqlConnectionResponse, PostgresqlStandaloneResponse } from '../../api';
+import {
+  PostgresqlConnectionResponse,
+  PostgresqlDatabaseCredentialsResponse,
+  PostgresqlStandaloneResponse,
+} from '../../api';
 import { Translations } from '../../i18n';
 import { EnvironmentPicker } from '../../services/environment-picker/environment-picker';
 import { ServiceEnvironment } from '../../services/service-environments';
-import { CopyButton } from '../../shared';
+import { CopyButton, SecretValue } from '../../shared';
+
+/** The database every instance holds, which the superuser connects to. */
+const MAINTENANCE_DATABASE = 'postgres';
+
+/** The way of connecting that is about the instance rather than one database it holds. */
+const GENERAL = 'general';
+
+/**
+ * One way of connecting, rendered as a local sub tab of the connection tab: the instance itself,
+ * or one database on it. [database] is null for the first.
+ */
+interface ConnectionWay {
+  readonly id: string;
+  readonly label: string;
+  readonly database: PostgresqlDatabaseCredentialsResponse | null;
+}
 
 /**
  * "Connection" tab: what a client needs to reach the instance. The port and the superuser's name
@@ -20,16 +40,25 @@ import { CopyButton } from '../../shared';
  * log and metrics tabs work. Left null, the reader picks between the environments the instance
  * runs in.
  *
- * The host is empty until there is a machine, which is why the connection url is only shown once
- * there is one - a url with no host in it connects to nothing.
+ * Who connects is a local sub tab, in the style the publish tab of a page uses: plain state, not a
+ * router child, so the address of the tab stays what it is. "General" holds the superuser, and one
+ * sub tab per database holds the admin account blcks created with it - which is the account an
+ * application connects with, and the superuser is not.
+ *
+ * The host is empty until there is a machine, and the tab says so rather than naming an address
+ * that reaches nothing.
  */
 @Component({
   selector: 'blcks-postgresql-standalone-connection',
-  imports: [CopyButton, EnvironmentPicker],
+  imports: [CopyButton, EnvironmentPicker, SecretValue],
   templateUrl: './postgresql-standalone-connection.html',
 })
 export class PostgresqlStandaloneConnection {
-  protected readonly t = inject(Translations).messages;
+  private readonly translations = inject(Translations);
+  protected readonly t = this.translations.messages;
+
+  /** The database the general way connects to; every instance holds it. */
+  protected readonly maintenanceDatabase = MAINTENANCE_DATABASE;
 
   readonly service = input.required<PostgresqlStandaloneResponse | null>();
   readonly loading = input(false);
@@ -68,18 +97,49 @@ export class PostgresqlStandaloneConnection {
   /** The superuser password of the picked environment's cluster; every environment has its own. */
   protected readonly password = computed(() => this.selected()?.password || '-');
 
-  /**
-   * The instance as one connection string, which is what a client is usually configured with.
-   * Null until the chosen environment has a machine to name.
-   */
-  protected readonly url = computed(() => {
-    const service = this.service();
-    const selected = this.selected();
-    if (!service || !selected?.host) {
-      return null;
-    }
-    return `postgresql://${service.superuser}:${selected.password}@${selected.host}:${service.port}/postgres`;
+  /** The instance first, then a database per sub tab, in the order the environment lists them. */
+  protected readonly ways = computed<ConnectionWay[]>(() => [
+    { id: GENERAL, label: this.t().postgresql.connection.way.general, database: null },
+    ...(this.selected()?.databases ?? []).map((database) => ({
+      id: `database:${database.name}`,
+      label: database.name,
+      database,
+    })),
+  ]);
+
+  /** Null until a sub tab is opened; the instance is what the tab shows until then. */
+  private readonly opened = signal<string | null>(null);
+
+  /** A database that was dropped while its sub tab was open falls back to the instance. */
+  protected readonly activeWay = computed<ConnectionWay>(() => {
+    const ways = this.ways();
+    return ways.find((way) => way.id === this.opened()) ?? ways[0];
   });
+
+  /** Who the open way connects as, and to which database; the two differ in both. */
+  protected readonly description = computed(() => {
+    const database = this.activeWay().database;
+    const messages = this.t().postgresql.connection;
+    return database
+      ? this.translations.format(messages.describeDatabase, { database: database.name })
+      : this.translations.format(messages.describeGeneral, { database: MAINTENANCE_DATABASE });
+  });
+
+  protected openWay(way: ConnectionWay): void {
+    this.opened.set(way.id);
+  }
+
+  /**
+   * One database of the instance as a jdbc url, which is what a driver on the jvm is configured
+   * with. The account is not part of it: a jdbc driver takes the user and the password beside the
+   * url, and the rows above hold them. Null until the chosen environment has a machine to name -
+   * a url with no host in it reaches nothing.
+   */
+  protected jdbcUrl(database: string = MAINTENANCE_DATABASE): string | null {
+    const service = this.service();
+    const host = this.selected()?.host;
+    return service && host ? `jdbc:postgresql://${host}:${service.port}/${database}` : null;
+  }
 
   protected onEnvironmentChange(environmentId: string): void {
     this.picked.set(environmentId);

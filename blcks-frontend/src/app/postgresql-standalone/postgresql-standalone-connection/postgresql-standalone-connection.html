@@ -4,6 +4,8 @@
   } @else if (loadError()) {
     <div class="alert alert-danger" role="alert">{{ t().postgresql.connection.errorText }}</div>
   } @else if (service(); as service) {
+    <!-- The tab's own control, above the ways of connecting: every one of them reaches the
+         machine of one environment, so the choice belongs to the tab and not to a way. -->
     @if (picksEnvironment() && selected(); as connection) {
       <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
         <blcks-environment-picker
@@ -14,6 +16,23 @@
       </div>
     }
 
+    <nav class="nav nav-underline tab-nav">
+      @for (way of ways(); track way.id) {
+        <button
+          type="button"
+          class="nav-link"
+          [class.active]="activeWay().id === way.id"
+          (click)="openWay(way)"
+        >
+          {{ way.label }}
+        </button>
+      }
+    </nav>
+
+    <!-- Every way names a database and an account, and which of them this one is is not read
+         off the rows below - two of them differ only in the values they carry. -->
+    <p class="text-muted mt-3">{{ description() }}</p>
+
     <div class="card">
       <div class="card-body">
         <dl class="detail-list">
@@ -23,41 +42,66 @@
           <dt class="label-mono">{{ t().postgresql.connection.port }}</dt>
           <dd class="font-mono">{{ service.port }}</dd>
 
-          <dt class="label-mono">{{ t().postgresql.connection.user }}</dt>
-          <dd class="font-mono">{{ service.superuser }}</dd>
+          @if (activeWay().database; as database) {
+            <!-- The account blcks creates with the database, which owns what is in it; an
+                 application connects with this one and not with the superuser. -->
+            <dt class="label-mono">{{ t().postgresql.connection.database }}</dt>
+            <dd class="font-mono">{{ database.name }}</dd>
 
-          <dt class="label-mono">{{ t().postgresql.connection.password }}</dt>
-          <dd class="font-mono">
-            <span #passwordText>{{ password() }}</span>
-            <blcks-copy-button
-              [text]="password()"
-              [selectTarget]="passwordText"
-              [label]="t().postgresql.connection.copyPassword"
-            />
-          </dd>
+            <dt class="label-mono">{{ t().postgresql.connection.user }}</dt>
+            <dd class="font-mono">{{ database.adminUser }}</dd>
+
+            <dt class="label-mono">{{ t().postgresql.connection.password }}</dt>
+            <dd>
+              <blcks-secret-value
+                [value]="database.adminPassword"
+                [label]="t().postgresql.connection.copyPassword"
+              />
+            </dd>
+
+            @if (jdbcUrl(database.name); as databaseJdbcUrl) {
+              <dt class="label-mono">{{ t().postgresql.connection.jdbc }}</dt>
+              <dd class="font-mono d-flex flex-wrap align-items-baseline gap-3">
+                <span #databaseJdbcText>{{ databaseJdbcUrl }}</span>
+                <blcks-copy-button
+                  [text]="databaseJdbcUrl"
+                  [selectTarget]="databaseJdbcText"
+                  [label]="t().postgresql.connection.copyJdbc"
+                />
+              </dd>
+            }
+          } @else {
+            <dt class="label-mono">{{ t().postgresql.connection.database }}</dt>
+            <dd class="font-mono">{{ maintenanceDatabase }}</dd>
+
+            <dt class="label-mono">{{ t().postgresql.connection.user }}</dt>
+            <dd class="font-mono">{{ service.superuser }}</dd>
+
+            <dt class="label-mono">{{ t().postgresql.connection.password }}</dt>
+            <dd>
+              <blcks-secret-value
+                [value]="password()"
+                [label]="t().postgresql.connection.copyPassword"
+              />
+            </dd>
+
+            @if (jdbcUrl(); as generalJdbcUrl) {
+              <dt class="label-mono">{{ t().postgresql.connection.jdbc }}</dt>
+              <dd class="font-mono d-flex flex-wrap align-items-baseline gap-3">
+                <span #jdbcText>{{ generalJdbcUrl }}</span>
+                <blcks-copy-button
+                  [text]="generalJdbcUrl"
+                  [selectTarget]="jdbcText"
+                  [label]="t().postgresql.connection.copyJdbc"
+                />
+              </dd>
+            }
+          }
         </dl>
       </div>
     </div>
 
-    @if (url(); as url) {
-      <div class="terminal mt-3">
-        <div class="terminal__bar">
-          <span class="dot dot--g"></span>
-          <span class="dot dot--y"></span>
-          <span class="dot dot--a"></span>
-          <span>{{ t().postgresql.connection.url }}</span>
-          <blcks-copy-button
-            class="ms-auto"
-            [text]="url"
-            [selectTarget]="urlText"
-            [label]="t().postgresql.connection.copyUrl"
-          />
-        </div>
-        <div class="terminal__body">
-          <pre class="mb-0" #urlText>{{ url }}</pre>
-        </div>
-      </div>
-    } @else {
+    @if (!selected()?.host) {
       <p class="text-muted mt-3 mb-0">{{ t().postgresql.connection.notDeployed }}</p>
     }
   }

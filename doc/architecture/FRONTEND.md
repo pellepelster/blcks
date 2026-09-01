@@ -156,6 +156,26 @@ tab cannot exist in the bar without a route or the other way round.
 | the label comes from the catalog | a registration names a message, never a literal                                                                         |
 | an address that does not apply   | every tab has a route, matched before the deployment is read; the shell sends that reader to the first tab it carries   |
 
+## A secret is hidden until the reader asks for it
+
+A password, a key or any other credential is rendered with `blcks-secret-value`, never as plain
+text. It shows a mask of a fixed width, a **Show** toggle and the copy action, and it copies the
+secret while it is still hidden - which is what a reader wants most of the time.
+
+```html
+<dd>
+  <blcks-secret-value
+    [value]="database.adminPassword"
+    [label]="'the password'"
+  />
+</dd>
+```
+
+The mask does not follow the length of the secret, and the copy action's select fallback is only
+given the value element while the secret is shown. A secret inside a command or a configuration
+snippet stays in the snippet: it is copied as one block, and a masked word in the middle of a
+command reads as part of the command.
+
 ## An entity is named the way a reader knows it
 
 A service type addresses routes, endpoints and views, so it stays as it is wherever it
