@@ -384,7 +384,7 @@ export function populateSectionGroup(
           const group = buildKeyValuePairGroup(fb);
           group.get('key')?.setValue(key);
           group.get('value')?.setValue(value == null ? '' : String(value));
-          array.push(group);
+          pushRow(array, group);
         }
       } else if (option.type === OPTION_TYPE.typedKeyValue) {
         const array = containerGroup.get(optionId(option.attribute)) as FormArray;
@@ -399,7 +399,7 @@ export function populateSectionGroup(
           group.get('key')?.setValue(key);
           // no string coercion: the stored value already carries the key's type
           group.get('value')?.setValue(value ?? (keyOption ? defaultOptionValue(keyOption) : ''));
-          array.push(group);
+          pushRow(array, group);
         }
       } else {
         // a choice's value is one of its `choices[].name`, which are strings; a service
@@ -511,8 +511,19 @@ export function populateListArray(
         (item as Record<string, unknown>)?.[nested.attribute],
       );
     }
-    array.push(group);
+    pushRow(array, group);
   }
+}
+
+/**
+ * Adds a row to an array, disabled when the array is: a readonly option's array is disabled
+ * at build time, and pushing an enabled row would enable it again.
+ */
+export function pushRow(array: FormArray, group: FormGroup): void {
+  if (array.disabled) {
+    group.disable({ emitEvent: false });
+  }
+  array.push(group);
 }
 
 /**

@@ -27,6 +27,7 @@
           type="button"
           class="btn btn-sm btn-outline-danger mb-1"
           (click)="remove(i)"
+          [disabled]="array().disabled"
           [attr.aria-label]="t().dynamicForm.removeEntry"
         >
           {{ t().common.delete }}
@@ -36,6 +37,11 @@
   </div>
 }
 
-<button type="button" class="btn btn-sm btn-outline-primary" (click)="add()">
+<button
+  type="button"
+  class="btn btn-sm btn-outline-primary"
+  (click)="add()"
+  [disabled]="array().disabled"
+>
   {{ t().common.add }}
 </button>

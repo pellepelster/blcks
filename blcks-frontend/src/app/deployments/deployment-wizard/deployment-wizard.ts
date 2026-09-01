@@ -126,8 +126,13 @@ export class DeploymentWizard {
     this.versions.set([]);
     this.selectedVersion.set(null);
     this.versionsLoading.set(true);
+    // a slow answer for a service the user has moved on from must not land on the new one
+    const current = () => this.selectedService()?.id === service.id;
     this.servicesService.getServiceVersions(service.id).subscribe({
       next: (versions) => {
+        if (!current()) {
+          return;
+        }
         this.versions.set(versions);
         // Default to the newest stored version (the current configuration).
         const latest = versions.reduce<number | null>(
@@ -138,6 +143,9 @@ export class DeploymentWizard {
         this.versionsLoading.set(false);
       },
       error: () => {
+        if (!current()) {
+          return;
+        }
         this.versions.set([]);
         this.selectedVersion.set(null);
         this.versionsLoading.set(false);

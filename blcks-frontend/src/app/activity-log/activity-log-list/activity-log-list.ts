@@ -33,11 +33,14 @@ export class ActivityLogList {
 
   protected readonly entries = computed(() => this.pageData().entries);
 
-  /** A parent always precedes its sub-entries, so one pass over the page is enough. */
+  /**
+   * A parent always precedes its sub-entries, so one pass over the page is enough. A root's
+   * `parent` is serialized as null, not left out, so the test is loose on purpose.
+   */
   protected readonly rows = computed(() => {
     const depths = new Map<string, number>();
     return this.entries().map((entry) => {
-      const depth = entry.parent === undefined ? 0 : (depths.get(entry.parent) ?? 0) + 1;
+      const depth = entry.parent == null ? 0 : (depths.get(entry.parent) ?? 0) + 1;
       depths.set(entry.id, depth);
       return { entry, depth };
     });

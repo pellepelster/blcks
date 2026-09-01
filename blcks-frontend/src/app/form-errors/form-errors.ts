@@ -3,15 +3,19 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 import { ErrorMessageResponse } from '../api';
 
+/** The code of the message {@link toErrorMessages} makes up when the response carries none. */
+export const GENERAL_ERROR_CODE = 'general';
+
 /**
  * Maps a failed HTTP response to the backend's `ErrorMessageResponse[]`, falling
- * back to a single message when the response body carries none.
+ * back to a single general message when the response body carries none. The fallback
+ * has the full wire shape - the field controls read `field` without a guard.
  */
 export function toErrorMessages(
   error: HttpErrorResponse,
   fallback: string,
 ): ErrorMessageResponse[] {
-  return error.error?.errors ?? [{ message: fallback }];
+  return error.error?.errors ?? [{ code: GENERAL_ERROR_CODE, field: '', message: fallback }];
 }
 
 /**

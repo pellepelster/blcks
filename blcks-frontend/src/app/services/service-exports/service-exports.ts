@@ -2,7 +2,7 @@ import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
-import { filter, switchMap, timer } from 'rxjs';
+import { catchError, EMPTY, filter, switchMap, timer } from 'rxjs';
 
 import { ErrorMessageResponse, TakeoutResponse, TakeoutsControllerService } from '../../api';
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
@@ -63,14 +63,27 @@ export class ServiceExports {
     });
 
     // deliberately not the shared poll(): it would keep asking forever, and an export
-    // reaches a terminal status within minutes while this tab may stay open for hours
+    // reaches a terminal status within minutes while this tab may stay open for hours.
+    // A failed tick is reported and swallowed - an error would end the polling for good.
     timer(POLL_INTERVAL_MS, POLL_INTERVAL_MS)
       .pipe(
         filter(() => this.pending()),
-        switchMap(() => this.list()),
+        switchMap(() =>
+          this.list().pipe(
+            catchError(() => {
+              this.loadError.set(true);
+              return EMPTY;
+            }),
+          ),
+        ),
         takeUntilDestroyed(),
       )
-      .subscribe({ next: (takeouts) => this.takeouts.set(takeouts) });
+      .subscribe({
+        next: (takeouts) => {
+          this.takeouts.set(takeouts);
+          this.loadError.set(false);
+        },
+      });
   }
 
   protected create(): void {

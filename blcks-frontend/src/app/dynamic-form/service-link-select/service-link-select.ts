@@ -58,6 +58,9 @@ export class ServiceLinkSelect implements OnInit {
   /** The add dialog's state, or null while it is closed. */
   protected readonly draft = signal<{ service: string; groups: string[] } | null>(null);
 
+  /** Bumped on every write, so the links recompute off the control's non-signal value. */
+  private readonly revision = signal(0);
+
   protected readonly serviceId = computed(() => this.formModel?.serviceId() ?? '');
 
   protected readonly fieldErrors = computed(() =>
@@ -95,11 +98,12 @@ export class ServiceLinkSelect implements OnInit {
     return this.option().title || this.option().attribute;
   }
 
-  /** The stored links; a method, not a computed - a FormControl's value is not a signal. */
-  protected links(): ServiceLinkValue[] {
+  /** The stored links; a FormControl's value is not a signal, so {@link revision} stands in. */
+  protected readonly links = computed<ServiceLinkValue[]>(() => {
+    this.revision();
     const value = this.control().value;
     return Array.isArray(value) ? (value as ServiceLinkValue[]) : [];
-  }
+  });
 
   protected serviceName(id: string): string {
     return (
@@ -159,6 +163,7 @@ export class ServiceLinkSelect implements OnInit {
   private write(links: ServiceLinkValue[]): void {
     this.control().setValue(links);
     this.control().markAsDirty();
+    this.revision.update((value) => value + 1);
   }
 
   private loadGroups(service: string): void {
