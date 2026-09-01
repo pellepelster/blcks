@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { SideBar } from './side-bar';
 import { Auth } from '../auth/auth';
@@ -65,6 +65,30 @@ describe('SideBar', () => {
     const el = create();
     expect(el.textContent).toContain('dk');
     expect(el.textContent).toContain('tenant1');
+    expect(el.querySelector('.logout')).not.toBeNull();
+  });
+
+  // the logout button is the only one there is, and whoami is not what decides whether the
+  // session exists - a 500 from it must not strand a signed-in user in the console
+  it('keeps the navigation and log out when whoami fails but the session stands', () => {
+    TestBed.configureTestingModule({
+      imports: [SideBar],
+      providers: [
+        provideRouter([]),
+        {
+          provide: Auth,
+          useValue: { authenticated: signal(true), login: () => {}, logout: () => {} },
+        },
+        {
+          provide: WhoamiControllerService,
+          useValue: { whoami: () => throwError(() => new Error('boom')) },
+        },
+      ],
+    });
+
+    const el = create();
+
+    expect(el.textContent).toContain('Domains');
     expect(el.querySelector('.logout')).not.toBeNull();
   });
 

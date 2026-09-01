@@ -1,5 +1,8 @@
 import { Component, DestroyRef, inject, input, signal } from '@angular/core';
 
+/** How long the button says "Copied" before it goes back to offering the copy. */
+const COPIED_MS = 2000;
+
 /**
  * Copy-to-clipboard action: quiet text button that copies `text` and flips to
  * "Copied" for a moment. The clipboard api only exists in secure contexts, and
@@ -12,7 +15,12 @@ import { Component, DestroyRef, inject, input, signal } from '@angular/core';
   styleUrl: './copy-button.css',
 })
 export class CopyButton {
-  private readonly destroyRef = inject(DestroyRef);
+  /** The one pending reset, so a second click re-arms it rather than stacking another. */
+  private resetTimer?: ReturnType<typeof setTimeout>;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.resetTimer));
+  }
 
   readonly text = input.required<string>();
   /** The copied thing, for the aria-label ("the deploy command"). */
@@ -34,8 +42,8 @@ export class CopyButton {
 
     navigator.clipboard.writeText(this.text()).then(() => {
       this.copied.set(true);
-      const timer = setTimeout(() => this.copied.set(false), 2000);
-      this.destroyRef.onDestroy(() => clearTimeout(timer));
+      clearTimeout(this.resetTimer);
+      this.resetTimer = setTimeout(() => this.copied.set(false), COPIED_MS);
     });
   }
 }

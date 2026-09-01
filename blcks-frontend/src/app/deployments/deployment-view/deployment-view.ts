@@ -1,10 +1,10 @@
 import { Component, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
-import { DeploymentResponse, DeploymentsControllerService } from '../../api';
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
-import { EntityOverviewPanel, loaded } from '../../shared';
+import { EntityOverviewPanel } from '../../shared';
+import { DeploymentStore } from '../deployment-store';
 
 /**
  * Read-only shell for a deployment, like the domain view: title, the shared
@@ -17,14 +17,11 @@ import { EntityOverviewPanel, loaded } from '../../shared';
   selector: 'blcks-deployment-view',
   imports: [RouterLink, RouterLinkActive, RouterOutlet, PageHeader, EntityOverviewPanel],
   templateUrl: './deployment-view.html',
+  // the tabs render in this component's outlet, so they read the deployment it loaded
+  providers: [DeploymentStore],
 })
 export class DeploymentView {
   protected readonly t = inject(Translations).messages;
 
-  protected readonly deployment = loaded<DeploymentResponse | null>(
-    inject(DeploymentsControllerService).getDeployment(
-      inject(ActivatedRoute).snapshot.paramMap.get('id')!,
-    ),
-    null,
-  );
+  protected readonly deployment = inject(DeploymentStore).deployment;
 }

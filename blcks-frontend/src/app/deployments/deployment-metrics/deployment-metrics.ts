@@ -85,7 +85,7 @@ const FULL_PERCENT = 100;
  * those are different machines reporting different readings.
  */
 export type MetricsSource =
-  | { readonly kind: 'deployment'; readonly deploymentId: string }
+  | { readonly kind: 'deployment'; readonly deploymentId: string; readonly serviceType: string }
   | { readonly kind: 'service'; readonly serviceId: string; readonly serviceType: string };
 
 /** One chart as the view renders it: its title, its lines and how a value reads. */
@@ -185,18 +185,11 @@ export class DeploymentMetrics implements OnInit {
       this.loadConfig(source.serviceType, () => this.loadEnvironments());
       return;
     }
-    // A deployment does not say what it can measure; the service type it runs does, and the
-    // deployment names it. One read to learn the type, then the same config every tab uses.
-    this.deploymentsService.getDeployment(source.deploymentId).subscribe({
-      next: (deployment) =>
-        this.loadConfig(deployment.service.type, () => {
-          this.loaded.set(true);
-          this.load();
-        }),
-      error: () => {
-        this.loadError.set(true);
-        this.loaded.set(true);
-      },
+    // A deployment does not say what it can measure; the service type it runs does. The host
+    // knows that type from the deployment its shell already read, so nothing is read twice.
+    this.loadConfig(source.serviceType, () => {
+      this.loaded.set(true);
+      this.load();
     });
   }
 

@@ -24,11 +24,12 @@ export interface PickableEnvironment {
       <select
         [id]="id"
         class="form-select form-select-sm w-auto"
-        [value]="selected()"
         (change)="selectedChange.emit($any($event.target).value)"
       >
         @for (choice of choices(); track choice.environmentId) {
-          <option [value]="choice.environmentId">{{ choice.environmentName }}</option>
+          <option [value]="choice.environmentId" [selected]="choice.environmentId === selected()">
+            {{ choice.environmentName }}
+          </option>
         }
       </select>
     </div>

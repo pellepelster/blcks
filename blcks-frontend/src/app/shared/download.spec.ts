@@ -30,6 +30,7 @@ describe('fileNameFrom', () => {
 
 describe('saveBlob', () => {
   it('offers the body under the name the response asks for', () => {
+    vi.useFakeTimers();
     const createObjectURL = vi.fn().mockReturnValue('blob:url');
     const revokeObjectURL = vi.fn();
     vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL });
@@ -46,12 +47,17 @@ describe('saveBlob', () => {
 
     expect(createObjectURL).toHaveBeenCalledWith(body);
     expect(click).toHaveBeenCalled();
-    // the object url is released again, and the anchor never stays in the document
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:url');
     expect(document.querySelector('a[download]')).toBeNull();
+
+    // released only once the browser has had the click: revoking in the same task
+    // aborts a download that starts asynchronously
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+    vi.runAllTimers();
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:url');
 
     click.mockRestore();
     vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 
   it('does nothing when the response has no body', () => {
