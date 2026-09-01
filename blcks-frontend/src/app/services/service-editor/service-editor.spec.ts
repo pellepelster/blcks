@@ -21,6 +21,21 @@ const PAGES_CONFIG = {
   },
 };
 
+/** The same configuration with a field a test can type into. */
+const EDITABLE_CONFIG = {
+  ...PAGES_CONFIG,
+  editor: {
+    title: 'Pages',
+    sections: [
+      {
+        id: 'general',
+        type: 'vertical',
+        options: [{ type: 'text', attribute: 'name', readonly: false }],
+      },
+    ],
+  },
+};
+
 describe('ServiceEditor', () => {
   let httpTesting: HttpTestingController;
 
@@ -38,6 +53,20 @@ describe('ServiceEditor', () => {
       ],
     });
     httpTesting = TestBed.inject(HttpTestingController);
+  }
+
+  function create(service: { id: string; name: string; type: string }, config = PAGES_CONFIG) {
+    const fixture = TestBed.createComponent(ServiceEditor);
+    fixture.componentRef.setInput('load', () => of(service));
+    fixture.componentRef.setInput('save', () => of(service));
+    fixture.detectChanges();
+    httpTesting
+      .expectOne(
+        (req) => req.method === 'GET' && req.url.endsWith('/services/wizard/configuration'),
+      )
+      .flush([config]);
+    fixture.detectChanges();
+    return fixture;
   }
 
   function render(service: { id: string; name: string; type: string }): HTMLElement {
@@ -73,5 +102,38 @@ describe('ServiceEditor', () => {
     configure({ serviceType: 'pages' });
     const el = render({ id: '1', name: 'other', type: 'validating' });
     expect(el.textContent).toContain('Service not found');
+  });
+
+  // the model is what a custom control reads. It is assembled when read rather than on every
+  // keystroke, so what matters is that a reader never sees a stale one
+  it('assembles the model from the form as it stands when it is read', () => {
+    configure({ serviceType: 'pages' });
+    const fixture = create({ id: '1', name: 'my-site', type: 'pages' }, EDITABLE_CONFIG);
+    const editor = fixture.componentInstance;
+
+    expect(editor.model()).toEqual({ name: 'my-site' });
+
+    const input = (fixture.nativeElement as HTMLElement).querySelector('input')!;
+    input.value = 'renamed';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(editor.model()).toEqual({ name: 'renamed' });
+  });
+
+  // nothing reads the model between the keystrokes, which is the case the lazy assembly is
+  // for: what the reader finally sees still has to be the form as it stands
+  it('answers the last change even when no one read the ones before it', () => {
+    configure({ serviceType: 'pages' });
+    const fixture = create({ id: '1', name: 'my-site', type: 'pages' }, EDITABLE_CONFIG);
+    const input = (fixture.nativeElement as HTMLElement).querySelector('input')!;
+
+    for (const value of ['r', 're', 'ren', 'rena']) {
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    expect(fixture.componentInstance.model()).toEqual({ name: 'rena' });
   });
 });

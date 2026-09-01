@@ -51,8 +51,22 @@ export class ServiceWizard implements DynamicFormModel {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
-  /** Full configuration json assembled so far, exposed to custom controls via {@link DynamicFormModel}. */
-  readonly model = signal<Record<string, unknown>>({});
+  /**
+   * Full configuration json assembled so far, exposed to custom controls via
+   * {@link DynamicFormModel}. Assembled when it is read, not on every keystroke: only a
+   * custom control asks for it, and a wizard without one would otherwise rebuild the whole
+   * json on every character typed. {@link formRevision} is what makes it recompute - a
+   * FormGroup's value is not a signal.
+   */
+  readonly model = computed<Record<string, unknown>>(() => {
+    this.formRevision();
+    const form = this.form();
+    const wizard = this.wizard();
+    return form && wizard ? formToJson(wizardSections(wizard), form) : {};
+  });
+
+  /** Bumped on every form change, so {@link model} is stale to no reader. */
+  private readonly formRevision = signal(0);
   /** The configured service's type, exposed to custom controls via {@link DynamicFormModel}. */
   readonly serviceType = computed(() => this.selected()?.type ?? '');
   /** Undefined throughout the wizard: the service does not exist until it is submitted. */
@@ -126,11 +140,12 @@ export class ServiceWizard implements DynamicFormModel {
     this.selected.set(config);
     this.form.set(form);
     this.stepIndex.set(0);
+    this.formRevision.update((revision) => revision + 1);
 
-    const update = () => this.model.set(formToJson(sections, form));
-    update();
     this.modelSub?.unsubscribe();
-    this.modelSub = form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(update);
+    this.modelSub = form.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.formRevision.update((revision) => revision + 1));
   }
 
   /** The current step's controls have validation errors (e.g. a required field is empty). */
