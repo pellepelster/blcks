@@ -568,6 +568,19 @@ export const en = {
     },
     metrics: {
       window: 'Window',
+      /**
+       * The windows a metrics tab offers, by the key the metrics config names them with. The
+       * config carries a label of its own, which is what a key that is not here falls back to.
+       */
+      windows: {
+        '15m': '15 minutes',
+        '1h': '1 hour',
+        '6h': '6 hours',
+        '12h': '12 hours',
+        '24h': '24 hours',
+        '7d': '7 days',
+        '30d': '30 days',
+      },
       errorText: 'Could not load the metrics.',
       noReadings: 'This machine has reported no measurements yet.',
       line: {

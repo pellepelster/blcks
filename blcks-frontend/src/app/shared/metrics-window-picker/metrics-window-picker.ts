@@ -27,7 +27,7 @@ export interface MetricsWindow {
       >
         @for (choice of choices(); track choice.key) {
           <option [value]="choice.key" [selected]="choice.key === selected()">
-            {{ choice.label }}
+            {{ label(choice) }}
           </option>
         }
       </select>
@@ -44,6 +44,16 @@ export class MetricsWindowPicker {
   readonly selectedChange = output<string>();
 
   protected readonly id = `blcks-metrics-window-picker-${nextId++}`;
+
+  /**
+   * The window in the reader's language. The config names its windows in its own words, which
+   * are English, so the catalog translates the ones it knows by their key and the config's label
+   * answers for a window it has not learned yet.
+   */
+  protected label(choice: MetricsWindow): string {
+    const known = this.t().services.metrics.windows as Record<string, string | undefined>;
+    return known[choice.key] ?? choice.label;
+  }
 }
 
 let nextId = 0;

@@ -554,6 +554,15 @@ export const de: Messages = {
     },
     metrics: {
       window: 'Zeitraum',
+      windows: {
+        '15m': '15 Minuten',
+        '1h': '1 Stunde',
+        '6h': '6 Stunden',
+        '12h': '12 Stunden',
+        '24h': '24 Stunden',
+        '7d': '7 Tage',
+        '30d': '30 Tage',
+      },
       errorText: 'Die Metriken konnten nicht geladen werden.',
       noReadings: 'Diese Maschine hat noch keine Messwerte gemeldet.',
       line: {
