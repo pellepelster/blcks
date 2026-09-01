@@ -161,6 +161,11 @@ export const en = {
       tab: {
         logs: 'Logs',
         metrics: 'Metrics',
+        exports: 'Exports',
+      },
+      exports: {
+        description:
+          'Export the data this deployment holds as a zip archive. Preparing one takes a while; the archive is deleted after a few days.',
       },
       logs: {
         errorText: 'Could not load the logs.',
@@ -552,9 +557,11 @@ export const en = {
       emptyText: 'No exports yet.',
       column: {
         export: 'Export',
+        environment: 'Environment',
         size: 'Size',
         expires: 'Expires',
       },
+      notDeployed: 'This service is not deployed anywhere, so there is nothing to export yet.',
       download: 'Download',
       createFailed: 'Could not start the export.',
       downloadFailed: 'Could not download the archive.',

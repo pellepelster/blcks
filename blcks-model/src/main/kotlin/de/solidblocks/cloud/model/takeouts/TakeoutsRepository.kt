@@ -21,6 +21,7 @@ import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
 import de.solidblocks.cloud.model.db.tables.references.TAKEOUTS
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
+import de.solidblocks.cloud.model.environments.toEnvironmentEntityReference
 import de.solidblocks.cloud.model.references.DeploymentEntityReference
 import de.solidblocks.cloud.model.references.ResourceGroupEntityReference
 import de.solidblocks.cloud.model.references.ServiceEntityReference
@@ -275,6 +276,7 @@ fun org.jooq.Record.toTakeoutEntity(entityStatusRepository: EntityStatusReposito
                     toTenantEntityReference(),
                 ),
             ),
+        environment = toEnvironmentEntityReference(),
         status = entityStatusRepository.toStatusOrDefault(this, get(TAKEOUTS.ID)!!, TakeoutStatus.unknown),
         sizeBytes = get(TAKEOUTS.SIZE_BYTES),
         sha256 = get(TAKEOUTS.SHA256),

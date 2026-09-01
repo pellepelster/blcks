@@ -14,6 +14,9 @@ data class TakeoutResponse(
     val deployment: String,
     val service: String,
     val serviceName: String,
+    /** The environment the exported deployment runs in, and the name to show for it. */
+    val environment: String,
+    val environmentName: String,
     /** `created`, `running`, `finished`, `failed` or `expired`. */
     val status: String,
     val statusTone: StatusTone,
@@ -29,8 +32,15 @@ data class TakeoutResponse(
     val expires: Instant?,
 )
 
+/**
+ * What to export: exactly one of the two. [service] exports the newest deployment the
+ * service has, [deployment] exports that one rollout - a service page names an
+ * environment and hands over the deployment running there, while a deployment page names
+ * itself.
+ */
 data class CreateTakeoutRequest(
-    val service: String,
+    val service: String? = null,
+    val deployment: String? = null,
 )
 
 fun TakeoutEntity.toResponse(expires: Instant?) =
@@ -40,6 +50,8 @@ fun TakeoutEntity.toResponse(expires: Instant?) =
         deployment = deployment.id.uuid.toString(),
         service = service.id.uuid.toString(),
         serviceName = service.name.name,
+        environment = environment.id.uuid.toString(),
+        environmentName = environment.name.name,
         status = status.status.name,
         statusTone = status.status.tone,
         sizeBytes = sizeBytes,

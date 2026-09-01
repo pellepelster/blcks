@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 
 import { SectionOutlet } from '../shared';
+import { DeploymentExportsTab } from './deployment-exports/deployment-exports-tab';
 import { DeploymentList } from './deployment-list/deployment-list';
 import { DeploymentLogsTab } from './deployment-logs/deployment-logs-tab';
 import { DeploymentMetricsTab } from './deployment-metrics/deployment-metrics-tab';
@@ -26,6 +27,8 @@ export const deploymentsRoutes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'logs' },
       { path: 'logs', component: DeploymentLogsTab },
       { path: 'metrics', component: DeploymentMetricsTab },
+      // only reachable from the nav for a type that can export; see deployment-view.html
+      { path: 'exports', component: DeploymentExportsTab },
     ],
   },
 ];

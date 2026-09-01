@@ -227,6 +227,7 @@ object TestEntities {
             resourceId = TakeoutResourceId("takeout-rid"),
             deployment = DEPLOYMENT_REFERENCE,
             service = SERVICE_REFERENCE,
+            environment = ENVIRONMENT_REFERENCE,
             status = StatusEntity(StatusId(ID), ID, TakeoutStatus.created, TIMESTAMP),
             sizeBytes = null,
             sha256 = null,
