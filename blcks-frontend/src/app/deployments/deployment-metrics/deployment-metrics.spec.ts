@@ -130,7 +130,7 @@ describe('DeploymentMetrics from a deployment', () => {
     const fixture = render();
     const el = fixture.nativeElement as HTMLElement;
 
-    const window = el.querySelector('#deployment-metrics-window') as HTMLSelectElement;
+    const window = el.querySelector('blcks-metrics-window-picker select') as HTMLSelectElement;
     expect(Array.from(window.options).map((option) => option.textContent?.trim())).toEqual([
       '15 minutes',
       '1 hour',

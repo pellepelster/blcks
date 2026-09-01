@@ -10,22 +10,11 @@
         />
       }
 
-      <div class="d-flex align-items-center gap-2">
-        <label for="deployment-metrics-window" class="form-label mb-0">{{
-          t().services.metrics.window
-        }}</label>
-        <select
-          id="deployment-metrics-window"
-          class="form-select form-select-sm w-auto"
-          (change)="onRangeChange($any($event.target).value)"
-        >
-          @for (option of ranges(); track option.key) {
-            <option [value]="option.key" [selected]="option.key === range()">
-              {{ option.label }}
-            </option>
-          }
-        </select>
-      </div>
+      <blcks-metrics-window-picker
+        [choices]="ranges()"
+        [selected]="range()"
+        (selectedChange)="onRangeChange($event)"
+      />
     </div>
 
     @if (loadError()) {

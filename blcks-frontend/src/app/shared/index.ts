@@ -22,4 +22,8 @@ export { formatMemory, formatDisk, formatCount, formatPercent, formatBytes } fro
 // area, and chart.js must stay inside the lazy chunks that actually use it.
 export { FailedImages } from './failed-images';
 export { ServerTypePicker, type ServerTypeOption } from './server-type-picker/server-type-picker';
+export {
+  MetricsWindowPicker,
+  type MetricsWindow,
+} from './metrics-window-picker/metrics-window-picker';
 export { stepNav, type StepNav } from './step-nav';

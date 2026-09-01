@@ -9,6 +9,7 @@ import {
 } from '../../api';
 import { Translations } from '../../i18n';
 import { EnvironmentPicker } from '../../services/environment-picker/environment-picker';
+import { MetricsWindowPicker } from '../../shared';
 import { ServiceEnvironment, serviceEnvironments } from '../../services/service-environments';
 import { formatBytes, formatCount, formatPercent } from '../../shared';
 import { SeriesSummary, TimeSeries, TimeSeriesChart, TimeSeriesStyle } from '../../shared/charts';
@@ -116,7 +117,7 @@ export interface MetricsChart {
  */
 @Component({
   selector: 'blcks-deployment-metrics',
-  imports: [EnvironmentPicker, TimeSeriesChart],
+  imports: [EnvironmentPicker, MetricsWindowPicker, TimeSeriesChart],
   templateUrl: './deployment-metrics.html',
 })
 export class DeploymentMetrics implements OnInit {
