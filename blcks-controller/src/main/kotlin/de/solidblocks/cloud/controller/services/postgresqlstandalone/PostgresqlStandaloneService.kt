@@ -215,16 +215,22 @@ class PostgresqlStandaloneService(
             emptyList()
         }
 
+    // The version first, on its own: the contents check parses the document, and a document whose
+    // version is not one of ours is reported as that rather than failing the parse.
     override fun validateOnCreate(
         tenant: TenantEntityReference,
         name: String,
         configuration: Map<String, Any>,
-    ): List<ErrorMessage> = frontendConfiguration.create.validate(configuration, createVersionOption) + validateContents(configuration)
+    ): List<ErrorMessage> =
+        frontendConfiguration.create.validate(configuration, createVersionOption).ifEmpty { validateContents(configuration) }
 
     override fun validateOnUpdate(
         existing: ServiceEntity,
         configuration: Map<String, Any>,
     ): List<ErrorMessage> {
+        val versionErrors = frontendConfiguration.editor.validate(configuration, versionOption)
+        if (versionErrors.isNotEmpty()) return versionErrors
+
         val permissions = ResourcePermissions.tenantPermissions(existing.resourceGroup.tenant.name)
         val stored = serviceService.getConfiguration(existing.id, permissions).orEmpty()
 

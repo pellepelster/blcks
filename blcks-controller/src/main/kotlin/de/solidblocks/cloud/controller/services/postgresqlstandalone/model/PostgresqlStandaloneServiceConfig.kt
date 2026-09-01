@@ -1,7 +1,5 @@
 package de.solidblocks.cloud.controller.services.postgresqlstandalone.model
 
-import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService
-
 data class PostgresqlDatabaseConfiguration(
     val name: String,
     val users: List<PostgresqlDatabaseUserConfiguration>,
@@ -45,11 +43,26 @@ data class PostgresqlStandaloneServiceConfig(
         const val READ = "read"
         const val WRITE = "write"
 
+        /**
+         * A document without a readable version is refused rather than read as the newest one:
+         * the version is what the instance runs, and a default that moves with every release
+         * would silently point an existing cluster at another major on its next apply. The
+         * create seeds it and the update keeps it, so only a corrupt document lands here.
+         */
         fun from(configuration: Map<String, Any?>) =
             PostgresqlStandaloneServiceConfig(
-                version = (configuration[VERSION] as? String)?.toIntOrNull() ?: PostgresqlStandaloneService.DEFAULT_VERSION,
+                version =
+                    versionOf(configuration[VERSION])
+                        ?: throw IllegalStateException("postgresql-standalone configuration names no major version"),
                 databases = databasesOf(configuration[DATABASES]),
             )
+
+        private fun versionOf(value: Any?): Int? =
+            when (value) {
+                is Number -> value.toInt()
+                is String -> value.toIntOrNull()
+                else -> null
+            }
 
         fun databaseAttributes(databases: List<PostgresqlDatabaseConfiguration>): List<Map<String, Any>> =
             databases.map { database ->

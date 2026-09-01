@@ -80,6 +80,32 @@ class PostgresqlStandaloneServiceTest
         }
 
         @Test
+        fun `a create naming a version that is not a number is refused as a choice, not as a broken document`() {
+            val tenant = provisionTenant()
+
+            val errors =
+                shouldThrow<ValidationErrorsException> {
+                    create(tenant, mapOf(PostgresqlStandaloneServiceConfig.VERSION to "seventeen"))
+                }.errors
+
+            errors.map { it.code } shouldBe listOf(ErrorCodes.INVALID_CHOICE)
+        }
+
+        @Test
+        fun `an update naming a version that is not a number is refused as a choice, not as a broken document`() {
+            val tenant = provisionTenant()
+            val service = create(tenant, mapOf(PostgresqlStandaloneServiceConfig.VERSION to "17"))
+
+            val errors =
+                shouldThrow<ValidationErrorsException> {
+                    serviceService.update(service.id, mapOf(PostgresqlStandaloneServiceConfig.VERSION to "seventeen"), tenant.permissions)
+                }.errors
+
+            errors.map { it.code } shouldBe listOf(ErrorCodes.INVALID_CHOICE)
+            serviceService.getConfiguration(service.id, tenant.permissions)!![PostgresqlStandaloneServiceConfig.VERSION] shouldBe "17"
+        }
+
+        @Test
         fun `the wizard's instance step refuses a version we do not install`() {
             val errors =
                 shouldThrow<ValidationErrorsException> {
