@@ -165,4 +165,24 @@ describe('JavaSpringVersion', () => {
     // the newest configuration has one page, and it is the one with the summary panel
     expect(TestBed.inject(Router).url).toBe('/services/java-spring/1/configuration');
   });
+
+  // a history that could not be read says nothing about whether this version exists; calling
+  // it "does not exist" sends the reader looking for a version that is very likely there
+  it('says the history could not be read rather than that the version is gone', async () => {
+    const harness = await RouterTestingHarness.create('/services/java-spring/1/versions/1');
+
+    httpTesting
+      .match((req) => req.method === 'GET' && req.url.includes('/java-spring/1'))
+      .forEach((req) => req.flush('down', { status: 503, statusText: 'Service Unavailable' }));
+    httpTesting
+      .match((req) => req.method === 'GET' && req.url.endsWith('/services/1/versions'))
+      .forEach((req) => req.flush('down', { status: 503, statusText: 'Service Unavailable' }));
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.alert-danger')?.textContent).toContain(
+      'Could not load the version history.',
+    );
+    expect(el.textContent).not.toContain('This version does not exist.');
+  });
 });

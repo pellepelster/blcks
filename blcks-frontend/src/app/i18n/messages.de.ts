@@ -187,6 +187,7 @@ export const de: Messages = {
       noServices: 'Keine Services vorhanden. Erstelle zuerst einen Service.',
       selectVersion: 'Version auswählen',
       loadingVersions: 'Versionen werden geladen…',
+      versionsErrorText: 'Die Versionen dieses Services konnten nicht geladen werden.',
       noVersions:
         'Für diesen Service sind keine Konfigurationsversionen gespeichert - die aktuelle Konfiguration wird bereitgestellt.',
       selectEnvironment: 'Umgebung auswählen',
@@ -254,6 +255,7 @@ export const de: Messages = {
     },
     view: {
       subtitle: 'java-spring',
+      errorText: 'Der Java-Spring-Service konnte nicht geladen werden.',
       edit: 'Bearbeiten',
       history: 'Ältere Version',
       actions: 'Service-Aktionen',
@@ -270,6 +272,7 @@ export const de: Messages = {
       newer: 'Neuere Version',
       current: 'Aktuelle Version',
       notFound: 'Diese Version gibt es nicht.',
+      errorText: 'Die Versionshistorie konnte nicht geladen werden.',
     },
   },
   postgresql: {
@@ -287,6 +290,7 @@ export const de: Messages = {
       subtitle: 'postgresql-standalone',
       edit: 'Bearbeiten',
       actions: 'Service-Aktionen',
+      errorText: 'Der PostgreSQL-Service konnte nicht geladen werden.',
       tab: {
         configuration: 'Konfiguration',
         connection: 'Verbindung',
@@ -324,6 +328,7 @@ export const de: Messages = {
     view: {
       subtitle: 'Pages',
       edit: 'Bearbeiten',
+      errorText: 'Die Page konnte nicht geladen werden.',
       tab: {
         configuration: 'Konfiguration',
         publish: 'Veröffentlichen',
@@ -598,6 +603,10 @@ export const de: Messages = {
       generation: 'Version {generation}',
       tooLarge: 'Die Datei ist größer als {size}.',
       wrongType: 'Es können nur {accept}-Dateien hochgeladen werden.',
+    },
+    entityList: {
+      noSource: "Für '{entity}' ist keine Datenquelle registriert.",
+      loadFailed: '{label} konnten nicht geladen werden.',
     },
     environmentEntityList: {
       environment: 'Umgebung',

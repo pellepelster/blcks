@@ -50,6 +50,8 @@ export class JavaSpringVersion {
   protected readonly serviceName = signal('');
   protected readonly versions = signal<ServiceVersionResponse[]>([]);
   protected readonly versionsLoaded = signal(false);
+  /** The history could not be read, which is not the same as the version not being in it. */
+  protected readonly loadError = signal(false);
 
   /** The newest stored version, which the service's own view renders. */
   private readonly newest = computed(() =>
@@ -58,7 +60,9 @@ export class JavaSpringVersion {
 
   protected readonly notFound = computed(
     () =>
-      this.versionsLoaded() && !this.versions().some((entry) => entry.version === this.version()),
+      this.versionsLoaded() &&
+      !this.loadError() &&
+      !this.versions().some((entry) => entry.version === this.version()),
   );
 
   protected readonly timestamp = computed(
@@ -93,7 +97,7 @@ export class JavaSpringVersion {
   constructor() {
     this.javaSpringService.getJavaSpringService(this.id).subscribe({
       next: (service) => this.serviceName.set(service.name),
-      error: () => this.serviceName.set(''),
+      error: () => this.loadError.set(true),
     });
     this.serviceService.getServiceVersions(this.id).subscribe({
       next: (versions) => {
@@ -104,7 +108,10 @@ export class JavaSpringVersion {
           this.router.navigate(['/services/java-spring', this.id]);
         }
       },
-      error: () => this.versionsLoaded.set(true),
+      error: () => {
+        this.loadError.set(true);
+        this.versionsLoaded.set(true);
+      },
     });
   }
 

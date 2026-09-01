@@ -236,9 +236,15 @@ export class DeploymentMetrics implements OnInit {
         this.loaded.set(true);
         this.load();
       },
-      error: () => this.loaded.set(true),
+      error: () => {
+        this.loadError.set(true);
+        this.loaded.set(true);
+      },
     });
   }
+
+  /** What {@link load} last asked for, so a late answer for another one is dropped. */
+  private requested: string | null = null;
 
   private load(): void {
     const id = this.deploymentId();
@@ -249,9 +255,20 @@ export class DeploymentMetrics implements OnInit {
 
     this.metrics.set(null);
     this.loadError.set(false);
+    // the environment and the window are both picked by hand, and the answers can cross
+    const requested = `${id}:${range}`;
+    this.requested = requested;
     this.deploymentsService.getDeploymentMetrics(id, range).subscribe({
-      next: (metrics) => this.metrics.set(metrics),
-      error: () => this.loadError.set(true),
+      next: (metrics) => {
+        if (this.requested === requested) {
+          this.metrics.set(metrics);
+        }
+      },
+      error: () => {
+        if (this.requested === requested) {
+          this.loadError.set(true);
+        }
+      },
     });
   }
 

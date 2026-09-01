@@ -203,6 +203,7 @@ export const en = {
       noServices: 'No services available. Create a service first.',
       selectVersion: 'Select a version',
       loadingVersions: 'Loading versions…',
+      versionsErrorText: 'Could not load the versions of this service.',
       noVersions:
         'This service has no stored configuration versions - its current configuration will be deployed.',
       selectEnvironment: 'Select an environment',
@@ -268,6 +269,7 @@ export const en = {
     },
     view: {
       subtitle: 'java-spring',
+      errorText: 'Could not load the Java Spring service.',
       edit: 'Edit',
       history: 'Older version',
       actions: 'Service actions',
@@ -284,6 +286,7 @@ export const en = {
       newer: 'Newer version',
       current: 'Current version',
       notFound: 'This version does not exist.',
+      errorText: 'Could not load the version history.',
     },
   },
   postgresql: {
@@ -301,6 +304,7 @@ export const en = {
       subtitle: 'postgresql-standalone',
       edit: 'Edit',
       actions: 'Service actions',
+      errorText: 'Could not load the PostgreSQL service.',
       tab: {
         configuration: 'Configuration',
         connection: 'Connection',
@@ -337,6 +341,7 @@ export const en = {
     view: {
       subtitle: 'pages',
       edit: 'Edit',
+      errorText: 'Could not load the page.',
       tab: {
         configuration: 'Configuration',
         publish: 'Publish',
@@ -612,6 +617,10 @@ export const en = {
       generation: 'Version {generation}',
       tooLarge: 'The file is larger than {size}.',
       wrongType: 'Only {accept} files can be uploaded.',
+    },
+    entityList: {
+      noSource: "No entity source registered for '{entity}'.",
+      loadFailed: 'Could not load {label}.',
     },
     environmentEntityList: {
       environment: 'Environment',

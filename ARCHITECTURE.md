@@ -88,27 +88,10 @@ result, and `.id` / `.uuid` marks exactly where a value stops being an entity
 reference and becomes text, so the places worth auditing are the places those calls
 appear.
 
-The [storage layout](doc/STORAGE.md) depends on this: a path segment is a resource
-id, and the type is what guarantees it is the id of the entity the path claims it
-belongs to.
-
-## One tenant per row
-
-A row that reaches a tenant by more than one path - a deployment through its
-environment and through its service's resource group, a domain through its own tenant
-and through the service it serves - carries a `tenant` column of its own, and each
-path is a composite foreign key back to `(<parent>, tenant)`. The column is a
-constraint carrier, not a second source: a repository copies it from the parent on
-create, and the keys make a row that names two tenants impossible to write. No read
-has to defend against one, so a query joins `tenants` once, and a check in the
-repository says why before the key refuses.
-
-The same goes for a name: unique inside its parent, as an index, never only in the
-code that creates it.
-
 ## Storage layout
 
-Every byte a machine keeps on disk lives at a path derived in `ModelConstants` and
-handed to a role finished - never assembled at a call site, never built from anything
-a human can change. The roots, the path shapes, and what a role may still join are in
-[doc/STORAGE.md](doc/STORAGE.md).
+see [doc/STORAGE.md](doc/STORAGE.md).
+
+## Frontend
+
+see [doc/FRONTEND.md](doc/FRONTEND.md)

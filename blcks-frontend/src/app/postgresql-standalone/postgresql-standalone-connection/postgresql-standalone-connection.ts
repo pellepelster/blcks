@@ -1,15 +1,11 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
 
-import {
-  PostgresqlConnectionResponse,
-  PostgresqlStandaloneControllerService,
-  PostgresqlStandaloneResponse,
-} from '../../api';
+import { PostgresqlConnectionResponse } from '../../api';
 import { Translations } from '../../i18n';
 import { EnvironmentPicker } from '../../services/environment-picker/environment-picker';
 import { ServiceEnvironment } from '../../services/service-environments';
 import { CopyButton } from '../../shared';
+import { PostgresqlStandaloneStore } from '../postgresql-standalone-store';
 
 /**
  * "Connection" tab: what a client needs to reach the instance. The port, the superuser and its
@@ -27,13 +23,15 @@ import { CopyButton } from '../../shared';
 export class PostgresqlStandaloneConnection {
   protected readonly t = inject(Translations).messages;
 
-  private readonly postgresqlService = inject(PostgresqlStandaloneControllerService);
-  private readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
+  /** The instance the view shell already read; this tab asks for nothing of its own. */
+  protected readonly store = inject(PostgresqlStandaloneStore);
+  protected readonly service = computed(() => this.store.view.value().service);
 
-  protected readonly service = signal<PostgresqlStandaloneResponse | null>(null);
-  protected readonly loadError = signal(false);
-
-  private readonly selectedEnvironment = signal<string | null>(null);
+  /** Null until a choice is made; the first environment the instance runs in until then. */
+  private readonly picked = signal<string | null>(null);
+  private readonly selectedEnvironment = computed(
+    () => this.picked() ?? this.service()?.connections[0]?.environmentId ?? null,
+  );
 
   /** The environments the instance runs in, as the shared picker takes them. */
   protected readonly choices = computed<ServiceEnvironment[]>(() =>
@@ -46,7 +44,7 @@ export class PostgresqlStandaloneConnection {
 
   protected readonly selected = computed<PostgresqlConnectionResponse | null>(
     () =>
-      this.service()?.connections?.find(
+      this.service()?.connections.find(
         (connection) => connection.environmentId === this.selectedEnvironment(),
       ) ?? null,
   );
@@ -67,17 +65,7 @@ export class PostgresqlStandaloneConnection {
     return `postgresql://${service.superuser}:${service.password}@${host}:${service.port}/postgres`;
   });
 
-  constructor() {
-    this.postgresqlService.getPostgresqlStandaloneService(this.id).subscribe({
-      next: (service) => {
-        this.service.set(service);
-        this.selectedEnvironment.set(service.connections[0]?.environmentId ?? null);
-      },
-      error: () => this.loadError.set(true),
-    });
-  }
-
   protected onEnvironmentChange(environmentId: string): void {
-    this.selectedEnvironment.set(environmentId);
+    this.picked.set(environmentId);
   }
 }

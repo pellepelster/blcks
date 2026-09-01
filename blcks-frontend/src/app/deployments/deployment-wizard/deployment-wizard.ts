@@ -96,6 +96,8 @@ export class DeploymentWizard {
 
   protected readonly versions = signal<ServiceVersionResponse[]>([]);
   protected readonly versionsLoading = signal(false);
+  /** The history could not be read - not the same as a service with no stored version. */
+  protected readonly versionsError = signal(false);
   // null means "let the server pin the latest configuration version" (only relevant
   // while versions are loading; the newest stored version is preselected below).
   protected readonly selectedVersion = signal<number | null>(null);
@@ -126,6 +128,7 @@ export class DeploymentWizard {
     this.versions.set([]);
     this.selectedVersion.set(null);
     this.versionsLoading.set(true);
+    this.versionsError.set(false);
     // a slow answer for a service the user has moved on from must not land on the new one
     const current = () => this.selectedService()?.id === service.id;
     this.servicesService.getServiceVersions(service.id).subscribe({
@@ -148,6 +151,7 @@ export class DeploymentWizard {
         }
         this.versions.set([]);
         this.selectedVersion.set(null);
+        this.versionsError.set(true);
         this.versionsLoading.set(false);
       },
     });

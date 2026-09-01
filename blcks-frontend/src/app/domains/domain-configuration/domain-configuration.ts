@@ -1,8 +1,7 @@
-import { Component, inject, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { Component, inject } from '@angular/core';
 
-import { DomainResponse, DomainsControllerService } from '../../api';
 import { Translations } from '../../i18n';
+import { DomainStore } from '../domain-store';
 
 /**
  * "Configuration" tab of the domain view: the domain's settings. Domain names
@@ -13,11 +12,13 @@ import { Translations } from '../../i18n';
   selector: 'blcks-domain-configuration',
   template: `
     <div class="page">
-      @if (loadError()) {
+      @if (domain.loading()) {
+        <p class="text-muted">{{ t().common.loading }}</p>
+      } @else if (domain.error()) {
         <div class="alert alert-danger" role="alert">
           {{ t().domains.configuration.errorText }}
         </div>
-      } @else if (domain(); as d) {
+      } @else if (domain.value(); as d) {
         <div class="card">
           <div class="card-body">
             <div class="label-mono">{{ t().common.column.name }}</div>
@@ -32,16 +33,6 @@ import { Translations } from '../../i18n';
 export class DomainConfiguration {
   protected readonly t = inject(Translations).messages;
 
-  private readonly domainsService = inject(DomainsControllerService);
-  private readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
-
-  protected readonly domain = signal<DomainResponse | null>(null);
-  protected readonly loadError = signal(false);
-
-  constructor() {
-    this.domainsService.getDomain(this.id).subscribe({
-      next: (domain) => this.domain.set(domain),
-      error: () => this.loadError.set(true),
-    });
-  }
+  /** The domain the view shell already read; this tab asks for nothing of its own. */
+  protected readonly domain = inject(DomainStore).domain;
 }

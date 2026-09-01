@@ -1,5 +1,5 @@
-import { signal, WritableSignal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Signal, signal, WritableSignal } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { catchError, EMPTY, map, merge, Observable, of, switchMap, timer } from 'rxjs';
 
 export interface LoadTarget<T> {
@@ -58,6 +58,46 @@ export function poll<T>(
           catchError(() => of({ ok: false as const })),
         ),
       ),
+      takeUntilDestroyed(),
+    )
+    .subscribe((result) => {
+      if (result.ok) {
+        target.value.set(result.value);
+        target.error.set(false);
+      } else {
+        target.error.set(true);
+      }
+      target.loading.set(false);
+    });
+}
+
+/**
+ * Runs a request again for every value [key] takes, and stores only the newest answer:
+ * `switchMap` drops the one before it, so a user who changes the value twice sees what the
+ * second change asked for whatever order the two responses arrive in. A null or undefined
+ * key asks nothing - the page has not chosen yet.
+ *
+ * This is what {@link load} cannot do: it has no cancellation, so a caller that re-runs it
+ * on a click or a select can land an older answer on top of a newer one. Must be called in
+ * an injection context; the requests stop on destroy.
+ */
+export function loadOn<K, T>(
+  key: Signal<K>,
+  sourceFactory: (key: NonNullable<K>) => Observable<T>,
+  target: LoadTarget<T>,
+): void {
+  toObservable(key)
+    .pipe(
+      switchMap((value) => {
+        if (value === null || value === undefined) {
+          return EMPTY;
+        }
+        target.loading.set(true);
+        return sourceFactory(value as NonNullable<K>).pipe(
+          map((result) => ({ ok: true as const, value: result })),
+          catchError(() => of({ ok: false as const })),
+        );
+      }),
       takeUntilDestroyed(),
     )
     .subscribe((result) => {

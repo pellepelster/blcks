@@ -1,9 +1,10 @@
-import { Component, inject, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { catchError, map, of, switchMap } from 'rxjs';
 
 import { DropdownChoice, ErrorMessageResponse } from '../../api';
+import { Translations } from '../../i18n';
 import { EntitySourceRegistry } from '../entity-source/entity-source-registry';
 import { TagSelect } from '../tag-select/tag-select';
 
@@ -25,11 +26,9 @@ interface EntityChoicesState {
   imports: [ReactiveFormsModule, TagSelect],
   template: `
     @if (state()?.missing) {
-      <div class="alert alert-warning mb-0" role="alert">
-        No entity source registered for '{{ entity() }}'.
-      </div>
+      <div class="alert alert-warning mb-0" role="alert">{{ noSource() }}</div>
     } @else if (state()?.error) {
-      <div class="alert alert-danger mb-0" role="alert">Could not load {{ label() }}.</div>
+      <div class="alert alert-danger mb-0" role="alert">{{ loadFailed() }}</div>
     } @else if (state()?.choices; as choices) {
       <blcks-tag-select
         [label]="label()"
@@ -41,11 +40,14 @@ interface EntityChoicesState {
         [errors]="errors()"
       />
     } @else {
-      <p class="text-muted mb-0">Loading…</p>
+      <p class="text-muted mb-0">{{ t().common.loading }}</p>
     }
   `,
 })
 export class EntityListSelect {
+  private readonly translations = inject(Translations);
+  protected readonly t = this.translations.messages;
+
   private readonly registry = inject(EntitySourceRegistry);
 
   readonly label = input.required<string>();
@@ -55,6 +57,16 @@ export class EntityListSelect {
   readonly required = input(false);
   readonly control = input.required<FormControl>();
   readonly errors = input<ErrorMessageResponse[]>([]);
+
+  /** A registration the frontend forgot, named so it can be found - a developer's message. */
+  protected readonly noSource = computed(() =>
+    this.translations.format(this.t().dynamicForm.entityList.noSource, { entity: this.entity() }),
+  );
+
+  /** Names the entity kind that could not be read, the way every other error text does. */
+  protected readonly loadFailed = computed(() =>
+    this.translations.format(this.t().dynamicForm.entityList.loadFailed, { label: this.label() }),
+  );
 
   protected readonly state = toSignal<EntityChoicesState>(
     toObservable(this.entity).pipe(

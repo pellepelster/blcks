@@ -13,14 +13,21 @@
     }
   </blcks-page-header>
 
-  <blcks-entity-overview-panel
-    [name]="service()?.name ?? ''"
-    [created]="service()?.created"
-    [updated]="service()?.updated"
-    [status]="status()?.status"
-    [statusTone]="status()?.statusTone"
-    [health]="status()?.health"
-  />
+  <!-- the summary is what the load fills; the tabs below stay reachable either way -->
+  @if (store.view.loading()) {
+    <p class="text-muted">{{ t().common.loading }}</p>
+  } @else if (store.view.error()) {
+    <div class="alert alert-danger" role="alert">{{ t().pages.view.errorText }}</div>
+  } @else {
+    <blcks-entity-overview-panel
+      [name]="service()?.name ?? ''"
+      [created]="service()?.created"
+      [updated]="service()?.updated"
+      [status]="status()?.status"
+      [statusTone]="status()?.statusTone"
+      [health]="status()?.health"
+    />
+  }
 
   <nav class="nav nav-underline tab-nav">
     <a class="nav-link" routerLink="configuration" routerLinkActive="active">{{

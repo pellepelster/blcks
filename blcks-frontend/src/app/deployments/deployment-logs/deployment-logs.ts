@@ -2,11 +2,15 @@ import { Component, OnInit, computed, inject, input, signal } from '@angular/cor
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   EMPTY,
+  Observable,
   Subject,
   catchError,
   debounceTime,
   distinctUntilChanged,
   filter,
+  map,
+  merge,
+  of,
   switchMap,
   timer,
 } from 'rxjs';
@@ -19,7 +23,12 @@ import {
 import { Translations } from '../../i18n';
 import { EnvironmentPicker } from '../../services/environment-picker/environment-picker';
 import { ServiceEnvironment, serviceEnvironments } from '../../services/service-environments';
-import { load, LocalDateTimePipe, Paginator } from '../../shared';
+import { LocalDateTimePipe, Paginator } from '../../shared';
+
+/** One answered read: which of the two asked, and what came back. */
+type LogResult =
+  | { readonly kind: 'page' | 'live'; readonly ok: true; readonly value: DeploymentLogPageResponse }
+  | { readonly kind: 'page' | 'live'; readonly ok: false };
 
 const PAGE_SIZE = 100;
 const LIVE_INTERVAL_MS = 3_000;
@@ -121,49 +130,107 @@ export class DeploymentLogs implements OnInit {
   /** The window end the backend froze for this page set; null until the first page answered. */
   private until: string | null = null;
 
+  /** Asks for the page the switches and the paginator currently describe. */
+  private readonly reload = new Subject<void>();
+
   constructor() {
     this.searchTyped
       .pipe(debounceTime(SEARCH_DEBOUNCE_MS), distinctUntilChanged(), takeUntilDestroyed())
       .subscribe((term) => this.applySearch(term));
 
-    // deliberately not the shared poll(): live is a switch the reader flips, and only the first
-    // page can take new lines on top
-    timer(LIVE_INTERVAL_MS, LIVE_INTERVAL_MS)
+    // One pipeline for both reads, deliberately not the shared helpers: live is a switch the
+    // reader flips, only the first page can take new lines on top, and the two reads must not
+    // cross. `switchMap` is what stops them - a page click drops the read before it, and a
+    // refresh drops a live tick that is still on its way, whose lines the fresh page already
+    // carries and would otherwise be prepended a second time.
+    const live = timer(LIVE_INTERVAL_MS, LIVE_INTERVAL_MS).pipe(
+      filter(
+        () => this.live() && this.page() === 0 && !this.loading() && this.deploymentId() !== null,
+      ),
+      map(() => 'live' as const),
+    );
+
+    merge(this.reload.pipe(map(() => 'page' as const)), live)
       .pipe(
-        filter(
-          () => this.live() && this.page() === 0 && !this.loading() && this.deploymentId() !== null,
-        ),
-        switchMap(() =>
-          this.deploymentsService
-            .getDeploymentLogs(
-              this.deploymentId()!,
-              undefined,
-              PAGE_SIZE,
-              this.appliedSearch() || undefined,
-              undefined,
-              this.newestTime(),
-              this.deploymentOnly(),
-            )
-            .pipe(
-              catchError(() => {
-                this.loadError.set(true);
-                return EMPTY;
-              }),
-            ),
-        ),
+        switchMap((kind) => (kind === 'page' ? this.readPage() : this.readNewer())),
         takeUntilDestroyed(),
       )
-      .subscribe((update) => {
+      .subscribe((result) => {
+        if (!result.ok) {
+          this.loadError.set(true);
+          this.loading.set(false);
+          return;
+        }
+
         this.loadError.set(false);
-        if (update.lines.length === 0) {
+        if (result.kind === 'page') {
+          this.pageData.set(result.value);
+          this.until ??= result.value.windowEnd;
+          this.loading.set(false);
+          return;
+        }
+
+        if (result.value.lines.length === 0) {
           return;
         }
         this.pageData.update((current) => ({
           ...current,
-          lines: [...update.lines, ...current.lines].slice(0, PAGE_SIZE),
-          total: current.total + update.lines.length,
+          lines: [...result.value.lines, ...current.lines].slice(0, PAGE_SIZE),
+          total: current.total + result.value.lines.length,
         }));
       });
+  }
+
+  /** The page the paginator points at, out of the window the first read froze. */
+  private readPage(): Observable<LogResult> {
+    const id = this.deploymentId();
+    if (id === null) {
+      return EMPTY;
+    }
+    this.loading.set(true);
+    return this.answered(
+      'page',
+      this.deploymentsService.getDeploymentLogs(
+        id,
+        this.page(),
+        PAGE_SIZE,
+        this.appliedSearch() || undefined,
+        this.until ?? undefined,
+        undefined,
+        this.deploymentOnly(),
+      ),
+    );
+  }
+
+  /** What the machine wrote after the newest line on screen, for live mode to put on top. */
+  private readNewer(): Observable<LogResult> {
+    const id = this.deploymentId();
+    if (id === null) {
+      return EMPTY;
+    }
+    return this.answered(
+      'live',
+      this.deploymentsService.getDeploymentLogs(
+        id,
+        undefined,
+        PAGE_SIZE,
+        this.appliedSearch() || undefined,
+        undefined,
+        this.newestTime(),
+        this.deploymentOnly(),
+      ),
+    );
+  }
+
+  /** A failed read is a result like any other, so one bad answer does not end the pipeline. */
+  private answered(
+    kind: 'page' | 'live',
+    request: Observable<DeploymentLogPageResponse>,
+  ): Observable<LogResult> {
+    return request.pipe(
+      map((value) => ({ kind, ok: true as const, value })),
+      catchError(() => of({ kind, ok: false as const })),
+    );
   }
 
   /** Not the constructor: an input is only set once the component is initialised. */
@@ -241,25 +308,7 @@ export class DeploymentLogs implements OnInit {
   }
 
   private load(): void {
-    const id = this.deploymentId();
-    if (id === null) {
-      return;
-    }
-    load(
-      this.deploymentsService.getDeploymentLogs(
-        id,
-        this.page(),
-        PAGE_SIZE,
-        this.appliedSearch() || undefined,
-        this.until ?? undefined,
-        undefined,
-        this.deploymentOnly(),
-      ),
-      { loading: this.loading, error: this.loadError, value: this.pageData },
-      (page) => {
-        this.until ??= page.windowEnd;
-      },
-    );
+    this.reload.next();
   }
 
   private newestTime(): string {

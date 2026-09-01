@@ -76,11 +76,12 @@ describe('PageView', () => {
     endpoints: ['http://my-site.tenant1.blcks.local', 'http://example.com'],
   };
 
-  function flushCommon(): void {
-    // the shell and the active tab child each load the page
+  function flushCommon(page: Record<string, unknown> = PAGE): void {
+    // the view reads the page once for itself and every tab; the configuration tab's
+    // generic ServiceView loader reads it again for the wizard configuration it renders
     httpTesting
       .match((req) => req.method === 'GET' && req.url.endsWith('/pages/1'))
-      .forEach((req) => req.flush(PAGE));
+      .forEach((req) => req.flush(page));
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1/status'))
       .flush({ status: 'ok', statusTone: 'ok', health: 'healthy' });
@@ -158,15 +159,38 @@ describe('PageView', () => {
     });
   });
 
+  // an empty summary and a summary that could not be read look the same; only one of them
+  // is a fact about the page
+  it('shows an error instead of the summary when the page cannot be loaded', async () => {
+    const harness = await RouterTestingHarness.create('/services/pages/1/endpoints');
+
+    // the page, its status and its versions are read together, so the other two are
+    // cancelled as soon as this one fails
+    httpTesting
+      .match((req) => req.method === 'GET' && req.url.endsWith('/pages/1'))
+      .forEach((req) => req.flush('down', { status: 503, statusText: 'Service Unavailable' }));
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.alert-danger')?.textContent).toContain('Could not load the page.');
+    expect(el.querySelector('blcks-entity-overview-panel')).toBeNull();
+    // the tabs stay reachable, so the reader can leave the failure behind
+    expect(el.querySelectorAll('.tab-nav .nav-link')).toHaveLength(5);
+  });
+
+  // the tabs render what the view holds; asking again on every tab click is a request per click
+  it('reads the page once for the view and the tab it renders', async () => {
+    await RouterTestingHarness.create('/services/pages/1/endpoints');
+
+    expect(
+      httpTesting.match((req) => req.method === 'GET' && req.url.endsWith('/pages/1')),
+    ).toHaveLength(1);
+  });
+
   it('shows a placeholder when the page has no endpoints', async () => {
     const harness = await RouterTestingHarness.create('/services/pages/1/endpoints');
 
-    httpTesting
-      .match((req) => req.method === 'GET' && req.url.endsWith('/pages/1'))
-      .forEach((req) => req.flush({ ...PAGE, endpoints: [] }));
-    httpTesting
-      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1/status'))
-      .flush({ status: 'ok', statusTone: 'ok', health: 'healthy' });
+    flushCommon({ ...PAGE, endpoints: [] });
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;
