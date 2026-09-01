@@ -13,7 +13,18 @@ const PAGE: PageResponse = {
   health: 'healthy',
   created: '2026-08-09T10:00:00Z',
   domains: [],
-  bucket: 'tenant1-my-site',
+  environments: [
+    {
+      environment: { id: 'environment-1', resourceId: 'env0000000001', name: 'default' },
+      bucket: 'tenant1-default-my-site',
+      deployed: true,
+    },
+    {
+      environment: { id: 'environment-2', resourceId: 'env0000000002', name: 'staging' },
+      bucket: 'tenant1-staging-my-site',
+      deployed: false,
+    },
+  ],
   s3Endpoint: 'http://s3.blcks.local',
   accessKey: 'the-access-key',
   secretKey: 'the-secret-key',
@@ -44,10 +55,22 @@ describe('PageHugoDeploymentHint', () => {
   it('renders the deployment target with the page bucket and endpoint', () => {
     const snippet = element().querySelector('.terminal__body pre')!.textContent!;
 
-    expect(snippet).toContain('s3://tenant1-my-site');
+    // the first environment is offered until the reader picks another
+    expect(snippet).toContain('s3://tenant1-default-my-site');
     expect(snippet).toContain('endpoint=http://s3.blcks.local');
     // the served-at address lives on the endpoints tab, not in the publish hint
     expect(element().textContent).not.toContain('Served at');
+  });
+
+  // each environment holds its own content, so the target has to say which one it publishes to
+  it('publishes to the bucket of the picked environment', () => {
+    const select = element().querySelector('select') as HTMLSelectElement;
+    select.value = 'environment-2';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    const snippet = element().querySelector('.terminal__body pre')!.textContent!;
+    expect(snippet).toContain('s3://tenant1-staging-my-site');
   });
 
   it('renders the deploy command with the page credentials', () => {
@@ -87,7 +110,7 @@ describe('PageHugoDeploymentHint', () => {
 
     button.click();
 
-    expect(window.getSelection()?.toString()).toContain('s3://tenant1-my-site');
+    expect(window.getSelection()?.toString()).toContain('s3://tenant1-default-my-site');
     expect(writeText).not.toHaveBeenCalled();
   });
 });

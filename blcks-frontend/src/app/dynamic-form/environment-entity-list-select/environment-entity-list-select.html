@@ -1,0 +1,87 @@
+<label class="form-label mb-1">{{ title() }}</label>
+@if (option().description; as description) {
+  <p class="text-muted small mb-2">{{ description }}</p>
+}
+
+@if (state()?.missing) {
+  <div class="alert alert-warning mb-0" role="alert">
+    No entity source registered for '{{ option().entity }}'.
+  </div>
+} @else if (state()?.error) {
+  <div class="alert alert-danger mb-0" role="alert">
+    {{ t().dynamicForm.environmentEntityList.loadFailed }}
+  </div>
+} @else if (state()?.entities) {
+  @if (rows().length === 0) {
+    <p class="text-muted small mb-2">{{ t().dynamicForm.noEntries }}</p>
+  } @else {
+    <div class="d-flex flex-column gap-2 mb-2">
+      @for (row of rows(); track $index; let i = $index) {
+        <div class="d-flex align-items-end gap-2">
+          <div class="flex-fill">
+            @if (i === 0) {
+              <label class="form-label mb-1" [attr.for]="field() + '-entity-' + i">{{
+                title()
+              }}</label>
+            }
+            <select
+              class="form-select"
+              [id]="field() + '-entity-' + i"
+              (change)="setEntity(i, $event)"
+            >
+              <!-- [selected] rather than [value] on the select: the options are rendered by
+                   the loop below it, so a value bound on the select has nothing to match yet -->
+              <option value="" [selected]="!row.entity">
+                {{ t().dynamicForm.environmentEntityList.pickEntity }}
+              </option>
+              @for (choice of entityChoices(i); track choice.name) {
+                <option [value]="choice.name" [selected]="choice.name === row.entity">
+                  {{ choice.label }}
+                </option>
+              }
+            </select>
+          </div>
+          <div class="flex-fill">
+            @if (i === 0) {
+              <label class="form-label mb-1" [attr.for]="field() + '-environment-' + i">{{
+                t().dynamicForm.environmentEntityList.environment
+              }}</label>
+            }
+            <select
+              class="form-select"
+              [id]="field() + '-environment-' + i"
+              (change)="setEnvironment(i, $event)"
+            >
+              <option value="" [selected]="!row.environment">
+                {{ t().dynamicForm.environmentEntityList.pickEnvironment }}
+              </option>
+              @for (choice of state()!.environments!; track choice.name) {
+                <option [value]="choice.name" [selected]="choice.name === row.environment">
+                  {{ choice.label }}
+                </option>
+              }
+            </select>
+          </div>
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-danger mb-1"
+            (click)="remove(i)"
+            [attr.aria-label]="t().dynamicForm.removeEntry"
+          >
+            {{ t().common.delete }}
+          </button>
+        </div>
+      }
+    </div>
+  }
+
+  @for (error of fieldErrors(); track error.message) {
+    <p class="text-danger small mb-1">{{ error.message }}</p>
+  }
+
+  <button type="button" class="btn btn-sm btn-outline-primary" (click)="add()">
+    {{ t().common.add }}
+  </button>
+} @else {
+  <p class="text-muted mb-0">{{ t().common.loading }}</p>
+}

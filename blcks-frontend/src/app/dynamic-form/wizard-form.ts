@@ -55,6 +55,7 @@ export const OPTION_TYPE = {
   keyValue: 'keyvalue',
   typedKeyValue: 'typedkeyvalue',
   entityList: 'entitylist',
+  environmentEntityList: 'environmententitylist',
   artifact: 'artifact',
   serviceLink: 'servicelink',
 } as const;
@@ -91,6 +92,7 @@ export function isArrayValueOption(option: ConfigurationOption): boolean {
   return (
     isMultiValueChoice(option) ||
     option.type === OPTION_TYPE.entityList ||
+    option.type === OPTION_TYPE.environmentEntityList ||
     option.type === OPTION_TYPE.serviceLink
   );
 }

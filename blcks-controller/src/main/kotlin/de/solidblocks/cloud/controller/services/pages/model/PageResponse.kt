@@ -7,6 +7,23 @@ import de.solidblocks.cloud.model.status.StatusTone
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.Instant
 
+/** A domain of the page, and the environment it is served in. */
+data class PageDomainResponse(
+    val domain: NamedResourceReferenceResponse,
+    val environment: NamedResourceReferenceResponse,
+)
+
+/**
+ * What the page is in one environment: the bucket a client publishes that environment's
+ * content to, and whether anything is rolled out there yet. Each environment holds its own
+ * content, so there is a bucket per environment rather than one for the page.
+ */
+data class PageEnvironmentResponse(
+    val environment: NamedResourceReferenceResponse,
+    val bucket: String,
+    val deployed: Boolean,
+)
+
 @Schema(additionalProperties = Schema.AdditionalPropertiesValue.TRUE)
 data class PageResponse(
     val id: String,
@@ -17,8 +34,8 @@ data class PageResponse(
     val health: String,
     val created: Instant,
     val updated: Instant?,
-    val domains: List<NamedResourceReferenceResponse>,
-    val bucket: String,
+    val domains: List<PageDomainResponse>,
+    val environments: List<PageEnvironmentResponse>,
     val s3Endpoint: String,
     val accessKey: String,
     val secretKey: String,
@@ -26,12 +43,13 @@ data class PageResponse(
 )
 
 /**
- * The domains, the bucket and the s3 credentials are read by the caller: they come from
- * services a page cannot reach on its own.
+ * The domains, the environments and the s3 credentials are read by the caller: they come from
+ * services a page cannot reach on its own. The credentials are the page's own, one pair for
+ * every environment it publishes to.
  */
 fun ServiceEntity.toResponse(
-    domains: List<NamedResourceReferenceResponse>,
-    bucket: String,
+    domains: List<PageDomainResponse>,
+    environments: List<PageEnvironmentResponse>,
     s3Endpoint: String,
     accessKey: String,
     secretKey: String,
@@ -46,7 +64,7 @@ fun ServiceEntity.toResponse(
     created = created,
     updated = updated,
     domains = domains,
-    bucket = bucket,
+    environments = environments,
     s3Endpoint = s3Endpoint,
     accessKey = accessKey,
     secretKey = secretKey,

@@ -25,7 +25,18 @@ export class PublishStories {
     health: 'healthy',
     created: '2026-08-09T10:00:00Z',
     domains: [],
-    bucket: 'tenant1-blog',
+    environments: [
+      {
+        environment: { id: 'environment-1', resourceId: 'env0000000001', name: 'default' },
+        bucket: 'tenant1-default-blog',
+        deployed: true,
+      },
+      {
+        environment: { id: 'environment-2', resourceId: 'env0000000002', name: 'staging' },
+        bucket: 'tenant1-staging-blog',
+        deployed: false,
+      },
+    ],
     s3Endpoint: 'http://s3.blcks.local',
     accessKey: 'blog-access-key',
     secretKey: 'blog-secret-key',

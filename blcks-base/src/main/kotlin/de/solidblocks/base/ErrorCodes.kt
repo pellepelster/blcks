@@ -59,6 +59,9 @@ enum class ErrorCodes {
     UNKNOWN_DOMAIN,
     DOMAIN_IN_USE,
 
+    /** The named environment is not one of the tenant's. */
+    UNKNOWN_ENVIRONMENT,
+
     /** The selected artifact is not this service's, is not an archive, or holds nothing runnable. */
     UNKNOWN_ARTIFACT,
     INVALID_ARTIFACT,

@@ -6,6 +6,7 @@ import {
   ChoiceConfigurationOption,
   ConfigurationOption,
   EntityListConfigurationOption,
+  EnvironmentEntityListConfigurationOption,
   ErrorMessageResponse,
   KeyValueConfigurationOption,
   ListConfigurationOption,
@@ -16,6 +17,7 @@ import { ArtifactUpload } from '../artifact-upload/artifact-upload';
 import { CardSelect } from '../card-select/card-select';
 import { Checkbox } from '../checkbox/checkbox';
 import { EntityListSelect } from '../entity-list-select/entity-list-select';
+import { EnvironmentEntityListSelect } from '../environment-entity-list-select/environment-entity-list-select';
 import { Input } from '../input/input';
 import { MultiSelect } from '../multi-select/multi-select';
 import { Select } from '../select/select';
@@ -42,6 +44,7 @@ import { CHOICE_DISPLAY, isBuiltInType, OPTION_TYPE, optionId, optionTitle } fro
     MultiSelect,
     TagSelect,
     EntityListSelect,
+    EnvironmentEntityListSelect,
     Checkbox,
     ListOption,
     KeyValueEditor,
@@ -77,6 +80,9 @@ export class ConfigOption {
   protected readonly choiceOption = computed(() => this.option() as ChoiceConfigurationOption);
   protected readonly entityListOption = computed(
     () => this.option() as EntityListConfigurationOption,
+  );
+  protected readonly environmentEntityListOption = computed(
+    () => this.option() as EnvironmentEntityListConfigurationOption,
   );
   protected readonly artifactOption = computed(() => this.option() as ArtifactConfigurationOption);
   protected readonly serviceLinkOption = computed(

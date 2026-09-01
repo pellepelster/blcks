@@ -12,7 +12,13 @@ function publish(name: string) {
     type: 'pages',
     created: '2026-08-09T10:00:00Z',
     domains: [],
-    bucket: `tenant1-${name}`,
+    environments: [
+      {
+        environment: { id: 'environment-1', resourceId: 'env0000000001', name: 'default' },
+        bucket: `tenant1-default-${name}`,
+        deployed: true,
+      },
+    ],
     s3Endpoint: 'http://s3.blcks.local',
     accessKey: `${name}-access-key`,
     secretKey: `${name}-secret-key`,

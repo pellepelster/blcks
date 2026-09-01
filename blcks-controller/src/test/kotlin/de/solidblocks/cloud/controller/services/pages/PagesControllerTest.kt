@@ -5,13 +5,16 @@ import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
+import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.domain.DomainService
+import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.services.pages.PagesService
 import de.solidblocks.cloud.controller.services.pages.model.CreatePageRequest
+import de.solidblocks.cloud.controller.services.pages.model.PageDomainRequest
 import de.solidblocks.cloud.controller.services.pages.model.UpdatePageRequest
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
@@ -20,6 +23,7 @@ import de.solidblocks.cloud.controller.testsupport.permissions
 import de.solidblocks.cloud.controller.testsupport.seedOkStatus
 import de.solidblocks.cloud.controller.testsupport.tenantPrincipal
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
+import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.services.ServiceStatus
@@ -49,6 +53,8 @@ class PagesControllerTest
         private val tenantService: TenantService,
         private val pagesService: PagesService,
         private val domainService: DomainService,
+        private val environmentService: EnvironmentService,
+        private val deploymentService: DeploymentService,
         private val pageMetricsService: PageMetricsService,
     ) {
         private val controller =
@@ -57,6 +63,8 @@ class PagesControllerTest
                 caddyProxyManager,
                 pagesService,
                 domainService,
+                environmentService,
+                deploymentService,
                 pageMetricsService,
                 SolidblocksBaseConfiguration(
                     sslDisable = true,
@@ -80,8 +88,9 @@ class PagesControllerTest
 
             pages.keys shouldBe setOf("with-status", "without-status")
             pages["with-status"]!!.status shouldBe ServiceStatus.ok
-            // the publish coordinates a client needs
-            pages["with-status"]!!.bucket shouldBe "${tenant.name.name}-with-status"
+            // the publish coordinates a client needs: one bucket per environment
+            pages["with-status"]!!.environments.map { it.bucket } shouldBe
+                listOf("${tenant.name.name}-${ModelConstants.DEFAULT_ENVIRONMENT_NAME}-with-status")
             pages["with-status"]!!.s3Endpoint shouldBe caddyProxyManager.s3Endpoint
             val credentials = pagesService.credentials(page.id)!!
             pages["with-status"]!!.accessKey shouldBe credentials.accessKey
@@ -101,7 +110,10 @@ class PagesControllerTest
 
             response.name shouldBe "fresh"
             response.type shouldBe PagesService.TYPE
-            response.bucket shouldBe "${tenant.name.name}-fresh"
+            response.environments.map { it.bucket } shouldBe
+                listOf("${tenant.name.name}-${ModelConstants.DEFAULT_ENVIRONMENT_NAME}-fresh")
+            // nothing is rolled out until the page is deployed like any other service
+            response.environments.map { it.deployed } shouldBe listOf(false)
             response.domains.shouldBeEmpty()
             val created = serviceService.get(ServiceId(UUID.fromString(response.id)), tenant.permissions)!!
             response.accessKey shouldBe pagesService.credentials(created.id)!!.accessKey
@@ -123,33 +135,49 @@ class PagesControllerTest
             exception.errors.map { it.code } shouldBe listOf(ErrorCodes.NAME_TAKEN)
         }
 
-        // the request carries the domain ids explicitly, and this is the only place that
-        // translates them into the configuration attribute the pages manager reconciles from
+        // the request carries the domain and environment ids explicitly, and this is the only
+        // place that translates them into the configuration attribute the pages manager
+        // reconciles from
         @Test
-        fun `update connects the posted domains and answers with them`() {
+        fun `update assigns the posted domains and answers with them`() {
             val tenant = provisionTenant()
+            val environment = environmentService.getDefault(tenant.id, adminPermissions())!!
             val domain = domainService.create(tenant.id, "posted.example.com", adminPermissions())
             val page = serviceService.create(tenant.id, "pages", "connect", emptyMap(), tenant.permissions)
 
-            val response = controller.update(tenantPrincipal(tenant), page.id.uuid, UpdatePageRequest(listOf(domain.id.uuid)))
+            val response =
+                controller.update(
+                    tenantPrincipal(tenant),
+                    page.id.uuid,
+                    UpdatePageRequest(listOf(PageDomainRequest(domain.id.uuid, environment.id.uuid))),
+                )
 
-            response.domains.map { it.name } shouldBe listOf("posted.example.com")
+            response.domains.map { it.domain.name } shouldBe listOf("posted.example.com")
+            response.domains.map { it.environment.name } shouldBe listOf(environment.name.name)
             response.endpoints shouldContain "http://posted.example.com"
-            domainService.get(domain.id, adminPermissions())!!.service shouldBe page.id
+            domainService
+                .get(domain.id, adminPermissions())!!
+                .assignment!!
+                .service.id shouldBe page.id
         }
 
-        // the list is the complete set, so an empty one is a disconnect rather than a no-op
+        // the list is the complete set, so an empty one is an unassign rather than a no-op
         @Test
-        fun `update with an empty domain list disconnects the page`() {
+        fun `update with an empty domain list unassigns the page's domains`() {
             val tenant = provisionTenant()
+            val environment = environmentService.getDefault(tenant.id, adminPermissions())!!
             val domain = domainService.create(tenant.id, "dropped.example.com", adminPermissions())
             val page = serviceService.create(tenant.id, "pages", "disconnect", emptyMap(), tenant.permissions)
-            controller.update(tenantPrincipal(tenant), page.id.uuid, UpdatePageRequest(listOf(domain.id.uuid)))
+            controller.update(
+                tenantPrincipal(tenant),
+                page.id.uuid,
+                UpdatePageRequest(listOf(PageDomainRequest(domain.id.uuid, environment.id.uuid))),
+            )
 
             val response = controller.update(tenantPrincipal(tenant), page.id.uuid, UpdatePageRequest(emptyList()))
 
             response.domains.shouldBeEmpty()
-            domainService.get(domain.id, adminPermissions())!!.service.shouldBeNull()
+            domainService.get(domain.id, adminPermissions())!!.assignment.shouldBeNull()
         }
 
         @Test

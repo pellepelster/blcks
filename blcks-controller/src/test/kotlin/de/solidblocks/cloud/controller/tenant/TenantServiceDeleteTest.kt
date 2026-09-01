@@ -1,7 +1,9 @@
 package de.solidblocks.cloud.controller.tenant
 
 import de.solidblocks.base.entities.TenantName
+import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.domain.DomainService
+import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.s3.TenantStorageManager
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.service.ServiceService
@@ -41,6 +43,8 @@ class TenantServiceDeleteTest
         private val tenantService: TenantService,
         private val serviceService: ServiceService,
         private val domainService: DomainService,
+        private val environmentService: EnvironmentService,
+        private val deploymentService: DeploymentService,
         private val tenantProvisioner: TenantProvisioner,
         private val keycloakManager: KeycloakManager,
         private val tenantStorageManager: TenantStorageManager,
@@ -52,10 +56,19 @@ class TenantServiceDeleteTest
             val tenant = tenantService.getByName(TenantName(name), adminPermissions())!!
             val permissions = ResourcePermissions.tenantPermissions(tenant.name)
 
-            // a page service (auto-deploys into the default environment), a connected domain
+            // a page service with an assigned domain, deployed into the default environment
             val page = serviceService.create(tenant.id, PagesService.TYPE, "site", emptyMap(), permissions)
             val domain = domainService.create(tenant.id, "wipe.example.com", adminPermissions())
-            serviceService.update(page.id, mapOf("domains" to listOf(domain.id.uuid.toString())), permissions)
+            val environment = environmentService.getDefault(tenant.id, adminPermissions())!!
+            serviceService.update(
+                page.id,
+                mapOf(
+                    "domains" to
+                        listOf(mapOf("entity" to domain.id.uuid.toString(), "environment" to environment.id.uuid.toString())),
+                ),
+                permissions,
+            )
+            deploymentService.create(page.id, environment.id, null, permissions)
 
             tenantService.delete(TenantName(name)) shouldBe true
 

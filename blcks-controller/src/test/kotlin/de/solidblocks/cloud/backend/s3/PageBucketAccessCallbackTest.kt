@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.backend.s3
 
 import de.solidblocks.base.entities.TenantName
+import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.services.pages.PagesService
 import de.solidblocks.cloud.controller.tenant.TenantService
@@ -30,12 +31,15 @@ class PageBucketAccessCallbackTest
         private val tenantProvisioner: TenantProvisioner,
         private val pagesService: PagesService,
         private val callback: PageBucketAccessCallback,
+        private val environmentService: EnvironmentService,
     ) {
         private fun provisionTenant(): TenantEntity {
             val name = randomName("tenant")
             tenantProvisioner.provision(name, UUID.randomUUID().toString())
             return tenantService.getByName(TenantName(name), adminPermissions())!!
         }
+
+        private fun environmentName(tenant: TenantEntity) = environmentService.getDefault(tenant.id, adminPermissions())!!.name.name
 
         @Test
         fun `creating a page stores a random access and secret key`() {
@@ -58,7 +62,7 @@ class PageBucketAccessCallbackTest
             val tenant = provisionTenant()
             val page = createPage(serviceService, tenant, "my-page")
             val credentials = pagesService.credentials(page.id).shouldNotBeNull()
-            val bucket = PagesService.bucket(tenant.name.name, "my-page")
+            val bucket = PagesService.bucket(tenant.name.name, environmentName(tenant), "my-page")
 
             callback.resolveSecretKey(credentials.accessKey, bucket) shouldBe credentials.secretKey
             callback.resolveSecretKey("wrong-key-id", bucket).shouldBeNull()
@@ -72,8 +76,9 @@ class PageBucketAccessCallbackTest
             val page = createPage(serviceService, tenant, "my-page")
             createPage(serviceService, tenant, "other-page")
             val credentials = pagesService.credentials(page.id).shouldNotBeNull()
-            val bucket = PagesService.bucket(tenant.name.name, "my-page")
-            val otherBucket = PagesService.bucket(tenant.name.name, "other-page")
+            val environment = environmentName(tenant)
+            val bucket = PagesService.bucket(tenant.name.name, environment, "my-page")
+            val otherBucket = PagesService.bucket(tenant.name.name, environment, "other-page")
 
             callback.checkAccess(credentials.accessKey, bucket, S3Operation.PUT_OBJECT, "index.html") shouldBe
                 S3AccessResult.GRANTED

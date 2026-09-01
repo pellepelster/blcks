@@ -14,6 +14,7 @@ import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_ARTIFACTS
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_CONFIGURATIONS
+import de.solidblocks.cloud.model.db.tables.references.SERVICE_DOMAINS
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_LINKS
 import de.solidblocks.cloud.model.db.tables.references.TAKEOUTS
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
@@ -140,6 +141,7 @@ class TenantPurgeRepository(
         // configurations after the deployments that reference them, before the services that own
         // them. The blobs themselves go with the tenant's storage directory (see
         // TenantStorageManager).
+        dsl.deleteFrom(SERVICE_DOMAINS).where(SERVICE_DOMAINS.DOMAIN.`in`(domains)).execute()
         dsl.deleteFrom(SERVICE_LINKS).where(SERVICE_LINKS.SERVICE.`in`(serviceIds)).execute()
         dsl.deleteFrom(SERVICE_ARTIFACTS).where(SERVICE_ARTIFACTS.SERVICE.`in`(serviceIds)).execute()
         dsl.deleteFrom(ARTIFACTS).where(ARTIFACTS.SERVICE.`in`(serviceIds)).execute()

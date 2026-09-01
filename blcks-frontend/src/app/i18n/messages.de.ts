@@ -599,6 +599,12 @@ export const de: Messages = {
       tooLarge: 'Die Datei ist größer als {size}.',
       wrongType: 'Es können nur {accept}-Dateien hochgeladen werden.',
     },
+    environmentEntityList: {
+      environment: 'Umgebung',
+      pickEntity: 'Eintrag wählen…',
+      pickEnvironment: 'Umgebung wählen…',
+      loadFailed: 'Die Einträge konnten nicht geladen werden.',
+    },
     serviceLink: {
       needsService: 'Verfügbar, sobald der Service angelegt ist.',
       empty: 'Noch keine Verknüpfungen.',

@@ -1,8 +1,11 @@
 package de.solidblocks.cloud.controller.services.pages
 
 import de.solidblocks.base.ErrorCodes
+import de.solidblocks.base.entities.DomainId
+import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.domain.DomainService
+import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.service.ServiceService
@@ -11,12 +14,15 @@ import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.controller.testsupport.permissions
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
+import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -29,6 +35,7 @@ class PagesServiceDomainsTest
     constructor(
         private val serviceService: ServiceService,
         private val domainService: DomainService,
+        private val environmentService: EnvironmentService,
         private val tenantProvisioner: TenantProvisioner,
         private val tenantService: TenantService,
         private val activityLogService: ActivityLogService,
@@ -39,51 +46,107 @@ class PagesServiceDomainsTest
             return tenantService.getByName(TenantName(name), adminPermissions())!!
         }
 
+        private fun defaultEnvironment(tenant: TenantEntity) = environmentService.getDefault(tenant.id, adminPermissions())!!
+
+        /** The configuration value the editor sends: one `{entity, environment}` per domain. */
+        private fun domains(vararg assignments: Pair<DomainId, EnvironmentId>) =
+            mapOf(
+                "domains" to
+                    assignments.map { (domain, environment) ->
+                        mapOf("entity" to domain.uuid.toString(), "environment" to environment.uuid.toString())
+                    },
+            )
+
+        private fun assignedIn(
+            domain: DomainId,
+            environment: EnvironmentEntity,
+        ) = domainService
+            .get(domain, adminPermissions())!!
+            .assignment
+            .shouldNotBeNull()
+            .environment.id shouldBe environment.id
+
         @Test
-        fun `updating a page with selected domains connects them and deselection disconnects`() {
+        fun `updating a page with selected domains assigns them and deselection unassigns`() {
             val tenant = provisionTenant()
+            val environment = defaultEnvironment(tenant)
             val domain = domainService.create(tenant.id, "connected.example.com", adminPermissions())
             val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), tenant.permissions)
 
-            serviceService.update(
-                page.id,
-                mapOf("domains" to listOf(domain.id.uuid.toString())),
-                tenant.permissions,
-            )
+            serviceService.update(page.id, domains(domain.id to environment.id), tenant.permissions)
 
-            domainService.get(domain.id, adminPermissions())!!.service shouldBe page.id
+            domainService
+                .get(domain.id, adminPermissions())!!
+                .assignment
+                .shouldNotBeNull()
+                .service.id shouldBe page.id
+            assignedIn(domain.id, environment)
             domainService.listForService(page.id, adminPermissions()).map { it.id } shouldBe listOf(domain.id)
-            // the connection is overlaid on configuration reads, not stored in the config json
+            // the assignment is overlaid on configuration reads, not stored in the config json
             serviceService.getConfiguration(page.id, tenant.permissions)!!["domains"] shouldBe
-                listOf(domain.id.uuid.toString())
+                domains(domain.id to environment.id)["domains"]
 
             serviceService.update(page.id, mapOf("domains" to emptyList<String>()), tenant.permissions)
 
-            domainService.get(domain.id, adminPermissions())!!.service.shouldBeNull()
+            domainService.get(domain.id, adminPermissions())!!.assignment.shouldBeNull()
             serviceService.getConfiguration(page.id, tenant.permissions)!!["domains"] shouldBe emptyList<String>()
         }
 
         @Test
-        fun `a configuration without the domains attribute leaves connections untouched`() {
+        fun `a domain is assigned to an environment that has no deployment`() {
             val tenant = provisionTenant()
-            val domain = domainService.create(tenant.id, "untouched.example.com", adminPermissions())
+            val staging = environmentService.create(tenant.id, "staging", false, adminPermissions())
+            val domain = domainService.create(tenant.id, "staging.example.com", adminPermissions())
             val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), tenant.permissions)
-            serviceService.update(page.id, mapOf("domains" to listOf(domain.id.uuid.toString())), tenant.permissions)
 
-            serviceService.update(page.id, mapOf("other" to "value"), tenant.permissions)
+            serviceService.update(page.id, domains(domain.id to staging.id), tenant.permissions)
 
-            domainService.get(domain.id, adminPermissions())!!.service shouldBe page.id
+            assignedIn(domain.id, staging)
         }
 
         @Test
-        fun `connected and disconnected domains are logged below the update entry`() {
+        fun `an assignment moves to another environment`() {
             val tenant = provisionTenant()
+            val environment = defaultEnvironment(tenant)
+            val staging = environmentService.create(tenant.id, "staging", false, adminPermissions())
+            val domain = domainService.create(tenant.id, "moving.example.com", adminPermissions())
+            val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), tenant.permissions)
+
+            serviceService.update(page.id, domains(domain.id to environment.id), tenant.permissions)
+            serviceService.update(page.id, domains(domain.id to staging.id), tenant.permissions)
+
+            assignedIn(domain.id, staging)
+            domainService.listForService(page.id, environment.id, adminPermissions()).shouldBeEmpty()
+            domainService.listForService(page.id, staging.id, adminPermissions()).map { it.id } shouldBe listOf(domain.id)
+        }
+
+        @Test
+        fun `a configuration without the domains attribute leaves assignments untouched`() {
+            val tenant = provisionTenant()
+            val environment = defaultEnvironment(tenant)
+            val domain = domainService.create(tenant.id, "untouched.example.com", adminPermissions())
+            val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), tenant.permissions)
+            serviceService.update(page.id, domains(domain.id to environment.id), tenant.permissions)
+
+            serviceService.update(page.id, mapOf("other" to "value"), tenant.permissions)
+
+            domainService
+                .get(domain.id, adminPermissions())!!
+                .assignment
+                .shouldNotBeNull()
+                .service.id shouldBe page.id
+        }
+
+        @Test
+        fun `assigned and unassigned domains are logged below the update entry`() {
+            val tenant = provisionTenant()
+            val environment = defaultEnvironment(tenant)
             val first = domainService.create(tenant.id, "first.example.com", adminPermissions())
             val second = domainService.create(tenant.id, "second.example.com", adminPermissions())
             val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), tenant.permissions)
 
-            serviceService.update(page.id, mapOf("domains" to listOf(first.id.uuid.toString())), tenant.permissions)
-            serviceService.update(page.id, mapOf("domains" to listOf(second.id.uuid.toString())), tenant.permissions)
+            serviceService.update(page.id, domains(first.id to environment.id), tenant.permissions)
+            serviceService.update(page.id, domains(second.id to environment.id), tenant.permissions)
 
             // the page's log also holds the entries of the deployments each update triggers,
             // so only the update trees are looked at here
@@ -94,26 +157,26 @@ class PagesServiceDomainsTest
                 .filter { it.line.startsWith("configuration for ${page.logText()} was updated") }
                 .map { root -> subEntries[root.id].orEmpty().map { it.line } }
                 .shouldContainExactlyInAnyOrder(
-                    listOf("${first.logText()} was added"),
-                    listOf("${first.logText()} was removed", "${second.logText()} was added"),
+                    listOf("${first.logText()} was added in ${environment.logText()}"),
+                    listOf(
+                        "${first.logText()} was removed",
+                        "${second.logText()} was added in ${environment.logText()}",
+                    ),
                 )
         }
 
         @Test
-        fun `a domain connected to another service is rejected`() {
+        fun `a domain assigned to another service is rejected`() {
             val tenant = provisionTenant()
+            val environment = defaultEnvironment(tenant)
             val domain = domainService.create(tenant.id, "taken.example.com", adminPermissions())
             val first = serviceService.create(tenant.id, "pages", "first", emptyMap(), tenant.permissions)
             val second = serviceService.create(tenant.id, "pages", "second", emptyMap(), tenant.permissions)
-            serviceService.update(first.id, mapOf("domains" to listOf(domain.id.uuid.toString())), tenant.permissions)
+            serviceService.update(first.id, domains(domain.id to environment.id), tenant.permissions)
 
             val exception =
                 shouldThrow<ValidationErrorsException> {
-                    serviceService.update(
-                        second.id,
-                        mapOf("domains" to listOf(domain.id.uuid.toString())),
-                        tenant.permissions,
-                    )
+                    serviceService.update(second.id, domains(domain.id to environment.id), tenant.permissions)
                 }
             exception.errors.single().code shouldBe ErrorCodes.DOMAIN_IN_USE
         }
@@ -121,17 +184,62 @@ class PagesServiceDomainsTest
         @Test
         fun `an unknown domain id is rejected`() {
             val tenant = provisionTenant()
+            val environment = defaultEnvironment(tenant)
+            val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), tenant.permissions)
+
+            val exception =
+                shouldThrow<ValidationErrorsException> {
+                    serviceService.update(page.id, domains(DomainId(UUID.randomUUID()) to environment.id), tenant.permissions)
+                }
+            exception.errors.single().code shouldBe ErrorCodes.UNKNOWN_DOMAIN
+        }
+
+        @Test
+        fun `an unknown environment id is rejected`() {
+            val tenant = provisionTenant()
+            val domain = domainService.create(tenant.id, "nowhere.example.com", adminPermissions())
+            val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), tenant.permissions)
+
+            val exception =
+                shouldThrow<ValidationErrorsException> {
+                    serviceService.update(page.id, domains(domain.id to EnvironmentId(UUID.randomUUID())), tenant.permissions)
+                }
+            exception.errors.single().code shouldBe ErrorCodes.UNKNOWN_ENVIRONMENT
+        }
+
+        @Test
+        fun `the same domain listed twice is rejected`() {
+            val tenant = provisionTenant()
+            val environment = defaultEnvironment(tenant)
+            val staging = environmentService.create(tenant.id, "staging", false, adminPermissions())
+            val domain = domainService.create(tenant.id, "twice.example.com", adminPermissions())
             val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), tenant.permissions)
 
             val exception =
                 shouldThrow<ValidationErrorsException> {
                     serviceService.update(
                         page.id,
-                        mapOf("domains" to listOf(UUID.randomUUID().toString())),
+                        domains(domain.id to environment.id, domain.id to staging.id),
                         tenant.permissions,
                     )
                 }
-            exception.errors.single().code shouldBe ErrorCodes.UNKNOWN_DOMAIN
+            exception.errors.single().code shouldBe ErrorCodes.DUPLICATE_VALUE
+        }
+
+        @Test
+        fun `an entry that is not a pair of ids is rejected`() {
+            val tenant = provisionTenant()
+            val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), tenant.permissions)
+
+            val exception =
+                shouldThrow<ValidationErrorsException> {
+                    serviceService.update(
+                        page.id,
+                        mapOf("domains" to listOf(mapOf("entity" to "nope", "environment" to "nope"))),
+                        tenant.permissions,
+                    )
+                }
+            exception.errors.map { it.code }.toSet() shouldBe setOf(ErrorCodes.INVALID_VALUE)
         }
 
         @Test
@@ -145,7 +253,7 @@ class PagesServiceDomainsTest
                 shouldThrow<ValidationErrorsException> {
                     serviceService.update(
                         page.id,
-                        mapOf("domains" to listOf(foreignDomain.id.uuid.toString())),
+                        domains(foreignDomain.id to defaultEnvironment(tenantA).id),
                         tenantA.permissions,
                     )
                 }

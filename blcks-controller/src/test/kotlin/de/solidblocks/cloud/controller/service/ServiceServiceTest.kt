@@ -449,23 +449,16 @@ class ServiceServiceTest
             validatingServiceManager.afterCreateCalls.none { it.first.name == ServiceName("rejected-hook") } shouldBe true
         }
 
+        // a page is rolled out through the deployment endpoint like every other type; creating
+        // or updating one changes what is stored, never what is running
         @Test
-        fun `creating a page service deploys it into the tenant's default environment`() {
+        fun `creating and updating a page service deploys nothing on its own`() {
             val tenant = provisionTenant()
 
             val service = createPage(serviceService, tenant, "deployed-page")
-
-            deploymentService.list(tenant.permissions).count { it.service.id == service.id } shouldBe 1
-        }
-
-        @Test
-        fun `updating a page service deploys it again`() {
-            val tenant = provisionTenant()
-            val service = createPage(serviceService, tenant, "redeployed-page")
-
             serviceService.update(service.id, emptyMap(), tenant.permissions)
 
-            deploymentService.list(tenant.permissions).count { it.service.id == service.id } shouldBe 2
+            deploymentService.list(tenant.permissions).count { it.service.id == service.id } shouldBe 0
         }
 
         @Test

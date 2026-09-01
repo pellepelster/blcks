@@ -4,6 +4,7 @@ import com.github.f4b6a3.uuid.UuidCreator
 import de.solidblocks.base.StorageConstants
 import de.solidblocks.base.StorageType
 import de.solidblocks.base.entities.EnvironmentName
+import de.solidblocks.base.entities.EnvironmentResourceId
 import de.solidblocks.base.entities.ServiceName
 import de.solidblocks.base.entities.ServiceResourceId
 import de.solidblocks.base.entities.TenantName
@@ -148,16 +149,20 @@ object ModelConstants {
      * whoever reads them sees it - the controller's own for the storage that writes them, and
      * caddy's mount for the web server that serves them. Rendered from the same segments the
      * blob address is, so the served directory is the written one by construction.
+     *
+     * Scoped to an environment, like [deploymentDataDir]: a page runs in more than one, each
+     * with its own content, and the domains assigned to an environment serve that content.
      */
     fun pageDataDir(
         root: String,
         tenantResourceId: TenantResourceId,
+        environmentResourceId: EnvironmentResourceId,
         serviceResourceId: ServiceResourceId,
     ) = absolutePath(
         root,
         StorageConstants.tenantPath(
             tenantResourceId,
-            listOf(serviceResourceId),
+            listOf(environmentResourceId, serviceResourceId),
             listOf(StorageConstants.SERVICE_S3_DIRECTORY, StorageConstants.S3_DATA_DIRECTORY),
         ),
     )

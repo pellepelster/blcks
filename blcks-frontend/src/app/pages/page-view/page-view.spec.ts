@@ -17,7 +17,12 @@ const PAGES_CONFIG = {
         type: 'vertical',
         options: [
           { type: 'text', attribute: 'name', readonly: true },
-          { type: 'entitylist', attribute: 'domains', entity: 'domains', title: 'Domains' },
+          {
+            type: 'environmententitylist',
+            attribute: 'domains',
+            entity: 'domains',
+            title: 'Domains',
+          },
         ],
       },
     ],
@@ -51,8 +56,19 @@ describe('PageView', () => {
     health: 'healthy',
     created: '2026-08-09T10:00:00Z',
     updated: '2026-08-09T11:00:00Z',
-    domains: [{ id: 'domain-1', resourceId: null, name: 'example.com' }],
-    bucket: 'tenant1-my-site',
+    domains: [
+      {
+        domain: { id: 'domain-1', resourceId: null, name: 'example.com' },
+        environment: { id: 'environment-1', resourceId: null, name: 'default' },
+      },
+    ],
+    environments: [
+      {
+        environment: { id: 'environment-1', resourceId: 'env0000000001', name: 'default' },
+        bucket: 'tenant1-default-my-site',
+        deployed: true,
+      },
+    ],
     s3Endpoint: 'http://s3.blcks.local',
     accessKey: 'the-access-key',
     secretKey: 'the-secret-key',
@@ -68,6 +84,10 @@ describe('PageView', () => {
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1/status'))
       .flush({ status: 'ok', statusTone: 'ok', health: 'healthy' });
+    // the header's deploy action rolls out the newest stored version, so it reads the history
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1/versions'))
+      .flush([{ version: 1, created: '2026-08-09T11:00:00Z' }]);
   }
 
   it('shows title, summary and tabs, redirecting to the configuration tab', async () => {
@@ -108,7 +128,7 @@ describe('PageView', () => {
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Publish');
     // the publish variants are local sub tabs, not router children
     expect(el.querySelector('button.nav-link.active')?.textContent).toContain('Hugo');
-    expect(el.textContent).toContain('s3://tenant1-my-site');
+    expect(el.textContent).toContain('s3://tenant1-default-my-site');
     expect(el.textContent).toContain('endpoint=http://s3.blcks.local');
     // the summary stays visible above the tabs
     expect(el.querySelector('.status-text-running')?.textContent).toContain('ok');

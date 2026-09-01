@@ -28,6 +28,9 @@ const val CADDY_PORT = 8888
 /** What keycloak labels the "grant access" answer on the oauth grant page. */
 const val GRANT_ACCEPT = "Yes"
 
+/** What keycloak heads the page with once a device sign-in is approved. */
+const val DEVICE_APPROVED_HEADER = "Device Login Successful"
+
 /** The root domain the local backend serves its hosts under (see application.yml). */
 const val ROOT_DOMAIN = "blcks.local"
 
@@ -220,6 +223,22 @@ class AppFlows(
         grant.click()
         page.waitForLoadState()
         screenshots.capture(page, "device-approved")
+
+        // The page the CLI leaves a person on, so it is the one page of the flow nothing else
+        // would notice going wrong: the token arrives either way. Keycloak reports the approval
+        // through the info page, which the theme renders, and this asks for the heading that
+        // renders with.
+        try {
+            page
+                .getByText(DEVICE_APPROVED_HEADER)
+                .first()
+                .waitFor(Locator.WaitForOptions().setTimeout(15_000.0))
+        } catch (e: TimeoutError) {
+            throw IllegalStateException(
+                "the device sign-in was approved but '$DEVICE_APPROVED_HEADER' was not shown, at ${page.url()}",
+                e,
+            )
+        }
     }
 
     /** Whether [selector] is on the page, waiting briefly for a page that is still arriving. */

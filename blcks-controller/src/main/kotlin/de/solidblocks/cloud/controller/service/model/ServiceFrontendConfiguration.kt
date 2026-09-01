@@ -25,6 +25,7 @@ import java.util.UUID
     JsonSubTypes.Type(value = KeyValueConfigurationOption::class, name = "keyvalue"),
     JsonSubTypes.Type(value = TypedKeyValueConfigurationOption::class, name = "typedkeyvalue"),
     JsonSubTypes.Type(value = EntityListConfigurationOption::class, name = "entitylist"),
+    JsonSubTypes.Type(value = EnvironmentEntityListConfigurationOption::class, name = "environmententitylist"),
     JsonSubTypes.Type(value = ArtifactConfigurationOption::class, name = "artifact"),
     JsonSubTypes.Type(value = ServiceLinkConfigurationOption::class, name = "servicelink"),
 )
@@ -39,6 +40,7 @@ import java.util.UUID
         DiscriminatorMapping(value = "keyvalue", schema = KeyValueConfigurationOption::class),
         DiscriminatorMapping(value = "typedkeyvalue", schema = TypedKeyValueConfigurationOption::class),
         DiscriminatorMapping(value = "entitylist", schema = EntityListConfigurationOption::class),
+        DiscriminatorMapping(value = "environmententitylist", schema = EnvironmentEntityListConfigurationOption::class),
         DiscriminatorMapping(value = "artifact", schema = ArtifactConfigurationOption::class),
         DiscriminatorMapping(value = "servicelink", schema = ServiceLinkConfigurationOption::class),
     ],
@@ -369,6 +371,64 @@ class EntityListConfigurationOption(
 ) : ConfigurationOption(attribute, required, title, description, readonly = readonly),
     Typed<List<String>> {
     override val type = "entitylist"
+}
+
+/**
+ * A multi-select over another entity kind where each pick also names the environment it applies
+ * in - the pages editor's domains, for example, one row per domain and the environment it is
+ * served in. Like [EntityListConfigurationOption] what is pickable comes entirely from [entity],
+ * so any service type gets per-environment assignment by declaring this option with its own key.
+ *
+ * The value is a list of `{entity, environment}` objects, both ids. An entity appears at most
+ * once: assigning the same one to two environments is what the option exists to prevent.
+ */
+class EnvironmentEntityListConfigurationOption(
+    attribute: String,
+    val entity: String,
+    required: Boolean = false,
+    title: String? = null,
+    description: String? = null,
+    readonly: Boolean = false,
+) : ConfigurationOption(attribute, required, title, description, readonly = readonly),
+    Typed<List<Map<String, Any?>>> {
+    override val type = "environmententitylist"
+
+    override fun validateValue(value: Any?): List<ErrorMessage> {
+        if (value !is List<*>) {
+            return listOf(ErrorMessage(ErrorCodes.INVALID_VALUE, attribute, "'$attribute' must be a json array"))
+        }
+
+        val seen = mutableSetOf<String>()
+
+        return value.flatMapIndexed { index, item ->
+            val field = "$attribute[$index]"
+            if (item !is Map<*, *>) {
+                return@flatMapIndexed listOf(ErrorMessage(ErrorCodes.INVALID_VALUE, field, "entry ${index + 1} must be a json object"))
+            }
+            buildList {
+                val entityId = item[ENTITY] as? String
+                if (entityId == null || runCatching { UUID.fromString(entityId) }.isFailure) {
+                    add(ErrorMessage(ErrorCodes.INVALID_VALUE, "$field.$ENTITY", "entry ${index + 1} must name a $entity entry"))
+                } else if (!seen.add(entityId)) {
+                    add(ErrorMessage(ErrorCodes.DUPLICATE_VALUE, "$field.$ENTITY", "entry ${index + 1} is listed twice"))
+                }
+
+                val environment = item[ENVIRONMENT] as? String
+                if (environment == null || runCatching { UUID.fromString(environment) }.isFailure) {
+                    add(ErrorMessage(ErrorCodes.INVALID_VALUE, "$field.$ENVIRONMENT", "entry ${index + 1} must name an environment"))
+                }
+
+                item.keys.map { it.toString() }.filter { it != ENTITY && it != ENVIRONMENT }.forEach {
+                    add(ErrorMessage(ErrorCodes.UNKNOWN_KEY, field, "'$it' is not a valid key for '$attribute'"))
+                }
+            }
+        }
+    }
+
+    companion object {
+        const val ENTITY = "entity"
+        const val ENVIRONMENT = "environment"
+    }
 }
 
 class ArtifactConfigurationOption(

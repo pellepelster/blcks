@@ -1064,32 +1064,6 @@ databaseChangeLog:
               ALTER TABLE secrets
               ADD CONSTRAINT check_secrets_single_scope
               CHECK (num_nonnulls(environment, server, provider, service) = 1)
-        # A domain optionally serves exactly one service (e.g. a pages site); the
-        # connection lives here on the domain so it can never point to two services.
-        - addColumn:
-            tableName: domains
-            columns:
-              - column:
-                  name: service
-                  type: uuid
-                  constraints:
-                    nullable: true
-        # SET NULL: a hard-deleted service disconnects its domains; the domain
-        # outlives the service.
-        - addForeignKeyConstraint:
-            baseTableName: domains
-            baseColumnNames: service
-            referencedTableName: services
-            referencedColumnNames: id
-            constraintName: fk_domains_service
-            onDelete: SET NULL
-        - createIndex:
-            columns:
-              - column:
-                  name: service
-            indexName: idx_domains_service
-            tableName: domains
-
         # A takeout is a request to export everything a deployment's service holds
         # into a single zip. The file lives outside the database, in the blob store,
         # addressed by a path derived from the takeout (see TakeoutService).
@@ -1673,17 +1647,15 @@ databaseChangeLog:
             indexName: idx_deployments_tenant
             tableName: deployments
 
-        # A domain serves a service of its own tenant. The pair replaces fk_domains_service;
-        # the SET NULL is limited to `service` so a hard-deleted service disconnects the domain
-        # without also clearing the tenant it belongs to.
-        - dropForeignKeyConstraint:
-            baseTableName: domains
-            constraintName: fk_domains_service
-        - sql:
-            sql: >-
-              ALTER TABLE domains ADD CONSTRAINT fk_domains_service_tenant
-              FOREIGN KEY (service, tenant) REFERENCES services (id, tenant)
-              ON DELETE SET NULL (service)
+        - createIndex:
+            columns:
+              - column:
+                  name: id
+              - column:
+                  name: tenant
+            indexName: idx_domains_id_tenant
+            tableName: domains
+            unique: true
         - createIndex:
             columns:
               - column:
@@ -1895,3 +1867,95 @@ databaseChangeLog:
                   type: timestamptz
                   constraints:
                     nullable: true
+
+  - changeSet:
+      id: service-domain-assignments
+      author: pelle
+      changes:
+        # Where a domain is served: one service, in one environment. The environment is here
+        # because the same page runs in more than one of them and each has its own content,
+        # so the name alone cannot say which files it answers with. The environment does not
+        # have to be deployed - a domain is assigned before the first rollout and answers with
+        # the maintenance page until there is one.
+        #
+        # The primary key is the domain alone, which is the whole cardinality rule: a domain
+        # has at most one assignment, so it can never serve two services. The three (id, tenant)
+        # pairs make a cross-tenant row impossible to write, the way service_links does it.
+        - createTable:
+            tableName: service_domains
+            columns:
+              - column:
+                  name: domain
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: service
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: environment
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: tenant
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - addPrimaryKey:
+            tableName: service_domains
+            columnNames: domain
+            constraintName: pk_service_domains
+        # CASCADE throughout: the assignment is not worth keeping without any of the three
+        # rows it names, and a hard-deleted service disconnects its domains rather than
+        # leaving them pointing at nothing.
+        - addForeignKeyConstraint:
+            baseTableName: service_domains
+            baseColumnNames: domain, tenant
+            referencedTableName: domains
+            referencedColumnNames: id, tenant
+            constraintName: fk_service_domains_domain_tenant
+            onDelete: CASCADE
+        - addForeignKeyConstraint:
+            baseTableName: service_domains
+            baseColumnNames: service, tenant
+            referencedTableName: services
+            referencedColumnNames: id, tenant
+            constraintName: fk_service_domains_service_tenant
+            onDelete: CASCADE
+        - addForeignKeyConstraint:
+            baseTableName: service_domains
+            baseColumnNames: environment, tenant
+            referencedTableName: environments
+            referencedColumnNames: id, tenant
+            constraintName: fk_service_domains_environment_tenant
+            onDelete: CASCADE
+        # the lookups the reconcile runs: every domain of a service, and of one of its
+        # environments
+        - createIndex:
+            columns:
+              - column:
+                  name: service
+              - column:
+                  name: environment
+            indexName: idx_service_domains_service_environment
+            tableName: service_domains
+        - createIndex:
+            columns:
+              - column:
+                  name: environment
+            indexName: idx_service_domains_environment
+            tableName: service_domains
+        - createIndex:
+            columns:
+              - column:
+                  name: tenant
+            indexName: idx_service_domains_tenant
+            tableName: service_domains

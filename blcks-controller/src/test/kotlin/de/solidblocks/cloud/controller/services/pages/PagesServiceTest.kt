@@ -5,7 +5,6 @@ import de.solidblocks.base.entities.TenantId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
-import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
@@ -27,7 +26,6 @@ import java.util.UUID
 class PagesServiceTest {
     private val service =
         PagesService(
-            mock(DeploymentService::class.java),
             mock(CaddyProxyManager::class.java),
             mock(ServiceService::class.java),
             mock(EnvironmentService::class.java),

@@ -51,7 +51,7 @@ import java.util.concurrent.TimeUnit
  * mise, see mise.toml) through the S3 compatible API, landing in the filesystem
  * storage backend. Uses the production S3 wiring ([S3Configuration], including its
  * security chain for the `/s3` path tree) and the application's `PageBucketAccessCallback`,
- * so the `<tenant name>-<page service name>` bucket convention and the per-page
+ * so the `<tenant name>-<environment name>-<page service name>` bucket convention and the per-page
  * credentials created with the service are exercised for real.
  */
 @Tag("integration")
@@ -78,6 +78,7 @@ class PagesControllerIntegrationTest
         private val tenantService: TenantService,
         private val caddyProxyManager: CaddyProxyManager,
         private val pagesService: PagesService,
+        private val environmentService: de.solidblocks.cloud.backend.environment.EnvironmentService,
     ) {
         // the shared test configuration excludes the security auto configuration, so the
         // S3 security chain needs the web security infrastructure enabled explicitly
@@ -163,8 +164,9 @@ class PagesControllerIntegrationTest
                 )
             page.type shouldBe "pages"
 
-            // upload bucket convention: <tenant name>-<page service name>
-            val bucket = "$tenantName-${page.name.name}"
+            // upload bucket convention: <tenant name>-<environment name>-<page service name>
+            val environment = environmentService.getDefault(tenant.id, adminPermissions())!!
+            val bucket = "$tenantName-${environment.name.name}-${page.name.name}"
             val site =
                 hugoSite(
                     bucket,
@@ -180,7 +182,14 @@ class PagesControllerIntegrationTest
             // the deployed files were written to disk by the filesystem storage backend,
             // below the page service's own id-keyed directory
             val pageData =
-                Path.of(ModelConstants.pageDataDir(s3Root.toString(), tenant.resourceId, page.resourceId))
+                Path.of(
+                    ModelConstants.pageDataDir(
+                        s3Root.toString(),
+                        tenant.resourceId,
+                        environment.resourceId,
+                        page.resourceId,
+                    ),
+                )
             Files.readString(pageData.resolve("index.html")) shouldBe "<h1>hello hugo</h1>"
             Files.readString(pageData.resolve("css/main.css")) shouldBe "body { color: green }"
 
