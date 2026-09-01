@@ -83,9 +83,12 @@ class PostgresqlStandaloneControllerTest
         fun `create rejects a malformed name`() {
             val tenant = provisionTenant()
 
-            shouldThrow<IllegalArgumentException> {
-                controller.create(tenantPrincipal(tenant), CreatePostgresqlStandaloneRequest("Not A Name", null))
-            }
+            // the api's name rules, reported against the field, rather than the model's last-resort guard
+            val exception =
+                shouldThrow<ValidationErrorsException> {
+                    controller.create(tenantPrincipal(tenant), CreatePostgresqlStandaloneRequest("Not A Name", null))
+                }
+            exception.errors.map { it.field } shouldBe listOf("name")
         }
 
         /** What a client needs to connect, reported from the moment the service exists. */

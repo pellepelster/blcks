@@ -17,6 +17,8 @@ import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.controller.providers.ServerRequest
 import de.solidblocks.cloud.controller.providers.ServerResources
 import de.solidblocks.cloud.controller.providers.ServerResourcesFactoryRegistry
+import de.solidblocks.cloud.controller.utils.throwIfInvalid
+import de.solidblocks.cloud.controller.utils.validateName
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.connect.ConnectNetwork
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
@@ -99,6 +101,11 @@ class ServerService(
         return ServerView(this, serverType, environment)
     }
 
+    /**
+     * A server under a name the caller chose, in the tenant's default environment. The name is
+     * held to the api's rules here, not in the create below: [createForDeployment] derives its
+     * name from three entity names and can legitimately be longer than a typed one may be.
+     */
     @Transactional
     fun create(
         tenant: TenantId,
@@ -106,6 +113,8 @@ class ServerService(
         serverType: ServerTypeId,
         permissions: ResourcePermissions,
     ): ServerView {
+        validateName(name).throwIfInvalid()
+
         val environment =
             environmentService.getDefault(tenant, permissions)
                 ?: throw IllegalStateException("tenant ${tenant.uuid} has no default environment")

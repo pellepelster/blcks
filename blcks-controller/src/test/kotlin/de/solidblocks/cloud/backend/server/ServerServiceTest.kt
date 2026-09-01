@@ -13,6 +13,7 @@ import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
 import de.solidblocks.cloud.controller.testsupport.permissions
 import de.solidblocks.cloud.controller.testsupport.seedServerType
+import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
@@ -167,6 +168,22 @@ class ServerServiceTest
 
             shouldThrow<IllegalArgumentException> {
                 serverService.create(fixture.tenant.id, "web-1", ServerTypeId(newId()), fixture.tenant.permissions)
+            }
+
+            serverService.list(fixture.tenant.id, fixture.tenant.permissions) shouldHaveSize 0
+        }
+
+        @Test
+        fun `create holds a typed name to the api's rules, not only the model's`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.tenantFixture()
+            val serverType = seedServerType(providerService, serverTypeService, "cx21")
+
+            listOf("Web.1", "w1", "web_1").forEach { name ->
+                val exception =
+                    shouldThrow<ValidationErrorsException> {
+                        serverService.create(fixture.tenant.id, name, serverType.id, fixture.tenant.permissions)
+                    }
+                exception.errors.map { it.field } shouldBe listOf("name")
             }
 
             serverService.list(fixture.tenant.id, fixture.tenant.permissions) shouldHaveSize 0

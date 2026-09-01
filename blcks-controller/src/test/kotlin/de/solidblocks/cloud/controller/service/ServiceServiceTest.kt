@@ -121,6 +121,22 @@ class ServiceServiceTest
         }
 
         @Test
+        fun `create holds the name to the api's rules, not only the model's`() {
+            val tenant = provisionTenant()
+
+            // the model would take all three; a page host and a bucket name would not
+            listOf("My.Site", "ab", "site_1").forEach { name ->
+                val exception =
+                    shouldThrow<ValidationErrorsException> {
+                        serviceService.create(tenant.id, "pages", name, emptyMap(), tenant.permissions)
+                    }
+                exception.errors.map { it.field } shouldBe listOf("name")
+            }
+
+            serviceService.list(tenant.id, tenant.permissions) shouldHaveSize 0
+        }
+
+        @Test
         fun `create rejects an unknown service type`() {
             val tenant = provisionTenant()
 
