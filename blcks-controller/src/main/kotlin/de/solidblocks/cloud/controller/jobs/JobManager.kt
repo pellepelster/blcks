@@ -139,9 +139,20 @@ class JobManager(
         deleteAllJobsInGroup(jobGroupName(entity))
     }
 
-    /** Deletes every job scheduled for the entity with [id]; the tenant wipe only has raw ids. */
+    /**
+     * Deletes every job scheduled for the entity with [id]; the tenant wipe only has raw ids.
+     *
+     * Matched on the entity id every job carries in its data rather than on the group: a
+     * deployment's group is named after its service and environment (see [jobGroupName]), so a
+     * lookup by group would leave a purged deployment's jobs firing until the next restart.
+     */
     fun deleteAllJobsFor(id: UUID) {
-        deleteAllJobsInGroup(id.toString())
+        val entityId = id.toString()
+
+        scheduler
+            .getJobKeys(GroupMatcher.anyGroup())
+            .filter { scheduler.getJobDetail(it)?.jobDataMap?.getString(JOB_DATA_ENTITY_ID_KEY) == entityId }
+            .forEach { scheduler.deleteJob(it) }
     }
 
     private fun deleteAllJobsInGroup(group: String) {

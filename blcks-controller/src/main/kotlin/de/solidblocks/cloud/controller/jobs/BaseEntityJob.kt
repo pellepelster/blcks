@@ -76,7 +76,14 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
 
         val entity = repository.get(id, adminPermissions())
         if (entity == null) {
-            logger.error { "entity with id '${id.uuid}' not found in repository '${repository::class.java.simpleName}'" }
+            // The entity is gone for good - a row is never brought back - so the job would only
+            // repeat this on every fire until the next restart. Removing itself is what keeps a
+            // deletion that missed a job (or a job whose group nobody could derive from the id)
+            // from turning into a permanent error in the log.
+            logger.warn {
+                "entity with id '${id.uuid}' not found in repository '${repository::class.java.simpleName}', removing its job"
+            }
+            context.scheduler.deleteJob(context.jobDetail.key)
             return
         }
 
