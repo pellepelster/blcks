@@ -1,42 +1,18 @@
 <div class="page">
-  <div class="d-flex justify-content-end gap-2 mb-3">
+  <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
     @if (environments().length > 0) {
-      <div
-        class="btn-group btn-group-sm"
-        role="group"
-        [attr.aria-label]="t().pages.metrics.environment.label"
-      >
-        @for (option of environments(); track option.id) {
-          <button
-            type="button"
-            class="btn btn-outline-secondary"
-            [class.active]="environment() === option.id"
-            [attr.aria-pressed]="environment() === option.id"
-            (click)="selectEnvironment(option.id)"
-          >
-            {{ option.label }}
-          </button>
-        }
-      </div>
+      <blcks-environment-picker
+        [choices]="environments()"
+        [selected]="environment()"
+        (selectedChange)="selectEnvironment($event)"
+      />
     }
 
-    <div
-      class="btn-group btn-group-sm"
-      role="group"
-      [attr.aria-label]="t().pages.metrics.range.label"
-    >
-      @for (option of ranges; track option.id) {
-        <button
-          type="button"
-          class="btn btn-outline-secondary"
-          [class.active]="range() === option.id"
-          [attr.aria-pressed]="range() === option.id"
-          (click)="select(option.id)"
-        >
-          {{ option.label() }}
-        </button>
-      }
-    </div>
+    <blcks-metrics-window-picker
+      [choices]="ranges()"
+      [selected]="window()"
+      (selectedChange)="select($event)"
+    />
   </div>
 
   @if (loading() && !metrics()) {

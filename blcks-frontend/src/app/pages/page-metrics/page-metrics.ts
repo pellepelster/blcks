@@ -1,10 +1,27 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
-import { PageMetricsResponse, PagesControllerService } from '../../api';
+import {
+  PageMetricsResponse,
+  PagesControllerService,
+  ServiceMetricsConfigResponse,
+  ServicesControllerService,
+} from '../../api';
 import { type Messages, Translations } from '../../i18n';
-import { formatBytes, formatCount, formatPercent, loadOn } from '../../shared';
+import {
+  formatBytes,
+  formatCount,
+  formatPercent,
+  load,
+  loadOn,
+  MetricsWindowPicker,
+  type MetricsWindow,
+} from '../../shared';
 import { TimeSeries, TimeSeriesChart } from '../../shared/charts';
+import {
+  EnvironmentPicker,
+  PickableEnvironment,
+} from '../../services/environment-picker/environment-picker';
 import { PageStore } from '../page-store';
 import {
   BYTES_COLOR,
@@ -16,13 +33,18 @@ import {
   statusCodeLines,
 } from './metrics-chart';
 
-type MetricsRange = '24h' | '7d' | '30d';
+/** The empty id is every environment together; see the environment rule in FRONTEND.md. */
+const ALL_ENVIRONMENTS = '';
 
-/** What the window is read for: one environment of the page, or all of them together. */
-interface EnvironmentOption {
-  id: string | null;
-  label: string;
-}
+/** The type whose metrics config names the windows this tab offers. */
+const PAGE_SERVICE_TYPE = 'pages';
+
+/**
+ * What the tab opens on. A page is read for its traffic, and a day of it is what says whether a
+ * site is busy; the shortest windows are for watching a machine, not a website. Only the default
+ * is the tab's own - which windows there are comes from the config.
+ */
+const DEFAULT_WINDOW = '24h';
 
 type AgentGroupKey = keyof Messages['pages']['metrics']['agents']['group'];
 
@@ -43,7 +65,7 @@ interface AgentShare {
  */
 @Component({
   selector: 'blcks-page-metrics',
-  imports: [TimeSeriesChart],
+  imports: [TimeSeriesChart, EnvironmentPicker, MetricsWindowPicker],
   templateUrl: './page-metrics.html',
 })
 export class PageMetrics {
@@ -55,30 +77,50 @@ export class PageMetrics {
   // the shell already read the page, and its environments are what there is to choose between
   private readonly store = inject(PageStore);
 
-  protected readonly ranges: { id: MetricsRange; label: () => string }[] = [
-    { id: '24h', label: () => this.t().pages.metrics.range.day },
-    { id: '7d', label: () => this.t().pages.metrics.range.week },
-    { id: '30d', label: () => this.t().pages.metrics.range.month },
-  ];
+  /**
+   * The windows the backend offers for this type, which is what the tab shows. Named there and
+   * not here: the backend decides which windows it can answer, and a list in the component
+   * offers less than the api serves.
+   */
+  private readonly config = signal<ServiceMetricsConfigResponse | null>(null);
 
-  protected readonly range = signal<MetricsRange>('24h');
+  protected readonly ranges = computed<MetricsWindow[]>(() => this.config()?.ranges ?? []);
 
-  /** Null is every environment together, which is the page as a whole and the default. */
-  protected readonly environment = signal<string | null>(null);
+  /** What the reader picked; null until they pick one, and then [window] answers the default. */
+  private readonly picked = signal<string | null>(null);
+
+  /** The window that is read: what the reader picked, else the default, else nothing yet. */
+  protected readonly window = computed<string | null>(() => {
+    const picked = this.picked();
+    if (picked !== null) {
+      return picked;
+    }
+    const offered = this.ranges();
+    return offered.find((range) => range.key === DEFAULT_WINDOW)?.key ?? offered[0]?.key ?? null;
+  });
+
+  /** The empty id is every environment together, which is the page as a whole and the default. */
+  protected readonly environment = signal<string>(ALL_ENVIRONMENTS);
 
   /**
-   * The environments the page is served in, as the store read them, with "all" in front. A page
-   * that serves a single environment is offered no choice: picking that one and picking all of
-   * them would answer the same window.
+   * The environments the page is served in, as the store read them, with "all" in front. Offered
+   * even when there is a single environment: it says which one the numbers are from, and the two
+   * readings are not the same one - a record written before caddy labelled its environment counts
+   * towards the page as a whole and towards no single environment.
+   *
+   * Only a page whose store answer carries no environment at all has nothing to choose between.
    */
-  protected readonly environments = computed<EnvironmentOption[]>(() => {
+  protected readonly environments = computed<PickableEnvironment[]>(() => {
     const served = this.store.view.value().page?.environments ?? [];
-    if (served.length < 2) {
+    if (served.length === 0) {
       return [];
     }
     return [
-      { id: null, label: this.t().pages.metrics.environment.all },
-      ...served.map((entry) => ({ id: entry.environment.id, label: entry.environment.name ?? '' })),
+      { environmentId: ALL_ENVIRONMENTS, environmentName: this.t().pages.metrics.environment.all },
+      ...served.map((entry) => ({
+        environmentId: entry.environment.id,
+        environmentName: entry.environment.name ?? '',
+      })),
     ];
   });
   protected readonly loading = signal(false);
@@ -175,11 +217,11 @@ export class PageMetrics {
     }).filter((series) => series.values.some((value) => value > 0));
   });
 
-  protected select(range: MetricsRange): void {
-    this.range.set(range);
+  protected select(range: string): void {
+    this.picked.set(range);
   }
 
-  protected selectEnvironment(id: string | null): void {
+  protected selectEnvironment(id: string): void {
     this.environment.set(id);
   }
 
@@ -197,14 +239,26 @@ export class PageMetrics {
     // the one-line change if a live tab is ever wanted. Driven off the range signal, so the
     // window the user picked last is the one that ends up drawn, whatever order the
     // answers arrive in.
+    // Which windows there are is the config's answer, so the tab asks for readings only once it
+    // has one to ask for.
+    load(inject(ServicesControllerService).getServiceMetricsConfig(PAGE_SERVICE_TYPE), {
+      loading: this.loading,
+      error: this.loadError,
+      value: this.config,
+    });
+
     // A new object on every change of either signal, so picking a window or an environment is
-    // one reload and the answer that arrives last is the one that was asked for last.
-    const query = computed(() => ({ range: this.range(), environment: this.environment() }));
+    // one reload and the answer that arrives last is the one that was asked for last. Null while
+    // there is no window yet, which is what keeps `loadOn` from asking.
+    const query = computed(() => {
+      const window = this.window();
+      return window === null ? null : { range: window, environment: this.environment() };
+    });
 
     loadOn(
       query,
       ({ range, environment }) =>
-        this.pagesService.getPageMetrics(this.id, range, environment ?? undefined),
+        this.pagesService.getPageMetrics(this.id, range, environment || undefined),
       {
         loading: this.loading,
         error: this.loadError,

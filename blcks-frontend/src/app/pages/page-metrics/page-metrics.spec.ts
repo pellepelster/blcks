@@ -52,6 +52,18 @@ describe('PageMetrics', () => {
     httpTesting = TestBed.inject(HttpTestingController);
   });
 
+  /** The windows the backend offers for the `pages` type; the tab shows what this names. */
+  const metricsConfig = {
+    ranges: [
+      { key: '15m', label: '15 minutes' },
+      { key: '1h', label: '1 hour' },
+      { key: '24h', label: '24 hours' },
+      { key: '7d', label: '7 days' },
+      { key: '30d', label: '30 days' },
+    ],
+    charts: [],
+  };
+
   /** What the shell answers for a page that is served in two environments. */
   const twoEnvironments = {
     environments: [
@@ -72,11 +84,16 @@ describe('PageMetrics', () => {
       if (url.endsWith('/versions')) {
         return [];
       }
+      if (url.endsWith('/metric/config')) {
+        return metricsConfig;
+      }
       return url.endsWith('/pages/1') ? page : {};
     };
     httpTesting
       .match((req) => !req.url.includes('/metrics'))
       .forEach((req) => req.flush(shellAnswer(req.request.url)));
+    // the config names the window, and the read follows it on the next round of change detection
+    harness.detectChanges();
 
     const request = httpTesting.expectOne((req) => req.url.endsWith('/pages/1/metrics'));
     if (response === 'error') {
@@ -88,17 +105,47 @@ describe('PageMetrics', () => {
     return { harness, el: harness.routeNativeElement! };
   }
 
-  it('requests the last 24 hours by default', async () => {
+  // the shortest window the config offers is 15m, and the tab still opens on a day of traffic
+  it('requests the last 24 hours by default, not the first window the config names', async () => {
     const harness = await RouterTestingHarness.create('/services/pages/1/metrics');
     httpTesting
       .match((req) => !req.url.includes('/metrics'))
-      .forEach((req) => req.flush(req.request.url.endsWith('/versions') ? [] : {}));
+      .forEach((req) =>
+        req.flush(
+          req.request.url.endsWith('/versions')
+            ? []
+            : req.request.url.endsWith('/metric/config')
+              ? metricsConfig
+              : {},
+        ),
+      );
+    harness.detectChanges();
 
     const request = httpTesting.expectOne((req) => req.url.endsWith('/pages/1/metrics'));
 
     expect(request.request.params.get('range')).toBe('24h');
     request.flush(metricsResponse());
     harness.detectChanges();
+  });
+
+  it('asks for no readings until the config named a window', async () => {
+    const harness = await RouterTestingHarness.create('/services/pages/1/metrics');
+    httpTesting
+      .match((req) => !req.url.includes('/metric'))
+      .forEach((req) => req.flush(req.request.url.endsWith('/versions') ? [] : {}));
+
+    // the config has not answered, so there is no window to ask for
+    httpTesting.expectNone((req) => req.url.endsWith('/pages/1/metrics'));
+
+    httpTesting
+      .expectOne((req) => req.url.endsWith('/metric/config'))
+      .flush({ ranges: [{ key: '7d', label: '7 days' }], charts: [] });
+    harness.detectChanges();
+
+    // and the tab falls back to the first window offered when its own default is not among them
+    const request = httpTesting.expectOne((req) => req.url.endsWith('/pages/1/metrics'));
+    expect(request.request.params.get('range')).toBe('7d');
+    request.flush(metricsResponse());
   });
 
   it('shows the total requests and error rate as stat tiles', async () => {
@@ -173,67 +220,92 @@ describe('PageMetrics', () => {
     expect(el.textContent).toContain('No client information');
   });
 
+  /** The one environment control the app has, see the environment rule in FRONTEND.md. */
+  const picker = (el: HTMLElement) =>
+    el.querySelector('blcks-environment-picker select') as HTMLSelectElement | null;
+
   /** The environments come from the page the shell already read, so this asks for no more. */
   it('offers every environment the page is served in, and all of them together', async () => {
     const { el } = await open(metricsResponse(), twoEnvironments);
 
-    const chooser = el.querySelector('[aria-label="Environment"]')!;
-    const labels = Array.from(chooser.querySelectorAll('button')).map((b) => b.textContent!.trim());
-    expect(labels).toEqual(['All', 'default', 'staging']);
+    const options = Array.from(picker(el)!.options).map((o) => o.textContent?.trim());
+    expect(options).toEqual(['All', 'default', 'staging']);
   });
 
-  // picking that one environment and picking all of them would answer the same window
-  it('offers no choice for a page served in a single environment', async () => {
+  // a single environment is the usual shape of a tenant, and the chooser has to be there to
+  // say which environment the numbers are from
+  it('offers the one environment a page is served in, and all of them together', async () => {
     const { el } = await open(metricsResponse(), {
       environments: [{ environment: { id: 'env-1', resourceId: 'e00000000001', name: 'default' } }],
     });
 
-    expect(el.querySelector('[aria-label="Environment"]')).toBeNull();
+    const options = Array.from(picker(el)!.options).map((o) => o.textContent?.trim());
+    expect(options).toEqual(['All', 'default']);
+  });
+
+  it('offers nothing for a page whose environments are not known', async () => {
+    const { el } = await open();
+
+    expect(picker(el)).toBeNull();
   });
 
   it('reads the window of the environment that was picked', async () => {
     const { harness, el } = await open(metricsResponse(), twoEnvironments);
 
-    const chooser = el.querySelector('[aria-label="Environment"]')!;
-    Array.from(chooser.querySelectorAll('button'))
-      .find((b) => b.textContent?.includes('staging'))!
-      .click();
+    const select = picker(el)!;
+    select.value = 'env-2';
+    select.dispatchEvent(new Event('change'));
     harness.detectChanges();
 
     const request = httpTesting.expectOne((req) => req.url.endsWith('/pages/1/metrics'));
     expect(request.request.params.get('environment')).toBe('env-2');
-    // the window stays what it was: the two choosers are independent
+    // the window stays what it was: the two controls are independent
     expect(request.request.params.get('range')).toBe('24h');
     request.flush(metricsResponse());
   });
 
   it('asks for the page as a whole again when all environments are picked', async () => {
     const { harness, el } = await open(metricsResponse(), twoEnvironments);
-    const button = (label: string) =>
-      Array.from(el.querySelectorAll<HTMLButtonElement>('[aria-label="Environment"] button')).find(
-        (b) => b.textContent?.includes(label),
-      )!;
+    const pick = (value: string) => {
+      const select = picker(el)!;
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+      harness.detectChanges();
+    };
 
-    button('staging').click();
-    harness.detectChanges();
+    pick('env-2');
     httpTesting.expectOne((req) => req.url.endsWith('/pages/1/metrics')).flush(metricsResponse());
     harness.detectChanges();
 
-    button('All').click();
-    harness.detectChanges();
+    pick('');
 
     const request = httpTesting.expectOne((req) => req.url.endsWith('/pages/1/metrics'));
     expect(request.request.params.has('environment')).toBe(false);
     request.flush(metricsResponse());
   });
 
+  /** The window is a dropdown like the environment, see the rule in FRONTEND.md. */
+  const window = (el: HTMLElement) =>
+    el.querySelector('blcks-metrics-window-picker select') as HTMLSelectElement;
+
+  it('offers the windows the config names, not a list of its own', async () => {
+    const { el } = await open();
+
+    expect(Array.from(window(el).options).map((o) => o.textContent?.trim())).toEqual([
+      '15 minutes',
+      '1 hour',
+      '24 hours',
+      '7 days',
+      '30 days',
+    ]);
+  });
+
   it('re-requests the metrics when another range is selected', async () => {
     const { harness, el } = await open();
 
-    const week = Array.from(el.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('7 d'),
-    )!;
-    week.click();
+    const select = window(el);
+    select.value = '7d';
+    select.dispatchEvent(new Event('change'));
     // the read follows the range signal, so it goes out on the next round of change detection
     harness.detectChanges();
 
@@ -247,13 +319,15 @@ describe('PageMetrics', () => {
   it('draws the window picked last, not the answer that arrives last', async () => {
     const { harness, el } = await open();
 
-    const button = (label: string) =>
-      Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes(label))!;
+    const pick = (value: string) => {
+      const select = window(el);
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+      harness.detectChanges();
+    };
 
-    button('7 d').click();
-    harness.detectChanges();
-    button('30 d').click();
-    harness.detectChanges();
+    pick('7d');
+    pick('30d');
 
     // switchMap cancelled the 7d read, so only the newest window is still asking
     const asked = httpTesting.match((req) => req.url.endsWith('/pages/1/metrics'));

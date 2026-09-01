@@ -368,14 +368,7 @@ export const en = {
       emptyText: 'No requests in the selected period.',
       chartLabel: 'Requests grouped by HTTP status class',
       environment: {
-        label: 'Environment',
         all: 'All',
-      },
-      range: {
-        label: 'Time range',
-        day: '24 h',
-        week: '7 d',
-        month: '30 d',
       },
       kpi: {
         totalRequests: 'Total requests',

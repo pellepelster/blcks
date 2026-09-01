@@ -355,14 +355,7 @@ export const de: Messages = {
       emptyText: 'Keine Requests im gewählten Zeitraum.',
       chartLabel: 'Requests nach HTTP-Statusklasse',
       environment: {
-        label: 'Umgebung',
         all: 'Alle',
-      },
-      range: {
-        label: 'Zeitraum',
-        day: '24 h',
-        week: '7 d',
-        month: '30 d',
       },
       kpi: {
         totalRequests: 'Requests gesamt',
