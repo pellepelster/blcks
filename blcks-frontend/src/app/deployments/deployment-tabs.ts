@@ -1,0 +1,81 @@
+import { Type } from '@angular/core';
+
+import { DeploymentResponse } from '../api';
+import { type Messages } from '../i18n';
+
+/**
+ * One tab of a deployment's view: where it sits, what it is called, what renders it, and which
+ * deployments have it at all.
+ *
+ * The registrations below are the one list: the view's tab bar is drawn from it and the routes
+ * under `/deployments/:id` are built from it, so a tab cannot exist in the bar without a route or
+ * the other way round. What a tab depends on is asked in [appliesTo] and nowhere else - a
+ * capability for a tab that needs one, the service type for a tab that renders that type's own
+ * thing - which keeps the condition out of the shared template.
+ */
+export interface DeploymentTabRegistration {
+  /** The segment under `/deployments/:id`; also what the tab bar links to. */
+  readonly path: string;
+  /** The tab's name, read from the catalog rather than written here. */
+  readonly label: (messages: Messages) => string;
+  /** Loaded when the tab is opened, so a type's tab costs the others nothing. */
+  readonly component: () => Promise<Type<unknown>>;
+  /** Which deployments carry it; left out, every deployment does. */
+  readonly appliesTo?: (deployment: DeploymentResponse) => boolean;
+}
+
+/** The one service type whose deployments are reached with credentials of their own. */
+const POSTGRESQL_STANDALONE = 'postgresql-standalone';
+
+export const DEPLOYMENT_TABS: readonly DeploymentTabRegistration[] = [
+  {
+    path: 'logs',
+    label: (messages) => messages.deployments.view.tab.logs,
+    component: () =>
+      import('./deployment-logs/deployment-logs-tab').then((m) => m.DeploymentLogsTab),
+  },
+  {
+    // the readings are the machine's, so a type that runs on no server of its own has none
+    path: 'metrics',
+    label: (messages) => messages.deployments.view.tab.metrics,
+    component: () =>
+      import('./deployment-metrics/deployment-metrics-tab').then((m) => m.DeploymentMetricsTab),
+    appliesTo: (deployment) => deployment.service.capabilities.requiresServer,
+  },
+  {
+    // a host, a port and an account: what this type's clients need and no other type has
+    path: 'connection',
+    label: (messages) => messages.postgresql.view.tab.connection,
+    component: () =>
+      import('./deployment-connection/deployment-connection-tab').then(
+        (m) => m.DeploymentConnectionTab,
+      ),
+    appliesTo: (deployment) => deployment.service.type === POSTGRESQL_STANDALONE,
+  },
+  {
+    // the tunnel reaches something that listens on its machine alone, which is this type
+    path: 'connect',
+    label: (messages) => messages.postgresql.view.tab.connect,
+    component: () =>
+      import('./deployment-connect/deployment-connect-tab').then((m) => m.DeploymentConnectTab),
+    appliesTo: (deployment) => deployment.service.type === POSTGRESQL_STANDALONE,
+  },
+  {
+    // only a type that can export what it holds has anything to put on the tab
+    path: 'exports',
+    label: (messages) => messages.deployments.view.tab.exports,
+    component: () =>
+      import('./deployment-exports/deployment-exports-tab').then((m) => m.DeploymentExportsTab),
+    appliesTo: (deployment) => deployment.service.capabilities.supportsTakeout,
+  },
+];
+
+/** The tabs this deployment carries, in the order they are registered. */
+export function deploymentTabsFor(
+  deployment: DeploymentResponse | null,
+): readonly DeploymentTabRegistration[] {
+  if (!deployment) {
+    return [];
+  }
+  return DEPLOYMENT_TABS.filter((tab) => tab.appliesTo?.(deployment) ?? true);
+}

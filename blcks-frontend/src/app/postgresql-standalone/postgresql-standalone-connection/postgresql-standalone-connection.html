@@ -1,10 +1,10 @@
 <div class="page">
-  @if (store.view.loading()) {
+  @if (loading()) {
     <p class="text-muted">{{ t().common.loading }}</p>
-  } @else if (store.view.error()) {
+  } @else if (loadError()) {
     <div class="alert alert-danger" role="alert">{{ t().postgresql.connection.errorText }}</div>
   } @else if (service(); as service) {
-    @if (selected(); as connection) {
+    @if (picksEnvironment() && selected(); as connection) {
       <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
         <blcks-environment-picker
           [choices]="choices()"

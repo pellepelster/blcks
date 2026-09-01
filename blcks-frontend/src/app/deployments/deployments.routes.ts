@@ -1,10 +1,8 @@
 import { Routes } from '@angular/router';
 
 import { SectionOutlet } from '../shared';
-import { DeploymentExportsTab } from './deployment-exports/deployment-exports-tab';
+import { DEPLOYMENT_TABS } from './deployment-tabs';
 import { DeploymentList } from './deployment-list/deployment-list';
-import { DeploymentLogsTab } from './deployment-logs/deployment-logs-tab';
-import { DeploymentMetricsTab } from './deployment-metrics/deployment-metrics-tab';
 import { DeploymentView } from './deployment-view/deployment-view';
 import { DeploymentWizard } from './deployment-wizard/deployment-wizard';
 
@@ -25,10 +23,10 @@ export const deploymentsRoutes: Routes = [
     component: DeploymentView,
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'logs' },
-      { path: 'logs', component: DeploymentLogsTab },
-      { path: 'metrics', component: DeploymentMetricsTab },
-      // only reachable from the nav for a type that can export; see deployment-view.html
-      { path: 'exports', component: DeploymentExportsTab },
+      // Every registered tab has a route, whatever type the deployment turns out to be: the
+      // route is matched before the deployment is read. A tab this deployment does not carry
+      // is not in its tab bar, and the view sends a reader who typed its address to the logs.
+      ...DEPLOYMENT_TABS.map((tab) => ({ path: tab.path, loadComponent: tab.component })),
     ],
   },
 ];

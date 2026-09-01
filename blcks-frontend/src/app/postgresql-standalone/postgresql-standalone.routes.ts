@@ -2,7 +2,7 @@ import { Routes } from '@angular/router';
 
 import { SectionOutlet } from '../shared';
 import { PostgresqlStandaloneConfiguration } from './postgresql-standalone-configuration/postgresql-standalone-configuration';
-import { PostgresqlStandaloneConnection } from './postgresql-standalone-connection/postgresql-standalone-connection';
+import { PostgresqlStandaloneConnectionTab } from './postgresql-standalone-connection/postgresql-standalone-connection-tab';
 import { PostgresqlStandaloneEditor } from './postgresql-standalone-editor/postgresql-standalone-editor';
 import { PostgresqlStandaloneExports } from './postgresql-standalone-exports/postgresql-standalone-exports';
 import { PostgresqlStandaloneList } from './postgresql-standalone-list/postgresql-standalone-list';
@@ -35,7 +35,7 @@ export const postgresqlStandaloneRoutes: Routes = [
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'configuration' },
       { path: 'configuration', component: PostgresqlStandaloneConfiguration },
-      { path: 'connection', component: PostgresqlStandaloneConnection },
+      { path: 'connection', component: PostgresqlStandaloneConnectionTab },
       { path: 'connect', component: ServiceConnect },
       { path: 'logs', component: PostgresqlStandaloneLogs },
       { path: 'metrics', component: PostgresqlStandaloneMetrics },

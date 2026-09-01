@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, withRouterConfig } from '@angular/router';
+import { provideRouter, Router, withRouterConfig } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -26,6 +26,7 @@ describe('DeploymentView', () => {
 
   function flushDeployment(
     capabilities = { requiresServer: true, supportsTakeout: false, supportsHealthCheck: true },
+    type = 'java-spring',
   ): void {
     httpTesting
       .match((req) => req.method === 'GET' && req.url.endsWith('/deployments/1'))
@@ -36,7 +37,7 @@ describe('DeploymentView', () => {
           service: {
             id: 's1',
             name: 'checkout',
-            type: 'java-spring',
+            type,
             capabilities,
           },
           server: {
@@ -109,6 +110,43 @@ describe('DeploymentView', () => {
     expect(
       Array.from(el.querySelectorAll('.tab-nav .nav-link')).map((tab) => tab.textContent?.trim()),
     ).toEqual(['Logs', 'Exports']);
+  });
+
+  /** A host, a port and an account are what this one type's clients need; see deployment-tabs.ts. */
+  it('offers the connection and the tunnel on a deployment of the type that has them', async () => {
+    const harness = await RouterTestingHarness.create('/deployments/1');
+
+    flushDeployment(
+      { requiresServer: true, supportsTakeout: true, supportsHealthCheck: true },
+      'postgresql-standalone',
+    );
+    flushLogs();
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    expect(
+      Array.from(el.querySelectorAll('.tab-nav .nav-link')).map((tab) => tab.textContent?.trim()),
+    ).toEqual(['Logs', 'Metrics', 'Connection', 'Connect', 'Exports']);
+  });
+
+  /**
+   * A route is matched before the deployment is read, so a reader can arrive at the address of a
+   * tab this type does not carry. An empty page that exists is worse than one that says where it
+   * went.
+   */
+  it('sends a reader who opened a tab this type has not to the first one it has', async () => {
+    const harness = await RouterTestingHarness.create('/deployments/1/connection');
+
+    flushDeployment();
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    flushLogs();
+    harness.detectChanges();
+
+    expect(TestBed.inject(Router).url).toBe('/deployments/1/logs');
   });
 
   it('shows an error state when the deployment request fails', async () => {

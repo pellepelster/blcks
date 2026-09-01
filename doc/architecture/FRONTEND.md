@@ -133,6 +133,29 @@ The theme carries bootstrap's dropdown layer but no popper, so a menu is opened 
 component and placed by css; `.dropdown-menu-end` aligns one that sits at the right of
 its row.
 
+## A view's tabs are registered, not written into its template
+
+Which tabs a deployment's view carries depends on the type it rolled out. They are registered in
+one list, `deployment-tabs.ts`, and both the tab bar and the child routes are built from it, so a
+tab cannot exist in the bar without a route or the other way round.
+
+```ts
+{
+  path: 'connection',
+  label: (messages) => messages.postgresql.view.tab.connection,
+  component: () => import('...').then((m) => m.DeploymentConnectionTab),
+  appliesTo: (deployment) => deployment.service.type === POSTGRESQL_STANDALONE,
+}
+```
+
+| Rule                             | Detail                                                                                                                  |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| one list                         | the bar loops over it, the routes map over it; a condition in the shared template is the thing this replaces            |
+| `appliesTo` asks once            | a capability for a tab that depends on what the backend can do, the service type for a tab that renders that type's own |
+| lazily loaded                    | a type's tab costs the deployments that do not carry it nothing                                                         |
+| the label comes from the catalog | a registration names a message, never a literal                                                                         |
+| an address that does not apply   | every tab has a route, matched before the deployment is read; the shell sends that reader to the first tab it carries   |
+
 ## An entity is named the way a reader knows it
 
 A service type addresses routes, endpoints and views, so it stays as it is wherever it

@@ -17,23 +17,11 @@
       [health]="d.health"
     />
 
+    <!-- what a deployment's view holds is stated once, in deployment-tabs.ts -->
     <nav class="nav nav-underline tab-nav">
-      <a class="nav-link" routerLink="logs" routerLinkActive="active">{{
-        t().deployments.view.tab.logs
-      }}</a>
-      <!-- The readings are the machine's, so a type that runs on no server of its own has none
-           to show; its service view has the tab that fits what it does report. The backend's
-           service manager answers that, so no list of type names lives here. -->
-      @if (d.service.capabilities.requiresServer) {
-        <a class="nav-link" routerLink="metrics" routerLinkActive="active">{{
-          t().deployments.view.tab.metrics
-        }}</a>
-      }
-      <!-- Only a type that can export what it holds has anything to put on the tab; the
-           backend's service manager answers that, so no list of type names lives here. -->
-      @if (d.service.capabilities.supportsTakeout) {
-        <a class="nav-link" routerLink="exports" routerLinkActive="active">{{
-          t().deployments.view.tab.exports
+      @for (tab of tabs(); track tab.path) {
+        <a class="nav-link" [routerLink]="tab.path" routerLinkActive="active">{{
+          tab.label(t())
         }}</a>
       }
     </nav>

@@ -1,16 +1,24 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 
-import { PostgresqlConnectionResponse } from '../../api';
+import { PostgresqlConnectionResponse, PostgresqlStandaloneResponse } from '../../api';
 import { Translations } from '../../i18n';
 import { EnvironmentPicker } from '../../services/environment-picker/environment-picker';
 import { ServiceEnvironment } from '../../services/service-environments';
 import { CopyButton } from '../../shared';
-import { PostgresqlStandaloneStore } from '../postgresql-standalone-store';
 
 /**
  * "Connection" tab: what a client needs to reach the instance. The port and the superuser's name
  * are the same wherever it runs; the host and the password belong to one environment's machine and
- * its cluster, so the environment is picked here the way the log and metrics tabs pick it.
+ * its cluster.
+ *
+ * The instance is read by whoever hosts this - a service view has it in its store, a deployment
+ * view reads it for the rollout it is about - and so is the state of that read, so the tab shows
+ * the same three states either way without knowing which of them it is in.
+ *
+ * [environment] is the one environment this is about, for a host that has already chosen it: a
+ * deployment runs in exactly one and its page says which, so there is nothing to pick, the way its
+ * log and metrics tabs work. Left null, the reader picks between the environments the instance
+ * runs in.
  *
  * The host is empty until there is a machine, which is why the connection url is only shown once
  * there is one - a url with no host in it connects to nothing.
@@ -23,14 +31,19 @@ import { PostgresqlStandaloneStore } from '../postgresql-standalone-store';
 export class PostgresqlStandaloneConnection {
   protected readonly t = inject(Translations).messages;
 
-  /** The instance the view shell already read; this tab asks for nothing of its own. */
-  protected readonly store = inject(PostgresqlStandaloneStore);
-  protected readonly service = computed(() => this.store.view.value().service);
+  readonly service = input.required<PostgresqlStandaloneResponse | null>();
+  readonly loading = input(false);
+  readonly loadError = input(false);
+  readonly environment = input<string | null>(null);
 
-  /** Null until a choice is made; the first environment the instance runs in until then. */
+  /** A host that named the environment has nothing to pick between; see [environment]. */
+  protected readonly picksEnvironment = computed(() => this.environment() === null);
+
+  /** Null until a choice is made; the host's environment, else the first one, until then. */
   private readonly picked = signal<string | null>(null);
   private readonly selectedEnvironment = computed(
-    () => this.picked() ?? this.service()?.connections[0]?.environmentId ?? null,
+    () =>
+      this.picked() ?? this.environment() ?? this.service()?.connections[0]?.environmentId ?? null,
   );
 
   /** The environments the instance runs in, as the shared picker takes them. */

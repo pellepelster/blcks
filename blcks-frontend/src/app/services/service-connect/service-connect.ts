@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
 import { ConnectControllerService, ConnectDeviceResponse, ConnectInfoResponse } from '../../api';
@@ -17,17 +17,31 @@ import { EnvironmentPicker, PickableEnvironment } from '../environment-picker/en
  *
  * A service type that exports no ports (`pages`, which serves through the ingress and owns no
  * machine) says so instead of offering a command that would fail.
+ *
+ * A service's own view reaches it through the route, which names the service; a deployment's view
+ * hands it the service the rollout is of and the one environment that rollout runs in, so there is
+ * nothing to pick there - the same way its log and metrics tabs work.
  */
 @Component({
   selector: 'blcks-service-connect',
   imports: [CopyButton, LocalDateTimePipe, EnvironmentPicker],
   templateUrl: './service-connect.html',
 })
-export class ServiceConnect {
+export class ServiceConnect implements OnInit {
   protected readonly t = inject(Translations).messages;
 
   private readonly connectService = inject(ConnectControllerService);
-  private readonly serviceId = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
+  private readonly route = inject(ActivatedRoute);
+
+  /** The service to connect to; the route names it where a service's own view hosts this. */
+  readonly service = input<string | null>(null);
+
+  /**
+   * The one environment this is about, for a host that has already chosen it - a deployment runs
+   * in exactly one, and its page says which. Left null, the reader picks between the environments
+   * the service runs in.
+   */
+  readonly environment = input<string | null>(null);
 
   protected readonly info = signal<ConnectInfoResponse | null>(null);
   protected readonly infoLoading = signal(false);
@@ -50,14 +64,19 @@ export class ServiceConnect {
     })),
   );
 
-  /** Null until a choice is made; the first environment the service runs in until then. */
+  /** Null until a choice is made; the host's environment, else the first one, until then. */
   private readonly picked = signal<string | null>(null);
   protected readonly selectedEnvironment = computed(
-    () => this.picked() ?? this.info()?.environments[0]?.id ?? null,
+    () => this.picked() ?? this.environment() ?? this.info()?.environments[0]?.id ?? null,
   );
 
+  /** A host that named the environment has nothing to pick between; see [environment]. */
+  protected readonly picksEnvironment = computed(() => this.environment() === null);
+
   /** More than one environment is exactly when the CLI refuses to guess, so it is named. */
-  protected readonly needsEnvironment = computed(() => (this.info()?.environments.length ?? 0) > 1);
+  protected readonly needsEnvironment = computed(
+    () => this.environment() !== null || (this.info()?.environments.length ?? 0) > 1,
+  );
 
   /**
    * The command to run. A service that runs in more than one environment has the chosen one
@@ -80,8 +99,11 @@ export class ServiceConnect {
     this.picked.set(environmentId);
   }
 
-  constructor() {
-    load(this.connectService.getServiceConnectInfo(this.serviceId), {
+  /** Not the constructor: an input is only set once the component is initialised. */
+  ngOnInit(): void {
+    const service = this.service() ?? this.route.snapshot.paramMap.get('id')!;
+
+    load(this.connectService.getServiceConnectInfo(service), {
       loading: this.infoLoading,
       error: this.infoError,
       value: this.info,
