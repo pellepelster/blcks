@@ -69,19 +69,38 @@ describe('ServiceDeploy', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  /** Opens the dialog and answers the three requests the plan is read from. */
+  /** Opens the button's environment menu and answers the two reads it makes. */
   function open(deployments: unknown[], requiresServer = true): HTMLElement {
     const el = render(requiresServer);
     button(el, 'Deploy…').click();
     fixture.detectChanges();
 
     httpTesting.expectOne((req) => req.url.endsWith('/environments')).flush(ENVIRONMENTS);
-    httpTesting.expectOne((req) => req.url.endsWith('/server-types')).flush(SERVER_TYPES);
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/deployments'))
       .flush(deployments);
     fixture.detectChanges();
     return el;
+  }
+
+  /** Chooses one environment of the menu, which opens the confirmation. */
+  function choose(el: HTMLElement, environment: string): void {
+    menuItems(el)
+      .find((item) => item.textContent?.includes(environment))!
+      .click();
+    fixture.detectChanges();
+  }
+
+  /** The environment entries of the menu, in the order it lists them. */
+  function menuItems(el: HTMLElement): HTMLButtonElement[] {
+    return [...el.querySelectorAll<HTMLButtonElement>('.dropdown-menu .dropdown-item')];
+  }
+
+  /** What one entry offers: its environment, then what deploying there would do. */
+  function entries(el: HTMLElement): string[] {
+    return menuItems(el).map((item) =>
+      [...item.querySelectorAll('span')].map((part) => part.textContent!.trim()).join(' '),
+    );
   }
 
   function button(el: HTMLElement, text: string): HTMLButtonElement {
@@ -90,72 +109,77 @@ describe('ServiceDeploy', () => {
     )!;
   }
 
-  /** The environment/state pairs the dialog lists, in the order it lists them. */
-  function rows(el: HTMLElement): string[][] {
-    const terms = Array.from(el.querySelectorAll('.detail-list dt'));
-    const values = Array.from(el.querySelectorAll('.detail-list dd'));
-    return terms.map((term, index) => [
-      term.textContent!.trim(),
-      values[index].textContent!.replace(/\s+/g, ' ').trim(),
-    ]);
-  }
-
   function creates() {
     return httpTesting.match(
       (req) => req.method === 'POST' && req.url.endsWith('/deployments'),
     ) as { request: { body: Record<string, unknown> }; flush: (body: unknown) => void }[];
   }
 
-  // the button must not cost every reader of a service page three requests
-  it('reads nothing until the dialog is opened', () => {
+  // the button must not cost every reader of a service page two requests
+  it('reads nothing until the menu is opened', () => {
     render();
 
     httpTesting.expectNone(() => true);
   });
 
-  it('states what deploying would do in each environment', () => {
+  it('names every environment and what deploying into it would do', () => {
     const el = open([deployment('prod', 3), deployment('staging', 5)]);
 
-    // by name, so the plan reads the same however the environments came back
-    expect(rows(el)).toEqual([
-      ['dev', 'first deployment · v5'],
-      ['prod', 'v3 → v5'],
-      ['staging', 'v5 · up to date'],
+    // by name, so the menu reads the same however the environments came back
+    expect(entries(el)).toEqual([
+      'dev first deployment · v5',
+      'prod v3 → v5',
+      'staging v5 · up to date',
     ]);
-    // the two that would change; the up-to-date one is not offered
-    expect(button(el, 'Deploy 2 environments')).toBeDefined();
+    // the backend refuses redeploying the running version, so that one is withdrawn
+    expect(menuItems(el).map((item) => item.disabled)).toEqual([false, false, true]);
   });
 
   // a superseded deployment is history: its machine is gone
   it('reads the version off the active deployment alone', () => {
     const el = open([deployment('prod', 5, 'dep-newer'), deployment('prod', 3)]);
 
-    expect(rows(el)[1]).toEqual(['prod', 'v3 → v5']);
+    expect(entries(el)[1]).toBe('prod v3 → v5');
   });
 
-  it('asks for a server type only while the plan holds a first deployment', () => {
-    const el = open([deployment('prod', 3), deployment('staging', 3), deployment('dev', 3)]);
-
-    expect(el.querySelector('select')).toBeNull();
-    expect(button(el, 'Deploy 3 environments').disabled).toBe(false);
-  });
-
-  /**
-   * A page serves out of its bucket through the ingress, so there is no machine to choose and no
-   * question to ask - however new the deployment is.
-   */
-  it('asks for no server type at all for a type that runs on shared infrastructure', () => {
-    const el = open([], false);
-
-    expect(el.querySelector('select')).toBeNull();
-    expect(button(el, 'Deploy 3 environments').disabled).toBe(false);
-  });
-
-  it('holds the deployment back until a server type is chosen for the first one', () => {
+  /** Choosing states the plan; nothing is deployed until the reader confirms the version. */
+  it('confirms the version before deploying, and deploys only the chosen environment', () => {
     const el = open([deployment('prod', 3), deployment('staging', 5)]);
 
-    // 'dev' has never run the service, so its server has to be picked
-    expect(button(el, 'Deploy 2 environments').disabled).toBe(true);
+    choose(el, 'prod');
+
+    expect(el.querySelector('.modal-title')?.textContent).toContain('Deploy orders to prod');
+    expect(el.textContent).toContain('This deploys version 5');
+    httpTesting.expectNone((req) => req.method === 'POST');
+    // an environment that already runs it asks for no machine
+    expect(el.querySelector('select')).toBeNull();
+
+    button(el, 'Deploy version 5').click();
+    fixture.detectChanges();
+
+    const created = creates();
+    expect(created).toHaveLength(1);
+    // a redeployment inherits the server it already runs on and must not bring one
+    expect(created[0].request.body).toEqual({
+      service: 'service-1',
+      environment: 'env-prod',
+      version: 5,
+    });
+
+    created[0].flush(deployment('prod', 5));
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Version 5 is on its way to prod');
+  });
+
+  it('asks for a server type where the service has never run, and brings it', () => {
+    const el = open([deployment('prod', 3)]);
+
+    choose(el, 'dev');
+    // the types are read only now: only a first deployment has a machine to choose
+    httpTesting.expectOne((req) => req.url.endsWith('/server-types')).flush(SERVER_TYPES);
+    fixture.detectChanges();
+
+    expect(button(el, 'Deploy version 5').disabled).toBe(true);
 
     const select = el.querySelector('select') as HTMLSelectElement;
     expect(Array.from(select.options).map((option) => option.textContent?.trim())).toEqual([
@@ -169,12 +193,25 @@ describe('ServiceDeploy', () => {
     select.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    expect(button(el, 'Deploy 2 environments').disabled).toBe(false);
+    expect(button(el, 'Deploy version 5').disabled).toBe(false);
+    button(el, 'Deploy version 5').click();
+    fixture.detectChanges();
+
+    expect(creates()[0].request.body).toEqual({
+      service: 'service-1',
+      environment: 'env-dev',
+      version: 5,
+      serverType: 'type-1',
+    });
   });
 
   // a type's name only says what it is within its provider: two of them have a 'small'
   it('groups the server types under the provider they come from', () => {
-    const el = open([deployment('prod', 3), deployment('staging', 5)]);
+    const el = open([deployment('prod', 3)]);
+
+    choose(el, 'dev');
+    httpTesting.expectOne((req) => req.url.endsWith('/server-types')).flush(SERVER_TYPES);
+    fixture.detectChanges();
 
     const groups = [...el.querySelectorAll('optgroup')];
     expect(groups.map((group) => group.label)).toEqual(['hetzner', 'libvirt-lab']);
@@ -184,54 +221,36 @@ describe('ServiceDeploy', () => {
     ]);
   });
 
-  it('brings the server only to the environment the service has never run in', () => {
-    const el = open([deployment('prod', 3), deployment('staging', 5)]);
+  /**
+   * A page serves out of its bucket through the ingress, so there is no machine to choose and no
+   * question to ask - however new the deployment is.
+   */
+  it('asks for no server type at all for a type that runs on shared infrastructure', () => {
+    const el = open([], false);
 
-    const select = el.querySelector('select') as HTMLSelectElement;
-    select.value = 'type-1';
-    select.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
-    button(el, 'Deploy 2 environments').click();
+    choose(el, 'dev');
+
+    httpTesting.expectNone((req) => req.url.endsWith('/server-types'));
+    expect(el.querySelector('select')).toBeNull();
+    expect(button(el, 'Deploy version 5').disabled).toBe(false);
+
+    button(el, 'Deploy version 5').click();
     fixture.detectChanges();
 
-    // one at a time: the second only goes out once the first answered
-    const first = creates();
-    expect(first).toHaveLength(1);
-    // the first deployment of a pair brings the server
-    expect(first[0].request.body).toEqual({
+    expect(creates()[0].request.body).toEqual({
       service: 'service-1',
       environment: 'env-dev',
       version: 5,
-      serverType: 'type-1',
     });
-    first[0].flush(deployment('dev', 5));
-    fixture.detectChanges();
-
-    // a redeployment inherits the server it already runs on and must not bring one
-    const second = creates();
-    expect(second).toHaveLength(1);
-    expect(second[0].request.body).toEqual({
-      service: 'service-1',
-      environment: 'env-prod',
-      version: 5,
-    });
-    second[0].flush(deployment('prod', 5));
-    fixture.detectChanges();
-
-    // 'staging' already runs version 5; deploying it would be refused
-    httpTesting.expectNone((req) => req.method === 'POST');
   });
 
-  it('reports the outcome of every environment even when one is refused', () => {
-    const el = open([deployment('prod', 3), deployment('staging', 3), deployment('dev', 3)]);
+  it('reports why a deployment was refused, and keeps the dialog open', () => {
+    const el = open([deployment('prod', 3)]);
 
-    button(el, 'Deploy 3 environments').click();
+    choose(el, 'prod');
+    button(el, 'Deploy version 5').click();
     fixture.detectChanges();
 
-    creates()[0].flush(deployment('dev', 5));
-    fixture.detectChanges();
-
-    // a refusal of one environment must not abandon the ones behind it
     httpTesting
       .expectOne((req) => req.method === 'POST')
       .flush(
@@ -240,27 +259,34 @@ describe('ServiceDeploy', () => {
       );
     fixture.detectChanges();
 
-    creates()[0].flush(deployment('staging', 5));
-    fixture.detectChanges();
-
-    expect(rows(el)).toEqual([
-      ['dev', 'deployed'],
-      ['prod', 'already runs version 5'],
-      ['staging', 'deployed'],
-    ]);
+    expect(el.textContent).toContain('already runs version 5');
+    // still the confirmation, so the reader can try again rather than start over
+    expect(button(el, 'Deploy version 5')).toBeDefined();
   });
 
-  it('says so when the plan cannot be read', () => {
+  it('says so when the environments cannot be read', () => {
     const el = render();
     button(el, 'Deploy…').click();
     fixture.detectChanges();
 
-    // the three are read together, so one refusal cancels the siblings
+    // the two are read together, so one refusal cancels its sibling
     httpTesting
       .expectOne((req) => req.url.endsWith('/environments'))
       .flush(null, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
 
     expect(el.textContent).toContain('Could not read the environments');
+  });
+
+  /** A click anywhere else is a click away from the menu, and closes it. */
+  it('closes the environment menu on a click outside it', () => {
+    const el = open([]);
+
+    expect(el.querySelector('.dropdown-menu.show')).not.toBeNull();
+
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+
+    expect(el.querySelector('.dropdown-menu.show')).toBeNull();
   });
 });

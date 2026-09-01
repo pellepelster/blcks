@@ -44,7 +44,8 @@ describe('JavaSpringView', () => {
     name: 'my-api',
     type: 'java-spring',
     // runs on a machine of its own, and exports nothing
-    capabilities: { requiresServer: true, supportsTakeout: false },
+    capabilities: { requiresServer: true, supportsTakeout: false, supportsHealthCheck: true },
+    environmentStatus: [],
     status: 'ok',
     statusTone: 'ok',
     health: 'healthy',
@@ -61,7 +62,20 @@ describe('JavaSpringView', () => {
       .forEach((req) => req.flush(SERVICE));
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1/status'))
-      .flush({ status: 'ok', statusTone: 'ok', health: 'healthy' });
+      .flush({
+        environments: [
+          {
+            deployment: 'dep-1',
+            environment: { id: 'environment-1', resourceId: 'env0000000001', name: 'default' },
+            version: 1,
+            status: 'ok',
+            statusTone: 'ok',
+            health: 'healthy',
+            healthTimestamp: '2026-08-09T11:00:00Z',
+            statusTimestamp: '2026-08-09T11:00:00Z',
+          },
+        ],
+      });
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1/versions'))
       .flush(versions);

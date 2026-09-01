@@ -1,8 +1,52 @@
-<button type="button" class="btn btn-outline-secondary btn-sm" (click)="openDialog()">
+<button
+  type="button"
+  class="btn btn-outline-secondary btn-sm dropdown-toggle"
+  [attr.aria-expanded]="menuOpen()"
+  (click)="toggleMenu()"
+>
   {{ t().services.deploy.action }}
 </button>
 
-@if (open()) {
+<!-- Which environment is deployed into is the choice the button itself offers; a deployment
+     is always into one, and choosing states the plan rather than carrying it out. The menu is
+     a sibling of the button inside the host's `btn-group`, which is what positions it, and it
+     opens against the right edge: the action bar sits in the upper right of the page. -->
+<ul class="dropdown-menu dropdown-menu-end" [class.show]="menuOpen()">
+  <li>
+    <h6 class="dropdown-header">{{ t().services.deploy.toEnvironment }}</h6>
+  </li>
+  @if (loading()) {
+    <li>
+      <span class="dropdown-item-text text-muted">{{ t().common.loading }}</span>
+    </li>
+  } @else if (loadError()) {
+    <li>
+      <span class="dropdown-item-text text-danger">{{ t().services.deploy.errorText }}</span>
+    </li>
+  } @else if (choices().length === 0) {
+    <li>
+      <span class="dropdown-item-text text-muted">{{ t().services.deploy.emptyText }}</span>
+    </li>
+  } @else {
+    @for (choice of choices(); track choice.environmentId) {
+      <li>
+        <!-- An environment already on this version is shown and withdrawn: the backend
+               refuses redeploying it, and hiding it would leave the reader looking for it. -->
+        <button
+          type="button"
+          class="dropdown-item d-flex align-items-center justify-content-between gap-3"
+          [disabled]="choice.action === 'up-to-date'"
+          (click)="choose(choice)"
+        >
+          <span>{{ choice.environmentName }}</span>
+          <span class="font-mono text-secondary">{{ hint(choice) }}</span>
+        </button>
+      </li>
+    }
+  }
+</ul>
+
+@if (chosen(); as choice) {
   <div class="modal d-block" tabindex="-1" role="dialog">
     <div class="modal-dialog" role="document">
       <div class="modal-content">
@@ -16,52 +60,18 @@
           ></button>
         </div>
         <div class="modal-body">
-          @if (loading()) {
-            <p class="text-muted mb-0">{{ t().common.loading }}</p>
-          } @else if (loadError()) {
-            <div class="alert alert-danger mb-0" role="alert">
-              {{ t().services.deploy.errorText }}
-            </div>
-          } @else if (rows().length === 0) {
-            <p class="text-muted mb-0">{{ t().services.deploy.emptyText }}</p>
+          @if (finished()) {
+            <p class="mb-0">{{ doneText() }}</p>
           } @else {
-            <p>{{ finished() ? t().services.deploy.done : t().services.deploy.intro }}</p>
+            <p>{{ intro() }}</p>
 
             <dl class="detail-list">
-              @for (row of rows(); track row.environmentId) {
-                <dt class="label-mono">{{ row.environmentName }}</dt>
-                <dd class="font-mono">
-                  @switch (row.outcome) {
-                    @case ('deployed') {
-                      <span class="status-text-running">{{ t().services.deploy.deployed }}</span>
-                    }
-                    @case ('failed') {
-                      @for (error of row.errors; track $index) {
-                        <div class="status-text-failed">{{ error.message }}</div>
-                      }
-                    }
-                    @default {
-                      @switch (row.action) {
-                        @case ('up-to-date') {
-                          <span class="text-secondary"
-                            >v{{ row.runningVersion }} · {{ t().services.deploy.upToDate }}</span
-                          >
-                        }
-                        @case ('redeploy') {
-                          v{{ row.runningVersion }} → v{{ version() }}
-                        }
-                        @case ('first') {
-                          {{ t().services.deploy.first }} · v{{ version() }}
-                        }
-                      }
-                    }
-                  }
-                </dd>
-              }
+              <dt class="label-mono">{{ choice.environmentName }}</dt>
+              <dd class="font-mono">{{ hint(choice) }}</dd>
             </dl>
 
             <!-- A first deployment brings the server; every later one inherits it. -->
-            @if (needsServerType() && !finished()) {
+            @if (needsServerType()) {
               <div class="mt-3">
                 <label for="service-deploy-server-type" class="form-label">{{
                   t().services.deploy.serverType
@@ -81,8 +91,13 @@
                     </optgroup>
                   }
                 </select>
+                <div class="form-text">{{ t().services.deploy.serverTypeHint }}</div>
               </div>
             }
+          }
+
+          @for (error of errors(); track $index) {
+            <div class="alert alert-danger mt-3 mb-0" role="alert">{{ error.message }}</div>
           }
         </div>
         <div class="modal-footer">

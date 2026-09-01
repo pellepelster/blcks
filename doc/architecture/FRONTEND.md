@@ -106,6 +106,7 @@ the group, in the tab bar, in the summary panel, or in a tab.
       [serviceId]="..."
       [serviceName]="..."
       [version]="..."
+      [requiresServer]="..."
     />
   </div>
 </blcks-page-header>
@@ -143,13 +144,14 @@ one row at the top of the tab, left aligned, before everything the tab shows.
 </div>
 ```
 
-| Rule                        | Detail                                                                                                                                        |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| at the top                  | the control row is the first thing in the tab, above the description, the cards and the charts                                                 |
-| left aligned                | `d-flex flex-wrap align-items-center gap-3 mb-3`, never `justify-content-end`: the controls line up with what stands under them                |
-| one row                     | the environment first, then the window; a control that does not fit the row is a tab that does two things                                      |
-| the tab owns it             | a control that scopes a panel of the tab belongs to the tab: a sub tab that renders its own picker gives it up to the parent, and reads it as an input |
-| an action is not a control  | the tab's own action - `+ Export` - keeps the right of its row; the actions of the entity are the view's, see the button bar above             |
+| Rule                       | Detail                                                                                                                                                 |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| at the top                 | the control row is the first thing in the tab, above the description, the cards and the charts                                                         |
+| left aligned               | `d-flex flex-wrap align-items-center gap-3 mb-3`, never `justify-content-end`: the controls line up with what stands under them                        |
+| one row                    | the environment first, then the window; a control that does not fit the row is a tab that does two things                                              |
+| the tab owns it            | a control that scopes a panel of the tab belongs to the tab: a sub tab that renders its own picker gives it up to the parent, and reads it as an input |
+| an action is not a control | the tab's own action - `+ New export` - keeps the right of its row; the actions of the entity are the view's, see the button bar above                 |
+| an action's own scope      | what an action acts on is asked for by the action, not by a control beside it: see "An action asks for its environment in its own menu"                |
 
 ## An environment is chosen in a dropdown
 
@@ -173,6 +175,78 @@ view's button bar.
 | rendered for one environment  | a reading that does not name its environment is one the reader has to guess the origin of                                                                                |
 | every environment together    | a view that also reads all of them offers that as the first entry of the same dropdown, with an empty id; it is not a control of its own                                 |
 | a row of a form picks its own | `environment-entity-list-select` gives each row a `form-select`, because a row carries a "pick one" placeholder that the shared picker has no place for                  |
+| it scopes what is shown       | the picker is for a tab that reads one environment at a time. An environment that scopes an _action_ belongs to that action's menu, below                                |
+
+## Editing returns to what was edited
+
+Leaving an editor puts the reader back on the entity they were editing, whether they saved or
+cancelled. What they were working on is what they should be looking at afterwards; a list or the
+home page makes them find it again, and hides whether the change landed.
+
+```ts
+// service-editor.ts
+protected readonly serviceRoute = computed(() => {
+  const type = this.serviceType() || this.expectedType() || this.route.snapshot.data['serviceType'];
+  return type ? ['/services', type, this.id] : ['/home'];
+});
+```
+
+| Rule                          | Detail                                                                                                                        |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| save returns to the entity    | the view of the service that was edited, `['/services', type, id]`, never `/home` and never the type's list                   |
+| cancel goes to the same place | leaving without saving is still leaving that editor; the back link, the cancel button and the footer cancel all use one route |
+| one route, computed once      | the editor holds it as a signal the template binds, so the three exits cannot drift apart                                     |
+| the type comes from the data  | the loaded service names its own type; the host's `expectedType` and the route's `serviceType` stand in until the read lands  |
+| nowhere to return to          | only a route that cannot name the entity falls back to `/home`                                                                |
+
+## An action asks for its environment in its own menu
+
+An action that works on one environment - taking an export, deploying a version - names
+the environments in a dropdown on its own button. It does not take them from a picker
+standing beside it: a control next to a button reads as filtering what is on screen, and
+the reader is left to guess that the two belong together. Choosing an entry is what
+carries the action out, or what states the plan it would carry out.
+
+```html
+<div class="dropdown" #menu>
+  <button
+    type="button"
+    class="btn btn-primary dropdown-toggle"
+    [attr.aria-expanded]="menuOpen()"
+    (click)="toggleMenu()"
+  >
+    + {{ t().services.exports.action }}
+  </button>
+  <ul class="dropdown-menu" [class.show]="menuOpen()">
+    <li>
+      <h6 class="dropdown-header">
+        {{ t().services.exports.fromEnvironment }}
+      </h6>
+    </li>
+    @for (environment of environments(); track environment.environmentId) {
+    <li>
+      <button
+        type="button"
+        class="dropdown-item"
+        (click)="createFor(environment)"
+      >
+        {{ environment.environmentName }}
+      </button>
+    </li>
+    }
+  </ul>
+</div>
+```
+
+| Rule                        | Detail                                                                                                                                                                              |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the menu is the choice      | there is no selection to make first and no state to remember; the entry that is pressed is the environment that is acted on                                                         |
+| a header names the question | `dropdown-header` says what the list is - "From environment", "To environment" - so the names below it are not four bare words                                                      |
+| an entry that cannot run    | is shown and disabled, with the reason on the entry or in its `title` (an export already running there, an environment already on this version); hiding it sends the reader looking |
+| what it costs is read late  | the environments are read when the menu opens, not with the page: a reader who never presses the button pays nothing                                                                |
+| it closes on a click away   | `(document:click)` on the host, with the menu's own `viewChild` element excluded, plus `(document:keydown.escape)`                                                                  |
+| a table below is unfiltered | the list a tab shows stays the whole history; the menu picks what the _next_ action does, not what is on screen                                                                     |
+| one environment at a time   | an action that would touch several confirms them one by one, so each outcome is its own; `blcks-service-deploy` does this                                                           |
 
 ## The metrics window is chosen in a dropdown
 

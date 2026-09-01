@@ -2,6 +2,7 @@ package de.solidblocks.cloud.controller.services.pages.model
 
 import de.solidblocks.cloud.backend.model.NamedResourceReferenceResponse
 import de.solidblocks.cloud.controller.service.model.ServiceCapabilitiesResponse
+import de.solidblocks.cloud.controller.service.model.ServiceEnvironmentStatusResponse
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.services.ServiceStatus
 import de.solidblocks.cloud.model.status.StatusTone
@@ -16,12 +17,20 @@ data class PageDomainResponse(
 
 /**
  * What the page is in one environment: the bucket a client publishes that environment's
- * content to, and whether anything is rolled out there yet. Each environment holds its own
- * content, so there is a bucket per environment rather than one for the page.
+ * content to, the addresses that environment is served at, and whether anything is rolled out
+ * there yet. Each environment holds its own content, so there is a bucket per environment
+ * rather than one for the page - and its own addresses, because a visitor reaches exactly one
+ * environment's content by the name they typed.
  */
 data class PageEnvironmentResponse(
     val environment: NamedResourceReferenceResponse,
     val bucket: String,
+    /**
+     * Every address this environment answers at, the page's own host first where it has one.
+     * Empty for an environment that is neither the tenant's default nor has a domain connected
+     * to it: its bucket can be published to, but nothing routes to it yet.
+     */
+    val endpoints: List<String>,
     val deployed: Boolean,
 )
 
@@ -40,7 +49,13 @@ data class PageResponse(
     val s3Endpoint: String,
     val accessKey: String,
     val secretKey: String,
-    val endpoints: List<String>,
+    /**
+     * What each environment this service runs in reports, by environment name; empty for a service
+     * that runs nowhere. The service's own status and health are a constant - the jobs behind them
+     * answer `ok` and `healthy` for every service whatever runs - so this is what a reader is shown
+     * instead. See [ServiceEnvironmentStatusResponse].
+     */
+    val environmentStatus: List<ServiceEnvironmentStatusResponse>,
     /** What the type of this service can do; see [ServiceCapabilitiesResponse]. */
     val capabilities: ServiceCapabilitiesResponse,
 )
@@ -56,8 +71,8 @@ fun ServiceEntity.toResponse(
     s3Endpoint: String,
     accessKey: String,
     secretKey: String,
-    endpoints: List<String>,
     capabilities: ServiceCapabilitiesResponse,
+    environmentStatus: List<ServiceEnvironmentStatusResponse>,
 ) = PageResponse(
     id = id.uuid.toString(),
     name = name.name,
@@ -72,6 +87,6 @@ fun ServiceEntity.toResponse(
     s3Endpoint = s3Endpoint,
     accessKey = accessKey,
     secretKey = secretKey,
-    endpoints = endpoints,
     capabilities = capabilities,
+    environmentStatus = environmentStatus,
 )

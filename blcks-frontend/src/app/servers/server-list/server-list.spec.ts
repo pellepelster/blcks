@@ -43,7 +43,7 @@ describe('ServerList', () => {
         id: 'svc1',
         name: 'alpha',
         type: 'docker',
-        capabilities: { requiresServer: true, supportsTakeout: false },
+        capabilities: { requiresServer: true, supportsTakeout: false, supportsHealthCheck: true },
       },
       environment: { id: 'env1', name: 'default', tenant: 'acme' },
       version: 2,

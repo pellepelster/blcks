@@ -27,23 +27,26 @@ export class PublishStories {
     statusTone: 'ok',
     health: 'healthy',
     created: '2026-08-09T10:00:00Z',
-    capabilities: { requiresServer: false, supportsTakeout: true },
+    capabilities: { requiresServer: false, supportsTakeout: true, supportsHealthCheck: false },
+    environmentStatus: [],
     domains: [],
     environments: [
       {
         environment: { id: 'environment-1', resourceId: 'env0000000001', name: 'default' },
         bucket: 'tenant1-default-blog',
+        // the page's own host serves the tenant's default environment and no other
+        endpoints: ['http://blog.tenant1.blcks.local'],
         deployed: true,
       },
       {
         environment: { id: 'environment-2', resourceId: 'env0000000002', name: 'staging' },
         bucket: 'tenant1-staging-blog',
+        endpoints: [],
         deployed: false,
       },
     ],
     s3Endpoint: 'http://s3.blcks.local',
     accessKey: 'blog-access-key',
     secretKey: 'blog-secret-key',
-    endpoints: ['http://blog.tenant1.blcks.local'],
   };
 }

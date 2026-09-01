@@ -14,6 +14,24 @@
   --app-accent-glow: #{rgba($term-green, 0.6)};
 }
 
+// A menu opened by the app itself rather than by bootstrap's javascript, which is what every
+// dropdown here is: no popper runs, so nothing sets the `[data-bs-popper]` attribute the
+// stock placement rules are written against, and a shown menu would sit at its static
+// position. These place it the way popper would - under its toggle, aligned to the near edge
+// of the button it belongs to.
+.dropdown-menu.show {
+  top: 100%;
+  left: 0;
+  margin-top: 0.125rem;
+}
+
+// A button that sits at the right of its row - a tab's action, a view's action bar - opens its
+// menu against its right edge, so the menu stays inside the page.
+.dropdown-menu.show.dropdown-menu-end {
+  right: 0;
+  left: auto;
+}
+
 // Mono everywhere data lives: identifiers, metrics, regions, endpoints.
 .font-mono {
   font-family: $font-mono !important;

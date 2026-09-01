@@ -1,5 +1,14 @@
 import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
-import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  OnInit,
+  computed,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, EMPTY, filter, switchMap, timer } from 'rxjs';
 
@@ -11,7 +20,6 @@ import {
 } from '../../api';
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
-import { EnvironmentPicker } from '../../services/environment-picker/environment-picker';
 import { ServiceEnvironment, serviceEnvironments } from '../../services/service-environments';
 import {
   formatBytes,
@@ -48,14 +56,19 @@ export type ExportsSource =
  * What differs is [source]. A deployment page lists that one rollout's archives and exports it
  * again; a service page lists every archive the service ever produced - a redeploy does not hide
  * the older ones - and names the environment each came from in its own column. Because that list
- * spans environments while an export is always of one, the picker there chooses the environment a
- * *new* export is taken of rather than filtering what is shown: the reader keeps the whole
- * history in view while saying which of the running deployments to export next.
+ * spans environments while an export is always of one, the environment is asked for by the button
+ * itself: its menu names the environments the service runs in, and choosing one is what starts
+ * the export. The table below keeps the whole history in view, unfiltered by that choice - a
+ * control standing beside the button would read as filtering it.
  */
 @Component({
   selector: 'blcks-deployment-exports',
-  imports: [EnvironmentPicker, FormErrors, LocalDateTimePipe, StatusColorPipe, StatusLabelPipe],
+  imports: [FormErrors, LocalDateTimePipe, StatusColorPipe, StatusLabelPipe],
   templateUrl: './deployment-exports.html',
+  host: {
+    '(document:click)': 'onDocumentClick($event)',
+    '(document:keydown.escape)': 'closeMenu()',
+  },
 })
 export class DeploymentExports implements OnInit {
   /** What this type's archive holds, in one sentence: the only copy on the tab that differs. */
@@ -71,6 +84,12 @@ export class DeploymentExports implements OnInit {
   /** The environments a service source runs in; a deployment source leaves it empty. */
   protected readonly environments = signal<ServiceEnvironment[]>([]);
   protected readonly selectedEnvironment = signal<string | null>(null);
+
+  /** Whether the button's environment menu is open. */
+  protected readonly menuOpen = signal(false);
+
+  /** The menu's own element, so a click anywhere else closes it. */
+  private readonly menu = viewChild<ElementRef<HTMLElement>>('exportMenu');
   /** Set once a service source answered either way, so the notice waits for it. */
   private readonly environmentsLoaded = signal(false);
 
@@ -170,12 +189,42 @@ export class DeploymentExports implements OnInit {
     this.reload();
   }
 
+  protected toggleMenu(): void {
+    this.menuOpen.update((open) => !open);
+  }
+
+  protected closeMenu(): void {
+    this.menuOpen.set(false);
+  }
+
+  /** A click outside the menu closes it; one inside is the menu's own business. */
+  protected onDocumentClick(event: Event): void {
+    const element = this.menu()?.nativeElement;
+    if (element && !element.contains(event.target as Node)) {
+      this.closeMenu();
+    }
+  }
+
   /**
-   * Another environment is another machine's data, and so another export slot: the list is the
-   * service's whole history either way, and only what the button would take changes.
+   * Whether that environment's deployment already has an export on its way. A deployment holds
+   * one export slot at a time, so this withdraws the one entry rather than the whole menu - an
+   * export running in one environment must not block requesting one in another.
    */
-  protected onEnvironmentChange(environmentId: string): void {
-    this.selectedEnvironment.set(environmentId);
+  protected isPending(environment: ServiceEnvironment): boolean {
+    return this.takeouts().some(
+      (takeout) =>
+        PENDING.includes(takeout.status) && takeout.deployment === environment.deploymentId,
+    );
+  }
+
+  /**
+   * Choosing an environment is what starts the export: another environment is another machine's
+   * data, and so another export slot. The list below stays the service's whole history.
+   */
+  protected createFor(environment: ServiceEnvironment): void {
+    this.selectedEnvironment.set(environment.environmentId);
+    this.closeMenu();
+    this.create();
   }
 
   protected create(): void {

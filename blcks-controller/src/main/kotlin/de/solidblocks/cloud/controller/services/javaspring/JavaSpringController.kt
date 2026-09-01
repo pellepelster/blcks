@@ -3,8 +3,10 @@ package de.solidblocks.cloud.controller.services.javaspring
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
+import de.solidblocks.cloud.controller.service.ServiceEnvironmentStatusService
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
 import de.solidblocks.cloud.controller.service.ServiceService
+import de.solidblocks.cloud.controller.service.model.ServiceEnvironmentStatusResponse
 import de.solidblocks.cloud.controller.service.model.ServiceLinkConfiguration
 import de.solidblocks.cloud.controller.services.javaspring.JavaSpringService
 import de.solidblocks.cloud.controller.services.javaspring.model.CreateJavaSpringRequest
@@ -46,15 +48,21 @@ import de.solidblocks.cloud.controller.service.model.toResponse as capabilitiesT
 class JavaSpringController(
     private val serviceService: ServiceService,
     private val serviceManagerRegistry: ServiceManagerRegistry,
+    private val environmentStatusService: ServiceEnvironmentStatusService,
 ) {
     @Operation(operationId = "listJavaSpringServices")
     @GetMapping(value = ["/services/java-spring"])
     fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
-    ): List<JavaSpringResponse> =
-        serviceService
-            .listByType(principal.tenant, JavaSpringService.TYPE, principal.permissions())
-            .map { it.withConfiguration(principal.permissions()) }
+    ): List<JavaSpringResponse> {
+        val permissions = principal.permissions()
+        // one read for the whole list rather than a lookup per row
+        val environments = environmentStatusService.forTenant(principal.tenant, permissions)
+
+        return serviceService
+            .listByType(principal.tenant, JavaSpringService.TYPE, permissions)
+            .map { it.withConfiguration(permissions, environments[it.id.uuid.toString()].orEmpty()) }
+    }
 
     /**
      * The service, with its configuration as of [version] - the newest when it is left out.
@@ -81,7 +89,11 @@ class JavaSpringController(
             serviceService.getConfiguration(service.id, permissions, version)
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
-        return service.toResponse(configuration, service.capabilities())
+        return service.toResponse(
+            configuration,
+            service.capabilities(),
+            environmentStatusService.forService(service.id, permissions),
+        )
     }
 
     @Operation(operationId = "createJavaSpringService")
@@ -155,7 +167,12 @@ class JavaSpringController(
     /** What this type can do, which the conversion cannot read for itself. */
     private fun ServiceEntity.capabilities() = serviceManagerRegistry.capabilities(type).capabilitiesToResponse()
 
-    /** Reads the newest stored configuration, which the conversion cannot do for itself. */
-    private fun ServiceEntity.withConfiguration(permissions: ResourcePermissions): JavaSpringResponse =
-        toResponse(serviceService.getConfiguration(id, permissions).orEmpty(), capabilities())
+    /**
+     * Reads the newest stored configuration, which the conversion cannot do for itself.
+     * [environmentStatus] is read by the caller: a list reads it once for every service it holds.
+     */
+    private fun ServiceEntity.withConfiguration(
+        permissions: ResourcePermissions,
+        environmentStatus: List<ServiceEnvironmentStatusResponse> = environmentStatusService.forService(id, permissions),
+    ): JavaSpringResponse = toResponse(serviceService.getConfiguration(id, permissions).orEmpty(), capabilities(), environmentStatus)
 }

@@ -42,7 +42,7 @@ function deployment(id: string, environment: string, name: string): DeploymentRe
       id: SERVICE,
       name: 'blog',
       type: 'postgresql-standalone',
-      capabilities: { requiresServer: false, supportsTakeout: true },
+      capabilities: { requiresServer: false, supportsTakeout: true, supportsHealthCheck: false },
     },
     environment: { id: environment, name, tenant: 'acme' },
     version: 1,
@@ -57,6 +57,11 @@ const ENVIRONMENTS = [
   deployment(PRODUCTION_DEPLOYMENT, 'environment-production', 'production'),
   deployment(STAGING_DEPLOYMENT, 'environment-staging', 'staging'),
 ];
+
+/** The environment entries of the button's menu, which are buttons rather than links. */
+function menuItems(el: HTMLElement): HTMLButtonElement[] {
+  return [...el.querySelectorAll<HTMLButtonElement>('.dropdown-menu .dropdown-item')];
+}
 
 describe('DeploymentExports', () => {
   let httpTesting: HttpTestingController;
@@ -75,7 +80,7 @@ describe('DeploymentExports', () => {
       .flush(takeouts);
   }
 
-  /** The read a service source makes to fill its environment picker. */
+  /** The read a service source makes to fill the button's environment menu. */
   function flushEnvironments(deployments: DeploymentResponse[] = ENVIRONMENTS): void {
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/deployments'))
@@ -143,23 +148,27 @@ describe('DeploymentExports', () => {
     expect(environments).toEqual(['staging', 'production']);
   });
 
-  it('offers the environments the service runs in, and exports the one that is chosen', () => {
+  it('names the environments in the button, and exports the one that is chosen', () => {
     const fixture = render(service, () => {
       flushEnvironments();
       flushList([]);
     });
     const el = fixture.nativeElement as HTMLElement;
 
-    // sorted by name, so the first choice is production
-    const options = [...el.querySelectorAll('option')].map((option) => option.textContent?.trim());
-    expect(options).toEqual(['production', 'staging']);
-
-    const select = el.querySelector('select')!;
-    select.value = 'environment-staging';
-    select.dispatchEvent(new Event('change'));
+    // closed until the button is pressed: the choice belongs to the action, not beside it
+    expect(el.querySelector('.dropdown-menu.show')).toBeNull();
+    el.querySelector<HTMLButtonElement>('.dropdown-toggle')!.click();
     fixture.detectChanges();
 
-    el.querySelector<HTMLButtonElement>('.btn-primary')!.click();
+    // sorted by name, so the first entry is production
+    const items = menuItems(el).map((item) => item.textContent?.trim());
+    expect(items).toEqual(['production', 'staging']);
+
+    menuItems(el)[1].click();
+    fixture.detectChanges();
+
+    // choosing is what exports, and it closes the menu behind itself
+    expect(el.querySelector('.dropdown-menu.show')).toBeNull();
 
     // the deployment running in the chosen environment, not whichever rolled out last
     const create = httpTesting.expectOne(
@@ -184,7 +193,7 @@ describe('DeploymentExports', () => {
 
     // a deployment runs in exactly one environment, which its page already names, so
     // there is nothing to pick and nothing to put in a column
-    expect(el.querySelector('select')).toBeNull();
+    expect(el.querySelector('.dropdown-toggle')).toBeNull();
     expect(el.textContent).not.toContain('staging');
     expect(el.querySelector('tbody td:nth-child(2)')?.textContent).toContain('finished');
 
@@ -193,7 +202,7 @@ describe('DeploymentExports', () => {
     expect(create.request.body).toEqual({ deployment: STAGING_DEPLOYMENT });
   });
 
-  it('only withdraws the button for the environment that is already exporting', () => {
+  it('withdraws only the entry of the environment that is already exporting', () => {
     // staging is busy; production is not, and asking for one there must stay possible
     const fixture = render(service, () => {
       flushEnvironments();
@@ -201,14 +210,30 @@ describe('DeploymentExports', () => {
     });
     const el = fixture.nativeElement as HTMLElement;
 
-    expect(el.querySelector<HTMLButtonElement>('.btn-primary')?.disabled).toBe(false);
-
-    const select = el.querySelector('select')!;
-    select.value = 'environment-staging';
-    select.dispatchEvent(new Event('change'));
+    el.querySelector<HTMLButtonElement>('.dropdown-toggle')!.click();
     fixture.detectChanges();
 
-    expect(el.querySelector<HTMLButtonElement>('.btn-primary')?.disabled).toBe(true);
+    // the button itself stays live: an export running in one environment blocks that one only
+    expect(el.querySelector<HTMLButtonElement>('.dropdown-toggle')?.disabled).toBe(false);
+    expect(menuItems(el).map((item) => item.disabled)).toEqual([false, true]);
+  });
+
+  /** A click anywhere else is a click away from the menu, and closes it. */
+  it('closes the environment menu on a click outside it', () => {
+    const fixture = render(service, () => {
+      flushEnvironments();
+      flushList([]);
+    });
+    const el = fixture.nativeElement as HTMLElement;
+
+    el.querySelector<HTMLButtonElement>('.dropdown-toggle')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('.dropdown-menu.show')).not.toBeNull();
+
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+
+    expect(el.querySelector('.dropdown-menu.show')).toBeNull();
   });
 
   it('shows an empty state when the service was never exported', () => {
@@ -224,6 +249,7 @@ describe('DeploymentExports', () => {
     expect(el.textContent).toContain('not deployed anywhere');
     // the archives of a service that has since been undeployed stay downloadable, so
     // only the button goes
+    expect(el.querySelector('.dropdown-toggle')).toBeNull();
     expect(el.querySelector('.btn-primary')).toBeNull();
   });
 

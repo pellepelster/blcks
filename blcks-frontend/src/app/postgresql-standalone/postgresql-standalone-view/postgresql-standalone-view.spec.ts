@@ -61,7 +61,7 @@ describe('PostgresqlStandaloneView', () => {
     id: '1',
     name: 'orders',
     type: 'postgresql-standalone',
-    capabilities: { requiresServer: true, supportsTakeout: true },
+    capabilities: { requiresServer: true, supportsTakeout: true, supportsHealthCheck: true },
     status: 'ok',
     statusTone: 'ok',
     health: 'healthy',
@@ -88,7 +88,20 @@ describe('PostgresqlStandaloneView', () => {
       .forEach((req) => req.flush(service));
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1/status'))
-      .flush({ status: 'ok', statusTone: 'ok', health: 'healthy' });
+      .flush({
+        environments: [
+          {
+            deployment: 'dep-1',
+            environment: { id: 'environment-1', resourceId: 'env0000000001', name: 'default' },
+            version: 1,
+            status: 'ok',
+            statusTone: 'ok',
+            health: 'healthy',
+            healthTimestamp: '2026-08-09T11:00:00Z',
+            statusTimestamp: '2026-08-09T11:00:00Z',
+          },
+        ],
+      });
     // the header's deploy action rolls out the newest stored configuration version, so it
     // reads the history - the response's own `version` is the PostgreSQL major version
     httpTesting
@@ -160,11 +173,9 @@ describe('PostgresqlStandaloneView', () => {
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/environments'))
       .flush([{ id: 'env-default', name: 'default', tenant: 'tenant-1' }]);
-    httpTesting
-      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/server-types'))
-      .flush([]);
     harness.detectChanges();
 
+    // the menu says what deploying there would do, in configuration versions
     expect(el.textContent).toContain('v0 → v3');
     expect(el.textContent).not.toContain('v17');
   });
@@ -236,7 +247,7 @@ describe('PostgresqlStandaloneView', () => {
         id: '1',
         name: 'orders',
         type: 'postgresql-standalone',
-        capabilities: { requiresServer: false, supportsTakeout: true },
+        capabilities: { requiresServer: false, supportsTakeout: true, supportsHealthCheck: false },
       },
       environment: { id: `env-${environment}`, name: environment, tenant: 'tenant-1' },
       version: 0,

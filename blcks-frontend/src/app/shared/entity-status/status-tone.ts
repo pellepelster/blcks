@@ -27,6 +27,8 @@ const HEALTH_TONES: Record<string, StatusTone> = {
   healthy: 'running',
   unhealthy: 'failed',
   unknown: 'stopped',
+  // the type takes no readings at all; the backend tells the two apart, see `reportedHealth`
+  not_checked: 'stopped',
   // per-DNS-entry health on the domain verify tab
   OK: 'running',
   MISSING: 'failed',

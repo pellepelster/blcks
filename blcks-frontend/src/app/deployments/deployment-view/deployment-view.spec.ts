@@ -24,7 +24,9 @@ describe('DeploymentView', () => {
     httpTesting = TestBed.inject(HttpTestingController);
   });
 
-  function flushDeployment(): void {
+  function flushDeployment(
+    capabilities = { requiresServer: true, supportsTakeout: false, supportsHealthCheck: true },
+  ): void {
     httpTesting
       .match((req) => req.method === 'GET' && req.url.endsWith('/deployments/1'))
       .forEach((req) =>
@@ -35,7 +37,7 @@ describe('DeploymentView', () => {
             id: 's1',
             name: 'checkout',
             type: 'java-spring',
-            capabilities: { requiresServer: true, supportsTakeout: false },
+            capabilities,
           },
           server: {
             id: 'srv1',
@@ -88,6 +90,25 @@ describe('DeploymentView', () => {
     ).toEqual(['Logs', 'Metrics']);
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Logs');
     expect(el.textContent).toContain('No log lines');
+  });
+
+  /**
+   * The readings on the tab are the machine's, and a page is served out of its bucket through
+   * the ingress - so there is no machine, and a tab that could only ever say "no readings".
+   */
+  it('offers no metrics tab for a type that runs on no server of its own', async () => {
+    const harness = await RouterTestingHarness.create('/deployments/1');
+
+    flushDeployment({ requiresServer: false, supportsTakeout: true, supportsHealthCheck: false });
+    flushLogs();
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    expect(
+      Array.from(el.querySelectorAll('.tab-nav .nav-link')).map((tab) => tab.textContent?.trim()),
+    ).toEqual(['Logs', 'Exports']);
   });
 
   it('shows an error state when the deployment request fails', async () => {

@@ -146,6 +146,32 @@
   margin-bottom: 0;
 }
 
+/* The environments cell of a service list row: one status pill per environment, wrapping onto a
+   second line for a service that runs in more of them than the column is wide. */
+.env-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+/* The per-environment rollup on a service's overview panel: environment, version, status and
+   health of the deployment running there. Columns size to their content so the four read as one
+   line each, and the whole block stays as wide as it needs rather than stretching the card. */
+.deployment-rollup {
+  display: grid;
+  grid-template-columns: repeat(4, max-content);
+  column-gap: 2.5rem;
+  row-gap: 0.35rem;
+  align-items: center;
+}
+
+/* Endpoint groups on a page's endpoints tab. The plain detail list pairs a label with one
+   value; a row here is a block of addresses, so the rows need more air between them than the
+   lines inside one. */
+.detail-list.endpoint-groups {
+  row-gap: 0.9rem;
+}
+
 /* Stat tiles above the page metrics chart. Deliberately not .card-tile: that one is a
    selectable control and advertises it with a pointer cursor and a hover border. */
 .metrics-kpis {

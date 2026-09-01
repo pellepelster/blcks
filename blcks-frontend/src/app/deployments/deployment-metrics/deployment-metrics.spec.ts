@@ -13,7 +13,7 @@ const DEPLOYMENT = {
     id: '1',
     name: 'app',
     type: 'java-spring',
-    capabilities: { requiresServer: true, supportsTakeout: false },
+    capabilities: { requiresServer: true, supportsTakeout: false, supportsHealthCheck: true },
   },
   environment: { id: 'env-dev', name: 'dev', tenant: 'tenant-1' },
   version: 3,

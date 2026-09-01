@@ -24,7 +24,19 @@ describe('PostgresqlStandaloneList', () => {
       id: 'svc-1',
       name: 'orders',
       type: 'postgresql-standalone',
-      capabilities: { requiresServer: true, supportsTakeout: true },
+      capabilities: { requiresServer: true, supportsTakeout: true, supportsHealthCheck: true },
+      environmentStatus: [
+        {
+          deployment: 'dep-1',
+          environment: { id: 'env-1', resourceId: 'env0000000001', name: 'default' },
+          version: 1,
+          status: 'ok',
+          statusTone: 'ok',
+          health: 'healthy',
+          healthTimestamp: '2026-08-09T11:00:00Z',
+          statusTimestamp: '2026-08-09T11:00:00Z',
+        },
+      ],
       status: 'ok',
       statusTone: 'ok',
       health: 'healthy',
@@ -53,12 +65,13 @@ describe('PostgresqlStandaloneList', () => {
       .forEach((req) => req.flush(services));
   }
 
-  it('lists the services returned by the API with their version, status and health', () => {
+  it('lists the services returned by the API with their version and environments', () => {
     const el = render(() => flushList([service()]));
     expect(el.textContent).toContain('orders');
     expect(el.textContent).toContain('18');
-    expect(el.textContent).toContain('ok');
-    expect(el.textContent).toContain('healthy');
+    const chips = [...el.querySelectorAll('.env-chips .status')];
+    expect(chips.map((chip) => chip.textContent?.trim())).toEqual(['default']);
+    expect(chips[0].className).toContain('status-running');
   });
 
   it('links a service to its view', () => {

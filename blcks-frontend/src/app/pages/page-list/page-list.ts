@@ -3,11 +3,11 @@ import { RouterLink } from '@angular/router';
 
 import { PagesControllerService, PageResponse } from '../../api';
 import { Translations } from '../../i18n';
-import { HealthCell, loaded, ResourceListPage, StatusCell } from '../../shared';
+import { ResourceListPage, ServiceEnvironmentsCell, loaded } from '../../shared';
 
 @Component({
   selector: 'blcks-page-list',
-  imports: [RouterLink, ResourceListPage, StatusCell, HealthCell],
+  imports: [RouterLink, ResourceListPage, ServiceEnvironmentsCell],
   templateUrl: './page-list.html',
 })
 export class PageList {

@@ -1,7 +1,7 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, ElementRef, computed, inject, input, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
-import { catchError, concatMap, forkJoin, from, map, of } from 'rxjs';
+import { forkJoin } from 'rxjs';
 
 import {
   DeploymentResponse,
@@ -19,35 +19,33 @@ import { formatMemory } from '../../shared';
 /** What deploying the service would do in one environment. */
 export type DeployAction = 'up-to-date' | 'redeploy' | 'first';
 
-/** How one environment's deployment ended, once the reader confirmed the plan. */
-export type DeployOutcome = 'pending' | 'deployed' | 'failed';
-
-/** One environment as the plan states it, and afterwards as it turned out. */
-export interface DeployRow {
+/** One environment the button offers, and what deploying into it would mean. */
+export interface DeployChoice {
   environmentId: string;
   environmentName: string;
   /** The version running there, or null while the service has never run in it. */
   runningVersion: number | null;
   action: DeployAction;
-  outcome: DeployOutcome;
-  errors: ErrorMessageResponse[];
 }
 
 /**
  * The "Deploy…" action of a service view, one button of the view's action bar (FRONTEND.md,
- * "A view's actions sit in one button bar"): it deploys the service's current configuration
- * version into every environment at once, so a service that runs in three of them is not three
- * walks through the deployment wizard answering the same two questions.
+ * "A view's actions sit in one button bar"): its menu names the environments the tenant has, and
+ * choosing one is what starts a deployment of the service's current configuration version there.
  *
- * The ellipsis is meant: the click states the plan and deploys nothing. What each environment
- * would get differs - one already runs the version and must be left alone, one runs an older
- * one, one has never seen the service at all - and that difference is what the reader is
- * confirming.
+ * The environment is asked for by the button itself rather than by a control beside it: a
+ * deployment is always into one environment, and a separate picker reads as unrelated to the
+ * action it governs.
  *
- * The three cases mirror what the backend allows on create: redeploying the
- * running version is refused, so it is skipped here; the server is chosen once, on the first
- * deployment of a service/environment pair, so a server type is asked for exactly when the plan
- * contains such a first deployment and never sent otherwise.
+ * The ellipsis is meant: choosing an environment states what would happen and deploys nothing
+ * until the reader confirms it. What the confirmation says differs by environment - one runs an
+ * older version, one has never seen the service at all - and that difference is what is being
+ * confirmed.
+ *
+ * The three cases mirror what the backend allows on create: redeploying the running version is
+ * refused, so an environment already on it is offered but withdrawn; the server is chosen once,
+ * on the first deployment of a service/environment pair, so a server type is asked for exactly
+ * then and never sent otherwise.
  */
 @Component({
   selector: 'blcks-service-deploy',
@@ -56,7 +54,11 @@ export interface DeployRow {
   // A nested `btn-group`: the view puts this element into its action bar, and bootstrap joins
   // the borders of a nested group with its neighbours. The dialog is `position: fixed` and
   // leaves the group's flex box.
-  host: { class: 'btn-group' },
+  host: {
+    class: 'btn-group',
+    '(document:click)': 'onDocumentClick($event)',
+    '(document:keydown.escape)': 'closeMenu()',
+  },
 })
 export class ServiceDeploy {
   protected readonly translations = inject(Translations);
@@ -64,7 +66,7 @@ export class ServiceDeploy {
 
   readonly serviceId = input.required<string>();
   readonly serviceName = input.required<string>();
-  /** The service's current configuration version - what every environment is brought to. */
+  /** The service's current configuration version - what the chosen environment is brought to. */
   readonly version = input.required<number>();
 
   /**
@@ -78,43 +80,62 @@ export class ServiceDeploy {
   private readonly environments = inject(EnvironmentsControllerService);
   private readonly servers = inject(ServersControllerService);
 
-  protected readonly open = signal(false);
+  protected readonly menuOpen = signal(false);
   protected readonly loading = signal(false);
   protected readonly loadError = signal(false);
   protected readonly submitting = signal(false);
-  /** Set once every environment of the plan has been tried; the dialog then reads as a result. */
+  /** Set once the deployment was accepted; the dialog then reads as a result. */
   protected readonly finished = signal(false);
+  protected readonly errors = signal<ErrorMessageResponse[]>([]);
 
-  protected readonly rows = signal<DeployRow[]>([]);
+  protected readonly choices = signal<DeployChoice[]>([]);
+  /** The environment being confirmed; null while no dialog is open. */
+  protected readonly chosen = signal<DeployChoice | null>(null);
   protected readonly serverTypes = signal<ServerTypeResponse[]>([]);
   protected readonly serverType = signal<string | null>(null);
 
-  /** The environments that would actually be sent; an up-to-date one is not one of them. */
-  protected readonly sendable = computed(() =>
-    this.rows().filter((row) => row.action !== 'up-to-date'),
-  );
+  /**
+   * The button group this component is, holding the toggle and the menu it opens. A click
+   * inside it is the menu's own business - the toggle included, which would otherwise close
+   * the menu in the same click that opened it.
+   */
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /**
-   * A first deployment brings the server, so the plan needs a type as soon as it holds one - but
-   * only for a type that runs on one at all.
+   * A first deployment brings the server, so it is asked for as soon as the chosen environment
+   * has never run the service - but only for a type that runs on a machine at all.
    */
   protected readonly needsServerType = computed(
-    () => this.requiresServer() && this.rows().some((row) => row.action === 'first'),
+    () => this.requiresServer() && this.chosen()?.action === 'first',
   );
 
   protected readonly canSubmit = computed(
     () =>
-      this.sendable().length > 0 &&
+      this.chosen() !== null &&
       (!this.needsServerType() || this.serverType() !== null) &&
       !this.submitting(),
   );
 
   protected readonly title = computed(() =>
-    this.translations.format(this.t().services.deploy.title, { service: this.serviceName() }),
+    this.translations.format(this.t().services.deploy.title, {
+      service: this.serviceName(),
+      environment: this.chosen()?.environmentName ?? '',
+    }),
+  );
+
+  protected readonly intro = computed(() =>
+    this.translations.format(this.t().services.deploy.intro, { version: this.version() }),
   );
 
   protected readonly submitLabel = computed(() =>
-    this.translations.plural(this.t().services.deploy.submit, this.sendable().length),
+    this.translations.format(this.t().services.deploy.submit, { version: this.version() }),
+  );
+
+  protected readonly doneText = computed(() =>
+    this.translations.format(this.t().services.deploy.deployed, {
+      version: this.version(),
+      environment: this.chosen()?.environmentName ?? '',
+    }),
   );
 
   /**
@@ -137,24 +158,123 @@ export class ServiceDeploy {
       .sort((a, b) => a.provider.localeCompare(b.provider));
   });
 
-  protected openDialog(): void {
-    this.open.set(true);
+  protected toggleMenu(): void {
+    if (this.menuOpen()) {
+      this.closeMenu();
+      return;
+    }
+    this.menuOpen.set(true);
+    this.read();
+  }
+
+  protected closeMenu(): void {
+    this.menuOpen.set(false);
+  }
+
+  /** A click outside the button group closes the menu. */
+  protected onDocumentClick(event: Event): void {
+    if (this.menuOpen() && !this.host.nativeElement.contains(event.target as Node)) {
+      this.closeMenu();
+    }
+  }
+
+  /**
+   * What deploying into that environment would mean, as the menu says it: the version it would
+   * be brought from, or that it has never run the service.
+   */
+  protected hint(choice: DeployChoice): string {
+    const messages = this.t().services.deploy;
+    switch (choice.action) {
+      case 'up-to-date':
+        return `v${choice.runningVersion} · ${messages.upToDate}`;
+      case 'redeploy':
+        return `v${choice.runningVersion} → v${this.version()}`;
+      default:
+        return `${messages.first} · v${this.version()}`;
+    }
+  }
+
+  /**
+   * Choosing an environment opens the confirmation rather than deploying: what is about to
+   * happen differs by environment, and that is what the reader is confirming. A first deployment
+   * brings a machine, so its types are read now - and only now, for the readers who get here.
+   */
+  protected choose(choice: DeployChoice): void {
+    this.closeMenu();
+    this.errors.set([]);
+    this.finished.set(false);
+    this.serverType.set(null);
+    this.chosen.set(choice);
+
+    if (this.needsServerType() && this.serverTypes().length === 0) {
+      this.servers.listServerTypes().subscribe({
+        next: (serverTypes) => this.serverTypes.set(serverTypes),
+        error: () =>
+          this.errors.set([
+            { code: 'SERVER_TYPES', field: '', message: this.t().services.deploy.serverTypesError },
+          ]),
+      });
+    }
+  }
+
+  protected close(): void {
+    if (this.submitting()) {
+      return;
+    }
+    this.chosen.set(null);
+  }
+
+  protected selectServerType(id: string): void {
+    this.serverType.set(id || null);
+  }
+
+  protected submit(): void {
+    const choice = this.chosen();
+    if (!this.canSubmit() || choice === null) {
+      return;
+    }
+
+    this.submitting.set(true);
+    this.errors.set([]);
+
+    this.deployments
+      .createDeployment({
+        service: this.serviceId(),
+        environment: choice.environmentId,
+        version: this.version(),
+        // The server is inherited by every deployment after the first of the pair, and a type
+        // that runs on shared infrastructure takes none at all - sending one anyway is refused
+        // either way.
+        serverType: this.needsServerType() ? (this.serverType() ?? undefined) : undefined,
+      })
+      .subscribe({
+        next: () => {
+          this.submitting.set(false);
+          this.finished.set(true);
+        },
+        error: (error: HttpErrorResponse) => {
+          this.submitting.set(false);
+          this.errors.set(toErrorMessages(error, this.t().services.deploy.failed));
+        },
+      });
+  }
+
+  /**
+   * The environments the tenant has, each with what a deployment into it would do. Read when the
+   * menu opens rather than with the page: every reader of a service view would otherwise pay two
+   * requests for a button most of them never press. Read again on every open, because what runs
+   * where changes while the page stays.
+   */
+  private read(): void {
     this.loading.set(true);
     this.loadError.set(false);
-    this.finished.set(false);
-    this.rows.set([]);
-    this.serverType.set(null);
 
-    // Read on open rather than with the page: every reader of a service view would otherwise
-    // pay three requests for a button most of them never press.
     forkJoin({
       environments: this.environments.listEnvironments(),
       deployments: this.deployments.listDeployments(),
-      serverTypes: this.servers.listServerTypes(),
     }).subscribe({
-      next: ({ environments, deployments, serverTypes }) => {
-        this.rows.set(this.plan(environments, deployments));
-        this.serverTypes.set(serverTypes);
+      next: ({ environments, deployments }) => {
+        this.choices.set(this.plan(environments, deployments));
         this.loading.set(false);
       },
       error: () => {
@@ -164,75 +284,10 @@ export class ServiceDeploy {
     });
   }
 
-  protected close(): void {
-    if (this.submitting()) {
-      return;
-    }
-    this.open.set(false);
-  }
-
-  protected selectServerType(id: string): void {
-    this.serverType.set(id || null);
-  }
-
-  protected submit(): void {
-    if (!this.canSubmit()) {
-      return;
-    }
-    const serverType = this.serverType() ?? undefined;
-
-    this.submitting.set(true);
-
-    // One environment at a time: a create supersedes a deployment, drains its jobs and may
-    // provision a server, and going in order is what lets every environment report its own
-    // outcome instead of one refusal abandoning the rest.
-    from(this.sendable())
-      .pipe(
-        concatMap((row) =>
-          this.deployments
-            .createDeployment({
-              service: this.serviceId(),
-              environment: row.environmentId,
-              version: this.version(),
-              // The server is inherited by every deployment after the first of the pair, and a
-              // type that runs on shared infrastructure takes none at all - sending one anyway is
-              // refused either way.
-              serverType: this.needsServerType() && row.action === 'first' ? serverType : undefined,
-            })
-            .pipe(
-              map(() => ({ row, errors: [] as ErrorMessageResponse[] })),
-              catchError((error: HttpErrorResponse) =>
-                of({
-                  row,
-                  errors: toErrorMessages(error, this.t().services.deploy.failed),
-                }),
-              ),
-            ),
-        ),
-      )
-      .subscribe({
-        next: ({ row, errors }) => this.settle(row.environmentId, errors),
-        complete: () => {
-          this.submitting.set(false);
-          this.finished.set(true);
-        },
-      });
-  }
-
-  private settle(environmentId: string, errors: ErrorMessageResponse[]): void {
-    this.rows.update((rows) =>
-      rows.map((row) =>
-        row.environmentId === environmentId
-          ? { ...row, outcome: errors.length ? 'failed' : 'deployed', errors }
-          : row,
-      ),
-    );
-  }
-
   private plan(
     environments: EnvironmentResponse[],
     deployments: DeploymentResponse[],
-  ): DeployRow[] {
+  ): DeployChoice[] {
     return environments
       .map((environment) => {
         // The same filter the log and metric tabs use: a superseded deployment is history.
@@ -248,8 +303,6 @@ export class ServiceDeploy {
           environmentName: environment.name,
           runningVersion,
           action: this.action(runningVersion),
-          outcome: 'pending' as const,
-          errors: [],
         };
       })
       .sort((a, b) => a.environmentName.localeCompare(b.environmentName));

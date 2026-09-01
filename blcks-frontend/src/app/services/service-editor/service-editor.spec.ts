@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router, UrlTree } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { of } from 'rxjs';
@@ -89,6 +89,45 @@ describe('ServiceEditor', () => {
     const el = render({ id: '1', name: 'my-site', type: 'pages' });
     expect(el.textContent).toContain('my-site');
     expect(el.textContent).not.toContain('Service not found');
+  });
+
+  /**
+   * What the reader was working on is what they should be looking at afterwards; see FRONTEND.md,
+   * "Editing returns to what was edited".
+   */
+  it('returns to the edited service after saving', async () => {
+    configure({ serviceType: 'pages' });
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate');
+    const fixture = create({ id: '1', name: 'my-site', type: 'pages' });
+
+    const save = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.card-footer .btn-primary',
+    )!;
+    save.click();
+    await fixture.whenStable();
+
+    expect(navigate).toHaveBeenCalledWith(['/services', 'pages', '1']);
+  });
+
+  it('leaves the editor for the same service when the edit is cancelled', () => {
+    configure({ serviceType: 'pages' });
+    const fixture = create({ id: '1', name: 'my-site', type: 'pages' });
+
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    // every exit of the editor, the header's and the footer's, goes to the one route
+    const exits = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].filter(
+      (button) => button.textContent?.includes('Cancel'),
+    );
+    expect(exits.length).toBeGreaterThan(0);
+    exits.forEach((exit) => exit.click());
+
+    expect(navigate).toHaveBeenCalledTimes(exits.length);
+    navigate.mock.calls.forEach(([target]) =>
+      expect(router.serializeUrl(target as UrlTree)).toBe('/services/pages/1'),
+    );
   });
 
   it('shows no status summary card in edit mode', () => {

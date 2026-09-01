@@ -11,6 +11,7 @@ import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
+import de.solidblocks.cloud.controller.service.ServiceEnvironmentStatusService
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
 import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.services.pages.PagesService
@@ -59,6 +60,7 @@ class PagesControllerTest
         private val environmentService: EnvironmentService,
         private val deploymentService: DeploymentService,
         private val pageMetricsService: PageMetricsService,
+        private val environmentStatusService: ServiceEnvironmentStatusService,
     ) {
         private val controller =
             PagesController(
@@ -73,6 +75,7 @@ class PagesControllerTest
                 SolidblocksBaseConfiguration(
                     sslDisable = true,
                 ),
+                environmentStatusService,
             )
 
         private fun provisionTenant(): TenantEntity {
@@ -118,6 +121,9 @@ class PagesControllerTest
                 listOf("${tenant.name.name}-${ModelConstants.DEFAULT_ENVIRONMENT_NAME}-fresh")
             // nothing is rolled out until the page is deployed like any other service
             response.environments.map { it.deployed } shouldBe listOf(false)
+            // the page's own host, which serves the tenant's default environment and no other
+            response.environments.single().endpoints shouldBe
+                listOf("http://${caddyProxyManager.pageHost(tenant.name.name, "fresh")}")
             response.domains.shouldBeEmpty()
             val created = serviceService.get(ServiceId(UUID.fromString(response.id)), tenant.permissions)!!
             response.accessKey shouldBe pagesService.credentials(created.id)!!.accessKey
@@ -158,7 +164,9 @@ class PagesControllerTest
 
             response.domains.map { it.domain.name } shouldBe listOf("posted.example.com")
             response.domains.map { it.environment.name } shouldBe listOf(environment.name.name)
-            response.endpoints shouldContain "http://posted.example.com"
+            // the domain answers for the environment it was connected to, beside the page's own
+            // host - which serves the tenant's default environment, and this is it
+            response.environments.single().endpoints shouldContain "http://posted.example.com"
             domainService
                 .get(domain.id, adminPermissions())!!
                 .assignment!!

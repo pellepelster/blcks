@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.backend.deployment.model
 
 import de.solidblocks.cloud.controller.service.model.ServiceCapabilitiesResponse
+import de.solidblocks.cloud.controller.service.model.reportedHealth
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.status.StatusTone
@@ -15,6 +16,10 @@ data class DeploymentResponse(
     val version: Int,
     val status: DeploymentStatus,
     val statusTone: StatusTone,
+    /**
+     * `healthy`, `unhealthy` or `unknown`, and `not_checked` for a type that takes no readings at
+     * all; see [de.solidblocks.cloud.controller.service.model.HEALTH_NOT_CHECKED].
+     */
     val health: String,
     val created: Instant,
     val supersededBy: String?,
@@ -67,7 +72,7 @@ fun DeploymentEntity.toResponse(capabilities: ServiceCapabilitiesResponse) =
         version = version,
         status = status.status,
         statusTone = status.status.tone,
-        health = health.status.name,
+        health = reportedHealth(health.status, capabilities.supportsHealthCheck),
         created = created,
         supersededBy = supersededBy?.resourceId?.id,
     )

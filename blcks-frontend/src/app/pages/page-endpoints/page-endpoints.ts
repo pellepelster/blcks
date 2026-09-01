@@ -1,8 +1,21 @@
 import { Component, computed, inject } from '@angular/core';
 
+import { PageEnvironmentResponse } from '../../api';
 import { Translations } from '../../i18n';
 import { PageStore } from '../page-store';
 
+/**
+ * Where the page is reachable, one group per environment.
+ *
+ * Grouped and not one flat list, because an address does not reach "the page": it reaches one
+ * environment's content. The page's own host serves the tenant's default environment, and every
+ * other environment is reached through the domains connected to it - see `CaddyProxyManager`,
+ * which routes exactly that way. A list that mixed them would invite a reader to try a staging
+ * address and be served production.
+ *
+ * An environment with no address at all is still listed: its bucket can be published to, and
+ * saying so is what tells the reader a domain is what is missing.
+ */
 @Component({
   selector: 'blcks-page-endpoints',
   template: `
@@ -11,26 +24,40 @@ import { PageStore } from '../page-store';
         <p class="text-muted">{{ t().common.loading }}</p>
       } @else if (store.view.error()) {
         <div class="alert alert-danger" role="alert">{{ t().pages.endpoints.errorText }}</div>
-      } @else if (page(); as p) {
+      } @else if (environments().length) {
         <div class="card">
           <div class="card-body">
             <div class="label-mono">{{ t().pages.endpoints.servedAt }}</div>
 
-            @if (p.endpoints.length) {
-              <ul class="list-unstyled mb-0">
-                @for (endpoint of p.endpoints; track endpoint) {
-                  <li>
-                    <a class="font-mono" [href]="endpoint" target="_blank" rel="noopener">{{
-                      endpoint
-                    }}</a>
-                  </li>
-                }
-              </ul>
-            } @else {
-              <div class="font-mono">-</div>
-            }
+            <dl class="detail-list endpoint-groups mt-3">
+              @for (environment of environments(); track environment.environment.id) {
+                <dt class="label-mono">{{ environment.environment.name }}</dt>
+                <dd>
+                  @if (environment.endpoints.length) {
+                    @for (endpoint of environment.endpoints; track endpoint) {
+                      <div>
+                        <a class="font-mono" [href]="endpoint" target="_blank" rel="noopener">{{
+                          endpoint
+                        }}</a>
+                      </div>
+                    }
+                    <!-- The address exists before the first rollout: it answers a maintenance
+                         page until there is something to serve. -->
+                    @if (!environment.deployed) {
+                      <div class="small text-secondary">
+                        {{ t().pages.endpoints.notDeployedText }}
+                      </div>
+                    }
+                  } @else {
+                    <span class="text-secondary">{{ t().pages.endpoints.noAddressText }}</span>
+                  }
+                </dd>
+              }
+            </dl>
           </div>
         </div>
+      } @else {
+        <p class="text-muted">{{ t().pages.endpoints.emptyText }}</p>
       }
     </div>
   `,
@@ -40,5 +67,9 @@ export class PageEndpoints {
 
   /** The page the view shell already read; this tab asks for nothing of its own. */
   protected readonly store = inject(PageStore);
-  protected readonly page = computed(() => this.store.view.value().page);
+
+  /** Every environment of the tenant, each with the addresses it answers at. */
+  protected readonly environments = computed<PageEnvironmentResponse[]>(
+    () => this.store.view.value().page?.environments ?? [],
+  );
 }

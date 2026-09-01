@@ -54,6 +54,7 @@ import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 import java.time.Duration
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 
 class DeploymentMetricsServiceTest {
@@ -71,8 +72,10 @@ class DeploymentMetricsServiceTest {
 
         metrics.range shouldBe MetricsRange.LAST_24_HOURS
         metrics.buckets.size shouldBe MetricsRange.LAST_24_HOURS.buckets
-        // the grid every chart shares, so the view renders one axis for all of them
-        metrics.buckets.last() shouldBe NOW
+        // the grid every chart shares, so the view renders one axis for all of them: bucket
+        // starts on step boundaries, the same grid a page's metrics are on
+        metrics.buckets.last() shouldBe LAST_HOUR_BUCKET
+        metrics.buckets.first() shouldBe LAST_HOUR_BUCKET.minus(Duration.ofHours(23))
         metrics.charts.map { it.id } shouldBe
             listOf(
                 HostMetricCharts.CPU_CHART,
@@ -89,6 +92,29 @@ class DeploymentMetricsServiceTest {
             step.capture() ?: Duration.ZERO,
         )
         step.allValues.toSet() shouldBe setOf(MetricsRange.LAST_24_HOURS.step)
+    }
+
+    /**
+     * The store answers a point per step from the start it was given, so asked from the first
+     * bucket to the last its points fall on the grid's buckets exactly - and none is asked for
+     * a bucket that has not begun.
+     */
+    @Test
+    fun `every chart is asked for from the first bucket's start to the last's`() {
+        `when`(manager.queryRange(anyString(), anyInstant(), anyInstant(), anyDuration())).thenReturn(emptyList())
+
+        val metrics = service.metrics(deployment(), MetricsRange.LAST_24_HOURS, NOW)
+
+        val start = ArgumentCaptor.forClass(Instant::class.java)
+        val end = ArgumentCaptor.forClass(Instant::class.java)
+        verify(manager, org.mockito.Mockito.atLeastOnce()).queryRange(
+            anyString(),
+            start.capture() ?: NOW,
+            end.capture() ?: NOW,
+            anyDuration(),
+        )
+        start.allValues.toSet() shouldBe setOf(metrics.buckets.first())
+        end.allValues.toSet() shouldBe setOf(metrics.buckets.last())
     }
 
     /** Every query names the machine, so one deployment's charts cannot draw another's readings. */
@@ -109,9 +135,9 @@ class DeploymentMetricsServiceTest {
      */
     @Test
     fun `a bucket without a reading is a gap rather than a zero`() {
-        val second = NOW.minus(MetricsRange.LAST_24_HOURS.step)
+        val second = LAST_HOUR_BUCKET.minus(MetricsRange.LAST_24_HOURS.step)
         `when`(manager.queryRange(anyString(), anyInstant(), anyInstant(), anyDuration()))
-            .thenReturn(listOf(MetricSeries(emptyMap(), listOf(MetricPoint(NOW, 12.5)))))
+            .thenReturn(listOf(MetricSeries(emptyMap(), listOf(MetricPoint(LAST_HOUR_BUCKET, 12.5)))))
 
         val metrics = service.metrics(deployment(), MetricsRange.LAST_24_HOURS, NOW)
 
@@ -256,6 +282,7 @@ class DeploymentMetricsServiceTest {
             java.util.concurrent.atomic
                 .AtomicReference<MetricsQueryContext>()
         `when`(registry.byType("java-spring")).thenReturn(contributor)
+        `when`(contributor.requiresServer).thenReturn(true)
         `when`(contributor.metricCharts()).thenReturn(
             listOf(
                 MetricChartDefinition("connections", "Connections", MetricsUnit.count) { context ->
@@ -349,6 +376,9 @@ class DeploymentMetricsServiceTest {
 
     companion object {
         private val NOW = Instant.parse("2026-08-25T09:30:00Z")
+
+        /** The start of the hour [NOW] falls in: the last bucket of the day view, which is on the hour. */
+        private val LAST_HOUR_BUCKET: Instant = NOW.truncatedTo(ChronoUnit.HOURS)
 
         private val CONTEXT = MetricsQueryContext(ServerResourceId("srv000000001"), "{}", "120s")
 

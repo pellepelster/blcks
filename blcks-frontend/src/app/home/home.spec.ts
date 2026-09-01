@@ -29,6 +29,8 @@ describe('Home', () => {
           status: 'ok',
           statusTone: 'ok',
           health: 'healthy',
+          // the list draws what its rollouts report; this one runs nowhere
+          environmentStatus: [],
         },
       ]);
     httpTesting

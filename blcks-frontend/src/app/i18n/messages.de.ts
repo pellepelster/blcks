@@ -41,7 +41,11 @@ export const de: Messages = {
       created: 'Erstellt',
       updated: 'Aktualisiert',
       version: 'Version',
+      environment: 'Umgebung',
+      environments: 'Umgebungen',
     },
+    deployedIn: 'Ausgerollt in',
+    notDeployed: 'Noch nirgends ausgerollt.',
     pagination: {
       label: 'Seitennavigation',
       previous: 'Zurück',
@@ -67,6 +71,7 @@ export const de: Messages = {
     // Phrased as availability, to match the Verfügbarkeit column heading.
     healthValue: {
       healthy: 'verfügbar',
+      not_checked: 'nicht geprüft',
       unhealthy: 'nicht verfügbar',
       unknown: 'unbekannt',
       OK: 'OK',
@@ -350,6 +355,11 @@ export const de: Messages = {
     endpoints: {
       errorText: 'Die Page konnte nicht geladen werden.',
       servedAt: 'Erreichbar unter',
+      notDeployedText:
+        'Hier ist noch nichts ausgerollt, die Adresse antwortet also mit einer Wartungsseite.',
+      noAddressText:
+        'Noch keine Adresse. Verbinde auf dem Tab Konfiguration eine Domain mit dieser Umgebung.',
+      emptyText: 'Diese Page hat keine Umgebungen.',
     },
     exports: {
       description:
@@ -535,6 +545,7 @@ export const de: Messages = {
     },
     exports: {
       action: 'Neuer Export',
+      fromEnvironment: 'Aus Umgebung',
       pendingHint: 'Es läuft bereits ein Export.',
       errorText: 'Die Exporte konnten nicht geladen werden.',
       emptyText: 'Noch keine Exporte.',
@@ -578,22 +589,22 @@ export const de: Messages = {
     },
     deploy: {
       action: 'Ausrollen…',
-      title: '{service} ausrollen',
-      intro: 'Was das in jeder Umgebung bedeutet:',
+      toEnvironment: 'In Umgebung',
+      title: '{service} nach {environment} ausrollen',
+      intro: 'Das rollt Version {version} aus; die Umgebung läuft danach damit.',
       errorText: 'Die Umgebungen konnten nicht geladen werden.',
       emptyText: 'Es gibt keine Umgebung zum Ausrollen.',
       upToDate: 'aktuell',
       first: 'erster Rollout',
-      serverType: 'Servertyp für erste Rollouts',
+      serverType: 'Servertyp',
+      serverTypesError: 'Die Servertypen konnten nicht geladen werden.',
+      serverTypeHint:
+        'Der Service lief hier noch nie, dieser Rollout bringt also seine Maschine mit.',
       chooseServerType: 'Servertyp wählen',
-      submit: plural({
-        one: '{count} Umgebung ausrollen',
-        other: '{count} Umgebungen ausrollen',
-      }),
+      submit: 'Version {version} ausrollen',
       submitting: 'Wird ausgerollt…',
-      deployed: 'ausgerollt',
+      deployed: 'Version {version} ist auf dem Weg nach {environment}.',
       failed: 'Der Rollout ist fehlgeschlagen.',
-      done: 'Fertig. Was in jeder Umgebung passiert ist:',
       allDeployments: 'Zu den Rollouts',
     },
     view: {

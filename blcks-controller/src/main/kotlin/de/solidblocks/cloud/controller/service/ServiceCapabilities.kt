@@ -17,12 +17,19 @@ data class ServiceCapabilities(
     val requiresServer: Boolean,
     /** Whether this type can export what it holds, which is what decides if there is an export tab. */
     val supportsTakeout: Boolean,
+    /**
+     * Whether this type can say if what it deployed answers. A type that cannot has no health
+     * check job, so its deployments never get a health reading at all - the console says "not
+     * checked" rather than showing an `unknown` that reads as a fault.
+     */
+    val supportsHealthCheck: Boolean,
 ) {
     companion object {
         /**
          * What a type this controller has no manager for can do, which is nothing: it deploys
          * nothing that needs a machine, and there is nobody to ask for an export.
          */
-        val UNKNOWN_TYPE = ServiceCapabilities(requiresServer = false, supportsTakeout = false)
+        val UNKNOWN_TYPE =
+            ServiceCapabilities(requiresServer = false, supportsTakeout = false, supportsHealthCheck = false)
     }
 }

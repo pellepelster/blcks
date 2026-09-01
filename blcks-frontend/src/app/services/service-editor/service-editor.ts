@@ -151,6 +151,19 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
     );
   }
 
+  /**
+   * The service this editor is about. Leaving the editor, by saving or by cancelling, returns
+   * here: what the reader was working on is what they should be looking at afterwards. The type
+   * comes from the host or from the route it was reached through, and is what the view is
+   * addressed by.
+   */
+  protected readonly serviceRoute = computed(() => {
+    // the loaded service names its own type; before it lands, the host or the route says which
+    const type =
+      this.serviceType() || this.expectedType() || this.route.snapshot.data['serviceType'];
+    return type ? ['/services', type, this.id] : ['/home'];
+  });
+
   /** The whole form has validation errors - guards the save. */
   protected formInvalid(): boolean {
     const form = this.form();
@@ -170,7 +183,9 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
     const configuration = formToJson(editorSections(editor), form);
 
     this.save()(this.id, { ...configuration }).subscribe({
-      next: () => this.router.navigate(['/home']),
+      // back to the service that was edited, so the reader sees what they changed rather than a
+      // list they have to find it in again; see FRONTEND.md, "Editing returns to what was edited"
+      next: () => this.router.navigate(this.serviceRoute()),
       error: (error: HttpErrorResponse) => {
         this.errors.set(toErrorMessages(error, this.t().services.editor.failed));
         this.submitting.set(false);

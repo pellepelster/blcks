@@ -30,11 +30,12 @@ describe('DeploymentWizard', () => {
     id: 'svc1',
     name: 'alpha',
     type: 'docker',
-    capabilities: { requiresServer: true, supportsTakeout: false },
+    capabilities: { requiresServer: true, supportsTakeout: false, supportsHealthCheck: true },
     status: 'ok',
     statusTone: 'ok',
     health: 'healthy',
     created: '2026-08-09T10:00:00Z',
+    environmentStatus: [],
   };
 
   const environment: EnvironmentResponse = {
@@ -62,7 +63,7 @@ describe('DeploymentWizard', () => {
       id: 'svc1',
       name: 'alpha',
       type: 'docker',
-      capabilities: { requiresServer: true, supportsTakeout: false },
+      capabilities: { requiresServer: true, supportsTakeout: false, supportsHealthCheck: true },
     },
     server: { id: 'srv-1', resourceId: 'srvres', name: 'tenant1-default-alpha-srvres' },
     environment: { id: 'env1', name: 'default', tenant: 'tenant1' },
@@ -130,7 +131,7 @@ describe('DeploymentWizard', () => {
     const shared: ServiceResponse = {
       ...service,
       type: 'pages',
-      capabilities: { requiresServer: false, supportsTakeout: true },
+      capabilities: { requiresServer: false, supportsTakeout: true, supportsHealthCheck: false },
     };
     const fixture = TestBed.createComponent(DeploymentWizard);
     httpTesting

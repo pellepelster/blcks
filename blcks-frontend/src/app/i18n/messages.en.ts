@@ -55,7 +55,12 @@ export const en = {
       created: 'Created',
       updated: 'Updated',
       version: 'Version',
+      environment: 'Environment',
+      environments: 'Environments',
     },
+    /** Heading of the per-environment rollup on a service's overview panel. */
+    deployedIn: 'Deployed in',
+    notDeployed: 'Not deployed anywhere yet.',
     pagination: {
       label: 'Pagination',
       previous: 'Previous',
@@ -83,6 +88,8 @@ export const en = {
     },
     healthValue: {
       healthy: 'healthy',
+      /** The type takes no readings at all; the backend sends this, see `reportedHealth`. */
+      not_checked: 'not checked',
       unhealthy: 'unhealthy',
       unknown: 'unknown',
       // per-DNS-record health on the domain verify tab
@@ -363,6 +370,12 @@ export const en = {
     endpoints: {
       errorText: 'Could not load the page.',
       servedAt: 'Served at',
+      /** An environment the page is reachable in, but has not been rolled out to yet. */
+      notDeployedText: 'Nothing is rolled out here yet, so the address answers a maintenance page.',
+      /** An environment no name routes to: not the tenant's default, and no domain connected. */
+      noAddressText:
+        'No address yet. Connect a domain to this environment on the configuration tab.',
+      emptyText: 'This page has no environments.',
     },
     exports: {
       description:
@@ -550,6 +563,8 @@ export const en = {
     },
     exports: {
       action: 'New export',
+      /** Header of the environment menu the button opens: what the export is taken of. */
+      fromEnvironment: 'From environment',
       pendingHint: 'An export is already running.',
       errorText: 'Could not load the exports.',
       emptyText: 'No exports yet.',
@@ -596,19 +611,22 @@ export const en = {
     },
     deploy: {
       action: 'Deploy…',
-      title: 'Deploy {service}',
-      intro: 'What this does in each environment:',
+      /** Header of the environment menu the button opens: where the deployment goes. */
+      toEnvironment: 'To environment',
+      title: 'Deploy {service} to {environment}',
+      intro: 'This deploys version {version}, which is what the environment runs afterwards.',
       errorText: 'Could not read the environments.',
       emptyText: 'There are no environments to deploy into.',
       upToDate: 'up to date',
       first: 'first deployment',
-      serverType: 'Server type for first deployments',
+      serverType: 'Server type',
+      serverTypesError: 'Could not read the server types.',
+      serverTypeHint: 'The service has never run here, so this deployment brings its machine.',
       chooseServerType: 'Choose a server type',
-      submit: plural({ one: 'Deploy {count} environment', other: 'Deploy {count} environments' }),
+      submit: 'Deploy version {version}',
       submitting: 'Deploying…',
-      deployed: 'deployed',
+      deployed: 'Version {version} is on its way to {environment}.',
       failed: 'Could not deploy.',
-      done: 'Done. What happened in each environment:',
       allDeployments: 'Go to deployments',
     },
     view: {

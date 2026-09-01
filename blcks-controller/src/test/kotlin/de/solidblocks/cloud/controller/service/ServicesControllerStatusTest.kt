@@ -1,26 +1,31 @@
 package de.solidblocks.cloud.controller.service
 
 import de.solidblocks.base.entities.TenantName
-import de.solidblocks.cloud.api.health.HealthStatus
+import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.deployment.HostMetricCharts
+import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.metrics.MetricsRange
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
+import de.solidblocks.cloud.controller.service.model.HEALTH_NOT_CHECKED
 import de.solidblocks.cloud.controller.service.model.MetricChartStyle
+import de.solidblocks.cloud.controller.services.pages.PagesService
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.controller.testsupport.createPage
+import de.solidblocks.cloud.controller.testsupport.permissions
 import de.solidblocks.cloud.controller.testsupport.seedOkStatus
 import de.solidblocks.cloud.controller.testsupport.tenantPrincipal
+import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
-import de.solidblocks.cloud.model.services.ServiceStatus
 import de.solidblocks.cloud.model.status.StatusTone
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -41,8 +46,12 @@ class ServicesControllerStatusTest
         private val entityHealthService: EntityHealthService,
         private val tenantProvisioner: TenantProvisioner,
         private val tenantService: TenantService,
+        private val deploymentService: DeploymentService,
+        private val environmentService: EnvironmentService,
+        private val environmentStatusService: ServiceEnvironmentStatusService,
     ) {
-        private val controller = ServicesController(serviceService, serviceLinkService, serviceManagerRegistry, entityStatusService)
+        private val controller =
+            ServicesController(serviceService, serviceLinkService, serviceManagerRegistry, environmentStatusService)
 
         private fun provisionTenant(): TenantEntity {
             val name = randomName("tenant")
@@ -50,31 +59,85 @@ class ServicesControllerStatusTest
             return tenantService.getByName(TenantName(name), adminPermissions())!!
         }
 
+        /**
+         * The readings are the deployment's, not the service's own: a service entity's status and
+         * health are written as `ok` and `healthy` for every service whatever runs, so answering
+         * them would be answering a constant.
+         */
         @Test
-        fun `getServiceStatus returns latest status and health for an owned service`() {
+        fun `getServiceStatus answers what the deployment of each environment reports`() {
             val tenant = provisionTenant()
             val service = createPage(serviceService, tenant, "my-service")
-            seedOkStatus(entityStatusService, entityHealthService, service, ServiceStatus.ok)
+            val environment = environmentService.getDefault(tenant.id, adminPermissions())!!
+            val deployment = deploymentService.create(service.id, environment.id, null, tenant.permissions)
+            seedOkStatus(entityStatusService, entityHealthService, deployment, DeploymentStatus.ok)
 
             val response = controller.status(tenantPrincipal(tenant), service.id.uuid)
 
-            response.status shouldBe ServiceStatus.ok
-            response.statusTone shouldBe StatusTone.ok
-            response.health shouldBe HealthStatus.healthy.name
-            response.statusTimestamp.shouldNotBeNull()
+            val answered = response.environments.single()
+            answered.environment.name shouldBe environment.name.name
+            answered.deployment shouldBe deployment.id.uuid.toString()
+            answered.version shouldBe deployment.version
+            answered.status shouldBe DeploymentStatus.ok
+            answered.statusTone shouldBe StatusTone.ok
+            // a page takes no readings, so its row says that rather than reporting one
+            answered.health shouldBe HEALTH_NOT_CHECKED
+            answered.healthTimestamp.shouldNotBeNull()
+            answered.statusTimestamp.shouldNotBeNull()
         }
 
+        /**
+         * A list answers what every one of its services is doing, from one read: the columns it
+         * used to show were the service entity's own pair, which is `ok` and `healthy` for every
+         * service whatever runs.
+         */
         @Test
-        fun `getServiceStatus defaults to unknown status and health for a fresh service`() {
+        fun `the service list carries what each service's environments report`() {
+            val tenant = provisionTenant()
+            val environment = environmentService.getDefault(tenant.id, adminPermissions())!!
+            val deployed = createPage(serviceService, tenant, "deployed")
+            val nowhere = createPage(serviceService, tenant, "nowhere")
+            val deployment = deploymentService.create(deployed.id, environment.id, null, tenant.permissions)
+            seedOkStatus(entityStatusService, entityHealthService, deployment, DeploymentStatus.ok)
+
+            val listed = controller.list(tenantPrincipal(tenant)).associateBy { it.name }
+
+            val answered = listed.getValue("deployed").environmentStatus.single()
+            answered.environment.name shouldBe environment.name.name
+            answered.deployment shouldBe deployment.id.uuid.toString()
+            answered.status shouldBe DeploymentStatus.ok
+            answered.health shouldBe HEALTH_NOT_CHECKED
+            // a service that runs nowhere says so with an empty list rather than a green word
+            listed.getValue("nowhere").environmentStatus.shouldBeEmpty()
+        }
+
+        /** A service that runs nowhere has nothing to report, and says so with an empty list. */
+        @Test
+        fun `getServiceStatus answers nothing for a service that is deployed nowhere`() {
             val tenant = provisionTenant()
             val service = createPage(serviceService, tenant, "my-service")
 
-            val response = controller.status(tenantPrincipal(tenant), service.id.uuid)
+            controller.status(tenantPrincipal(tenant), service.id.uuid).environments.shouldBeEmpty()
+        }
 
-            response.status shouldBe ServiceStatus.unknown
-            response.statusTone shouldBe StatusTone.unknown
-            response.health shouldBe HealthStatus.unknown.name
-            response.statusTimestamp shouldBe null
+        /**
+         * A deployment that was superseded is history: its machine is gone and its jobs with it,
+         * so its readings stand still while looking like an answer.
+         */
+        @Test
+        fun `getServiceStatus leaves a superseded deployment out`() {
+            val tenant = provisionTenant()
+            val service = createPage(serviceService, tenant, "my-service")
+            val environment = environmentService.getDefault(tenant.id, adminPermissions())!!
+            val superseded = deploymentService.create(service.id, environment.id, null, tenant.permissions)
+            // a redeployment of the running version is refused, so the second one pins a new one
+            serviceService.update(service.id, mapOf("domains" to emptyList<Any>()), tenant.permissions)
+            val current = deploymentService.create(service.id, environment.id, null, tenant.permissions)
+
+            val answered = controller.status(tenantPrincipal(tenant), service.id.uuid).environments
+
+            answered.map { it.deployment } shouldBe listOf(current.id.uuid.toString())
+            answered.none { it.deployment == superseded.id.uuid.toString() } shouldBe true
         }
 
         @Test
@@ -129,6 +192,19 @@ class ServicesControllerStatusTest
                 .style shouldBe MetricChartStyle.area
             config.ranges.map { it.key } shouldBe MetricsRange.entries.map { it.key }
             config.ranges.first().label shouldBe MetricsRange.entries.first().label
+        }
+
+        /**
+         * A page is served out of its bucket through the ingress: no machine, so none of the
+         * machine's charts. Its tab reads the windows from here and draws its traffic from the
+         * page's own metrics; a config naming cpu and memory would be four charts nothing fills.
+         */
+        @Test
+        fun `the metric config of a type that runs on no server lists no chart of a machine`() {
+            val config = controller.metricsConfig(tenantPrincipal(provisionTenant()), PagesService.TYPE)
+
+            config.charts.shouldBeEmpty()
+            config.ranges.map { it.key } shouldBe MetricsRange.entries.map { it.key }
         }
 
         @Test

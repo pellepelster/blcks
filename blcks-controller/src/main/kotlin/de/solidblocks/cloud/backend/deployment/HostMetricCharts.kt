@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.deployment
 
+import de.solidblocks.cloud.controller.service.ServiceManager
 import de.solidblocks.cloud.controller.service.model.MetricChartDefinition
 import de.solidblocks.cloud.controller.service.model.MetricChartStyle
 import de.solidblocks.cloud.controller.service.model.MetricLineDefinition
@@ -43,6 +44,19 @@ object HostMetricCharts {
      * does not reach is what the machine had spare.
      */
     const val IDLE_MODE = "idle"
+
+    /**
+     * The charts a type's tab has: the machine's, then the type's own. A type that runs on no
+     * server of its own - `pages`, served out of its bucket through the ingress - has no machine
+     * to report, so the machine's charts are left out rather than advertised as four charts
+     * nothing will ever fill. Read by the config endpoint and by the data path alike, so what a
+     * tab is told it has and what it is answered cannot disagree.
+     *
+     * A null [manager] is a type this controller no longer knows; its deployment still ran on a
+     * machine, and that machine's readings are still worth a look.
+     */
+    fun chartsOf(manager: ServiceManager?): List<MetricChartDefinition> =
+        (if (manager?.requiresServer != false) charts else emptyList()) + manager?.metricCharts().orEmpty()
 
     val charts =
         listOf(

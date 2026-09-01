@@ -16,10 +16,16 @@ data class ServiceCapabilitiesResponse(
     val requiresServer: Boolean,
     /** Whether this type can export what it holds, which is what decides if there is an export tab. */
     val supportsTakeout: Boolean,
+    /**
+     * Whether this type can say if what it deployed answers. False means its deployments carry no
+     * health at all, which the console shows as "not checked" rather than as unknown.
+     */
+    val supportsHealthCheck: Boolean,
 )
 
 fun ServiceCapabilities.toResponse() =
     ServiceCapabilitiesResponse(
         requiresServer = requiresServer,
         supportsTakeout = supportsTakeout,
+        supportsHealthCheck = supportsHealthCheck,
     )

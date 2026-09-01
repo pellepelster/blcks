@@ -14,7 +14,7 @@ const DEPLOYMENTS = [
       id: '1',
       name: 'app',
       type: 'java-spring',
-      capabilities: { requiresServer: true, supportsTakeout: false },
+      capabilities: { requiresServer: true, supportsTakeout: false, supportsHealthCheck: true },
     },
     environment: { id: 'env-dev', name: 'dev', tenant: 'tenant-1' },
     version: 0,
@@ -30,7 +30,7 @@ const DEPLOYMENTS = [
       id: '1',
       name: 'app',
       type: 'java-spring',
-      capabilities: { requiresServer: true, supportsTakeout: false },
+      capabilities: { requiresServer: true, supportsTakeout: false, supportsHealthCheck: true },
     },
     environment: { id: 'env-prod', name: 'prod', tenant: 'tenant-1' },
     version: 0,
@@ -186,8 +186,9 @@ describe('ServiceMetrics', () => {
   });
 
   // both selects start a fresh read, and a slow answer for the window the user left behind
-  // must not be drawn under the window the select now shows
-  it('ignores the answer for a window the user has moved away from', () => {
+  // must not be drawn under the window the select now shows - so the read it started is
+  // cancelled rather than raced, and cannot answer at all
+  it('drops the read for a window the user has moved away from', () => {
     const fixture = render();
     const el = fixture.nativeElement as HTMLElement;
     const window = el.querySelector('blcks-metrics-window-picker select') as HTMLSelectElement;
@@ -202,12 +203,11 @@ describe('ServiceMetrics', () => {
     fixture.detectChanges();
     const fresh = httpTesting.expectOne((req) => req.params.get('range') === '24h');
 
+    expect(stale.cancelled).toBe(true);
     fresh.flush(metrics([1, 2]));
-    // the window the user left answers last, and with readings that render unmistakably
-    stale.flush(metrics([null, null]));
     fixture.detectChanges();
 
-    // the late answer for 1h is dropped, so the charts still show what 24h answered
+    // the charts show what the window the user is on answered
     expect(el.textContent).toContain('CPU used');
     expect(el.textContent).not.toContain('no measurements yet');
   });

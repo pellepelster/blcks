@@ -52,7 +52,8 @@ describe('PageView', () => {
     name: 'my-site',
     type: 'pages',
     // a page exports what it published, so the view offers the tab
-    capabilities: { requiresServer: false, supportsTakeout: true },
+    capabilities: { requiresServer: false, supportsTakeout: true, supportsHealthCheck: false },
+    environmentStatus: [],
     status: 'ok',
     statusTone: 'ok',
     health: 'healthy',
@@ -68,14 +69,21 @@ describe('PageView', () => {
       {
         environment: { id: 'environment-1', resourceId: 'env0000000001', name: 'default' },
         bucket: 'tenant1-default-my-site',
+        // the page's own host first, then the domains connected to this environment
+        endpoints: ['http://my-site.tenant1.blcks.local', 'http://example.com'],
         deployed: true,
+      },
+      {
+        environment: { id: 'environment-2', resourceId: 'env0000000002', name: 'staging' },
+        bucket: 'tenant1-staging-my-site',
+        // neither the tenant's default nor a domain of its own: nothing routes here
+        endpoints: [],
+        deployed: false,
       },
     ],
     s3Endpoint: 'http://s3.blcks.local',
     accessKey: 'the-access-key',
     secretKey: 'the-secret-key',
-    // the page's own address first, then the connected domains
-    endpoints: ['http://my-site.tenant1.blcks.local', 'http://example.com'],
   };
 
   function flushCommon(page: Record<string, unknown> = PAGE): void {
@@ -86,7 +94,20 @@ describe('PageView', () => {
       .forEach((req) => req.flush(page));
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1/status'))
-      .flush({ status: 'ok', statusTone: 'ok', health: 'healthy' });
+      .flush({
+        environments: [
+          {
+            deployment: 'dep-1',
+            environment: { id: 'environment-1', resourceId: 'env0000000001', name: 'default' },
+            version: 1,
+            status: 'ok',
+            statusTone: 'ok',
+            health: 'not_checked',
+            healthTimestamp: '2026-08-09T11:00:00Z',
+            statusTimestamp: '2026-08-09T11:00:00Z',
+          },
+        ],
+      });
     // the header's deploy action rolls out the newest stored version, so it reads the history
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1/versions'))
@@ -111,8 +132,14 @@ describe('PageView', () => {
     // the connected domain shows by name, not id
     expect(el.textContent).toContain('example.com');
     expect(el.textContent).not.toContain('domain-1');
+    // the summary reports the deployment of each environment, not the service entity's own
+    // pair - which is written `ok` and `healthy` for every service whatever runs
+    expect(el.textContent).toContain('Deployed in');
+    expect(el.querySelector('.deployment-rollup')?.textContent).toContain('default');
     expect(el.querySelector('.status-text-running')?.textContent).toContain('ok');
-    expect(el.querySelectorAll('.status-text-running')).toHaveLength(2); // status + health
+    // a page has no health check, so its row says so instead of showing an unknown
+    expect(el.textContent).toContain('not checked');
+    expect(el.querySelectorAll('.status-text-running')).toHaveLength(1);
     expect(el.querySelectorAll('.tab-nav .nav-link')).toHaveLength(5);
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Configuration');
     expect(el.querySelector('input')).toBeNull();
@@ -153,7 +180,7 @@ describe('PageView', () => {
     expect(el.querySelector('.status-text-running')?.textContent).toContain('ok');
   });
 
-  it('renders every address the page is served at on the endpoints tab', async () => {
+  it('groups the addresses by the environment they reach', async () => {
     const harness = await RouterTestingHarness.create('/services/pages/1/endpoints');
 
     flushCommon();
@@ -163,11 +190,19 @@ describe('PageView', () => {
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Endpoints');
     expect(el.textContent).toContain('Served at');
 
+    // one group per environment, named by it
+    const groups = Array.from(el.querySelectorAll('blcks-page-endpoints .detail-list dt'));
+    expect(groups.map((group) => group.textContent?.trim())).toEqual(['default', 'staging']);
+
     // the page address and the connected domain are listed the same way, in the
-    // order the backend sends them
+    // order the backend sends them, under the environment they reach
     const links = Array.from(el.querySelectorAll('blcks-page-endpoints a[href]'));
-    expect(links.map((link) => link.getAttribute('href'))).toEqual(PAGE.endpoints);
-    expect(links.map((link) => link.textContent?.trim())).toEqual(PAGE.endpoints);
+    const served = PAGE.environments[0].endpoints;
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(served);
+    expect(links.map((link) => link.textContent?.trim())).toEqual(served);
+
+    // an environment nothing routes to says so rather than showing an empty line
+    expect(el.textContent).toContain('No address yet');
 
     // every address opens in a new tab, so the console stays put (the tab nav
     // above is router navigation and stays in place)
@@ -209,15 +244,29 @@ describe('PageView', () => {
     ).toHaveLength(1);
   });
 
-  it('shows a placeholder when the page has no endpoints', async () => {
+  /** An address exists before the first rollout, and answers a maintenance page until then. */
+  it('says an environment is reachable but not rolled out yet', async () => {
     const harness = await RouterTestingHarness.create('/services/pages/1/endpoints');
 
-    flushCommon({ ...PAGE, endpoints: [] });
+    flushCommon({
+      ...PAGE,
+      environments: [{ ...PAGE.environments[0], deployed: false }],
+    });
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('Served at');
+    expect(el.querySelectorAll('blcks-page-endpoints a[href]')).toHaveLength(2);
+    expect(el.textContent).toContain('Nothing is rolled out here yet');
+  });
+
+  it('shows a placeholder when the page has no environments at all', async () => {
+    const harness = await RouterTestingHarness.create('/services/pages/1/endpoints');
+
+    flushCommon({ ...PAGE, environments: [] });
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
     expect(el.querySelector('blcks-page-endpoints a[href]')).toBeNull();
-    expect(el.querySelector('blcks-page-endpoints .font-mono')?.textContent).toBe('-');
+    expect(el.textContent).toContain('This page has no environments');
   });
 });

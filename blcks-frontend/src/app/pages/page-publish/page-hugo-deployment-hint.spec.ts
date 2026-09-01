@@ -8,7 +8,8 @@ const PAGE: PageResponse = {
   id: '1',
   name: 'my-site',
   type: 'pages',
-  capabilities: { requiresServer: false, supportsTakeout: true },
+  capabilities: { requiresServer: false, supportsTakeout: true, supportsHealthCheck: false },
+  environmentStatus: [],
   status: 'ok',
   statusTone: 'ok',
   health: 'healthy',
@@ -18,11 +19,13 @@ const PAGE: PageResponse = {
     {
       environment: { id: 'environment-1', resourceId: 'env0000000001', name: 'default' },
       bucket: 'tenant1-default-my-site',
+      endpoints: ['http://my-site.tenant1.blcks.local'],
       deployed: true,
     },
     {
       environment: { id: 'environment-2', resourceId: 'env0000000002', name: 'staging' },
       bucket: 'tenant1-staging-my-site',
+      endpoints: [],
       deployed: false,
     },
   ],

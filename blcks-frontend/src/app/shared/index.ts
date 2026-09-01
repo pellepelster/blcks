@@ -10,6 +10,7 @@ export { EntityOverviewPanel } from './entity-overview-panel/entity-overview-pan
 export { CopyButton } from './copy-button/copy-button';
 export { WizardShell } from './wizard-shell/wizard-shell';
 export { HealthCell, StatusCell } from './entity-status/status-cells';
+export { ServiceEnvironmentsCell } from './entity-status/service-environments-cell';
 export { HealthColorPipe, StatusColorPipe } from './entity-status/status-color.pipe';
 export { HealthLabelPipe, StatusLabelPipe } from './entity-status/status-label.pipe';
 export { statusTone, type EntityStatusTone, type StatusTone } from './entity-status/status-tone';

@@ -15,6 +15,7 @@ function service(overrides: Partial<ServiceResponse>): ServiceResponse {
     statusTone: 'ok',
     health: 'healthy',
     created: '2026-08-09T10:00:00Z',
+    environmentStatus: [],
     ...overrides,
   } as ServiceResponse;
 }
@@ -43,26 +44,41 @@ describe('ServiceList', () => {
       .flush(services);
   }
 
-  it('lists every service with its type and colored status', () => {
+  // the column names the environments each service runs in: the service entity's own status and
+  // health are written `ok` and `healthy` for every service whatever runs
+  it('lists every service with its type and the environments it runs in', () => {
     const el = render(() =>
       flushList([
-        service({ id: '1', name: 'site', type: 'pages' }),
         service({
-          id: '2',
-          name: 'api',
-          type: 'java-spring',
-          status: 'error',
-          statusTone: 'error',
-          health: 'unhealthy',
+          id: '1',
+          name: 'site',
+          type: 'pages',
+          environmentStatus: [
+            {
+              deployment: 'dep-1',
+              environment: { id: 'env-1', resourceId: 'env0000000001', name: 'default' },
+              version: 1,
+              status: 'ok',
+              statusTone: 'ok',
+              health: 'not_checked',
+              healthTimestamp: '2026-08-09T11:00:00Z',
+              statusTimestamp: '2026-08-09T11:00:00Z',
+            },
+          ],
         }),
+        service({ id: '2', name: 'api', type: 'java-spring' }),
       ]),
     );
 
     expect(el.textContent).toContain('site');
     expect(el.textContent).toContain('api');
     expect(el.textContent).toContain('java-spring');
-    expect(el.querySelector('.status-text-running')?.textContent).toContain('ok');
-    expect(el.querySelector('.status-text-failed')?.textContent).toContain('error');
+
+    const chips = [...el.querySelectorAll('.env-chips .status')];
+    expect(chips.map((chip) => chip.textContent?.trim())).toEqual(['default']);
+    expect(chips[0].className).toContain('status-running');
+    // the second service runs nowhere, which the row says rather than showing a green word
+    expect(el.textContent).toContain('Not deployed anywhere yet');
   });
 
   it('links a service to the view of its own type', () => {

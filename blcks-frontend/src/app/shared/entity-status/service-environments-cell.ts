@@ -1,0 +1,83 @@
+import { Component, computed, inject, input } from '@angular/core';
+
+import { ServiceEnvironmentStatusResponse } from '../../api';
+import { Translations } from '../../i18n';
+import { healthTone, statusTone, StatusTone } from './status-tone';
+
+/** The health of a type that takes no readings; the backend reports it, see `reportedHealth`. */
+const NOT_CHECKED = 'not_checked';
+
+/** How bad a tone is, so a chip can take the worse of the two it carries. */
+const SEVERITY: Record<StatusTone, number> = {
+  running: 0,
+  stopped: 1,
+  degraded: 2,
+  provisioning: 2,
+  failed: 3,
+};
+
+/** One environment as the list draws it: its name, the tone of the chip, and what it stands for. */
+interface EnvironmentChip {
+  key: string;
+  name: string;
+  tone: StatusTone;
+  title: string;
+}
+
+/**
+ * The environments `<td>` of a service list row: one chip per environment the service runs in,
+ * coloured by what the deployment there reports.
+ *
+ * It replaces the status and health columns, which showed the service entity's own pair - written
+ * `ok` and `healthy` for every service whatever runs (see `ServiceDiffJob` and
+ * `ServiceHealthCheckJob`), so they said the same thing about a broken service and a service
+ * deployed nowhere.
+ *
+ * A row has no space for the environment, version, status and health of every environment, so the
+ * chip carries the worse of the two tones and names the environment, and its title says which
+ * values it stands for. The service's own page lists them in full and links each deployment.
+ *
+ * An attribute selector on purpose, like the cells beside it: the `<td>` stays a direct child of
+ * its `<tr>`, so bootstrap's cell rules still reach it.
+ */
+@Component({
+  selector: 'td[blcksServiceEnvironmentsCell]',
+  template: `
+    @if (chips().length) {
+      <div class="env-chips">
+        @for (chip of chips(); track chip.key) {
+          <span class="status status-{{ chip.tone }}" [title]="chip.title">{{ chip.name }}</span>
+        }
+      </div>
+    } @else {
+      <span class="text-secondary">{{ t().common.notDeployed }}</span>
+    }
+  `,
+})
+export class ServiceEnvironmentsCell {
+  protected readonly t = inject(Translations).messages;
+
+  readonly environments = input.required<ServiceEnvironmentStatusResponse[]>();
+
+  protected readonly chips = computed<EnvironmentChip[]>(() =>
+    this.environments().map((environment) => {
+      const status = statusTone(environment.statusTone);
+      // a type that takes no readings has none to weigh: counting it would paint every page grey
+      const health = environment.health === NOT_CHECKED ? null : healthTone(environment.health);
+      const labels = this.t().common;
+
+      return {
+        key: environment.deployment,
+        name: environment.environment.name ?? '',
+        tone: health && SEVERITY[health] > SEVERITY[status] ? health : status,
+        title: [
+          `v${environment.version}`,
+          labels.statusValue[environment.status as keyof typeof labels.statusValue] ??
+            environment.status,
+          labels.healthValue[environment.health as keyof typeof labels.healthValue] ??
+            environment.health,
+        ].join(' · '),
+      };
+    }),
+  );
+}

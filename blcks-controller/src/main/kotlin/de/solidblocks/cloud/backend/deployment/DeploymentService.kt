@@ -9,6 +9,7 @@ import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.ServiceId
+import de.solidblocks.base.entities.TenantId
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.ansible.AnsibleEventsService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
@@ -81,6 +82,15 @@ class DeploymentService(
         service: ServiceId,
         permissions: ResourcePermissions,
     ): List<DeploymentEntity> = deploymentsRepository.activeDeployments(service, permissions)
+
+    /**
+     * Every deployment the tenant currently runs, whatever service it belongs to. One read for a
+     * caller that would otherwise look up a deployment per service of a list.
+     */
+    fun listActive(
+        tenant: TenantId,
+        permissions: ResourcePermissions,
+    ): List<DeploymentEntity> = deploymentsRepository.activeDeployments(tenant, permissions)
 
     fun get(
         id: DeploymentId,

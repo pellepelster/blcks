@@ -22,7 +22,19 @@ describe('JavaSpringList', () => {
       id: 'svc-1',
       name: 'checkout',
       type: 'java-spring',
-      capabilities: { requiresServer: true, supportsTakeout: false },
+      capabilities: { requiresServer: true, supportsTakeout: false, supportsHealthCheck: true },
+      environmentStatus: [
+        {
+          deployment: 'dep-1',
+          environment: { id: 'env-1', resourceId: 'env0000000001', name: 'default' },
+          version: 1,
+          status: 'ok',
+          statusTone: 'ok',
+          health: 'healthy',
+          healthTimestamp: '2026-08-09T11:00:00Z',
+          statusTimestamp: '2026-08-09T11:00:00Z',
+        },
+      ],
       status: 'ok',
       statusTone: 'ok',
       health: 'healthy',
@@ -47,11 +59,16 @@ describe('JavaSpringList', () => {
       .forEach((req) => req.flush(services));
   }
 
-  it('lists the services returned by the API with their status and health', () => {
+  // the columns name the environments the service runs in, not the service entity's own status
+  // and health, which are written `ok` and `healthy` for every service whatever runs
+  it('lists the services returned by the API with the environments they run in', () => {
     const el = render(() => flushList([service()]));
     expect(el.textContent).toContain('checkout');
-    expect(el.textContent).toContain('ok');
-    expect(el.textContent).toContain('healthy');
+
+    const chips = [...el.querySelectorAll('.env-chips .status')];
+    expect(chips.map((chip) => chip.textContent?.trim())).toEqual(['default']);
+    expect(chips[0].className).toContain('status-running');
+    expect(chips[0].getAttribute('title')).toBe('v1 · ok · healthy');
   });
 
   it('links a service to its view', () => {

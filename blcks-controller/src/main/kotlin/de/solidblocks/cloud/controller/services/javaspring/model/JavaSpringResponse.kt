@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.controller.services.javaspring.model
 
 import de.solidblocks.cloud.controller.service.model.ServiceCapabilitiesResponse
+import de.solidblocks.cloud.controller.service.model.ServiceEnvironmentStatusResponse
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig
 import de.solidblocks.cloud.controller.services.model.ServiceLinkResponse
 import de.solidblocks.cloud.model.services.ServiceEntity
@@ -33,6 +34,13 @@ data class JavaSpringResponse(
     val structuredLogging: Boolean,
     /** The services this one is linked to, and the variable groups each hands over; a flat configuration attribute like [artifact]. */
     val links: List<ServiceLinkResponse>,
+    /**
+     * What each environment this service runs in reports, by environment name; empty for a service
+     * that runs nowhere. The service's own status and health are a constant - the jobs behind them
+     * answer `ok` and `healthy` for every service whatever runs - so this is what a reader is shown
+     * instead. See [ServiceEnvironmentStatusResponse].
+     */
+    val environmentStatus: List<ServiceEnvironmentStatusResponse>,
     /** What the type of this service can do; see [ServiceCapabilitiesResponse]. */
     val capabilities: ServiceCapabilitiesResponse,
 )
@@ -40,6 +48,7 @@ data class JavaSpringResponse(
 fun ServiceEntity.toResponse(
     configuration: Map<String, Any>,
     capabilities: ServiceCapabilitiesResponse,
+    environmentStatus: List<ServiceEnvironmentStatusResponse>,
 ): JavaSpringResponse {
     val config = JavaSpringServiceConfig.from(configuration)
     return JavaSpringResponse(
@@ -56,5 +65,6 @@ fun ServiceEntity.toResponse(
         structuredLogging = config.structuredLogging,
         links = config.links.map { ServiceLinkResponse(it.target.uuid.toString(), it.groups.toList()) },
         capabilities = capabilities,
+        environmentStatus = environmentStatus,
     )
 }

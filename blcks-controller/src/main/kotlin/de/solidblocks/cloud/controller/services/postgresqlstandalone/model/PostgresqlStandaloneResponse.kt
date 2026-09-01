@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.controller.services.postgresqlstandalone.model
 
 import de.solidblocks.cloud.controller.service.model.ServiceCapabilitiesResponse
+import de.solidblocks.cloud.controller.service.model.ServiceEnvironmentStatusResponse
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.services.ServiceStatus
 import de.solidblocks.cloud.model.status.StatusTone
@@ -33,6 +34,13 @@ data class PostgresqlStandaloneResponse(
      * while the service is deployed nowhere.
      */
     val connections: List<PostgresqlConnectionResponse>,
+    /**
+     * What each environment this service runs in reports, by environment name; empty for a service
+     * that runs nowhere. The service's own status and health are a constant - the jobs behind them
+     * answer `ok` and `healthy` for every service whatever runs - so this is what a reader is shown
+     * instead. See [ServiceEnvironmentStatusResponse].
+     */
+    val environmentStatus: List<ServiceEnvironmentStatusResponse>,
     /** What the type of this service can do; see [ServiceCapabilitiesResponse]. */
     val capabilities: ServiceCapabilitiesResponse,
 )
@@ -88,6 +96,7 @@ fun ServiceEntity.toResponse(
     databases: List<PostgresqlDatabaseResponse>,
     connections: List<PostgresqlConnectionResponse>,
     capabilities: ServiceCapabilitiesResponse,
+    environmentStatus: List<ServiceEnvironmentStatusResponse>,
 ) = PostgresqlStandaloneResponse(
     id = id.uuid.toString(),
     name = name.name,
@@ -104,4 +113,5 @@ fun ServiceEntity.toResponse(
     databases = databases,
     connections = connections,
     capabilities = capabilities,
+    environmentStatus = environmentStatus,
 )

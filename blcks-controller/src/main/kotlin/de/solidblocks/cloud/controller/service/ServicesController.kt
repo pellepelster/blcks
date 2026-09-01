@@ -4,7 +4,6 @@ import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.backend.deployment.HostMetricCharts
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
-import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.controller.service.model.ServiceFrontendConfiguration
 import de.solidblocks.cloud.controller.service.model.ServiceLinkGroupResponse
 import de.solidblocks.cloud.controller.service.model.ServiceMetricsConfigResponse
@@ -14,7 +13,6 @@ import de.solidblocks.cloud.controller.service.model.ServiceVersionResponse
 import de.solidblocks.cloud.controller.service.model.ValidateWizardStepRequest
 import de.solidblocks.cloud.controller.service.model.metricsConfigResponse
 import de.solidblocks.cloud.controller.service.model.toResponse
-import de.solidblocks.cloud.model.services.ServiceStatus
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
@@ -40,7 +38,7 @@ class ServicesController(
     private val serviceService: ServiceService,
     private val serviceLinkService: ServiceLinkService,
     private val serviceManagerRegistry: ServiceManagerRegistry,
-    private val entityStatusService: EntityStatusService,
+    private val environmentStatusService: ServiceEnvironmentStatusService,
 ) {
     @Operation(operationId = "validateWizardStep")
     @PostMapping(value = ["/services/wizard/validate-step"], consumes = [MediaType.APPLICATION_JSON_VALUE])
@@ -63,10 +61,18 @@ class ServicesController(
     @GetMapping(value = ["/services"])
     fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
-    ): List<ServiceResponse> =
-        serviceService.list(principal.tenant, principal.permissions()).map {
-            it.toResponse(serviceManagerRegistry.capabilities(it.type).toResponse())
+    ): List<ServiceResponse> {
+        val permissions = principal.permissions()
+        // one read for the whole list rather than a lookup per row
+        val environments = environmentStatusService.forTenant(principal.tenant, permissions)
+
+        return serviceService.list(principal.tenant, permissions).map {
+            it.toResponse(
+                serviceManagerRegistry.capabilities(it.type).toResponse(),
+                environments[it.id.uuid.toString()].orEmpty(),
+            )
         }
+    }
 
     @Operation(operationId = "uiConfigurations")
     @GetMapping(value = ["/services/wizard/configuration"])
@@ -74,6 +80,11 @@ class ServicesController(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
     ): List<ServiceFrontendConfiguration> = serviceManagerRegistry.frontendConfigurations()
 
+    /**
+     * What the service is doing, environment by environment. Superseded deployments are left out:
+     * their machine is gone and their jobs with it, so their readings stand still while looking
+     * like an answer.
+     */
     @Operation(operationId = "getServiceStatus")
     @GetMapping(value = ["/services/{id}/status"])
     fun status(
@@ -83,14 +94,8 @@ class ServicesController(
         val permissions = principal.permissions()
         val service =
             serviceService.get(ServiceId(id), permissions) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        val status = entityStatusService.latest(service)
-        return ServiceStatusResponse(
-            status = status?.status ?: ServiceStatus.unknown,
-            statusTone = (status?.status ?: ServiceStatus.unknown).tone,
-            health = service.health.status.name,
-            statusTimestamp = status?.timestamp,
-            healthTimestamp = service.health.timestamp,
-        )
+
+        return ServiceStatusResponse(environmentStatusService.forService(service.id, permissions))
     }
 
     @Operation(operationId = "getServiceVersions")
@@ -125,7 +130,7 @@ class ServicesController(
             serviceManagerRegistry.byType(type)
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
-        return metricsConfigResponse(manager.metricRanges(), HostMetricCharts.charts + manager.metricCharts())
+        return metricsConfigResponse(manager.metricRanges(), HostMetricCharts.chartsOf(manager))
     }
 
     @Operation(operationId = "delete")

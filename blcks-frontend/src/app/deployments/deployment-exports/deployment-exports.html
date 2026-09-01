@@ -2,26 +2,51 @@
   <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
     <p class="text-muted mb-0">{{ description() }}</p>
     <div class="page-actions d-flex align-items-center gap-3">
-      <!-- Only a service source has an environment to choose; a deployment is exactly one.
-           It picks what the button exports, not what the table shows - the table is the
-           service's whole history, and names each row's environment in its own column. -->
-      @if (selectedEnvironment(); as environmentId) {
-        <blcks-environment-picker
-          [choices]="environments()"
-          [selected]="environmentId"
-          (selectedChange)="onEnvironmentChange($event)"
-        />
-      }
       @if (!notDeployed()) {
-        <button
-          type="button"
-          class="btn btn-primary"
-          [disabled]="submitting() || pending() || !hasTarget()"
-          [title]="pending() ? t().services.exports.pendingHint : ''"
-          (click)="create()"
-        >
-          + {{ t().services.exports.action }}
-        </button>
+        <!-- Which environment is exported is the choice the button itself offers: a control
+             beside it reads as unrelated to the action it governs, and the archive is always
+             of one environment. A deployment source is exactly one, and has no menu. -->
+        @if (showsEnvironment()) {
+          <div class="dropdown" #exportMenu>
+            <button
+              type="button"
+              class="btn btn-primary dropdown-toggle"
+              [disabled]="submitting()"
+              [attr.aria-expanded]="menuOpen()"
+              (click)="toggleMenu()"
+            >
+              + {{ t().services.exports.action }}
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end" [class.show]="menuOpen()">
+              <li>
+                <h6 class="dropdown-header">{{ t().services.exports.fromEnvironment }}</h6>
+              </li>
+              @for (environment of environments(); track environment.environmentId) {
+                <li>
+                  <button
+                    type="button"
+                    class="dropdown-item"
+                    [disabled]="isPending(environment)"
+                    [title]="isPending(environment) ? t().services.exports.pendingHint : ''"
+                    (click)="createFor(environment)"
+                  >
+                    {{ environment.environmentName }}
+                  </button>
+                </li>
+              }
+            </ul>
+          </div>
+        } @else {
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="submitting() || pending() || !hasTarget()"
+            [title]="pending() ? t().services.exports.pendingHint : ''"
+            (click)="create()"
+          >
+            + {{ t().services.exports.action }}
+          </button>
+        }
       }
     </div>
   </div>

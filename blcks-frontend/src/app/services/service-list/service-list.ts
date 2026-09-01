@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 
 import { ServicesControllerService, ServiceResponse } from '../../api';
 import { Translations } from '../../i18n';
-import { HealthCell, loaded, ResourceListPage, StatusCell } from '../../shared';
+import { loaded, ResourceListPage, ServiceEnvironmentsCell } from '../../shared';
 
 /**
  * Every service of the tenant, whatever its type - the type-scoped lists below
@@ -12,7 +12,7 @@ import { HealthCell, loaded, ResourceListPage, StatusCell } from '../../shared';
  */
 @Component({
   selector: 'blcks-service-list',
-  imports: [RouterLink, ResourceListPage, StatusCell, HealthCell],
+  imports: [RouterLink, ResourceListPage, ServiceEnvironmentsCell],
   templateUrl: './service-list.html',
 })
 export class ServiceList {

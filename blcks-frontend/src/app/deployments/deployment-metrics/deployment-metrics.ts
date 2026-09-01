@@ -11,23 +11,24 @@ import { Translations } from '../../i18n';
 import { EnvironmentPicker } from '../../services/environment-picker/environment-picker';
 import { MetricsWindowPicker } from '../../shared';
 import { ServiceEnvironment, serviceEnvironments } from '../../services/service-environments';
-import { formatBytes, formatCount, formatPercent } from '../../shared';
-import { SeriesSummary, TimeSeries, TimeSeriesChart, TimeSeriesStyle } from '../../shared/charts';
-
-/**
- * Fill colours a chart's lines cycle through, from the same palette the page metrics charts use
- * and for the same reason: a canvas cannot read css custom properties, so the constant is the
- * source of truth rather than a mirror of a token that could drift.
- */
-const LINE_COLORS = ['#30c070', '#4a90d9', '#c9a300', '#e0604f'];
+import { formatBytes, formatCount, formatPercent, loadOn } from '../../shared';
+import {
+  CATEGORICAL_COLORS,
+  SeriesSummary,
+  SERIES_COLORS,
+  TimeSeries,
+  TimeSeriesChart,
+  TimeSeriesStyle,
+  UNKNOWN_PART_COLOR,
+} from '../../shared/charts';
 
 /** The ids the backend gives the machine's own charts whose lines are a fixed set of parts. */
 const CPU_CHART = 'cpu';
 const MEMORY_CHART = 'memory';
 
 /**
- * The colour of a cpu mode. Seven modes is more than {@link LINE_COLORS} carries, so these are
- * the eight validated hues the page metrics charts stack.
+ * The colour of a cpu mode. Seven modes is more than {@link SERIES_COLORS} carries, so these come
+ * from the categorical palette, which is sized for exactly this.
  *
  * Warm for time the machine chose to spend (`user`, `nice`), cool for time it was made to
  * (`system`, `irq`, `soft_irq`), and red for time it was kept from spending at all - `io_wait`
@@ -37,14 +38,14 @@ const MEMORY_CHART = 'memory';
  * `io_wait`, not `iowait`. A mode under any other name still draws, in the unknown colour.
  */
 const CPU_MODE_COLORS: Record<string, string> = {
-  user: '#2a78d6',
-  system: '#1baf7a',
-  nice: '#008300',
-  io_wait: '#eb6834',
-  irq: '#eda100',
-  soft_irq: '#e87ba4',
-  steal: '#e34948',
-  guest: '#4a3aa7',
+  user: CATEGORICAL_COLORS.blue,
+  system: CATEGORICAL_COLORS.green,
+  nice: CATEGORICAL_COLORS.forest,
+  io_wait: CATEGORICAL_COLORS.orange,
+  irq: CATEGORICAL_COLORS.amber,
+  soft_irq: CATEGORICAL_COLORS.pink,
+  steal: CATEGORICAL_COLORS.red,
+  guest: CATEGORICAL_COLORS.indigo,
 };
 
 /**
@@ -53,9 +54,9 @@ const CPU_MODE_COLORS: Record<string, string> = {
  * so they sit above it in colours that read as lighter weather.
  */
 const MEMORY_PART_COLORS: Record<string, string> = {
-  used: '#2a78d6',
-  buffers: '#1baf7a',
-  cached: '#eda100',
+  used: CATEGORICAL_COLORS.blue,
+  buffers: CATEGORICAL_COLORS.green,
+  cached: CATEGORICAL_COLORS.amber,
 };
 
 /**
@@ -63,15 +64,12 @@ const MEMORY_PART_COLORS: Record<string, string> = {
  * machine reports rather than by position - a part that reported nothing in this window drops out
  * of the answer, and cycling by index would then hand its colour to the next one and repaint the
  * whole chart. Every other chart's lines are whatever the machine happens to have (a mountpoint,
- * a database) and cycle {@link LINE_COLORS}.
+ * a database) and cycle {@link SERIES_COLORS}.
  */
 const PART_COLORS: Record<string, Record<string, string>> = {
   [CPU_CHART]: CPU_MODE_COLORS,
   [MEMORY_CHART]: MEMORY_PART_COLORS,
 };
-
-/** A part the machine reports that the palettes above do not name. */
-const UNKNOWN_PART_COLOR = '#6b6b6b';
 
 /** What a bucket the machine reported nothing for reads as; a zero would read as idle. */
 const NO_READING = '-';
@@ -131,6 +129,7 @@ export class DeploymentMetrics implements OnInit {
   protected readonly config = signal<ServiceMetricsConfigResponse | null>(null);
   protected readonly choices = signal<ServiceEnvironment[]>([]);
   protected readonly loaded = signal(false);
+  protected readonly loading = signal(false);
   protected readonly loadError = signal(false);
 
   protected readonly selectedEnvironment = signal<string | null>(null);
@@ -151,6 +150,16 @@ export class DeploymentMetrics implements OnInit {
     return source.kind === 'deployment'
       ? source.deploymentId
       : (this.selected()?.deploymentId ?? null);
+  });
+
+  /**
+   * What is read: one machine over one window. A new object whenever either changes, and null
+   * until there is a machine and a window to ask about.
+   */
+  private readonly request = computed(() => {
+    const deploymentId = this.deploymentId();
+    const range = this.range();
+    return deploymentId && range ? { deploymentId, range } : null;
   });
 
   /** True once a window answered with no reading at all - the machine never shipped any. */
@@ -179,6 +188,23 @@ export class DeploymentMetrics implements OnInit {
     );
   });
 
+  constructor() {
+    // Read again for every window and machine the reader picks, keeping only the newest answer:
+    // the two pickers each start a read, and `loadOn` cancels the one before it so a slow answer
+    // for the window the reader left cannot land under the one the picker now shows. Null while
+    // there is no machine or no window yet, which is what keeps it from asking.
+    loadOn(
+      this.request,
+      ({ deploymentId, range }) =>
+        this.deploymentsService.getDeploymentMetrics(deploymentId, range),
+      {
+        loading: this.loading,
+        error: this.loadError,
+        value: this.metrics,
+      },
+    );
+  }
+
   /** Not the constructor: a required input is only set once the component is initialised. */
   ngOnInit(): void {
     const source = this.source();
@@ -188,20 +214,15 @@ export class DeploymentMetrics implements OnInit {
     }
     // A deployment does not say what it can measure; the service type it runs does. The host
     // knows that type from the deployment its shell already read, so nothing is read twice.
-    this.loadConfig(source.serviceType, () => {
-      this.loaded.set(true);
-      this.load();
-    });
+    this.loadConfig(source.serviceType, () => this.loaded.set(true));
   }
 
   protected onEnvironmentChange(environmentId: string): void {
     this.selectedEnvironment.set(environmentId);
-    this.load();
   }
 
   protected onRangeChange(range: string): void {
     this.range.set(range);
-    this.load();
   }
 
   private loadConfig(serviceType: string, then: () => void): void {
@@ -228,40 +249,10 @@ export class DeploymentMetrics implements OnInit {
         this.choices.set(choices);
         this.selectedEnvironment.set(choices[0]?.environmentId ?? null);
         this.loaded.set(true);
-        this.load();
       },
       error: () => {
         this.loadError.set(true);
         this.loaded.set(true);
-      },
-    });
-  }
-
-  /** What {@link load} last asked for, so a late answer for another one is dropped. */
-  private requested: string | null = null;
-
-  private load(): void {
-    const id = this.deploymentId();
-    const range = this.range();
-    if (!id || !range) {
-      return;
-    }
-
-    this.metrics.set(null);
-    this.loadError.set(false);
-    // the environment and the window are both picked by hand, and the answers can cross
-    const requested = `${id}:${range}`;
-    this.requested = requested;
-    this.deploymentsService.getDeploymentMetrics(id, range).subscribe({
-      next: (metrics) => {
-        if (this.requested === requested) {
-          this.metrics.set(metrics);
-        }
-      },
-      error: () => {
-        if (this.requested === requested) {
-          this.loadError.set(true);
-        }
       },
     });
   }
@@ -312,7 +303,7 @@ export class DeploymentMetrics implements OnInit {
     if (parts) {
       return parts[label] ?? UNKNOWN_PART_COLOR;
     }
-    return LINE_COLORS[index % LINE_COLORS.length];
+    return SERIES_COLORS[index % SERIES_COLORS.length];
   }
 
   /**

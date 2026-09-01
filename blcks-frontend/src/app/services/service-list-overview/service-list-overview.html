@@ -14,8 +14,7 @@
     <tr>
       <th scope="col" class="label-mono">{{ t().common.column.name }}</th>
       <th scope="col" class="label-mono">{{ t().common.column.type }}</th>
-      <th scope="col" class="label-mono">{{ t().common.column.status }}</th>
-      <th scope="col" class="label-mono">{{ t().common.column.health }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.environments }}</th>
     </tr>
   </thead>
   <tbody>
@@ -30,8 +29,8 @@
           </a>
         </td>
         <td class="font-mono text-secondary">{{ service.type }}</td>
-        <td blcksStatusCell [status]="service.status" [tone]="service.statusTone"></td>
-        <td blcksHealthCell [health]="service.health"></td>
+        <!-- What the rollouts report, not the service entity's own pair, which is a constant. -->
+        <td blcksServiceEnvironmentsCell [environments]="service.environmentStatus"></td>
       </tr>
     }
   </tbody>

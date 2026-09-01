@@ -12,8 +12,10 @@ import de.solidblocks.cloud.backend.metrics.MetricsRange
 import de.solidblocks.cloud.backend.model.NamedResourceReferenceResponse
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
+import de.solidblocks.cloud.controller.service.ServiceEnvironmentStatusService
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
 import de.solidblocks.cloud.controller.service.ServiceService
+import de.solidblocks.cloud.controller.service.model.ServiceEnvironmentStatusResponse
 import de.solidblocks.cloud.controller.services.pages.PagesService
 import de.solidblocks.cloud.controller.services.pages.model.CreatePageRequest
 import de.solidblocks.cloud.controller.services.pages.model.DomainAssignmentConfig
@@ -53,18 +55,21 @@ class PagesController(
     private val deploymentService: DeploymentService,
     private val pageMetricsService: PageMetricsService,
     private val baseConfiguration: SolidblocksBaseConfiguration,
+    private val environmentStatusService: ServiceEnvironmentStatusService,
 ) {
     @Operation(operationId = "listPages")
     @GetMapping(value = ["/services/pages"])
     fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
-    ): List<PageResponse> =
-        serviceService
-            .listByType(
-                principal.tenant,
-                PagesService.TYPE,
-                principal.permissions(),
-            ).map { pageResponse(it, principal.tenantName.name, principal.permissions()) }
+    ): List<PageResponse> {
+        val permissions = principal.permissions()
+        // one read for the whole list rather than a lookup per row
+        val environments = environmentStatusService.forTenant(principal.tenant, permissions)
+
+        return serviceService
+            .listByType(principal.tenant, PagesService.TYPE, permissions)
+            .map { pageResponse(it, principal.tenantName.name, permissions, environments[it.id.uuid.toString()].orEmpty()) }
+    }
 
     @Operation(operationId = "getPage")
     @GetMapping(value = ["/services/pages/{id}"])
@@ -192,6 +197,7 @@ class PagesController(
         page: ServiceEntity,
         tenantName: String,
         permissions: ResourcePermissions,
+        environmentStatus: List<ServiceEnvironmentStatusResponse> = environmentStatusService.forService(page.id, permissions),
     ): PageResponse {
         val credentials =
             pagesService.credentials(page.id)
@@ -220,16 +226,31 @@ class PagesController(
         // is what a client publishes to, and publishing comes before the first rollout
         val deployed =
             deploymentService.listActive(page.id, permissions).map { it.environment.id }.toSet()
+
+        // The page's own host serves the tenant's default environment and no other; every other
+        // environment is reached through the domains connected to it. See CaddyProxyManager,
+        // which routes exactly this way - one flat list of addresses would say a name reaches
+        // the page, where what a visitor actually reaches is one environment's content.
+        val pageUrl =
+            "${baseConfiguration.scheme()}://${caddyProxyManager.pageHost(tenantName, page.name.name)}"
+        val domainsByEnvironment = domains.groupBy { it.environment.id }
+
         val environments =
             environmentService.list(page.resourceGroup.tenant.id, permissions).map { environment ->
+                val environmentId = environment.id.uuid.toString()
                 PageEnvironmentResponse(
                     environment =
                         NamedResourceReferenceResponse(
-                            id = environment.id.uuid.toString(),
+                            id = environmentId,
                             resourceId = environment.resourceId.id,
                             name = environment.name.name,
                         ),
                     bucket = PagesService.bucket(tenantName, environment.name.name, page.name.name),
+                    endpoints =
+                        (if (environment.publicDefault) listOf(pageUrl) else emptyList()) +
+                            domainsByEnvironment[environmentId].orEmpty().map {
+                                "${baseConfiguration.scheme()}://${it.domain.name}"
+                            },
                     deployed = environment.id in deployed,
                 )
             }
@@ -241,15 +262,7 @@ class PagesController(
             accessKey = credentials.accessKey,
             secretKey = credentials.secretKey,
             capabilities = serviceManagerRegistry.capabilities(page.type).capabilitiesToResponse(),
-            endpoints =
-                listOf(
-                    "${baseConfiguration.scheme()}://${
-                        caddyProxyManager.pageHost(
-                            tenantName,
-                            page.name.name,
-                        )
-                    }",
-                ) + domains.map { "${baseConfiguration.scheme()}://${it.domain.name}" },
+            environmentStatus = environmentStatus,
         )
     }
 }

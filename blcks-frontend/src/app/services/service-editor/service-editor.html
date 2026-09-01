@@ -3,10 +3,10 @@
     <p class="text-muted">{{ t().common.loading }}</p>
   } @else if (notFound()) {
     <div class="alert alert-danger" role="alert">{{ t().services.editor.notFound }}</div>
-    <a routerLink="/home" class="btn btn-link px-0">{{ t().services.editor.back }}</a>
+    <a [routerLink]="serviceRoute()" class="btn btn-link px-0">{{ t().services.editor.back }}</a>
   } @else {
     <blcks-page-header [title]="serviceName()" [subtitle]="selected()!.type">
-      <button type="button" routerLink="/home" class="btn btn-link px-0">
+      <button type="button" [routerLink]="serviceRoute()" class="btn btn-link px-0">
         × {{ t().common.cancel }}
       </button>
     </blcks-page-header>
@@ -28,7 +28,7 @@
       </div>
 
       <div class="card-footer d-flex gap-2">
-        <button type="button" routerLink="/home" class="btn btn-outline-secondary">
+        <button type="button" [routerLink]="serviceRoute()" class="btn btn-outline-secondary">
           {{ t().common.cancel }}
         </button>
         <div class="ms-auto">

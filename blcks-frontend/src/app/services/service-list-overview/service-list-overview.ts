@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 
 import { ServicesControllerService, ServiceResponse } from '../../api';
 import { Translations } from '../../i18n';
-import { HealthCell, loaded, ResourceListSection, StatusCell } from '../../shared';
+import { ResourceListSection, ServiceEnvironmentsCell, loaded } from '../../shared';
 
 /**
  * Embeddable read-only services overview: the shared {@link ResourceListSection} shell
@@ -13,7 +13,7 @@ import { HealthCell, loaded, ResourceListSection, StatusCell } from '../../share
  */
 @Component({
   selector: 'blcks-service-list-overview',
-  imports: [RouterLink, ResourceListSection, StatusCell, HealthCell],
+  imports: [RouterLink, ResourceListSection, ServiceEnvironmentsCell],
   templateUrl: './service-list-overview.html',
 })
 export class ServiceListOverview {

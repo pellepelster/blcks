@@ -5,8 +5,10 @@ import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.server.ServerService
+import de.solidblocks.cloud.controller.service.ServiceEnvironmentStatusService
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
 import de.solidblocks.cloud.controller.service.ServiceService
+import de.solidblocks.cloud.controller.service.model.ServiceEnvironmentStatusResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.CreatePostgresqlStandaloneRequest
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlConnectionResponse
@@ -55,15 +57,21 @@ class PostgresqlStandaloneController(
     private val postgresqlStandaloneService: PostgresqlStandaloneService,
     private val deploymentService: DeploymentService,
     private val serverService: ServerService,
+    private val environmentStatusService: ServiceEnvironmentStatusService,
 ) {
     @Operation(operationId = "listPostgresqlStandaloneServices")
     @GetMapping(value = ["/services/postgresql-standalone"])
     fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
-    ): List<PostgresqlStandaloneResponse> =
-        serviceService
-            .listByType(principal.tenant, PostgresqlStandaloneService.TYPE, principal.permissions())
-            .map { it.withConfiguration(principal.permissions()) }
+    ): List<PostgresqlStandaloneResponse> {
+        val permissions = principal.permissions()
+        // one read for the whole list rather than a lookup per row
+        val environments = environmentStatusService.forTenant(principal.tenant, permissions)
+
+        return serviceService
+            .listByType(principal.tenant, PostgresqlStandaloneService.TYPE, permissions)
+            .map { it.withConfiguration(permissions, environments[it.id.uuid.toString()].orEmpty()) }
+    }
 
     /**
      * The service, with its configuration as of [version] - the newest when it is left out. Only
@@ -160,13 +168,19 @@ class PostgresqlStandaloneController(
         return updated.withConfiguration(permissions)
     }
 
-    /** Reads the newest stored configuration, which the conversion cannot do for itself. */
-    private fun ServiceEntity.withConfiguration(permissions: ResourcePermissions): PostgresqlStandaloneResponse =
-        response(serviceService.getConfiguration(id, permissions).orEmpty(), permissions)
+    /**
+     * Reads the newest stored configuration, which the conversion cannot do for itself.
+     * [environmentStatus] is read by the caller: a list reads it once for every service it holds.
+     */
+    private fun ServiceEntity.withConfiguration(
+        permissions: ResourcePermissions,
+        environmentStatus: List<ServiceEnvironmentStatusResponse> = environmentStatusService.forService(id, permissions),
+    ): PostgresqlStandaloneResponse = response(serviceService.getConfiguration(id, permissions).orEmpty(), permissions, environmentStatus)
 
     private fun ServiceEntity.response(
         configuration: Map<String, Any>,
         permissions: ResourcePermissions,
+        environmentStatus: List<ServiceEnvironmentStatusResponse> = environmentStatusService.forService(id, permissions),
     ): PostgresqlStandaloneResponse {
         // every environment the service runs in: each is a machine of its own, reached at its own
         // address, and the console lets the reader pick between them
@@ -215,6 +229,7 @@ class PostgresqlStandaloneController(
                         )
                     }.sortedBy { it.environmentName },
             capabilities = serviceManagerRegistry.capabilities(type).capabilitiesToResponse(),
+            environmentStatus = environmentStatus,
         )
     }
 }

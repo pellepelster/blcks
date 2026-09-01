@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.backend.deployment
 
 import de.solidblocks.cloud.backend.metrics.MetricsRange
+import de.solidblocks.cloud.backend.metrics.TimeSeriesGrid
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
 import de.solidblocks.cloud.controller.service.model.MetricChartDefinition
 import de.solidblocks.cloud.controller.service.model.MetricLineDefinition
@@ -13,7 +14,6 @@ import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Service
 import java.time.Duration
 import java.time.Instant
-import java.time.temporal.ChronoUnit
 
 /** One chart of a deployment's machine: what it measures, and a line per thing measured. */
 data class DeploymentMetricsChart(
@@ -29,7 +29,11 @@ data class DeploymentMetricsLine(
     val values: List<Double?>,
 )
 
-/** The charts of one deployment over one window, on the grid every chart shares. */
+/**
+ * The charts of one deployment over one window, on the grid every chart shares. [buckets] are
+ * bucket starts, aligned to the epoch on step boundaries - the same grid a page's metrics are on,
+ * so the two kinds of tab label their axes alike.
+ */
 data class DeploymentMetrics(
     val range: MetricsRange,
     val buckets: List<Instant>,
@@ -45,8 +49,8 @@ data class DeploymentMetrics(
  * deployment whose machine predates that shipper has none, and answers a window of empty charts
  * rather than an error.
  *
- * Every chart is asked for on the same grid, so the buckets line up across them by construction
- * and the view can render one axis for all of them.
+ * Every chart is asked for on the same [TimeSeriesGrid], so the buckets line up across them by
+ * construction and the view can render one axis for all of them.
  */
 @Service
 class DeploymentMetricsService(
@@ -60,9 +64,8 @@ class DeploymentMetricsService(
         range: MetricsRange,
         now: Instant = Instant.now(),
     ): DeploymentMetrics {
-        val end = now.truncatedTo(ChronoUnit.SECONDS)
-        val start = end.minus(range.step.multipliedBy(range.buckets.toLong()))
-        val buckets = (0 until range.buckets).map { start.plus(range.step.multipliedBy(it.toLong() + 1)) }
+        val grid = TimeSeriesGrid(range, now)
+        val buckets = grid.bucketStarts
 
         val server = deployment.server?.resourceId ?: return DeploymentMetrics(range, buckets, emptyList())
 
@@ -77,21 +80,14 @@ class DeploymentMetricsService(
                 window = "${maxOf(range.step, MIN_RATE_WINDOW).seconds}s",
             )
 
-        val definitions = HostMetricCharts.charts + typeCharts(deployment)
+        // what the type adds, or nothing for a type no manager is registered for - a service of a
+        // type this controller no longer knows keeps the machine's charts rather than failing the tab
+        val definitions = HostMetricCharts.chartsOf(serviceManagerRegistry.byType(deployment.service.type))
 
-        return DeploymentMetrics(range, buckets, definitions.map { it.execute(context, start, end, range.step, buckets) })
+        // the store answers a point per step from the start, so asked up to the last bucket's start
+        // its points fall on the grid's buckets exactly; the grid's end is the exclusive one after
+        return DeploymentMetrics(range, buckets, definitions.map { it.execute(context, grid.start, buckets.last(), range.step, buckets) })
     }
-
-    /**
-     * What the type running on this machine adds. A type that contributes none - or one no manager
-     * is registered for, which is a service of a type this controller no longer knows - adds
-     * nothing rather than failing the whole tab.
-     */
-    private fun typeCharts(deployment: DeploymentEntity): List<MetricChartDefinition> =
-        serviceManagerRegistry
-            .byType(deployment.service.type)
-            ?.metricCharts()
-            .orEmpty()
 
     private fun MetricChartDefinition.execute(
         context: MetricsQueryContext,
