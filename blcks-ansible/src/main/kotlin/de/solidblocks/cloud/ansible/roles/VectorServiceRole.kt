@@ -30,7 +30,7 @@ enum class VectorFileFormat {
  *
  * [dataDir] is where the shipper keeps how far it got. It arrives finished, from
  * `ModelConstants`: the role holds the ids it labels records with, but it must not join them
- * into a path of its own - see doc/STORAGE.md.
+ * into a path of its own - see doc/architecture/STORAGE.md.
  */
 data class VectorServiceRole(
     val units: List<String>,

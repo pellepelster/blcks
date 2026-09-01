@@ -6,7 +6,7 @@ plugins {
 dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation(project(":blcks-utils"))
-    // roles take typed resource ids, never their raw text (see ARCHITECTURE.md)
+    // roles take typed resource ids, never their raw text (see doc/architecture/CODE.md)
     api(project(":blcks-base"))
     api(project(":blcks-pki"))
 

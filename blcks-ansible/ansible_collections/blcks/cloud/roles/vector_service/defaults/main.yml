@@ -66,4 +66,4 @@ vector_service_metrics_mountpoints:
 #   vector_service_victorialogs_token       the machine's own write token, minted by the
 #                                           controller for this server and its tenant
 #   vector_service_data_dir                 absolute directory for the journal cursor, derived
-#                                           by the caller (see doc/STORAGE.md)
+#                                           by the caller (see doc/architecture/STORAGE.md)

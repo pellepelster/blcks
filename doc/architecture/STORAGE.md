@@ -3,7 +3,7 @@
 Every byte a machine keeps on disk lives at a path this layout derives. A path is
 never assembled at a call site, and never built from anything a human can change.
 Every segment is a resource id, in the wrapper type its
-[entity](../ARCHITECTURE.md#entity-types) is carried in.
+[entity](CODE.md#entity-types) is carried in.
 
 ## Roots
 

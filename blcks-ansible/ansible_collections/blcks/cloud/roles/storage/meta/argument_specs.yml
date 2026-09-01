@@ -6,7 +6,7 @@ argument_specs:
       - Creates a filesystem on the given device unless it already carries one,
         and mounts it persistently (via C(/etc/fstab)) at C(storage_volume_dir).
       - Creates C(data) and C(backup) below each root - live data and backup
-        repositories never share a parent (see doc/STORAGE.md).
+        repositories never share a parent (see doc/architecture/STORAGE.md).
       - An existing filesystem is never overwritten and an existing directory is
         never replaced, so applying the role to a host whose storage already holds
         data leaves that data untouched.

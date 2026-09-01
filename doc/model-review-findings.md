@@ -30,11 +30,11 @@ when it is fixed.
   segments unless the repository passes those tables. Tenants, users, domains,
   services and artifacts do not (or only partly), so `srn:*:t1:*:env1:*` sees
   all users, domains and services of tenant `t1`. Document this in
-  ARCHITECTURE.md, or apply the segments.
+  doc/architecture/CODE.md, or apply the segments.
 - **Raw ids where a reference belongs.** `User.tenant` is a `TenantId`; every other
   entity carries a `TenantEntityReference`. `StatusEntity.entity` and
   `HealthEntity.entity` are bare `UUID`s; use `AnyEntityId`.
-- **`create(name: String)` on the named repositories.** ARCHITECTURE.md says a
+- **`create(name: String)` on the named repositories.** doc/architecture/CODE.md says a
   repository takes `<Entity>Name`; they take `String` and validate again.
 - **`ArtifactType.retainsHistory` is not applied.** The doc says a type that
   does not retain history keeps only the newest generation; `ArtifactsRepository

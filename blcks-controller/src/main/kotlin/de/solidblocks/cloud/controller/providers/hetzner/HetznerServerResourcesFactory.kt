@@ -35,7 +35,7 @@ class HetznerServerResourcesFactory(
         val sshKey = HetznerSSHKey(request.name, request.sshPublicKey, emptyMap())
 
         // Every machine gets one, because every machine has a volume storage root: the data that
-        // has to survive the machine cannot live on a disk that goes with it (see doc/STORAGE.md).
+        // has to survive the machine cannot live on a disk that goes with it (see doc/architecture/STORAGE.md).
         val volume = HetznerVolume(request.name, DEFAULT_LOCATION, ByteSize.fromGigabytes(DEFAULT_VOLUME_SIZE_GB))
 
         val server =
