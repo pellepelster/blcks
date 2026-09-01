@@ -1,6 +1,16 @@
 <div class="page pb-0">
   <blcks-page-header [title]="service()?.name ?? ''" [subtitle]="t().pages.view.subtitle">
     <a routerLink="edit" class="btn btn-sm btn-primary">✎ {{ t().pages.view.edit }}</a>
+    <!-- version 0 is a real version and a falsy number, so the guard is explicit -->
+    @if (service(); as service) {
+      @if (currentVersion() !== null) {
+        <blcks-service-deploy
+          [serviceId]="service.id"
+          [serviceName]="service.name"
+          [version]="currentVersion()!"
+        />
+      }
+    }
   </blcks-page-header>
 
   <blcks-entity-overview-panel

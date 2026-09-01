@@ -16,6 +16,13 @@ class StubDomains implements EntitySource {
   }
 }
 
+@Injectable()
+class StubEnvironments implements EntitySource {
+  choices(): Observable<DropdownChoice[]> {
+    return of([{ label: 'default', name: 'environment-1' }]);
+  }
+}
+
 const PAGES_CONFIG = {
   type: 'pages',
   create: { title: 'Pages', steps: [] },
@@ -27,7 +34,12 @@ const PAGES_CONFIG = {
         type: 'vertical',
         options: [
           { type: 'text', attribute: 'name', readonly: true },
-          { type: 'entitylist', attribute: 'domains', entity: 'domains', title: 'Domains' },
+          {
+            type: 'environmententitylist',
+            attribute: 'domains',
+            entity: 'domains',
+            title: 'Domains',
+          },
         ],
       },
     ],
@@ -46,7 +58,9 @@ describe('PageEditor', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideEntitySource('domains', StubDomains),
+        provideEntitySource('environments', StubEnvironments),
         StubDomains,
+        StubEnvironments,
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { paramMap: convertToParamMap({ id: '1' }), data: {} } },
@@ -58,7 +72,10 @@ describe('PageEditor', () => {
 
   function render(
     service: { id: string; name: string; type: string },
-    domains: { id: string; name: string }[] = [],
+    domains: {
+      domain: { id: string; name: string };
+      environment: { id: string; name: string };
+    }[] = [],
   ): HTMLElement {
     const fixture = TestBed.createComponent(PageEditor);
     fixture.detectChanges();
@@ -87,11 +104,14 @@ describe('PageEditor', () => {
     expect(el.textContent).toContain('Service not found');
   });
 
-  // the update posts the explicit domain ids, not the whole form json - the readonly
-  // name control round-trips its value into the form but must not reach the request
-  it('saves the selected domain ids through the pages endpoint', () => {
+  // the update posts the explicit domain and environment ids, not the whole form json - the
+  // readonly name control round-trips its value into the form but must not reach the request
+  it('saves the selected domain assignments through the pages endpoint', () => {
     const el = render({ id: '1', name: 'my-site', type: 'pages' }, [
-      { id: 'domain-1', name: 'example.com' },
+      {
+        domain: { id: 'domain-1', name: 'example.com' },
+        environment: { id: 'environment-1', name: 'default' },
+      },
     ]);
 
     const save = Array.from(el.querySelectorAll('button')).find((button) =>
@@ -104,7 +124,9 @@ describe('PageEditor', () => {
         if (req.method !== 'PUT' || !req.url.endsWith('/pages/1')) {
           return false;
         }
-        expect(req.body).toEqual({ domains: ['domain-1'] });
+        expect(req.body).toEqual({
+          domains: [{ domain: 'domain-1', environment: 'environment-1' }],
+        });
         return true;
       })
       .flush({ id: '1', name: 'my-site', type: 'pages', domains: [] });

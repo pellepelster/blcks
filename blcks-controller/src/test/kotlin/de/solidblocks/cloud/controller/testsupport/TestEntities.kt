@@ -306,7 +306,7 @@ object TestEntities {
             name = DomainName("site.example.com"),
             resourceId = DomainResourceId("domain-rid"),
             tenant = TENANT_REFERENCE,
-            service = null,
+            assignment = null,
             health = HEALTH,
             status = StatusEntity(StatusId(ID), ID, DomainStatus.ok, TIMESTAMP),
             created = TIMESTAMP,

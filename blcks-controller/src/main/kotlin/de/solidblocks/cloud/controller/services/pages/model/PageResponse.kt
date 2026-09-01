@@ -7,6 +7,12 @@ import de.solidblocks.cloud.model.status.StatusTone
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.Instant
 
+/** A domain of the page, and the environment it is served in. */
+data class PageDomainResponse(
+    val domain: NamedResourceReferenceResponse,
+    val environment: NamedResourceReferenceResponse,
+)
+
 @Schema(additionalProperties = Schema.AdditionalPropertiesValue.TRUE)
 data class PageResponse(
     val id: String,
@@ -17,7 +23,7 @@ data class PageResponse(
     val health: String,
     val created: Instant,
     val updated: Instant?,
-    val domains: List<NamedResourceReferenceResponse>,
+    val domains: List<PageDomainResponse>,
     val bucket: String,
     val s3Endpoint: String,
     val accessKey: String,
@@ -30,7 +36,7 @@ data class PageResponse(
  * services a page cannot reach on its own.
  */
 fun ServiceEntity.toResponse(
-    domains: List<NamedResourceReferenceResponse>,
+    domains: List<PageDomainResponse>,
     bucket: String,
     s3Endpoint: String,
     accessKey: String,

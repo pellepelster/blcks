@@ -52,6 +52,13 @@ export const storyRoutes: Routes = [
       import('./service-link-select-stories').then((m) => m.ServiceLinkSelectStories),
   },
   {
+    path: 'stories/environment-entity-list-select',
+    loadComponent: () =>
+      import('./environment-entity-list-select-stories').then(
+        (m) => m.EnvironmentEntityListSelectStories,
+      ),
+  },
+  {
     path: 'stories/i18n',
     loadComponent: () => import('./i18n-stories').then((m) => m.I18nStories),
   },

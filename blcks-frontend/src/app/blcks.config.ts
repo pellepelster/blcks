@@ -16,6 +16,7 @@ import { authInterceptor } from './auth/auth-interceptor';
 import { unauthorizedInterceptor } from './auth/unauthorized-interceptor';
 import { DomainsEntitySource } from './domains/domains-entity-source';
 import { provideEntitySource } from './dynamic-form/entity-source/entity-source';
+import { EnvironmentsEntitySource } from './environments/environments-entity-source';
 import { Translations } from './i18n';
 import { JavaSpringCreator } from './java-spring/java-spring-creator';
 import { PagesCreator } from './pages/pages-creator';
@@ -46,8 +47,9 @@ export const appConfig: ApplicationConfig = {
     // proxy in local development; deployed builds carry the absolute
     // api.<root domain> address so the console host serves only static files.
     { provide: BASE_PATH, useValue: environment.apiBaseUrl },
-    // Entity sources feeding the generic editor's entitylist pickers.
+    // Entity sources feeding the generic editor's entity pickers.
     provideEntitySource('domains', DomainsEntitySource),
+    provideEntitySource('environments', EnvironmentsEntitySource),
     // Creators posting the wizard's inputs to each type's own create endpoint.
     provideServiceCreator('pages', PagesCreator),
     provideServiceCreator('java-spring', JavaSpringCreator),

@@ -5,6 +5,7 @@ import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.deployment.DeploymentService
+import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.services.pages.PagesService
@@ -59,6 +60,7 @@ class TakeoutServiceTest
         private val tenantProvisioner: de.solidblocks.cloud.controller.tenant.register.TenantProvisioner,
         private val tenantService: de.solidblocks.cloud.controller.tenant.TenantService,
         private val deploymentService: DeploymentService,
+        private val environmentService: EnvironmentService,
         private val s3StorageBackend: S3StorageBackend,
     ) {
         @BeforeEach
@@ -79,16 +81,18 @@ class TakeoutServiceTest
             val name = randomName("tenant")
             tenantProvisioner.provision(name, UUID.randomUUID().toString())
             val tenant = tenantService.getByName(TenantName(name), adminPermissions())!!
+            val permissions = ResourcePermissions.tenantPermissions(tenant.name)
             val page =
                 serviceService.create(
                     tenant.id,
                     PagesService.TYPE,
                     randomName("page"),
                     emptyMap(),
-                    ResourcePermissions.tenantPermissions(tenant.name),
+                    permissions,
                 )
-            // creating a page deploys it, so its active deployment is the one to take out
-            return deploymentService.listActive(adminPermissions()).single { it.service.id == page.id }
+            // a takeout is of a deployment, so the page is rolled out first
+            val environment = environmentService.getDefault(tenant.id, adminPermissions())!!
+            return deploymentService.create(page.id, environment.id, null, permissions)
         }
 
         @Test

@@ -1,8 +1,9 @@
 package de.solidblocks.cloud.model.domains
 
 import de.solidblocks.base.entities.DomainName
+import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelTestConfiguration
-import de.solidblocks.cloud.model.db.tables.references.DOMAINS
+import de.solidblocks.cloud.model.db.tables.references.SERVICE_DOMAINS
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -127,35 +128,83 @@ class DomainsRepositoryTest
         }
 
         @Test
-        fun `assignService connects a domain to a service of its own tenant`(modelTestbed: ModelTestbed) {
+        fun `assign serves a domain on a service and environment of its own tenant`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
             val domain = repository.create(fixture.tenant.id, "example.com", adminPermissions())
 
-            repository.assignService(domain.id, fixture.service.id, adminPermissions())!!.service shouldBe fixture.service.id
-            repository.list(fixture.service.id, adminPermissions()).map { it.id } shouldBe listOf(domain.id)
+            val assigned = repository.assign(domain.id, fixture.service.id, fixture.environment.id, adminPermissions())!!
+            assigned.assignment.shouldNotBeNull().service.id shouldBe fixture.service.id
+            assigned.assignment.shouldNotBeNull().environment.id shouldBe fixture.environment.id
 
-            repository.assignService(domain.id, null, adminPermissions())!!.service.shouldBeNull()
+            repository.list(fixture.service.id, adminPermissions()).map { it.id } shouldBe listOf(domain.id)
+            repository.list(fixture.service.id, fixture.environment.id, adminPermissions()).map { it.id } shouldBe listOf(domain.id)
+
+            repository.unassign(domain.id, adminPermissions())!!.assignment.shouldBeNull()
+            repository.list(fixture.service.id, adminPermissions()).shouldHaveSize(0)
         }
 
         @Test
-        fun `assignService refuses a service of another tenant`(modelTestbed: ModelTestbed) {
+        fun `assign replaces the assignment a domain already has`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val staging =
+                modelTestbed.environmentsRepository.create(
+                    tenant = fixture.tenant.id,
+                    name = "staging",
+                    publicDefault = false,
+                    permissions = adminPermissions(),
+                )
+            val domain = repository.create(fixture.tenant.id, "example.com", adminPermissions())
+
+            repository.assign(domain.id, fixture.service.id, fixture.environment.id, adminPermissions())
+            val moved = repository.assign(domain.id, fixture.service.id, staging.id, adminPermissions())!!
+
+            moved.assignment.shouldNotBeNull().environment.id shouldBe staging.id
+            repository.list(fixture.service.id, fixture.environment.id, adminPermissions()).shouldHaveSize(0)
+            repository.list(fixture.service.id, staging.id, adminPermissions()).map { it.id } shouldBe listOf(domain.id)
+        }
+
+        @Test
+        fun `assign refuses a service of another tenant`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
             val other = modelTestbed.tenantFixture()
             val domain = repository.create(other.tenant.id, "example.com", adminPermissions())
 
             shouldThrow<IllegalStateException> {
-                repository.assignService(domain.id, fixture.service.id, adminPermissions())
+                repository.assign(domain.id, fixture.service.id, other.environment.id, adminPermissions())
             }
 
             // the check says why; the composite foreign key holds even for a direct write
             shouldThrow<DataIntegrityViolationException> {
                 modelTestbed.dsl
-                    .update(DOMAINS)
-                    .set(DOMAINS.SERVICE, fixture.service.id.uuid)
-                    .where(DOMAINS.ID.eq(domain.id.uuid))
-                    .execute()
+                    .insertInto(SERVICE_DOMAINS)
+                    .columns(
+                        SERVICE_DOMAINS.DOMAIN,
+                        SERVICE_DOMAINS.SERVICE,
+                        SERVICE_DOMAINS.ENVIRONMENT,
+                        SERVICE_DOMAINS.TENANT,
+                        SERVICE_DOMAINS.CREATED,
+                    ).values(
+                        domain.id.uuid,
+                        fixture.service.id.uuid,
+                        other.environment.id.uuid,
+                        other.tenant.id.uuid,
+                        modelNow(),
+                    ).execute()
             }
 
-            repository.get(domain.id, adminPermissions())!!.service.shouldBeNull()
+            repository.get(domain.id, adminPermissions())!!.assignment.shouldBeNull()
+        }
+
+        @Test
+        fun `assign refuses an environment of another tenant`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val other = modelTestbed.tenantFixture()
+            val domain = repository.create(fixture.tenant.id, "example.com", adminPermissions())
+
+            shouldThrow<IllegalStateException> {
+                repository.assign(domain.id, fixture.service.id, other.environment.id, adminPermissions())
+            }
+
+            repository.get(domain.id, adminPermissions())!!.assignment.shouldBeNull()
         }
     }

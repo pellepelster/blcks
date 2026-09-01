@@ -40,3 +40,17 @@ export const AccountUpdated: Story = {
         }
     }
 };
+
+/** Where `blcks login` ends: keycloak reports the device sign-in through this page. */
+export const DeviceLoginSuccessful: Story = {
+    globals: {
+        kcContext: {
+            messageHeader: 'Device Login Successful',
+            message: {
+                type: 'success',
+                summary: 'You may close this browser window and go back to your device.'
+            },
+            skipLink: true
+        }
+    }
+};

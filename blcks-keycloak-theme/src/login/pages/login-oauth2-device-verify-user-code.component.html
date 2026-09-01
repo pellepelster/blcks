@@ -1,0 +1,43 @@
+@let url = kcContext.url;
+
+<ng-template #headerNode>
+    {{ i18n.msgStr('oauth2DeviceVerificationTitle') }}
+</ng-template>
+
+<form
+    id="kc-user-verify-device-user-code-form"
+    method="post"
+    class="mt-3"
+    [action]="url?.oauth2DeviceVerificationAction"
+    (submit)="isSubmitButtonDisabled.set(true)"
+>
+    <div class="mb-3">
+        <!--
+            The ids are keycloak's own, so anything that drove the default page - a test, or a
+            person's muscle memory for the markup - still finds the field and the form here.
+        -->
+        <label for="device-user-code" class="form-label">
+            {{ i18n.msgStr('verifyOAuth2DeviceUserCode') }}
+        </label>
+        <input
+            id="device-user-code"
+            name="device_user_code"
+            type="text"
+            dir="ltr"
+            autocomplete="off"
+            autofocus
+            class="form-control font-mono"
+        />
+    </div>
+
+    <div class="d-grid">
+        <button
+            id="kc-login"
+            type="submit"
+            class="btn btn-primary btn-lg"
+            [disabled]="isSubmitButtonDisabled()"
+        >
+            {{ i18n.msgStr('doSubmit') }}
+        </button>
+    </div>
+</form>

@@ -613,6 +613,12 @@ export const en = {
       tooLarge: 'The file is larger than {size}.',
       wrongType: 'Only {accept} files can be uploaded.',
     },
+    environmentEntityList: {
+      environment: 'Environment',
+      pickEntity: 'Choose an entry…',
+      pickEnvironment: 'Choose an environment…',
+      loadFailed: 'Could not load the entries.',
+    },
     serviceLink: {
       needsService: 'Available once the service has been created.',
       empty: 'No links yet.',

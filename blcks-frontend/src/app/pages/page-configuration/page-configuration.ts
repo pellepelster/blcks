@@ -9,7 +9,8 @@ import { ServiceView } from '../../services/service-view/service-view';
  * "Configuration" tab of the pages view: the generic read-only {@link ServiceView}
  * scoped to `pages`, reading through the pages endpoint so the response can
  * carry pages-specific attributes. The typed domain references are flattened to
- * their names, which is what the read-only rows display.
+ * "name in environment", which is what the read-only rows display - the domain
+ * alone would not say where it is served.
  */
 @Component({
   selector: 'blcks-page-configuration',
@@ -23,7 +24,10 @@ export class PageConfiguration {
     this.pagesService.getPage(id).pipe(
       map((page) => ({
         ...page,
-        domains: page.domains.map((domain) => domain.name ?? domain.id),
+        domains: page.domains.map(
+          (assigned) =>
+            `${assigned.domain.name ?? assigned.domain.id} → ${assigned.environment.name ?? assigned.environment.id}`,
+        ),
       })),
     );
 }

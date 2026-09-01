@@ -17,7 +17,12 @@ const PAGES_CONFIG = {
         type: 'vertical',
         options: [
           { type: 'text', attribute: 'name', readonly: true },
-          { type: 'entitylist', attribute: 'domains', entity: 'domains', title: 'Domains' },
+          {
+            type: 'environmententitylist',
+            attribute: 'domains',
+            entity: 'domains',
+            title: 'Domains',
+          },
         ],
       },
     ],
@@ -51,7 +56,12 @@ describe('PageView', () => {
     health: 'healthy',
     created: '2026-08-09T10:00:00Z',
     updated: '2026-08-09T11:00:00Z',
-    domains: [{ id: 'domain-1', resourceId: null, name: 'example.com' }],
+    domains: [
+      {
+        domain: { id: 'domain-1', resourceId: null, name: 'example.com' },
+        environment: { id: 'environment-1', resourceId: null, name: 'default' },
+      },
+    ],
     bucket: 'tenant1-my-site',
     s3Endpoint: 'http://s3.blcks.local',
     accessKey: 'the-access-key',
@@ -68,6 +78,10 @@ describe('PageView', () => {
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1/status'))
       .flush({ status: 'ok', statusTone: 'ok', health: 'healthy' });
+    // the header's deploy action rolls out the newest stored version, so it reads the history
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1/versions'))
+      .flush([{ version: 1, created: '2026-08-09T11:00:00Z' }]);
   }
 
   it('shows title, summary and tabs, redirecting to the configuration tab', async () => {

@@ -5,6 +5,7 @@ import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.SolidblocksDomainsConfiguration
 import de.solidblocks.base.entities.DomainId
 import de.solidblocks.base.entities.DomainName
+import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.cloud.backend.log.ActivityLogService
@@ -94,16 +95,31 @@ class DomainService(
         permissions: ResourcePermissions,
     ): List<DomainEntity> = repository.list(service, permissions)
 
+    fun listForService(
+        service: ServiceId,
+        environment: EnvironmentId,
+        permissions: ResourcePermissions,
+    ): List<DomainEntity> = repository.list(service, environment, permissions)
+
     /**
-     * Points the domain at [service], or disconnects it when null. Callers own the
-     * cross-entity validation (the service exists, the domain is free to connect);
-     * this only guards the single-service invariant, which the model's one
-     * `service` column enforces by construction.
+     * Serves the domain on [service] in [environment], replacing the assignment it has.
+     * Callers own the cross-entity validation (the service and the environment exist, the
+     * domain is free to assign); this only guards the single-assignment invariant, which the
+     * model's primary key on the domain enforces by construction. The environment does not
+     * have to be deployed - a domain is assigned before the first rollout.
      */
     @Transactional
-    fun assignService(
+    fun assign(
         id: DomainId,
-        service: ServiceId?,
+        service: ServiceId,
+        environment: EnvironmentId,
         permissions: ResourcePermissions,
-    ): DomainEntity? = repository.assignService(id, service, permissions)
+    ): DomainEntity? = repository.assign(id, service, environment, permissions)
+
+    /** Takes the domain off the service and environment it was assigned to. */
+    @Transactional
+    fun unassign(
+        id: DomainId,
+        permissions: ResourcePermissions,
+    ): DomainEntity? = repository.unassign(id, permissions)
 }

@@ -47,6 +47,14 @@
         [errors]="errors()"
       />
     }
+    @case (optionType.environmentEntityList) {
+      <blcks-environment-entity-list-select
+        [option]="environmentEntityListOption()"
+        [field]="field()"
+        [control]="control()"
+        [errors]="errors()"
+      />
+    }
     @case (optionType.boolean) {
       <blcks-checkbox
         [label]="title()"

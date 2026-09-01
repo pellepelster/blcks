@@ -2,6 +2,7 @@ package de.solidblocks.cloud.controller.services.pages
 
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.entities.DomainId
+import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.domain.DomainService
@@ -12,6 +13,8 @@ import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.services.pages.PagesService
 import de.solidblocks.cloud.controller.services.pages.model.CreatePageRequest
+import de.solidblocks.cloud.controller.services.pages.model.DomainAssignmentConfig
+import de.solidblocks.cloud.controller.services.pages.model.PageDomainResponse
 import de.solidblocks.cloud.controller.services.pages.model.PageMetricsResponse
 import de.solidblocks.cloud.controller.services.pages.model.PageResponse
 import de.solidblocks.cloud.controller.services.pages.model.PagesServiceConfig
@@ -147,7 +150,9 @@ class PagesController(
         val updated =
             serviceService.update(
                 ServiceId(id),
-                PagesServiceConfig(request.domains.map(::DomainId)).toConfiguration(),
+                PagesServiceConfig(
+                    request.domains.map { DomainAssignmentConfig(DomainId(it.domain), EnvironmentId(it.environment)) },
+                ).toConfiguration(),
                 permissions,
             ) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
@@ -169,11 +174,21 @@ class PagesController(
                 ?: throw IllegalStateException("page ${page.id.uuid} has no s3 credentials")
 
         val domains =
-            domainService.listForService(page.id, permissions).map {
-                NamedResourceReferenceResponse(
-                    id = it.id.uuid.toString(),
-                    resourceId = it.resourceId.id,
-                    name = it.name.name,
+            domainService.listForService(page.id, permissions).mapNotNull { domain ->
+                val environment = domain.assignment?.environment ?: return@mapNotNull null
+                PageDomainResponse(
+                    domain =
+                        NamedResourceReferenceResponse(
+                            id = domain.id.uuid.toString(),
+                            resourceId = domain.resourceId.id,
+                            name = domain.name.name,
+                        ),
+                    environment =
+                        NamedResourceReferenceResponse(
+                            id = environment.id.uuid.toString(),
+                            resourceId = environment.resourceId.id,
+                            name = environment.name.name,
+                        ),
                 )
             }
 
@@ -191,7 +206,7 @@ class PagesController(
                             page.name.name,
                         )
                     }",
-                ) + domains.map { "${baseConfiguration.scheme()}://${it.name}" },
+                ) + domains.map { "${baseConfiguration.scheme()}://${it.domain.name}" },
         )
     }
 }

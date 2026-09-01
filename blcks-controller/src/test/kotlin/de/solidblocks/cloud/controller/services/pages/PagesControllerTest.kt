@@ -6,12 +6,14 @@ import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.domain.DomainService
+import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.services.pages.PagesService
 import de.solidblocks.cloud.controller.services.pages.model.CreatePageRequest
+import de.solidblocks.cloud.controller.services.pages.model.PageDomainRequest
 import de.solidblocks.cloud.controller.services.pages.model.UpdatePageRequest
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
@@ -49,6 +51,7 @@ class PagesControllerTest
         private val tenantService: TenantService,
         private val pagesService: PagesService,
         private val domainService: DomainService,
+        private val environmentService: EnvironmentService,
         private val pageMetricsService: PageMetricsService,
     ) {
         private val controller =
@@ -123,33 +126,46 @@ class PagesControllerTest
             exception.errors.map { it.code } shouldBe listOf(ErrorCodes.NAME_TAKEN)
         }
 
-        // the request carries the domain ids explicitly, and this is the only place that
-        // translates them into the configuration attribute the pages manager reconciles from
+        // the request carries the domain and environment ids explicitly, and this is the only
+        // place that translates them into the configuration attribute the pages manager
+        // reconciles from
         @Test
-        fun `update connects the posted domains and answers with them`() {
+        fun `update assigns the posted domains and answers with them`() {
             val tenant = provisionTenant()
+            val environment = environmentService.getDefault(tenant.id, adminPermissions())!!
             val domain = domainService.create(tenant.id, "posted.example.com", adminPermissions())
             val page = serviceService.create(tenant.id, "pages", "connect", emptyMap(), tenant.permissions)
 
-            val response = controller.update(tenantPrincipal(tenant), page.id.uuid, UpdatePageRequest(listOf(domain.id.uuid)))
+            val response =
+                controller.update(
+                    tenantPrincipal(tenant),
+                    page.id.uuid,
+                    UpdatePageRequest(listOf(PageDomainRequest(domain.id.uuid, environment.id.uuid))),
+                )
 
-            response.domains.map { it.name } shouldBe listOf("posted.example.com")
+            response.domains.map { it.domain.name } shouldBe listOf("posted.example.com")
+            response.domains.map { it.environment.name } shouldBe listOf(environment.name.name)
             response.endpoints shouldContain "http://posted.example.com"
-            domainService.get(domain.id, adminPermissions())!!.service shouldBe page.id
+            domainService.get(domain.id, adminPermissions())!!.assignment!!.service.id shouldBe page.id
         }
 
-        // the list is the complete set, so an empty one is a disconnect rather than a no-op
+        // the list is the complete set, so an empty one is an unassign rather than a no-op
         @Test
-        fun `update with an empty domain list disconnects the page`() {
+        fun `update with an empty domain list unassigns the page's domains`() {
             val tenant = provisionTenant()
+            val environment = environmentService.getDefault(tenant.id, adminPermissions())!!
             val domain = domainService.create(tenant.id, "dropped.example.com", adminPermissions())
             val page = serviceService.create(tenant.id, "pages", "disconnect", emptyMap(), tenant.permissions)
-            controller.update(tenantPrincipal(tenant), page.id.uuid, UpdatePageRequest(listOf(domain.id.uuid)))
+            controller.update(
+                tenantPrincipal(tenant),
+                page.id.uuid,
+                UpdatePageRequest(listOf(PageDomainRequest(domain.id.uuid, environment.id.uuid))),
+            )
 
             val response = controller.update(tenantPrincipal(tenant), page.id.uuid, UpdatePageRequest(emptyList()))
 
             response.domains.shouldBeEmpty()
-            domainService.get(domain.id, adminPermissions())!!.service.shouldBeNull()
+            domainService.get(domain.id, adminPermissions())!!.assignment.shouldBeNull()
         }
 
         @Test

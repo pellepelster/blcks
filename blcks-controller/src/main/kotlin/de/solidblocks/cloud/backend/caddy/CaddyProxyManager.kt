@@ -2,6 +2,7 @@ package de.solidblocks.cloud.backend.caddy
 
 import de.solidblocks.base.SolidblocksAddressesConfiguration
 import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.base.entities.EnvironmentResourceId
 import de.solidblocks.base.entities.ServiceResourceId
 import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.caddy.CaddyException
@@ -95,8 +96,14 @@ class CaddyProxyManager(
      */
     fun pageRoot(
         tenantResourceId: TenantResourceId,
+        environmentResourceId: EnvironmentResourceId,
         serviceResourceId: ServiceResourceId,
-    ) = ModelConstants.pageDataDir(s3Properties.dataDirWeb, tenantResourceId, serviceResourceId)
+    ) = ModelConstants.pageDataDir(
+        s3Properties.dataDirWeb,
+        tenantResourceId,
+        environmentResourceId,
+        serviceResourceId,
+    )
 
     @EventListener(ApplicationReadyEvent::class)
     fun reconcileOnStartup(event: ApplicationReadyEvent) {
@@ -336,46 +343,87 @@ class CaddyProxyManager(
             )
     }
 
+    /**
+     * One page as one environment serves it. A page runs in more than one environment, each
+     * with its own content and its own domains, so the entry - not the service - is what a
+     * route is built from.
+     */
     data class Page(
         val tenantName: String,
         val pageName: String,
+        val environmentName: String,
         /** Names locate the page's host, ids its files on disk (see [pageRoot]). */
         val tenantResourceId: TenantResourceId,
+        val environmentResourceId: EnvironmentResourceId,
         val serviceResourceId: ServiceResourceId,
         val domains: List<String>,
+        /** Whether the tenant's default environment, whose content the page host serves. */
+        val default: Boolean,
+        /**
+         * Whether the environment runs the page. An assignment is made before the first
+         * rollout, so a host can exist with nothing behind it yet; it then answers with the
+         * maintenance page rather than with a directory that was never written.
+         */
+        val deployed: Boolean,
         val logFields: Map<String, String> = emptyMap(),
     )
 
+    /**
+     * An entry per page and environment that has something to serve: one the page is deployed
+     * in, one a domain is assigned to, and the tenant's default environment, which is where the
+     * page host points.
+     */
     fun pages(): List<Page> {
         // one query for all of them: pages() runs on every reconcile, so a lookup per
         // page would scale the reconcile with the number of hosted pages
-        val activeDeployments = deploymentService.listActive(adminPermissions()).associateBy { it.service.id }
+        val activeDeployments =
+            deploymentService
+                .listActive(adminPermissions())
+                .groupBy { it.service.id }
+                .mapValues { (_, deployments) -> deployments.associateBy { it.environment.id } }
 
         return tenantService.list(adminPermissions()).flatMap { tenant ->
             val permissions = ResourcePermissions.tenantPermissions(tenant.name)
+            val environments = environmentService.list(tenant.id, permissions)
 
-            serviceService.listByType(tenant.id, PagesService.TYPE, permissions).map { service ->
-                Page(
-                    tenant.name.name,
-                    service.name.name,
-                    tenant.resourceId,
-                    service.resourceId,
-                    domainService.listForService(service.id, permissions).map { it.name.name },
-                    logFields(service, activeDeployments[service.id]),
-                )
+            serviceService.listByType(tenant.id, PagesService.TYPE, permissions).flatMap { service ->
+                val deployments = activeDeployments[service.id].orEmpty()
+                val domains =
+                    domainService
+                        .listForService(service.id, permissions)
+                        .mapNotNull { domain -> domain.assignment?.let { it.environment.id to domain.name.name } }
+                        .groupBy({ it.first }, { it.second })
+
+                environments
+                    .filter { it.publicDefault || it.id in deployments || it.id in domains }
+                    .map { environment ->
+                        Page(
+                            tenant.name.name,
+                            service.name.name,
+                            environment.name.name,
+                            tenant.resourceId,
+                            environment.resourceId,
+                            service.resourceId,
+                            domains[environment.id].orEmpty(),
+                            default = environment.publicDefault,
+                            deployed = environment.id in deployments,
+                            logFields = logFields(service, environment, deployments[environment.id]),
+                        )
+                    }
             }
         }
     }
 
     /**
      * Stamped onto every access log record the page produces so they can be attributed without
-     * resolving the host name. Environment and deployment only exist once the page has been rolled
-     * out - a page whose tenant has no default environment is still served and simply carries neither.
-     * The deployment is the one active when the configuration was built, so it can trail a fresh
-     * rollout by up to one reconcile interval.
+     * resolving the host name. The environment is always known - it is what the entry is - while
+     * the deployment only exists once the page has been rolled out there. The deployment is the
+     * one active when the configuration was built, so it can trail a fresh rollout by up to one
+     * reconcile interval.
      */
     private fun logFields(
         service: ServiceEntity,
+        environment: EnvironmentEntity,
         deployment: DeploymentEntity?,
     ): Map<String, String> =
         buildMap {
@@ -383,12 +431,10 @@ class CaddyProxyManager(
             put("tenant_name", service.resourceGroup.tenant.name.name)
             put("service_resource_id", service.resourceId.id)
             put("service_name", service.name.name)
+            put("environment_resource_id", environment.resourceId.id)
+            put("environment_name", environment.name.name)
 
-            deployment?.let {
-                put("environment_resource_id", it.environment.resourceId.id)
-                put("environment_name", it.environment.name.name)
-                put("deployment_resource_id", it.resourceId.id)
-            }
+            deployment?.let { put("deployment_resource_id", it.resourceId.id) }
         }
 
     private fun upstream(): String = hostAndPort(addressesConfiguration.localAddress)

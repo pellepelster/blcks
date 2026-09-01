@@ -2,6 +2,7 @@ package de.solidblocks.cloud.model.domains
 
 import de.solidblocks.base.entities.DomainId
 import de.solidblocks.base.entities.DomainName
+import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.cloud.model.BaseNamedRepository
@@ -9,7 +10,10 @@ import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
 import de.solidblocks.cloud.model.db.tables.references.DOMAINS
+import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
+import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
+import de.solidblocks.cloud.model.db.tables.references.SERVICE_DOMAINS
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.status.EntityHealthRepository
@@ -24,6 +28,10 @@ import org.springframework.transaction.annotation.Transactional
  * Domains are owned by a tenant, but their names are globally unique across all
  * tenants (idx_domains_name), so a name can only ever be claimed once. Names are
  * immutable - there is deliberately no update path.
+ *
+ * A domain's assignment - the service and environment it is served on - lives in
+ * `service_domains`, whose primary key is the domain alone. That table is the domain's
+ * own row rather than an entity of its own, so it is read and written here.
  */
 @Repository
 class DomainsRepository(
@@ -66,6 +74,16 @@ class DomainsRepository(
             DOMAINS
                 .leftJoin(TENANTS)
                 .on(DOMAINS.TENANT.eq(TENANTS.ID))
+                // the assignment and everything its two references are built from; all left
+                // joins, because an unassigned domain is the normal state
+                .leftJoin(SERVICE_DOMAINS)
+                .on(SERVICE_DOMAINS.DOMAIN.eq(DOMAINS.ID))
+                .leftJoin(SERVICES)
+                .on(SERVICES.ID.eq(SERVICE_DOMAINS.SERVICE))
+                .leftJoin(RESOURCE_GROUPS)
+                .on(RESOURCE_GROUPS.ID.eq(SERVICES.RESOURCE_GROUP))
+                .leftJoin(ENVIRONMENTS)
+                .on(ENVIRONMENTS.ID.eq(SERVICE_DOMAINS.ENVIRONMENT))
                 .leftJoin(entityHealthRepository.latestPerEntity(DOMAINS.ID))
                 .on(DSL.trueCondition())
                 .leftJoin(entityStatusRepository.latestPerEntity(DOMAINS.ID))
@@ -88,43 +106,85 @@ class DomainsRepository(
     fun list(
         service: ServiceId,
         permissions: ResourcePermissions,
-    ) = list(permissions, DOMAINS.SERVICE.eq(service.uuid))
+    ) = list(permissions, SERVICE_DOMAINS.SERVICE.eq(service.uuid))
+
+    fun list(
+        service: ServiceId,
+        environment: EnvironmentId,
+        permissions: ResourcePermissions,
+    ) = list(
+        permissions,
+        SERVICE_DOMAINS.SERVICE.eq(service.uuid).and(SERVICE_DOMAINS.ENVIRONMENT.eq(environment.uuid)),
+    )
 
     /**
-     * Points the domain at [service] (or disconnects it when null). The single
-     * `service` column is what guarantees a domain never serves two services, and
-     * `fk_domains_service_tenant` that the service is the domain's own tenant's - checked
-     * here first so the refusal says why. Returns the updated domain, or null when [id]
-     * is not visible.
+     * Assigns the domain to [service] in [environment], replacing any assignment it has. The
+     * primary key on `domain` is what guarantees a domain never serves two services, and the
+     * three composite foreign keys that all three rows are the domain's own tenant's - checked
+     * here first so the refusal says why. Returns the updated domain, or null when [id] is not
+     * visible.
      */
     @Transactional
-    fun assignService(
+    fun assign(
         id: DomainId,
-        service: ServiceId?,
+        service: ServiceId,
+        environment: EnvironmentId,
         permissions: ResourcePermissions,
     ): DomainEntity? {
         val domain = get(id, permissions) ?: return null
+        val tenant = domain.tenant.id
 
-        if (service != null) {
-            check(
-                dsl.fetchExists(
-                    SERVICES,
-                    SERVICES.ID
-                        .eq(service.uuid)
-                        .and(SERVICES.TENANT.eq(domain.tenant.id.uuid))
-                        .and(SERVICES.DELETED.isNull),
-                ),
-            ) {
-                "${domain.logText()} can only serve an existing non-deleted service of its own tenant"
-            }
+        check(
+            dsl.fetchExists(
+                SERVICES,
+                SERVICES.ID
+                    .eq(service.uuid)
+                    .and(SERVICES.TENANT.eq(tenant.uuid))
+                    .and(SERVICES.DELETED.isNull),
+            ),
+        ) {
+            "${domain.logText()} can only serve an existing non-deleted service of its own tenant"
+        }
+
+        check(
+            dsl.fetchExists(
+                ENVIRONMENTS,
+                ENVIRONMENTS.ID.eq(environment.uuid).and(ENVIRONMENTS.TENANT.eq(tenant.uuid)),
+            ),
+        ) {
+            "${domain.logText()} can only be served in an environment of its own tenant"
         }
 
         dsl
-            .update(DOMAINS)
-            .set(DOMAINS.SERVICE, service?.uuid)
-            .set(DOMAINS.UPDATED, modelNow())
-            .where(DOMAINS.ID.eq(id.uuid))
+            .insertInto(SERVICE_DOMAINS)
+            .columns(
+                SERVICE_DOMAINS.DOMAIN,
+                SERVICE_DOMAINS.SERVICE,
+                SERVICE_DOMAINS.ENVIRONMENT,
+                SERVICE_DOMAINS.TENANT,
+                SERVICE_DOMAINS.CREATED,
+            ).values(id.uuid, service.uuid, environment.uuid, tenant.uuid, modelNow())
+            .onConflict(SERVICE_DOMAINS.DOMAIN)
+            .doUpdate()
+            .set(SERVICE_DOMAINS.SERVICE, service.uuid)
+            .set(SERVICE_DOMAINS.ENVIRONMENT, environment.uuid)
             .execute()
+
+        dsl.update(DOMAINS).set(DOMAINS.UPDATED, modelNow()).where(DOMAINS.ID.eq(id.uuid)).execute()
+
+        return get(id, permissions)
+    }
+
+    /** Removes the domain's assignment, if it has one. Returns null when [id] is not visible. */
+    @Transactional
+    fun unassign(
+        id: DomainId,
+        permissions: ResourcePermissions,
+    ): DomainEntity? {
+        get(id, permissions) ?: return null
+
+        dsl.deleteFrom(SERVICE_DOMAINS).where(SERVICE_DOMAINS.DOMAIN.eq(id.uuid)).execute()
+        dsl.update(DOMAINS).set(DOMAINS.UPDATED, modelNow()).where(DOMAINS.ID.eq(id.uuid)).execute()
 
         return get(id, permissions)
     }
