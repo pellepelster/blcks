@@ -17,6 +17,7 @@ import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.model.ModelConstants.serverName
 import de.solidblocks.cloud.model.ansible.AnsibleEventsRepository
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
+import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.servers.BaseServerEntity
@@ -72,6 +73,9 @@ abstract class ServiceDeploymentIntegrationTestBase(
     private val keycloakManager: KeycloakManager,
 ) {
     companion object {
+        /** Statuses a deployment reads while its apply has not finished yet. */
+        private val UNSETTLED = DeploymentStatus.IN_PROGRESS + DeploymentStatus.unknown
+
         @JvmStatic
         @DynamicPropertySource
         fun security(registry: DynamicPropertyRegistry) {
@@ -230,14 +234,21 @@ abstract class ServiceDeploymentIntegrationTestBase(
             machineExists(machineName)
         }
 
-        // The machine existing is not the role having been applied: the common role still runs
-        // over ssh afterwards, and it upgrades the whole system. Asserted on ansible's own
-        // recap - the roles now diff against the recorded outcome of the previous run, but the
-        // recap is the primary evidence and stays the thing this test waits for.
-        await atMost ofMinutes(15) withPollInterval ofSeconds(10) until {
-            ansibleRecap(machineName) != null
-        }
+        // The machine existing is not the service having been provisioned, and neither is the
+        // first recap to appear: the server's own apply runs the common role over ssh and
+        // upgrades the whole system, and only afterwards does the deployment's apply put the
+        // service's roles on the machine. What tells the two runs apart is the deployment's own
+        // status, which leaves `working` once its apply is through.
+        val settled =
+            await
+                .atMost(ofMinutes(15))
+                .pollInterval(ofSeconds(10))
+                .until({ deploymentStatus(api, deployment) }, { it !in UNSETTLED })
 
+        settled shouldBe DeploymentStatus.ok
+
+        // Ansible's own recap of that run - the roles now diff against the recorded outcome of
+        // the previous run, but the recap is the primary evidence that they ran.
         val recap = ansibleRecap(machineName).shouldNotBeNull()
         recap shouldContain "unreachable=0"
         recap shouldContain "failed=0"
@@ -266,12 +277,6 @@ abstract class ServiceDeploymentIntegrationTestBase(
         // stored as it arrived, not as the parser understood it
         recorded.map { it.event }.any { it.contains("play_start") } shouldBe true
 
-        api
-            .get("/api/v1/deployments/${deployment["id"].asText()}")
-            .successful()
-            .json()["status"]
-            .asText() shouldBe "ok"
-
         return Deployed(deployment, deploymentEntity, provisioned)
     }
 
@@ -291,6 +296,18 @@ abstract class ServiceDeploymentIntegrationTestBase(
                     .build(),
                 HttpResponse.BodyHandlers.ofString(),
             )
+
+    /** What the api reports as the status of [deployment] right now. */
+    private fun deploymentStatus(
+        api: ApiClient,
+        deployment: JsonNode,
+    ) = DeploymentStatus.valueOf(
+        api
+            .get("/api/v1/deployments/${deployment["id"].asText()}")
+            .successful()
+            .json()["status"]
+            .asText(),
+    )
 
     /**
      * The playbook's own summary line for [server], from what the provisioner logged - the
