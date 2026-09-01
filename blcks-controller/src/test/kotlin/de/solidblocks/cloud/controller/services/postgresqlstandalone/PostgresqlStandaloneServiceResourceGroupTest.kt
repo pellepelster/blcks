@@ -77,12 +77,17 @@ class PostgresqlStandaloneServiceResourceGroupTest
         fun `the roles fingerprint the same however often the group is built`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
             secretService.create(SecretType.ServicePostgresqlPassword, fixture.service.id, "instance-secret")
+            // the fixture's document names no version, and a manager refuses to read one without
+            val version =
+                modelTestbed.servicesRepository
+                    .update(fixture.service.id, mapOf(PostgresqlStandaloneServiceConfig.VERSION to "17"), adminPermissions())!!
+                    .configurationVersion!!
             val deployment =
                 modelTestbed.deploymentsRepository.create(
                     fixture.service.id,
                     fixture.environment.id,
                     adminPermissions(),
-                    version = 0,
+                    version = version,
                     server = fixture.server.id,
                 )
 

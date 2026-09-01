@@ -1,6 +1,6 @@
 package de.solidblocks.cloud.controller.services.postgresqlstandalone.model
 
-import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 
@@ -28,9 +28,22 @@ class PostgresqlStandaloneServiceConfigTest {
         config.toConfiguration()[PostgresqlStandaloneServiceConfig.VERSION] shouldBe "17"
     }
 
+    /**
+     * Not the newest supported one: that default moves with every release, and a cluster read
+     * under it would be pointed at another major version on its next apply.
+     */
     @Test
-    fun `a missing version reads as the default a service is seeded with`() {
-        PostgresqlStandaloneServiceConfig.from(emptyMap()).version shouldBe PostgresqlStandaloneService.DEFAULT_VERSION
+    fun `a document without a version is refused rather than read as the newest`() {
+        shouldThrow<IllegalStateException> { PostgresqlStandaloneServiceConfig.from(emptyMap()) }
+        shouldThrow<IllegalStateException> {
+            PostgresqlStandaloneServiceConfig.from(mapOf(PostgresqlStandaloneServiceConfig.VERSION to "seventeen"))
+        }
+    }
+
+    @Test
+    fun `a version reads whether the document holds it as text or as a number`() {
+        PostgresqlStandaloneServiceConfig.from(mapOf(PostgresqlStandaloneServiceConfig.VERSION to "16")).version shouldBe 16
+        PostgresqlStandaloneServiceConfig.from(mapOf(PostgresqlStandaloneServiceConfig.VERSION to 16)).version shouldBe 16
     }
 
     @Test
@@ -38,6 +51,7 @@ class PostgresqlStandaloneServiceConfigTest {
         val parsed =
             PostgresqlStandaloneServiceConfig.from(
                 mapOf(
+                    PostgresqlStandaloneServiceConfig.VERSION to "17",
                     PostgresqlStandaloneServiceConfig.DATABASES to
                         listOf(
                             mapOf(PostgresqlStandaloneServiceConfig.NAME to ""),
