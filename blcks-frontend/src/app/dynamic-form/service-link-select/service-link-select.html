@@ -64,7 +64,9 @@
           >
             <option value="">{{ t().dynamicForm.serviceLink.pickService }}</option>
             @for (service of candidates(); track service.id) {
-              <option [value]="service.id">{{ service.name }} ({{ service.type }})</option>
+              <option [value]="service.id">
+                {{ service.name }} ({{ service.type | serviceTypeLabel }})
+              </option>
             }
           </select>
 

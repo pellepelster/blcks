@@ -40,7 +40,7 @@
                   (click)="selectService(service)"
                 >
                   <span class="fw-semibold">{{ service.name }}</span>
-                  <span class="font-mono text-secondary">{{ service.type }}</span>
+                  <span class="text-secondary">{{ service.type | serviceTypeLabel }}</span>
                 </button>
               }
             </div>

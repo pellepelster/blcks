@@ -72,7 +72,9 @@ describe('ServiceList', () => {
 
     expect(el.textContent).toContain('site');
     expect(el.textContent).toContain('api');
-    expect(el.textContent).toContain('java-spring');
+    // the type is named the way a reader knows it, not by the id that addresses its routes
+    expect(el.textContent).toContain('Java Spring');
+    expect(el.textContent).not.toContain('java-spring');
 
     const chips = [...el.querySelectorAll('.env-chips .status')];
     expect(chips.map((chip) => chip.textContent?.trim())).toEqual(['default']);

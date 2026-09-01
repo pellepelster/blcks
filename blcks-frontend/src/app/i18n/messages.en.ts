@@ -86,6 +86,16 @@ export const en = {
       failed: 'failed',
       expired: 'expired',
     },
+    /**
+     * What a service type is called where a reader sees it. Keyed by the type itself, which stays
+     * the canonical term in urls, routes and configuration; these are the same words the
+     * navigation uses.
+     */
+    serviceType: {
+      'java-spring': 'Java Spring',
+      'postgresql-standalone': 'PostgreSQL',
+      pages: 'Pages',
+    },
     healthValue: {
       healthy: 'healthy',
       /** The type takes no readings at all; the backend sends this, see `reportedHealth`. */

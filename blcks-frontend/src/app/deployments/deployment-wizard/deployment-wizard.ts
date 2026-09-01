@@ -19,17 +19,26 @@ import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
 import {
-  loaded,
   LocalDateTimePipe,
   ServerTypePicker,
-  stepNav,
+  ServiceTypeLabelPipe,
   WizardShell,
+  loaded,
+  stepNav,
   type ServerTypeOption,
 } from '../../shared';
 
 @Component({
   selector: 'blcks-deployment-wizard',
-  imports: [RouterLink, PageHeader, FormErrors, LocalDateTimePipe, WizardShell, ServerTypePicker],
+  imports: [
+    RouterLink,
+    PageHeader,
+    FormErrors,
+    LocalDateTimePipe,
+    WizardShell,
+    ServerTypePicker,
+    ServiceTypeLabelPipe,
+  ],
   templateUrl: './deployment-wizard.html',
 })
 export class DeploymentWizard {

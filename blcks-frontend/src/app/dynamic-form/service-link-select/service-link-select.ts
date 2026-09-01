@@ -1,3 +1,4 @@
+import { ServiceTypeLabelPipe } from '../../shared';
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 
@@ -34,7 +35,7 @@ export interface ServiceLinkValue {
  */
 @Component({
   selector: 'blcks-service-link-select',
-  imports: [ReactiveFormsModule, FieldShell],
+  imports: [ReactiveFormsModule, FieldShell, ServiceTypeLabelPipe],
   templateUrl: './service-link-select.html',
 })
 export class ServiceLinkSelect implements OnInit {
