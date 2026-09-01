@@ -10,6 +10,7 @@ import { PageResponse } from '../../api';
 function publish(name: string) {
   return {
     type: 'pages',
+    capabilities: { requiresServer: false, supportsTakeout: true },
     created: '2026-08-09T10:00:00Z',
     domains: [],
     environments: [

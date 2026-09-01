@@ -38,6 +38,15 @@ class ServiceManagerRegistry(
 
     fun byType(type: String): ServiceManager? = managersByType[type]
 
+    /**
+     * What the type can do. A type no manager is registered for answers
+     * [ServiceCapabilities.UNKNOWN_TYPE], so the one place that decides what an unknown type may
+     * do is here rather than at each of the callers reading a manager that might be null.
+     */
+    fun capabilities(type: String): ServiceCapabilities =
+        byType(type)?.let { ServiceCapabilities(it.requiresServer, it.supportsTakeout) }
+            ?: ServiceCapabilities.UNKNOWN_TYPE
+
     fun frontendConfigurations(): List<ServiceFrontendConfiguration> = managers.map { withStandardSections(it.frontendConfiguration) }
 
     private fun withStandardSections(configuration: ServiceFrontendConfiguration): ServiceFrontendConfiguration =

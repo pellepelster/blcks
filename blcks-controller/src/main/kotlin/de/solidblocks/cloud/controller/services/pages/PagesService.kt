@@ -333,6 +333,12 @@ class PagesService(
         return credentials.secretKey.takeIf { credentials.accessKey == accessKeyId }
     }
 
+    /**
+     * A page owns no machine: its content is published to the environment's bucket and served
+     * from there by the ingress, so a deployment of it provisions nothing of its own.
+     */
+    override val requiresServer = false
+
     override val supportsTakeout = true
 
     override fun createTakeout(

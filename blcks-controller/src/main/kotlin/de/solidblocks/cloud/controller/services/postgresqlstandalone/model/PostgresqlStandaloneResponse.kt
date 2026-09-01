@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.services.postgresqlstandalone.model
 
+import de.solidblocks.cloud.controller.service.model.ServiceCapabilitiesResponse
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.services.ServiceStatus
 import de.solidblocks.cloud.model.status.StatusTone
@@ -32,6 +33,8 @@ data class PostgresqlStandaloneResponse(
      * while the service is deployed nowhere.
      */
     val connections: List<PostgresqlConnectionResponse>,
+    /** What the type of this service can do; see [ServiceCapabilitiesResponse]. */
+    val capabilities: ServiceCapabilitiesResponse,
 )
 
 /**
@@ -84,6 +87,7 @@ fun ServiceEntity.toResponse(
     password: String,
     databases: List<PostgresqlDatabaseResponse>,
     connections: List<PostgresqlConnectionResponse>,
+    capabilities: ServiceCapabilitiesResponse,
 ) = PostgresqlStandaloneResponse(
     id = id.uuid.toString(),
     name = name.name,
@@ -99,4 +103,5 @@ fun ServiceEntity.toResponse(
     password = password,
     databases = databases,
     connections = connections,
+    capabilities = capabilities,
 )

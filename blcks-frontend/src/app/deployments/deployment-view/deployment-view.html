@@ -26,7 +26,7 @@
       }}</a>
       <!-- Only a type that can export what it holds has anything to put on the tab; the
            backend's service manager answers that, so no list of type names lives here. -->
-      @if (d.service.supportsTakeout) {
+      @if (d.service.capabilities.supportsTakeout) {
         <a class="nav-link" routerLink="exports" routerLinkActive="active">{{
           t().deployments.view.tab.exports
         }}</a>

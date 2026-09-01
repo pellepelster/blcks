@@ -14,9 +14,12 @@ data class ServiceResponse(
     val health: String,
     val created: Instant,
     val updated: Instant?,
+    /** What the type of this service can do; see [ServiceCapabilitiesResponse]. */
+    val capabilities: ServiceCapabilitiesResponse,
 )
 
-fun ServiceEntity.toResponse() =
+/** [capabilities] belong to the type, so the caller reads them from the registry and passes them. */
+fun ServiceEntity.toResponse(capabilities: ServiceCapabilitiesResponse) =
     ServiceResponse(
         id = id.uuid.toString(),
         name = name.name,
@@ -26,4 +29,5 @@ fun ServiceEntity.toResponse() =
         health = health.status.name,
         created = created,
         updated = updated,
+        capabilities = capabilities,
     )

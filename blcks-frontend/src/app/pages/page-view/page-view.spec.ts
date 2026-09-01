@@ -51,6 +51,8 @@ describe('PageView', () => {
     id: '1',
     name: 'my-site',
     type: 'pages',
+    // a page exports what it published, so the view offers the tab
+    capabilities: { requiresServer: false, supportsTakeout: true },
     status: 'ok',
     statusTone: 'ok',
     health: 'healthy',
@@ -190,8 +192,12 @@ describe('PageView', () => {
     const el = harness.fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.alert-danger')?.textContent).toContain('Could not load the page.');
     expect(el.querySelector('blcks-entity-overview-panel')).toBeNull();
-    // the tabs stay reachable, so the reader can leave the failure behind
-    expect(el.querySelectorAll('.tab-nav .nav-link')).toHaveLength(5);
+    // The tabs stay reachable, so the reader can leave the failure behind - all but the one
+    // whose existence is the service's own answer: with no page read, nothing says whether this
+    // type exports what it holds, and a tab offered on a guess would lead to an empty one.
+    expect(
+      Array.from(el.querySelectorAll('.tab-nav .nav-link')).map((tab) => tab.textContent?.trim()),
+    ).toEqual(['Configuration', 'Publish', 'Endpoints', 'Metrics']);
   });
 
   // the tabs render what the view holds; asking again on every tab click is a request per click

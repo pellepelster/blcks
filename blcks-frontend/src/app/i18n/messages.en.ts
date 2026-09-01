@@ -282,7 +282,12 @@ export const en = {
         connect: 'Connect',
         logs: 'Logs',
         metrics: 'Metrics',
+        exports: 'Exports',
       },
+    },
+    exports: {
+      description:
+        'Export what this service holds as a zip archive. Preparing one takes a while; the archive is deleted after a few days.',
     },
     version: {
       actions: 'Version navigation',

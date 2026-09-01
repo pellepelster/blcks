@@ -33,7 +33,12 @@ describe('DeploymentLogs', () => {
 
   const deployment = (id: string, environment: string) => ({
     id,
-    service: { id: 'svc-1', name: 'db', type: 'postgresql-standalone', supportsTakeout: true },
+    service: {
+      id: 'svc-1',
+      name: 'db',
+      type: 'postgresql-standalone',
+      capabilities: { requiresServer: false, supportsTakeout: true },
+    },
     environment: { id: `env-${environment}`, name: environment, tenant: 'tenant-1' },
   });
 

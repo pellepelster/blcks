@@ -3,6 +3,7 @@ package de.solidblocks.cloud.controller.services.javaspring
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
+import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
 import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.service.model.ServiceLinkConfiguration
 import de.solidblocks.cloud.controller.services.javaspring.JavaSpringService
@@ -33,6 +34,7 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 import java.util.UUID
+import de.solidblocks.cloud.controller.service.model.toResponse as capabilitiesToResponse
 
 /**
  * The java-spring endpoints, next to the other service types under `/services`. A java-spring
@@ -43,6 +45,7 @@ import java.util.UUID
 @RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
 class JavaSpringController(
     private val serviceService: ServiceService,
+    private val serviceManagerRegistry: ServiceManagerRegistry,
 ) {
     @Operation(operationId = "listJavaSpringServices")
     @GetMapping(value = ["/services/java-spring"])
@@ -78,7 +81,7 @@ class JavaSpringController(
             serviceService.getConfiguration(service.id, permissions, version)
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
-        return service.toResponse(configuration)
+        return service.toResponse(configuration, service.capabilities())
     }
 
     @Operation(operationId = "createJavaSpringService")
@@ -149,7 +152,10 @@ class JavaSpringController(
         return updated.withConfiguration(permissions)
     }
 
+    /** What this type can do, which the conversion cannot read for itself. */
+    private fun ServiceEntity.capabilities() = serviceManagerRegistry.capabilities(type).capabilitiesToResponse()
+
     /** Reads the newest stored configuration, which the conversion cannot do for itself. */
     private fun ServiceEntity.withConfiguration(permissions: ResourcePermissions): JavaSpringResponse =
-        toResponse(serviceService.getConfiguration(id, permissions).orEmpty())
+        toResponse(serviceService.getConfiguration(id, permissions).orEmpty(), capabilities())
 }

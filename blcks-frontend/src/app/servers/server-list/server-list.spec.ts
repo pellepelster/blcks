@@ -39,7 +39,12 @@ describe('ServerList', () => {
     return {
       id: 'dep1',
       resourceId: 'depres1',
-      service: { id: 'svc1', name: 'alpha', type: 'docker', supportsTakeout: false },
+      service: {
+        id: 'svc1',
+        name: 'alpha',
+        type: 'docker',
+        capabilities: { requiresServer: true, supportsTakeout: false },
+      },
       environment: { id: 'env1', name: 'default', tenant: 'acme' },
       version: 2,
       status: 'unknown',

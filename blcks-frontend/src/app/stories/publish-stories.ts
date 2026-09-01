@@ -27,6 +27,7 @@ export class PublishStories {
     statusTone: 'ok',
     health: 'healthy',
     created: '2026-08-09T10:00:00Z',
+    capabilities: { requiresServer: false, supportsTakeout: true },
     domains: [],
     environments: [
       {

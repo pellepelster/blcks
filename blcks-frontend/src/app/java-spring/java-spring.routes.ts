@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 
 import { SectionOutlet } from '../shared';
 import { JavaSpringConfiguration } from './java-spring-configuration/java-spring-configuration';
+import { JavaSpringExports } from './java-spring-exports/java-spring-exports';
 import { JavaSpringEditor } from './java-spring-editor/java-spring-editor';
 import { JavaSpringList } from './java-spring-list/java-spring-list';
 import { JavaSpringLogs } from './java-spring-logs/java-spring-logs';
@@ -40,6 +41,8 @@ export const javaSpringRoutes: Routes = [
       { path: 'connect', component: ServiceConnect },
       { path: 'logs', component: JavaSpringLogs },
       { path: 'metrics', component: JavaSpringMetrics },
+      // registered whatever the type can do; the view shows the tab when it can export
+      { path: 'exports', component: JavaSpringExports },
     ],
   },
   { path: ':id/edit', component: JavaSpringEditor },

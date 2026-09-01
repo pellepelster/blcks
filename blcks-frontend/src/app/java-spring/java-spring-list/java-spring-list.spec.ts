@@ -22,6 +22,7 @@ describe('JavaSpringList', () => {
       id: 'svc-1',
       name: 'checkout',
       type: 'java-spring',
+      capabilities: { requiresServer: true, supportsTakeout: false },
       status: 'ok',
       statusTone: 'ok',
       health: 'healthy',

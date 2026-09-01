@@ -61,6 +61,7 @@ describe('PostgresqlStandaloneView', () => {
     id: '1',
     name: 'orders',
     type: 'postgresql-standalone',
+    capabilities: { requiresServer: true, supportsTakeout: true },
     status: 'ok',
     statusTone: 'ok',
     health: 'healthy',
@@ -231,7 +232,12 @@ describe('PostgresqlStandaloneView', () => {
     return {
       id,
       resourceId: id,
-      service: { id: '1', name: 'orders', type: 'postgresql-standalone', supportsTakeout: true },
+      service: {
+        id: '1',
+        name: 'orders',
+        type: 'postgresql-standalone',
+        capabilities: { requiresServer: false, supportsTakeout: true },
+      },
       environment: { id: `env-${environment}`, name: environment, tenant: 'tenant-1' },
       version: 0,
       status: 'ok',

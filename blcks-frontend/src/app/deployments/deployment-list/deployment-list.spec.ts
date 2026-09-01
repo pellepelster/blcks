@@ -21,7 +21,12 @@ describe('DeploymentList', () => {
     return {
       id: 'dep-1',
       resourceId: 'res1',
-      service: { id: 'svc-1', name: 'alpha', type: 'docker', supportsTakeout: false },
+      service: {
+        id: 'svc-1',
+        name: 'alpha',
+        type: 'docker',
+        capabilities: { requiresServer: true, supportsTakeout: false },
+      },
       server: { id: 'srv-1', resourceId: 'abc123', name: 'server-1' },
       environment: { id: 'env-1', name: 'default', tenant: 'acme' },
       version: 2,

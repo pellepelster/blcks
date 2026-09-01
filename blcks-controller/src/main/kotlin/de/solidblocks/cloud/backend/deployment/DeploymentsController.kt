@@ -13,6 +13,7 @@ import de.solidblocks.cloud.backend.deployment.model.toResponse
 import de.solidblocks.cloud.backend.metrics.MetricsRange
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
+import de.solidblocks.cloud.controller.service.model.toResponse
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.victorialogs.VictoriaLogsException
 import de.solidblocks.victorialogs.VictoriaMetricsException
@@ -61,8 +62,8 @@ class DeploymentsController(
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         ).response()
 
-    /** Answers [DeploymentServiceResponse.supportsTakeout] from the type's own manager. */
-    private fun DeploymentEntity.response() = toResponse(serviceManagerRegistry.byType(service.type)?.supportsTakeout == true)
+    /** Answers [DeploymentServiceResponse.capabilities] from the type's own manager. */
+    private fun DeploymentEntity.response() = toResponse(serviceManagerRegistry.capabilities(service.type).toResponse())
 
     /**
      * The journal of the deployment's machine, newest first. A page reads a window that ends at

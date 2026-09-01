@@ -5,6 +5,7 @@ import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.server.ServerService
+import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
 import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.CreatePostgresqlStandaloneRequest
@@ -38,6 +39,7 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 import java.util.UUID
+import de.solidblocks.cloud.controller.service.model.toResponse as capabilitiesToResponse
 
 /**
  * The postgresql-standalone endpoints, next to the other service types under `/services`. What an
@@ -49,6 +51,7 @@ import java.util.UUID
 @RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
 class PostgresqlStandaloneController(
     private val serviceService: ServiceService,
+    private val serviceManagerRegistry: ServiceManagerRegistry,
     private val postgresqlStandaloneService: PostgresqlStandaloneService,
     private val deploymentService: DeploymentService,
     private val serverService: ServerService,
@@ -211,6 +214,7 @@ class PostgresqlStandaloneController(
                             host = deployment.server?.let { serverService.get(it.id, permissions)?.server?.ipAddressV4 },
                         )
                     }.sortedBy { it.environmentName },
+            capabilities = serviceManagerRegistry.capabilities(type).capabilitiesToResponse(),
         )
     }
 }

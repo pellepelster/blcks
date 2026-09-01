@@ -51,9 +51,13 @@
     <a class="nav-link" routerLink="metrics" routerLinkActive="active">{{
       t().postgresql.view.tab.metrics
     }}</a>
-    <a class="nav-link" routerLink="exports" routerLinkActive="active">{{
-      t().postgresql.view.tab.exports
-    }}</a>
+    <!-- only a type that can export what it holds has anything to put on the tab; the
+         service carries its type's own answer, so no list of type names lives here -->
+    @if (service()?.capabilities?.supportsTakeout) {
+      <a class="nav-link" routerLink="exports" routerLinkActive="active">{{
+        t().postgresql.view.tab.exports
+      }}</a>
+    }
   </nav>
 </div>
 

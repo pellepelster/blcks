@@ -11,6 +11,7 @@ import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
+import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
 import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.services.pages.PagesService
 import de.solidblocks.cloud.controller.services.pages.model.CreatePageRequest
@@ -52,6 +53,7 @@ class PagesControllerTest
         private val entityHealthService: EntityHealthService,
         private val tenantProvisioner: TenantProvisioner,
         private val tenantService: TenantService,
+        private val serviceManagerRegistry: ServiceManagerRegistry,
         private val pagesService: PagesService,
         private val domainService: DomainService,
         private val environmentService: EnvironmentService,
@@ -61,6 +63,7 @@ class PagesControllerTest
         private val controller =
             PagesController(
                 serviceService,
+                serviceManagerRegistry,
                 caddyProxyManager,
                 pagesService,
                 domainService,

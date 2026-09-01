@@ -56,6 +56,9 @@ class HealthTestServiceManager : ServiceManager {
             ),
         )
 
+    /** No machine: the tests deploy it without one, and its health check reaches nothing. */
+    override val requiresServer = false
+
     override val supportsHealthCheck = true
 
     /** What the health check does; the bean is shared, so every test sets what it needs. */

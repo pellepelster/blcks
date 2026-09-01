@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.services.javaspring.model
 
+import de.solidblocks.cloud.controller.service.model.ServiceCapabilitiesResponse
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig
 import de.solidblocks.cloud.controller.services.model.ServiceLinkResponse
 import de.solidblocks.cloud.model.services.ServiceEntity
@@ -32,9 +33,14 @@ data class JavaSpringResponse(
     val structuredLogging: Boolean,
     /** The services this one is linked to, and the variable groups each hands over; a flat configuration attribute like [artifact]. */
     val links: List<ServiceLinkResponse>,
+    /** What the type of this service can do; see [ServiceCapabilitiesResponse]. */
+    val capabilities: ServiceCapabilitiesResponse,
 )
 
-fun ServiceEntity.toResponse(configuration: Map<String, Any>): JavaSpringResponse {
+fun ServiceEntity.toResponse(
+    configuration: Map<String, Any>,
+    capabilities: ServiceCapabilitiesResponse,
+): JavaSpringResponse {
     val config = JavaSpringServiceConfig.from(configuration)
     return JavaSpringResponse(
         id = id.uuid.toString(),
@@ -49,5 +55,6 @@ fun ServiceEntity.toResponse(configuration: Map<String, Any>): JavaSpringRespons
         ports = config.ports.map { JavaSpringPortResponse(it.port, it.protocol) },
         structuredLogging = config.structuredLogging,
         links = config.links.map { ServiceLinkResponse(it.target.uuid.toString(), it.groups.toList()) },
+        capabilities = capabilities,
     )
 }

@@ -56,6 +56,11 @@ class DeploymentService(
 ) {
     private val logger = KotlinLogging.logger {}
 
+    companion object {
+        /** The request field every server decision is reported against. */
+        private const val SERVER_TYPE_FIELD = "serverType"
+    }
+
     fun list(permissions: ResourcePermissions): List<DeploymentEntity> = deploymentsRepository.list(permissions)
 
     /** Every deployment the service ever had, superseded ones included. */
@@ -144,19 +149,57 @@ class DeploymentService(
             manager.validateOnDeploy(entity, configuration).throwIfInvalid()
         }
 
-        // The target server is chosen exactly once, on the first deployment of the pair; later
-        // deployments inherit it inside the repository create.
-        val server =
-            if (serverType != null) {
-                if (deploymentsRepository.hasActiveDeployment(environment, service, permissions)) {
-                    throw IllegalArgumentException(
-                        "service '${service.uuid}' already has an active deployment in environment '${environment.uuid}'; the server is inherited",
-                    )
-                }
+        // Whether a deployment of this type runs on a machine at all is the type's own answer, and
+        // the first deployment of a pair is the only one that chooses it: later ones inherit the
+        // server inside the repository create.
+        val requiresServer = serviceManagerRegistry.capabilities(entity.type).requiresServer
+        val alreadyDeployed = deploymentsRepository.hasActiveDeployment(environment, service, permissions)
 
-                serverService.createForDeployment(environmentEntity, entity, serverType, permissions).server.id
-            } else {
-                null
+        val server =
+            when {
+                // A machine for a type that serves through shared infrastructure would be booted,
+                // billed and never used, so it is refused rather than quietly created.
+                !requiresServer && serverType != null ->
+                    throw ValidationErrorsException(
+                        listOf(
+                            ErrorMessage(
+                                ErrorCodes.REJECTED,
+                                SERVER_TYPE_FIELD,
+                                "service type '${entity.type}' runs on shared infrastructure and takes no server",
+                            ),
+                        ),
+                    )
+
+                !requiresServer -> null
+
+                serverType != null && alreadyDeployed ->
+                    throw ValidationErrorsException(
+                        listOf(
+                            ErrorMessage(
+                                ErrorCodes.ALREADY_DEPLOYED,
+                                SERVER_TYPE_FIELD,
+                                "service '${entity.name.name}' already runs in environment '${environmentEntity.name.name}', " +
+                                    "so it stays on the server it has",
+                            ),
+                        ),
+                    )
+
+                serverType != null -> serverService.createForDeployment(environmentEntity, entity, serverType, permissions).server.id
+
+                alreadyDeployed -> null
+
+                // Without one the deployment would provision nothing and report that it went
+                // well, which is the one outcome nobody can see.
+                else ->
+                    throw ValidationErrorsException(
+                        listOf(
+                            ErrorMessage(
+                                ErrorCodes.REQUIRED,
+                                SERVER_TYPE_FIELD,
+                                "service type '${entity.type}' runs on a server, so the first deployment has to name a server type",
+                            ),
+                        ),
+                    )
             }
 
         val deployment = deploymentsRepository.create(service, environment, permissions, effectiveVersion, server)

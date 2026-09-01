@@ -63,7 +63,10 @@ class ServicesController(
     @GetMapping(value = ["/services"])
     fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
-    ): List<ServiceResponse> = serviceService.list(principal.tenant, principal.permissions()).map { it.toResponse() }
+    ): List<ServiceResponse> =
+        serviceService.list(principal.tenant, principal.permissions()).map {
+            it.toResponse(serviceManagerRegistry.capabilities(it.type).toResponse())
+        }
 
     @Operation(operationId = "uiConfigurations")
     @GetMapping(value = ["/services/wizard/configuration"])

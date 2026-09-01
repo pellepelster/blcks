@@ -10,7 +10,12 @@ const DEPLOYMENTS = [
   {
     id: 'dep-dev',
     resourceId: 'dep-dev',
-    service: { id: '1', name: 'app', type: 'java-spring', supportsTakeout: false },
+    service: {
+      id: '1',
+      name: 'app',
+      type: 'java-spring',
+      capabilities: { requiresServer: true, supportsTakeout: false },
+    },
     environment: { id: 'env-dev', name: 'dev', tenant: 'tenant-1' },
     version: 0,
     status: 'ok',
@@ -21,7 +26,12 @@ const DEPLOYMENTS = [
   {
     id: 'dep-prod',
     resourceId: 'dep-prod',
-    service: { id: '1', name: 'app', type: 'java-spring', supportsTakeout: false },
+    service: {
+      id: '1',
+      name: 'app',
+      type: 'java-spring',
+      capabilities: { requiresServer: true, supportsTakeout: false },
+    },
     environment: { id: 'env-prod', name: 'prod', tenant: 'tenant-1' },
     version: 0,
     status: 'ok',

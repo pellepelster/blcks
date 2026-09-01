@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.controller.services.pages.model
 
 import de.solidblocks.cloud.backend.model.NamedResourceReferenceResponse
+import de.solidblocks.cloud.controller.service.model.ServiceCapabilitiesResponse
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.services.ServiceStatus
 import de.solidblocks.cloud.model.status.StatusTone
@@ -40,6 +41,8 @@ data class PageResponse(
     val accessKey: String,
     val secretKey: String,
     val endpoints: List<String>,
+    /** What the type of this service can do; see [ServiceCapabilitiesResponse]. */
+    val capabilities: ServiceCapabilitiesResponse,
 )
 
 /**
@@ -54,6 +57,7 @@ fun ServiceEntity.toResponse(
     accessKey: String,
     secretKey: String,
     endpoints: List<String>,
+    capabilities: ServiceCapabilitiesResponse,
 ) = PageResponse(
     id = id.uuid.toString(),
     name = name.name,
@@ -69,4 +73,5 @@ fun ServiceEntity.toResponse(
     accessKey = accessKey,
     secretKey = secretKey,
     endpoints = endpoints,
+    capabilities = capabilities,
 )

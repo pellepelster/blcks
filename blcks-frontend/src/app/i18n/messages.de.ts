@@ -268,7 +268,12 @@ export const de: Messages = {
         connect: 'Verbinden',
         logs: 'Protokoll',
         metrics: 'Metriken',
+        exports: 'Exports',
       },
+    },
+    exports: {
+      description:
+        'Exportiere, was dieser Service hält, als Zip-Archiv. Die Vorbereitung dauert einen Moment; das Archiv wird nach einigen Tagen gelöscht.',
     },
     version: {
       actions: 'Versionsnavigation',

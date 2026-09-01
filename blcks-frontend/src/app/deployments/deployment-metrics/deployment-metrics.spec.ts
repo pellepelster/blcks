@@ -9,7 +9,12 @@ import { DeploymentStore } from '../deployment-store';
 const DEPLOYMENT = {
   id: 'dep-dev',
   resourceId: 'dep-dev',
-  service: { id: '1', name: 'app', type: 'java-spring', supportsTakeout: false },
+  service: {
+    id: '1',
+    name: 'app',
+    type: 'java-spring',
+    capabilities: { requiresServer: true, supportsTakeout: false },
+  },
   environment: { id: 'env-dev', name: 'dev', tenant: 'tenant-1' },
   version: 3,
   status: 'ok',

@@ -12,6 +12,7 @@ import de.solidblocks.cloud.backend.metrics.MetricsRange
 import de.solidblocks.cloud.backend.model.NamedResourceReferenceResponse
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
+import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
 import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.services.pages.PagesService
 import de.solidblocks.cloud.controller.services.pages.model.CreatePageRequest
@@ -38,11 +39,13 @@ import org.springframework.web.bind.annotation.*
 import org.springframework.web.server.ResponseStatusException
 import java.io.IOException
 import java.util.*
+import de.solidblocks.cloud.controller.service.model.toResponse as capabilitiesToResponse
 
 @RestController
 @RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
 class PagesController(
     private val serviceService: ServiceService,
+    private val serviceManagerRegistry: ServiceManagerRegistry,
     private val caddyProxyManager: CaddyProxyManager,
     private val pagesService: PagesService,
     private val domainService: DomainService,
@@ -237,6 +240,7 @@ class PagesController(
             s3Endpoint = caddyProxyManager.s3Endpoint,
             accessKey = credentials.accessKey,
             secretKey = credentials.secretKey,
+            capabilities = serviceManagerRegistry.capabilities(page.type).capabilitiesToResponse(),
             endpoints =
                 listOf(
                     "${baseConfiguration.scheme()}://${

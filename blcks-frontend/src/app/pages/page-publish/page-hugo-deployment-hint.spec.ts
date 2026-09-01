@@ -8,6 +8,7 @@ const PAGE: PageResponse = {
   id: '1',
   name: 'my-site',
   type: 'pages',
+  capabilities: { requiresServer: false, supportsTakeout: true },
   status: 'ok',
   statusTone: 'ok',
   health: 'healthy',

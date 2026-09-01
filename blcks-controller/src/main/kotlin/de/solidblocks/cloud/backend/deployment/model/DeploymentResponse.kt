@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.deployment.model
 
+import de.solidblocks.cloud.controller.service.model.ServiceCapabilitiesResponse
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.status.StatusTone
@@ -24,12 +25,12 @@ data class DeploymentServiceResponse(
     val name: String,
     val type: String,
     /**
-     * Whether this type can export what it holds, which is what decides if the deployment
-     * offers an "Exports" tab at all. Answered here rather than by a list of type names the
-     * frontend keeps: only the type's manager knows, and a copy of that would go stale the
-     * first time a type gains or loses the ability.
+     * What the type of this service can do - whether it exports what it holds, whether it needs a
+     * machine. Answered here rather than by a list of type names the frontend keeps: only the
+     * type's manager knows, and a copy of that goes stale the first time a type gains or loses
+     * one of them.
      */
-    val supportsTakeout: Boolean,
+    val capabilities: ServiceCapabilitiesResponse,
 )
 
 data class DeploymentServerResponse(
@@ -44,8 +45,8 @@ data class DeploymentEnvironmentResponse(
     val tenant: String,
 )
 
-/** [supportsTakeout] is the service manager's answer for this deployment's type; see the field. */
-fun DeploymentEntity.toResponse(supportsTakeout: Boolean) =
+/** [capabilities] are the service manager's answer for this deployment's type; see the field. */
+fun DeploymentEntity.toResponse(capabilities: ServiceCapabilitiesResponse) =
     DeploymentResponse(
         id = id.uuid.toString(),
         resourceId = resourceId.id,
@@ -54,7 +55,7 @@ fun DeploymentEntity.toResponse(supportsTakeout: Boolean) =
                 service.id.uuid.toString(),
                 service.name.name,
                 service.type,
-                supportsTakeout,
+                capabilities,
             ),
         server = server?.let { DeploymentServerResponse(it.id.uuid.toString(), it.resourceId.id, it.name.name) },
         environment =

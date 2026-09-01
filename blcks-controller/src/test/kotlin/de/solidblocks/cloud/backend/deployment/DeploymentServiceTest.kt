@@ -2,6 +2,7 @@ package de.solidblocks.cloud.backend.deployment
 
 import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.entities.EnvironmentId
+import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.cloud.backend.Constants.JOB_DATA_ENTITY_ID_KEY
@@ -22,6 +23,7 @@ import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.services.ServicesRepository
 import de.solidblocks.core.artifact.ArtifactService
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -78,6 +80,28 @@ class DeploymentServiceTest
             contentType = "application/java-archive",
             permissions = adminPermissions(),
         ) { executableJarBytes(marker).inputStream() }
+
+        /**
+         * A java-spring service with an application selected, which is a type that runs on a
+         * server of its own - so the first deployment of it has to name a server type. It keeps
+         * the artifact, because every version this service is deployed at has to carry one.
+         */
+        private data class Deployable(
+            val service: ServiceId,
+            val environment: EnvironmentId,
+            val serverType: ServerTypeId,
+            val artifact: String,
+        )
+
+        private fun deployable(modelTestbed: ModelTestbed): Deployable {
+            val (service, environment) = javaSpringService(modelTestbed)
+            val artifact = storeJar(service, "first").id.uuid.toString()
+            writeConfiguration(service, artifact, "bar")
+            return Deployable(service, environment, modelTestbed.serverTypeFixture().serverType.id, artifact)
+        }
+
+        /** A version of its own to deploy, still carrying the application the type insists on. */
+        private fun Deployable.bump(marker: String) = writeConfiguration(service, artifact, marker)
 
         private fun javaSpringService(modelTestbed: ModelTestbed): Pair<ServiceId, EnvironmentId> {
             val fixture = modelTestbed.resourceGroupFixture()
@@ -136,7 +160,14 @@ class DeploymentServiceTest
             val fixture = modelTestbed.resourceGroupFixture()
             val serverType = modelTestbed.serverTypeFixture()
             val service =
-                servicesRepository.create(fixture.resourceGroup.id, randomName("service"), "pages", adminPermissions())
+                servicesRepository.create(
+                    fixture.resourceGroup.id,
+                    randomName("service"),
+                    JavaSpringService.TYPE,
+                    adminPermissions(),
+                )
+            val artifact = storeJar(service.id, "first")
+            writeConfiguration(service.id, artifact.id.uuid.toString(), "bar")
 
             val deployment =
                 deploymentService.create(
@@ -161,41 +192,91 @@ class DeploymentServiceTest
 
         @Test
         fun `create rejects a server type when an active deployment exists`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.resourceGroupFixture()
-            val serverType = modelTestbed.serverTypeFixture()
-            val service =
-                servicesRepository.create(fixture.resourceGroup.id, randomName("service"), "pages", adminPermissions())
-            deploymentService.create(service.id, fixture.environment.id, null, adminPermissions(), serverType.serverType.id)
-            bumpVersion(service.id)
+            val deployable = deployable(modelTestbed)
+            deploymentService.create(deployable.service, deployable.environment, null, adminPermissions(), deployable.serverType)
+            deployable.bump("baz")
 
-            shouldThrow<IllegalArgumentException> {
-                deploymentService.create(
-                    service.id,
-                    fixture.environment.id,
-                    null,
-                    adminPermissions(),
-                    serverType.serverType.id,
-                )
-            }
+            val error =
+                shouldThrow<ValidationErrorsException> {
+                    deploymentService.create(
+                        deployable.service,
+                        deployable.environment,
+                        null,
+                        adminPermissions(),
+                        deployable.serverType,
+                    )
+                }
+
+            error.errors.map { it.code } shouldBe listOf(ErrorCodes.ALREADY_DEPLOYED)
+            error.errors.map { it.field } shouldBe listOf("serverType")
+        }
+
+        /**
+         * The type answers whether a deployment of it runs on a machine, and a type that serves
+         * through shared infrastructure would have one booted, billed and never used.
+         */
+        @Test
+        fun `create refuses a server type for a service that runs on shared infrastructure`(modelTestbed: ModelTestbed) {
+            val fixture = fixture(modelTestbed)
+            val serverType = modelTestbed.serverTypeFixture()
+
+            val error =
+                shouldThrow<ValidationErrorsException> {
+                    deploymentService.create(
+                        fixture.service,
+                        fixture.environment,
+                        null,
+                        adminPermissions(),
+                        serverType.serverType.id,
+                    )
+                }
+
+            error.errors.map { it.code } shouldBe listOf(ErrorCodes.REJECTED)
+            error.errors.map { it.field } shouldBe listOf("serverType")
+            deploymentService.list(fixture.service, adminPermissions()).shouldBeEmpty()
+        }
+
+        /**
+         * Without one the deployment would provision nothing and report that it went well, which
+         * is the one outcome nobody can see.
+         */
+        @Test
+        fun `create refuses the first deployment of a service that needs a server without one`(modelTestbed: ModelTestbed) {
+            val deployable = deployable(modelTestbed)
+
+            val error =
+                shouldThrow<ValidationErrorsException> {
+                    deploymentService.create(deployable.service, deployable.environment, null, adminPermissions())
+                }
+
+            error.errors.map { it.code } shouldBe listOf(ErrorCodes.REQUIRED)
+            error.errors.map { it.field } shouldBe listOf("serverType")
+            deploymentService.list(deployable.service, adminPermissions()).shouldBeEmpty()
+        }
+
+        @Test
+        fun `a service on shared infrastructure deploys with no server at all`(modelTestbed: ModelTestbed) {
+            val fixture = fixture(modelTestbed)
+
+            val deployment = deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
+
+            deployment.server.shouldBeNull()
         }
 
         @Test
         fun `a redeployment keeps the previous deployment's server`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.resourceGroupFixture()
-            val serverType = modelTestbed.serverTypeFixture()
-            val service =
-                servicesRepository.create(fixture.resourceGroup.id, randomName("service"), "pages", adminPermissions())
+            val deployable = deployable(modelTestbed)
             val first =
                 deploymentService.create(
-                    service.id,
-                    fixture.environment.id,
+                    deployable.service,
+                    deployable.environment,
                     null,
                     adminPermissions(),
-                    serverType.serverType.id,
+                    deployable.serverType,
                 )
 
-            bumpVersion(service.id)
-            val second = deploymentService.create(service.id, fixture.environment.id, null, adminPermissions())
+            deployable.bump("baz")
+            val second = deploymentService.create(deployable.service, deployable.environment, null, adminPermissions())
 
             second.server.shouldNotBeNull().id shouldBe first.server!!.id
         }
@@ -277,7 +358,14 @@ class DeploymentServiceTest
             val firstVersion = writeConfiguration(service, first.id.uuid.toString(), "bar")
             writeConfiguration(service, second.id.uuid.toString(), "yolo")
 
-            val deployment = deploymentService.create(service, environment, firstVersion, adminPermissions())
+            val deployment =
+                deploymentService.create(
+                    service,
+                    environment,
+                    firstVersion,
+                    adminPermissions(),
+                    modelTestbed.serverTypeFixture().serverType.id,
+                )
 
             deployment.version shouldBe firstVersion
             val configuration = serviceService.getConfiguration(service, adminPermissions(), deployment.version)!!
@@ -398,7 +486,9 @@ class DeploymentServiceTest
             val artifact = storeJar(service, "first")
             val version = writeConfiguration(service, artifact.id.uuid.toString(), "bar")
 
-            deploymentService.create(service, environment, null, adminPermissions()).version shouldBe version
+            deploymentService
+                .create(service, environment, null, adminPermissions(), modelTestbed.serverTypeFixture().serverType.id)
+                .version shouldBe version
         }
 
         @Test

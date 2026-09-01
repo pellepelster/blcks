@@ -38,7 +38,12 @@ function deployment(id: string, environment: string, name: string): DeploymentRe
   return {
     id,
     resourceId: `dep-${name}`,
-    service: { id: SERVICE, name: 'blog', type: 'postgresql-standalone', supportsTakeout: true },
+    service: {
+      id: SERVICE,
+      name: 'blog',
+      type: 'postgresql-standalone',
+      capabilities: { requiresServer: false, supportsTakeout: true },
+    },
     environment: { id: environment, name, tenant: 'acme' },
     version: 1,
     status: 'ok',

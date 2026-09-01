@@ -30,6 +30,7 @@ describe('DeploymentWizard', () => {
     id: 'svc1',
     name: 'alpha',
     type: 'docker',
+    capabilities: { requiresServer: true, supportsTakeout: false },
     status: 'ok',
     statusTone: 'ok',
     health: 'healthy',
@@ -57,7 +58,12 @@ describe('DeploymentWizard', () => {
   const activeDeployment: DeploymentResponse = {
     id: 'dep1',
     resourceId: 'depres',
-    service: { id: 'svc1', name: 'alpha', type: 'docker', supportsTakeout: false },
+    service: {
+      id: 'svc1',
+      name: 'alpha',
+      type: 'docker',
+      capabilities: { requiresServer: true, supportsTakeout: false },
+    },
     server: { id: 'srv-1', resourceId: 'srvres', name: 'tenant1-default-alpha-srvres' },
     environment: { id: 'env1', name: 'default', tenant: 'tenant1' },
     version: 0,

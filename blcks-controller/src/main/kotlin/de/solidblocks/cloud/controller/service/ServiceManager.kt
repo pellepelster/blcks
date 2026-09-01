@@ -106,6 +106,16 @@ interface ServiceManager {
     fun metricRanges(): List<MetricsRange> = MetricsRange.entries
 
     /**
+     * Whether a deployment of this type runs on a server of its own.
+     *
+     * True by default, and on purpose: a type that runs on a machine and forgot to say so is
+     * refused a deployment it cannot fulfil, where the other default would let it deploy nothing
+     * and report that it went well. A type that serves through shared infrastructure - `pages`,
+     * out of its bucket through the ingress - overrides it.
+     */
+    val requiresServer: Boolean get() = true
+
+    /**
      * Whether this type can say if what it deployed answers. Only a type that says so gets a
      * [de.solidblocks.cloud.backend.deployment.DeploymentHealthCheckJob], because a job that can
      * report nothing would run every few seconds to report nothing.
