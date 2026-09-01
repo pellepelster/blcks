@@ -43,7 +43,11 @@
   />
 </div>
 
-@if (notFound()) {
+@if (loadError()) {
+  <div class="page">
+    <div class="alert alert-danger" role="alert">{{ t().javaSpring.version.errorText }}</div>
+  </div>
+} @else if (notFound()) {
   <div class="page">
     <div class="alert alert-danger" role="alert">{{ t().javaSpring.version.notFound }}</div>
   </div>

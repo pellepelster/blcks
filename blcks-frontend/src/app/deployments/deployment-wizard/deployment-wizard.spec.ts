@@ -154,6 +154,27 @@ describe('DeploymentWizard', () => {
     expect(el.textContent).not.toContain('7');
   });
 
+  // "this service has no stored version" and "the versions could not be read" lead the user
+  // to two different places, and only one of them is true here
+  it('says the versions could not be read rather than that there are none', () => {
+    const fixture = boot();
+    const el = fixture.nativeElement as HTMLElement;
+
+    (el.querySelector('.option') as HTMLButtonElement).click();
+    httpTesting
+      .expectOne((req) => req.url.includes('/services/svc1/versions'))
+      .flush('down', { status: 503, statusText: 'Service Unavailable' });
+    fixture.detectChanges();
+
+    primary(el).click(); // to the version step
+    fixture.detectChanges();
+
+    expect(el.querySelector('.alert-danger')?.textContent).toContain(
+      'Could not load the versions of this service.',
+    );
+    expect(el.textContent).not.toContain('has no stored');
+  });
+
   it('walks service → version → environment → server and posts the deployment with the chosen server type', () => {
     const fixture = boot();
     const el = walkToServerStep(fixture);

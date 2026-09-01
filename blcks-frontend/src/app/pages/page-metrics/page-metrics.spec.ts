@@ -157,16 +157,44 @@ describe('PageMetrics', () => {
   });
 
   it('re-requests the metrics when another range is selected', async () => {
-    const { el } = await open();
+    const { harness, el } = await open();
 
     const week = Array.from(el.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('7 d'),
     )!;
     week.click();
+    // the read follows the range signal, so it goes out on the next round of change detection
+    harness.detectChanges();
 
     const request = httpTesting.expectOne((req) => req.url.endsWith('/pages/1/metrics'));
     expect(request.request.params.get('range')).toBe('7d');
     request.flush(metricsResponse({ range: '7d' }));
+  });
+
+  // the buttons start a fresh read each, and the window the user picked last is the one
+  // that must end up drawn, whatever order the answers arrive in
+  it('draws the window picked last, not the answer that arrives last', async () => {
+    const { harness, el } = await open();
+
+    const button = (label: string) =>
+      Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes(label))!;
+
+    button('7 d').click();
+    harness.detectChanges();
+    button('30 d').click();
+    harness.detectChanges();
+
+    // switchMap cancelled the 7d read, so only the newest window is still asking
+    const asked = httpTesting.match((req) => req.url.endsWith('/pages/1/metrics'));
+    expect(asked.map((request) => request.request.params.get('range'))).toEqual(['7d', '30d']);
+    expect(asked.filter((request) => !request.cancelled)).toHaveLength(1);
+
+    const live = asked.find((request) => !request.cancelled)!;
+    expect(live.request.params.get('range')).toBe('30d');
+    live.flush(metricsResponse({ range: '30d' }));
+    harness.detectChanges();
+
+    expect(el.querySelector('.alert-danger')).toBeNull();
   });
 
   // identity must never be colour alone: the legend is the accessible twin of the fills

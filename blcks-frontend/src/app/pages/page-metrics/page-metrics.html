@@ -19,7 +19,9 @@
     </div>
   </div>
 
-  @if (loadError()) {
+  @if (loading() && !metrics()) {
+    <p class="text-muted">{{ t().common.loading }}</p>
+  } @else if (loadError()) {
     <div class="alert alert-danger" role="alert">{{ t().pages.metrics.errorText }}</div>
   } @else if (metrics(); as m) {
     <div class="metrics-kpis mb-3">

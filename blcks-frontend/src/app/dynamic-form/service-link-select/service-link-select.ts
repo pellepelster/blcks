@@ -50,6 +50,8 @@ export class ServiceLinkSelect implements OnInit {
   /** Every service of the tenant, so a stored link can be shown by name and the picker filled. */
   protected readonly all = signal<ServiceResponse[]>([]);
   protected readonly loadFailed = signal(false);
+  /** True until the services land: a stored link has no name to show before that. */
+  protected readonly loading = signal(true);
 
   /** The groups each linked or picked service offers, keyed by service id. */
   protected readonly offered = signal<Record<string, ServiceLinkGroupResponse[]>>({});
@@ -82,15 +84,20 @@ export class ServiceLinkSelect implements OnInit {
 
   ngOnInit(): void {
     if (!this.serviceId()) {
+      this.loading.set(false);
       return;
     }
     this.services.list().subscribe({
       next: (services) => {
         this.all.set(services);
+        this.loading.set(false);
         // the stored links show their variables straight away, not only after a dialog
         this.links().forEach((link) => this.loadGroups(link.service));
       },
-      error: () => this.loadFailed.set(true),
+      error: () => {
+        this.loadFailed.set(true);
+        this.loading.set(false);
+      },
     });
   }
 

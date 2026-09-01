@@ -49,6 +49,8 @@ export class ArtifactUpload implements OnInit {
   protected readonly generations = signal<ArtifactResponse[]>([]);
   protected readonly uploading = signal(false);
   protected readonly loadFailed = signal(false);
+  /** True until the listing lands: "nothing uploaded yet" is only true once it has. */
+  protected readonly loading = signal(true);
   /** Client-side refusal (too large, wrong type) or a failed upload. */
   protected readonly uploadError = signal('');
 
@@ -142,11 +144,19 @@ export class ArtifactUpload implements OnInit {
 
   private load(): void {
     if (!this.serviceId()) {
+      this.loading.set(false);
       return;
     }
+    this.loading.set(true);
     this.artifacts.listServiceArtifacts(this.serviceId(), this.option().artifactType).subscribe({
-      next: (artifacts) => this.generations.set(artifacts),
-      error: () => this.loadFailed.set(true),
+      next: (artifacts) => {
+        this.generations.set(artifacts);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.loadFailed.set(true);
+        this.loading.set(false);
+      },
     });
   }
 }

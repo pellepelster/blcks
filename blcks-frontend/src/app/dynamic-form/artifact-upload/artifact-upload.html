@@ -17,6 +17,8 @@
       <div class="alert alert-danger mb-2" role="alert">
         {{ t().dynamicForm.artifact.loadFailed }}
       </div>
+    } @else if (loading()) {
+      <p class="text-muted mb-2">{{ t().common.loading }}</p>
     } @else {
       <p class="text-muted mb-2">{{ t().dynamicForm.artifact.empty }}</p>
     }

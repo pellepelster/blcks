@@ -3,7 +3,7 @@ import { ActivatedRoute } from '@angular/router';
 
 import { PageMetricsResponse, PagesControllerService } from '../../api';
 import { type Messages, Translations } from '../../i18n';
-import { formatBytes, formatCount, formatPercent, load } from '../../shared';
+import { formatBytes, formatCount, formatPercent, loadOn } from '../../shared';
 import { TimeSeries, TimeSeriesChart } from '../../shared/charts';
 import {
   BYTES_COLOR,
@@ -147,11 +147,7 @@ export class PageMetrics {
   });
 
   protected select(range: MetricsRange): void {
-    if (this.range() === range) {
-      return;
-    }
     this.range.set(range);
-    this.reload();
   }
 
   protected total(metrics: PageMetricsResponse): string {
@@ -163,14 +159,12 @@ export class PageMetrics {
   }
 
   constructor() {
-    this.reload();
-  }
-
-  // loaded once per range rather than polled: a chart that rebuilds its datasets under
-  // a hovered tooltip is worse than one that is a minute stale. `poll` from shared/load
-  // is the one-line change if a live tab is ever wanted.
-  private reload(): void {
-    load(this.pagesService.getPageMetrics(this.id, this.range()), {
+    // Read once per window rather than polled: a chart that rebuilds its datasets under a
+    // hovered tooltip is worse than one that is a minute stale. `poll` from shared/load is
+    // the one-line change if a live tab is ever wanted. Driven off the range signal, so the
+    // window the user picked last is the one that ends up drawn, whatever order the
+    // answers arrive in.
+    loadOn(this.range, (range) => this.pagesService.getPageMetrics(this.id, range), {
       loading: this.loading,
       error: this.loadError,
       value: this.metrics,

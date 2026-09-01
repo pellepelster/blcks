@@ -50,6 +50,10 @@
           <h2 class="h6 mb-3">{{ t().deployments.wizard.selectVersion }}</h2>
           @if (versionsLoading()) {
             <p class="text-muted mb-0">{{ t().deployments.wizard.loadingVersions }}</p>
+          } @else if (versionsError()) {
+            <div class="alert alert-danger" role="alert">
+              {{ t().deployments.wizard.versionsErrorText }}
+            </div>
           } @else if (versions().length === 0) {
             <p class="text-muted mb-0">{{ t().deployments.wizard.noVersions }}</p>
           } @else {

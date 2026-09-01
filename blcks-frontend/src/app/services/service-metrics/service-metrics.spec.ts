@@ -193,12 +193,12 @@ describe('ServiceMetrics', () => {
     const fresh = httpTesting.expectOne((req) => req.params.get('range') === '24h');
 
     fresh.flush(metrics([1, 2]));
-    stale.flush(metrics([90, 90]));
+    // the window the user left answers last, and with readings that render unmistakably
+    stale.flush(metrics([null, null]));
     fixture.detectChanges();
 
     // the late answer for 1h is dropped, so the charts still show what 24h answered
     expect(el.textContent).toContain('CPU used');
-    expect(el.querySelector('.alert-danger')).toBeNull();
     expect(el.textContent).not.toContain('no measurements yet');
   });
 

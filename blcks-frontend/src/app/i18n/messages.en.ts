@@ -203,6 +203,7 @@ export const en = {
       noServices: 'No services available. Create a service first.',
       selectVersion: 'Select a version',
       loadingVersions: 'Loading versions…',
+      versionsErrorText: 'Could not load the versions of this service.',
       noVersions:
         'This service has no stored configuration versions - its current configuration will be deployed.',
       selectEnvironment: 'Select an environment',
@@ -285,6 +286,7 @@ export const en = {
       newer: 'Newer version',
       current: 'Current version',
       notFound: 'This version does not exist.',
+      errorText: 'Could not load the version history.',
     },
   },
   postgresql: {
@@ -615,6 +617,10 @@ export const en = {
       generation: 'Version {generation}',
       tooLarge: 'The file is larger than {size}.',
       wrongType: 'Only {accept} files can be uploaded.',
+    },
+    entityList: {
+      noSource: "No entity source registered for '{entity}'.",
+      loadFailed: 'Could not load {label}.',
     },
     environmentEntityList: {
       environment: 'Environment',
