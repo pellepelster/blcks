@@ -61,9 +61,9 @@ class DeploymentDiffJobTest
         @Test
         fun `onDiff leaves a deployment that is past its first apply alone`(modelTestbed: ModelTestbed) {
             val deployment = deployment(modelTestbed)
-            entityStatusService.updateStatus(deployment, DeploymentStatus.ok)
+            entityStatusService.updateStatus(deployment, DeploymentStatus.idle)
 
-            job.onDiff(deployment, DeploymentStatus.ok)
+            job.onDiff(deployment, DeploymentStatus.idle)
 
             scheduler.hasJob("DeploymentApplyJob", deployment) shouldBe false
         }
@@ -87,6 +87,6 @@ class DeploymentDiffJobTest
             val parent = job.parentEntity(deployment).shouldNotBeNull()
             parent.reference.id shouldBe fixture.server.id
             // the gate reads the raw status timeline, so the binding to the server's vocabulary matters
-            parent.statusOf("ok") shouldBe ServerStatus.ok
+            parent.statusOf("idle") shouldBe ServerStatus.idle
         }
     }

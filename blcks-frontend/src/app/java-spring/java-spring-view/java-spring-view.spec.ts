@@ -68,7 +68,7 @@ describe('JavaSpringView', () => {
             deployment: 'dep-1',
             environment: { id: 'environment-1', resourceId: 'env0000000001', name: 'default' },
             version: 1,
-            status: 'ok',
+            status: 'idle',
             statusTone: 'ok',
             health: 'healthy',
             healthTimestamp: '2026-08-09T11:00:00Z',
@@ -101,7 +101,9 @@ describe('JavaSpringView', () => {
     expect(el.querySelector('.page-subtitle')).toBeNull();
     expect(el.textContent).toContain('Created');
     expect(el.textContent).toContain('Updated');
-    expect(el.querySelectorAll('.status-text-running')).toHaveLength(2); // status + health
+    // the health alone is green; a status with nothing to do is quiet
+    expect(el.querySelectorAll('.status-text-running')).toHaveLength(1);
+    expect(el.querySelector('.status-text-stopped')?.textContent).toContain('idle');
     // what the service is set to run, and what it says while it runs
     const tabs = Array.from(el.querySelectorAll('.tab-nav .nav-link')).map((tab) =>
       tab.textContent?.trim(),

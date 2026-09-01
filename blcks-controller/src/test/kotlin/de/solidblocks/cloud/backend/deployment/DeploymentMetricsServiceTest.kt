@@ -370,7 +370,7 @@ class DeploymentMetricsServiceTest {
                 ),
             created = NOW,
             health = detachedHealth(timestamp = NOW),
-            status = detachedStatus(DeploymentStatus.ok, timestamp = NOW),
+            status = detachedStatus(DeploymentStatus.idle, timestamp = NOW),
         )
     }
 

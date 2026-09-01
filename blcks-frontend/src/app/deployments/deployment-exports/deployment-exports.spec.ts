@@ -46,7 +46,7 @@ function deployment(id: string, environment: string, name: string): DeploymentRe
     },
     environment: { id: environment, name, tenant: 'acme' },
     version: 1,
-    status: 'ok',
+    status: 'idle',
     statusTone: 'ok',
     health: 'healthy',
     created: '2026-08-01T10:00:00Z',
@@ -136,7 +136,8 @@ describe('DeploymentExports', () => {
 
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('tko-abc123');
-    expect(el.querySelector('.status-text-running')?.textContent).toContain('finished');
+    // finished is an end state with nothing going on, quiet like every ok-toned status
+    expect(el.querySelector('.status-text-stopped')?.textContent).toContain('finished');
     expect(el.textContent).toContain('3.6 MB');
     expect(el.textContent).toContain('Download');
 

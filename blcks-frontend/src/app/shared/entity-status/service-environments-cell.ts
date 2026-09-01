@@ -7,6 +7,9 @@ import { healthTone, statusTone, StatusTone } from './status-tone';
 /** The health of a type that takes no readings; the backend reports it, see `reportedHealth`. */
 const NOT_CHECKED = 'not_checked';
 
+/** The status tone of nothing to do; it says nothing about the chip, see `TONE_COLORS`. */
+const QUIET_STATUS = 'ok';
+
 /** How bad a tone is, so a chip can take the worse of the two it carries. */
 const SEVERITY: Record<StatusTone, number> = {
   running: 0,
@@ -61,15 +64,18 @@ export class ServiceEnvironmentsCell {
 
   protected readonly chips = computed<EnvironmentChip[]>(() =>
     this.environments().map((environment) => {
-      const status = statusTone(environment.statusTone);
-      // a type that takes no readings has none to weigh: counting it would paint every page grey
+      // A quiet status has nothing to weigh: the chip is the health's colour unless work is going
+      // on or failed. A type that takes no readings has no health to weigh either - counting it
+      // would paint every page grey for the wrong reason. With neither, grey is what is known.
+      const status =
+        environment.statusTone === QUIET_STATUS ? null : statusTone(environment.statusTone);
       const health = environment.health === NOT_CHECKED ? null : healthTone(environment.health);
       const labels = this.t().common;
 
       return {
         key: environment.deployment,
         name: environment.environment.name ?? '',
-        tone: health && SEVERITY[health] > SEVERITY[status] ? health : status,
+        tone: worseOf(status, health),
         title: [
           `v${environment.version}`,
           labels.statusValue[environment.status as keyof typeof labels.statusValue] ??
@@ -79,5 +85,14 @@ export class ServiceEnvironmentsCell {
         ].join(' · '),
       };
     }),
+  );
+}
+
+/** The worse of the tones that are there; `stopped` when neither says anything. */
+function worseOf(...tones: (StatusTone | null)[]): StatusTone {
+  const present = tones.filter((tone): tone is StatusTone => tone !== null);
+  return present.reduce(
+    (worst, tone) => (SEVERITY[tone] > SEVERITY[worst] ? tone : worst),
+    present[0] ?? 'stopped',
   );
 }

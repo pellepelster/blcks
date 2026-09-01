@@ -176,6 +176,17 @@ given the value element while the secret is shown. A secret inside a command or 
 snippet stays in the snippet: it is copied as one block, and a masked word in the middle of a
 command reads as part of the command.
 
+## A status colour says activity, a health colour says wellbeing
+
+A status is what the reconciliation jobs record: work outstanding (`pending`, amber), work
+happening (`working`, yellow), work that failed (`error`, red) - or nothing to do. Health is
+whether the thing answers. The two sit side by side everywhere, so they must not share a
+colour for different reasons: a status with nothing to do is painted grey like `unknown`, and
+green is health's alone. `TONE_COLORS` in `status-tone.ts` is the one place that decides this.
+
+A deployment and a server call that quiet state `idle`, not `ok` - a word that promises a
+judgment the colour withdraws.
+
 ## An entity is named the way a reader knows it
 
 A service type addresses routes, endpoints and views, so it stays as it is wherever it

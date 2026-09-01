@@ -39,7 +39,7 @@ function deployment(environment: string, version: number, supersededBy?: string)
     service: { id: 'service-1', name: 'orders', type: 'postgresql-standalone' },
     environment: { id: `env-${environment}`, name: environment, tenant: 'tenant-1' },
     version,
-    status: 'ok',
+    status: 'idle',
     statusTone: 'ok',
     health: 'healthy',
     created: '2026-08-09T10:00:00Z',

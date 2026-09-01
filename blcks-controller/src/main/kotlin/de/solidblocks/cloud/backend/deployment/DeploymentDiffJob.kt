@@ -34,7 +34,7 @@ class DeploymentDiffJob(
         applicationContext,
         repository,
         DeploymentDiffJob::class,
-        DeploymentStatus.ok,
+        DeploymentStatus.idle,
         DeploymentStatus.pending,
         DeploymentStatus.error,
     ) {

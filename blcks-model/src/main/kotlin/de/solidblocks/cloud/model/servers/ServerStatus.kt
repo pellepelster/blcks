@@ -19,6 +19,12 @@ enum class ServerStatus(
 
     /** An apply is running right now. */
     working(StatusTone.working),
-    ok(StatusTone.ok),
+
+    /**
+     * The diff found nothing to do, or an apply just finished. Says only that no work is going on -
+     * whether the machine answers is its health. Tone `ok` still, which is what a deployment
+     * gating on its server reads as "reconciled".
+     */
+    idle(StatusTone.ok),
     error(StatusTone.error),
 }

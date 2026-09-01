@@ -896,7 +896,7 @@ class LogTextTest {
                 environment = ENVIRONMENT_REFERENCE,
                 created = TIMESTAMP,
                 health = HEALTH,
-                status = StatusEntity(StatusId(ID), ID, DeploymentStatus.ok, TIMESTAMP),
+                status = StatusEntity(StatusId(ID), ID, DeploymentStatus.idle, TIMESTAMP),
             )
 
         private val SERVICE_ENVIRONMENT =

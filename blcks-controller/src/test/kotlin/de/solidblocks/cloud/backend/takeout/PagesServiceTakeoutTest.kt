@@ -326,7 +326,7 @@ class PagesServiceTakeoutTest {
             environment = page.environment.toReference(),
             created = NOW,
             health = health(),
-            status = detachedStatus(DeploymentStatus.ok, timestamp = NOW),
+            status = detachedStatus(DeploymentStatus.idle, timestamp = NOW),
         )
     }
 

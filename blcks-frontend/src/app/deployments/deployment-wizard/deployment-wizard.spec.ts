@@ -68,7 +68,7 @@ describe('DeploymentWizard', () => {
     server: { id: 'srv-1', resourceId: 'srvres', name: 'tenant1-default-alpha-srvres' },
     environment: { id: 'env1', name: 'default', tenant: 'tenant1' },
     version: 0,
-    status: 'ok',
+    status: 'idle',
     statusTone: 'ok',
     health: 'healthy',
     created: '2026-08-09T10:00:00Z',

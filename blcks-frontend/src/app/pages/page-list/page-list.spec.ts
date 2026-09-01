@@ -15,7 +15,7 @@ const ENVIRONMENT_STATUS: ServiceEnvironmentStatusResponse[] = [
     deployment: 'dep-1',
     environment: { id: 'env-1', resourceId: 'env0000000001', name: 'default' },
     version: 1,
-    status: 'ok',
+    status: 'idle',
     statusTone: 'ok',
     health: 'not_checked',
     healthTimestamp: '2026-08-09T11:00:00Z',
@@ -94,9 +94,10 @@ describe('PageList', () => {
     expect(el.textContent).toContain('docs');
     const chips = [...el.querySelectorAll('.env-chips .status')];
     expect(chips.map((chip) => chip.textContent?.trim())).toEqual(['default', 'default']);
-    expect(chips[0].className).toContain('status-running');
-    // a page takes no health readings, so the chip weighs its rollout alone and says so on hover
-    expect(chips[0].getAttribute('title')).toBe('v1 · ok · not checked');
+    // a page takes no health readings and its rollout has nothing to do: the chip has nothing to
+    // say and is grey rather than green, and says so on hover
+    expect(chips[0].className).toContain('status-stopped');
+    expect(chips[0].getAttribute('title')).toBe('v1 · idle · not checked');
   });
 
   it('offers to add a page through the preselected service wizard', () => {

@@ -9,7 +9,7 @@ function row(overrides: Record<string, unknown> = {}) {
     deployment: 'dep-default',
     environment: { id: 'env-1', resourceId: 'env0000000001', name: 'default' },
     version: 3,
-    status: 'ok',
+    status: 'idle',
     statusTone: 'ok',
     health: 'healthy',
     healthTimestamp: '2026-08-09T11:00:00Z',
@@ -48,10 +48,9 @@ describe('EntityOverviewPanel', () => {
     expect(el.textContent).toContain('example.com');
     expect(el.textContent).toContain('Created');
     expect(el.textContent).toContain('Updated');
-    // Two running-toned values on the line: the status text is the first.
-    const running = el.querySelectorAll('.status-text-running');
-    expect(running[0].textContent).toContain('ok');
-    expect(running[1].textContent).toContain('healthy');
+    // a status with nothing to do is quiet; the health beside it is the green one
+    expect(el.querySelector('.status-text-stopped')?.textContent).toContain('ok');
+    expect(el.querySelector('.status-text-running')?.textContent).toContain('healthy');
     // name/status/health on the first line, created/updated on the second
     const lines = el.querySelectorAll('.card-body > div');
     expect(lines).toHaveLength(2);
@@ -133,7 +132,7 @@ describe('EntityOverviewPanel', () => {
       expect(rollup.textContent).toContain('staging');
       expect(rollup.textContent).toContain('v2');
       // coloured by the tone the backend classified, as everywhere else
-      expect(rollup.querySelector('.status-text-running')?.textContent).toContain('ok');
+      expect(rollup.querySelector('.status-text-stopped')?.textContent).toContain('idle');
       expect(rollup.querySelector('.status-text-provisioning')?.textContent).toContain('working');
     });
 

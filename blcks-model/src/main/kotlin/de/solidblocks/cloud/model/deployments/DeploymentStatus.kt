@@ -15,7 +15,13 @@ enum class DeploymentStatus(
 
     /** An apply is running right now. */
     working(StatusTone.working),
-    ok(StatusTone.ok),
+
+    /**
+     * The diff found nothing to do, or an apply just finished. Says only that no work is going on -
+     * whether what was rolled out answers is the deployment's health. Tone `ok` still, which is
+     * what a job gating on its parent reads as "reconciled".
+     */
+    idle(StatusTone.ok),
     error(StatusTone.error),
     ;
 

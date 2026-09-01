@@ -58,7 +58,7 @@ describe('ServiceList', () => {
               deployment: 'dep-1',
               environment: { id: 'env-1', resourceId: 'env0000000001', name: 'default' },
               version: 1,
-              status: 'ok',
+              status: 'idle',
               statusTone: 'ok',
               health: 'not_checked',
               healthTimestamp: '2026-08-09T11:00:00Z',
@@ -78,7 +78,8 @@ describe('ServiceList', () => {
 
     const chips = [...el.querySelectorAll('.env-chips .status')];
     expect(chips.map((chip) => chip.textContent?.trim())).toEqual(['default']);
-    expect(chips[0].className).toContain('status-running');
+    // a page takes no health readings and has nothing to do: grey, since green is health's alone
+    expect(chips[0].className).toContain('status-stopped');
     // the second service runs nowhere, which the row says rather than showing a green word
     expect(el.textContent).toContain('Not deployed anywhere yet');
   });

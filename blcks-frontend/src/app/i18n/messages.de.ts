@@ -57,6 +57,7 @@ export const de: Messages = {
     },
     statusValue: {
       ok: 'ok',
+      idle: 'ruhend',
       working: 'in Arbeit',
       pending: 'ausstehend',
       error: 'Fehler',

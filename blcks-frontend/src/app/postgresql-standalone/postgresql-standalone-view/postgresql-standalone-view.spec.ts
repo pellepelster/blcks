@@ -104,7 +104,7 @@ describe('PostgresqlStandaloneView', () => {
             deployment: 'dep-1',
             environment: { id: 'environment-1', resourceId: 'env0000000001', name: 'default' },
             version: 1,
-            status: 'ok',
+            status: 'idle',
             statusTone: 'ok',
             health: 'healthy',
             healthTimestamp: '2026-08-09T11:00:00Z',
@@ -135,7 +135,9 @@ describe('PostgresqlStandaloneView', () => {
     expect(el.textContent).toContain('orders');
     expect(el.textContent).toContain('Created');
     expect(el.textContent).toContain('Updated');
-    expect(el.querySelectorAll('.status-text-running')).toHaveLength(2); // status + health
+    // the health alone is green; a status with nothing to do is quiet
+    expect(el.querySelectorAll('.status-text-running')).toHaveLength(1);
+    expect(el.querySelector('.status-text-stopped')?.textContent).toContain('idle');
     const tabs = Array.from(el.querySelectorAll('.tab-nav .nav-link')).map((tab) =>
       tab.textContent?.trim(),
     );
@@ -333,7 +335,7 @@ describe('PostgresqlStandaloneView', () => {
       },
       environment: { id: `env-${environment}`, name: environment, tenant: 'tenant-1' },
       version: 0,
-      status: 'ok',
+      status: 'idle',
       statusTone: 'ok',
       health: 'healthy',
       created: '2026-08-09T10:00:00Z',

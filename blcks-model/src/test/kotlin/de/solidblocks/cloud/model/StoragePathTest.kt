@@ -152,7 +152,7 @@ class StoragePathTest {
                 environment = ENVIRONMENT,
                 created = TIMESTAMP,
                 health = HealthEntity(HealthId(ID), ID, HealthStatus.healthy, TIMESTAMP),
-                status = StatusEntity(StatusId(ID), ID, DeploymentStatus.ok, TIMESTAMP),
+                status = StatusEntity(StatusId(ID), ID, DeploymentStatus.idle, TIMESTAMP),
             )
     }
 }

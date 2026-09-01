@@ -102,7 +102,7 @@ describe('PageView', () => {
             deployment: 'dep-1',
             environment: { id: 'environment-1', resourceId: 'env0000000001', name: 'default' },
             version: 1,
-            status: 'ok',
+            status: 'idle',
             statusTone: 'ok',
             health: 'not_checked',
             healthTimestamp: '2026-08-09T11:00:00Z',
@@ -138,10 +138,11 @@ describe('PageView', () => {
     // pair - which is written `ok` and `healthy` for every service whatever runs
     expect(el.textContent).toContain('Deployed in');
     expect(el.querySelector('.deployment-rollup')?.textContent).toContain('default');
-    expect(el.querySelector('.status-text-running')?.textContent).toContain('ok');
-    // a page has no health check, so its row says so instead of showing an unknown
+    // nothing to do is quiet, not green; green is health's alone, and a page has no health check,
+    // so its row says so instead of showing an unknown - and nothing on the page is green
+    expect(el.querySelector('.status-text-stopped')?.textContent).toContain('idle');
     expect(el.textContent).toContain('not checked');
-    expect(el.querySelectorAll('.status-text-running')).toHaveLength(1);
+    expect(el.querySelectorAll('.status-text-running')).toHaveLength(0);
     expect(el.querySelectorAll('.tab-nav .nav-link')).toHaveLength(5);
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Configuration');
     expect(el.querySelector('input')).toBeNull();
@@ -179,7 +180,7 @@ describe('PageView', () => {
     expect(el.textContent).toContain('s3://tenant1-default-my-site');
     expect(el.textContent).toContain('endpoint=http://s3.blcks.local');
     // the summary stays visible above the tabs
-    expect(el.querySelector('.status-text-running')?.textContent).toContain('ok');
+    expect(el.querySelector('.status-text-stopped')?.textContent).toContain('idle');
   });
 
   it('groups the addresses by the environment they reach', async () => {

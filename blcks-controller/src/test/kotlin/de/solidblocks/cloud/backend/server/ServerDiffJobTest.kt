@@ -45,9 +45,9 @@ class ServerDiffJobTest
         @Test
         fun `onDiff leaves a server that is past its first apply alone`(modelTestbed: ModelTestbed) {
             val server = server(modelTestbed)
-            entityStatusService.updateStatus(server, ServerStatus.ok)
+            entityStatusService.updateStatus(server, ServerStatus.idle)
 
-            job.onDiff(server, ServerStatus.ok)
+            job.onDiff(server, ServerStatus.idle)
 
             scheduler.hasJob("ServerApplyJob", server) shouldBe false
         }

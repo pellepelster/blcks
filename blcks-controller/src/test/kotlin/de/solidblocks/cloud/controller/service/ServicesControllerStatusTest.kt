@@ -70,7 +70,7 @@ class ServicesControllerStatusTest
             val service = createPage(serviceService, tenant, "my-service")
             val environment = environmentService.getDefault(tenant.id, adminPermissions())!!
             val deployment = deploymentService.create(service.id, environment.id, null, tenant.permissions)
-            seedOkStatus(entityStatusService, entityHealthService, deployment, DeploymentStatus.ok)
+            seedOkStatus(entityStatusService, entityHealthService, deployment, DeploymentStatus.idle)
 
             val response = controller.status(tenantPrincipal(tenant), service.id.uuid)
 
@@ -78,7 +78,7 @@ class ServicesControllerStatusTest
             answered.environment.name shouldBe environment.name.name
             answered.deployment shouldBe deployment.id.uuid.toString()
             answered.version shouldBe deployment.version
-            answered.status shouldBe DeploymentStatus.ok
+            answered.status shouldBe DeploymentStatus.idle
             answered.statusTone shouldBe StatusTone.ok
             // a page takes no readings, so its row says that rather than reporting one
             answered.health shouldBe HEALTH_NOT_CHECKED
@@ -98,14 +98,14 @@ class ServicesControllerStatusTest
             val deployed = createPage(serviceService, tenant, "deployed")
             val nowhere = createPage(serviceService, tenant, "nowhere")
             val deployment = deploymentService.create(deployed.id, environment.id, null, tenant.permissions)
-            seedOkStatus(entityStatusService, entityHealthService, deployment, DeploymentStatus.ok)
+            seedOkStatus(entityStatusService, entityHealthService, deployment, DeploymentStatus.idle)
 
             val listed = controller.list(tenantPrincipal(tenant)).associateBy { it.name }
 
             val answered = listed.getValue("deployed").environmentStatus.single()
             answered.environment.name shouldBe environment.name.name
             answered.deployment shouldBe deployment.id.uuid.toString()
-            answered.status shouldBe DeploymentStatus.ok
+            answered.status shouldBe DeploymentStatus.idle
             answered.health shouldBe HEALTH_NOT_CHECKED
             // a service that runs nowhere says so with an empty list rather than a green word
             listed.getValue("nowhere").environmentStatus.shouldBeEmpty()

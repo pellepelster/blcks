@@ -27,7 +27,7 @@ class ServerDiffJob(
         applicationContext,
         repository,
         ServerDiffJob::class,
-        ServerStatus.ok,
+        ServerStatus.idle,
         ServerStatus.pending,
         ServerStatus.error,
     ) {

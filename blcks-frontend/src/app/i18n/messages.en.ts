@@ -75,6 +75,7 @@ export const en = {
     // English words. An unmapped value falls through to the raw string.
     statusValue: {
       ok: 'ok',
+      idle: 'idle',
       working: 'working',
       pending: 'pending',
       error: 'error',

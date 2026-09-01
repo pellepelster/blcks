@@ -47,7 +47,7 @@ describe('DeploymentView', () => {
           },
           environment: { id: 'e1', name: 'default', tenant: 'acme' },
           version: 3,
-          status: 'ok',
+          status: 'idle',
           statusTone: 'ok',
           health: 'healthy',
           created: '2026-08-09T10:00:00Z',
@@ -85,7 +85,7 @@ describe('DeploymentView', () => {
     const el = harness.fixture.nativeElement as HTMLElement;
     expect(el.querySelector('h1')?.textContent).toContain('checkout v3');
     expect(el.textContent).toContain('default');
-    expect(el.querySelector('.status-text-running')?.textContent).toContain('ok');
+    expect(el.querySelector('.status-text-stopped')?.textContent).toContain('idle');
     expect(
       Array.from(el.querySelectorAll('.tab-nav .nav-link')).map((tab) => tab.textContent?.trim()),
     ).toEqual(['Logs', 'Metrics']);

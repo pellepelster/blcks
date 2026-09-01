@@ -14,8 +14,13 @@ export type StatusTone = 'running' | 'provisioning' | 'degraded' | 'failed' | 's
  */
 export type EntityStatusTone = 'ok' | 'pending' | 'working' | 'error' | 'unknown';
 
+/**
+ * A status colour says whether work is going on, a health colour says whether the thing answers.
+ * So `ok` - the diff found nothing to do - is as quiet as `unknown`: painted green it read as a
+ * second health, beside the real one, saying the same thing for a different reason.
+ */
 const TONE_COLORS: Record<EntityStatusTone, StatusTone> = {
-  ok: 'running',
+  ok: 'stopped',
   // work outstanding, nothing doing it yet - apart from the amber of work in flight
   pending: 'degraded',
   working: 'provisioning',

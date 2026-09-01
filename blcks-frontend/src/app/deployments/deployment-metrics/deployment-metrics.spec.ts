@@ -17,7 +17,7 @@ const DEPLOYMENT = {
   },
   environment: { id: 'env-dev', name: 'dev', tenant: 'tenant-1' },
   version: 3,
-  status: 'ok',
+  status: 'idle',
   statusTone: 'ok',
   health: 'healthy',
   created: '2026-08-09T10:00:00Z',

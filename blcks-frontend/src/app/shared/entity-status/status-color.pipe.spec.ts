@@ -5,7 +5,8 @@ describe('StatusColorPipe', () => {
   const pipe = new StatusColorPipe();
 
   it('maps every status tone to its text class', () => {
-    expect(pipe.transform('ok')).toBe('status-text-running');
+    // nothing to do is quiet, not green: green beside a health would read as a second one
+    expect(pipe.transform('ok')).toBe('status-text-stopped');
     expect(pipe.transform('pending')).toBe('status-text-degraded');
     expect(pipe.transform('working')).toBe('status-text-provisioning');
     expect(pipe.transform('error')).toBe('status-text-failed');

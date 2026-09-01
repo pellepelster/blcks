@@ -30,7 +30,7 @@ class DeploymentApplyJob(
         applicationContext,
         repository,
         DeploymentApplyJob::class,
-        DeploymentStatus.ok,
+        DeploymentStatus.idle,
         DeploymentStatus.working,
         DeploymentStatus.error,
     ) {

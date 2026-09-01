@@ -28,7 +28,7 @@ describe('JavaSpringList', () => {
           deployment: 'dep-1',
           environment: { id: 'env-1', resourceId: 'env0000000001', name: 'default' },
           version: 1,
-          status: 'ok',
+          status: 'idle',
           statusTone: 'ok',
           health: 'healthy',
           healthTimestamp: '2026-08-09T11:00:00Z',
@@ -74,8 +74,9 @@ describe('JavaSpringList', () => {
 
     const chips = [...el.querySelectorAll('.env-chips .status')];
     expect(chips.map((chip) => chip.textContent?.trim())).toEqual(['default']);
+    // green is the health's: the status has nothing to do and says nothing about the chip
     expect(chips[0].className).toContain('status-running');
-    expect(chips[0].getAttribute('title')).toBe('v1 · ok · healthy');
+    expect(chips[0].getAttribute('title')).toBe('v1 · idle · healthy');
   });
 
   it('links a service to its view', () => {

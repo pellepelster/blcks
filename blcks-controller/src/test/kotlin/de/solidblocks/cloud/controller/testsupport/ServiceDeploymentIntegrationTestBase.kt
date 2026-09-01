@@ -245,7 +245,7 @@ abstract class ServiceDeploymentIntegrationTestBase(
                 .pollInterval(ofSeconds(10))
                 .until({ deploymentStatus(api, deployment) }, { it !in UNSETTLED })
 
-        settled shouldBe DeploymentStatus.ok
+        settled shouldBe DeploymentStatus.idle
 
         // Ansible's own recap of that run - the roles now diff against the recorded outcome of
         // the previous run, but the recap is the primary evidence that they ran.

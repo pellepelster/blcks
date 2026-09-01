@@ -102,7 +102,7 @@ class FullIntegrationTest
             await withPollInterval (ofSeconds(1)) atMost (ofMinutes(1)) until {
                 val status = statusService.latest(server.server.id, ServerStatus::class)?.status
                 println("${server.server.logText()}: $status")
-                status == ServerStatus.ok
+                status == ServerStatus.idle
             }
         }
     }

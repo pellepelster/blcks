@@ -119,7 +119,7 @@ class EntityStatusServiceTest
             val server = fixture.server
 
             entityStatusService.updateStatus(server, ServerStatus.pending)
-            entityStatusService.updateStatus(server, ServerStatus.ok)
+            entityStatusService.updateStatus(server, ServerStatus.idle)
 
             val entry =
                 activityLogService
@@ -127,7 +127,7 @@ class EntityStatusServiceTest
                     .entries
                     .first { it.line.contains("status changed") }
 
-            entry.line shouldBe "${server.logText()} status changed from pending to ok"
+            entry.line shouldBe "${server.logText()} status changed from pending to idle"
             entry.server?.id shouldBe server.id
             entry.environment?.id shouldBe fixture.environment.id
             entry.tenant?.id shouldBe fixture.tenant.id

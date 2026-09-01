@@ -27,7 +27,7 @@ class ServerApplyJob(
         applicationContext,
         repository,
         ServerApplyJob::class,
-        ServerStatus.ok,
+        ServerStatus.idle,
         ServerStatus.working,
         ServerStatus.error,
     ) {

@@ -51,7 +51,7 @@ describe('ServiceListOverview', () => {
               deployment: 'dep-1',
               environment: { id: 'env-1', resourceId: 'env0000000001', name: 'default' },
               version: 1,
-              status: 'ok',
+              status: 'idle',
               statusTone: 'ok',
               health: 'healthy',
               healthTimestamp: '2026-08-09T11:00:00Z',

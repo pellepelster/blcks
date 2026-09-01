@@ -36,7 +36,8 @@ describe('StatusCell / HealthCell', () => {
     const cells = el.querySelectorAll('tr > td');
 
     expect(cells).toHaveLength(2);
-    expect(cells[0].classList.contains('status-text-running')).toBe(true);
+    // a status with nothing to do is quiet; only the health beside it is green
+    expect(cells[0].classList.contains('status-text-stopped')).toBe(true);
     expect(cells[0].textContent).toContain('ok');
     expect(cells[1].classList.contains('status-text-running')).toBe(true);
     expect(cells[1].textContent).toContain('healthy');

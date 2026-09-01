@@ -21,7 +21,7 @@ function deployment(
     },
     environment: { id: 'e1', name: 'default', tenant: 'acme' },
     version: 1,
-    status: 'ok',
+    status: 'idle',
     statusTone: 'ok',
     health: 'healthy',
     created: '2026-08-09T10:00:00Z',
