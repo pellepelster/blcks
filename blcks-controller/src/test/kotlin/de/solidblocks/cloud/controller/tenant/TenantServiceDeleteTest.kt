@@ -1,6 +1,8 @@
 package de.solidblocks.cloud.controller.tenant
 
 import de.solidblocks.base.entities.TenantName
+import de.solidblocks.cloud.backend.Constants.jobName
+import de.solidblocks.cloud.backend.deployment.DeploymentDiffJob
 import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
@@ -10,6 +12,7 @@ import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.services.pages.PagesService
 import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
+import de.solidblocks.cloud.controller.testsupport.hasJob
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.db.tables.references.DOMAINS
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
@@ -32,6 +35,7 @@ import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.doReturn
 import org.mockito.Mockito.verify
+import org.quartz.Scheduler
 import org.springframework.beans.factory.annotation.Autowired
 import java.util.UUID
 
@@ -48,6 +52,7 @@ class TenantServiceDeleteTest
         private val tenantProvisioner: TenantProvisioner,
         private val keycloakManager: KeycloakManager,
         private val tenantStorageManager: TenantStorageManager,
+        private val scheduler: Scheduler,
     ) {
         @Test
         fun `delete removes the whole tenant graph and cleans up keycloak and stored data`(modelTestbed: ModelTestbed) {
@@ -68,9 +73,14 @@ class TenantServiceDeleteTest
                 ),
                 permissions,
             )
-            deploymentService.create(page.id, environment.id, null, permissions)
+            val deployment = deploymentService.create(page.id, environment.id, null, permissions)
+            scheduler.hasJob(jobName(DeploymentDiffJob::class.java), deployment) shouldBe true
 
             tenantService.delete(TenantName(name)) shouldBe true
+
+            // the deployment's jobs sit in a group named after its service and environment, not
+            // after its id, and have to go with the rows all the same
+            scheduler.hasJob(jobName(DeploymentDiffJob::class.java), deployment) shouldBe false
 
             tenantService.getByName(TenantName(name), adminPermissions()).shouldBeNull()
             val dsl = modelTestbed.dsl

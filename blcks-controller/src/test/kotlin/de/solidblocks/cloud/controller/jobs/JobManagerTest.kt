@@ -1,13 +1,19 @@
 package de.solidblocks.cloud.controller.jobs
 
 import de.solidblocks.cloud.backend.Constants.jobGroupName
+import de.solidblocks.cloud.backend.deployment.DeploymentDiffJob
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTestWithJobs
 import de.solidblocks.cloud.model.extension.ModelTestbed
+import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.tenants.TenantEntity
+import de.solidblocks.cloud.model.tenants.TenantPurgeRepository
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import org.awaitility.kotlin.atMost
+import org.awaitility.kotlin.await
+import org.awaitility.kotlin.until
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.quartz.Scheduler
@@ -26,6 +32,7 @@ class JobManagerTest
         private val jobManager: JobManager,
         private val scheduler: Scheduler,
         private val entityStatusService: EntityStatusService,
+        private val tenantPurgeRepository: TenantPurgeRepository,
     ) {
         @BeforeEach
         fun resetJobState() = DrainTestJobState.reset()
@@ -37,6 +44,37 @@ class JobManagerTest
             val tenant = modelTestbed.tenantFixture().tenant
 
             jobManager.stopAndDeleteAllJobsForEntity(tenant) shouldBe true
+        }
+
+        @Test
+        fun `deleting by id finds a deployment's jobs, whose group is not named after the id`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment =
+                modelTestbed.deploymentsRepository.create(
+                    fixture.service.id,
+                    fixture.environment.id,
+                    adminPermissions(),
+                    version = 0,
+                    server = fixture.server.id,
+                )
+            jobManager.createAndScheduleDiffJob(deployment, DeploymentDiffJob::class.java, interval = 3600)
+            scheduler.getJobKeys(GroupMatcher.jobGroupEquals(jobGroupName(deployment))).shouldNotBeEmptyGroup()
+
+            jobManager.deleteAllJobsFor(deployment.id.uuid)
+
+            scheduler.getJobKeys(GroupMatcher.jobGroupEquals(jobGroupName(deployment))).shouldBeEmpty()
+        }
+
+        @Test
+        fun `a job whose entity is gone removes itself instead of firing forever`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+            tenantPurgeRepository.purge(tenant.id)
+
+            jobManager.createAndScheduleJob(tenant, CooperativeTestJob::class.java, interval = 1)
+
+            await atMost Duration.ofSeconds(10) until { jobKeys(tenant).isEmpty() }
+            // it never got as far as running: there was no entity to run for
+            DrainTestJobState.started.count shouldBe 1
         }
 
         @Test
