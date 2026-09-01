@@ -15,7 +15,7 @@
             <p class="text-muted small mb-2">{{ description }}</p>
           }
           <dl class="view-entries mb-0">
-            @for (entry of section.entries; track entry.label) {
+            @for (entry of section.entries; track $index) {
               <div class="view-entry">
                 <dt class="label-mono">{{ entry.label }}</dt>
                 <dd class="font-mono mb-0">{{ entry.value }}</dd>

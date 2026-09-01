@@ -24,6 +24,16 @@ const SERVER_TYPES: ServerTypeOption[] = [
   {
     id: '33333333-3333-3333-3333-333333333333',
     name: 'small',
+    providerType: 'hetzner-cloud',
+    cpus: 1,
+    memory: 2048,
+    diskSize: 20,
+    diskType: 'nvme',
+  },
+  // the same name under another provider: what is picked is the id, never the name
+  {
+    id: '44444444-4444-4444-4444-444444444444',
+    name: 'small',
     providerType: 'libvirt',
     cpus: 2,
     memory: 2048,

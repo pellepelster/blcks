@@ -49,7 +49,7 @@
               </td>
               <td class="font-mono">{{ size(takeout) }}</td>
               <td class="font-mono">{{ takeout.created | localDateTime }}</td>
-              <td class="font-mono">{{ (takeout.expires | localDateTime) || '-' }}</td>
+              <td class="font-mono">{{ takeout.expires | localDateTime }}</td>
               <td class="text-end">
                 @if (isFinished(takeout)) {
                   <button
