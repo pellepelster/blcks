@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.takeout
 
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.StorageConstants
 import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.ServiceId
@@ -139,6 +140,21 @@ class TakeoutServiceTest
             shouldThrow<ValidationErrorsException> {
                 takeoutService.request(DeploymentId(UUID.randomUUID()), adminPermissions())
             }
+        }
+
+        /** The export would read what the undeploy is removing (ADR 0001). */
+        @Test
+        fun `a deployment being undeployed cannot be taken out`() {
+            val deployment = pagesDeployment()
+            deploymentService.requestDeletion(deployment.id, adminPermissions()).shouldNotBeNull()
+
+            shouldThrow<ValidationErrorsException> {
+                takeoutService.request(deployment.id, adminPermissions())
+            }.errors.single().code shouldBe ErrorCodes.DEPLOYMENT_UNDEPLOYING
+            // by service too: what it has deployed is the deployment being undeployed
+            shouldThrow<ValidationErrorsException> {
+                takeoutService.request(deployment.service.id, adminPermissions())
+            }.errors.single().code shouldBe ErrorCodes.DEPLOYMENT_UNDEPLOYING
         }
 
         private fun sha256Of(takeout: TakeoutEntity): String {

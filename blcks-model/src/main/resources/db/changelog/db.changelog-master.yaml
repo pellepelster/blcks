@@ -2153,3 +2153,66 @@ databaseChangeLog:
             sql: >-
               CREATE UNIQUE INDEX idx_deployments_server_active
               ON deployments (server) WHERE superseded_by IS NULL AND deleted IS NULL
+
+  - changeSet:
+      id: domain-resource-id-unique
+      author: pelle
+      changes:
+        # every other resource id is unique; a domain's was merely declared, as a user's once was
+        - createIndex:
+            columns:
+              - column:
+                  name: resource_id
+            indexName: idx_domains_resource_id
+            tableName: domains
+            unique: true
+
+  - changeSet:
+      id: deployment-service-environment
+      author: pelle
+      changes:
+        # A deployment targets a pair that exists - the row the first deployment of the pair makes
+        # (see ServiceEnvironmentsRepository) - held by the schema rather than by the order in which
+        # DeploymentService calls the repositories. The unique key on (service, environment) is what
+        # the foreign key references.
+        #
+        # The pairs the deployments of an older schema never had are made first, each pinned to the
+        # machine of the pair's active deployment when it has one, as its first deployment would have
+        # pinned it. A resource id is twelve of the characters ModelConstants.newResourceId draws from.
+        - sql:
+            sql: >-
+              INSERT INTO service_environments (id, resource_id, service, environment, tenant, server, created)
+              SELECT gen_random_uuid(), substr(md5(random()::text), 1, 12), d.service, d.environment, d.tenant,
+                     (SELECT a.server FROM deployments a
+                      WHERE a.service = d.service AND a.environment = d.environment
+                        AND a.superseded_by IS NULL AND a.deleted IS NULL),
+                     min(d.created)
+              FROM deployments d
+              WHERE NOT EXISTS (SELECT 1 FROM service_environments se
+                                WHERE se.service = d.service AND se.environment = d.environment)
+              GROUP BY d.service, d.environment, d.tenant
+        - addForeignKeyConstraint:
+            constraintName: fk_deployments_service_environment
+            baseTableName: deployments
+            baseColumnNames: service, environment
+            referencedTableName: service_environments
+            referencedColumnNames: service, environment
+
+  - changeSet:
+      id: check-constraint-names
+      author: pelle
+      changes:
+        # One prefix for a check constraint: the one three of the five already had.
+        - sql:
+            sql: >-
+              ALTER TABLE servers RENAME CONSTRAINT chk_servers_tenant_xor_environment
+              TO check_servers_tenant_xor_environment
+        - sql:
+            sql: >-
+              ALTER TABLE deployments RENAME CONSTRAINT chk_deployments_deleted_requested
+              TO check_deployments_deleted_requested
+        # A deployment cannot supersede itself; the deferred foreign key alone would let it.
+        - sql:
+            sql: >-
+              ALTER TABLE deployments ADD CONSTRAINT check_deployments_superseded_by_not_self
+              CHECK (superseded_by IS DISTINCT FROM id)

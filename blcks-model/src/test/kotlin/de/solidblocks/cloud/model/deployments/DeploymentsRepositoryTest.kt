@@ -113,6 +113,73 @@ class DeploymentsRepositoryTest
             repository.requestDeletion(deployment.id, adminPermissions()) shouldBe DeploymentDeletionResult.Linked
         }
 
+        /** Superseding it would strand the request on a row nothing reconciles (ADR 0001). */
+        @Test
+        fun `create refuses to supersede a deployment whose undeploy was requested`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+            repository.requestDeletion(deployment.id, adminPermissions()) shouldBe DeploymentDeletionResult.Requested
+
+            shouldThrow<IllegalStateException> {
+                repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+            }
+
+            // the request stands, on the deployment that is still the active one
+            repository.activeDeployment(fixture.environment.id, fixture.service.id, adminPermissions())?.id shouldBe deployment.id
+            repository
+                .get(deployment.id, adminPermissions())
+                .shouldNotBeNull()
+                .deletionRequested
+                .shouldNotBeNull()
+        }
+
+        /** The first deployment makes the pair before its row; `fk_deployments_service_environment` holds it. */
+        @Test
+        fun `create refuses a service that has no pair in the environment`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val other =
+                modelTestbed.environmentsRepository.create(fixture.tenant.id, randomName("environment"), false, adminPermissions())
+
+            shouldThrow<IllegalStateException> {
+                repository.create(fixture.service.id, other.id, adminPermissions(), version = 0)
+            }
+
+            // the check says why; the foreign key holds even for a direct write
+            shouldThrow<DataIntegrityViolationException> {
+                modelTestbed.dsl
+                    .insertInto(DEPLOYMENTS)
+                    .columns(
+                        DEPLOYMENTS.ID,
+                        DEPLOYMENTS.RESOURCE_ID,
+                        DEPLOYMENTS.SERVICE,
+                        DEPLOYMENTS.ENVIRONMENT,
+                        DEPLOYMENTS.VERSION,
+                        DEPLOYMENTS.CREATED,
+                        DEPLOYMENTS.TENANT,
+                    ).values(newId(), newResourceId(), fixture.service.id.uuid, other.id.uuid, 0, modelNow(), fixture.tenant.id.uuid)
+                    .execute()
+            }
+
+            // with the pair there, an unpinned one deploys onto no machine
+            modelTestbed.serviceEnvironmentsRepository.create(fixture.service.id, other.id, adminPermissions())
+            repository.create(fixture.service.id, other.id, adminPermissions(), version = 0).server.shouldBeNull()
+        }
+
+        /** The deferred foreign key alone would let a row point at itself. */
+        @Test
+        fun `a deployment cannot supersede itself`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+
+            shouldThrow<DataIntegrityViolationException> {
+                modelTestbed.dsl
+                    .update(DEPLOYMENTS)
+                    .set(DEPLOYMENTS.SUPERSEDED_BY, deployment.id.uuid)
+                    .where(DEPLOYMENTS.ID.eq(deployment.id.uuid))
+                    .execute()
+            }
+        }
+
         @Test
         fun `requestDeletion answers not found outside the permissions`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -308,6 +375,8 @@ class DeploymentsRepositoryTest
                     permissions = adminPermissions(),
                 )
 
+            modelTestbed.serviceEnvironmentsRepository.create(serviceA.id, environment.id, adminPermissions())
+            modelTestbed.serviceEnvironmentsRepository.create(serviceB.id, environment.id, adminPermissions())
             val deploymentA = repository.create(serviceA.id, environment.id, adminPermissions(), version = 0)
             repository.create(serviceB.id, environment.id, adminPermissions(), version = 0)
 

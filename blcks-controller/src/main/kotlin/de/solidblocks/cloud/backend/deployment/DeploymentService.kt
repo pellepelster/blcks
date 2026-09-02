@@ -150,6 +150,21 @@ class DeploymentService(
         // Redeploying what is already running would supersede a healthy deployment, drain its
         // jobs and reprovision the machine, all to arrive where the environment already is.
         deploymentsRepository.activeDeployment(environment, service, permissions)?.let {
+            // Superseding it would strand the request on a row nothing reconciles, and the destroy
+            // would never run (ADR 0001); the repository holds this against a race.
+            if (it.deletionRequested != null) {
+                throw ValidationErrorsException(
+                    listOf(
+                        ErrorMessage(
+                            ErrorCodes.DEPLOYMENT_UNDEPLOYING,
+                            "",
+                            "service '${entity.name.name}' is being undeployed from environment " +
+                                "'${environmentEntity.name.name}'; deploy it again once the undeploy is complete",
+                        ),
+                    ),
+                )
+            }
+
             if (it.version == effectiveVersion) {
                 throw ValidationErrorsException(
                     listOf(

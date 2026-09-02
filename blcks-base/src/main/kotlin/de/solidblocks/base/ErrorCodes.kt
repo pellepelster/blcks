@@ -86,8 +86,11 @@ enum class ErrorCodes {
     NO_ACTIVE_DEPLOYMENT,
     UNKNOWN_DEPLOYMENT,
 
-    /** The deployment is superseded or deleted, so there is nothing to undeploy. */
+    /** The deployment is superseded or deleted, so there is nothing to undeploy or to take out. */
     DEPLOYMENT_NOT_ACTIVE,
+
+    /** The deployment's undeploy was asked for and still runs: it takes no takeout, and no redeploy until it is deleted. */
+    DEPLOYMENT_UNDEPLOYING,
 
     /** A takeout of the deployment is pending or running; it reads what an undeploy would remove. */
     TAKEOUT_PENDING,

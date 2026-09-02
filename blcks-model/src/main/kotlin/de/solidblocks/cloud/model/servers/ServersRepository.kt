@@ -216,8 +216,10 @@ class ServersRepository(
     fun get(
         name: ServerName,
         permissions: ResourcePermissions,
-        // Server names have no uniqueness in the schema, so duplicates must surface as an error
-        // instead of singleOrNull's silent null.
+        // A name is unique within its environment or tenant (idx_servers_environment_name,
+        // idx_servers_tenant_name), not across them, and an unassigned server's not at all - so
+        // a name-only lookup can match several, and that surfaces as an error rather than
+        // singleOrNull's silent null.
     ) = list(permissions, SERVERS.NAME.eq(name.name)).singleByName(name)
 
     fun get(

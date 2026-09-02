@@ -2,6 +2,7 @@ package de.solidblocks.cloud.model.domains
 
 import de.solidblocks.base.entities.DomainId
 import de.solidblocks.base.entities.DomainName
+import de.solidblocks.base.entities.DomainResourceId
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantId
@@ -46,6 +47,7 @@ class DomainsRepository(
         tenant: TenantId,
         name: String,
         permissions: ResourcePermissions,
+        resourceId: DomainResourceId = DomainResourceId(newResourceId()),
     ): DomainEntity {
         DomainName.requireValidDomain(name)
 
@@ -59,7 +61,7 @@ class DomainsRepository(
                 DOMAINS.RESOURCE_ID,
                 DOMAINS.TENANT,
                 DOMAINS.CREATED,
-            ).values(id.uuid, name, newResourceId(), tenant.uuid, modelNow())
+            ).values(id.uuid, name, resourceId.id, tenant.uuid, modelNow())
             .execute()
 
         return checkNotNull(get(id, permissions)) {
@@ -103,7 +105,7 @@ class DomainsRepository(
     fun list(
         tenant: TenantId,
         permissions: ResourcePermissions,
-    ) = list(permissions, TENANTS.ID.eq(tenant.uuid))
+    ) = list(permissions, DOMAINS.TENANT.eq(tenant.uuid))
 
     fun list(
         service: ServiceId,

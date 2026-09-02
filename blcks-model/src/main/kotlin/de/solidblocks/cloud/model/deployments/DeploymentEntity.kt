@@ -31,7 +31,8 @@ data class DeploymentEntity(
      * When a tenant asked for the deployment to be undeployed; null while nobody did. The
      * deployment's own reconcile loop then destroys its resources, and sets [deleted] once every
      * one is gone. Independent of [supersededBy]: a deleted deployment is not superseded, and a
-     * superseded one is never deleted. See ADR 0001.
+     * superseded one is never deleted - while this is set, no redeploy supersedes the deployment
+     * and no takeout of it is made. See ADR 0001.
      */
     val deletionRequested: Instant?,
     /** When the undeploy was complete; null before. A deployment with it set is history. */

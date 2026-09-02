@@ -103,8 +103,9 @@ replace. It is what the service runs now.
 stays as history, and nothing reconciles it again.
 
 **undeploy** - Remove the active deployment of a service from an environment. The
-deployment's own reconcile loop destroys its resources; the server stays. See
-[ADR 0001](adr/0001-undeploy-through-reconciliation.md).
+deployment's own reconcile loop destroys its resources; the server stays. While
+the undeploy runs, the deployment takes no takeout, and no new deployment
+supersedes it. See [ADR 0001](adr/0001-undeploy-through-reconciliation.md).
 
 **deleted deployment** - A deployment whose undeploy is complete. It stays as
 history, like a superseded deployment, and the service can be deployed into the
