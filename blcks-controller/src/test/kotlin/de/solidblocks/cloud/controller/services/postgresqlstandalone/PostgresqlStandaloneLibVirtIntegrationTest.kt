@@ -183,14 +183,13 @@ class PostgresqlStandaloneLibVirtIntegrationTest
                     ).successful()
                     .json()
             service["type"].asText() shouldBe PostgresqlStandaloneService.TYPE
-            // the version the create asked for, and the credentials its clients need, are the
-            // service - both are there before anything is deployed
+            // what the create asked for is the service, and it is there before anything is
+            // deployed; the credentials are not, because they belong to one environment's cluster
             service["version"].asInt() shouldBe VERSION
             service["port"].asInt() shouldBe PostgresqlStandaloneService.PORT
             service["superuser"].asText() shouldBe PostgresqlStandaloneService.SUPERUSER
-            val password = service["password"].asText()
-            password.shouldNotBeBlank()
-            // nothing is deployed yet, so there is nowhere to reach it
+            // nothing is deployed yet, so there is nowhere to reach it and no cluster to hold a
+            // password
             service["connections"].shouldBeEmpty()
 
             val deployed = deploy(api, registered.tenant, service)
@@ -198,21 +197,18 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             // the service now reports the machine its instance runs on, under the environment it
             // was deployed into - which is the machine the deployment created
             val address = deployed.server.ipAddressV4.shouldNotBeNull()
-            val connection =
-                api
-                    .get("/api/v1/services/postgresql-standalone/${service["id"].asText()}")
-                    .successful()
-                    .json()["connections"]
-                    .single()
+            val connection = connection(api, service)
             connection["host"].asText() shouldBe address
             connection["environmentId"].asText() shouldBe
                 deployed.deployment.environment.id.uuid
                     .toString()
+            val password = connection["password"].asText()
+            password.shouldNotBeBlank()
 
             // The point of the whole path: the role did not just run, it left a database behind.
-            // The instance answers on its port, the superuser logs in with the password the
-            // service was created with, and the cluster is the major version that was chosen -
-            // not the role's own default.
+            // The instance answers on its port, the superuser logs in with the password this
+            // environment's cluster was given, and the cluster is the major version that was
+            // chosen - not the role's own default.
             await atMost ofMinutes(2) withPollInterval ofSeconds(5) until {
                 runCatching { connect(address, password).use { true } }.getOrDefault(false)
             }
@@ -269,15 +265,22 @@ class PostgresqlStandaloneLibVirtIntegrationTest
                     ).successful()
                     .json()
 
-            val superuserPassword = configured["password"].asText()
-            val database = configured["databases"].single { it["name"].asText() == DATABASE }
+            // the configuration is the service's, whatever it runs on
+            configured["databases"].map { it["name"].asText() }.toSet() shouldBe setOf(DATABASE, OTHER_DATABASE)
+            configured["databases"].flatMap { it["users"] }.map { it["name"].asText() }.toSet() shouldBe setOf(READER)
+
+            val address = deploy(api, registered.tenant, service).server.ipAddressV4.shouldNotBeNull()
+
+            // and the passwords are this environment's cluster's, so they are read once there is
+            // one - the deployment is what makes the pair that holds them
+            val credentials = connection(api, service)
+            val superuserPassword = credentials["password"].asText()
+            val database = credentials["databases"].single { it["name"].asText() == DATABASE }
             val ownerPassword = database["password"].asText()
             val readerPassword = database["users"].single()["password"].asText()
             listOf(superuserPassword, ownerPassword, readerPassword).forEach { it.shouldNotBeBlank() }
             // one role, so both databases report the same password for it
-            configured["databases"].flatMap { it["users"] }.map { it["password"].asText() }.distinct() shouldHaveSize 1
-
-            val address = deploy(api, registered.tenant, service).server.ipAddressV4.shouldNotBeNull()
+            credentials["databases"].flatMap { it["users"] }.map { it["password"].asText() }.distinct() shouldHaveSize 1
 
             await atMost ofMinutes(2) withPollInterval ofSeconds(5) until {
                 runCatching { connect(address, superuserPassword).use { true } }.getOrDefault(false)
@@ -343,11 +346,15 @@ class PostgresqlStandaloneLibVirtIntegrationTest
                     ).successful()
                     .json()
 
-            val superuserPassword = configured["password"].asText()
-            val ownerPassword = configured["databases"].single { it["name"].asText() == DATABASE }["password"].asText()
+            configured["databases"].single()["name"].asText() shouldBe DATABASE
 
             val deployed = deploy(api, registered.tenant, service)
             val address = deployed.server.ipAddressV4.shouldNotBeNull()
+
+            // the credentials of the cluster this environment got, which the deployment made
+            val credentials = connection(api, service)
+            val superuserPassword = credentials["password"].asText()
+            val ownerPassword = credentials["databases"].single { it["name"].asText() == DATABASE }["password"].asText()
 
             await atMost ofMinutes(2) withPollInterval ofSeconds(5) until {
                 runCatching { connect(address, superuserPassword).use { true } }.getOrDefault(false)
@@ -528,6 +535,24 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             serviceResourceId: ServiceResourceId,
             tenant: LogsTenant,
         ) = logStore.query("service_resource_id:\"$serviceResourceId\"", tenant)
+
+        /**
+         * What the service reports for the one environment it runs in: where its instance is
+         * reached, and the credentials of that instance's cluster.
+         *
+         * The passwords belong to the service/environment pair rather than to the service, because
+         * each environment runs a cluster of its own - so they exist only once a deployment has
+         * made that pair, and every caller reads them after it deployed.
+         */
+        private fun connection(
+            api: ApiClient,
+            service: JsonNode,
+        ): JsonNode =
+            api
+                .get("/api/v1/services/postgresql-standalone/${service["id"].asText()}")
+                .successful()
+                .json()["connections"]
+                .single()
 
         /** A connection to the deployed instance; tls is off, the same way a client on the machine's network reaches it. */
         private fun connect(
