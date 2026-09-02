@@ -8,7 +8,10 @@ pg1-port={{ postgres_standalone_port }}
 pg1-socket-path=/var/run/postgresql
 
 repo1-type=s3
-repo1-path={{ postgres_standalone_pgbackrest_repo_path }}
+# The path the caller states, plus the digest of the passphrase this repository is
+# encrypted with: a rotated passphrase gets a repository of its own, because pgBackRest
+# cannot read - or re-encrypt - a repository written under the passphrase before it.
+repo1-path={{ postgres_standalone_pgbackrest_repo_path }}/{{ postgres_standalone_pgbackrest_repo_key_id }}
 # Encryption is mandatory: backups and WAL are encrypted client side, so the
 # repository never holds readable data. Losing the passphrase loses the backups.
 repo1-cipher-type=aes-256-cbc

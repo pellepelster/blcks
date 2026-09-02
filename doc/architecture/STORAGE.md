@@ -86,7 +86,10 @@ Two things a role may still do:
   tenant data goes there.
 - **Descend below the path it was given**, if what it appends is its own invariant
   and not an entity's identity: the postgres role appends `<instance id>/<version>`,
-  because a cluster restores only into its own major version.
+  because a cluster restores only into its own major version, and appends a digest of
+  the repository passphrase to the pgBackRest path, because pgBackRest neither reads
+  nor re-encrypts a repository written under another passphrase - a rotated key has to
+  start a repository of its own.
 
 ## Where a path comes from
 

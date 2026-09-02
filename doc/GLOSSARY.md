@@ -250,6 +250,12 @@ does not download a backup.
 **stanza** - The name pgBackRest keeps the backups of one instance under. The
 stanza is the id of the instance on its server.
 
+**pgBackRest repository** - Where the backups of one instance are kept: a path in
+the object storage bucket of the environment the instance runs in. A repository
+holds the backups of one passphrase. A rotated backup encryption key therefore
+gives the instance a repository of its own, because pgBackRest neither reads nor
+re-encrypts a repository that was written under a different passphrase.
+
 **secret** - A value that blcks keeps encrypted, such as an SSH key or a
 password. A secret has a type and one owning entity. The owner can be a
 provider, an environment, a server or a service environment. A secret of a

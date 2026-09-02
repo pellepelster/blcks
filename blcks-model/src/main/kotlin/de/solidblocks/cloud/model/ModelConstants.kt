@@ -159,9 +159,14 @@ object ModelConstants {
      * `/tenants/<t>/environments/<e>/services/<s>/pgbackrest/<version>`, and two services sharing
      * an environment's bucket can never write into one repository.
      *
-     * [version] is the last segment because a cluster restores only into its own major version -
-     * the machine's data directory is separated the same way, and a repository written by one
-     * major version must not be found by another.
+     * [version] is the last segment blcks states, because a cluster restores only into its own
+     * major version - the machine's data directory is separated the same way, and a repository
+     * written by one major version must not be found by another.
+     *
+     * The role descends one segment below this on its own: the digest of the passphrase the
+     * repository is encrypted with. It is the role's invariant and not a part of the layout -
+     * pgBackRest neither reads nor re-encrypts a repository written under another passphrase, so
+     * a rotated backup encryption key has to start a repository of its own.
      */
     fun pgbackrestRepositoryPath(
         deployment: DeploymentEntity,

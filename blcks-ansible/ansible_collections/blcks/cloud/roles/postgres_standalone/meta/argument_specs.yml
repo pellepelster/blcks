@@ -154,8 +154,13 @@ argument_specs:
         description: >-
           Passphrase for the AES-256-CBC encryption of the repository. Required
           when postgres_standalone_pgbackrest_enabled is true - the repository is
-          always encrypted. Fixed for the lifetime of a repository: changing it
-          makes the existing backups unreadable.
+          always encrypted. Fixed for the lifetime of a repository: a rotated
+          passphrase starts a repository of its own, because pgBackRest neither
+          reads nor re-encrypts a repository written under the passphrase before
+          it. The instance keeps backing up and stays restorable, from the full
+          backup the role takes into the new repository; the backups of the
+          retired passphrase stay in the bucket and only that passphrase reads
+          them.
       # no static default here: the value is derived from other role variables,
       # which an argument spec default cannot reference (see defaults/main.yml)
       postgres_standalone_pgbackrest_repo_path:
@@ -164,7 +169,10 @@ argument_specs:
           Path prefix inside the bucket; defaults to
           C(/pgbackrest/<instance_id>/<version>), so several instances can share
           one bucket without sharing a repository, and an instance's major
-          version upgrade does not land in the old version's repository.
+          version upgrade does not land in the old version's repository. The
+          role appends one segment below this - a short digest of
+          postgres_standalone_pgbackrest_cipher_pass - so the repositories of two
+          passphrases of one instance never collide.
       postgres_standalone_pgbackrest_retention_full:
         type: int
         default: 2
