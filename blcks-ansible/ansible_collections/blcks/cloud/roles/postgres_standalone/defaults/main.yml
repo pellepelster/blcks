@@ -1,4 +1,9 @@
 ---
+# Whether the instance must be absent instead of converged. The instance is
+# stopped and disabled, its backup timers are stopped, and a final offline
+# backup is taken. The data directory and the repository stay, so a run with
+# this back to false starts the instance again.
+postgres_standalone_undeploy: false
 # PostgreSQL major version to install from the PGDG apt repository.
 postgres_standalone_version: 18
 # TCP port the instance listens on.

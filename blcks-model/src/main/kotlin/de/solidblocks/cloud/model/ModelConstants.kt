@@ -41,6 +41,28 @@ object ModelConstants {
 
     fun deploymentResourceId(entity: DeploymentEntity) = "deployment-${environmentResourceId(entity.environment)}-${entity.resourceId}"
 
+    /**
+     * A service's resource id, qualified by the environment it is deployed into.
+     *
+     * What a role installs on a machine shares one namespace with everything else on it: a
+     * systemd unit, a linux user, a directory under /opt, a pgBackRest stanza. A bare service
+     * resource id leaves two services that land on the same machine free to claim the same names;
+     * qualifying it keeps them apart.
+     *
+     * Two segments of 12, so the name stays within the 32 characters a linux account name may
+     * have - the java_service role names the account it runs as after this.
+     */
+    fun serviceResourceId(entity: DeploymentEntity) = "${entity.environment.resourceId}-${entity.service.resourceId}"
+
+    /**
+     * The same id for a PostgreSQL instance, joined by "_" instead of "-".
+     *
+     * systemd unescapes "-" to "/" in a template unit's instance name, so a dash in the id of
+     * `postgresql@<version>-<instance>.service` names a path under /etc/postgresql that can never
+     * exist, and the instance never starts. The role asserts this as well.
+     */
+    fun postgresInstanceId(entity: DeploymentEntity) = serviceResourceId(entity).replace('-', '_')
+
     fun serverName(
         tenant: TenantName,
         environment: EnvironmentName,

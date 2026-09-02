@@ -15,6 +15,7 @@ import de.solidblocks.cloud.controller.testsupport.LogStoreClient
 import de.solidblocks.cloud.controller.testsupport.RealSecurityTestConfiguration
 import de.solidblocks.cloud.controller.testsupport.ServiceDeploymentIntegrationTestBase
 import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
+import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.ansible.AnsibleEventsRepository
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
@@ -507,7 +508,9 @@ class PostgresqlStandaloneLibVirtIntegrationTest
                 // as text somebody has to scrape it back out of
                 record shouldContain "\"level\":\"LOG\""
                 record shouldContain "\"deployment_resource_id\":\"${deployment.resourceId.id}\""
-                record shouldContain "\"unit\":\"postgresql@$VERSION-$serviceResourceId.service\""
+                // the unit is named for the instance, which carries the tenant and the
+                // environment as well as the service
+                record shouldContain "\"unit\":\"postgresql@$VERSION-${ModelConstants.postgresInstanceId(deployment)}.service\""
             }
 
             // the deployment log view reads this tenant and no other, so a record in root is a

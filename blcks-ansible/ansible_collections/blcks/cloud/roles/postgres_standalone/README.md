@@ -99,6 +99,46 @@ stores (MinIO, localstack) override `…_s3_endpoint` and set `…_s3_uri_style:
 
 See `meta/argument_specs.yml` for all variables.
 
+## Undeploy
+
+Set `postgres_standalone_undeploy: true` to tell the role the instance must be
+absent. The role then does no install and no converge. It:
+
+- Stops and disables this instance's pgBackRest timers, before it stops the
+  instance. A backup that starts now would hold the repository lock the final
+  backup needs, and each later run of the timer could only fail against a
+  stopped instance.
+- Stops `postgresql@<version>-<instance>.service`.
+- Writes `disabled` into the cluster's `start.conf` and reloads systemd. Debian
+  starts a cluster from `start.conf`, not from a systemd enablement: the
+  `postgresql-common` generator symlinks the unit for each cluster whose
+  `start.conf` says `auto`, and the template unit has no `[Install]` section.
+  With `disabled` the unit is no longer wanted at boot, and `pg_ctlcluster`
+  refuses to start the cluster by hand.
+- Takes a final backup with `pgbackrest --type=full --no-online`, if pgBackRest
+  is enabled and the data directory holds a cluster. `--no-online` reads the
+  files of the stopped cluster, which is why the instance is stopped first:
+  pgBackRest refuses an offline backup while `postmaster.pid` is still there.
+  The backup is a full one, so it stands on its own - a backup that depends on
+  an earlier one dies when retention expires that one. A failed backup fails
+  the run and the next run takes it again; the instance is stopped and disabled
+  by then all the same.
+
+Only this instance is touched. Each task names this instance's unit, its
+`start.conf` and its own timers, and nothing the host shares - the apt
+repository, the packages, the host-wide `/etc/pgbackrest/pgbackrest.conf` - is
+removed. The other instances on the machine keep running.
+
+The data directory, the stanza configuration and the backups stay. A run with
+`postgres_standalone_undeploy` back to `false` writes `auto` into `start.conf`
+again and starts the instance from the data that is still there.
+
+An undeploy is applied more than once (it is reconciled, and a failed run is
+retried), so a marker file `.blcks-undeployed` beside the data directory
+records that the final backup was taken. Later runs then only re-assert that
+the instance is stopped and disabled. A deploy removes the marker, because the
+data it converges is no longer the data the last final backup holds.
+
 ## Example playbook
 
 Two instances of different major versions on one host:

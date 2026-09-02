@@ -1,0 +1,136 @@
+---
+# Undeploy of one instance: the instance is stopped and disabled, and a final
+# backup is taken while it is down.
+#
+# Every task below names this instance's own unit, its own start.conf and its
+# own timers. Nothing the host shares - the apt repository, the packages, the
+# host-wide pgBackRest configuration - is removed, so the other instances on
+# the machine keep running.
+#
+# What stays: the data directory, the stanza configuration and the repository.
+# The final backup is only worth taking if it can still be read afterwards, and
+# a run with postgres_standalone_undeploy back to false starts the instance
+# again from the data that is still there.
+- name: Undeploy the {{ postgres_standalone_instance_id }} PostgreSQL instance
+  become: true
+  block:
+    - name: Check whether the {{ postgres_standalone_instance_id }} cluster exists
+      ansible.builtin.stat:
+        path: "/etc/postgresql/{{ postgres_standalone_version }}/{{ postgres_standalone_instance_id }}/postgresql.conf"
+      register: postgres_standalone_cluster
+
+    # The final backup reads the data directory, not the cluster's configuration
+    # in /etc, so a data directory left by a host replacement is backed up even
+    # when no cluster was ever configured for it on this machine.
+    - name: Check whether the {{ postgres_standalone_instance_id }} data directory holds a cluster
+      ansible.builtin.stat:
+        path: "{{ postgres_standalone_base_data_dir }}/{{ postgres_standalone_instance_id }}/{{ postgres_standalone_version }}/PG_VERSION"
+      register: postgres_standalone_existing_data
+
+    # Only this instance's timers: the instance id is asserted to be
+    # [a-zA-Z0-9_]+, so the "-" after it keeps the pattern away from the timers
+    # of an instance whose id starts with the same characters.
+    - name: Find the pgBackRest backup timers of {{ postgres_standalone_instance_id }}
+      ansible.builtin.find:
+        paths: /etc/systemd/system
+        patterns: "pgbackrest-{{ postgres_standalone_instance_id }}-*.timer"
+        file_type: file
+      register: postgres_standalone_undeploy_timers
+
+    # Before the instance is stopped: a scheduled backup that starts now holds
+    # the repository lock the final backup needs, and every later run of it
+    # could only fail against a stopped instance.
+    - name: Stop and disable the pgBackRest backup timers of {{ postgres_standalone_instance_id }}
+      ansible.builtin.systemd:
+        name: "{{ item.path | basename }}"
+        enabled: false
+        state: stopped
+      loop: "{{ postgres_standalone_undeploy_timers.files }}"
+      loop_control:
+        label: "{{ item.path | basename }}"
+
+    - name: Stop the {{ postgres_standalone_instance_id }} instance
+      ansible.builtin.systemd:
+        name: "postgresql@{{ postgres_standalone_version }}-{{ postgres_standalone_instance_id }}.service"
+        state: stopped
+      when: postgres_standalone_cluster.stat.exists
+
+    # Debian starts a cluster from start.conf, not from a systemd enablement:
+    # the postgresql-common generator symlinks the unit for every cluster whose
+    # start.conf says "auto", and the template unit carries no [Install] section
+    # to disable. "disabled" takes that symlink away at the next reload, and
+    # makes pg_ctlcluster refuse to start the cluster by hand as well.
+    - name: Disable the {{ postgres_standalone_instance_id }} instance
+      ansible.builtin.copy:
+        content: "disabled\n"
+        dest: "/etc/postgresql/{{ postgres_standalone_version }}/{{ postgres_standalone_instance_id }}/start.conf"
+        owner: postgres
+        group: postgres
+        mode: "0644"
+      when: postgres_standalone_cluster.stat.exists
+      register: postgres_standalone_start_conf
+
+    # The generator reads start.conf only when systemd reloads, so the instance
+    # is no longer wanted at boot only after this. Not a handler, for the reason
+    # the restart in main.yml gives: with allow_duplicates the role runs once
+    # per instance, and handler name-coalescing would reload for the wrong one.
+    - name: Re-run the systemd generators for {{ postgres_standalone_instance_id }}
+      ansible.builtin.systemd:
+        daemon_reload: true
+      when: postgres_standalone_start_conf is changed
+
+    # The marker lives beside the data directory, like .blcks-provisioning, so
+    # it survives a host replacement together with the data it describes.
+    - name: Check whether the final backup of {{ postgres_standalone_instance_id }} was taken
+      ansible.builtin.stat:
+        path: "{{ postgres_standalone_base_data_dir }}/{{ postgres_standalone_instance_id }}/.blcks-undeployed"
+      register: postgres_standalone_undeployed
+
+    # An undeploy is reconciled, so this file runs again on every tick. Without
+    # the marker each tick would take another full backup of the whole instance.
+    - name: Decide whether to take the final backup of {{ postgres_standalone_instance_id }}
+      ansible.builtin.set_fact:
+        postgres_standalone_final_backup: >-
+          {{ postgres_standalone_pgbackrest_enabled | bool
+             and postgres_standalone_existing_data.stat.exists
+             and not postgres_standalone_undeployed.stat.exists }}
+
+    - name: Back {{ postgres_standalone_instance_id }} up while it is stopped
+      when: postgres_standalone_final_backup | bool
+      block:
+        - name: Install the pgBackRest configuration for {{ postgres_standalone_instance_id }}
+          ansible.builtin.include_tasks: pgbackrest_config.yml
+
+        # Idempotent, as in the deploy path: it initialises a repository that a
+        # deploy never got to, and is a no-op on one that exists. Without it an
+        # undeploy after an aborted deploy could never write its final backup.
+        # --no-online because the instance is stopped by now.
+        - name: Create the pgBackRest stanza for {{ postgres_standalone_instance_id }}
+          ansible.builtin.command:
+            cmd: "pgbackrest --stanza={{ postgres_standalone_instance_id }} --no-online stanza-create"
+          become_user: postgres
+          changed_when: false
+
+        # --no-online reads the stopped cluster's files directly, which is why
+        # the instance is stopped above: pgBackRest refuses an offline backup
+        # while postmaster.pid is still there. --type=full so the final backup
+        # stands on its own - one that depends on an earlier backup dies when
+        # retention expires that one.
+        #
+        # A failure fails the run, and the next tick takes it again. The
+        # instance is stopped and disabled by then, which is what was asked for;
+        # losing the last copy of the instance's data is the worse outcome.
+        - name: Run the final pgBackRest backup of {{ postgres_standalone_instance_id }}
+          ansible.builtin.command:
+            cmd: "pgbackrest --stanza={{ postgres_standalone_instance_id }} --type=full --no-online backup"
+          become_user: postgres
+          changed_when: true
+
+        - name: Mark the final backup of {{ postgres_standalone_instance_id }} as taken
+          ansible.builtin.file:
+            path: "{{ postgres_standalone_base_data_dir }}/{{ postgres_standalone_instance_id }}/.blcks-undeployed"
+            state: touch
+            owner: postgres
+            group: postgres
+            mode: "0644"
+          changed_when: false

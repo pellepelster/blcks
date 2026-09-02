@@ -10,6 +10,18 @@ argument_specs:
         the role may be applied multiple times per host (with different versions
         and instance names) to run several instances side by side.
     options:
+      postgres_standalone_undeploy:
+        type: bool
+        default: false
+        description: >-
+          Whether the instance must be absent. The role then stops the instance,
+          disables it (C(start.conf) becomes C(disabled), so systemd does not
+          start it at boot and C(pg_ctlcluster) refuses to start it by hand),
+          stops its pgBackRest timers and takes a final C(--no-online) full
+          backup while it is down. Nothing else on the host is touched, so the
+          other instances keep running. The data directory, the stanza
+          configuration and the backups stay: a run with this back to false
+          starts the instance again from the data that is still there.
       postgres_standalone_version:
         type: int
         default: 18

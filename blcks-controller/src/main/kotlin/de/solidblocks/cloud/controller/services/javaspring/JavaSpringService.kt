@@ -7,7 +7,6 @@ import de.solidblocks.base.StorageType
 import de.solidblocks.base.entities.ArtifactId
 import de.solidblocks.base.entities.ServerResourceId
 import de.solidblocks.base.entities.ServiceId
-import de.solidblocks.cloud.ansible.roles.CommonRole
 import de.solidblocks.cloud.ansible.roles.JavaServiceRole
 import de.solidblocks.cloud.ansible.roles.RoleFile
 import de.solidblocks.cloud.ansible.roles.StorageRole
@@ -273,7 +272,11 @@ class JavaSpringService(
                 val structuredLogging = structuredLogging(deployment)
 
                 listOfNotNull(
-                    CommonRole(),
+                    // The server's own group applies this too, and that is where the machine's
+                    // storage belongs. It is applied here as well so the roots are mounted before
+                    // the service writes below them: the two groups are reconciled by their own
+                    // loops, so ordering only holds inside a group. Applying it twice costs
+                    // nothing - the role never reformats a device, and its mount is idempotent.
                     StorageRole(it.ensureDataVolumeDevice(machine)),
                     javaServiceRole(deployment, structuredLogging),
                     vectorServiceRole(deployment, server.resourceId, structuredLogging),
@@ -292,7 +295,9 @@ class JavaSpringService(
         val tenant = LogsTenant(service.resourceGroup.tenant.logsAccountId, deployment.environment.logsProjectId)
 
         return VectorServiceRole(
-            units = listOf("${service.resourceId.id}.service"),
+            // the same id the java_service role names its unit after, so the unit the shipper
+            // reads and the unit the role installs cannot drift
+            units = listOf("${ModelConstants.serviceResourceId(deployment)}.service"),
             tenantResourceId = service.resourceGroup.tenant.resourceId,
             environmentResourceId = deployment.environment.resourceId,
             serviceResourceId = service.resourceId,
@@ -341,10 +346,15 @@ class JavaSpringService(
 
         return when (fileType) {
             is JavaSpringFileType.Jar ->
-                JavaServiceRole(service.resourceId.id, jar = file, structuredLogging = structuredLogging, environment = environment)
+                JavaServiceRole(
+                    ModelConstants.serviceResourceId(deployment),
+                    jar = file,
+                    structuredLogging = structuredLogging,
+                    environment = environment,
+                )
             is JavaSpringFileType.Dist ->
                 JavaServiceRole(
-                    service.resourceId.id,
+                    ModelConstants.serviceResourceId(deployment),
                     zip = file,
                     zipBin = fileType.bin,
                     structuredLogging = structuredLogging,

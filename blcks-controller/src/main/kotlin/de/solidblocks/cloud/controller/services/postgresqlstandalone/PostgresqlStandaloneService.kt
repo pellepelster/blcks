@@ -7,7 +7,6 @@ import de.solidblocks.base.StorageConstants
 import de.solidblocks.base.StorageType
 import de.solidblocks.base.entities.ServerResourceId
 import de.solidblocks.base.entities.ServiceId
-import de.solidblocks.cloud.ansible.roles.CommonRole
 import de.solidblocks.cloud.ansible.roles.PostgresExporterRole
 import de.solidblocks.cloud.ansible.roles.PostgresStandaloneRole
 import de.solidblocks.cloud.ansible.roles.StorageRole
@@ -549,7 +548,13 @@ class PostgresqlStandaloneService(
                 val exporter = postgresExporterRole(deployment)
 
                 listOfNotNull(
-                    CommonRole(),
+                    // The server's own group applies this too, and that is where the machine's
+                    // storage belongs. It is applied here as well so the roots are mounted before
+                    // the cluster is initialised below them: the two groups are reconciled by
+                    // their own loops, so ordering only holds inside a group. Applying it twice
+                    // costs nothing - the role never reformats a device, and its mount is
+                    // idempotent - and initialising a cluster on an unmounted root would lose it
+                    // with the machine.
                     StorageRole(it.ensureDataVolumeDevice(machine)),
                     postgres,
                     exporter,
@@ -637,7 +642,7 @@ class PostgresqlStandaloneService(
                 ?: throw IllegalStateException("${service.logText()} has no superuser password")
 
         return PostgresStandaloneRole(
-            id = service.resourceId.id,
+            id = ModelConstants.postgresInstanceId(deployment),
             baseDataDir = ModelConstants.deploymentDataDir(StorageType.VOLUME, deployment, StorageConstants.POSTGRESQL_DIRECTORY),
             password = password,
             port = PORT,
@@ -655,7 +660,9 @@ class PostgresqlStandaloneService(
         val tenant = LogsTenant(service.resourceGroup.tenant.logsAccountId, deployment.environment.logsProjectId)
 
         return VectorServiceRole(
-            units = listOf(unitName(service.resourceId.id, postgres.version)),
+            // the role's own id, not one rebuilt from the service: the unit the shipper reads
+            // and the unit the role installs cannot be allowed to drift
+            units = listOf(unitName(postgres.id, postgres.version)),
             logFiles = listOf("${postgres.logDir}/*.json"),
             logFilesFormat = VectorFileFormat.postgres_json,
             logFilesGroup = LOG_GROUP,

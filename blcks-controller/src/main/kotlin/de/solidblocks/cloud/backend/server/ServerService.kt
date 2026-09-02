@@ -7,7 +7,10 @@ import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerName
 import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.TenantId
+import de.solidblocks.cloud.ansible.roles.CommonRole
+import de.solidblocks.cloud.ansible.roles.StorageRole
 import de.solidblocks.cloud.ansible.roles.WireguardRole
+import de.solidblocks.cloud.api.ensureDataVolumeDevice
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.connect.ConnectService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
@@ -245,8 +248,42 @@ class ServerService(
                     ),
                 )
 
-        return ResourceGroup(ModelConstants.resourceGroupName(server), machine.resources + connectRoles(server, machine))
+        return ResourceGroup(
+            ModelConstants.resourceGroupName(server),
+            machine.resources + machineRoles(server, machine) + connectRoles(server, machine),
+        )
     }
+
+    /**
+     * What every machine has, whatever runs on it: the base packages and the storage roots.
+     *
+     * These belong to the server rather than to a deployment. A machine's storage is the
+     * machine's - the volume is attached to it, not to what it happens to host - and the common
+     * role upgrades the machine's packages, which is not work a service rollout should do. A
+     * server with no deployment on it yet still needs both.
+     *
+     * Its own [AnsibleRoles] rather than part of [connectRoles], so it keeps its own marker scope:
+     * a device connecting reads these markers and finds them unchanged, instead of re-running an
+     * apt upgrade.
+     *
+     * A deployment applies the storage role again in its own group. That is deliberate - see the
+     * note where it does - and safe, because the role never reformats a device and its mount is
+     * idempotent.
+     */
+    private fun machineRoles(
+        server: EnvironmentServerEntity,
+        machine: ServerResources,
+    ) = listOf(
+        AnsibleRoles(
+            machine.server,
+            SecretLookup(SecretType.ServerSshPrivateKey, server.id),
+        ) {
+            listOf(
+                CommonRole(),
+                StorageRole(it.ensureDataVolumeDevice(machine.server)),
+            )
+        },
+    )
 
     /**
      * The wireguard server every machine runs, so the tenant's connect devices can reach what
