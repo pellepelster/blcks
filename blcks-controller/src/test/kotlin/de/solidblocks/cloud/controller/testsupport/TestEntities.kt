@@ -284,6 +284,7 @@ object TestEntities {
             version = 1,
             created = TIMESTAMP,
             updated = null,
+            deleted = null,
             resourceGroup = RESOURCE_GROUP_REFERENCE,
         )
 

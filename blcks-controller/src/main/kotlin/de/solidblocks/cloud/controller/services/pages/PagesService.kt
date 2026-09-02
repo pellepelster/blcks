@@ -249,6 +249,12 @@ class PagesService(
         return messages
     }
 
+    /** The page's domains were unassigned with it; the proxy stops answering for them. */
+    override fun afterDelete(
+        service: ServiceEntity,
+        permissions: ResourcePermissions,
+    ) = reconcileAfterCommit()
+
     private fun changeLog(
         service: ServiceEntity,
         configuration: Map<String, Any>,

@@ -272,6 +272,7 @@ class PagesServiceTakeoutTest {
                 version = 0,
                 created = NOW,
                 updated = null,
+                deleted = null,
                 resourceGroup = resourceGroup(tenant),
             ),
         )

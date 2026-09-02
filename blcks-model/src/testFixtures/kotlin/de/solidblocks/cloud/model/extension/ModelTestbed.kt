@@ -44,6 +44,7 @@ import de.solidblocks.cloud.model.servertypes.ServerTypesRepository
 import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentEntity
 import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentsRepository
 import de.solidblocks.cloud.model.services.ServiceEntity
+import de.solidblocks.cloud.model.services.ServiceLinksRepository
 import de.solidblocks.cloud.model.services.ServicesRepository
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.cloud.model.tenants.TenantsRepository
@@ -67,6 +68,7 @@ class ModelTestbed(
     val secretsRepository = applicationContext.getBean(SecretsRepository::class.java)
     val domainsRepository = applicationContext.getBean(DomainsRepository::class.java)
     val serviceEnvironmentsRepository = applicationContext.getBean(ServiceEnvironmentsRepository::class.java)
+    val serviceLinksRepository = applicationContext.getBean(ServiceLinksRepository::class.java)
 
     /**
      * One transaction with the deferrable checks pushed to its end: services and

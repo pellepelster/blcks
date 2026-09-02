@@ -13,6 +13,7 @@ import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.resources.parsePermissions
+import de.solidblocks.cloud.model.services.ServiceDeleteResult
 import de.solidblocks.cloud.model.status.EntityHealthRepository
 import de.solidblocks.cloud.model.status.EntityStatusRepository
 import io.kotest.assertions.throwables.shouldThrow
@@ -56,7 +57,7 @@ class DeploymentsRepositoryTest
         @Test
         fun `create rejects a deployment for a deleted service`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
-            modelTestbed.servicesRepository.markDeleted(fixture.service.id, adminPermissions()) shouldBe true
+            modelTestbed.servicesRepository.markDeleted(fixture.service.id, adminPermissions()) shouldBe ServiceDeleteResult.Deleted
 
             shouldThrow<IllegalStateException> {
                 repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)

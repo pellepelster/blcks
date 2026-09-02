@@ -78,6 +78,20 @@ class ServiceLinksRepositoryTest
             repository.targets(source.service.id, 0) shouldBe listOf(target.id)
         }
 
+        /** The foreign key cannot see `deleted`, so this is the check that keeps a link off a deleted service. */
+        @Test
+        fun `a link to a deleted service is refused`(modelTestbed: ModelTestbed) {
+            val source = modelTestbed.serviceFixture()
+            val target = target(modelTestbed, source, "target")
+            modelTestbed.servicesRepository.markDeleted(target.id, adminPermissions()) shouldBe ServiceDeleteResult.Deleted
+
+            shouldThrow<IllegalStateException> {
+                repository.link(source.service.id, source.tenant.id, 0, listOf(target.id))
+            }
+
+            repository.targets(source.service.id, 0).shouldBeEmpty()
+        }
+
         /** The (target, tenant) key is what keeps a link inside one tenant, not a check in code. */
         @Test
         fun `a link to another tenant's service is refused`(modelTestbed: ModelTestbed) {

@@ -82,6 +82,16 @@ interface ServiceManager {
         permissions: ResourcePermissions,
     ): List<ActivityLogMessage> = emptyList()
 
+    /**
+     * Runs once the service is soft-deleted and its domain assignments are gone; what the type
+     * derived from those - a proxy's routes - is brought up to date here.
+     */
+    fun afterDelete(
+        service: ServiceEntity,
+        permissions: ResourcePermissions,
+    ) {
+    }
+
     fun validateStep(
         stepId: String,
         attributes: Map<String, Any>,

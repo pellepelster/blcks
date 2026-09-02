@@ -16,6 +16,7 @@ import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.services.ServiceArtifactsRepository
+import de.solidblocks.cloud.model.services.ServiceDeleteResult
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.services.ServiceLinksRepository
 import de.solidblocks.cloud.model.services.ServicesRepository
@@ -150,43 +151,37 @@ class ServiceService(
         return service
     }
 
+    /**
+     * The repository settles what a soft delete implies - an active deployment or a link refuses
+     * it, the domains it served are unassigned - and answers which; each answer is its own error
+     * here. The type's manager then brings up to date what it derived from those assignments.
+     */
     fun delete(
         id: ServiceId,
         permissions: ResourcePermissions,
     ): Boolean {
         val service = servicesRepository.get(id, permissions) ?: return false
 
-        if (serviceLinksRepository.isReferenced(id)) {
-            throw ValidationErrorsException(
-                listOf(
-                    ErrorMessage(
-                        ErrorCodes.SERVICE_LINKED,
-                        "",
-                        "service '${service.name.name}' cannot be deleted because another service links to it",
-                    ),
-                ),
-            )
+        val name = service.name.name
+        when (servicesRepository.markDeleted(id, permissions)) {
+            ServiceDeleteResult.NotFound -> return false
+            ServiceDeleteResult.Deployed ->
+                refuse(ErrorCodes.SERVICE_DEPLOYED, "service '$name' cannot be deleted because it still has an active deployment")
+            ServiceDeleteResult.Linked ->
+                refuse(ErrorCodes.SERVICE_LINKED, "service '$name' cannot be deleted because another service links to it")
+            ServiceDeleteResult.Deleted -> {}
         }
 
-        try {
-            return servicesRepository.markDeleted(id, permissions).also { deleted ->
+        jobManager.deleteAllJobsForEntity(service)
+        serviceManagerRegistry.byType(service.type)?.afterDelete(service, permissions)
 
-                if (deleted) {
-                    jobManager.deleteAllJobsForEntity(service)
-                }
-            }
-        } catch (_: IllegalStateException) {
-            throw ValidationErrorsException(
-                listOf(
-                    ErrorMessage(
-                        ErrorCodes.SERVICE_DEPLOYED,
-                        "",
-                        "service '${service.name.name}' cannot be deleted because it still has an active deployment",
-                    ),
-                ),
-            )
-        }
+        return true
     }
+
+    private fun refuse(
+        code: ErrorCodes,
+        message: String,
+    ): Nothing = throw ValidationErrorsException(listOf(ErrorMessage(code, "", message)))
 
     fun validateWizardStep(
         type: String,

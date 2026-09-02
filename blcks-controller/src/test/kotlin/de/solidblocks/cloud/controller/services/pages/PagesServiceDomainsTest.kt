@@ -92,6 +92,22 @@ class PagesServiceDomainsTest
             serviceService.getConfiguration(page.id, tenant.permissions)!!["domains"] shouldBe emptyList<String>()
         }
 
+        /** A domain is the tenant's; the page it served goes, the domain stays, unassigned. */
+        @Test
+        fun `deleting a page unassigns its domains`() {
+            val tenant = provisionTenant()
+            val environment = defaultEnvironment(tenant)
+            val domain = domainService.create(tenant.id, "leaving.example.com", adminPermissions())
+            val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), tenant.permissions)
+            serviceService.update(page.id, domains(domain.id to environment.id), tenant.permissions)
+            assignedIn(domain.id, environment)
+
+            serviceService.delete(page.id, tenant.permissions) shouldBe true
+
+            domainService.get(domain.id, adminPermissions())!!.assignment.shouldBeNull()
+            domainService.listForService(page.id, adminPermissions()).shouldBeEmpty()
+        }
+
         @Test
         fun `a domain is assigned to an environment that has no deployment`() {
             val tenant = provisionTenant()

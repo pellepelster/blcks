@@ -8,6 +8,7 @@ import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.tenantPermissions
+import de.solidblocks.cloud.model.services.ServiceDeleteResult
 import de.solidblocks.cloud.model.status.EntityStatusRepository
 import de.solidblocks.cloud.model.tenants.TenantStatus
 import io.kotest.assertions.throwables.shouldThrow
@@ -145,6 +146,19 @@ class DomainsRepositoryTest
 
             repository.unassign(domain.id, adminPermissions())!!.assignment.shouldBeNull()
             repository.list(fixture.service.id, adminPermissions()).shouldHaveSize(0)
+        }
+
+        @Test
+        fun `assign refuses a deleted service`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val domain = repository.create(fixture.tenant.id, "example.com", adminPermissions())
+            modelTestbed.servicesRepository.markDeleted(fixture.service.id, adminPermissions()) shouldBe ServiceDeleteResult.Deleted
+
+            shouldThrow<IllegalStateException> {
+                repository.assign(domain.id, fixture.service.id, fixture.environment.id, adminPermissions())
+            }
+
+            repository.get(domain.id, adminPermissions())!!.assignment.shouldBeNull()
         }
 
         @Test

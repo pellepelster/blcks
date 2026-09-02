@@ -16,6 +16,7 @@ import de.solidblocks.cloud.model.db.tables.references.SERVICES
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_DOMAINS
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.resources.ResourcePermissions
+import de.solidblocks.cloud.model.services.ServicesRepository
 import de.solidblocks.cloud.model.status.EntityHealthRepository
 import de.solidblocks.cloud.model.status.EntityStatusRepository
 import org.jooq.Condition
@@ -38,6 +39,7 @@ class DomainsRepository(
     dsl: DSLContext,
     val entityHealthRepository: EntityHealthRepository,
     val entityStatusRepository: EntityStatusRepository,
+    private val services: ServicesRepository,
 ) : BaseNamedRepository<DomainEntity, DomainId, DomainName>(dsl) {
     @Transactional
     fun create(
@@ -134,15 +136,8 @@ class DomainsRepository(
         val domain = get(id, permissions) ?: return null
         val tenant = domain.tenant.id
 
-        check(
-            dsl.fetchExists(
-                SERVICES,
-                SERVICES.ID
-                    .eq(service.uuid)
-                    .and(SERVICES.TENANT.eq(tenant.uuid))
-                    .and(SERVICES.DELETED.isNull),
-            ),
-        ) {
+        // held open until commit, so the service cannot be deleted under the assignment
+        check(services.lockCurrent(service, SERVICES.TENANT.eq(tenant.uuid))) {
             "${domain.logText()} can only serve an existing non-deleted service of its own tenant"
         }
 

@@ -13,6 +13,8 @@ import de.solidblocks.cloud.model.configuration.VersionedConfigurationsRepositor
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
+import de.solidblocks.cloud.model.db.tables.references.SERVICE_DOMAINS
+import de.solidblocks.cloud.model.db.tables.references.SERVICE_LINKS
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.status.EntityHealthRepository
@@ -228,31 +230,81 @@ class ServicesRepository(
     }
 
     /**
-     * Soft-deletes the service. Throws when it still has an active deployment - deployments
-     * reference their service, so deleting it would orphan the active deployment. Callers
-     * (see `ServiceService.delete`) validate first for a user-facing error; this is the
-     * permission-independent safety net.
+     * Soft-deletes the service, and holds what a soft delete implies: no foreign key can see
+     * `deleted`, so the relationship tables are settled here rather than by a constraint.
+     *
+     * A link is what another service was configured with, so a linked service is refused. A domain
+     * is the tenant's and merely served by the service, so its assignment is dropped. An active
+     * deployment refuses, as before. Callers (see `ServiceService.delete`) map each answer to a
+     * user-facing error; this is the permission-independent safety net.
+     *
+     * The row is taken `FOR UPDATE` before the checks. A link being written holds its target
+     * `FOR KEY SHARE` (see [lockCurrent]), and only `FOR UPDATE` waits on that - the update below
+     * would not, and the two could then each pass their check and both commit.
      */
     @Transactional
     fun markDeleted(
         id: ServiceId,
         permissions: ResourcePermissions,
-    ): Boolean {
-        get(id, permissions) ?: return false
+    ): ServiceDeleteResult {
+        get(id, permissions) ?: return ServiceDeleteResult.NotFound
 
-        check(
-            !dsl.fetchExists(
-                DEPLOYMENTS,
-                DEPLOYMENTS.SERVICE.eq(id.uuid).and(DEPLOYMENTS.SUPERSEDED_BY.isNull),
-            ),
-        ) {
-            "service ${id.uuid} cannot be deleted because it still has an active deployment"
+        dsl
+            .selectFrom(SERVICES)
+            .where(SERVICES.ID.eq(id.uuid))
+            .forUpdate()
+            .fetchOne() ?: return ServiceDeleteResult.NotFound
+
+        if (dsl.fetchExists(DEPLOYMENTS, DEPLOYMENTS.SERVICE.eq(id.uuid).and(DEPLOYMENTS.SUPERSEDED_BY.isNull))) {
+            return ServiceDeleteResult.Deployed
         }
 
-        return dsl
+        if (dsl.fetchExists(SERVICE_LINKS, SERVICE_LINKS.TARGET.eq(id.uuid))) {
+            return ServiceDeleteResult.Linked
+        }
+
+        dsl.deleteFrom(SERVICE_DOMAINS).where(SERVICE_DOMAINS.SERVICE.eq(id.uuid)).execute()
+
+        dsl
             .update(SERVICES)
             .set(SERVICES.DELETED, modelNow())
             .where(SERVICES.ID.eq(id.uuid))
-            .execute() == 1
+            .execute()
+
+        return ServiceDeleteResult.Deleted
     }
+
+    /**
+     * Holds the current service [id] open until the caller's transaction ends, and says whether
+     * it is one. `FOR KEY SHARE` is the lock a foreign key takes on a referenced row; a
+     * [markDeleted] arriving meanwhile waits on its `FOR UPDATE` and then finds what was written.
+     * A row already deleted is not current, so the caller writes nothing against it. Without the
+     * lock the check and the write are two moments, and a delete fits between them.
+     */
+    fun lockCurrent(
+        id: ServiceId,
+        condition: Condition = DSL.noCondition(),
+    ): Boolean =
+        dsl
+            .select(SERVICES.ID)
+            .from(SERVICES)
+            .where(
+                SERVICES.ID
+                    .eq(id.uuid)
+                    .and(SERVICES.DELETED.isNull)
+                    .and(condition),
+            ).forKeyShare()
+            .fetchOne() != null
+
+    /** [lockCurrent] for several services at once: the ids among [ids] that are current. */
+    fun lockCurrent(ids: Collection<ServiceId>): Set<ServiceId> =
+        dsl
+            .select(SERVICES.ID)
+            .from(SERVICES)
+            .where(SERVICES.ID.`in`(ids.map { it.uuid }).and(SERVICES.DELETED.isNull))
+            .forKeyShare()
+            .fetch(SERVICES.ID)
+            .filterNotNull()
+            .map(::ServiceId)
+            .toSet()
 }

@@ -11,6 +11,7 @@ import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.tenantPermissions
 import de.solidblocks.cloud.model.resources.parsePermissions
 import de.solidblocks.cloud.model.services.ServiceStatus
 import de.solidblocks.cloud.model.status.EntityHealthRepository
@@ -115,28 +116,72 @@ class ServicesRepositoryTest
         }
 
         @Test
-        fun `markDeleted hides the service`(modelTestbed: ModelTestbed) {
+        fun `markDeleted hides the service and says when it went`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
             val resourceGroup =
                 modelTestbed.resourceGroupsRepository.create(tenant.id, randomName("resource-group"), adminPermissions())
             val service = repository.create(resourceGroup.id, randomName("service"), "docker", adminPermissions())
 
-            repository.markDeleted(service.id, adminPermissions()) shouldBe true
+            repository.markDeleted(service.id, adminPermissions()) shouldBe ServiceDeleteResult.Deleted
 
             repository.get(service.id, adminPermissions()).shouldBeNull()
-            repository.get(service.name, adminPermissions(), showDeleted = true).shouldNotBeNull()
+            repository
+                .get(service.name, adminPermissions(), showDeleted = true)
+                .shouldNotBeNull()
+                .deleted
+                .shouldNotBeNull()
         }
 
         @Test
-        fun `markDeleted rejects a service with an active deployment`(modelTestbed: ModelTestbed) {
+        fun `markDeleted answers not found for a service outside the permissions`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val other = modelTestbed.tenantFixture().tenant
+
+            repository.markDeleted(fixture.service.id, tenantPermissions(other.name)) shouldBe ServiceDeleteResult.NotFound
+
+            repository
+                .get(fixture.service.id, adminPermissions())
+                .shouldNotBeNull()
+                .deleted
+                .shouldBeNull()
+        }
+
+        @Test
+        fun `markDeleted refuses a service with an active deployment`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
             modelTestbed.deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
 
-            shouldThrow<IllegalStateException> {
-                repository.markDeleted(fixture.service.id, adminPermissions())
-            }
+            repository.markDeleted(fixture.service.id, adminPermissions()) shouldBe ServiceDeleteResult.Deployed
 
             repository.get(fixture.service.id, adminPermissions()).shouldNotBeNull()
+        }
+
+        /** A link is what another service was configured with; the foreign key cannot see `deleted`. */
+        @Test
+        fun `markDeleted refuses a service another service links to`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val source = repository.create(fixture.resourceGroup.id, randomName("source"), "docker", adminPermissions())
+            modelTestbed.serviceLinksRepository.link(source.id, fixture.tenant.id, 0, listOf(fixture.service.id))
+
+            repository.markDeleted(fixture.service.id, adminPermissions()) shouldBe ServiceDeleteResult.Linked
+
+            repository.get(fixture.service.id, adminPermissions()).shouldNotBeNull()
+        }
+
+        /** A domain is the tenant's and merely served by the service, so it outlives it, unassigned. */
+        @Test
+        fun `markDeleted drops the domains the service served`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val domain = modelTestbed.domainsRepository.create(fixture.tenant.id, "example.com", adminPermissions())
+            modelTestbed.domainsRepository.assign(domain.id, fixture.service.id, fixture.environment.id, adminPermissions())
+
+            repository.markDeleted(fixture.service.id, adminPermissions()) shouldBe ServiceDeleteResult.Deleted
+
+            modelTestbed.domainsRepository
+                .get(domain.id, adminPermissions())
+                .shouldNotBeNull()
+                .assignment
+                .shouldBeNull()
         }
 
         @Test

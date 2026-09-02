@@ -31,6 +31,7 @@ import de.solidblocks.cloud.model.references.ResourceGroupEntityReference
 import de.solidblocks.cloud.model.references.ServerEntityReference
 import de.solidblocks.cloud.model.references.ServiceEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
+import de.solidblocks.cloud.model.services.ServicesRepository
 import de.solidblocks.cloud.model.status.EntityHealthRepository
 import de.solidblocks.cloud.model.status.EntityStatusRepository
 import de.solidblocks.cloud.model.tenants.toTenantEntityReference
@@ -46,6 +47,7 @@ class DeploymentsRepository(
     dsl: DSLContext,
     val healthRepository: EntityHealthRepository,
     val statusRepository: EntityStatusRepository,
+    private val services: ServicesRepository,
 ) : BaseRepository<DeploymentEntity, DeploymentId>(dsl) {
     /**
      * Creates a deployment of [service] into [environment] at [version].
@@ -75,16 +77,9 @@ class DeploymentsRepository(
             ) { "environment ${environment.uuid} does not exist" }
 
         // Mirrors the soft-delete guard in ServicesRepository.markDeleted: deployments may only
-        // target current services, and only the environment's tenant's own.
-        check(
-            dsl.fetchExists(
-                SERVICES,
-                SERVICES.ID
-                    .eq(service.uuid)
-                    .and(SERVICES.TENANT.eq(tenant))
-                    .and(SERVICES.DELETED.isNull),
-            ),
-        ) {
+        // target current services, and only the environment's tenant's own. The service is held
+        // open until commit, so it cannot be deleted under the deployment.
+        check(services.lockCurrent(service, SERVICES.TENANT.eq(tenant))) {
             "deployments may only target existing non-deleted services of the environment's tenant"
         }
 

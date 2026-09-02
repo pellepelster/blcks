@@ -21,8 +21,16 @@ import org.springframework.transaction.annotation.Transactional
 @Repository
 class ServiceLinksRepository(
     private val dsl: DSLContext,
+    private val services: ServicesRepository,
 ) {
-    /** Records that [version] of [service] links to [targets]; a version with none links none. */
+    /**
+     * Records that [version] of [service] links to [targets]; a version with none links none.
+     *
+     * A target has to be a current service: the foreign key cannot see `deleted`, so a link to a
+     * soft-deleted service would pass it. The targets are held open until the transaction ends
+     * (see [ServicesRepository.lockCurrent]), so a delete cannot slip in between this check and
+     * the rows below.
+     */
     @Transactional
     fun link(
         service: ServiceId,
@@ -31,6 +39,10 @@ class ServiceLinksRepository(
         targets: Collection<ServiceId>,
     ) {
         if (targets.isEmpty()) return
+
+        val current = services.lockCurrent(targets)
+        val gone = targets.filter { it !in current }
+        check(gone.isEmpty()) { "cannot link to deleted or unknown services ${gone.map { it.uuid }}" }
 
         val now = modelNow()
         dsl

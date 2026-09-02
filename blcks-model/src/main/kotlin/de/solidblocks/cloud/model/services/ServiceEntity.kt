@@ -29,6 +29,8 @@ data class ServiceEntity(
     val version: Int,
     val created: Instant,
     val updated: Instant?,
+    /** When the service was soft-deleted; null for a current one. Set only on a `showDeleted` read. */
+    val deleted: Instant?,
     val resourceGroup: ResourceGroupEntityReference,
 ) : NamedResourceEntity<ServiceId, ServiceResourceId, ServiceName>,
     HasEntityStatus<ServiceStatus> {
@@ -50,6 +52,7 @@ fun org.jooq.Record.toServiceEntity(
     version = this.get(SERVICES.VERSION)!!,
     created = this.get(SERVICES.CREATED)!!.toInstant(),
     updated = this.get(SERVICES.UPDATED)?.toInstant(),
+    deleted = this.get(SERVICES.DELETED)?.toInstant(),
     resourceGroup =
         ResourceGroupEntityReference(
             ResourceGroupId(this.get(RESOURCE_GROUPS.ID)!!),
