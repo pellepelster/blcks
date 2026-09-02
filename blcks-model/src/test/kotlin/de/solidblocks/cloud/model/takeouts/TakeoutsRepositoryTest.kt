@@ -2,6 +2,8 @@ package de.solidblocks.cloud.model.takeouts
 
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelTestConfiguration
+import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
+import de.solidblocks.cloud.model.deployments.DeploymentDeletionResult
 import de.solidblocks.cloud.model.deployments.DeploymentsRepository
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
@@ -75,10 +77,9 @@ class TakeoutsRepositoryTest
         @Test
         fun `a service sees its takeouts across all of its deployments`(modelTestbed: ModelTestbed) {
             val (fixture, first) = deployment(modelTestbed)
+            val older = repository.create(first.id, adminPermissions())
             val second =
                 deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
-
-            val older = repository.create(first.id, adminPermissions())
             val newer = repository.create(second.id, adminPermissions())
 
             // a redeploy must not hide what the previous deployment exported
@@ -92,6 +93,29 @@ class TakeoutsRepositoryTest
             repository
                 .list(fixture.service.id, ResourcePermissions.tenantPermissions(modelTestbed.tenantFixture().tenant.name))
                 .shouldBeEmpty()
+        }
+
+        /** Only the active deployment holds data; one being undeployed is about to lose it (ADR 0001). */
+        @Test
+        fun `create refuses a deployment that is not active or being undeployed`(modelTestbed: ModelTestbed) {
+            val (fixture, first) = deployment(modelTestbed)
+            val second =
+                deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+
+            // superseded
+            shouldThrow<IllegalStateException> { repository.create(first.id, adminPermissions()) }
+
+            deploymentsRepository.requestDeletion(second.id, adminPermissions()) shouldBe DeploymentDeletionResult.Requested
+            shouldThrow<IllegalStateException> { repository.create(second.id, adminPermissions()) }
+
+            modelTestbed.dsl
+                .update(DEPLOYMENTS)
+                .set(DEPLOYMENTS.DELETED, modelNow())
+                .where(DEPLOYMENTS.ID.eq(second.id.uuid))
+                .execute()
+            shouldThrow<IllegalStateException> { repository.create(second.id, adminPermissions()) }
+
+            repository.list(fixture.service.id, adminPermissions()).shouldBeEmpty()
         }
 
         @Test

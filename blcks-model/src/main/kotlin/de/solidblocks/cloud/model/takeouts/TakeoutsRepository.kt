@@ -44,12 +44,33 @@ class TakeoutsRepository(
      * Throws when the deployment already has an unfinished takeout -
      * `idx_takeouts_deployment_pending` is what enforces that, so two racing requests
      * cannot both insert. Callers turn the violation into "here is the pending one".
+     *
+     * Only the active deployment holds data to export, and one whose undeploy was asked for is
+     * about to lose it (ADR 0001), so both are refused. The deployment row is held `FOR KEY SHARE`
+     * - the lock the insert takes through its foreign key anyway - which a deletion request's
+     * `FOR UPDATE` waits on, so the request cannot land between the check and the insert.
+     * `TakeoutService` refuses first with its own error; this is the safety net.
      */
     @Transactional
     fun create(
         deployment: DeploymentId,
         permissions: ResourcePermissions,
     ): TakeoutEntity {
+        val row =
+            checkNotNull(
+                dsl
+                    .selectFrom(DEPLOYMENTS)
+                    .where(DEPLOYMENTS.ID.eq(deployment.uuid))
+                    .forKeyShare()
+                    .fetchOne(),
+            ) { "deployment ${deployment.uuid} does not exist" }
+        check(row.supersededBy == null && row.deleted == null) {
+            "deployment ${deployment.uuid} is not active and holds nothing to take out"
+        }
+        check(row.deletionRequested == null) {
+            "deployment ${deployment.uuid} is being undeployed and cannot be taken out"
+        }
+
         val id = TakeoutId(newId())
 
         dsl

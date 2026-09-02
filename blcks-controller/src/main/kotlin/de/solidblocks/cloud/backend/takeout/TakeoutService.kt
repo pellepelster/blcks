@@ -82,6 +82,32 @@ class TakeoutService(
                     listOf(ErrorMessage(ErrorCodes.UNKNOWN_DEPLOYMENT, "deployment", "unknown deployment")),
                 )
 
+        // Only the active deployment holds data to export, and one whose undeploy was asked for is
+        // about to lose it (ADR 0001); the repository holds both against a race.
+        if (!entity.isActive) {
+            throw ValidationErrorsException(
+                listOf(
+                    ErrorMessage(
+                        ErrorCodes.DEPLOYMENT_NOT_ACTIVE,
+                        "deployment",
+                        "${entity.logText()} is superseded or deleted, there is nothing to take out",
+                    ),
+                ),
+            )
+        }
+
+        if (entity.deletionRequested != null) {
+            throw ValidationErrorsException(
+                listOf(
+                    ErrorMessage(
+                        ErrorCodes.DEPLOYMENT_UNDEPLOYING,
+                        "deployment",
+                        "${entity.logText()} is being undeployed; the export would read what the undeploy removes",
+                    ),
+                ),
+            )
+        }
+
         val manager =
             serviceManagerRegistry.byType(entity.service.type)
                 ?: throw ValidationErrorsException(

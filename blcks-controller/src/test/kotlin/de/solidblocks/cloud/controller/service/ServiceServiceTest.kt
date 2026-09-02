@@ -198,6 +198,7 @@ class ServiceServiceTest
                     publicDefault = false,
                     permissions = adminPermissions(),
                 )
+            modelTestbed.serviceEnvironmentsRepository.create(service.id, environment.id, adminPermissions())
             modelTestbed.deploymentsRepository.create(service.id, environment.id, adminPermissions(), version = 0)
 
             val exception =

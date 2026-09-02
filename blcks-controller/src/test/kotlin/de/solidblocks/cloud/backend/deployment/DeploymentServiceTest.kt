@@ -244,6 +244,25 @@ class DeploymentServiceTest
                 .shouldBeNull()
         }
 
+        /** Superseding it would strand the request on a row nothing reconciles (ADR 0001). */
+        @Test
+        fun `deploying over a deployment whose undeploy was requested is refused`(modelTestbed: ModelTestbed) {
+            val fixture = fixture(modelTestbed)
+            val deployment = deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
+            deploymentService.requestDeletion(deployment.id, adminPermissions()).shouldNotBeNull()
+            bumpVersion(fixture.service)
+
+            shouldThrow<ValidationErrorsException> {
+                deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
+            }.errors.single().code shouldBe ErrorCodes.DEPLOYMENT_UNDEPLOYING
+
+            deploymentService
+                .get(deployment.id, adminPermissions())
+                .shouldNotBeNull()
+                .supersededBy
+                .shouldBeNull()
+        }
+
         @Test
         fun `create with a server type creates the server and links the deployment`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.resourceGroupFixture()

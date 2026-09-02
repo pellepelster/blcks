@@ -57,8 +57,12 @@ class DeploymentsRepository(
      * The machine is not passed in: it is read from the service environment, which is where a pair
      * is pinned to one and where that stays. `deployments.server` is the record of what this
      * rollout ran on - written from the pin, never read back to decide it - so a superseded
-     * deployment still says which machine it used. A pair that is not pinned, or not there at all,
-     * deploys onto no machine.
+     * deployment still says which machine it used. A pair that is not pinned deploys onto no
+     * machine; a pair that is not there is refused, as `fk_deployments_service_environment` would.
+     *
+     * Refused, too, while the active deployment's undeploy was asked for: superseding it would
+     * strand the request on a row nothing reconciles, and the destroy would never run (ADR 0001).
+     * `DeploymentService` refuses that first with its own error; this is the safety net.
      */
     @Transactional
     fun create(
@@ -85,17 +89,37 @@ class DeploymentsRepository(
             "deployments may only target existing non-deleted services of the environment's tenant"
         }
 
-        // The machine of the pair, which is the only place it is decided: a service stays on its
-        // server in an environment, so every rollout of the pair lands on the one it is pinned to.
-        val server =
+        // The pair, made by the first deployment before its row. Its machine is the only place one
+        // is decided: a service stays on its server in an environment, so every rollout of the pair
+        // lands on the one it is pinned to.
+        val pair =
+            checkNotNull(
+                dsl
+                    .selectFrom(SERVICE_ENVIRONMENTS)
+                    .where(
+                        SERVICE_ENVIRONMENTS.SERVICE
+                            .eq(service.uuid)
+                            .and(SERVICE_ENVIRONMENTS.ENVIRONMENT.eq(environment.uuid)),
+                    ).fetchOne(),
+            ) { "service ${service.uuid} has no service environment in ${environment.uuid}; the first deployment makes the pair first" }
+        val server = pair.server
+
+        // The deployment this one supersedes, held until commit so a deletion request cannot land
+        // on it meanwhile - requestDeletion takes the same lock, in the same order: the service
+        // (lockCurrent above), then the deployment.
+        val active =
             dsl
-                .select(SERVICE_ENVIRONMENTS.SERVER)
-                .from(SERVICE_ENVIRONMENTS)
+                .selectFrom(DEPLOYMENTS)
                 .where(
-                    SERVICE_ENVIRONMENTS.SERVICE
+                    DEPLOYMENTS.SERVICE
                         .eq(service.uuid)
-                        .and(SERVICE_ENVIRONMENTS.ENVIRONMENT.eq(environment.uuid)),
-                ).fetchOne(SERVICE_ENVIRONMENTS.SERVER)
+                        .and(DEPLOYMENTS.ENVIRONMENT.eq(environment.uuid))
+                        .and(ACTIVE),
+                ).forUpdate()
+                .fetchOne()
+        check(active?.deletionRequested == null) {
+            "deployment ${active?.id} is being undeployed and cannot be superseded"
+        }
 
         val id = DeploymentId(newId())
 
@@ -359,8 +383,14 @@ class DeploymentsRepository(
      * resources, so only one is a candidate. Refused while a takeout of the deployment is pending
      * or running - the export reads what the destroy would remove - and while another service's
      * configuration version links to this deployment's service, the rule a service delete
-     * applies. The row is taken `FOR UPDATE` so a takeout or a link cannot arrive between the
-     * checks and the write.
+     * applies.
+     *
+     * Two rows are taken `FOR UPDATE` and held until commit, the service first and then the
+     * deployment - the order [create] takes them in. The service is what a link being written
+     * waits on: it holds its target `FOR KEY SHARE` (see [ServicesRepository.lockCurrent]), and
+     * only `FOR UPDATE` conflicts with that. The deployment is what a takeout's insert and a
+     * superseding [create] wait on. So neither a link, a takeout nor a redeploy can arrive between
+     * the checks and the write.
      */
     @Transactional
     fun requestDeletion(
@@ -368,6 +398,12 @@ class DeploymentsRepository(
         permissions: ResourcePermissions,
     ): DeploymentDeletionResult {
         val deployment = get(id, permissions) ?: return DeploymentDeletionResult.NotFound
+
+        dsl
+            .selectFrom(SERVICES)
+            .where(SERVICES.ID.eq(deployment.service.id.uuid))
+            .forUpdate()
+            .fetchOne()
 
         val row =
             dsl
