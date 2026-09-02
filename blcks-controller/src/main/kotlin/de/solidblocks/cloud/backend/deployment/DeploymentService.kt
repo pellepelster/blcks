@@ -34,19 +34,21 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * A deployment targets a service at one of its configuration versions into an environment, and
- * runs on the machine that environment's copy of the service is pinned to.
+ * A deployment targets a service at one of its configuration versions into an environment, and runs
+ * on the machines that environment's copy of the service is placed on.
  *
  * The pair is a row of its own
  * ([de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentEntity]), created here by its
- * first deployment. It owns what outlives a single rollout - the machine, and the secrets the
+ * first deployment. It owns what outlives a single rollout - the placement, and the secrets the
  * service's clients already hold - so a redeployment finds them rather than making new ones.
  *
- * The machine is pinned there and nowhere else. The first deployment that needs one creates it and
- * pins the pair; every later rollout reads that pin, and `deployments.server` only records which
- * machine each rollout used. So a service stays on its server in an environment even across a
- * gap - taken down and put back, it returns to the machine it had rather than being given a
- * second one.
+ * The placement is held there and nowhere else. The first deployment that needs a machine creates
+ * it and fills a slot of the pair; every later rollout reads the placement, and writes one
+ * deployment instance for each slot to record which machine it ran on. So a service stays on its
+ * machines in an environment even across a gap - taken down and put back, it returns to the ones it
+ * had rather than being given others.
+ *
+ * A pair fills exactly one slot today, so a deployment has one instance. The schema holds more.
  *
  * The version is the whole of what a deployment says about the service: the settings and the
  * artifact both live in that version's configuration document, so there is nothing else to
@@ -245,11 +247,6 @@ class DeploymentService(
                         ),
                     )
             }
-
-        // Pins the pair before the deployment is written, because the deployment reads the pin to
-        // find the machine it runs on. `updateServer` refuses a pair that already has one, which is
-        // what keeps this the only place a machine is chosen.
-        server?.let { serviceEnvironmentsRepository.updateServer(serviceEnvironment.id, it) }
 
         // Mints what the rollout needs and the pair keeps. Before the deployment row, so a failure
         // here leaves no deployment behind, and inside this transaction either way.

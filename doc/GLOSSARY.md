@@ -88,13 +88,22 @@ one or more of admin, read and write. Admin includes read and write.
 
 **service environment** - A service as it exists in one environment. The first
 deployment of the pair makes it. It holds what stays the same across rollouts:
-the server the service runs on, and the secrets of that service in that
-environment. The service environment is the only place that says which server a
+the placement of the service, and the secrets of that service in that
+environment. The service environment is the only place that says which servers a
 service uses in an environment.
 
+**placement slot** - One machine a service environment runs on, and the part that
+machine plays. A slot has a role and an index, and the name of its machine is made
+from them. A slot outlives a rollout, so a redeploy lands on the machines the pair
+already has. A server fills one slot.
+
 **deployment** - One rollout of a service into an environment. A deployment holds
-the configuration version to roll out. It records the server it ran on, which it
-reads from its service environment.
+the configuration version to roll out. It records the machines it ran on as its
+deployment instances, which it reads from the placement of its service environment.
+
+**deployment instance** - One rollout on one machine. A deployment has one instance
+for each placement slot of its pair. The instance carries the role and the index of
+that slot, and it is what an ansible run of the rollout is identified by.
 
 **active deployment** - The deployment of a service that a newer one did not
 replace. It is what the service runs now.
@@ -111,9 +120,9 @@ supersedes it. See [ADR 0001](adr/0001-undeploy-through-reconciliation.md).
 history, like a superseded deployment, and the service can be deployed into the
 environment again.
 
-**server** - A machine at a provider. A service environment owns the server its
-service runs on, and a server belongs to one service environment. An environment
-can also own servers of its own.
+**server** - A machine at a provider. A service environment owns the servers its
+service runs on, one for each placement slot, and a server belongs to one service
+environment. An environment can also own servers of its own.
 
 **server type** - The size of a machine: the cpus, the memory and the disk.
 Server types are global, and not part of a tenant.

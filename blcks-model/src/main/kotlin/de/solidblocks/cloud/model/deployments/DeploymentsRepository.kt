@@ -7,8 +7,7 @@ import de.solidblocks.base.entities.ResourceGroupId
 import de.solidblocks.base.entities.ResourceGroupName
 import de.solidblocks.base.entities.ResourceGroupResourceId
 import de.solidblocks.base.entities.ServerId
-import de.solidblocks.base.entities.ServerName
-import de.solidblocks.base.entities.ServerResourceId
+import de.solidblocks.base.entities.ServiceEnvironmentId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.ServiceName
 import de.solidblocks.base.entities.ServiceResourceId
@@ -18,10 +17,10 @@ import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
+import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENT_INSTANCES
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_STATUS
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
-import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_LINKS
@@ -30,9 +29,9 @@ import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.environments.toEnvironmentEntityReference
 import de.solidblocks.cloud.model.references.DeploymentEntityReference
 import de.solidblocks.cloud.model.references.ResourceGroupEntityReference
-import de.solidblocks.cloud.model.references.ServerEntityReference
 import de.solidblocks.cloud.model.references.ServiceEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
+import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentServersRepository
 import de.solidblocks.cloud.model.services.ServicesRepository
 import de.solidblocks.cloud.model.status.EntityHealthRepository
 import de.solidblocks.cloud.model.status.EntityStatusRepository
@@ -50,6 +49,8 @@ class DeploymentsRepository(
     val healthRepository: EntityHealthRepository,
     val statusRepository: EntityStatusRepository,
     private val services: ServicesRepository,
+    private val placement: ServiceEnvironmentServersRepository,
+    private val instances: DeploymentInstancesRepository,
 ) : BaseRepository<DeploymentEntity, DeploymentId>(dsl) {
     /**
      * Creates a deployment of [service] into [environment] at [version].
@@ -102,7 +103,7 @@ class DeploymentsRepository(
                             .and(SERVICE_ENVIRONMENTS.ENVIRONMENT.eq(environment.uuid)),
                     ).fetchOne(),
             ) { "service ${service.uuid} has no service environment in ${environment.uuid}; the first deployment makes the pair first" }
-        val server = pair.server
+        val slots = placement.list(ServiceEnvironmentId(pair.id!!))
 
         // The deployment this one supersedes, held until commit so a deletion request cannot land
         // on it meanwhile - requestDeletion takes the same lock, in the same order: the service
@@ -146,7 +147,6 @@ class DeploymentsRepository(
                 DEPLOYMENTS.VERSION,
                 DEPLOYMENTS.CREATED,
                 DEPLOYMENTS.SUPERSEDED_BY,
-                DEPLOYMENTS.SERVER,
                 DEPLOYMENTS.TENANT,
             ).values(
                 id.uuid,
@@ -156,9 +156,12 @@ class DeploymentsRepository(
                 version,
                 modelNow(),
                 null,
-                server,
                 tenant,
             ).execute()
+
+        // One instance for each machine the pair is placed on. The rollout reaches the machines the
+        // pair already has, so the placement is read and never decided here.
+        slots.forEach { instances.create(id, it.server.id, it.role, it.index) }
 
         return checkNotNull(get(id, permissions)) {
             "created deployment ${id.uuid} is not visible with the given permissions"
@@ -184,8 +187,6 @@ class DeploymentsRepository(
                 .on(DEPLOYMENTS.ENVIRONMENT.eq(ENVIRONMENTS.ID))
                 .join(TENANTS)
                 .on(DEPLOYMENTS.TENANT.eq(TENANTS.ID))
-                .leftJoin(SERVERS)
-                .on(DEPLOYMENTS.SERVER.eq(SERVERS.ID))
                 .leftJoin(superseded)
                 .on(DEPLOYMENTS.SUPERSEDED_BY.eq(superseded.ID))
                 .leftJoin(healthRepository.latestPerEntity(DEPLOYMENTS.ID))
@@ -206,12 +207,22 @@ class DeploymentsRepository(
                     ),
                 )
 
-        return dsl
-            .selectFrom(joins)
-            .where(where)
-            .orderBy(DEPLOYMENTS.CREATED.asc())
-            .apply { limit?.let { this.limit(it) } }
-            .fetch()
+        val rows =
+            dsl
+                .selectFrom(joins)
+                .where(where)
+                .orderBy(DEPLOYMENTS.CREATED.asc())
+                .apply { limit?.let { this.limit(it) } }
+                .fetch()
+
+        // The instances of every deployment on the page, in one query rather than one for each.
+        // Joined in would multiply the row of a deployment by its machines.
+        val instancesByDeployment =
+            instances
+                .list(rows.map { DeploymentId(it.get(DEPLOYMENTS.ID)!!) })
+                .groupBy { it.deployment.id.uuid }
+
+        return rows
             .map {
                 DeploymentEntity(
                     id = DeploymentId(it.get(DEPLOYMENTS.ID)!!),
@@ -232,14 +243,7 @@ class DeploymentsRepository(
                                 it.toTenantEntityReference(),
                             ),
                         ),
-                    server =
-                        it.get(SERVERS.ID)?.let { serverId ->
-                            ServerEntityReference(
-                                ServerId(serverId),
-                                ServerResourceId(it.get(SERVERS.RESOURCE_ID)!!),
-                                ServerName(it.get(SERVERS.NAME)!!),
-                            )
-                        },
+                    instances = instancesByDeployment[it.get(DEPLOYMENTS.ID)!!].orEmpty(),
                     version = it.get(DEPLOYMENTS.VERSION)!!,
                     created = it.get(DEPLOYMENTS.CREATED)!!.toInstant(),
                     deletionRequested = it.get(DEPLOYMENTS.DELETION_REQUESTED)?.toInstant(),
@@ -357,7 +361,17 @@ class DeploymentsRepository(
     fun activeDeployments(
         server: ServerId,
         permissions: ResourcePermissions,
-    ) = list(permissions, ACTIVE.and(DEPLOYMENTS.SERVER.eq(server.uuid)))
+    ) = list(
+        permissions,
+        ACTIVE.and(
+            DEPLOYMENTS.ID.`in`(
+                DSL
+                    .select(DEPLOYMENT_INSTANCES.DEPLOYMENT)
+                    .from(DEPLOYMENT_INSTANCES)
+                    .where(DEPLOYMENT_INSTANCES.SERVER.eq(server.uuid)),
+            ),
+        ),
+    )
 
     fun activeDeployments(permissions: ResourcePermissions) = listActive(null, null, permissions)
 

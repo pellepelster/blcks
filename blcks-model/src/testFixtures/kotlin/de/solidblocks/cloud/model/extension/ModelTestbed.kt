@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.model.extension
 
+import de.solidblocks.base.entities.ServiceEnvironmentServerId
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.UserRepository
 import de.solidblocks.cloud.model.ansible.AnsibleEventsRepository
@@ -10,6 +11,7 @@ import de.solidblocks.cloud.model.db.tables.references.ANSIBLE_EVENTS
 import de.solidblocks.cloud.model.db.tables.references.ARTIFACTS
 import de.solidblocks.cloud.model.db.tables.references.CONNECT_DEVICES
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
+import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENT_INSTANCES
 import de.solidblocks.cloud.model.db.tables.references.DOMAINS
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_HEALTH
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_STATUS
@@ -24,6 +26,7 @@ import de.solidblocks.cloud.model.db.tables.references.SERVICE_ARTIFACTS
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_CONFIGURATIONS
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_DOMAINS
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_ENVIRONMENTS
+import de.solidblocks.cloud.model.db.tables.references.SERVICE_ENVIRONMENT_SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_LINKS
 import de.solidblocks.cloud.model.db.tables.references.SHEDLOCK
 import de.solidblocks.cloud.model.db.tables.references.TAKEOUTS
@@ -48,6 +51,7 @@ import de.solidblocks.cloud.model.servertypes.DiskType
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
 import de.solidblocks.cloud.model.servertypes.ServerTypesRepository
 import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentEntity
+import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentServersRepository
 import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentsRepository
 import de.solidblocks.cloud.model.services.ServiceArtifactsRepository
 import de.solidblocks.cloud.model.services.ServiceEntity
@@ -79,6 +83,8 @@ class ModelTestbed(
     val secretsRepository = applicationContext.getBean(SecretsRepository::class.java)
     val domainsRepository = applicationContext.getBean(DomainsRepository::class.java)
     val serviceEnvironmentsRepository = applicationContext.getBean(ServiceEnvironmentsRepository::class.java)
+    val serviceEnvironmentServersRepository =
+        applicationContext.getBean(ServiceEnvironmentServersRepository::class.java)
     val serviceLinksRepository = applicationContext.getBean(ServiceLinksRepository::class.java)
     val serviceArtifactsRepository = applicationContext.getBean(ServiceArtifactsRepository::class.java)
     val artifactsRepository = applicationContext.getBean(ArtifactsRepository::class.java)
@@ -187,6 +193,7 @@ class ModelTestbed(
             environment = environment,
             server = server,
             serviceEnvironment = serviceEnvironment,
+            serviceEnvironmentServer = serviceEnvironmentServersRepository.getByServer(server.id)?.id,
         )
     }
 
@@ -225,6 +232,11 @@ class ModelTestbed(
         val server: EnvironmentServerEntity,
         /** The service/environment pair, and so the scope the fixture's per-pair secrets belong to. */
         val serviceEnvironment: ServiceEnvironmentEntity,
+        /**
+         * The placement slot the fixture's machine fills, and so the scope its wireguard identity
+         * belongs to. Null when the fixture left the pair unplaced.
+         */
+        val serviceEnvironmentServer: ServiceEnvironmentServerId?,
     )
 
     companion object {
@@ -236,9 +248,12 @@ class ModelTestbed(
                 SECRETS,
                 ACTIVITY_LOG,
                 TAKEOUTS,
-                // deployments own the server link (fk_deployments_server), so they go before servers
+                // an instance references its deployment and its server, so it goes before both
+                DEPLOYMENT_INSTANCES,
                 DEPLOYMENTS,
-                // the pairs reference servers, so they go before them and after the secrets above
+                // the slots reference servers and are referenced by the secrets above, so they go
+                // after those and before both of their parents
+                SERVICE_ENVIRONMENT_SERVERS,
                 SERVICE_ENVIRONMENTS,
                 SERVERS,
                 SERVICE_DOMAINS,

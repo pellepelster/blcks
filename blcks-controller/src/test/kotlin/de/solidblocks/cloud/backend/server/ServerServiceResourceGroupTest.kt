@@ -53,7 +53,11 @@ class ServerServiceResourceGroupTest
             val fixture = modelTestbed.serviceFixture()
             secretService.create(SecretType.ServerSshPublicKey, fixture.server.id, "ssh-ed25519 AAAA public")
             secretService.create(SecretType.ServerSshPrivateKey, fixture.server.id, "the-private-key")
-            secretService.create(SecretType.ServerWireguardPrivateKey, fixture.serviceEnvironment.id, "the-wireguard-key")
+            secretService.create(
+                SecretType.ServerWireguardPrivateKey,
+                fixture.serviceEnvironmentServer!!,
+                "the-wireguard-key",
+            )
 
             val group = serverService.createResourceGroup(fixture.server)
 

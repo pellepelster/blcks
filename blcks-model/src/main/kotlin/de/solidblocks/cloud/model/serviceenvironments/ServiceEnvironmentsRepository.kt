@@ -5,10 +5,9 @@ import de.solidblocks.base.entities.ResourceGroupId
 import de.solidblocks.base.entities.ResourceGroupName
 import de.solidblocks.base.entities.ResourceGroupResourceId
 import de.solidblocks.base.entities.ServerId
-import de.solidblocks.base.entities.ServerName
-import de.solidblocks.base.entities.ServerResourceId
 import de.solidblocks.base.entities.ServiceEnvironmentId
 import de.solidblocks.base.entities.ServiceEnvironmentResourceId
+import de.solidblocks.base.entities.ServiceEnvironmentServerId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.ServiceName
 import de.solidblocks.base.entities.ServiceResourceId
@@ -18,13 +17,11 @@ import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
-import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.environments.toEnvironmentEntityReference
 import de.solidblocks.cloud.model.references.ResourceGroupEntityReference
-import de.solidblocks.cloud.model.references.ServerEntityReference
 import de.solidblocks.cloud.model.references.ServiceEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.tenants.toTenantEntityReference
@@ -44,6 +41,7 @@ import org.springframework.transaction.annotation.Transactional
 @Repository
 class ServiceEnvironmentsRepository(
     dsl: DSLContext,
+    private val placement: ServiceEnvironmentServersRepository,
 ) : BaseRepository<ServiceEnvironmentEntity, ServiceEnvironmentId>(dsl) {
     /**
      * Creates the pair, or returns the one that is already there. The tenant is the environment's;
@@ -78,7 +76,6 @@ class ServiceEnvironmentsRepository(
                 SERVICE_ENVIRONMENTS.SERVICE,
                 SERVICE_ENVIRONMENTS.ENVIRONMENT,
                 SERVICE_ENVIRONMENTS.TENANT,
-                SERVICE_ENVIRONMENTS.SERVER,
                 SERVICE_ENVIRONMENTS.CREATED,
             ).values(
                 id.uuid,
@@ -86,9 +83,11 @@ class ServiceEnvironmentsRepository(
                 service.uuid,
                 environment.uuid,
                 tenant,
-                server?.uuid,
                 modelNow(),
             ).execute()
+
+        // The machine, when the caller already has one, fills the pair's first slot.
+        server?.let { placement.create(id, it) }
 
         return checkNotNull(get(id, permissions)) {
             "created service environment ${id.uuid} is not visible with the given permissions"
@@ -96,24 +95,33 @@ class ServiceEnvironmentsRepository(
     }
 
     /**
-     * Pins the pair to the machine its first deployment chose. Only ever set once - a service stays
-     * on its server in an environment - so a call that would move a pinned pair is refused.
+     * Adds the machine its first deployment chose to the pair, as the slot [role]/[index].
+     *
+     * A slot is only ever filled once - a service stays on the machines it has - so a call that
+     * would fill a slot the pair already has is refused, and so is one that would place a machine
+     * that already belongs to another pair. Both refusals come from the database, so two callers
+     * racing cannot both win.
      */
     @Transactional
-    fun updateServer(
+    fun addServer(
         id: ServiceEnvironmentId,
         server: ServerId,
-    ) {
-        val updated =
-            dsl
-                .update(SERVICE_ENVIRONMENTS)
-                .set(SERVICE_ENVIRONMENTS.SERVER, server.uuid)
-                .set(SERVICE_ENVIRONMENTS.UPDATED, modelNow())
-                .where(SERVICE_ENVIRONMENTS.ID.eq(id.uuid))
-                .and(SERVICE_ENVIRONMENTS.SERVER.isNull)
-                .execute()
+        role: String = ServiceEnvironmentServersRepository.DEFAULT_ROLE,
+        index: Int = 0,
+    ): ServiceEnvironmentServerId {
+        check(placement.list(id).none { it.role == role && it.index == index }) {
+            "service environment ${id.uuid} already has a server in slot $role/$index"
+        }
 
-        check(updated == 1) { "service environment ${id.uuid} is already pinned to a server" }
+        val slot = placement.create(id, server, role, index)
+
+        dsl
+            .update(SERVICE_ENVIRONMENTS)
+            .set(SERVICE_ENVIRONMENTS.UPDATED, modelNow())
+            .where(SERVICE_ENVIRONMENTS.ID.eq(id.uuid))
+            .execute()
+
+        return slot
     }
 
     override fun list(
@@ -133,8 +141,6 @@ class ServiceEnvironmentsRepository(
                 .on(SERVICE_ENVIRONMENTS.ENVIRONMENT.eq(ENVIRONMENTS.ID))
                 .join(TENANTS)
                 .on(SERVICE_ENVIRONMENTS.TENANT.eq(TENANTS.ID))
-                .leftJoin(SERVERS)
-                .on(SERVICE_ENVIRONMENTS.SERVER.eq(SERVERS.ID))
 
         val where =
             DSL
@@ -149,12 +155,23 @@ class ServiceEnvironmentsRepository(
                     ),
                 )
 
-        return dsl
-            .selectFrom(joins)
-            .where(where)
-            .orderBy(SERVICE_ENVIRONMENTS.CREATED.asc())
-            .apply { limit?.let { this.limit(it) } }
-            .fetch()
+        val rows =
+            dsl
+                .selectFrom(joins)
+                .where(where)
+                .orderBy(SERVICE_ENVIRONMENTS.CREATED.asc())
+                .apply { limit?.let { this.limit(it) } }
+                .fetch()
+
+        // The placement of every pair on the page, in one query rather than one for each. Joined
+        // in would multiply the row of a pair by its machines, and a pair with two of them would
+        // then come back twice.
+        val servers =
+            placement
+                .list(rows.map { ServiceEnvironmentId(it.get(SERVICE_ENVIRONMENTS.ID)!!) })
+                .groupBy { it.serviceEnvironment.uuid }
+
+        return rows
             .map {
                 ServiceEnvironmentEntity(
                     id = ServiceEnvironmentId(it.get(SERVICE_ENVIRONMENTS.ID)!!),
@@ -174,14 +191,7 @@ class ServiceEnvironmentsRepository(
                             ),
                         ),
                     environment = it.toEnvironmentEntityReference(),
-                    server =
-                        it.get(SERVERS.ID)?.let { serverId ->
-                            ServerEntityReference(
-                                ServerId(serverId),
-                                ServerResourceId(it.get(SERVERS.RESOURCE_ID)!!),
-                                ServerName(it.get(SERVERS.NAME)!!),
-                            )
-                        },
+                    servers = servers[it.get(SERVICE_ENVIRONMENTS.ID)!!].orEmpty(),
                     created = it.get(SERVICE_ENVIRONMENTS.CREATED)!!.toInstant(),
                     updated = it.get(SERVICE_ENVIRONMENTS.UPDATED)?.toInstant(),
                 )
@@ -208,15 +218,14 @@ class ServiceEnvironmentsRepository(
         ).singleOrNull()
 
     /**
-     * The pair a machine belongs to. A machine is created for one pair and hosts nothing else
-     * (`idx_service_environments_server`), so this is a single row by construction. It is what
-     * turns a server-side caller - the wireguard identity is read from one - back into the scope
-     * the secret is kept under.
+     * The pair a machine belongs to, or null when it belongs to none. A machine fills one slot of
+     * one pair (`idx_service_environment_servers_server`), so this is a single row by
+     * construction. It is what turns a machine-side caller back into the pair.
      */
     fun getByServer(
         server: ServerId,
         permissions: ResourcePermissions,
-    ): ServiceEnvironmentEntity? = list(permissions, SERVICE_ENVIRONMENTS.SERVER.eq(server.uuid), null).singleOrNull()
+    ): ServiceEnvironmentEntity? = placement.getByServer(server)?.let { get(it.serviceEnvironment, permissions) }
 
     /** Every environment the service has been deployed into. */
     fun list(

@@ -6,6 +6,7 @@ import de.solidblocks.cloud.model.db.tables.references.ANSIBLE_EVENTS
 import de.solidblocks.cloud.model.db.tables.references.ARTIFACTS
 import de.solidblocks.cloud.model.db.tables.references.CONNECT_DEVICES
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
+import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENT_INSTANCES
 import de.solidblocks.cloud.model.db.tables.references.DOMAINS
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_HEALTH
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_STATUS
@@ -20,6 +21,7 @@ import de.solidblocks.cloud.model.db.tables.references.SERVICE_ARTIFACTS
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_CONFIGURATIONS
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_DOMAINS
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_ENVIRONMENTS
+import de.solidblocks.cloud.model.db.tables.references.SERVICE_ENVIRONMENT_SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_LINKS
 import de.solidblocks.cloud.model.db.tables.references.SHEDLOCK
 import de.solidblocks.cloud.model.db.tables.references.TAKEOUTS
@@ -71,6 +73,14 @@ class TenantPurgeRepository(
         val serviceEnvironments =
             ids(SERVICE_ENVIRONMENTS, SERVICE_ENVIRONMENTS.ID, SERVICE_ENVIRONMENTS.TENANT.eq(id))
         val takeouts = ids(TAKEOUTS, TAKEOUTS.ID, TAKEOUTS.DEPLOYMENT.`in`(deployments))
+        val deploymentInstances =
+            ids(DEPLOYMENT_INSTANCES, DEPLOYMENT_INSTANCES.ID, DEPLOYMENT_INSTANCES.DEPLOYMENT.`in`(deployments))
+        val serviceEnvironmentServers =
+            ids(
+                SERVICE_ENVIRONMENT_SERVERS,
+                SERVICE_ENVIRONMENT_SERVERS.ID,
+                SERVICE_ENVIRONMENT_SERVERS.SERVICE_ENVIRONMENT.`in`(serviceEnvironments),
+            )
         val connectDevices = ids(CONNECT_DEVICES, CONNECT_DEVICES.ID, CONNECT_DEVICES.TENANT.eq(id))
 
         // ansible events are keyed by the deployment's resource id, not its uuid
@@ -84,7 +94,8 @@ class TenantPurgeRepository(
 
         val entityIds =
             listOf(id) + users + resourceGroups + environments + servers + services + deployments +
-                serviceEnvironments + domains + takeouts + connectDevices
+                serviceEnvironments + domains + takeouts + connectDevices + deploymentInstances +
+                serviceEnvironmentServers
 
         // the tables no foreign key reaches, each by what it keys on
         dsl.deleteFrom(ENTITY_STATUS).where(ENTITY_STATUS.ENTITY.`in`(entityIds)).execute()
@@ -99,7 +110,8 @@ class TenantPurgeRepository(
                         .`in`(environments)
                         .or(SECRETS.SERVER.`in`(servers))
                         .or(SECRETS.SERVICE.`in`(services))
-                        .or(SECRETS.SERVICE_ENVIRONMENT.`in`(serviceEnvironments)),
+                        .or(SECRETS.SERVICE_ENVIRONMENT.`in`(serviceEnvironments))
+                        .or(SECRETS.SERVICE_ENVIRONMENT_SERVER.`in`(serviceEnvironmentServers)),
                 // a line is filed under every level it touches, and under its actor
                 ACTIVITY_LOG to
                     ACTIVITY_LOG.TENANT
@@ -112,8 +124,11 @@ class TenantPurgeRepository(
                         .or(ACTIVITY_LOG.DOMAIN.`in`(domains))
                         .or(ACTIVITY_LOG.ACTOR.`in`(users)),
                 TAKEOUTS to TAKEOUTS.ID.`in`(takeouts),
-                // deployments own the server link, so they go before servers
+                // an instance names its deployment and its server, so it goes before both
+                DEPLOYMENT_INSTANCES to DEPLOYMENT_INSTANCES.ID.`in`(deploymentInstances),
                 DEPLOYMENTS to DEPLOYMENTS.ID.`in`(deployments),
+                // after the secrets scoped to them, before the pairs and servers they name
+                SERVICE_ENVIRONMENT_SERVERS to SERVICE_ENVIRONMENT_SERVERS.ID.`in`(serviceEnvironmentServers),
                 // after the secrets scoped to them, before the services, environments and servers they name
                 SERVICE_ENVIRONMENTS to SERVICE_ENVIRONMENTS.ID.`in`(serviceEnvironments),
                 SERVICE_DOMAINS to SERVICE_DOMAINS.TENANT.eq(id),
@@ -158,7 +173,9 @@ class TenantPurgeRepository(
                 SECRETS,
                 ACTIVITY_LOG,
                 TAKEOUTS,
+                DEPLOYMENT_INSTANCES,
                 DEPLOYMENTS,
+                SERVICE_ENVIRONMENT_SERVERS,
                 SERVICE_ENVIRONMENTS,
                 SERVICE_DOMAINS,
                 SERVICE_LINKS,

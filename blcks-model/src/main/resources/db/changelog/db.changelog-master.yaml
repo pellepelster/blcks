@@ -789,16 +789,6 @@ databaseChangeLog:
                   type: uuid
                   constraints:
                     nullable: false
-              # The machine the pair runs on, chosen on its first deployment and kept for every
-              # later one. Null for a service type that runs on shared infrastructure (pages), and
-              # for a pair whose first deployment has not chosen one yet.
-              - column:
-                  name: server
-                  type: uuid
-                  constraints:
-                    nullable: true
-                    foreignKeyName: fk_service_environments_server
-                    references: servers(id)
               - column:
                   name: created
                   type: timestamptz
@@ -845,12 +835,89 @@ databaseChangeLog:
                   name: tenant
             indexName: idx_service_environments_tenant
             tableName: service_environments
-        # A machine is created for one pair and hosts nothing else, so the reverse lookup - which
-        # pair owns this server's wireguard identity - is a single row by construction.
-        - sql:
-            sql: >-
-              CREATE UNIQUE INDEX idx_service_environments_server
-              ON service_environments (server) WHERE server IS NOT NULL
+        # Which machines a pair runs on. One row is a placement slot: the pair, the machine, and
+        # the part that machine plays. A slot outlives a rollout - a redeploy lands on the machines
+        # the pair already has - which is why it hangs off the pair and not off a deployment. It
+        # replaces the single `service_environments.server` pin.
+        #
+        # A service type that runs on shared infrastructure (pages) has no slot at all.
+        - createTable:
+            tableName: service_environment_servers
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: service_environment
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_service_environment_servers_service_environment
+                    references: service_environments(id)
+              - column:
+                  name: server
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_service_environment_servers_server
+                    references: servers(id)
+              # The part this machine plays for the service, such as a database primary or its
+              # replica, with `index` counting the machines of that part from 0. The two together
+              # name the slot inside the pair, and `ModelConstants.serverName` makes the name of
+              # the machine from them - so the name of a machine says which part of the service it
+              # is. The index is stable: a machine that goes does not renumber the ones that stay.
+              - column:
+                  name: role
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: index
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated
+                  type: timestamptz
+                  constraints:
+                    nullable: true
+        # A slot is addressed by its part inside the pair, so a pair holds one machine for a role
+        # and an index.
+        - createIndex:
+            columns:
+              - column:
+                  name: service_environment
+              - column:
+                  name: role
+              - column:
+                  name: index
+            indexName: idx_service_environment_servers_slot
+            tableName: service_environment_servers
+            unique: true
+        # A machine fills one slot and so belongs to one pair. This is what keeps a machine from
+        # holding two services, and it keeps the reverse lookup - which pair owns this machine's
+        # wireguard identity - a single row by construction.
+        - createIndex:
+            columns:
+              - column:
+                  name: server
+            indexName: idx_service_environment_servers_server
+            tableName: service_environment_servers
+            unique: true
+        - createIndex:
+            columns:
+              - column:
+                  name: service_environment
+            indexName: idx_service_environment_servers_service_environment
+            tableName: service_environment_servers
 
         - createTable:
             tableName: deployments
@@ -892,17 +959,6 @@ databaseChangeLog:
                   type: uuid
                   constraints:
                     nullable: true
-              # The machine this rollout ran on: a deployment points at its server and a server
-              # accumulates deployments over time (the supersede chain). Written from the pair's
-              # pin, never read back to decide it, so a superseded deployment still says which
-              # machine it used.
-              - column:
-                  name: server
-                  type: uuid
-                  constraints:
-                    nullable: true
-                    foreignKeyName: fk_deployments_server
-                    references: servers(id)
               # The tenant, copied from the environment and pinned to it and to the service by the
               # two composite foreign keys below: a deployment can never straddle two tenants.
               - column:
@@ -961,12 +1017,6 @@ databaseChangeLog:
         - createIndex:
             columns:
               - column:
-                  name: server
-            indexName: idx_deployments_server
-            tableName: deployments
-        - createIndex:
-            columns:
-              - column:
                   name: tenant
             indexName: idx_deployments_tenant
             tableName: deployments
@@ -1021,10 +1071,108 @@ databaseChangeLog:
               CREATE UNIQUE INDEX idx_deployments_service_environment_active
               ON deployments (service, environment)
               WHERE superseded_by IS NULL AND deleted IS NULL
-        - sql:
-            sql: >-
-              CREATE UNIQUE INDEX idx_deployments_server_active
-              ON deployments (server) WHERE superseded_by IS NULL AND deleted IS NULL
+        # One rollout on one machine. A deployment is the rollout of a pair and holds what is the
+        # same everywhere - the configuration version, the supersede chain, the undeploy request -
+        # and an instance is what actually ran on a machine. This is the reconciled unit: one
+        # ansible run, one marker scope, one callback secret, one ssh session and one metrics
+        # series are all for one machine, and a single parent status gate can name that machine.
+        #
+        # `role` and `index` are copied from the placement slot the instance rolled out to, so a
+        # reader of an instance knows which part of the service it is without going to the pair,
+        # and a superseded instance still says what it was.
+        - createTable:
+            tableName: deployment_instances
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              # The identity of an ansible run: the marker scope on the machine, the events the
+              # run reports and the check for whether the run before it succeeded are all keyed on
+              # this. Per machine, so a failure on one machine is not a failure of the deployment.
+              - column:
+                  name: resource_id
+                  type: varchar(12)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: deployment
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_deployment_instances_deployment
+                    references: deployments(id)
+              - column:
+                  name: server
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_deployment_instances_server
+                    references: servers(id)
+              - column:
+                  name: role
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: index
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated
+                  type: timestamptz
+                  constraints:
+                    nullable: true
+        - createIndex:
+            columns:
+              - column:
+                  name: resource_id
+            indexName: idx_deployment_instances_resource_id
+            tableName: deployment_instances
+            unique: true
+        # A deployment lands on a machine once, and fills a slot once.
+        - createIndex:
+            columns:
+              - column:
+                  name: deployment
+              - column:
+                  name: server
+            indexName: idx_deployment_instances_deployment_server
+            tableName: deployment_instances
+            unique: true
+        - createIndex:
+            columns:
+              - column:
+                  name: deployment
+              - column:
+                  name: role
+              - column:
+                  name: index
+            indexName: idx_deployment_instances_deployment_slot
+            tableName: deployment_instances
+            unique: true
+        - createIndex:
+            columns:
+              - column:
+                  name: server
+            indexName: idx_deployment_instances_server
+            tableName: deployment_instances
+        # `idx_deployments_server_active` said that a machine runs the rollout of one service at a
+        # time. No index of this table can say it, because "active" is a word of the deployment and
+        # an index predicate reads only its own row. It does not need one: a machine fills one slot
+        # (`idx_service_environment_servers_server`), a slot belongs to one pair, a pair has one
+        # active deployment (`idx_deployments_service_environment_active`), and a deployment lands
+        # on a machine once (`idx_deployment_instances_deployment_server`). So a machine has at most
+        # one active instance by construction, and the instances of superseded deployments stay as
+        # the history of that machine.
 
         - createTable:
             tableName: entity_status
@@ -1304,6 +1452,18 @@ databaseChangeLog:
                     nullable: true
                     foreignKeyName: fk_secrets_service_environment
                     references: service_environments(id)
+              # A placement slot of a pair. The wireguard identity of a machine is kept here and
+              # not under the machine, because the identity is what a device is told to expect: a
+              # machine that replaces the one in this slot has to answer with the same one, or
+              # every device that already trusts it stops connecting. Not under the pair either -
+              # a pair fills several slots, and each of its machines needs its own identity.
+              - column:
+                  name: service_environment_server
+                  type: uuid
+                  constraints:
+                    nullable: true
+                    foreignKeyName: fk_secrets_service_environment_server
+                    references: service_environment_servers(id)
               - column:
                   name: generation
                   type: int
@@ -1369,6 +1529,12 @@ databaseChangeLog:
                   name: service_environment
             indexName: idx_secrets_service_environment
             tableName: secrets
+        - createIndex:
+            columns:
+              - column:
+                  name: service_environment_server
+            indexName: idx_secrets_service_environment_server
+            tableName: secrets
         # Both scope indexes and the single-scope check enumerate every scope column, so a new one
         # has to be added to each or it stops being part of the key.
         #
@@ -1378,21 +1544,24 @@ databaseChangeLog:
         - sql:
             sql: >-
               CREATE UNIQUE INDEX idx_secrets_scope_active
-              ON secrets (name, environment, server, provider, service, service_environment)
+              ON secrets (name, environment, server, provider, service, service_environment,
+              service_environment_server)
               NULLS NOT DISTINCT
               WHERE retired IS NULL
         # Backstop against two concurrent rotations allocating the same generation.
         - sql:
             sql: >-
               CREATE UNIQUE INDEX idx_secrets_scope_generation
-              ON secrets (name, environment, server, provider, service, service_environment, generation)
+              ON secrets (name, environment, server, provider, service, service_environment,
+              service_environment_server, generation)
               NULLS NOT DISTINCT
         # Multi-scope rows are never legitimate (unlike activity_log).
         - sql:
             sql: >-
               ALTER TABLE secrets
               ADD CONSTRAINT check_secrets_single_scope
-              CHECK (num_nonnulls(environment, server, provider, service, service_environment) = 1)
+              CHECK (num_nonnulls(environment, server, provider, service, service_environment,
+              service_environment_server) = 1)
 
         # A takeout is a request to export everything a deployment's service holds into a single
         # zip. The file lives outside the database, in the blob store, at a path derived from the

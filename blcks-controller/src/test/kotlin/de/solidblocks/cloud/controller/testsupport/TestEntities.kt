@@ -5,6 +5,8 @@ import de.solidblocks.base.entities.ActivityLogId
 import de.solidblocks.base.entities.ArtifactId
 import de.solidblocks.base.entities.ArtifactResourceId
 import de.solidblocks.base.entities.DeploymentId
+import de.solidblocks.base.entities.DeploymentInstanceId
+import de.solidblocks.base.entities.DeploymentInstanceResourceId
 import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.base.entities.DomainId
 import de.solidblocks.base.entities.DomainName
@@ -43,6 +45,7 @@ import de.solidblocks.cloud.model.User
 import de.solidblocks.cloud.model.artifacts.ArtifactEntity
 import de.solidblocks.cloud.model.artifacts.ArtifactType
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
+import de.solidblocks.cloud.model.deployments.DeploymentInstanceEntity
 import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.domains.DomainEntity
 import de.solidblocks.cloud.model.domains.DomainStatus
@@ -293,7 +296,23 @@ object TestEntities {
             id = DeploymentId(ID),
             resourceId = DeploymentResourceId("deployment-rid"),
             service = SERVICE_REFERENCE,
-            server = SERVER_REFERENCE,
+            instances =
+                listOf(
+                    DeploymentInstanceEntity(
+                        id = DeploymentInstanceId(ID),
+                        resourceId = DeploymentInstanceResourceId("deployment-instance-rid"),
+                        deployment =
+                            DeploymentEntityReference(
+                                DeploymentId(ID),
+                                DeploymentResourceId("deployment-rid"),
+                            ),
+                        server = SERVER_REFERENCE,
+                        role = "default",
+                        index = 0,
+                        created = TIMESTAMP,
+                        updated = null,
+                    ),
+                ),
             version = 1,
             supersededBy = null,
             environment = ENVIRONMENT_REFERENCE,
