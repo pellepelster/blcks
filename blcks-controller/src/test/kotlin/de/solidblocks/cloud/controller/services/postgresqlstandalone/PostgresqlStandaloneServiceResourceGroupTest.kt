@@ -132,8 +132,12 @@ class PostgresqlStandaloneServiceResourceGroupTest
                     .shouldBeInstanceOf<AnsibleRoles>()
             val applied = roles.roles(TestRuntimeContext(machineRuntime("/dev/vdb")))
 
-            applied.first().shouldBeInstanceOf<CommonRole>()
-            // the storage roots have to be there before the cluster is initialised below them
+            // the machine's base packages belong to the server's own group, not to a deployment:
+            // a service rollout does not upgrade the machine
+            applied.filterIsInstance<CommonRole>().shouldBeEmpty()
+            // the storage roots have to be there before the cluster is initialised below them.
+            // The server's group prepares them too; this one is what orders them before the
+            // cluster, because ordering only holds inside a group
             val storage = applied.filterIsInstance<StorageRole>().single()
             storage.volumeDevice shouldBe "/dev/vdb"
             val postgres = applied.filterIsInstance<PostgresStandaloneRole>().single()
@@ -141,8 +145,11 @@ class PostgresqlStandaloneServiceResourceGroupTest
 
             // the instance is named after the service, so a replacement machine comes up with the
             // cluster the clients already know, and its data lives on the storage that survives
-            // the machine
-            postgres.id shouldBe fixture.service.resourceId.id
+            // the machine. Qualified by the environment, because the unit, the directory and the
+            // pgBackRest stanza it names are shared per machine; joined by "_", because systemd
+            // reads a "-" in a template unit's instance name as "/"
+            postgres.id shouldBe ModelConstants.postgresInstanceId(deployment)
+            postgres.id shouldBe "${fixture.environment.resourceId}_${fixture.service.resourceId}"
             postgres.baseDataDir shouldBe
                 ModelConstants.deploymentDataDir(StorageType.VOLUME, deployment, StorageConstants.POSTGRESQL_DIRECTORY)
             postgres.password shouldBe "instance-secret"
@@ -189,7 +196,9 @@ class PostgresqlStandaloneServiceResourceGroupTest
                     .filterIsInstance<VectorServiceRole>()
                     .single()
 
-            vector.units shouldBe listOf("postgresql@16-${fixture.service.resourceId.id}.service")
+            // the instance is named for its tenant and environment as well as its service, and
+            // joined by "_" - systemd would read a "-" in a template unit's instance name as "/"
+            vector.units shouldBe listOf("postgresql@16-${ModelConstants.postgresInstanceId(deployment)}.service")
             // the journal holds what systemd says around a start; everything the server itself
             // says goes to its own log, which is the file the shipper is given
             val postgres =

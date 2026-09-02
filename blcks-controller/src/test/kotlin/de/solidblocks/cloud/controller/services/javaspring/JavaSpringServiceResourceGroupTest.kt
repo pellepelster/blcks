@@ -30,6 +30,7 @@ import de.solidblocks.victorialogs.VictoriaLogsProperties
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.comparables.shouldBeLessThan
+import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -89,7 +90,9 @@ class JavaSpringServiceResourceGroupTest
             // the machine belongs to the server's own group; the deployment only references it
             val roles = group.resources.single().shouldBeInstanceOf<AnsibleRoles>()
             val applied = roles.roles(TestRuntimeContext(machineRuntime("/dev/vdb")))
-            applied.first().shouldBeInstanceOf<CommonRole>()
+            // the machine's base packages belong to the server's own group, not to a deployment:
+            // a service rollout does not upgrade the machine
+            applied.filterIsInstance<CommonRole>().shouldBeEmpty()
             // the storage roots are prepared before the roles that write below them, and the
             // device comes off the machine the block resolves
             val storage = applied.filterIsInstance<StorageRole>().single()
@@ -284,6 +287,11 @@ class JavaSpringServiceResourceGroupTest
                     .filterIsInstance<JavaServiceRole>()
                     .single()
 
+            // the unit, the account and the /opt directory are all named after this, and they
+            // share one namespace per machine, so the environment qualifies the service
+            java.id shouldBe "${fixture.environment.resourceId}-${fixture.service.resourceId}"
+            java.id.length shouldBeLessThanOrEqual 32
+
             java.environment shouldBe
                 mapOf(
                     "BLCKS_DATABASE_1_HOST" to "10.0.0.5",
@@ -319,9 +327,13 @@ class JavaSpringServiceResourceGroupTest
                     .roles(TestRuntimeContext(machineRuntime("/dev/vdb")))
                     .filterIsInstance<VectorServiceRole>()
                     .single()
-            // the unit the java_service role installs, named after the service's resource id:
-            // the account it runs as is named the same, and linux caps that at 32 characters
-            vector.units shouldBe listOf("${fixture.service.resourceId.id}.service")
+            // the unit the java_service role installs, named after the service's resource id
+            // qualified by the environment's, so two services on one machine cannot claim the
+            // same unit, account or /opt directory. Two segments of 12 and one separator: the
+            // account it runs as is named the same, and linux caps that at 32 characters
+            vector.units shouldBe listOf("${ModelConstants.serviceResourceId(deployment)}.service")
+            vector.units.single().removeSuffix(".service") shouldBe
+                "${fixture.environment.resourceId}-${fixture.service.resourceId}"
             vector.tenantResourceId shouldBe fixture.tenant.resourceId
             vector.environmentResourceId shouldBe fixture.environment.resourceId
             vector.serviceResourceId shouldBe fixture.service.resourceId

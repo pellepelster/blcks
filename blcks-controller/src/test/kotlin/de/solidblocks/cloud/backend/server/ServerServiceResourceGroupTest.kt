@@ -1,16 +1,23 @@
 package de.solidblocks.cloud.backend.server
 
+import de.solidblocks.cloud.ansible.roles.CommonRole
+import de.solidblocks.cloud.ansible.roles.StorageRole
+import de.solidblocks.cloud.ansible.roles.WireguardRole
+import de.solidblocks.cloud.api.TestRuntimeContext
+import de.solidblocks.cloud.api.resources.ServerResourceRuntime
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.core.secret.SecretService
+import de.solidblocks.provisioner.ansible.AnsibleRoles
 import de.solidblocks.provisioner.libvirt.LibvirtVm
 import de.solidblocks.provisioner.libvirt.LibvirtVmRuntime
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 
@@ -28,6 +35,44 @@ class ServerServiceResourceGroupTest
         private val serverService: ServerService,
         private val secretService: SecretService,
     ) {
+        /** What the block sees when it resolves the machine it applies to. */
+        private fun machineRuntime(device: String?) =
+            object : ServerResourceRuntime {
+                override val ipAddress = "10.0.0.1"
+                override val sshUser = "debian"
+                override val dataVolumeDevice = device
+            }
+
+        /**
+         * The base packages and the storage roots are the machine's, not a deployment's: a server
+         * with nothing on it yet still needs both, and a service rollout should not upgrade the
+         * machine's packages.
+         */
+        @Test
+        fun `a server prepares its own base packages and storage`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            secretService.create(SecretType.ServerSshPublicKey, fixture.server.id, "ssh-ed25519 AAAA public")
+            secretService.create(SecretType.ServerSshPrivateKey, fixture.server.id, "the-private-key")
+            secretService.create(SecretType.ServerWireguardPrivateKey, fixture.server.id, "the-wireguard-key")
+
+            val group = serverService.createResourceGroup(fixture.server)
+
+            // two of them, not one: the connect roles keep a marker scope of their own, so a
+            // device connecting does not re-run an apt upgrade of the machine
+            val ansible = group.resources.filterIsInstance<AnsibleRoles>()
+            ansible.size shouldBe 2
+
+            val resolved = ansible.map { it.roles(TestRuntimeContext(machineRuntime("/dev/vdb"))) }
+
+            val machine = resolved.single { roles -> roles.any { it is CommonRole } }
+            machine.filterIsInstance<StorageRole>().single().volumeDevice shouldBe "/dev/vdb"
+            // and nothing of a service's in there
+            machine.size shouldBe 2
+
+            // the wireguard role stays on its own, as the fast path for a connecting device
+            resolved.single { roles -> roles.none { it is CommonRole } }.single().shouldBeInstanceOf<WireguardRole>()
+        }
+
         @Test
         fun `a server provisions its machine under its own name`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
