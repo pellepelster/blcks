@@ -12,6 +12,7 @@ import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.tenantPermissions
 import de.solidblocks.cloud.model.resources.parsePermissions
 import de.solidblocks.cloud.model.services.ServiceDeleteResult
 import de.solidblocks.cloud.model.status.EntityHealthRepository
@@ -52,6 +53,121 @@ class DeploymentsRepositoryTest
             created.supersededBy.shouldBeNull()
 
             repository.get(created.id, adminPermissions())?.id shouldBe created.id
+        }
+
+        @Test
+        fun `requestDeletion records the request and keeps the deployment active until it is done`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+
+            repository.requestDeletion(deployment.id, adminPermissions()) shouldBe DeploymentDeletionResult.Requested
+
+            val requested = repository.get(deployment.id, adminPermissions()).shouldNotBeNull()
+            requested.deletionRequested.shouldNotBeNull()
+            requested.deleted.shouldBeNull()
+            // it still holds its resources, so it is still what the service runs there
+            requested.isActive shouldBe true
+            repository.activeDeployment(fixture.environment.id, fixture.service.id, adminPermissions())?.id shouldBe deployment.id
+            // asking again is not an error; the request stands
+            repository.requestDeletion(deployment.id, adminPermissions()) shouldBe DeploymentDeletionResult.AlreadyRequested
+        }
+
+        @Test
+        fun `requestDeletion refuses a superseded deployment`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val first = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+            repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+
+            repository.requestDeletion(first.id, adminPermissions()) shouldBe DeploymentDeletionResult.NotActive
+        }
+
+        @Test
+        fun `requestDeletion refuses while a takeout is pending`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+            modelTestbed.takeoutsRepository.create(deployment.id, adminPermissions())
+
+            repository.requestDeletion(deployment.id, adminPermissions()) shouldBe DeploymentDeletionResult.TakeoutPending
+
+            repository
+                .get(deployment.id, adminPermissions())
+                .shouldNotBeNull()
+                .deletionRequested
+                .shouldBeNull()
+        }
+
+        /** The rule a service delete applies: the linking service was configured with this one. */
+        @Test
+        fun `requestDeletion refuses while another service links to the service`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+            val source =
+                modelTestbed.servicesRepository.create(
+                    fixture.resourceGroup.id,
+                    randomName("source"),
+                    "docker",
+                    adminPermissions(),
+                )
+            modelTestbed.serviceLinksRepository.link(source.id, fixture.tenant.id, 0, listOf(fixture.service.id))
+
+            repository.requestDeletion(deployment.id, adminPermissions()) shouldBe DeploymentDeletionResult.Linked
+        }
+
+        @Test
+        fun `requestDeletion answers not found outside the permissions`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+            val other = modelTestbed.tenantFixture().tenant
+
+            repository.requestDeletion(deployment.id, tenantPermissions(other.name)) shouldBe DeploymentDeletionResult.NotFound
+        }
+
+        /**
+         * `deleted` is what the reconcile loop will set once the destroy is done; until it exists
+         * the column is written directly. A deleted deployment is history: it frees the pair for a
+         * first deployment, and it no longer counts as what the service runs.
+         */
+        @Test
+        fun `a deleted deployment frees its pair and is not active`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+            repository.requestDeletion(deployment.id, adminPermissions()) shouldBe DeploymentDeletionResult.Requested
+            modelTestbed.dsl
+                .update(DEPLOYMENTS)
+                .set(DEPLOYMENTS.DELETED, modelNow())
+                .where(DEPLOYMENTS.ID.eq(deployment.id.uuid))
+                .execute()
+
+            repository.get(deployment.id, adminPermissions()).shouldNotBeNull().isActive shouldBe false
+            repository.activeDeployment(fixture.environment.id, fixture.service.id, adminPermissions()).shouldBeNull()
+            repository.requestDeletion(deployment.id, adminPermissions()) shouldBe DeploymentDeletionResult.NotActive
+            // the service can be deleted: nothing runs it any more
+            modelTestbed.servicesRepository.markDeleted(fixture.service.id, adminPermissions()) shouldBe ServiceDeleteResult.Deleted
+        }
+
+        @Test
+        fun `a deployment after a deleted one is a first deployment, not a supersede`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment =
+                repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+            repository.requestDeletion(deployment.id, adminPermissions())
+            modelTestbed.dsl
+                .update(DEPLOYMENTS)
+                .set(DEPLOYMENTS.DELETED, modelNow())
+                .where(DEPLOYMENTS.ID.eq(deployment.id.uuid))
+                .execute()
+
+            val next = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+
+            // the deleted one is not superseded, and the machine of the new one comes from the
+            // pair's pin rather than from the deployment it follows
+            repository
+                .get(deployment.id, adminPermissions())
+                .shouldNotBeNull()
+                .supersededBy
+                .shouldBeNull()
+            next.server.shouldNotBeNull().id shouldBe fixture.server.id
+            repository.activeDeployment(fixture.environment.id, fixture.service.id, adminPermissions())?.id shouldBe next.id
         }
 
         @Test

@@ -425,6 +425,8 @@ class DeploymentLogsServiceTest {
                     LogsProjectId(7),
                 ),
             created = NOW,
+            deletionRequested = null,
+            deleted = null,
             health = detachedHealth(timestamp = NOW),
             status = detachedStatus(DeploymentStatus.idle, timestamp = NOW),
         )

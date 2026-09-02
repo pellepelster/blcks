@@ -41,7 +41,7 @@ export class ServerList {
   protected readonly deploymentsByServer = computed(() => {
     const byServer = new Map<string, DeploymentResponse>();
     for (const deployment of this.data.value().deployments) {
-      if (!deployment.supersededBy && deployment.server) {
+      if (!deployment.supersededBy && !deployment.deleted && deployment.server) {
         byServer.set(deployment.server.id, deployment);
       }
     }

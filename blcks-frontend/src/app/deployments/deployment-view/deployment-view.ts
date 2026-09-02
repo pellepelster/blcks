@@ -11,6 +11,7 @@ import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
 import { EntityOverviewPanel } from '../../shared';
 import { DeploymentStore } from '../deployment-store';
+import { DeploymentUndeploy } from '../deployment-undeploy/deployment-undeploy';
 import { deploymentTabsFor } from '../deployment-tabs';
 
 /**
@@ -18,11 +19,19 @@ import { deploymentTabsFor } from '../deployment-tabs';
  * {@link EntityOverviewPanel} summary card, then a secondary navigation whose tabs are
  * child routes. Which tabs a deployment carries is stated once, in deployment-tabs.ts, and both
  * the bar and the routes are built from it. A deployment carries its own status and health, so
- * there is no second request for them.
+ * there is no second request for them. The action bar holds the undeploy, and says "deleting" or
+ * "deleted" once that is what the deployment is (ADR 0001).
  */
 @Component({
   selector: 'blcks-deployment-view',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, PageHeader, EntityOverviewPanel],
+  imports: [
+    RouterLink,
+    RouterLinkActive,
+    RouterOutlet,
+    PageHeader,
+    EntityOverviewPanel,
+    DeploymentUndeploy,
+  ],
   templateUrl: './deployment-view.html',
   // the tabs render in this component's outlet, so they read the deployment it loaded
   providers: [DeploymentStore],

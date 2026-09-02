@@ -7,7 +7,19 @@
     <blcks-page-header
       [title]="d.service.name + ' v' + d.version"
       [subtitle]="t().deployments.view.subtitle + ' · ' + d.environment.name"
-    />
+    >
+      <!-- Once asked for, the removal is the reconcile loop's; the bar says so instead of
+           offering to ask again. A superseded or deleted deployment holds nothing to undeploy. -->
+      @if (d.deleted) {
+        <span class="status status-stopped">{{ t().deployments.undeploy.deleted }}</span>
+      } @else if (d.deletionRequested) {
+        <span class="status status-provisioning">{{ t().deployments.undeploy.deleting }}</span>
+      } @else if (!d.supersededBy) {
+        <div class="btn-group btn-group-sm" role="group">
+          <blcks-deployment-undeploy [deployment]="d" (requested)="deployment.value.set($event)" />
+        </div>
+      }
+    </blcks-page-header>
 
     <blcks-entity-overview-panel
       [name]="d.service.name"

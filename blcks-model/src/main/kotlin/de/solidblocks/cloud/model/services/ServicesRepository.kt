@@ -16,6 +16,7 @@ import de.solidblocks.cloud.model.db.tables.references.SERVICES
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_DOMAINS
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_LINKS
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
+import de.solidblocks.cloud.model.deployments.DeploymentsRepository
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.status.EntityHealthRepository
 import de.solidblocks.cloud.model.status.EntityStatusRepository
@@ -255,7 +256,7 @@ class ServicesRepository(
             .forUpdate()
             .fetchOne() ?: return ServiceDeleteResult.NotFound
 
-        if (dsl.fetchExists(DEPLOYMENTS, DEPLOYMENTS.SERVICE.eq(id.uuid).and(DEPLOYMENTS.SUPERSEDED_BY.isNull))) {
+        if (dsl.fetchExists(DEPLOYMENTS, DEPLOYMENTS.SERVICE.eq(id.uuid).and(DeploymentsRepository.ACTIVE))) {
             return ServiceDeleteResult.Deployed
         }
 

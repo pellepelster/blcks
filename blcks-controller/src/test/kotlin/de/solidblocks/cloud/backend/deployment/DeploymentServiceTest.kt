@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.backend.deployment
 
 import de.solidblocks.base.ErrorCodes
+import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.ServiceId
@@ -155,6 +156,92 @@ class DeploymentServiceTest
             deployment.environment.id shouldBe fixture.environment
             deployment.server.shouldBeNull()
             deployment.version shouldBe 0
+        }
+
+        @Test
+        fun `requestDeletion records the request and logs it`(modelTestbed: ModelTestbed) {
+            val fixture = fixture(modelTestbed)
+            val deployment = deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
+
+            val requested = deploymentService.requestDeletion(deployment.id, adminPermissions()).shouldNotBeNull()
+
+            requested.deletionRequested.shouldNotBeNull()
+            requested.deleted.shouldBeNull()
+            // a second request is not an error: the row says the request stands
+            deploymentService.requestDeletion(deployment.id, adminPermissions()).shouldNotBeNull().deletionRequested shouldBe
+                requested.deletionRequested
+            deploymentService.requestDeletion(DeploymentId(UUID.randomUUID()), adminPermissions()).shouldBeNull()
+        }
+
+        @Test
+        fun `requestDeletion refuses a superseded deployment with its own code`(modelTestbed: ModelTestbed) {
+            val deployable = deployable(modelTestbed)
+            val first =
+                deploymentService.create(
+                    deployable.service,
+                    deployable.environment,
+                    null,
+                    adminPermissions(),
+                    deployable.serverType,
+                )
+            deployable.bump("baz")
+            deploymentService.create(deployable.service, deployable.environment, null, adminPermissions())
+
+            val exception = shouldThrow<ValidationErrorsException> { deploymentService.requestDeletion(first.id, adminPermissions()) }
+            exception.errors.single().code shouldBe ErrorCodes.DEPLOYMENT_NOT_ACTIVE
+        }
+
+        /** An export reads the very data the removal would take; the two must not run together. */
+        @Test
+        fun `requestDeletion refuses while a takeout is pending, and again while it runs`(modelTestbed: ModelTestbed) {
+            val fixture = fixture(modelTestbed)
+            val deployment = deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
+            val takeout = modelTestbed.takeoutsRepository.create(deployment.id, adminPermissions())
+
+            shouldThrow<ValidationErrorsException> {
+                deploymentService.requestDeletion(deployment.id, adminPermissions())
+            }.errors.single().code shouldBe ErrorCodes.TAKEOUT_PENDING
+
+            modelTestbed.takeoutsRepository.markRunning(takeout.id) shouldBe true
+
+            shouldThrow<ValidationErrorsException> {
+                deploymentService.requestDeletion(deployment.id, adminPermissions())
+            }.errors.single().code shouldBe ErrorCodes.TAKEOUT_PENDING
+
+            // a finished export holds nothing any more
+            modelTestbed.takeoutsRepository.markFinished(takeout.id, sizeBytes = 1, sha256 = "a".repeat(64)) shouldBe true
+
+            deploymentService
+                .requestDeletion(deployment.id, adminPermissions())
+                .shouldNotBeNull()
+                .deletionRequested
+                .shouldNotBeNull()
+        }
+
+        /** The linking service was configured with this one; undeploying it would break that service. */
+        @Test
+        fun `requestDeletion refuses while another service links to the service`(modelTestbed: ModelTestbed) {
+            val fixture = fixture(modelTestbed)
+            val deployment = deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
+            // the linking service is a second one of the deployed service's own group
+            val source =
+                servicesRepository.create(
+                    servicesRepository.get(fixture.service, adminPermissions())!!.resourceGroup.id,
+                    randomName("source"),
+                    "pages",
+                    adminPermissions(),
+                )
+            modelTestbed.serviceLinksRepository.link(source.id, fixture.tenant, 0, listOf(fixture.service))
+
+            shouldThrow<ValidationErrorsException> {
+                deploymentService.requestDeletion(deployment.id, adminPermissions())
+            }.errors.single().code shouldBe ErrorCodes.SERVICE_LINKED
+
+            deploymentService
+                .get(deployment.id, adminPermissions())
+                .shouldNotBeNull()
+                .deletionRequested
+                .shouldBeNull()
         }
 
         @Test

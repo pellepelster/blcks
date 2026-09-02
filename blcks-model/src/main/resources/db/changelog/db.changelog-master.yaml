@@ -2110,3 +2110,46 @@ databaseChangeLog:
               ALTER TABLE secrets
               ADD CONSTRAINT check_secrets_single_scope
               CHECK (num_nonnulls(environment, server, provider, service, service_environment) = 1)
+
+  - changeSet:
+      id: deployment-deletion
+      author: pelle
+      changes:
+        # A deployment is deleted by its own reconcile loop, and the request has to survive the
+        # restart that empties entity_status, so both ends of the deletion are columns of the row:
+        # when a tenant asked for it, and when it was complete. See doc/adr/0001.
+        - addColumn:
+            tableName: deployments
+            columns:
+              - column:
+                  name: deletion_requested
+                  type: timestamptz
+                  constraints:
+                    nullable: true
+              - column:
+                  name: deleted
+                  type: timestamptz
+                  constraints:
+                    nullable: true
+        - sql:
+            sql: >-
+              ALTER TABLE deployments ADD CONSTRAINT chk_deployments_deleted_requested
+              CHECK (deleted IS NULL OR deletion_requested IS NOT NULL)
+        # Active now means not superseded and not deleted: a deleted deployment frees its
+        # service/environment pair and its server for a first deployment again. A deployment
+        # that is only requested for deletion still holds both until the destroy is complete.
+        - dropIndex:
+            indexName: idx_deployments_service_environment_active
+            tableName: deployments
+        - sql:
+            sql: >-
+              CREATE UNIQUE INDEX idx_deployments_service_environment_active
+              ON deployments (service, environment)
+              WHERE superseded_by IS NULL AND deleted IS NULL
+        - dropIndex:
+            indexName: idx_deployments_server_active
+            tableName: deployments
+        - sql:
+            sql: >-
+              CREATE UNIQUE INDEX idx_deployments_server_active
+              ON deployments (server) WHERE superseded_by IS NULL AND deleted IS NULL

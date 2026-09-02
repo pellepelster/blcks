@@ -290,10 +290,11 @@ export class ServiceDeploy {
   ): DeployChoice[] {
     return environments
       .map((environment) => {
-        // The same filter the log and metric tabs use: a superseded deployment is history.
+        // The same filter the log and metric tabs use: a superseded or deleted deployment is history.
         const active = deployments.find(
           (deployment) =>
             !deployment.supersededBy &&
+            !deployment.deleted &&
             deployment.service.id === this.serviceId() &&
             deployment.environment.id === environment.id,
         );

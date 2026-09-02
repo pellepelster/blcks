@@ -1,6 +1,7 @@
 # ADR 0001: A deployment is deleted by reconciliation
 
-Status: proposed, 2026-09-02.
+Status: accepted, 2026-09-02. The columns, the request and the console are in place; the
+reconcile toward absent is not built yet.
 
 ## Context
 

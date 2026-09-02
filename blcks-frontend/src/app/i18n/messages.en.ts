@@ -177,6 +177,19 @@ export const en = {
     },
   },
   deployments: {
+    undeploy: {
+      action: 'Undeploy…',
+      title: 'Undeploy {service} from {environment}',
+      intro:
+        'This removes the service from the environment. The removal runs in the background; the deployment shows as deleting until it is done.',
+      data: 'The data the service holds in this environment is removed with it. Export it first if you want to keep it.',
+      submit: 'Undeploy',
+      submitting: 'Undeploying…',
+      failed: 'Could not undeploy.',
+      /** The action bar's word for a deployment whose removal was asked for and runs. */
+      deleting: 'deleting',
+      deleted: 'deleted',
+    },
     view: {
       subtitle: 'deployment',
       errorText: 'Could not load the deployment.',

@@ -24,36 +24,49 @@ describe('DeploymentView', () => {
     httpTesting = TestBed.inject(HttpTestingController);
   });
 
+  /** The deployment the view reads; overrides let a test change one field of it. */
+  function deploymentBody(
+    capabilities: Record<string, boolean> = {
+      requiresServer: true,
+      supportsTakeout: false,
+      supportsHealthCheck: true,
+    },
+    type = 'java-spring',
+  ): Record<string, unknown> {
+    return {
+      id: '1',
+      resourceId: 'dep000000001',
+      service: {
+        id: 's1',
+        name: 'checkout',
+        type,
+        capabilities,
+      },
+      server: {
+        id: 'srv1',
+        resourceId: 'srv000000001',
+        name: 'acme-default-checkout-default-0',
+      },
+      environment: { id: 'e1', name: 'default', tenant: 'acme' },
+      version: 3,
+      status: 'idle',
+      statusTone: 'ok',
+      health: 'healthy',
+      created: '2026-08-09T10:00:00Z',
+      supersededBy: null,
+      deletionRequested: null,
+      deleted: null,
+    };
+  }
+
   function flushDeployment(
     capabilities = { requiresServer: true, supportsTakeout: false, supportsHealthCheck: true },
     type = 'java-spring',
+    overrides: Record<string, unknown> = {},
   ): void {
     httpTesting
       .match((req) => req.method === 'GET' && req.url.endsWith('/deployments/1'))
-      .forEach((req) =>
-        req.flush({
-          id: '1',
-          resourceId: 'dep000000001',
-          service: {
-            id: 's1',
-            name: 'checkout',
-            type,
-            capabilities,
-          },
-          server: {
-            id: 'srv1',
-            resourceId: 'srv000000001',
-            name: 'acme-default-checkout-default-0',
-          },
-          environment: { id: 'e1', name: 'default', tenant: 'acme' },
-          version: 3,
-          status: 'idle',
-          statusTone: 'ok',
-          health: 'healthy',
-          created: '2026-08-09T10:00:00Z',
-          supersededBy: null,
-        }),
-      );
+      .forEach((req) => req.flush({ ...deploymentBody(capabilities, type), ...overrides }));
   }
 
   function flushLogs(): void {
@@ -147,6 +160,84 @@ describe('DeploymentView', () => {
     harness.detectChanges();
 
     expect(TestBed.inject(Router).url).toBe('/deployments/1/logs');
+  });
+
+  /** Removing a service from an environment takes its data with it, so it is confirmed first. */
+  it('asks before it undeploys, and then shows the deployment as deleting', async () => {
+    const harness = await RouterTestingHarness.create('/deployments/1');
+
+    flushDeployment();
+    flushLogs();
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.modal')).toBeNull();
+
+    (el.querySelector('.page-actions .btn') as HTMLButtonElement).click();
+    harness.detectChanges();
+
+    // nothing is sent by opening it
+    httpTesting.expectNone((req) => req.method === 'DELETE');
+    expect(el.querySelector('.modal-title')?.textContent).toContain('checkout');
+    expect(el.querySelector('.modal-body')?.textContent).toContain('data');
+
+    (el.querySelector('.modal-footer .btn-danger') as HTMLButtonElement).click();
+    httpTesting
+      .expectOne((req) => req.method === 'DELETE' && req.url.endsWith('/deployments/1'))
+      .flush({ ...deploymentBody(), deletionRequested: '2026-08-09T12:00:00Z' });
+    harness.detectChanges();
+
+    // the answer is what the view shows: the request is recorded, so the action is gone
+    expect(el.querySelector('.modal')).toBeNull();
+    expect(el.querySelector('.page-actions')?.textContent).toContain('deleting');
+    expect(el.querySelector('.page-actions .btn')).toBeNull();
+  });
+
+  /** A refusal is the backend's to make - a takeout in flight, a service linked to this one. */
+  it('shows why an undeploy was refused and leaves the deployment alone', async () => {
+    const harness = await RouterTestingHarness.create('/deployments/1');
+
+    flushDeployment();
+    flushLogs();
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    (el.querySelector('.page-actions .btn') as HTMLButtonElement).click();
+    harness.detectChanges();
+    (el.querySelector('.modal-footer .btn-danger') as HTMLButtonElement).click();
+
+    httpTesting
+      .expectOne((req) => req.method === 'DELETE' && req.url.endsWith('/deployments/1'))
+      .flush(
+        {
+          errors: [
+            {
+              code: 'TAKEOUT_PENDING',
+              field: '',
+              message: 'deployment has a takeout in progress',
+            },
+          ],
+        },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    harness.detectChanges();
+
+    // the dialog stays open with the reason, and the deployment is untouched: no pill, and the
+    // action is still offered (the dialog's own text names the word, so the pill is what is read)
+    expect(el.querySelector('.modal .alert-danger')?.textContent).toContain('takeout in progress');
+    expect(el.querySelector('.page-actions .status')).toBeNull();
+    expect(el.querySelector('.page-actions .btn')).not.toBeNull();
+  });
+
+  it('offers no undeploy on a superseded deployment', async () => {
+    const harness = await RouterTestingHarness.create('/deployments/1');
+
+    flushDeployment(undefined, 'java-spring', { supersededBy: 'dep000000002' });
+    flushLogs();
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.page-actions')?.textContent?.trim()).toBe('');
   });
 
   it('shows an error state when the deployment request fails', async () => {

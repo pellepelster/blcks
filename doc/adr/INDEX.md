@@ -5,4 +5,4 @@ is accepted; a later record supersedes it.
 
 | Record                                          | Status   | Subject                                                    |
 | ----------------------------------------------- | -------- | ---------------------------------------------------------- |
-| [0001](0001-undeploy-through-reconciliation.md) | proposed | A deployment is deleted by the reconcile loop that made it |
+| [0001](0001-undeploy-through-reconciliation.md) | accepted | A deployment is deleted by the reconcile loop that made it |

@@ -24,6 +24,7 @@ import org.springframework.context.annotation.Lazy
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.security.core.annotation.AuthenticationPrincipal
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -156,6 +157,22 @@ class DeploymentsController(
             throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "the metric store is not reachable", e)
         }
     }
+
+    /**
+     * Asks for the deployment to be undeployed, and answers it with the request recorded. The
+     * refusals (superseded or deleted, a takeout in progress, a linked service) come back as
+     * validation errors with their own codes.
+     */
+    @Operation(operationId = "requestDeploymentDeletion")
+    @DeleteMapping(value = ["/deployments/{id}"])
+    fun requestDeletion(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+    ): DeploymentResponse =
+        (
+            deploymentService.requestDeletion(DeploymentId(id), principal.permissions())
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        ).response()
 
     @Operation(operationId = "createDeployment")
     @PostMapping(value = ["/deployments"], consumes = [MediaType.APPLICATION_JSON_VALUE])

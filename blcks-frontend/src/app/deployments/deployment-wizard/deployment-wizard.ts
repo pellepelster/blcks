@@ -106,6 +106,7 @@ export class DeploymentWizard {
         .deployments.find(
           (deployment) =>
             !deployment.supersededBy &&
+            !deployment.deleted &&
             deployment.service.id === this.selectedService()?.id &&
             deployment.environment.id === this.selectedEnvironment()?.id,
         ) ?? null,

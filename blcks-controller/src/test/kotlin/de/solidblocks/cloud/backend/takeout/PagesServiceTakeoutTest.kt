@@ -326,6 +326,8 @@ class PagesServiceTakeoutTest {
             supersededBy = null,
             environment = page.environment.toReference(),
             created = NOW,
+            deletionRequested = null,
+            deleted = null,
             health = health(),
             status = detachedStatus(DeploymentStatus.idle, timestamp = NOW),
         )

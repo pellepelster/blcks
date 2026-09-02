@@ -23,6 +23,10 @@ data class DeploymentResponse(
     val health: String,
     val created: Instant,
     val supersededBy: String?,
+    /** When the tenant asked to undeploy it; null while nobody did. See ADR 0001. */
+    val deletionRequested: Instant?,
+    /** When the undeploy was complete; a deployment with it set is history, like a superseded one. */
+    val deleted: Instant?,
 )
 
 data class DeploymentServiceResponse(
@@ -75,4 +79,6 @@ fun DeploymentEntity.toResponse(capabilities: ServiceCapabilitiesResponse) =
         health = reportedHealth(health.status, capabilities.supportsHealthCheck),
         created = created,
         supersededBy = supersededBy?.resourceId?.id,
+        deletionRequested = deletionRequested,
+        deleted = deleted,
     )

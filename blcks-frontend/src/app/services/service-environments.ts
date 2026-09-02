@@ -31,7 +31,10 @@ function toEnvironments(
   serviceId: string,
 ): ServiceEnvironment[] {
   return deployments
-    .filter((deployment) => deployment.service.id === serviceId && !deployment.supersededBy)
+    .filter(
+      (deployment) =>
+        deployment.service.id === serviceId && !deployment.supersededBy && !deployment.deleted,
+    )
     .map((deployment) => ({
       deploymentId: deployment.id,
       environmentId: deployment.environment.id,

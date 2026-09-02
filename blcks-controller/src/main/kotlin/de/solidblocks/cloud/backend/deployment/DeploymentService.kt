@@ -20,6 +20,7 @@ import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
 import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.controller.utils.throwIfInvalid
+import de.solidblocks.cloud.model.deployments.DeploymentDeletionResult
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.deployments.DeploymentsRepository
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
@@ -263,6 +264,43 @@ class DeploymentService(
 
         return deployment
     }
+
+    /**
+     * Records the tenant's request to undeploy the deployment, and answers the row as it is now.
+     * Null when [permissions] cannot see it. Each refusal of the repository is its own error;
+     * asking twice is not one - the request stands, and the reader is told so by the row it gets
+     * back. The reconcile loop takes it from here (ADR 0001); nothing is scheduled by this call.
+     */
+    fun requestDeletion(
+        id: DeploymentId,
+        permissions: ResourcePermissions,
+    ): DeploymentEntity? {
+        val deployment = deploymentsRepository.get(id, permissions) ?: return null
+
+        when (deploymentsRepository.requestDeletion(id, permissions)) {
+            DeploymentDeletionResult.NotFound -> return null
+            DeploymentDeletionResult.NotActive ->
+                refuse(ErrorCodes.DEPLOYMENT_NOT_ACTIVE, "${deployment.logText()} is superseded or deleted, there is nothing to undeploy")
+            DeploymentDeletionResult.TakeoutPending ->
+                refuse(
+                    ErrorCodes.TAKEOUT_PENDING,
+                    "${deployment.logText()} has a takeout in progress; undeploy it once the export is finished",
+                )
+            DeploymentDeletionResult.Linked ->
+                refuse(ErrorCodes.SERVICE_LINKED, "another service links to '${deployment.service.name.name}', so it cannot be undeployed")
+            DeploymentDeletionResult.AlreadyRequested -> return deployment
+            DeploymentDeletionResult.Requested -> {}
+        }
+
+        activityLogService.log(deployment, ActivityLogSeverity.warning, "requested undeploy of ${deployment.logText()}")
+
+        return deploymentsRepository.get(id, permissions)
+    }
+
+    private fun refuse(
+        code: ErrorCodes,
+        message: String,
+    ): Nothing = throw ValidationErrorsException(listOf(ErrorMessage(code, "", message)))
 
     /**
      * Only the active deployments get their jobs back after a restart - a superseded one is

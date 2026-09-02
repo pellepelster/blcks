@@ -24,6 +24,8 @@ import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_ENVIRONMENTS
+import de.solidblocks.cloud.model.db.tables.references.SERVICE_LINKS
+import de.solidblocks.cloud.model.db.tables.references.TAKEOUTS
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.environments.toEnvironmentEntityReference
 import de.solidblocks.cloud.model.references.DeploymentEntityReference
@@ -107,7 +109,7 @@ class DeploymentsRepository(
                 DEPLOYMENTS.SERVICE
                     .eq(service.uuid)
                     .and(DEPLOYMENTS.ENVIRONMENT.eq(environment.uuid))
-                    .and(DEPLOYMENTS.SUPERSEDED_BY.isNull),
+                    .and(ACTIVE),
             ).execute()
 
         dsl
@@ -216,6 +218,8 @@ class DeploymentsRepository(
                         },
                     version = it.get(DEPLOYMENTS.VERSION)!!,
                     created = it.get(DEPLOYMENTS.CREATED)!!.toInstant(),
+                    deletionRequested = it.get(DEPLOYMENTS.DELETION_REQUESTED)?.toInstant(),
+                    deleted = it.get(DEPLOYMENTS.DELETED)?.toInstant(),
                     supersededBy =
                         it.get(superseded.ID)?.let { _ ->
                             DeploymentEntityReference(
@@ -297,8 +301,7 @@ class DeploymentsRepository(
         permissions: ResourcePermissions,
     ) = list(
         permissions,
-        DEPLOYMENTS.SUPERSEDED_BY
-            .isNull
+        ACTIVE
             .and(
                 if (service == null) DSL.noCondition() else DEPLOYMENTS.SERVICE.eq(service.uuid),
             ).and(
@@ -325,22 +328,12 @@ class DeploymentsRepository(
     fun activeDeployments(
         tenant: TenantId,
         permissions: ResourcePermissions,
-    ) = list(
-        permissions,
-        DEPLOYMENTS.SUPERSEDED_BY
-            .isNull()
-            .and(TENANTS.ID.eq(tenant.uuid)),
-    )
+    ) = list(permissions, ACTIVE.and(TENANTS.ID.eq(tenant.uuid)))
 
     fun activeDeployments(
         server: ServerId,
         permissions: ResourcePermissions,
-    ) = list(
-        permissions,
-        DEPLOYMENTS.SUPERSEDED_BY
-            .isNull()
-            .and(DEPLOYMENTS.SERVER.eq(server.uuid)),
-    )
+    ) = list(permissions, ACTIVE.and(DEPLOYMENTS.SERVER.eq(server.uuid)))
 
     fun activeDeployments(permissions: ResourcePermissions) = listActive(null, null, permissions)
 
@@ -353,15 +346,64 @@ class DeploymentsRepository(
     fun isActive(
         deployment: DeploymentId,
         permissions: ResourcePermissions,
-    ) = list(
-        permissions,
-        DEPLOYMENTS.SUPERSEDED_BY
-            .isNull()
-            .and(DEPLOYMENTS.ID.eq(deployment.uuid)),
-    ).isNotEmpty()
+    ) = list(permissions, ACTIVE.and(DEPLOYMENTS.ID.eq(deployment.uuid))).isNotEmpty()
 
     fun previousDeployment(
         id: DeploymentId,
         permissions: ResourcePermissions,
     ): DeploymentEntity? = list(permissions, DEPLOYMENTS.SUPERSEDED_BY.eq(id.uuid)).singleOrNull()
+
+    /**
+     * Records that a tenant asked for the deployment to be undeployed; the reconcile loop does
+     * the rest and sets `deleted` when it is done (ADR 0001). Only an active deployment holds
+     * resources, so only one is a candidate. Refused while a takeout of the deployment is pending
+     * or running - the export reads what the destroy would remove - and while another service's
+     * configuration version links to this deployment's service, the rule a service delete
+     * applies. The row is taken `FOR UPDATE` so a takeout or a link cannot arrive between the
+     * checks and the write.
+     */
+    @Transactional
+    fun requestDeletion(
+        id: DeploymentId,
+        permissions: ResourcePermissions,
+    ): DeploymentDeletionResult {
+        val deployment = get(id, permissions) ?: return DeploymentDeletionResult.NotFound
+
+        val row =
+            dsl
+                .selectFrom(DEPLOYMENTS)
+                .where(DEPLOYMENTS.ID.eq(id.uuid))
+                .forUpdate()
+                .fetchOne() ?: return DeploymentDeletionResult.NotFound
+
+        if (row.supersededBy != null || row.deleted != null) return DeploymentDeletionResult.NotActive
+        if (row.deletionRequested != null) return DeploymentDeletionResult.AlreadyRequested
+
+        if (dsl.fetchExists(TAKEOUTS, TAKEOUTS.DEPLOYMENT.eq(id.uuid).and(TAKEOUTS.PENDING.isTrue))) {
+            return DeploymentDeletionResult.TakeoutPending
+        }
+
+        if (dsl.fetchExists(SERVICE_LINKS, SERVICE_LINKS.TARGET.eq(deployment.service.id.uuid))) {
+            return DeploymentDeletionResult.Linked
+        }
+
+        val now = modelNow()
+        dsl
+            .update(DEPLOYMENTS)
+            .set(DEPLOYMENTS.DELETION_REQUESTED, now)
+            .set(DEPLOYMENTS.UPDATED, now)
+            .where(DEPLOYMENTS.ID.eq(id.uuid))
+            .execute()
+
+        return DeploymentDeletionResult.Requested
+    }
+
+    companion object {
+        /**
+         * The deployment a service runs in an environment now: not superseded by a newer one, and
+         * not deleted. A deployment merely requested for deletion is still active - it holds its
+         * resources until the destroy is complete.
+         */
+        val ACTIVE: Condition = DEPLOYMENTS.SUPERSEDED_BY.isNull.and(DEPLOYMENTS.DELETED.isNull)
+    }
 }

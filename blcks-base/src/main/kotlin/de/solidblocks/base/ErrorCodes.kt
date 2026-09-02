@@ -86,6 +86,12 @@ enum class ErrorCodes {
     NO_ACTIVE_DEPLOYMENT,
     UNKNOWN_DEPLOYMENT,
 
+    /** The deployment is superseded or deleted, so there is nothing to undeploy. */
+    DEPLOYMENT_NOT_ACTIVE,
+
+    /** A takeout of the deployment is pending or running; it reads what an undeploy would remove. */
+    TAKEOUT_PENDING,
+
     /** The service type has no takeout of its own. */
     TAKEOUT_NOT_SUPPORTED,
 

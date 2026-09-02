@@ -27,11 +27,23 @@ data class DeploymentEntity(
     val supersededBy: DeploymentEntityReference?,
     val environment: EnvironmentEntityReference,
     val created: Instant,
+    /**
+     * When a tenant asked for the deployment to be undeployed; null while nobody did. The
+     * deployment's own reconcile loop then destroys its resources, and sets [deleted] once every
+     * one is gone. Independent of [supersededBy]: a deleted deployment is not superseded, and a
+     * superseded one is never deleted. See ADR 0001.
+     */
+    val deletionRequested: Instant?,
+    /** When the undeploy was complete; null before. A deployment with it set is history. */
+    val deleted: Instant?,
     val health: HealthEntity,
     val status: StatusEntity<DeploymentStatus>,
 ) : ResourceEntity<DeploymentId, DeploymentResourceId>,
     HasEntityStatus<DeploymentStatus> {
     override val statusType get() = DeploymentStatus::class
+
+    /** Not superseded and not deleted: what the service runs in the environment now. */
+    val isActive get() = supersededBy == null && deleted == null
 
     override fun logText() = "deployment of ${service.name}/${environment.name}"
 }

@@ -298,6 +298,8 @@ object TestEntities {
             supersededBy = null,
             environment = ENVIRONMENT_REFERENCE,
             created = TIMESTAMP,
+            deletionRequested = null,
+            deleted = null,
             health = HEALTH,
             status = StatusEntity(StatusId(ID), ID, DeploymentStatus.idle, TIMESTAMP),
         )

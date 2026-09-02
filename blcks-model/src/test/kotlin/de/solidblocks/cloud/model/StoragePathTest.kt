@@ -151,6 +151,8 @@ class StoragePathTest {
                 supersededBy = null,
                 environment = ENVIRONMENT,
                 created = TIMESTAMP,
+                deletionRequested = null,
+                deleted = null,
                 health = HealthEntity(HealthId(ID), ID, HealthStatus.healthy, TIMESTAMP),
                 status = StatusEntity(StatusId(ID), ID, DeploymentStatus.idle, TIMESTAMP),
             )

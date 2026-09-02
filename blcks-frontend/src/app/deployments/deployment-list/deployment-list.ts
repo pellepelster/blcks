@@ -24,11 +24,12 @@ export class DeploymentList {
     [],
   );
 
-  // Only the current (non-superseded) deployment of each service, newest first.
+  // Only the current deployment of each service, newest first: not superseded and not deleted.
+  // One that is only requested for deletion still runs, and is listed with its status.
   protected readonly active = computed(() =>
     this.deployments
       .value()
-      .filter((deployment) => !deployment.supersededBy)
+      .filter((deployment) => !deployment.supersededBy && !deployment.deleted)
       .sort((a, b) => b.created.localeCompare(a.created)),
   );
 }
