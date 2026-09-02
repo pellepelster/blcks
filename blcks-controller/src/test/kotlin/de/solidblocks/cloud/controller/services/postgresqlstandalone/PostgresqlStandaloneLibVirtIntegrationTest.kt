@@ -12,6 +12,7 @@ import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.testsupport.ApiClient
 import de.solidblocks.cloud.controller.testsupport.LibVirtStack
 import de.solidblocks.cloud.controller.testsupport.LogStoreClient
+import de.solidblocks.cloud.controller.testsupport.MetricsStoreClient
 import de.solidblocks.cloud.controller.testsupport.RealSecurityTestConfiguration
 import de.solidblocks.cloud.controller.testsupport.ServiceDeploymentIntegrationTestBase
 import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
@@ -21,6 +22,7 @@ import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.servers.BaseServerEntity
 import de.solidblocks.infra.test.aws.awsTestContext
 import de.solidblocks.keycloak.KeycloakManager
 import de.solidblocks.provisioner.libvirt.LibvirtWrapper
@@ -31,6 +33,7 @@ import de.solidblocks.victorialogs.LogsTenant
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.collections.shouldNotBeEmpty
@@ -186,6 +189,8 @@ class PostgresqlStandaloneLibVirtIntegrationTest
 
         private val logStore = LogStoreClient(LibVirtStack.storeUrl)
 
+        private val metricsStore = MetricsStoreClient(LibVirtStack.metricsStoreUrl)
+
         override val serverTypeName = "small"
 
         override fun seedProvider(admin: ApiClient) {
@@ -315,6 +320,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             }
 
             verifyLogsShipped(deployed.deployment)
+            verifyMetricsShipped(deployed.deployment, deployed.server)
         }
 
         /**
@@ -715,6 +721,60 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             serviceResourceId: ServiceResourceId,
             tenant: LogsTenant,
         ) = logStore.query("service_resource_id:\"$serviceResourceId\"", tenant)
+
+        /**
+         * The other half of what the shipper on the machine does: the readings, beside the records
+         * [verifyLogsShipped] waits for.
+         *
+         * Two sets of series, and both have to be there. The machine's own - how hot, how full,
+         * how much memory is left - are what the shared host charts are drawn from, and every type
+         * has them. The instance's are the exporter's, scraped on the loopback by the same shipper
+         * and labelled with the deployment that installed it; they are what this type's own charts
+         * are drawn from (`PostgresqlStandaloneService.metricCharts`), and without them the
+         * metrics tab of a postgresql service would show the machine and nothing of the database
+         * running on it.
+         */
+        private fun verifyMetricsShipped(
+            deployment: DeploymentEntity,
+            server: BaseServerEntity,
+        ) {
+            val byServer = """{server_resource_id="${server.resourceId.id}"}"""
+
+            await atMost ofMinutes(3) withPollInterval ofSeconds(10) until {
+                metricsStore.query("host_memory_available_bytes$byServer").isNotEmpty()
+            }
+
+            listOf("host_cpu_seconds_total", "host_memory_available_bytes", "host_filesystem_free_bytes").forEach {
+                withClue(it) { metricsStore.query("$it$byServer").shouldNotBeEmpty() }
+            }
+
+            // The instance's own readings take longer than the machine's: the exporter has to be
+            // up, and the shipper has to have scraped it at least once.
+            val connections = "${PostgresqlStandaloneService.METRIC_PREFIX}numbackends"
+            await atMost ofMinutes(3) withPollInterval ofSeconds(10) until {
+                metricsStore.query("$connections$byServer").isNotEmpty()
+            }
+
+            // what the type's own charts ask for: connections, transactions, cache, rows
+            listOf(
+                connections,
+                "${PostgresqlStandaloneService.METRIC_PREFIX}xact_commit",
+                "${PostgresqlStandaloneService.METRIC_PREFIX}blks_hit",
+                "${PostgresqlStandaloneService.METRIC_PREFIX}tup_fetched",
+            ).forEach { withClue(it) { metricsStore.query("$it$byServer").shouldNotBeEmpty() } }
+
+            // A reading carries what it is of, which is what scopes a chart to one deployment -
+            // and an instance's readings are per database, which is what the connections chart
+            // draws a line each for.
+            val series = metricsStore.query("$connections$byServer").first()
+            series["tenant_resource_id"] shouldBe deployment.service.resourceGroup.tenant.resourceId.id
+            series["service_resource_id"] shouldBe deployment.service.resourceId.id
+            series["deployment_resource_id"] shouldBe deployment.resourceId.id
+            metricsStore
+                .query("$connections$byServer")
+                .mapNotNull { it["datname"] }
+                .shouldContain(PostgresqlStandaloneService.MAINTENANCE_DATABASE)
+        }
 
         /**
          * What the service reports for the one environment it runs in: where its instance is
