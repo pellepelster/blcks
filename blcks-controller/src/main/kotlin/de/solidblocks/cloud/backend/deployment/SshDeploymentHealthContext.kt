@@ -5,6 +5,7 @@ import de.solidblocks.cloud.controller.service.model.DeploymentHealthContext
 import de.solidblocks.cloud.controller.service.model.DeploymentUnreachableException
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.ssh.HostVerification
 import de.solidblocks.ssh.SSHClient
 import de.solidblocks.ssh.SSHKeyUtils
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -61,7 +62,12 @@ internal class SshDeploymentHealthContext(
                 ?: throw DeploymentUnreachableException("${server.logText()} cannot be reached over ssh yet")
 
         return try {
-            SSHClient(access.host, SSHKeyUtils.loadKey(access.privateKey), null, username = access.user)
+            SSHClient(
+                access.host,
+                SSHKeyUtils.loadKey(access.privateKey),
+                HostVerification.Pinned(access.hostPublicKey),
+                username = access.user,
+            )
         } catch (e: Exception) {
             throw DeploymentUnreachableException("the ssh session to ${server.logText()} did not open", e)
         }

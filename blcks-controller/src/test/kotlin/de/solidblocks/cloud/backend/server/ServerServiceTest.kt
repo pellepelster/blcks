@@ -28,6 +28,7 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotBeBlank
 import io.kotest.matchers.string.shouldStartWith
@@ -98,6 +99,21 @@ class ServerServiceTest
             serverService.sshPrivateKey(view.server.id, adminPermissions()) shouldBe privateKeyDecrypted
             serverService.sshPublicKey(view.server.id, adminPermissions()) shouldBe publicKeyDecrypted
 
+            // The machine's own identity, minted with it: it is installed on the first boot, so
+            // there is no moment where a machine answers with a key nobody knows.
+            val hostPrivateKey = modelTestbed.secretsRepository.get(SecretType.ServerSshHostPrivateKey, view.server.id)!!
+            val hostPrivateKeyDecrypted = hostPrivateKey.secret.decrypt("the-rotated-key")
+            hostPrivateKeyDecrypted shouldContain "BEGIN OPENSSH PRIVATE KEY"
+
+            val hostPublicKey = modelTestbed.secretsRepository.get(SecretType.ServerSshHostPublicKey, view.server.id)!!
+            val hostPublicKeyDecrypted = hostPublicKey.secret.decrypt("the-rotated-key")
+            hostPublicKeyDecrypted shouldStartWith "ssh-ed25519 AAAA"
+            serverService.sshHostPublicKey(view.server.id, adminPermissions()) shouldBe hostPublicKeyDecrypted
+
+            // and it is a key of its own, not the one that opens the machine
+            hostPrivateKeyDecrypted shouldNotBe privateKeyDecrypted
+            hostPublicKeyDecrypted shouldNotBe publicKeyDecrypted
+
             val apiSecret = modelTestbed.secretsRepository.get(SecretType.ServerApiSecret, view.server.id)!!
             apiSecret.secret.keyVersion shouldBe 2
             val apiSecretDecrypted = apiSecret.secret.decrypt("the-rotated-key")
@@ -136,6 +152,8 @@ class ServerServiceTest
             // the seeded server type sits on the libvirt provider, whose images log in as debian
             access.user shouldBe "debian"
             access.privateKey shouldBe serverService.sshPrivateKey(server.id, adminPermissions())
+            // and the identity the machine has to answer with, so the session can pin it
+            access.hostPublicKey shouldBe serverService.sshHostPublicKey(server.id, adminPermissions())
         }
 
         @Test

@@ -127,6 +127,13 @@ environment. An environment can also own servers of its own.
 **server type** - The size of a machine: the cpus, the memory and the disk.
 Server types are global, and not part of a tenant.
 
+**ssh host identity** - The ssh key pair that a machine answers with. blcks makes
+the key pair when it makes the server, and cloud-init installs the private half on
+the first boot of the machine. Each client uses the public half to make sure that
+it speaks to the correct machine. Do not write *host key* for the pair; write
+**ssh host identity** for the pair, and **host public key** or **host private key**
+for one half. See [ADR 0003](adr/0003-pre-generated-ssh-host-identity.md).
+
 **provider** - The place that machines come from, such as `hetzner-cloud`,
 `libvirt` or `aws`.
 

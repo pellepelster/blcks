@@ -131,7 +131,7 @@ class AnsibleWireguardTest {
         privateKey: String = SERVER_PRIVATE_KEY,
     ) {
         Ansible().applyRoles(
-            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile),
+            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey),
             listOf(WireguardRole(privateKey, "10.190.0.1/16", peers)),
         )
     }

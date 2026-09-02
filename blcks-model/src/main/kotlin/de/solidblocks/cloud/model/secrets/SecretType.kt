@@ -43,6 +43,19 @@ sealed class SecretType<ID : EntityId>(
 
     data object ServerSshPublicKey : SecretType<ServerId>("ssh-public-key", false, SECRETS.SERVER, ::ServerId)
 
+    // The machine's own ssh identity, minted with the machine and installed on its first boot
+    // through cloud-init. The private half is what sshd answers with, the public half is what
+    // every client pins, so a machine that answers with anything else is not talked to.
+    //
+    // Scoped to the server rather than to the placement slot the wireguard identity uses: only
+    // the controller connects over ssh, and it reads the secret fresh on every connect, so a
+    // machine that is created again is free to answer with a new identity.
+    data object ServerSshHostPrivateKey :
+        SecretType<ServerId>("ssh-host-private-key", false, SECRETS.SERVER, ::ServerId)
+
+    data object ServerSshHostPublicKey :
+        SecretType<ServerId>("ssh-host-public-key", false, SECRETS.SERVER, ::ServerId)
+
     data object SharedHetznerApiKey : SecretType<ProviderId>("hetzner-api-key", false, SECRETS.PROVIDER, ::ProviderId)
 
     data object SharedAwsAccessKeyId : SecretType<ProviderId>("aws-access-key-id", false, SECRETS.PROVIDER, ::ProviderId)
@@ -138,6 +151,8 @@ sealed class SecretType<ID : EntityId>(
                 BackupEncryptionKey,
                 ServerSshPrivateKey,
                 ServerSshPublicKey,
+                ServerSshHostPrivateKey,
+                ServerSshHostPublicKey,
                 SharedHetznerApiKey,
                 SharedAwsAccessKeyId,
                 SharedAwsSecretAccessKey,

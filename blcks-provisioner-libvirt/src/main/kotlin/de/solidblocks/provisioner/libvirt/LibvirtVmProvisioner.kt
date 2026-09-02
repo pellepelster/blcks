@@ -49,6 +49,8 @@ class LibvirtVmProvisioner(
 
             val sshPrivateKey = context.ensureLookup(resource.sshPrivateKey)
             val sshPublicKey = context.ensureLookup(resource.sshPublicKey)
+            val sshHostPrivateKey = context.ensureLookup(resource.sshHostPrivateKey)
+            val sshHostPublicKey = context.ensureLookup(resource.sshHostPublicKey)
 
             wrapper.create(
                 name = resource.name,
@@ -58,6 +60,8 @@ class LibvirtVmProvisioner(
                 dataDisk = resource.dataDisk,
                 sshPrivateKey = sshPrivateKey.value,
                 sshPublicKey = sshPublicKey.value,
+                sshHostPrivateKey = sshHostPrivateKey.value,
+                sshHostPublicKey = sshHostPublicKey.value,
                 image = resource.image,
                 user = resource.user,
                 network = resource.network,

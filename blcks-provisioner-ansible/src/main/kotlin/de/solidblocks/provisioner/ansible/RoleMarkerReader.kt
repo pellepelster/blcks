@@ -2,6 +2,7 @@ package de.solidblocks.provisioner.ansible
 
 import de.solidblocks.cloud.ansible.roles.RoleMarkers
 import de.solidblocks.cloud.api.resources.ServerResourceRuntime
+import de.solidblocks.ssh.HostVerification
 import de.solidblocks.ssh.SSHClient
 import de.solidblocks.ssh.SSHKeyUtils
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -25,6 +26,7 @@ interface RoleMarkerReader {
         machine: ServerResourceRuntime,
         user: String,
         privateKey: String,
+        hostPublicKey: String,
         scope: String,
     ): Map<String, String>?
 }
@@ -37,6 +39,7 @@ class SshRoleMarkerReader : RoleMarkerReader {
         machine: ServerResourceRuntime,
         user: String,
         privateKey: String,
+        hostPublicKey: String,
         scope: String,
     ): Map<String, String>? {
         val host = machine.ipAddress ?: return null
@@ -50,7 +53,13 @@ class SshRoleMarkerReader : RoleMarkerReader {
         }
 
         return try {
-            SSHClient(host, SSHKeyUtils.loadKey(privateKey), null, username = user, port = machine.sshPort).use { ssh ->
+            SSHClient(
+                host,
+                SSHKeyUtils.loadKey(privateKey),
+                HostVerification.Pinned(hostPublicKey),
+                username = user,
+                port = machine.sshPort,
+            ).use { ssh ->
                 val result = ssh.command(RoleMarkers.readCommand(scope))
                 if (result.exitCode != 0) {
                     logger.warn { "reading role markers of '$scope' from $host failed: ${result.stdErr}" }

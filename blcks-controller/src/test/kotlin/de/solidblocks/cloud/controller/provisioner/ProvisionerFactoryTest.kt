@@ -71,6 +71,8 @@ class ProvisionerFactoryTest {
             "server1",
             SecretLookup(SecretType.ServerSshPrivateKey, ServerId(UUID.randomUUID())),
             SecretLookup(SecretType.ServerSshPublicKey, ServerId(UUID.randomUUID())),
+            SecretLookup(SecretType.ServerSshHostPrivateKey, ServerId(UUID.randomUUID())),
+            SecretLookup(SecretType.ServerSshHostPublicKey, ServerId(UUID.randomUUID())),
             cpu = 1,
             memory = 1,
             disk = 4,
@@ -86,6 +88,7 @@ class ProvisionerFactoryTest {
                 machine: ServerResourceRuntime,
                 user: String,
                 privateKey: String,
+                hostPublicKey: String,
                 scope: String,
             ): Map<String, String>? = null
         }
@@ -105,7 +108,7 @@ class ProvisionerFactoryTest {
             )
 
         return factory.provisioner(ansibleTarget = target).use { provisioner ->
-            val roles = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, "machine") { listOf(CommonRole()) }
+            val roles = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, vm.sshHostPublicKey, "machine") { listOf(CommonRole()) }
             val result = provisioner.diff(listOf(ResourceGroup("group", listOf(roles))))
             result.shouldBeInstanceOf<Success<Map<ResourceGroup, List<ResourceDiff>>>>()
             result.data.values
@@ -135,7 +138,7 @@ class ProvisionerFactoryTest {
                 val probingFactory =
                     ProvisionerFactory(emptyList(), listOf(probe), "http://localhost:8080/api/v1/ansible/events")
                 probingFactory.provisioner(ansibleTarget = target).use { provisioner ->
-                    val roles = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, "machine") { listOf(CommonRole()) }
+                    val roles = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, vm.sshHostPublicKey, "machine") { listOf(CommonRole()) }
                     provisioner.diff(listOf(ResourceGroup("group", listOf(roles))))
                     probe.seen.shouldNotBeNull()
                 }

@@ -3,6 +3,7 @@ package de.solidblocks.infra.test.ssh
 import de.solidblocks.infra.test.TestContext
 import de.solidblocks.infra.test.cloudinit.cloudInitTestContext
 import de.solidblocks.infra.test.output.logInfo
+import de.solidblocks.ssh.HostVerification
 import de.solidblocks.ssh.SSHKeyUtils
 import java.nio.file.Path
 import java.security.KeyPair
@@ -32,7 +33,10 @@ class SSHTestContext(
     val port: Int = 22,
     testId: String? = null,
 ) : TestContext(testId) {
-    private val commandManager: SshCommandManager = SshCommandManager(host, keyPair, null, username, port)
+    // The harness is pointed at a host, it does not create it, so there is no identity minted
+    // ahead of time to pin - unlike everything the controller connects to.
+    private val commandManager: SshCommandManager =
+        SshCommandManager(host, keyPair, HostVerification.Unverified, username, port)
 
     fun cloudInit() = cloudInitTestContext(host, keyPair, username, port).also { testContexts.add(it) }
 

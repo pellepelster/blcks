@@ -13,6 +13,7 @@ import de.solidblocks.provisioner.hetzner.cloud.server.HetznerServerLookup
 import de.solidblocks.provisioner.hetzner.cloud.ssh.HetznerSSHKey
 import de.solidblocks.provisioner.hetzner.cloud.volume.HetznerVolume
 import de.solidblocks.provisioner.hetzner.utils.ByteSize
+import de.solidblocks.ssh.SshHostKeys
 import org.springframework.stereotype.Component
 
 /**
@@ -46,7 +47,10 @@ class HetznerServerResourcesFactory(
                     request.serverType.name.name
                         .lowercase(),
                 ),
-                userData = "",
+                // The one thing the machine is told at boot: the identity it answers with, so
+                // that everything connecting to it afterwards can pin the key it already holds.
+                // The account and its authorized key are the ssh key resource's business.
+                userData = SshHostKeys.cloudConfigDocument(request.sshHostPrivateKey, request.sshHostPublicKey),
                 sshKeys = setOf(sshKey.asLookup()),
                 volumes = setOf(volume.asLookup()),
                 dependsOn = setOf(sshKey, volume),

@@ -77,7 +77,7 @@ class AnsiblePostgresStandaloneTest {
             )
 
         Ansible().applyRoles(
-            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile),
+            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey),
             roles,
             notifyUrl,
         )
@@ -96,7 +96,7 @@ class AnsiblePostgresStandaloneTest {
     fun `undeploys one instance and starts it again, leaving the other alone`(vm: LibvirtWrapper.LibVirtVm) {
         val alpha = PostgresStandaloneRole("alpha", "/data/a", "alpha-secret")
         val beta = PostgresStandaloneRole("beta", "/data/b", "beta-secret", port = 5433)
-        val host = Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile)
+        val host = Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey)
 
         Ansible().applyRoles(host, listOf(alpha, beta), notifyUrl)
 
@@ -129,14 +129,14 @@ class AnsiblePostgresStandaloneTest {
         val role = PostgresStandaloneRole(generateTestId(), "/data", "first-secret")
 
         Ansible().applyRoles(
-            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile),
+            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey),
             listOf(role),
             notifyUrl,
         )
         vm.ip should acceptSuperuserLogin(5432, "first-secret")
 
         Ansible().applyRoles(
-            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile),
+            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey),
             listOf(role.copy(password = "second-secret")),
             httpNotifyUrl = notifyUrl,
         )
@@ -155,7 +155,7 @@ class AnsiblePostgresStandaloneTest {
         val serverCertificate = CaUtils.generateCertificate(serverRootCa, "postgres", validUntil)
 
         Ansible().applyRoles(
-            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile),
+            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey),
             listOf(
                 PostgresStandaloneRole(
                     generateTestId(),
@@ -196,7 +196,7 @@ class AnsiblePostgresStandaloneTest {
         val wrongCaCertificate = CaUtils.generateCertificate(serverRootCa, "rds", validUntil)
 
         Ansible().applyRoles(
-            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile),
+            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey),
             listOf(
                 PostgresStandaloneRole(
                     generateTestId(),
@@ -250,7 +250,7 @@ class AnsiblePostgresStandaloneTest {
         val role = PostgresStandaloneRole(generateTestId(), "/data", "log-secret")
 
         Ansible().applyRoles(
-            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile),
+            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey),
             listOf(role),
             notifyUrl,
         )
@@ -285,7 +285,7 @@ class AnsiblePostgresStandaloneTest {
 
     @Test
     fun `re-applying the role changes nothing`(vm: LibvirtWrapper.LibVirtVm) {
-        val host = Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile)
+        val host = Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey)
         val role = PostgresStandaloneRole(generateTestId(), "/data", "idempotent-secret")
 
         Ansible().applyRoles(host, listOf(role), notifyUrl)
@@ -311,7 +311,7 @@ class AnsiblePostgresStandaloneTest {
         testBed: LibVirtVmTestbed,
     ) {
         Ansible().applyRoles(
-            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile),
+            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey),
             listOf(PostgresStandaloneRole(generateTestId(), "/data", "first-secret")),
             notifyUrl,
         )

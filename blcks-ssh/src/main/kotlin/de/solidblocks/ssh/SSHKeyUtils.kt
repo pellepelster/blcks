@@ -1,5 +1,7 @@
 package de.solidblocks.ssh
 
+import org.apache.sshd.common.config.keys.PublicKeyEntry
+import org.apache.sshd.common.config.keys.PublicKeyEntryResolver
 import org.bouncycastle.crypto.util.OpenSSHPublicKeyUtil
 import org.bouncycastle.crypto.util.PublicKeyFactory
 import org.bouncycastle.jce.provider.BouncyCastleProvider
@@ -42,11 +44,22 @@ object SSHKeyUtils {
         val openSSHBytes = OpenSSHPublicKeyUtil.encodePublicKey(publicKeyParam)
 
         return when (val algorithm = publicKey.algorithm.lowercase()) {
-            "ed25519" -> "ssh-ed25519 ${Base64.encode(openSSHBytes)}"
+            // The jdk's own generator names an ed25519 key by its signature scheme; bouncy castle
+            // names it by its curve. Both are the one key type ssh calls ssh-ed25519.
+            "ed25519", "eddsa" -> "ssh-ed25519 ${Base64.encode(openSSHBytes)}"
             "rsa" -> "ssh-rsa ${Base64.encode(openSSHBytes)}"
             else -> throw RuntimeException("unsupported algorithm '$algorithm'")
         }
     }
+
+    /**
+     * The public key an `ssh-ed25519 AAAA...` or `ssh-rsa AAAA...` line names - what a host
+     * identity is stored and passed around as, and what pinning it needs it turned into.
+     */
+    fun publicKeyFromOpenSSH(key: String): PublicKey =
+        PublicKeyEntry
+            .parsePublicKeyEntry(key.trim())
+            .resolvePublicKey(null, null, PublicKeyEntryResolver.FAILING)
 
     fun privateKeyToOpenSsh(key: PrivateKey): String =
         listOf(

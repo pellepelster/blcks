@@ -74,6 +74,7 @@ class PostgresqlProvisionersTest {
             TestServerLookup,
             // never resolved: the test connects to the cluster without a machine in front of it
             SecretLookup(SecretType.ServerSshPrivateKey, ServerId(UUID.randomUUID())),
+            SecretLookup(SecretType.ServerSshHostPublicKey, ServerId(UUID.randomUUID())),
             SUPERUSER,
             secret(SecretType.ServicePostgresqlSuperuserPassword, SUPERUSER_PASSWORD),
         )

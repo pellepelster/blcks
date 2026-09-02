@@ -36,12 +36,13 @@ class ServerConnectSshCommand(
         val host = response.host
         val user = response.user
         val privateKey = response.privateKey
-        if (host == null || user == null || privateKey == null) {
+        val hostPublicKey = response.hostPublicKey
+        if (host == null || user == null || privateKey == null || hostPublicKey == null) {
             throw CliktError("server '${response.name}' cannot be reached yet: it has no address or no key installed")
         }
 
         val exitCode =
-            SshSession.create(response.name, host, user, privateKey).use { session ->
+            SshSession.create(response.name, host, user, privateKey, hostPublicKey).use { session ->
                 launch(session.command())
             }
 

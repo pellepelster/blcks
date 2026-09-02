@@ -32,7 +32,7 @@ class AnsibleRoleMarkersTest {
         scope: String? = "deployment1",
     ) {
         Ansible().applyRoles(
-            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile),
+            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey),
             roles,
             markerScope = scope,
         )

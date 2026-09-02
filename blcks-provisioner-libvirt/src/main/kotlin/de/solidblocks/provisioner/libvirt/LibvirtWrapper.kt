@@ -1,5 +1,6 @@
 package de.solidblocks.provisioner.libvirt
 
+import de.solidblocks.ssh.SshHostKeys
 import de.solidblocks.utils.CommandExecutor
 import de.solidblocks.utils.ProcessCommandExecutor
 import de.solidblocks.utils.ProcessResult
@@ -24,6 +25,8 @@ class LibvirtWrapper(
         val user: String,
         val sshPrivateKey: String,
         val sshPrivateKeyFile: Path,
+        /** The host identity the domain was created with, as the openssh public key line. */
+        val sshHostPublicKey: String,
     )
 
     data class LibVirtVmInfo(
@@ -46,6 +49,10 @@ class LibvirtWrapper(
         dataDisk: Int? = null,
         sshPrivateKey: String,
         sshPublicKey: String,
+        // The identity the domain answers with, installed by cloud-init on its first boot, so
+        // everything that connects afterwards can pin it instead of trusting whatever answers.
+        sshHostPrivateKey: String,
+        sshHostPublicKey: String,
         image: String = DEFAULT_IMAGE,
         user: String = DEFAULT_USER,
         network: String = "default",
@@ -64,15 +71,15 @@ class LibvirtWrapper(
         try {
             createOverlay(base, overlay, disk)
             dataDiskFile?.let { createDataDisk(it, dataDisk) }
-            buildSeedIso(name, user, sshPublicKey, seed)
+            buildSeedIso(name, user, sshPublicKey, sshHostPrivateKey, sshHostPublicKey, seed)
             domainXml.writeText(renderDomainXml(name, memory * 1024, cpu, overlay, seed, network, dataDiskFile))
             virsh("define", domainXml.absolutePath)
             virsh("start", name)
 
             val keyFile = writePrivateKeyFile(sshPrivateKey)
             val ip = waitForIp(name, sshTimeoutSeconds)
-            waitForSsh(ip, user, keyFile, sshTimeoutSeconds)
-            return LibVirtVm(name, ip, user, sshPrivateKey, keyFile)
+            waitForSsh(ip, user, keyFile, sshHostPublicKey, sshTimeoutSeconds)
+            return LibVirtVm(name, ip, user, sshPrivateKey, keyFile, sshHostPublicKey)
         } catch (throwable: Throwable) {
             // Roll back so a failed run leaves nothing half-created behind.
             safeCleanup(name, overlay, seed)
@@ -93,7 +100,7 @@ class LibvirtWrapper(
         Thread.sleep(settleSeconds * 1000)
         val keyFile = if (Files.exists(vm.sshPrivateKeyFile)) vm.sshPrivateKeyFile else writePrivateKeyFile(vm.sshPrivateKey)
         val ip = waitForIp(vm.name, DEFAULT_SSH_TIMEOUT_SECONDS)
-        waitForSsh(ip, vm.user, keyFile, DEFAULT_SSH_TIMEOUT_SECONDS)
+        waitForSsh(ip, vm.user, keyFile, vm.sshHostPublicKey, DEFAULT_SSH_TIMEOUT_SECONDS)
         return vm.copy(ip = ip, sshPrivateKeyFile = keyFile)
     }
 
@@ -222,11 +229,13 @@ class LibvirtWrapper(
         name: String,
         user: String,
         sshKey: String,
+        sshHostPrivateKey: String,
+        sshHostPublicKey: String,
         seed: File,
     ) {
         val dir = Files.createTempDirectory("blcks-seed-").toFile()
         try {
-            File(dir, "user-data").writeText(renderUserData(name, user, sshKey))
+            File(dir, "user-data").writeText(renderUserData(name, user, sshKey, sshHostPrivateKey, sshHostPublicKey))
             File(dir, "meta-data").writeText("instance-id: $name\nlocal-hostname: $name\n")
             // NoCloud seed: volume label 'cidata' with files user-data and meta-data
             // (joliet + rock ridge so the hyphenated names survive on the iso).
@@ -278,28 +287,45 @@ class LibvirtWrapper(
         return IPV4_WITH_PREFIX.find(result.stdout)?.groupValues?.get(1)
     }
 
-    // cloud-init creates the user and installs the authorized key only after boot, so an
-    // obtained ip alone doesn't mean ssh will authenticate yet; poll a real key-based login.
+    // cloud-init creates the user, installs the authorized key and writes the host identity only
+    // after boot, so an obtained ip alone doesn't mean ssh will authenticate yet; poll a real
+    // key-based login. Until cloud-init has run, the domain still answers with the host key the
+    // image generated for itself, which is a rejected key rather than a refused login - so a
+    // mismatch inside the window is 'not ready yet' and only a mismatch that outlasts it is a
+    // failure, reported with what ssh last said.
     private fun waitForSsh(
         ip: String,
         user: String,
         keyFile: Path,
+        sshHostPublicKey: String,
         timeoutSeconds: Long,
     ) {
-        val deadline = System.nanoTime() + timeoutSeconds * 1_000_000_000
-        while (System.nanoTime() < deadline) {
-            if (canAuthenticate(ip, user, keyFile, 22)) return
-            Thread.sleep(2000)
+        val knownHosts =
+            Files
+                .createTempFile("blcks-known-hosts-", "")
+                .apply { writeText(SshHostKeys.knownHostsLine(ip, sshHostPublicKey)) }
+
+        try {
+            val deadline = System.nanoTime() + timeoutSeconds * 1_000_000_000
+            var last: ProcessResult? = null
+            while (System.nanoTime() < deadline) {
+                last = authenticate(ip, user, keyFile, knownHosts, 22)
+                if (last.exitCode == 0) return
+                Thread.sleep(2000)
+            }
+            error("timed out waiting for ssh login as '$user' on $ip: ${last?.stderr?.trim()}")
+        } finally {
+            Files.deleteIfExists(knownHosts)
         }
-        error("timed out waiting for ssh login as '$user' on $ip")
     }
 
-    private fun canAuthenticate(
+    private fun authenticate(
         ip: String,
         user: String,
         keyFile: Path,
+        knownHosts: Path,
         port: Int,
-    ): Boolean =
+    ): ProcessResult =
         exec(
             listOf(
                 "ssh",
@@ -309,10 +335,12 @@ class LibvirtWrapper(
                 "$port",
                 "-o",
                 "BatchMode=yes",
+                // The domain was given its identity before it booted, so there is nothing to
+                // learn on first contact: it answers with the pinned key or it is not the domain.
                 "-o",
-                "StrictHostKeyChecking=no",
+                "StrictHostKeyChecking=yes",
                 "-o",
-                "UserKnownHostsFile=/dev/null",
+                "UserKnownHostsFile=${knownHosts.toAbsolutePath()}",
                 "-o",
                 "ConnectTimeout=5",
                 "$user@$ip",
@@ -320,7 +348,7 @@ class LibvirtWrapper(
             ),
             timeout = 15,
             check = false,
-        ).exitCode == 0
+        )
 
     private fun safeCleanup(
         name: String,
@@ -346,6 +374,8 @@ class LibvirtWrapper(
         name: String,
         user: String,
         sshKey: String,
+        sshHostPrivateKey: String,
+        sshHostPublicKey: String,
     ): String =
         """
         #cloud-config
@@ -357,7 +387,7 @@ class LibvirtWrapper(
             ssh_authorized_keys:
               - $sshKey
         ssh_pwauth: false
-        """.trimIndent() + "\n"
+        """.trimIndent() + "\n" + SshHostKeys.cloudConfigFragment(sshHostPrivateKey, sshHostPublicKey)
 
     private fun renderDomainXml(
         name: String,

@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.server
 
+import de.solidblocks.base.entities.ServerId
 import de.solidblocks.cloud.ansible.roles.CommonRole
 import de.solidblocks.cloud.ansible.roles.StorageRole
 import de.solidblocks.cloud.ansible.roles.WireguardRole
@@ -35,6 +36,14 @@ class ServerServiceResourceGroupTest
         private val serverService: ServerService,
         private val secretService: SecretService,
     ) {
+        /** The secrets a server is given when it is created, which the group is built out of. */
+        private fun serverSecrets(server: ServerId) {
+            secretService.create(SecretType.ServerSshPublicKey, server, "ssh-ed25519 AAAA public")
+            secretService.create(SecretType.ServerSshPrivateKey, server, "the-private-key")
+            secretService.create(SecretType.ServerSshHostPrivateKey, server, "the-host-private-key")
+            secretService.create(SecretType.ServerSshHostPublicKey, server, "ssh-ed25519 AAAA host")
+        }
+
         /** What the block sees when it resolves the machine it applies to. */
         private fun machineRuntime(device: String?) =
             object : ServerResourceRuntime {
@@ -51,8 +60,7 @@ class ServerServiceResourceGroupTest
         @Test
         fun `a server prepares its own base packages and storage`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
-            secretService.create(SecretType.ServerSshPublicKey, fixture.server.id, "ssh-ed25519 AAAA public")
-            secretService.create(SecretType.ServerSshPrivateKey, fixture.server.id, "the-private-key")
+            serverSecrets(fixture.server.id)
             secretService.create(
                 SecretType.ServerWireguardPrivateKey,
                 fixture.serviceEnvironmentServer!!,
@@ -85,9 +93,7 @@ class ServerServiceResourceGroupTest
         @Test
         fun `a server provisions its machine under its own name`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
-            // the key pair a server gets when it is created
-            secretService.create(SecretType.ServerSshPublicKey, fixture.server.id, "ssh-ed25519 AAAA public")
-            secretService.create(SecretType.ServerSshPrivateKey, fixture.server.id, "the-private-key")
+            serverSecrets(fixture.server.id)
 
             val group = serverService.createResourceGroup(fixture.server)
 
@@ -104,6 +110,11 @@ class ServerServiceResourceGroupTest
             // cloud-init installs the public half when the domain boots, so it stays a lookup
             vm.sshPublicKey.type shouldBe SecretType.ServerSshPublicKey
             vm.sshPublicKey.scope shouldBe fixture.server.id
+            // and so is the identity the domain is to answer with
+            vm.sshHostPrivateKey.type shouldBe SecretType.ServerSshHostPrivateKey
+            vm.sshHostPrivateKey.scope shouldBe fixture.server.id
+            vm.sshHostPublicKey.type shouldBe SecretType.ServerSshHostPublicKey
+            vm.sshHostPublicKey.scope shouldBe fixture.server.id
 
             // the machine reports its address back to the server entity when it is applied
             vm.afterApplyCallback.shouldNotBeNull().invoke(LibvirtVmRuntime(vm.name, true, "192.0.2.10", 2, 4, 40))

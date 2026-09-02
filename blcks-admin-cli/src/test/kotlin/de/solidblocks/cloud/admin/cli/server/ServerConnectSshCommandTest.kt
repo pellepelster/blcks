@@ -27,7 +27,12 @@ class ServerConnectSshCommandTest {
             server.enqueue(
                 MockResponse()
                     .setHeader("Content-Type", "application/json")
-                    .setBody("""{"name":"web-1","host":"192.0.2.10","user":"debian","privateKey":"the-private-key"}"""),
+                    .setBody(
+                        """
+                        {"name":"web-1","host":"192.0.2.10","user":"debian","privateKey":"the-private-key",
+                        "hostPublicKey":"ssh-ed25519 AAAAhostkey"}
+                        """.trimIndent(),
+                    ),
             )
             var configFile: Path? = null
 
@@ -37,8 +42,10 @@ class ServerConnectSshCommandTest {
                     command[1] shouldBe "-F"
                     command[3] shouldBe "web-1"
                     configFile = Path.of(command[2])
-                    // the key is there for ssh to read
+                    // the key is there for ssh to read, and so is the machine's identity
                     Files.readString(configFile!!.resolveSibling("id")) shouldBe "the-private-key"
+                    Files.readString(configFile.resolveSibling("known_hosts")) shouldBe
+                        "192.0.2.10 ssh-ed25519 AAAAhostkey" + System.lineSeparator()
                     0
                 }.test(server.args("server", "connect", "ssh", "web-1"))
 
@@ -55,7 +62,12 @@ class ServerConnectSshCommandTest {
             server.enqueue(
                 MockResponse()
                     .setHeader("Content-Type", "application/json")
-                    .setBody("""{"name":"web-1","host":"192.0.2.10","user":"debian","privateKey":"the-private-key"}"""),
+                    .setBody(
+                        """
+                        {"name":"web-1","host":"192.0.2.10","user":"debian","privateKey":"the-private-key",
+                        "hostPublicKey":"ssh-ed25519 AAAAhostkey"}
+                        """.trimIndent(),
+                    ),
             )
 
             cli { 255 }.test(server.args("server", "connect", "ssh", "web-1")).statusCode shouldBe 255
@@ -81,7 +93,7 @@ class ServerConnectSshCommandTest {
             server.enqueue(
                 MockResponse()
                     .setHeader("Content-Type", "application/json")
-                    .setBody("""{"name":"web-1","host":null,"user":null,"privateKey":null}"""),
+                    .setBody("""{"name":"web-1","host":null,"user":null,"privateKey":null,"hostPublicKey":null}"""),
             )
 
             val result = cli { error("ssh must not start") }.test(server.args("server", "connect", "ssh", "web-1"))

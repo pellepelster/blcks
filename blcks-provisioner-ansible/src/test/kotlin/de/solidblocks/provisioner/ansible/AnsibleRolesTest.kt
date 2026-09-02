@@ -18,6 +18,8 @@ class AnsibleRolesTest {
             "server1",
             SecretLookup(SecretType.ServerSshPrivateKey, serverId),
             SecretLookup(SecretType.ServerSshPublicKey, serverId),
+            SecretLookup(SecretType.ServerSshHostPrivateKey, serverId),
+            SecretLookup(SecretType.ServerSshHostPublicKey, serverId),
             cpu = 1,
             memory = 1,
             disk = 4,
@@ -25,7 +27,7 @@ class AnsibleRolesTest {
 
     @Test
     fun `derives name and lookup from the server it applies to`() {
-        val resource = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, "machine") { listOf(CommonRole()) }
+        val resource = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, vm.sshHostPublicKey, "machine") { listOf(CommonRole()) }
 
         resource.name shouldBe "server1-machine-ansible-roles"
         resource.lookupType shouldBe AnsibleRolesLookup::class

@@ -8,6 +8,7 @@ import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import de.solidblocks.cloud.model.servers.EnvironmentServersRepository
 import de.solidblocks.cloud.model.status.ParentStatusReference
 import de.solidblocks.cloud.model.status.asStatusParent
+import de.solidblocks.ssh.HostVerification
 import de.solidblocks.ssh.SSHClient
 import de.solidblocks.ssh.SSHKeyUtils
 import org.quartz.JobDataMap
@@ -41,7 +42,12 @@ class ServerHealthCheckJob(
         val sshKeyPair = SSHKeyUtils.loadKey(access.privateKey)
 
         return try {
-            SSHClient(access.host, sshKeyPair, null, username = access.user).use {
+            SSHClient(
+                access.host,
+                sshKeyPair,
+                HostVerification.Pinned(access.hostPublicKey),
+                username = access.user,
+            ).use {
                 HealthStatus.healthy
             }
         } catch (e: Exception) {

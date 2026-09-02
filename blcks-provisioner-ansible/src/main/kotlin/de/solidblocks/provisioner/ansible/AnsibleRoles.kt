@@ -25,6 +25,11 @@ class AnsibleRoles(
     val server: BaseResourceLookup<out ServerResourceRuntime>,
     val sshPrivateKey: SecretLookup<*>,
     /**
+     * The identity the machine answers with, pinned by every run: ansible reaches the machine
+     * over the ssh command line, so this is written into a `known_hosts` file for the run.
+     */
+    val sshHostPublicKey: SecretLookup<*>,
+    /**
      * What this role set is for, in one word - `machine`, `connect`, `deployment`.
      *
      * Several role sets apply to one machine, and they must not be told apart by the machine

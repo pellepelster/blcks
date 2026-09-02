@@ -40,6 +40,8 @@ class AnsibleRolesProvisionerTest {
             "server1",
             SecretLookup(SecretType.ServerSshPrivateKey, serverId),
             SecretLookup(SecretType.ServerSshPublicKey, serverId),
+            SecretLookup(SecretType.ServerSshHostPrivateKey, serverId),
+            SecretLookup(SecretType.ServerSshHostPublicKey, serverId),
             cpu = 1,
             memory = 1,
             disk = 4,
@@ -62,14 +64,24 @@ class AnsibleRolesProvisionerTest {
         ) = runtime
     }
 
-    /** The key the diff opens the machine with; resolved like every other lookup. */
-    private object PrivateKey : ResourceLookupProvider<SecretLookup<*>, SecretRuntime> {
+    /**
+     * The secrets the diff opens the machine with, resolved like every other lookup: the key that
+     * logs in, and the identity the machine has to answer with.
+     */
+    private object Secrets : ResourceLookupProvider<SecretLookup<*>, SecretRuntime> {
+        const val PRIVATE_KEY = "the-private-key"
+
+        const val HOST_PUBLIC_KEY = "ssh-ed25519 AAAA the-host-key"
+
         override val supportedLookupType = SecretLookup::class
 
         override suspend fun lookup(
             lookup: SecretLookup<*>,
             context: ProvisionerLookupContext,
-        ) = SecretRuntime("the-private-key")
+        ) = when (lookup.type) {
+            SecretType.ServerSshHostPublicKey -> SecretRuntime(HOST_PUBLIC_KEY)
+            else -> SecretRuntime(PRIVATE_KEY)
+        }
     }
 
     /** Stands in for the machine's answer, and records what it was asked for. */
@@ -78,13 +90,17 @@ class AnsibleRolesProvisionerTest {
     ) : RoleMarkerReader {
         var readScope: String? = null
 
+        var readHostPublicKey: String? = null
+
         override fun read(
             machine: ServerResourceRuntime,
             user: String,
             privateKey: String,
+            hostPublicKey: String,
             scope: String,
         ): Map<String, String>? {
             readScope = scope
+            readHostPublicKey = hostPublicKey
             return markers
         }
     }
@@ -109,12 +125,12 @@ class AnsibleRolesProvisionerTest {
         roles: List<TypedRole> = applied,
     ): ResourceDiff =
         runBlocking {
-            val resource = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, "machine") { roles }
+            val resource = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, vm.sshHostPublicKey, "machine") { roles }
             val runtime =
                 if (machineExists) LibvirtVmRuntime("server1", true, "10.0.0.1", 1, 1, 4) else null
             // the outcome of the previous run is a property of the run, so it arrives as a
             // context attribute rather than through the provisioner
-            val providers = listOf(VmLookup(runtime), PrivateKey)
+            val providers = listOf(VmLookup(runtime), Secrets)
             val attributes = listOfNotNull(previousRun, run)
             val context =
                 if (machineHasPendingChange) {
@@ -206,6 +222,17 @@ class AnsibleRolesProvisionerTest {
         markers.readScope shouldBe "server1-machine-ansible-roles"
     }
 
+    @Test
+    fun `the markers are read over a session pinned to the machine's own identity`() {
+        val markers = Markers(RoleMarkers.of(applied))
+
+        diffFor(PreviousRun.SUCCEEDED, markers = markers)
+
+        // the host key, not the key that logs in: reading markers off the wrong machine would
+        // report the roles of that one as applied to this one
+        markers.readHostPublicKey shouldBe Secrets.HOST_PUBLIC_KEY
+    }
+
     /**
      * A machine this run is about to replace is not the machine the roles were applied to, so
      * nothing it carries is about the machine that will come up.
@@ -232,10 +259,15 @@ class AnsibleRolesProvisionerTest {
     fun `roles that cannot be assembled have changes rather than reading as applied`() {
         runBlocking {
             val resource =
-                AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, "machine") { throw RuntimeException("no storage volume to mount") }
+                AnsibleRoles(
+                    vm.asLookup(),
+                    vm.sshPrivateKey,
+                    vm.sshHostPublicKey,
+                    "machine",
+                ) { throw RuntimeException("no storage volume to mount") }
             val context =
                 TestProvisionerContext(
-                    listOf(VmLookup(LibvirtVmRuntime("server1", true, "10.0.0.1", 1, 1, 4)), PrivateKey),
+                    listOf(VmLookup(LibvirtVmRuntime("server1", true, "10.0.0.1", 1, 1, 4)), Secrets),
                     listOf(PreviousRun.SUCCEEDED),
                 )
 
@@ -251,7 +283,7 @@ class AnsibleRolesProvisionerTest {
             // the block is resolved before anything else, so a role set that cannot be built
             // fails here rather than after five minutes of waiting for the machine's ssh
             val resource =
-                AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, "machine") {
+                AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, vm.sshHostPublicKey, "machine") {
                     throw RuntimeException("no storage volume to mount")
                 }
 

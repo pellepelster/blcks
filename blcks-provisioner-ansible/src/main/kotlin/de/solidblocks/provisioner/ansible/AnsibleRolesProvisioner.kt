@@ -109,12 +109,14 @@ class AnsibleRolesProvisioner(
         // roles that cannot even be assembled cannot be compared; the apply says why
         val roles = runCatching { resource.roles(context) }.getOrElse { return has_changes }
         val privateKey = runCatching { context.lookup(resource.sshPrivateKey) }.getOrNull() ?: return null
+        val hostPublicKey = runCatching { context.lookup(resource.sshHostPublicKey) }.getOrNull() ?: return null
 
         val markers =
             markerReader.read(
                 machine,
                 resource.user ?: machine.sshUser,
                 privateKey.value,
+                hostPublicKey.value,
                 markerScope(resource, context),
             ) ?: return null
 
@@ -149,6 +151,7 @@ class AnsibleRolesProvisioner(
         val serverRuntime = context.ensureLookup(resource.server)
         val ip = serverRuntime.ipAddress ?: return Error("${resource.server.logText()} has no ip address")
         val sshPrivateKey = context.ensureLookup(resource.sshPrivateKey)
+        val sshHostPublicKey = context.ensureLookup(resource.sshHostPublicKey)
 
         // A machine that was just created answers on its address long before sshd does, and
         // ansible has no wait of its own: it reports the host unreachable and the whole apply
@@ -173,7 +176,7 @@ class AnsibleRolesProvisioner(
 
             logger.info { "applying roles ${roles.map { it.name }} to ${resource.server.logText()} ($ip)" }
             ansible.applyRoles(
-                Ansible.Host(ip, resource.user ?: serverRuntime.sshUser, keyFile),
+                Ansible.Host(ip, resource.user ?: serverRuntime.sshUser, keyFile, sshHostPublicKey.value),
                 roles,
                 httpNotifyUrl = run?.notifyUrl,
                 httpNotifyToken = run?.notifyToken,

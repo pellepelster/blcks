@@ -52,10 +52,15 @@ class LibVirtVmTestbed {
         dataDisk: Int? = null,
     ): LibvirtWrapper.LibVirtVm {
         val sshKey = SSHKeyUtils.RSA.generate()
+        // The identity the domain is given at creation, as a real machine gets one: what
+        // connects to it afterwards pins this rather than trusting whatever answers.
+        val sshHostKey = SSHKeyUtils.ED25519.generate()
         return libVirtWrapper.create(
             name,
             sshPrivateKey = SSHKeyUtils.privateKeyToOpenSsh(sshKey.private),
             sshPublicKey = SSHKeyUtils.publicKeyToOpenSSH(sshKey.public),
+            sshHostPrivateKey = SSHKeyUtils.privateKeyToOpenSsh(sshHostKey.private),
+            sshHostPublicKey = SSHKeyUtils.publicKeyToOpenSSH(sshHostKey.public),
             image = image ?: LibvirtWrapper.DEFAULT_IMAGE,
             dataDisk = dataDisk,
         )

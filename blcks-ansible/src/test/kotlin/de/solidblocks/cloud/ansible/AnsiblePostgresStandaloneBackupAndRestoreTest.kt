@@ -126,7 +126,7 @@ public class AnsiblePostgresStandaloneBackupAndRestoreTest {
         // continuing would silently start an empty cluster.
         shouldThrow<IllegalStateException> {
             Ansible().applyRoles(
-                Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile),
+                Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey),
                 listOf(role),
                 notifyUrl,
             )
@@ -143,7 +143,7 @@ public class AnsiblePostgresStandaloneBackupAndRestoreTest {
         val instanceId = generateTestId()
         val role = PostgresStandaloneRole(instanceId, "/data", "backup-secret", pgbackrest = pgbackrestConfig(bucket))
 
-        Ansible().applyRoles(Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile), listOf(role), notifyUrl)
+        Ansible().applyRoles(Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey), listOf(role), notifyUrl)
 
         vm.ip.postgresConnection(5432, "rds", "backup-secret").apply {
             createDogsTable()
@@ -152,7 +152,7 @@ public class AnsiblePostgresStandaloneBackupAndRestoreTest {
         backup(context, vm, instanceId)
 
         val recreated = testbed.recreate(vm)
-        val recreatedHost = Ansible.Host(recreated.ip, recreated.user, recreated.sshPrivateKeyFile)
+        val recreatedHost = Ansible.Host(recreated.ip, recreated.user, recreated.sshPrivateKeyFile, recreated.sshHostPublicKey)
 
         // The first run on the replacement host creates the cluster and then
         // fails, so "the cluster exists" must not be read as "already restored".
@@ -187,7 +187,7 @@ public class AnsiblePostgresStandaloneBackupAndRestoreTest {
         val instanceId = generateTestId()
         val role = PostgresStandaloneRole(instanceId, "/data", "first-secret", pgbackrest = pgbackrestConfig(bucket))
 
-        Ansible().applyRoles(Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile), listOf(role), notifyUrl)
+        Ansible().applyRoles(Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey), listOf(role), notifyUrl)
 
         vm.ip.postgresConnection(5432, "rds", "first-secret").apply {
             createDogsTable()
@@ -200,7 +200,7 @@ public class AnsiblePostgresStandaloneBackupAndRestoreTest {
         // The restore replaces pg_authid, so the password the role is given now
         // must win over the one captured in the backup.
         Ansible().applyRoles(
-            Ansible.Host(recreated.ip, recreated.user, recreated.sshPrivateKeyFile),
+            Ansible.Host(recreated.ip, recreated.user, recreated.sshPrivateKeyFile, recreated.sshHostPublicKey),
             listOf(role.copy(password = "second-secret")),
             notifyUrl,
         )
@@ -219,7 +219,7 @@ public class AnsiblePostgresStandaloneBackupAndRestoreTest {
         val instanceId = generateTestId()
         val role = PostgresStandaloneRole(instanceId, "/data", "backup-secret", pgbackrest = pgbackrestConfig(bucket))
 
-        Ansible().applyRoles(Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile), listOf(role), notifyUrl)
+        Ansible().applyRoles(Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey), listOf(role), notifyUrl)
 
         ssh(context, vm)
             .command("sudo -u postgres pgbackrest --stanza=$instanceId --output=json info")
@@ -252,7 +252,7 @@ public class AnsiblePostgresStandaloneBackupAndRestoreTest {
             )
 
         Ansible().applyRoles(
-            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile),
+            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey),
             listOf(role),
             notifyUrl,
         )
@@ -282,8 +282,12 @@ public class AnsiblePostgresStandaloneBackupAndRestoreTest {
             .getValue("backup")
             .jsonArray
             .map {
-                it.jsonObject.getValue("type").jsonPrimitive.content to
-                    it.jsonObject.getValue("label").jsonPrimitive.content
+                it.jsonObject
+                    .getValue("type")
+                    .jsonPrimitive.content to
+                    it.jsonObject
+                        .getValue("label")
+                        .jsonPrimitive.content
             }
 
     @Test
@@ -294,7 +298,7 @@ public class AnsiblePostgresStandaloneBackupAndRestoreTest {
         val bucket = context.aws().createBucket()
         val instanceId = generateTestId()
         val role = PostgresStandaloneRole(instanceId, "/data", "backup-secret", pgbackrest = pgbackrestConfig(bucket))
-        val host = Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile)
+        val host = Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey)
 
         Ansible().applyRoles(host, listOf(role), notifyUrl)
 
@@ -326,7 +330,7 @@ public class AnsiblePostgresStandaloneBackupAndRestoreTest {
         val bucket = context.aws().createBucket()
         val instanceId = generateTestId()
         val role = PostgresStandaloneRole(instanceId, "/data", "backup-secret", pgbackrest = pgbackrestConfig(bucket))
-        val host = Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile)
+        val host = Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey)
 
         Ansible().applyRoles(host, listOf(role), notifyUrl)
 
@@ -356,7 +360,7 @@ public class AnsiblePostgresStandaloneBackupAndRestoreTest {
         // with no data of its own, so "rex" can only come out of the repository
         val recreated = testbed.recreate(vm)
         Ansible().applyRoles(
-            Ansible.Host(recreated.ip, recreated.user, recreated.sshPrivateKeyFile),
+            Ansible.Host(recreated.ip, recreated.user, recreated.sshPrivateKeyFile, recreated.sshHostPublicKey),
             listOf(role),
             notifyUrl,
         )
@@ -384,7 +388,7 @@ public class AnsiblePostgresStandaloneBackupAndRestoreTest {
             )
 
         Ansible().applyRoles(
-            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile),
+            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey),
             listOf(role),
             notifyUrl,
         )
@@ -399,7 +403,7 @@ public class AnsiblePostgresStandaloneBackupAndRestoreTest {
         val recreated = testbed.recreate(vm)
 
         Ansible().applyRoles(
-            Ansible.Host(recreated.ip, recreated.user, recreated.sshPrivateKeyFile),
+            Ansible.Host(recreated.ip, recreated.user, recreated.sshPrivateKeyFile, recreated.sshHostPublicKey),
             listOf(role),
             notifyUrl,
         )
