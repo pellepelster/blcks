@@ -241,6 +241,15 @@ or `caddy`. One subsystem owns each data type.
 **takeout** - An archive of the data of a deployment. A tenant asks for a
 takeout, and downloads it when it is complete.
 
+**pgBackRest backup** - A copy of a PostgreSQL cluster in the pgBackRest
+repository of its instance. A timer on the server makes the backups, and a
+restore reads them there. This is the one place where the word "backup" is
+correct, because it is the word of the tool. A backup is not a takeout: a tenant
+does not download a backup.
+
+**stanza** - The name pgBackRest keeps the backups of one instance under. The
+stanza is the id of the instance on its server.
+
 **secret** - A value that blcks keeps encrypted, such as an SSH key or a
 password. A secret has a type and one owning entity. The owner can be a
 provider, an environment, a server or a service environment. A secret of a
