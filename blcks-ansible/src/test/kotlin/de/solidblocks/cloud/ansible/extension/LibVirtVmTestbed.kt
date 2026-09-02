@@ -51,7 +51,10 @@ class LibVirtVmTestbed {
         image: String? = null,
         dataDisk: Int? = null,
     ): LibvirtWrapper.LibVirtVm {
-        val sshKey = SSHKeyUtils.RSA.generate()
+        // ed25519, as ServerService mints for a real machine. The type matters to a client:
+        // SSHClient offers the host key algorithms that go with the key it holds, so an rsa key
+        // here could not be answered by the ed25519 host identity below.
+        val sshKey = SSHKeyUtils.ED25519.generate()
         // The identity the domain is given at creation, as a real machine gets one: what
         // connects to it afterwards pins this rather than trusting whatever answers.
         val sshHostKey = SSHKeyUtils.ED25519.generate()

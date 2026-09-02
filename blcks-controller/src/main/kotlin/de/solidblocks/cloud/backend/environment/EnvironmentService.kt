@@ -206,8 +206,15 @@ class EnvironmentService(
      * The retired generations are kept, and they have to be: the key is the passphrase the
      * pgBackRest repository of every postgresql instance in this environment is encrypted with. A
      * rotation does not re-encrypt what a repository already holds, so an instance that takes the
-     * new key on its next deployment can no longer read the backups it took under the old one -
-     * only the generation they were written under reads those.
+     * new key on its next deployment starts a repository of its own - it keeps backing up and
+     * stays restorable, but the backups it took under the old key are read only by the generation
+     * they were written under.
+     *
+     * An instance is restorable from the new repository from the moment its next deployment runs,
+     * because that run takes the first full backup into it. In the window between the rotation and
+     * that run the instance's backups are all the old key's, while a replacement server is handed
+     * the new one: it finds the new key's repository empty and comes up empty rather than
+     * restoring. So the instances of an environment are to be deployed after its key is rotated.
      */
     fun rotateBackupEncryptionKey(
         id: EnvironmentId,

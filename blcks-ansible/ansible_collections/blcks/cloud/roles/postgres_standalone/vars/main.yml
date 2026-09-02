@@ -1,0 +1,19 @@
+---
+# Values the role derives. These are not settings: each one carries an invariant that an
+# override would break, which is why they live here and not in defaults/main.yml.
+
+# The last segment of the pgBackRest repository path: a short digest that names the passphrase
+# the repository is encrypted with.
+#
+# pgBackRest never re-encrypts a repository, so an instance that is given a rotated passphrase
+# can no longer read the repository it wrote itself - "info" reports it as unreadable, and every
+# backup taken against it fails. With the digest in the path the rotated instance starts a
+# repository of its own instead, and what the retired passphrase wrote stays where it is, still
+# readable with that passphrase.
+#
+# The instance id is hashed together with the passphrase, so the digest of one passphrase differs
+# per instance and says nothing about the passphrase of another instance in the same bucket.
+# 12 hexadecimal characters: a collision would put a new passphrase on an old repository, and a
+# repository holds one digest per passphrase it was ever encrypted with - a few dozen at most.
+postgres_standalone_pgbackrest_repo_key_id: >-
+  {{ ((postgres_standalone_instance_id ~ ':' ~ postgres_standalone_pgbackrest_cipher_pass) | hash('sha256'))[:12] }}

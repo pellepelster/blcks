@@ -687,7 +687,9 @@ class PostgresqlStandaloneService(
      * replacement machine finds the repository the old one wrote. [version] is the last segment,
      * because a backup restores only into the major version it was taken from - which the tenant
      * tree the rest of the storage layout is filed by does not say. See
-     * [ModelConstants.pgbackrestRepositoryPath].
+     * [ModelConstants.pgbackrestRepositoryPath]. The role files the repository one segment below
+     * that, under a digest of the passphrase, so a rotated environment backup encryption key
+     * starts a repository of its own instead of colliding with one it cannot read.
      */
     private fun pgbackrestConfig(
         deployment: DeploymentEntity,

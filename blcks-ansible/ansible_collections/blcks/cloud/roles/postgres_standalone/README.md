@@ -65,8 +65,22 @@ S3 bucket with [pgBackRest](https://pgbackrest.org/):
 - Encrypts the repository, always: backups and WAL are AES-256-CBC encrypted
   client side with `postgres_standalone_pgbackrest_cipher_pass`, so the bucket
   never holds readable data. The passphrase belongs to the repository, not the
-  host - a replacement host must be given the same one to restore, and changing
-  it makes the existing backups unreadable.
+  host - a replacement host must be given the same one to restore.
+- Gives each passphrase a repository of its own: the role appends a short digest
+  of the passphrase to `repo_path` (see `vars/main.yml`), so the repository is
+  `<repo_path>/<digest>`. pgBackRest neither reads nor re-encrypts a repository
+  written under a different passphrase, so without this segment a rotated
+  passphrase would find a repository it cannot read: the run would only warn,
+  `stanza-create` and the first backup would be skipped, and every backup the
+  timers take would fail from then on. With it, the rotated instance initialises
+  a repository of its own and takes a full backup into it, so it stays
+  restorable; the backups of the retired passphrase stay in the bucket and are
+  read with that passphrase. Two consequences to know about: retention is per
+  repository, so a retired repository is expired by nothing and has to be
+  removed by whoever no longer wants it, and a replacement host restores only
+  what the passphrase it is given wrote - rotate the passphrase and lose the
+  host before the next run takes its first backup, and the instance comes up
+  empty.
 - Runs `stanza-create` to initialise the repository, and on a repository that
   holds no backup yet takes the first full backup as the role's final step -
   otherwise the repository would hold archived WAL with no base backup to apply

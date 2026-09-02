@@ -7,8 +7,11 @@ data class PgbackrestS3Config(
     val key: String,
     val keySecret: String,
     // The passphrase belongs to the repository, not the host: restoring on a
-    // replacement host needs the same one, and changing it makes existing
-    // backups unreadable.
+    // replacement host needs the same one. A rotated passphrase gets a
+    // repository of its own below [repoPath] - pgBackRest neither reads nor
+    // re-encrypts a repository written under the passphrase before it - so the
+    // instance keeps backing up, and only the retired passphrase reads what was
+    // written under it.
     val cipherPass: String,
     val region: String = "eu-central-1",
     // AWS rejects the global s3.amazonaws.com endpoint for buckets outside
@@ -17,6 +20,8 @@ data class PgbackrestS3Config(
     val uriStyle: String = "host",
     // Left unset the role derives /pgbackrest/<instance id>/<version>, which
     // keeps instances sharing a bucket from writing into the same repository.
+    // The role appends a digest of [cipherPass] below whatever it is given, so
+    // the repositories of two passphrases of one instance never collide.
     val repoPath: String? = null,
     val retentionFull: Int = 2,
     val fullOnCalendar: String = "*-*-* 02:00:00",

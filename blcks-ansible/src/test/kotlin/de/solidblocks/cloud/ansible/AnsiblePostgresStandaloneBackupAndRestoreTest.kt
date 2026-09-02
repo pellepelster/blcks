@@ -24,6 +24,8 @@ import de.solidblocks.ssh.SSHKeyUtils
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.inspectors.forAll
 import io.kotest.matchers.collections.shouldBeIn
+import io.kotest.matchers.collections.shouldContainAll
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.collections.shouldNotBeIn
 import io.kotest.matchers.should
@@ -39,6 +41,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import java.security.MessageDigest
 import kotlin.time.Duration.Companion.minutes
 
 @ExtendWith(SolidblocksTest::class)
@@ -68,7 +71,7 @@ public class AnsiblePostgresStandaloneBackupAndRestoreTest {
     private fun ssh(
         context: SolidblocksTestContext,
         vm: LibvirtWrapper.LibVirtVm,
-    ) = context.ssh(vm.ip, SSHKeyUtils.RSA.loadFromOpenSSH(vm.sshPrivateKey)!!, username = vm.user)
+    ) = context.ssh(vm.ip, SSHKeyUtils.loadKey(vm.sshPrivateKey), username = vm.user)
 
     private fun backup(
         context: SolidblocksTestContext,
@@ -260,13 +263,16 @@ public class AnsiblePostgresStandaloneBackupAndRestoreTest {
         // The role takes the initial full backup itself, so the repository is
         // populated without the test running a backup of its own.
         val prefix = "pgbackrest/$instanceId/${role.version}/"
+        // below the instance's prefix the role files the repository under the digest of the
+        // passphrase it is encrypted with
+        val repository = "$prefix${repository(instanceId, role.pgbackrest!!.cipherPass)}/"
         val keys = bucketKeys(bucket)
 
         keys.shouldNotBeEmpty()
         // nothing outside the instance's own prefix, so instances can share a bucket
         keys.forAll { it shouldStartWith prefix }
-        keys.any { it.startsWith("${prefix}backup/") } shouldBe true
-        keys.any { it.startsWith("${prefix}archive/") } shouldBe true
+        keys.any { it.startsWith("${repository}backup/") } shouldBe true
+        keys.any { it.startsWith("${repository}archive/") } shouldBe true
     }
 
     /** The backups the repository holds for [instanceId], oldest first, as type to label. */
@@ -314,7 +320,8 @@ public class AnsiblePostgresStandaloneBackupAndRestoreTest {
 
         // in the bucket itself, not only in what pgbackrest reports: the final backup's own
         // files are objects in S3, under this instance's prefix
-        val prefix = "pgbackrest/$instanceId/${role.version}/backup/$instanceId/${finalBackup.second}/"
+        val repository = repository(instanceId, role.pgbackrest!!.cipherPass)
+        val prefix = "pgbackrest/$instanceId/${role.version}/$repository/backup/$instanceId/${finalBackup.second}/"
         val keys = bucketKeys(bucket)
 
         keys.filter { it.startsWith(prefix) }.shouldNotBeEmpty()
@@ -366,6 +373,103 @@ public class AnsiblePostgresStandaloneBackupAndRestoreTest {
         )
 
         recreated.ip.postgresConnection(5432, "rds", "backup-secret") should containDog("rex")
+    }
+
+    /**
+     * The repository directory the role files an instance's stanza under: the digest of the
+     * passphrase the repository is encrypted with, so a rotated passphrase writes somewhere else.
+     *
+     * Derived here rather than read back off the server, so a change to how the role derives it
+     * shows up as a failing test instead of as a silently relocated repository.
+     */
+    private fun repository(
+        instanceId: String,
+        cipherPass: String,
+    ) = MessageDigest
+        .getInstance("SHA-256")
+        .digest("$instanceId:$cipherPass".toByteArray())
+        .joinToString("") { "%02x".format(it) }
+        .take(12)
+
+    /**
+     * The distinct repositories the bucket holds for [instanceId] below its instance and version
+     * prefix, as their own path segment - one per passphrase the instance has backed up under.
+     */
+    private fun repositories(
+        bucket: String,
+        instanceId: String,
+        version: Int,
+    ): List<String> {
+        val prefix = "pgbackrest/$instanceId/$version/"
+        return bucketKeys(bucket)
+            .filter { it.startsWith(prefix) }
+            .map { it.removePrefix(prefix).substringBefore('/') }
+            .distinct()
+    }
+
+    @Test
+    fun `starts a repository of its own when the passphrase is rotated`(
+        context: SolidblocksTestContext,
+        testbed: LibVirtVmTestbed,
+        vm: LibvirtWrapper.LibVirtVm,
+    ) {
+        val bucket = context.aws().createBucket()
+        val instanceId = generateTestId()
+        val role =
+            PostgresStandaloneRole(
+                instanceId,
+                "/data",
+                "backup-secret",
+                pgbackrest = pgbackrestConfig(bucket, cipherPass = "first-passphrase"),
+            )
+        val host = Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey)
+
+        Ansible().applyRoles(host, listOf(role), notifyUrl)
+
+        vm.ip.postgresConnection(5432, "rds", "backup-secret").apply {
+            createDogsTable()
+            insertDog("rex")
+        }
+
+        val underFirstPassphrase = bucketKeys(bucket)
+        repositories(bucket, instanceId, role.version) shouldBe listOf(repository(instanceId, "first-passphrase"))
+
+        // pgBackRest never re-encrypts what a repository already holds, so an instance handed a
+        // rotated passphrase can no longer read the repository it wrote itself. It has to start a
+        // repository of its own, or the rotation would end the instance's backups: the run would
+        // find a repository it cannot read, and every backup the timers take would fail with it.
+        val rotated = role.copy(pgbackrest = role.pgbackrest!!.copy(cipherPass = "second-passphrase"))
+        Ansible().applyRoles(host, listOf(rotated), notifyUrl)
+
+        // a repository of its own, holding the first full backup the role takes of a repository
+        // that holds none - so the instance is restorable again from the moment it is rotated
+        repositories(bucket, instanceId, role.version) shouldContainExactlyInAnyOrder
+            listOf(repository(instanceId, "first-passphrase"), repository(instanceId, "second-passphrase"))
+        backups(vm, instanceId).map { it.first } shouldBe listOf("full")
+
+        // and what the retired passphrase wrote is untouched: a rotation costs no backup, it only
+        // stops the instance from adding to what it can no longer read
+        bucketKeys(bucket) shouldContainAll underFirstPassphrase
+
+        // the backups the instance keeps taking land in the new repository as well
+        vm.ip.postgresConnection(5432, "rds", "backup-secret").insertDog("fido")
+        backup(context, vm, instanceId)
+        backups(vm, instanceId).map { it.first } shouldBe listOf("full", "full")
+
+        // and they restore: the replacement host holds no data of its own, so both dogs can only
+        // come out of the repository written under the rotated passphrase - "rex" through the full
+        // backup the rotating run took of the still running cluster.
+        val recreated = testbed.recreate(vm)
+        Ansible().applyRoles(
+            Ansible.Host(recreated.ip, recreated.user, recreated.sshPrivateKeyFile, recreated.sshHostPublicKey),
+            listOf(rotated),
+            notifyUrl,
+        )
+
+        recreated.ip.postgresConnection(5432, "rds", "backup-secret").apply {
+            this should containDog("rex")
+            this should containDog("fido")
+        }
     }
 
     @Test
