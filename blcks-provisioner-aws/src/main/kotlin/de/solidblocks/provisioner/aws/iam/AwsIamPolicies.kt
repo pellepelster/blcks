@@ -13,6 +13,12 @@ object AwsIamPolicies {
      * bucket itself - a client that cannot list cannot find what it wrote. The bucket arn appears
      * twice on purpose, once for the bucket and once for the objects under it, because S3 treats
      * the two as different resources.
+     *
+     * The multipart actions are here because a client that writes large objects writes them in
+     * parts: `PutObject` covers uploading and completing the parts, but abandoning an upload that
+     * failed half way, and finding the ones abandoned before, are actions of their own. Without
+     * them a writer of small objects works and a writer of large ones fails part of the way in -
+     * pgBackRest, which uploads every backup file over its chunk size this way.
      */
     fun bucketWritePolicy(bucketArn: String) =
         """
@@ -21,7 +27,16 @@ object AwsIamPolicies {
           "Statement": [
             {
               "Effect": "Allow",
-              "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:ListBucket"],
+              "Action": [
+                "s3:GetObject",
+                "s3:PutObject",
+                "s3:DeleteObject",
+                "s3:ListBucket",
+                "s3:GetBucketLocation",
+                "s3:AbortMultipartUpload",
+                "s3:ListMultipartUploadParts",
+                "s3:ListBucketMultipartUploads"
+              ],
               "Resource": ["$bucketArn", "$bucketArn/*"]
             }
           ]

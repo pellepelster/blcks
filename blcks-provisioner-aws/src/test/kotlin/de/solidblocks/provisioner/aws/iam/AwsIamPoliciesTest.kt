@@ -17,6 +17,16 @@ class AwsIamPoliciesTest {
         policy shouldContain "\"$bucketArn/*\""
     }
 
+    /** A writer of large objects writes them in parts, and abandons the parts of a failed upload. */
+    @Test
+    fun `bucketWritePolicy allows the multipart actions a large upload takes`() {
+        val policy = AwsIamPolicies.bucketWritePolicy(bucketArn)
+
+        policy shouldContain "\"s3:AbortMultipartUpload\""
+        policy shouldContain "\"s3:ListMultipartUploadParts\""
+        policy shouldContain "\"s3:ListBucketMultipartUploads\""
+    }
+
     @Test
     fun `policiesEqual ignores formatting`() {
         val formatted =

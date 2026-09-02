@@ -7,6 +7,7 @@ import de.solidblocks.base.StorageConstants
 import de.solidblocks.base.StorageType
 import de.solidblocks.base.entities.ServerResourceId
 import de.solidblocks.base.entities.ServiceEnvironmentId
+import de.solidblocks.cloud.ansible.roles.PgbackrestS3Config
 import de.solidblocks.cloud.ansible.roles.PostgresExporterRole
 import de.solidblocks.cloud.ansible.roles.PostgresStandaloneRole
 import de.solidblocks.cloud.ansible.roles.StorageRole
@@ -19,6 +20,7 @@ import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.backend.takeout.TakeoutZipSink
 import de.solidblocks.cloud.controller.providers.ServerResourcesFactoryRegistry
+import de.solidblocks.cloud.controller.providers.aws.SolidblocksAwsConfiguration
 import de.solidblocks.cloud.controller.service.ServiceManager
 import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.service.model.BooleanConfigurationOption
@@ -86,6 +88,7 @@ class PostgresqlStandaloneService(
     private val victoriaLogsProperties: VictoriaLogsProperties,
     private val logsTokenMinter: LogsTokenMinter,
     private val postgresqlDump: PostgresqlDump,
+    private val awsConfiguration: SolidblocksAwsConfiguration,
     private val serviceEnvironmentsRepository: ServiceEnvironmentsRepository,
     @Lazy private val serviceService: ServiceService,
 ) : ServiceManager {
@@ -661,6 +664,47 @@ class PostgresqlStandaloneService(
             password = password,
             port = PORT,
             version = version,
+            pgbackrest = pgbackrestConfig(deployment),
+        )
+    }
+
+    /**
+     * Where the instance backs up to, or null when there is nowhere to back it up to.
+     *
+     * The repository is the environment's own bucket, written with the environment's own IAM user
+     * - the key provisioned together with that bucket, and never the account credential the
+     * controller creates buckets with, which has no business on a tenant's machine. The key and
+     * the passphrase are read per environment, because one environment's backups are not
+     * another's: a repository is only as separate as the credential that reaches it.
+     *
+     * Null when the environment has no bucket writer or no passphrase. An installation with no
+     * aws provider registered provisions no bucket at all, and the instance then runs with no
+     * backups rather than failing to deploy - but it never runs with backups that are not
+     * encrypted, so a missing passphrase turns the repository off as well.
+     *
+     * The path inside the bucket is left to the role, which files a repository under its instance
+     * id and major version. That is what keeps instances sharing this bucket apart, and the major
+     * version belongs in the path because a backup restores only into the version it was taken
+     * from - which the tenant tree the rest of the storage layout is filed by does not say.
+     */
+    private fun pgbackrestConfig(deployment: DeploymentEntity): PgbackrestS3Config? {
+        val environment = deployment.environment
+
+        val key = secretService.get(SecretType.EnvironmentAwsAccessKeyId, environment.id)
+        val keySecret = secretService.get(SecretType.EnvironmentAwsSecretAccessKey, environment.id)
+        val cipherPass = secretService.get(SecretType.EnvironmentBackupEncryptionKey, environment.id)
+
+        if (key == null || keySecret == null || cipherPass == null) {
+            logger.debug { "${environment.logText()} has no encrypted object storage, ${deployment.logText()} deploys without backups" }
+            return null
+        }
+
+        return PgbackrestS3Config(
+            bucket = ModelConstants.bucketName(environment),
+            key = key,
+            keySecret = keySecret,
+            cipherPass = cipherPass,
+            region = awsConfiguration.region,
         )
     }
 
