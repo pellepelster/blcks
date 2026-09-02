@@ -60,7 +60,7 @@ class PostgresqlStandaloneServiceResourceGroupTest
 
         @Test
         fun `a deployment without a server provisions nothing`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.serviceFixture()
+            val fixture = modelTestbed.serviceFixture(pinServer = false)
             val deployment =
                 modelTestbed.deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
 
@@ -88,7 +88,6 @@ class PostgresqlStandaloneServiceResourceGroupTest
                     fixture.environment.id,
                     adminPermissions(),
                     version = version,
-                    server = fixture.server.id,
                 )
 
             fun markers() =
@@ -121,7 +120,6 @@ class PostgresqlStandaloneServiceResourceGroupTest
                     fixture.environment.id,
                     adminPermissions(),
                     version = version,
-                    server = fixture.server.id,
                 )
 
             val roles =
@@ -183,7 +181,6 @@ class PostgresqlStandaloneServiceResourceGroupTest
                     fixture.environment.id,
                     adminPermissions(),
                     version = version,
-                    server = fixture.server.id,
                 )
 
             val vector =
@@ -262,7 +259,6 @@ class PostgresqlStandaloneServiceResourceGroupTest
                     fixture.environment.id,
                     adminPermissions(),
                     version = version,
-                    server = fixture.server.id,
                 )
 
             val resources = postgresqlStandaloneService.createResourceGroup(deployment).resources
@@ -335,7 +331,6 @@ class PostgresqlStandaloneServiceResourceGroupTest
                     fixture.environment.id,
                     adminPermissions(),
                     version = version,
-                    server = fixture.server.id,
                 )
 
             val resources = postgresqlStandaloneService.createResourceGroup(deployment).resources

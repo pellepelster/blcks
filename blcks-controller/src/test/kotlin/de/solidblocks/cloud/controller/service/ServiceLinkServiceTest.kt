@@ -62,9 +62,15 @@ class ServiceLinkServiceTest
                     ),
                 )
             // the instance in the fixture's environment, which is the scope its passwords are
-            // kept under - the same instance in another environment has its own
+            // kept under - the same instance in another environment has its own. It is also what
+            // pins the instance to the machine a link resolves its address from.
             val serviceEnvironment =
-                modelTestbed.serviceEnvironmentsRepository.create(service.id, fixture.environment.id, adminPermissions())
+                modelTestbed.serviceEnvironmentsRepository.create(
+                    service.id,
+                    fixture.environment.id,
+                    adminPermissions(),
+                    fixture.server.id,
+                )
 
             secretService.create(SecretType.ServicePostgresqlSuperuserPassword, serviceEnvironment.id, "super-secret")
             databases.forEach { database ->
@@ -81,7 +87,7 @@ class ServiceLinkServiceTest
 
         @Test
         fun `a postgres instance offers its connection, its superuser and one group per database`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.serviceFixture()
+            val fixture = modelTestbed.serviceFixture(pinServer = false)
             val target = postgres(modelTestbed, fixture, "database-1", databases = listOf("orders"))
 
             val groups = serviceLinkService.groups(target.id, adminPermissions()).shouldNotBeNull()
@@ -103,14 +109,14 @@ class ServiceLinkServiceTest
 
         @Test
         fun `a type nothing can link to offers no groups`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.serviceFixture()
+            val fixture = modelTestbed.serviceFixture(pinServer = false)
 
             serviceLinkService.groups(fixture.service.id, adminPermissions()).shouldNotBeNull() shouldBe emptyList()
         }
 
         @Test
         fun `the ticked groups resolve against the target's deployment in the same environment`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.serviceFixture()
+            val fixture = modelTestbed.serviceFixture(pinServer = false)
             val target = postgres(modelTestbed, fixture, "database-1", databases = listOf("orders"))
             modelTestbed.serversRepository.updateIpAddresses(fixture.server.id, "10.0.0.5", null, adminPermissions())
             modelTestbed.deploymentsRepository.create(
@@ -118,7 +124,6 @@ class ServiceLinkServiceTest
                 fixture.environment.id,
                 adminPermissions(),
                 version = 0,
-                server = fixture.server.id,
             )
             val source =
                 modelTestbed.deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
@@ -139,7 +144,7 @@ class ServiceLinkServiceTest
 
         @Test
         fun `a target that is not deployed beside the source fails the resolution`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.serviceFixture()
+            val fixture = modelTestbed.serviceFixture(pinServer = false)
             val target = postgres(modelTestbed, fixture, "database-1")
             val source =
                 modelTestbed.deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
@@ -151,7 +156,7 @@ class ServiceLinkServiceTest
 
         @Test
         fun `a group the target no longer offers fails the resolution rather than being skipped`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.serviceFixture()
+            val fixture = modelTestbed.serviceFixture(pinServer = false)
             val target = postgres(modelTestbed, fixture, "database-1")
             modelTestbed.serversRepository.updateIpAddresses(fixture.server.id, "10.0.0.5", null, adminPermissions())
             modelTestbed.deploymentsRepository.create(
@@ -159,7 +164,6 @@ class ServiceLinkServiceTest
                 fixture.environment.id,
                 adminPermissions(),
                 version = 0,
-                server = fixture.server.id,
             )
             val source =
                 modelTestbed.deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
@@ -171,7 +175,7 @@ class ServiceLinkServiceTest
 
         @Test
         fun `a link to an unknown service fails the resolution`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.serviceFixture()
+            val fixture = modelTestbed.serviceFixture(pinServer = false)
             val source =
                 modelTestbed.deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
             val links = listOf(ServiceLinkConfiguration(ServiceId(UUID.randomUUID()), setOf("connection")))

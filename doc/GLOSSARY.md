@@ -88,10 +88,13 @@ one or more of admin, read and write. Admin includes read and write.
 
 **service environment** - A service as it exists in one environment. The first
 deployment of the pair makes it. It holds what stays the same across rollouts:
-the server, and the secrets of that service in that environment.
+the server the service runs on, and the secrets of that service in that
+environment. The service environment is the only place that says which server a
+service uses in an environment.
 
 **deployment** - One rollout of a service into an environment. A deployment holds
-the configuration version to roll out, and usually owns a server.
+the configuration version to roll out. It records the server it ran on, which it
+reads from its service environment.
 
 **active deployment** - The deployment of a service that a newer one did not
 replace. It is what the service runs now.
@@ -99,8 +102,9 @@ replace. It is what the service runs now.
 **superseded deployment** - A deployment that a newer deployment replaced. It
 stays as history, and nothing reconciles it again.
 
-**server** - A machine at a provider. A deployment owns its server. An
-environment can also own servers of its own.
+**server** - A machine at a provider. A service environment owns the server its
+service runs on, and a server belongs to one service environment. An environment
+can also own servers of its own.
 
 **server type** - The size of a machine: the cpus, the memory and the disk.
 Server types are global, and not part of a tenant.

@@ -120,7 +120,12 @@ class ModelTestbed(
             )
         }
 
-    fun serviceFixture(): ServiceFixture {
+    /**
+     * A service with a machine and the pair that ties the two together. [pinServer] leaves the pair
+     * unpinned when false, which is the state of a service that runs on shared infrastructure or
+     * has never been rolled out - a deployment of it lands on no machine.
+     */
+    fun serviceFixture(pinServer: Boolean = true): ServiceFixture {
         val resourceGroup = resourceGroupFixture()
         val tenant = resourceGroup.tenant
         val environment = resourceGroup.environment
@@ -143,7 +148,12 @@ class ModelTestbed(
         // The pair the deployments of this fixture target, pinned to its server the way the first
         // deployment of a pair pins it. It is the scope the fixture's secrets are kept under.
         val serviceEnvironment =
-            serviceEnvironmentsRepository.create(service.id, environment.id, adminPermissions(), server.id)
+            serviceEnvironmentsRepository.create(
+                service.id,
+                environment.id,
+                adminPermissions(),
+                server.id.takeIf { pinServer },
+            )
 
         return ServiceFixture(
             tenant = tenant,

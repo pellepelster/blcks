@@ -46,7 +46,7 @@ class DeploymentsRepositoryTest
 
             created.service.id shouldBe fixture.service.id
             created.environment.id shouldBe fixture.environment.id
-            created.server.shouldBeNull()
+            created.server.shouldNotBeNull().id shouldBe fixture.server.id
             created.version shouldBe 0
             created.supersededBy.shouldBeNull()
 
@@ -230,8 +230,9 @@ class DeploymentsRepositoryTest
             repository.runningDeployments(fixture.service.id, fixture.environment.id, ResourcePermissions()) shouldBe 0
         }
 
+        /** The machine is the pair's; the deployment records the one it was pinned to. */
         @Test
-        fun `create links the deployment to its target server`(modelTestbed: ModelTestbed) {
+        fun `create puts the deployment on the machine its pair is pinned to`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
 
             val deployment =
@@ -240,7 +241,6 @@ class DeploymentsRepositoryTest
                     fixture.environment.id,
                     adminPermissions(),
                     version = 0,
-                    server = fixture.server.id,
                 )
 
             val fetched = repository.get(deployment.id, adminPermissions())!!
@@ -248,8 +248,9 @@ class DeploymentsRepositoryTest
             fetched.server!!.name shouldBe fixture.server.name
         }
 
+        /** A service stays on its server in an environment, which is what the pin says. */
         @Test
-        fun `a redeployment inherits the superseded deployment's server`(modelTestbed: ModelTestbed) {
+        fun `a redeployment lands on the machine the pair is pinned to`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
             val first =
                 repository.create(
@@ -257,7 +258,6 @@ class DeploymentsRepositoryTest
                     fixture.environment.id,
                     adminPermissions(),
                     version = 0,
-                    server = fixture.server.id,
                 )
 
             val second = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
@@ -270,26 +270,15 @@ class DeploymentsRepositoryTest
                 .id shouldBe fixture.server.id
         }
 
+        /** Nothing is pinned, so there is no machine to land on - a page deploys like this. */
         @Test
-        fun `create rejects a server when superseding an active deployment`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.serviceFixture()
-            repository.create(
-                fixture.service.id,
-                fixture.environment.id,
-                adminPermissions(),
-                version = 0,
-                server = fixture.server.id,
-            )
+        fun `a deployment of an unpinned pair runs on no machine`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture(pinServer = false)
 
-            shouldThrow<IllegalStateException> {
-                repository.create(
-                    fixture.service.id,
-                    fixture.environment.id,
-                    adminPermissions(),
-                    version = 0,
-                    server = fixture.server.id,
-                )
-            }
+            val deployment =
+                repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+
+            deployment.server.shouldBeNull()
         }
 
         @Test
@@ -300,38 +289,14 @@ class DeploymentsRepositoryTest
                 fixture.environment.id,
                 adminPermissions(),
                 version = 0,
-                server = fixture.server.id,
             )
-            // the redeploy inherits the server and supersedes the first deployment
+            // the redeploy lands on the same machine and supersedes the first deployment
             val second = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
             // a serverless deployment elsewhere never surfaces through a server
             val other = modelTestbed.serviceFixture()
             repository.create(other.service.id, other.environment.id, adminPermissions(), version = 0)
 
             repository.activeDeployments(fixture.server.id, adminPermissions()).map { it.id } shouldBe listOf(second.id)
-        }
-
-        @Test
-        fun `a server cannot be targeted by two active deployments`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.serviceFixture()
-            val otherService = modelTestbed.serviceFixture()
-            repository.create(
-                fixture.service.id,
-                fixture.environment.id,
-                adminPermissions(),
-                version = 0,
-                server = fixture.server.id,
-            )
-
-            shouldThrow<DataIntegrityViolationException> {
-                repository.create(
-                    otherService.service.id,
-                    otherService.environment.id,
-                    adminPermissions(),
-                    version = 0,
-                    server = fixture.server.id,
-                )
-            }
         }
 
         @Test

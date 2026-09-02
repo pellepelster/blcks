@@ -34,7 +34,6 @@ class PostgresqlStandaloneServiceHealthCheckTest
                     fixture.environment.id,
                     adminPermissions(),
                     version = 0,
-                    server = fixture.server.id,
                 )
             return deployment to fixture.serviceEnvironment
         }
