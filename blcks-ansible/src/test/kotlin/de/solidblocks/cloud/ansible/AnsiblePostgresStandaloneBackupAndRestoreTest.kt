@@ -14,6 +14,7 @@ import de.solidblocks.cloud.ansible.kotest.containDog
 import de.solidblocks.cloud.ansible.kotest.createDogsTable
 import de.solidblocks.cloud.ansible.kotest.insertDog
 import de.solidblocks.cloud.ansible.kotest.postgresConnection
+import de.solidblocks.cloud.ansible.kotest.shouldBeListeningOn
 import de.solidblocks.cloud.ansible.roles.PgbackrestS3Config
 import de.solidblocks.cloud.ansible.roles.PostgresStandaloneRole
 import de.solidblocks.infra.test.SolidblocksTest
@@ -22,13 +23,19 @@ import de.solidblocks.provisioner.libvirt.LibvirtWrapper
 import de.solidblocks.ssh.SSHKeyUtils
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.inspectors.forAll
+import io.kotest.matchers.collections.shouldBeIn
 import io.kotest.matchers.collections.shouldNotBeEmpty
+import io.kotest.matchers.collections.shouldNotBeIn
 import io.kotest.matchers.should
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNot
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.string.shouldStartWith
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -260,6 +267,101 @@ public class AnsiblePostgresStandaloneBackupAndRestoreTest {
         keys.forAll { it shouldStartWith prefix }
         keys.any { it.startsWith("${prefix}backup/") } shouldBe true
         keys.any { it.startsWith("${prefix}archive/") } shouldBe true
+    }
+
+    /** The backups the repository holds for [instanceId], oldest first, as type to label. */
+    private fun backups(
+        vm: LibvirtWrapper.LibVirtVm,
+        instanceId: String,
+    ): List<Pair<String, String>> =
+        Json
+            .parseToJsonElement(ssh(vm, "sudo -u postgres pgbackrest --stanza=$instanceId --output=json info"))
+            .jsonArray
+            .first()
+            .jsonObject
+            .getValue("backup")
+            .jsonArray
+            .map {
+                it.jsonObject.getValue("type").jsonPrimitive.content to
+                    it.jsonObject.getValue("label").jsonPrimitive.content
+            }
+
+    @Test
+    fun `writes the final backup of an undeployed instance to the s3 repository`(
+        context: SolidblocksTestContext,
+        vm: LibvirtWrapper.LibVirtVm,
+    ) {
+        val bucket = context.aws().createBucket()
+        val instanceId = generateTestId()
+        val role = PostgresStandaloneRole(instanceId, "/data", "backup-secret", pgbackrest = pgbackrestConfig(bucket))
+        val host = Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile)
+
+        Ansible().applyRoles(host, listOf(role), notifyUrl)
+
+        val initialLabels = backups(vm, instanceId).map { it.second }
+        initialLabels.size shouldBe 1
+
+        Ansible().applyRoles(host, listOf(role.undeployed()), notifyUrl)
+
+        val finalBackup = backups(vm, instanceId).last()
+        finalBackup.first shouldBe "full"
+        // a backup the undeploy took, not the initial one read back
+        finalBackup.second shouldNotBeIn initialLabels
+
+        // in the bucket itself, not only in what pgbackrest reports: the final backup's own
+        // files are objects in S3, under this instance's prefix
+        val prefix = "pgbackrest/$instanceId/${role.version}/backup/$instanceId/${finalBackup.second}/"
+        val keys = bucketKeys(bucket)
+
+        keys.filter { it.startsWith(prefix) }.shouldNotBeEmpty()
+        "${prefix}backup.manifest" shouldBeIn keys
+    }
+
+    @Test
+    fun `takes a final backup of the instance it undeploys`(
+        context: SolidblocksTestContext,
+        testbed: LibVirtVmTestbed,
+        vm: LibvirtWrapper.LibVirtVm,
+    ) {
+        val bucket = context.aws().createBucket()
+        val instanceId = generateTestId()
+        val role = PostgresStandaloneRole(instanceId, "/data", "backup-secret", pgbackrest = pgbackrestConfig(bucket))
+        val host = Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile)
+
+        Ansible().applyRoles(host, listOf(role), notifyUrl)
+
+        // the role takes the initial full backup itself, and nothing else has run yet
+        backups(vm, instanceId).map { it.first } shouldBe listOf("full")
+
+        // written after that backup, so only a backup the undeploy takes can hold it - this
+        // test runs none of its own
+        vm.ip.postgresConnection(5432, "rds", "backup-secret").apply {
+            createDogsTable()
+            insertDog("rex")
+        }
+
+        Ansible().applyRoles(host, listOf(role.undeployed()), notifyUrl)
+
+        // stopped, and one more full backup in the repository: the offline one, which is a full
+        // backup so it stands on its own
+        vm.ip shouldNot shouldBeListeningOn(5432)
+        backups(vm, instanceId).map { it.first } shouldBe listOf("full", "full")
+
+        // applied again, as the reconcile loop would: the marker beside the data directory keeps
+        // the instance from being backed up in full on every tick
+        Ansible().applyRoles(host, listOf(role.undeployed()), notifyUrl)
+        backups(vm, instanceId).map { it.first } shouldBe listOf("full", "full")
+
+        // and the final backup is one the instance comes back from: the replacement host starts
+        // with no data of its own, so "rex" can only come out of the repository
+        val recreated = testbed.recreate(vm)
+        Ansible().applyRoles(
+            Ansible.Host(recreated.ip, recreated.user, recreated.sshPrivateKeyFile),
+            listOf(role),
+            notifyUrl,
+        )
+
+        recreated.ip.postgresConnection(5432, "rds", "backup-secret") should containDog("rex")
     }
 
     @Test

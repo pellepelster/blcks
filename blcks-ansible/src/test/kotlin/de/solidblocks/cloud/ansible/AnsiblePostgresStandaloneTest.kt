@@ -16,6 +16,7 @@ import de.solidblocks.cloud.ansible.kotest.createDogsTable
 import de.solidblocks.cloud.ansible.kotest.insertDog
 import de.solidblocks.cloud.ansible.kotest.isListeningOn
 import de.solidblocks.cloud.ansible.kotest.postgresConnection
+import de.solidblocks.cloud.ansible.kotest.shouldBeListeningOn
 import de.solidblocks.cloud.ansible.kotest.shouldHaveServerMajorVersion
 import de.solidblocks.cloud.ansible.roles.PostgresStandaloneRole
 import de.solidblocks.pki.CaUtils
@@ -89,6 +90,38 @@ class AnsiblePostgresStandaloneTest {
 
         vm.ip.postgresConnection(5432, "rds", "alpha-secret").shouldHaveServerMajorVersion(18)
         vm.ip.postgresConnection(5433, "rds", "beta-secret").shouldHaveServerMajorVersion(17)
+    }
+
+    @Test
+    fun `undeploys one instance and starts it again, leaving the other alone`(vm: LibvirtWrapper.LibVirtVm) {
+        val alpha = PostgresStandaloneRole("alpha", "/data/a", "alpha-secret")
+        val beta = PostgresStandaloneRole("beta", "/data/b", "beta-secret", port = 5433)
+        val host = Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile)
+
+        Ansible().applyRoles(host, listOf(alpha, beta), notifyUrl)
+
+        vm.ip isListeningOn 5432
+        vm.ip isListeningOn 5433
+
+        Ansible().applyRoles(host, listOf(alpha.undeployed(), beta), notifyUrl)
+
+        // stopped now, and disabled so a reboot cannot bring it back: Debian starts a cluster
+        // from start.conf, not from a systemd enablement
+        vm.ip shouldNot shouldBeListeningOn(5432)
+        ssh(vm, "systemctl is-active postgresql@18-alpha.service || true") shouldBe "inactive"
+        ssh(vm, "cat /etc/postgresql/18/alpha/start.conf") shouldBe "disabled"
+
+        // the instance beside it keeps running, and keeps its own start.conf
+        vm.ip isListeningOn 5433
+        vm.ip should acceptSuperuserLogin(5433, "beta-secret")
+        ssh(vm, "cat /etc/postgresql/18/beta/start.conf") shouldBe "auto"
+
+        // told to be present again, from the data that stayed on disk
+        Ansible().applyRoles(host, listOf(alpha, beta), notifyUrl)
+
+        vm.ip isListeningOn 5432
+        vm.ip should acceptSuperuserLogin(5432, "alpha-secret")
+        ssh(vm, "cat /etc/postgresql/18/alpha/start.conf") shouldBe "auto"
     }
 
     @Test
