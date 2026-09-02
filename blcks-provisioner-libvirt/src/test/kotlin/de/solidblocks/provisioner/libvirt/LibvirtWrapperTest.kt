@@ -22,6 +22,11 @@ import java.nio.file.attribute.PosixFilePermissions
 
 private const val PRIVATE_KEY = "-----BEGIN OPENSSH PRIVATE KEY-----\nprivate\n-----END OPENSSH PRIVATE KEY-----"
 private const val PUBLIC_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPublicKey test@blcks"
+private const val HOST_PRIVATE_KEY = "-----BEGIN OPENSSH PRIVATE KEY-----\nhost\n-----END OPENSSH PRIVATE KEY-----"
+private const val HOST_PUBLIC_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHostKey some-vm"
+
+/** [HOST_PUBLIC_KEY] as a `known_hosts` entry carries the key alone, without its comment. */
+private const val HOST_PUBLIC_KEY_LINE = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHostKey"
 
 private val DOMINFO =
     """
@@ -53,6 +58,9 @@ private fun domifaddr(ip: String) =
 private fun ok(stdout: String = "") = ProcessResult(0, stdout, "")
 
 private fun failed(stderr: String = "") = ProcessResult(1, "", stderr)
+
+/** The `known_hosts` path an `ssh -o UserKnownHostsFile=<path>` invocation was given. */
+private fun List<String>.knownHostsFile() = single { it.startsWith("UserKnownHostsFile=") }.substringAfter("=")
 
 /** args of a `virsh -c <uri> <subcommand> …` invocation start at index 3. */
 private fun List<String>.virshSubcommand(): String? = if (firstOrNull() == "virsh") getOrNull(3) else null
@@ -114,6 +122,8 @@ class LibvirtWrapperTest {
         var metaData: String? = null
         var sshKeyFileContent: String? = null
         var sshTarget: String? = null
+        var sshCommand: List<String>? = null
+        var knownHosts: String? = null
 
         executor.onVirsh("dominfo") { if (defined) ok(DOMINFO) else failed("domain not found") }
         executor.on({ it.take(2) == listOf("qemu-img", "create") }) { ok() }
@@ -132,6 +142,9 @@ class LibvirtWrapperTest {
         executor.on({ it.firstOrNull() == "ssh" }) { invocation ->
             sshKeyFileContent = File(invocation.command[2]).readText()
             sshTarget = invocation.command[invocation.command.size - 2]
+            sshCommand = invocation.command
+            // read while the wait is still running: the file goes with it
+            knownHosts = File(invocation.command.knownHostsFile()).readText()
             ok()
         }
 
@@ -143,6 +156,8 @@ class LibvirtWrapperTest {
                 disk = 8,
                 sshPrivateKey = PRIVATE_KEY,
                 sshPublicKey = PUBLIC_KEY,
+                sshHostPrivateKey = HOST_PRIVATE_KEY,
+                sshHostPublicKey = HOST_PUBLIC_KEY,
                 image = baseImage().absolutePath,
             )
 
@@ -159,6 +174,16 @@ class LibvirtWrapperTest {
             userData.shouldNotBeNull() shouldContain "hostname: some-vm"
             userData.shouldNotBeNull() shouldContain "name: debian"
             metaData.shouldNotBeNull() shouldContain "instance-id: some-vm"
+
+            // the identity the domain is to answer with, installed on its first boot
+            userData.shouldNotBeNull() shouldContain "ssh_deletekeys: true"
+            userData.shouldNotBeNull() shouldContain "  ed25519_private: |\n    -----BEGIN OPENSSH PRIVATE KEY-----"
+            userData.shouldNotBeNull() shouldContain "  ed25519_public: $HOST_PUBLIC_KEY"
+
+            // and the same identity pinned by the wait, rather than whatever answers
+            sshCommand.shouldNotBeNull() shouldContain "StrictHostKeyChecking=yes"
+            sshCommand.shouldNotBeNull() shouldNotContain "StrictHostKeyChecking=no"
+            knownHosts shouldBe "192.168.122.50 $HOST_PUBLIC_KEY_LINE\n"
 
             val xml = domainXml.shouldNotBeNull()
             xml shouldContain "<os firmware='efi'>"
@@ -202,6 +227,8 @@ class LibvirtWrapperTest {
             dataDisk = 1,
             sshPrivateKey = PRIVATE_KEY,
             sshPublicKey = PUBLIC_KEY,
+            sshHostPrivateKey = HOST_PRIVATE_KEY,
+            sshHostPublicKey = HOST_PUBLIC_KEY,
             image = baseImage().absolutePath,
         )
 
@@ -224,7 +251,13 @@ class LibvirtWrapperTest {
         executor.onVirsh("dominfo") { ok(DOMINFO) }
 
         shouldThrow<IllegalStateException> {
-            wrapper.create("some-vm", sshPrivateKey = PRIVATE_KEY, sshPublicKey = PUBLIC_KEY)
+            wrapper.create(
+                "some-vm",
+                sshPrivateKey = PRIVATE_KEY,
+                sshPublicKey = PUBLIC_KEY,
+                sshHostPrivateKey = HOST_PRIVATE_KEY,
+                sshHostPublicKey = HOST_PUBLIC_KEY,
+            )
         }.message shouldContain "already exists"
 
         executor.invocations shouldHaveSize 1
@@ -235,7 +268,14 @@ class LibvirtWrapperTest {
         executor.onVirsh("dominfo") { failed() }
 
         shouldThrow<IllegalStateException> {
-            wrapper.create("some-vm", sshPrivateKey = PRIVATE_KEY, sshPublicKey = PUBLIC_KEY, image = "no-such-image")
+            wrapper.create(
+                "some-vm",
+                sshPrivateKey = PRIVATE_KEY,
+                sshPublicKey = PUBLIC_KEY,
+                sshHostPrivateKey = HOST_PRIVATE_KEY,
+                sshHostPublicKey = HOST_PUBLIC_KEY,
+                image = "no-such-image",
+            )
         }.message shouldContain "unknown image 'no-such-image'"
     }
 
@@ -266,7 +306,14 @@ class LibvirtWrapperTest {
         withImageServer("qcow2 bytes".toByteArray()) { url ->
             // Fails at the overlay step on purpose; the download already happened by then.
             shouldThrow<IllegalStateException> {
-                wrapper.create("some-vm", sshPrivateKey = PRIVATE_KEY, sshPublicKey = PUBLIC_KEY, image = url)
+                wrapper.create(
+                    "some-vm",
+                    sshPrivateKey = PRIVATE_KEY,
+                    sshPublicKey = PUBLIC_KEY,
+                    sshHostPrivateKey = HOST_PRIVATE_KEY,
+                    sshHostPublicKey = HOST_PUBLIC_KEY,
+                    image = url,
+                )
             }
         }
 
@@ -279,7 +326,14 @@ class LibvirtWrapperTest {
 
         withImageServer("short".toByteArray(), contentLength = 1000) { url ->
             shouldThrow<Exception> {
-                wrapper.create("some-vm", sshPrivateKey = PRIVATE_KEY, sshPublicKey = PUBLIC_KEY, image = url)
+                wrapper.create(
+                    "some-vm",
+                    sshPrivateKey = PRIVATE_KEY,
+                    sshPublicKey = PUBLIC_KEY,
+                    sshHostPrivateKey = HOST_PRIVATE_KEY,
+                    sshHostPublicKey = HOST_PUBLIC_KEY,
+                    image = url,
+                )
             }
         }
 
@@ -320,7 +374,14 @@ class LibvirtWrapperTest {
 
         val exception =
             shouldThrow<IllegalStateException> {
-                wrapper.create("some-vm", sshPrivateKey = PRIVATE_KEY, sshPublicKey = PUBLIC_KEY, image = baseImage().absolutePath)
+                wrapper.create(
+                    "some-vm",
+                    sshPrivateKey = PRIVATE_KEY,
+                    sshPublicKey = PUBLIC_KEY,
+                    sshHostPrivateKey = HOST_PRIVATE_KEY,
+                    sshHostPublicKey = HOST_PUBLIC_KEY,
+                    image = baseImage().absolutePath,
+                )
             }
 
         assertSoftly {
@@ -329,6 +390,50 @@ class LibvirtWrapperTest {
             executor.virshSubcommands() shouldContain "undefine"
             File(imagesDir, "some-vm.qcow2").exists() shouldBe false
             File(imagesDir, "some-vm-seed.iso").exists() shouldBe false
+        }
+    }
+
+    @Test
+    fun `create gives up when the domain never answers with the pinned host key`() {
+        var defined = false
+
+        executor.onVirsh("dominfo") { if (defined) ok(DOMINFO) else failed() }
+        executor.on({ it.take(2) == listOf("qemu-img", "create") }) { ok() }
+        executor.on({ it.firstOrNull() == "genisoimage" }) { ok() }
+        executor.onVirsh("define") {
+            defined = true
+            ok()
+        }
+        executor.onVirsh("start") { ok() }
+        executor.onVirsh("domifaddr") { ok(domifaddr("192.168.122.50")) }
+        // what ssh says when the key offered is not the key pinned for the host
+        executor.on({ it.firstOrNull() == "ssh" }) { failed("Host key verification failed.") }
+        executor.onVirsh("domstate") { ok("running\n") }
+        executor.onVirsh("destroy") { ok() }
+        executor.onVirsh("undefine") {
+            defined = false
+            ok()
+        }
+
+        val exception =
+            shouldThrow<IllegalStateException> {
+                wrapper.create(
+                    "some-vm",
+                    sshPrivateKey = PRIVATE_KEY,
+                    sshPublicKey = PUBLIC_KEY,
+                    sshHostPrivateKey = HOST_PRIVATE_KEY,
+                    sshHostPublicKey = HOST_PUBLIC_KEY,
+                    image = baseImage().absolutePath,
+                    sshTimeoutSeconds = 1,
+                )
+            }
+
+        assertSoftly {
+            // the timeout says what ssh last refused with, so a mismatch is not read as a slow boot
+            exception.message.shouldNotBeNull() shouldContain "timed out waiting for ssh login"
+            exception.message.shouldNotBeNull() shouldContain "Host key verification failed."
+            // and the half-created domain is rolled back as with any other failure
+            executor.virshSubcommands() shouldContain "undefine"
         }
     }
 
@@ -357,6 +462,8 @@ class LibvirtWrapperTest {
                 "some-vm",
                 sshPrivateKey = PRIVATE_KEY,
                 sshPublicKey = PUBLIC_KEY,
+                sshHostPrivateKey = HOST_PRIVATE_KEY,
+                sshHostPublicKey = HOST_PUBLIC_KEY,
                 image = baseImage().absolutePath,
                 sshTimeoutSeconds = 1,
             )
@@ -380,7 +487,7 @@ class LibvirtWrapperTest {
         }
 
         val keyFile = Files.createTempFile(tempDir.toPath(), "key", "")
-        val vm = LibvirtWrapper.LibVirtVm("some-vm", "192.168.122.50", "debian", PRIVATE_KEY, keyFile)
+        val vm = LibvirtWrapper.LibVirtVm("some-vm", "192.168.122.50", "debian", PRIVATE_KEY, keyFile, HOST_PUBLIC_KEY)
 
         val rebooted = wrapper.reboot(vm, settleSeconds = 0)
 

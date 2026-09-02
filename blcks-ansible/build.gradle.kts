@@ -6,6 +6,8 @@ plugins {
 dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation(project(":blcks-utils"))
+    // the run pins the machine's ssh host identity, which is rendered here
+    implementation(project(":blcks-ssh"))
     // roles take typed resource ids, never their raw text (see doc/architecture/CODE.md)
     api(project(":blcks-base"))
     api(project(":blcks-pki"))
@@ -20,7 +22,6 @@ dependencies {
     // infra-test pulls the S3 client in at runtime only; tests that inspect
     // bucket contents themselves need it on the compile classpath.
     testImplementation("com.amazonaws:aws-java-sdk-s3:1.12.455")
-    testImplementation(project(":blcks-ssh"))
 }
 
 // the integration tests spend their time waiting on qemu vms, one vm per test;

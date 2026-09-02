@@ -22,6 +22,7 @@ import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.keycloak.KeycloakManager
 import de.solidblocks.provisioner.libvirt.LibvirtWrapper
+import de.solidblocks.ssh.HostVerification
 import de.solidblocks.ssh.SSHClient
 import de.solidblocks.ssh.SSHKeyUtils
 import de.solidblocks.victorialogs.LogsTenant
@@ -453,7 +454,12 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             try {
                 Files.write(local, dump)
 
-                return SSHClient(access.host, SSHKeyUtils.loadKey(access.privateKey), null, username = access.user).use { ssh ->
+                return SSHClient(
+                    access.host,
+                    SSHKeyUtils.loadKey(access.privateKey),
+                    HostVerification.Pinned(access.hostPublicKey),
+                    username = access.user,
+                ).use { ssh ->
                     ssh.upload(local, REMOTE_DUMP)
                     ssh.execute("chmod 0644 $REMOTE_DUMP")
                     block(ssh)

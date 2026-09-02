@@ -183,6 +183,7 @@ class AdminController(
             host = access?.host,
             user = access?.user,
             privateKey = access?.privateKey,
+            hostPublicKey = access?.hostPublicKey,
         )
     }
 }

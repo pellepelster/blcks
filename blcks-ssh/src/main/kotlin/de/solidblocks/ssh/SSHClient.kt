@@ -16,7 +16,6 @@ import java.io.OutputStream
 import java.net.ServerSocket
 import java.nio.file.Path
 import java.security.KeyPair
-import java.security.PublicKey
 import java.time.Duration
 import java.util.*
 import kotlin.time.Duration.Companion.minutes
@@ -78,7 +77,7 @@ private class HeadOutputStream(
 class SSHClient(
     val host: String,
     val keyPair: KeyPair,
-    val hostKey: PublicKey?,
+    val hostVerification: HostVerification,
     val username: String = "root",
     val port: Int = 22,
 ) : Closeable {
@@ -103,10 +102,11 @@ class SSHClient(
     val client =
         SshClient.setUpDefaultClient().also {
             it.serverKeyVerifier =
-                if (hostKey == null) {
-                    AcceptAllServerKeyVerifier.INSTANCE
-                } else {
-                    RequiredServerKeyVerifier(hostKey)
+                when (hostVerification) {
+                    is HostVerification.Pinned -> RequiredServerKeyVerifier(hostVerification.hostKey)
+                    // The one place the check is skipped, and only for a machine blcks did not
+                    // provision - see [HostVerification.Unverified].
+                    HostVerification.Unverified -> AcceptAllServerKeyVerifier.INSTANCE
                 }
 
             when (keyPair.keyType()) {

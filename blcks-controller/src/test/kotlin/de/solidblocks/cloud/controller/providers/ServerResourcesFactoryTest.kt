@@ -23,8 +23,14 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldStartWith
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
+
+private const val HOST_PRIVATE_KEY = "-----BEGIN OPENSSH PRIVATE KEY-----\nhost\n-----END OPENSSH PRIVATE KEY-----"
+
+private const val HOST_PUBLIC_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHostKey machine"
 
 /**
  * What each provider turns a request for a machine into. Built without touching either provider -
@@ -57,6 +63,10 @@ class ServerResourcesFactoryTest {
         sshPublicKey = "ssh-ed25519 AAAA public",
         sshPublicKeyLookup = SecretLookup(SecretType.ServerSshPublicKey, serverId),
         sshPrivateKey = SecretLookup(SecretType.ServerSshPrivateKey, serverId),
+        sshHostPrivateKey = HOST_PRIVATE_KEY,
+        sshHostPublicKey = HOST_PUBLIC_KEY,
+        sshHostPrivateKeyLookup = SecretLookup(SecretType.ServerSshHostPrivateKey, serverId),
+        sshHostPublicKeyLookup = SecretLookup(SecretType.ServerSshHostPublicKey, serverId),
     )
 
     @Test
@@ -70,6 +80,10 @@ class ServerResourcesFactoryTest {
 
         val server = resources.resources.filterIsInstance<HetznerServer>().single()
         server.name shouldBe "machine"
+        // the machine is told its own identity at boot, and nothing else
+        server.userData shouldStartWith "#cloud-config\n"
+        server.userData shouldContain "  ed25519_public: $HOST_PUBLIC_KEY"
+        server.userData shouldContain "  ed25519_private: |\n    -----BEGIN OPENSSH PRIVATE KEY-----"
         // hetzner installs keys only at creation, so the key has to come first
         server.dependsOn shouldContain key
         server.sshKeys.single().name shouldBe "machine"
@@ -92,6 +106,9 @@ class ServerResourcesFactoryTest {
         // cloud-init installs it at boot, so both halves stay lookups
         vm.sshPublicKey.type shouldBe SecretType.ServerSshPublicKey
         vm.sshPrivateKey.type shouldBe SecretType.ServerSshPrivateKey
+        // and so does the identity the domain answers with
+        vm.sshHostPublicKey.type shouldBe SecretType.ServerSshHostPublicKey
+        vm.sshHostPrivateKey.type shouldBe SecretType.ServerSshHostPrivateKey
 
         resources.server.isLookupFor(vm) shouldBe true
     }

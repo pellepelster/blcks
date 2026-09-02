@@ -65,7 +65,7 @@ class AnsibleDockerQuadletTest {
         val vm = quadletVm(testbed)
 
         Ansible().applyRoles(
-            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile),
+            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey),
             listOf(DockerQuadletRole(listOf(whoami))),
             notifyUrl,
         )
@@ -83,7 +83,7 @@ class AnsibleDockerQuadletTest {
         val vm = quadletVm(testbed)
 
         Ansible().applyRoles(
-            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile),
+            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey),
             listOf(DockerQuadletRole(listOf(whoami))),
             notifyUrl,
         )
@@ -99,7 +99,7 @@ class AnsibleDockerQuadletTest {
     @Test
     fun `re-applying the role changes nothing`(testbed: LibVirtVmTestbed) {
         val vm = quadletVm(testbed)
-        val host = Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile)
+        val host = Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey)
         val role = DockerQuadletRole(listOf(whoami))
 
         Ansible().applyRoles(host, listOf(role), notifyUrl)
@@ -122,7 +122,7 @@ class AnsibleDockerQuadletTest {
     @Test
     fun `redeploys the container when its definition changes`(testbed: LibVirtVmTestbed) {
         val vm = quadletVm(testbed)
-        val host = Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile)
+        val host = Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey)
 
         Ansible().applyRoles(host, listOf(DockerQuadletRole(listOf(whoami))), notifyUrl)
         get(vm.ip).body() shouldContain "hello-from-quadlet"

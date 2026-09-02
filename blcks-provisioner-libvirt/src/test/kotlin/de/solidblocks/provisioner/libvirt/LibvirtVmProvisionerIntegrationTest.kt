@@ -18,11 +18,14 @@ import de.solidblocks.core.CoreConfiguration
 import de.solidblocks.core.lookup.SecretLookup
 import de.solidblocks.core.lookup.SecretLookupProvider
 import de.solidblocks.core.secret.SecretService
+import de.solidblocks.ssh.HostVerification
+import de.solidblocks.ssh.SSHClient
 import de.solidblocks.ssh.SSHKeyUtils
 import de.solidblocks.ssh.toPem
 import de.solidblocks.storage.BinaryStorage
 import de.solidblocks.storage.FilesystemBinaryStorage
 import io.kotest.assertions.assertSoftly
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -87,16 +90,30 @@ open class LibvirtVmProvisionerIntegrationTest
                     SSHKeyUtils.ED25519.publicKeyToOpenSsh(sshKey.publicKey),
                 )
 
+                // The identity the domain is to answer with, minted before it exists
+                val sshHostKey = SSHKeyUtils.ED25519.generate().toPem()
+                val hostPublicKeyOpenSsh = SSHKeyUtils.ED25519.publicKeyToOpenSsh(sshHostKey.publicKey)
+                secretService.create(
+                    SecretType.ServerSshHostPrivateKey,
+                    fixture.server.id,
+                    SSHKeyUtils.ED25519.privateKeyToOpenSsh(sshHostKey.privateKey),
+                )
+                secretService.create(SecretType.ServerSshHostPublicKey, fixture.server.id, hostPublicKeyOpenSsh)
+
                 val serverName = randomName("server")
 
                 val sshPrivateKey = SecretLookup(SecretType.ServerSshPrivateKey, fixture.server.id)
                 val sshPublicKey = SecretLookup(SecretType.ServerSshPublicKey, fixture.server.id)
+                val sshHostPrivateKey = SecretLookup(SecretType.ServerSshHostPrivateKey, fixture.server.id)
+                val sshHostPublicKey = SecretLookup(SecretType.ServerSshHostPublicKey, fixture.server.id)
 
                 val resource =
                     LibvirtVm(
                         serverName,
                         sshPrivateKey,
                         sshPublicKey,
+                        sshHostPrivateKey,
+                        sshHostPublicKey,
                         cpu = 1,
                         memory = 1,
                         disk = 4,
@@ -110,7 +127,28 @@ open class LibvirtVmProvisionerIntegrationTest
                     val applied = provisioner.apply(resource, applyContext)
                     applied.shouldBeInstanceOf<Success<LibvirtVmRuntime>>()
                     applied.data.running shouldBe true
-                    applied.data.ipAddress.shouldNotBeNull()
+                    val ipAddress = applied.data.ipAddress.shouldNotBeNull()
+
+                    // The domain came up with the identity minted for it: a session that pins it
+                    // opens, and one that pins anything else does not - which is the whole point
+                    // of installing the host key rather than trusting the first key offered.
+                    val clientKey = SSHKeyUtils.loadKey(SSHKeyUtils.ED25519.privateKeyToOpenSsh(sshKey.privateKey))
+                    SSHClient(
+                        ipAddress,
+                        clientKey,
+                        HostVerification.Pinned(hostPublicKeyOpenSsh),
+                        username = LibvirtWrapper.DEFAULT_USER,
+                    ).use { it.command("true").exitCode shouldBe 0 }
+
+                    val otherHostKey = SSHKeyUtils.ED25519.generate().toPem()
+                    shouldThrow<Exception> {
+                        SSHClient(
+                            ipAddress,
+                            clientKey,
+                            HostVerification.Pinned(SSHKeyUtils.ED25519.publicKeyToOpenSsh(otherHostKey.publicKey)),
+                            username = LibvirtWrapper.DEFAULT_USER,
+                        ).close()
+                    }
 
                     val runtime =
                         provisioner.lookup(
@@ -135,6 +173,8 @@ open class LibvirtVmProvisionerIntegrationTest
                                     serverName,
                                     sshPrivateKey,
                                     sshPublicKey,
+                                    sshHostPrivateKey,
+                                    sshHostPublicKey,
                                     cpu = 2,
                                     memory = 2,
                                     disk = 8,

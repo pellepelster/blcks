@@ -64,6 +64,12 @@ data class ServerSshAccess(
     val host: String,
     val user: String,
     val privateKey: String,
+    /**
+     * The identity the machine has to answer with, as the openssh public key line. It was minted
+     * with the server and installed on the machine's first boot, so a session that is offered
+     * anything else is not a session to this machine and is not opened.
+     */
+    val hostPublicKey: String,
 )
 
 @Service
@@ -228,6 +234,22 @@ class ServerService(
             server.id,
             SSHKeyUtils.ED25519.publicKeyToOpenSsh(sshKey.publicKey),
         )
+
+        // The machine's own identity, minted here rather than by the machine, so that the first
+        // connection to it already knows which key it has to answer with (see
+        // [SecretType.ServerSshHostPrivateKey]). It is installed by cloud-init on the first boot.
+        val sshHostKey = SSHKeyUtils.ED25519.generate().toPem()
+
+        secretService.create(
+            SecretType.ServerSshHostPrivateKey,
+            server.id,
+            SSHKeyUtils.ED25519.privateKeyToOpenSsh(sshHostKey.privateKey),
+        )
+        secretService.create(
+            SecretType.ServerSshHostPublicKey,
+            server.id,
+            SSHKeyUtils.ED25519.publicKeyToOpenSsh(sshHostKey.publicKey),
+        )
         secretService.create(SecretType.ServerApiSecret, server.id, RandomSecrets.urlSafeToken())
 
         createJobs(server)
@@ -271,6 +293,14 @@ class ServerService(
             secretService.get(SecretType.ServerSshPublicKey, server.id)
                 ?: throw IllegalStateException("${server.logText()} has no ssh public key")
 
+        val hostPrivateKey =
+            secretService.get(SecretType.ServerSshHostPrivateKey, server.id)
+                ?: throw IllegalStateException("${server.logText()} has no ssh host private key")
+
+        val hostPublicKey =
+            secretService.get(SecretType.ServerSshHostPublicKey, server.id)
+                ?: throw IllegalStateException("${server.logText()} has no ssh host public key")
+
         val machine =
             serverResourcesFactoryRegistry
                 .forProvider(serverType.provider)
@@ -282,6 +312,10 @@ class ServerService(
                         sshPublicKey = publicKey,
                         sshPublicKeyLookup = SecretLookup(SecretType.ServerSshPublicKey, server.id),
                         sshPrivateKey = SecretLookup(SecretType.ServerSshPrivateKey, server.id),
+                        sshHostPrivateKey = hostPrivateKey,
+                        sshHostPublicKey = hostPublicKey,
+                        sshHostPrivateKeyLookup = SecretLookup(SecretType.ServerSshHostPrivateKey, server.id),
+                        sshHostPublicKeyLookup = SecretLookup(SecretType.ServerSshHostPublicKey, server.id),
                     ),
                 )
 
@@ -314,6 +348,7 @@ class ServerService(
         AnsibleRoles(
             machine.server,
             SecretLookup(SecretType.ServerSshPrivateKey, server.id),
+            SecretLookup(SecretType.ServerSshHostPublicKey, server.id),
             MACHINE_ROLES_SCOPE,
         ) {
             listOf(
@@ -345,6 +380,7 @@ class ServerService(
         AnsibleRoles(
             machine.server,
             SecretLookup(SecretType.ServerSshPrivateKey, server.id),
+            SecretLookup(SecretType.ServerSshHostPublicKey, server.id),
             CONNECT_ROLES_SCOPE,
         ) {
             val privateKey =
@@ -413,7 +449,11 @@ class ServerService(
                 ?: (server as? EnvironmentServerEntity)?.let { secretService.get(SecretType.EnvironmentSshPrivateKey, it.environment.id) }
                 ?: return null
 
-        return ServerSshAccess(host, user, privateKey)
+        // No pinned identity means no session: a machine whose host key is unknown is one nothing
+        // here can tell apart from another machine answering on the same address.
+        val hostPublicKey = secretService.get(SecretType.ServerSshHostPublicKey, server.id) ?: return null
+
+        return ServerSshAccess(host, user, privateKey, hostPublicKey)
     }
 
     /**
@@ -435,6 +475,11 @@ class ServerService(
         id: ServerId,
         permissions: ResourcePermissions,
     ): String? = secret(SecretType.ServerSshPublicKey, id, permissions)
+
+    fun sshHostPublicKey(
+        id: ServerId,
+        permissions: ResourcePermissions,
+    ): String? = secret(SecretType.ServerSshHostPublicKey, id, permissions)
 
     fun apiSecret(
         id: ServerId,

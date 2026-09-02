@@ -31,6 +31,8 @@ class LibvirtServerResourcesFactory(
                 request.name,
                 sshPrivateKey = request.sshPrivateKey,
                 sshPublicKey = request.sshPublicKeyLookup,
+                sshHostPrivateKey = request.sshHostPrivateKeyLookup,
+                sshHostPublicKey = request.sshHostPublicKeyLookup,
                 cpu = request.serverType.cpus,
                 // a server type records memory in MiB, a domain is defined in GiB
                 memory = (request.serverType.memory / MIB_PER_GIB).toInt().coerceAtLeast(1),

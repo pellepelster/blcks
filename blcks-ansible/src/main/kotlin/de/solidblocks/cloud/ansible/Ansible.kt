@@ -3,6 +3,7 @@ package de.solidblocks.cloud.ansible
 import de.solidblocks.cloud.ansible.roles.RoleMarkers
 import de.solidblocks.cloud.ansible.roles.RoleMarkersRole
 import de.solidblocks.cloud.ansible.roles.TypedRole
+import de.solidblocks.ssh.SshHostKeys
 import de.solidblocks.utils.runProcess
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -18,6 +19,12 @@ class Ansible(
         val host: String,
         val user: String,
         val openSshPrivateKey: Path,
+        /**
+         * The identity the machine has to answer with, as the openssh public key line. Written
+         * into the run's own `known_hosts` file, so a run that reaches something else fails
+         * instead of configuring it.
+         */
+        val hostPublicKey: String,
     )
 
     /**
@@ -41,6 +48,11 @@ class Ansible(
         val workdir = Files.createTempDirectory("blcks-ansible-").toFile()
 
         try {
+            // The machine was given its identity before it booted, so the run knows which key
+            // it has to be answered with; it goes with the workdir when the run is over.
+            val knownHostsFile = File(workdir, "known_hosts")
+            knownHostsFile.writeText(SshHostKeys.knownHostsLine(vm.host, vm.hostPublicKey))
+
             val inventoryFile = File(workdir, "inventory.ini")
             inventoryFile.writeText(
                 inventory {
@@ -51,7 +63,8 @@ class Ansible(
                         }
                         vars {
                             "ansible_python_interpreter" to "/usr/bin/python3"
-                            "ansible_ssh_common_args" to "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+                            "ansible_ssh_common_args" to
+                                "-o StrictHostKeyChecking=yes -o UserKnownHostsFile=${knownHostsFile.absolutePath}"
                         }
                     }
                 }.render(),
@@ -104,7 +117,9 @@ class Ansible(
         val environment =
             buildMap {
                 put("ANSIBLE_COLLECTIONS_PATH", collectionsRoot.absolutePathString())
-                put("ANSIBLE_HOST_KEY_CHECKING", "false")
+                // The inventory pins the machine's identity in a known_hosts file of its own,
+                // so the check is what makes the run reach the machine it meant to reach.
+                put("ANSIBLE_HOST_KEY_CHECKING", "true")
                 // One ssh round trip per task instead of three: without it every task writes a
                 // module to a temp file, runs it, and cleans up. Needs requiretty off in sudoers,
                 // which is the default on the debian images every role here asserts it runs on.

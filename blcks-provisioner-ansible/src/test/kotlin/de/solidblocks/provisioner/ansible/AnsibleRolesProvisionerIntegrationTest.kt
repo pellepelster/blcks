@@ -45,6 +45,8 @@ class AnsibleRolesProvisionerIntegrationTest {
     fun `applies postgres role to a provisioned vm`() {
         runBlocking {
             val sshKey = SSHKeyUtils.ED25519.generate().toPem()
+            // the identity the domain is given at creation and every run to it pins
+            val sshHostKey = SSHKeyUtils.ED25519.generate().toPem()
             val serverId = ServerId(UUID.randomUUID())
 
             val vm =
@@ -52,6 +54,8 @@ class AnsibleRolesProvisionerIntegrationTest {
                     randomName("server"),
                     SecretLookup(SecretType.ServerSshPrivateKey, serverId),
                     SecretLookup(SecretType.ServerSshPublicKey, serverId),
+                    SecretLookup(SecretType.ServerSshHostPrivateKey, serverId),
+                    SecretLookup(SecretType.ServerSshHostPublicKey, serverId),
                     cpu = 1,
                     memory = 1,
                     disk = 4,
@@ -77,6 +81,12 @@ class AnsibleRolesProvisionerIntegrationTest {
                                     SecretType.ServerSshPublicKey ->
                                         SecretRuntime(SSHKeyUtils.ED25519.publicKeyToOpenSsh(sshKey.publicKey))
 
+                                    SecretType.ServerSshHostPrivateKey ->
+                                        SecretRuntime(SSHKeyUtils.ED25519.privateKeyToOpenSsh(sshHostKey.privateKey))
+
+                                    SecretType.ServerSshHostPublicKey ->
+                                        SecretRuntime(SSHKeyUtils.ED25519.publicKeyToOpenSsh(sshHostKey.publicKey))
+
                                     else -> TODO("Not yet implemented")
                                 }
                             }
@@ -96,6 +106,7 @@ class AnsibleRolesProvisionerIntegrationTest {
                     AnsibleRoles(
                         vm.asLookup(),
                         vm.sshPrivateKey,
+                        vm.sshHostPublicKey,
                         "deployment",
                     ) { listOf(PostgresStandaloneRole("test", "/data", "secret")) }
 
@@ -125,6 +136,7 @@ class AnsibleRolesProvisionerIntegrationTest {
                     AnsibleRoles(
                         vm.asLookup(),
                         vm.sshPrivateKey,
+                        vm.sshHostPublicKey,
                         "deployment",
                     ) { listOf(PostgresStandaloneRole("test", "/data", "other-secret")) }
                 diffStatus(rotated, context) shouldBe ResourceDiffStatus.has_changes

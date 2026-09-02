@@ -365,6 +365,10 @@ object TestEntities {
 
     val SSH_PUBLIC_KEY = SecretLookup(SecretType.ServerSshPublicKey, ServerId(ID))
 
+    val SSH_HOST_PRIVATE_KEY = SecretLookup(SecretType.ServerSshHostPrivateKey, ServerId(ID))
+
+    val SSH_HOST_PUBLIC_KEY = SecretLookup(SecretType.ServerSshHostPublicKey, ServerId(ID))
+
     val SECRET_LOOKUP = SecretLookup(SecretType.ServerApiSecret, ServerId(ID))
 
     val NETWORK_LOOKUP = HetznerNetworkLookup("internal")
@@ -421,11 +425,21 @@ object TestEntities {
 
     val IAM_USER_LOOKUP = AwsIamUserLookup("tenant1-default")
 
-    val LIBVIRT_VM = LibvirtVm("vm-1", SSH_PRIVATE_KEY, SSH_PUBLIC_KEY, 2, 4096, 20)
+    val LIBVIRT_VM =
+        LibvirtVm(
+            "vm-1",
+            SSH_PRIVATE_KEY,
+            SSH_PUBLIC_KEY,
+            SSH_HOST_PRIVATE_KEY,
+            SSH_HOST_PUBLIC_KEY,
+            2,
+            4096,
+            20,
+        )
 
     val LIBVIRT_VM_LOOKUP = LibvirtVmLookup("vm-1")
 
-    val ANSIBLE_ROLES = AnsibleRoles(HETZNER_SERVER_LOOKUP, SSH_PRIVATE_KEY, "machine") { emptyList() }
+    val ANSIBLE_ROLES = AnsibleRoles(HETZNER_SERVER_LOOKUP, SSH_PRIVATE_KEY, SSH_HOST_PUBLIC_KEY, "machine") { emptyList() }
 
     val ANSIBLE_ROLES_LOOKUP = AnsibleRolesLookup("web-1-ansible-roles")
 }

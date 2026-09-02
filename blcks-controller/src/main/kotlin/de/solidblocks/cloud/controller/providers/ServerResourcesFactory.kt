@@ -20,6 +20,19 @@ data class ServerRequest(
     val sshPublicKey: String,
     val sshPublicKeyLookup: SecretLookup<*>,
     val sshPrivateKey: SecretLookup<*>,
+    /**
+     * The identity the machine is to answer with, minted with the server and installed on its
+     * first boot through cloud-init.
+     *
+     * Both halves arrive twice, as a value and as a lookup, because the providers need them at
+     * different moments: hetzner installs the identity through user data, which is part of the
+     * resource and is hashed to diff it, while a libvirt domain resolves its secrets when the
+     * domain is created.
+     */
+    val sshHostPrivateKey: String,
+    val sshHostPublicKey: String,
+    val sshHostPrivateKeyLookup: SecretLookup<*>,
+    val sshHostPublicKeyLookup: SecretLookup<*>,
 )
 
 interface ServerResourcesFactory {

@@ -4,6 +4,7 @@ import de.solidblocks.cloud.api.Error
 import de.solidblocks.cloud.api.ProvisionerLookupContext
 import de.solidblocks.cloud.api.Result
 import de.solidblocks.cloud.api.Success
+import de.solidblocks.ssh.HostVerification
 import de.solidblocks.ssh.SSHClient
 import de.solidblocks.ssh.SSHKeyUtils
 import org.springframework.stereotype.Component
@@ -31,12 +32,15 @@ class SshTunnelPostgresqlConnections : PostgresqlConnections {
         val server = context.lookup(instance.server) ?: return Error("${instance.server.logText()} not found")
         val address = server.ipAddress ?: return Error("${instance.server.logText()} has no ip address")
         val privateKey = context.lookup(instance.sshPrivateKey) ?: return Error("${instance.sshPrivateKey.logText()} not found")
+        val hostPublicKey =
+            context.lookup(instance.sshHostPublicKey)
+                ?: return Error("${instance.sshHostPublicKey.logText()} not found")
 
         return try {
             SSHClient(
                 address,
                 SSHKeyUtils.loadKey(privateKey.value),
-                null,
+                HostVerification.Pinned(hostPublicKey.value),
                 username = server.sshUser,
                 port = server.sshPort,
             ).use { ssh ->

@@ -7,6 +7,7 @@ import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.Postg
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseInfo
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.ssh.HostVerification
 import de.solidblocks.ssh.SSHClient
 import de.solidblocks.ssh.SSHKeyUtils
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -60,7 +61,12 @@ class PostgresqlDump(
             serverService.sshAccess(view.server)
                 ?: throw IllegalStateException("${server.logText()} cannot be reached over ssh yet")
 
-        SSHClient(access.host, SSHKeyUtils.loadKey(access.privateKey), null, username = access.user).use { ssh ->
+        SSHClient(
+            access.host,
+            SSHKeyUtils.loadKey(access.privateKey),
+            HostVerification.Pinned(access.hostPublicKey),
+            username = access.user,
+        ).use { ssh ->
             val cluster =
                 ssh.forwardPort(PostgresqlStandaloneService.PORT) { localPort ->
                     describe(localPort, superuserPassword)

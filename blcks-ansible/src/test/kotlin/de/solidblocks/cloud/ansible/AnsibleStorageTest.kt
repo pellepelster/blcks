@@ -45,7 +45,7 @@ class AnsibleStorageTest {
         role: StorageRole,
     ) {
         Ansible().applyRoles(
-            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile),
+            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey),
             listOf(role),
             notifyUrl,
         )

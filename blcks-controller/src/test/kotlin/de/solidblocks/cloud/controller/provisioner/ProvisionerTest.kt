@@ -6,16 +6,18 @@ import de.solidblocks.cloud.api.diff.ResourceDiffStatus.missing
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.up_to_date
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
-import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
+import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
-import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.core.lookup.SecretLookup
+import de.solidblocks.core.secret.SecretService
 import de.solidblocks.provisioner.libvirt.LibvirtCleanupExtension
 import de.solidblocks.provisioner.libvirt.LibvirtConfiguration
 import de.solidblocks.provisioner.libvirt.LibvirtVm
+import de.solidblocks.ssh.SSHKeyUtils
+import de.solidblocks.ssh.toPem
 import io.kotest.assertions.assertSoftly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.maps.shouldHaveSize
@@ -39,18 +41,55 @@ class ProvisionerTest
     @Autowired
     constructor(
         provisionerFactory: ProvisionerFactory,
-        private val tenantService: TenantService,
+        private val secretService: SecretService,
     ) {
         private val provisioner = provisionerFactory.provisioner()
 
         @Test
-        fun `diff and apply flow`() {
-            val tenant = tenantService.create(randomName("tenant"), ResourcePermissions.adminPermissions())
+        fun `diff and apply flow`(modelTestbed: ModelTestbed) {
+            val server = modelTestbed.serviceFixture().server
 
-            val sshPrivateKey = SecretLookup(SecretType.EnvironmentSshPrivateKey, tenant.environments.single().id)
-            val sshPublicKey = SecretLookup(SecretType.EnvironmentSshPublicKey, tenant.environments.single().id)
+            // What a server is created with: the key that opens it, and the identity it answers
+            // with - both minted before the machine exists.
+            val clientKey = SSHKeyUtils.ED25519.generate().toPem()
+            val hostKey = SSHKeyUtils.ED25519.generate().toPem()
+            secretService.create(
+                SecretType.ServerSshPrivateKey,
+                server.id,
+                SSHKeyUtils.ED25519.privateKeyToOpenSsh(clientKey.privateKey),
+            )
+            secretService.create(
+                SecretType.ServerSshPublicKey,
+                server.id,
+                SSHKeyUtils.ED25519.publicKeyToOpenSsh(clientKey.publicKey),
+            )
+            secretService.create(
+                SecretType.ServerSshHostPrivateKey,
+                server.id,
+                SSHKeyUtils.ED25519.privateKeyToOpenSsh(hostKey.privateKey),
+            )
+            secretService.create(
+                SecretType.ServerSshHostPublicKey,
+                server.id,
+                SSHKeyUtils.ED25519.publicKeyToOpenSsh(hostKey.publicKey),
+            )
 
-            val resource = LibvirtVm(randomName("server"), sshPrivateKey, sshPublicKey, cpu = 1, memory = 1, disk = 4)
+            val sshPrivateKey = SecretLookup(SecretType.ServerSshPrivateKey, server.id)
+            val sshPublicKey = SecretLookup(SecretType.ServerSshPublicKey, server.id)
+            val sshHostPrivateKey = SecretLookup(SecretType.ServerSshHostPrivateKey, server.id)
+            val sshHostPublicKey = SecretLookup(SecretType.ServerSshHostPublicKey, server.id)
+
+            val resource =
+                LibvirtVm(
+                    randomName("server"),
+                    sshPrivateKey,
+                    sshPublicKey,
+                    sshHostPrivateKey,
+                    sshHostPublicKey,
+                    cpu = 1,
+                    memory = 1,
+                    disk = 4,
+                )
             val rg = ResourceGroup(randomName("rg"), listOf(resource))
 
             val result = provisioner.diff(listOf(rg)).shouldBeInstanceOf<Success<Map<ResourceGroup, List<ResourceDiff>>>>()

@@ -19,6 +19,8 @@ import de.solidblocks.core.lookup.SecretLookup
 class PostgresqlInstance(
     val server: BaseResourceLookup<out ServerResourceRuntime>,
     val sshPrivateKey: SecretLookup<*>,
+    /** The identity the machine answers with, pinned by the tunnel that reaches the cluster. */
+    val sshHostPublicKey: SecretLookup<*>,
     val superUser: String,
     val superUserPassword: SecretLookup<*>,
     val port: Int = DEFAULT_PORT,

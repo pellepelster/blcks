@@ -3,11 +3,11 @@ package de.solidblocks.infra.test.ssh
 import de.solidblocks.infra.test.command.CommandResult
 import de.solidblocks.infra.test.output.OutputLine
 import de.solidblocks.infra.test.output.OutputType
+import de.solidblocks.ssh.HostVerification
 import de.solidblocks.ssh.SSHClient
 import java.io.Closeable
 import java.nio.file.Path
 import java.security.KeyPair
-import java.security.PublicKey
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -16,11 +16,11 @@ import kotlin.time.ExperimentalTime
 class SshCommandManager(
     val host: String,
     val keyPair: KeyPair,
-    val hostKey: PublicKey?,
+    val hostVerification: HostVerification,
     val username: String = "root",
     val port: Int = 22,
 ) : Closeable {
-    val sshClient = SSHClient(host, keyPair, hostKey, username, port)
+    val sshClient = SSHClient(host, keyPair, hostVerification, username, port)
 
     /** [timeout] is per command: a slow one - a backup, a restore - says so rather than taking the default. */
     @OptIn(ExperimentalTime::class)
