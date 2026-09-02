@@ -224,8 +224,26 @@ class PostgresqlStandaloneLibVirtIntegrationTest
         /** The tenant of the running test, whose object storage goes when the test is over. */
         private var tenantUnderTest: String? = null
 
+        /**
+         * Every environment of that tenant that got a bucket, by name. Seeded with the default one
+         * the registration creates, and added to by [newEnvironment]: each environment has a
+         * bucket of its own, so each one has to be cleaned up.
+         */
+        private val environmentsUnderTest = linkedSetOf<String>()
+
         /** Registers a tenant and remembers it, so [deleteTenantAndItsObjectStorage] finds it. */
-        private fun registerTrackedTenant() = registerTenant().also { tenantUnderTest = it.tenant.name.name }
+        private fun registerTrackedTenant() =
+            registerTenant().also {
+                tenantUnderTest = it.tenant.name.name
+                environmentsUnderTest.clear()
+                environmentsUnderTest.add(ModelConstants.DEFAULT_ENVIRONMENT_NAME)
+            }
+
+        /** Adds an environment to the tenant under test and tracks the bucket it will get. */
+        private fun newEnvironment(
+            api: ApiClient,
+            name: String,
+        ) = createEnvironment(api, name).also { environmentsUnderTest.add(it["name"].asText()) }
 
         /**
          * Runs after every test, passed or failed: a bucket left behind is paid for, and every
@@ -241,24 +259,44 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             val tenant = tenantUnderTest ?: return
             tenantUnderTest = null
 
+            val environments = environmentsUnderTest.toList()
+            environmentsUnderTest.clear()
+
             runCatching { adminApi().delete("/api/v1/admin/tenants/$tenant") }
 
-            awsResources?.let {
-                val bucket = "$tenant-${ModelConstants.DEFAULT_ENVIRONMENT_NAME}"
-                it.trackBucket(bucket)
-                // one writer per bucket, and it carries the bucket's name
-                it.trackIamUser(bucket)
-                it.afterAll()
+            awsResources?.let { resources ->
+                environments.forEach { environment ->
+                    val bucket = "$tenant-$environment"
+                    resources.trackBucket(bucket)
+                    // one writer per bucket, and it carries the bucket's name
+                    resources.trackIamUser(bucket)
+                }
+                resources.afterAll()
             }
         }
 
+        /**
+         * The whole path, and it does not run in the environment the tenant was registered with:
+         * the environment is added through the api first, the way the console adds one, and the
+         * instance is deployed into that. An environment carries the machine's name, its own
+         * cluster's credentials and the bucket the repository lives in, so an added one has to
+         * carry all three as much as the default one does.
+         */
         @Test
-        fun `a postgresql-standalone service is created with a version and deployed as a running database`() {
+        fun `a postgresql-standalone service is created with a version and deployed into an added environment`() {
             val registered = registerTrackedTenant()
             val api = tenantApi(registered)
 
             seedProvider(adminApi())
             seedServerTypes(adminApi())
+
+            // the name is all a tenant chooses, and the added environment is not the default one:
+            // the environment the registration made keeps that
+            val environmentName = randomName("staging")
+            val environment = newEnvironment(api, environmentName)
+            environment["name"].asText() shouldBe environmentName
+            environment["publicDefault"].asBoolean() shouldBe false
+            defaultEnvironment(api)["name"].asText() shouldBe ModelConstants.DEFAULT_ENVIRONMENT_NAME
 
             val service =
                 api
@@ -277,7 +315,11 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             // password
             service["connections"].shouldBeEmpty()
 
-            val deployed = deploy(api, registered.tenant, service)
+            val deployed = deploy(api, registered.tenant, service, environment)
+
+            // the deployment landed in the added environment, and its machine is named after it
+            deployed.deployment.environment.name.name shouldBe environmentName
+            machineName(deployed) shouldContain environmentName
 
             // the service now reports the machine its instance runs on, under the environment it
             // was deployed into - which is the machine the deployment created

@@ -1,5 +1,7 @@
 package de.solidblocks.cloud.backend.environment
 
+import de.solidblocks.base.ErrorCodes
+import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.RandomSecrets
 import de.solidblocks.base.SolidblocksEnvironmentsConfiguration
 import de.solidblocks.base.entities.EnvironmentId
@@ -38,6 +40,13 @@ import java.time.temporal.ChronoUnit
 
 private const val CA_VALIDITY_DAYS = 10L * 365
 
+/**
+ * How many environments one tenant may hold, the tenant's own default counted. Every environment
+ * carries a bucket, a network and a set of jobs of its own, so the number is capped rather than
+ * open. Hardcoded for now: there is no per-tenant plan to read it from yet.
+ */
+const val MAX_ENVIRONMENTS_PER_TENANT = 3
+
 @Service
 class EnvironmentService(
     private val repository: EnvironmentsRepository,
@@ -54,6 +63,42 @@ class EnvironmentService(
 ) {
     private val logger = KotlinLogging.logger {}
 
+    /**
+     * Whether the tenant may take one more environment called [name]: the name has to be a name,
+     * it has to be free among the tenant's own, and the tenant has to be below
+     * [MAX_ENVIRONMENTS_PER_TENANT].
+     *
+     * The two tenant-wide checks read the rows with admin permissions on purpose - a name is taken
+     * by an environment the caller cannot see just as much as by one it can, and so is a slot.
+     */
+    private fun validateCreate(
+        tenant: TenantId,
+        name: String,
+    ): List<ErrorMessage> {
+        val errors = validateName(name)
+        if (errors.isNotEmpty()) {
+            return errors
+        }
+
+        val existing = repository.list(tenant, adminPermissions())
+
+        return when {
+            existing.any { it.name.name == name } ->
+                listOf(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "an environment with this name already exists"))
+
+            existing.size >= MAX_ENVIRONMENTS_PER_TENANT ->
+                listOf(
+                    ErrorMessage(
+                        ErrorCodes.LIMIT_REACHED,
+                        "name",
+                        "an organization can have at most $MAX_ENVIRONMENTS_PER_TENANT environments",
+                    ),
+                )
+
+            else -> emptyList()
+        }
+    }
+
     @Transactional
     fun create(
         tenant: TenantId,
@@ -61,7 +106,7 @@ class EnvironmentService(
         publicDefault: Boolean,
         permissions: ResourcePermissions,
     ): EnvironmentEntity {
-        validateName(name).throwIfInvalid()
+        validateCreate(tenant, name).throwIfInvalid()
 
         val environment =
             repository.create(

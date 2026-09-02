@@ -1,12 +1,16 @@
 package de.solidblocks.cloud.backend.environment
 
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTestWithRotatedKeys
+import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.ints.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -127,6 +131,49 @@ class EnvironmentServiceTest
             environmentService
                 .backupEncryptionKey(created.id, adminPermissions())
                 .shouldNotBeNull() shouldMatch "[0-9a-f]{64}"
+        }
+
+        @Test
+        fun `create refuses a name a second environment of the tenant already has`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
+            val name = randomName("environment")
+            environmentService.create(tenant.id, name, publicDefault = false, permissions = adminPermissions())
+
+            val exception =
+                shouldThrow<ValidationErrorsException> {
+                    environmentService.create(tenant.id, name, publicDefault = false, permissions = adminPermissions())
+                }
+
+            exception.errors.single().code shouldBe ErrorCodes.NAME_TAKEN
+            // the same name in a second tenant is a different environment, so it is free there
+            val other = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
+            environmentService.create(other.id, name, publicDefault = false, permissions = adminPermissions())
+        }
+
+        @Test
+        fun `create refuses the environment past the tenant's limit`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
+            repeat(MAX_ENVIRONMENTS_PER_TENANT) {
+                environmentService.create(
+                    tenant = tenant.id,
+                    name = randomName("environment"),
+                    publicDefault = false,
+                    permissions = adminPermissions(),
+                )
+            }
+
+            val exception =
+                shouldThrow<ValidationErrorsException> {
+                    environmentService.create(
+                        tenant = tenant.id,
+                        name = randomName("environment"),
+                        publicDefault = false,
+                        permissions = adminPermissions(),
+                    )
+                }
+
+            exception.errors.single().code shouldBe ErrorCodes.LIMIT_REACHED
+            environmentService.list(tenant.id, adminPermissions()) shouldHaveSize MAX_ENVIRONMENTS_PER_TENANT
         }
 
         @Test

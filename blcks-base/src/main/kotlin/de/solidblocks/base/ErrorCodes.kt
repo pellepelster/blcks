@@ -41,6 +41,9 @@ enum class ErrorCodes {
     /** A name that has to be unique is already in use. */
     NAME_TAKEN,
 
+    /** The tenant already holds as many of these as it may hold. */
+    LIMIT_REACHED,
+
     /** Registration was refused because the account already exists. */
     USER_EXISTS,
 

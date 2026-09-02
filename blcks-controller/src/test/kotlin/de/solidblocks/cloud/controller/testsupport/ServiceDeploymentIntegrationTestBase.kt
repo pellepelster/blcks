@@ -168,25 +168,48 @@ abstract class ServiceDeploymentIntegrationTestBase(
         )
     }
 
+    /** The tenant's environments, as the api lists them. */
+    protected fun environments(api: ApiClient): List<JsonNode> =
+        api
+            .get("/api/v1/environments")
+            .successful()
+            .json()
+            .toList()
+
     /**
-     * Deploys [service] into the tenant's environment onto a server of [serverTypeName], and
-     * returns once the machine is up, the roles have run and the controller can reach it. From the
-     * post on, the jobs take over: the deployment's diff finds the machine missing at the
-     * provider, schedules the apply, and the apply creates and boots it.
+     * The environment the tenant was registered with - the one every deployment lands in unless a
+     * test names another. Read by the flag rather than by being the only one, so it stays the
+     * right answer for a test that added an environment of its own.
+     */
+    protected fun defaultEnvironment(api: ApiClient): JsonNode = environments(api).single { it["publicDefault"].asBoolean() }
+
+    /**
+     * Adds an environment to the tenant through the api, the way the console does. Only the name
+     * is chosen; what the environment carries - its keys, its certificate authorities, its bucket
+     * and its jobs - the controller creates with it.
+     */
+    protected fun createEnvironment(
+        api: ApiClient,
+        name: String,
+    ): JsonNode = api.post("/api/v1/environments", mapOf("name" to name)).successful().json()
+
+    /**
+     * Deploys [service] into [environment] onto a server of [serverTypeName], and returns once the
+     * machine is up, the roles have run and the controller can reach it. From the post on, the
+     * jobs take over: the deployment's diff finds the machine missing at the provider, schedules
+     * the apply, and the apply creates and boots it.
+     *
+     * [environment] defaults to the tenant's default one; a test that deploys somewhere else
+     * passes what [createEnvironment] returned.
      */
     protected fun deploy(
         api: ApiClient,
         tenant: TenantEntity,
         service: JsonNode,
+        environment: JsonNode = defaultEnvironment(api),
     ): Deployed {
         val serviceId = service["id"].asText()
 
-        val environment =
-            api
-                .get("/api/v1/environments")
-                .successful()
-                .json()
-                .single()
         val serverType =
             api
                 .get("/api/v1/server-types")
