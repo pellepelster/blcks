@@ -28,9 +28,9 @@
 
           <dt class="label-mono">{{ t().postgresql.connection.password }}</dt>
           <dd class="font-mono">
-            <span #passwordText>{{ service.password }}</span>
+            <span #passwordText>{{ password() }}</span>
             <blcks-copy-button
-              [text]="service.password"
+              [text]="password()"
               [selectTarget]="passwordText"
               [label]="t().postgresql.connection.copyPassword"
             />

@@ -25,6 +25,7 @@ import de.solidblocks.cloud.model.deployments.DeploymentsRepository
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentsRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
 import org.springframework.context.annotation.Lazy
@@ -36,6 +37,11 @@ import org.springframework.transaction.annotation.Transactional
  * points at the server it runs on. The server is chosen once, on the first deployment of a
  * service/environment pair - every later deployment of the pair inherits it, so a service stays
  * on its server in an environment.
+ *
+ * The pair itself is a row of its own
+ * ([de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentEntity]), created here by its
+ * first deployment. It owns what outlives a single rollout - the machine, and the secrets the
+ * service's clients already hold - so a redeployment finds them rather than minting new ones.
  *
  * The version is the whole of what a deployment says about the service: the settings and the
  * artifact both live in that version's configuration document, so there is nothing else to
@@ -53,6 +59,7 @@ class DeploymentService(
     private val activityLogService: ActivityLogService,
     private val jobManager: JobManager,
     private val ansibleEventsService: AnsibleEventsService,
+    private val serviceEnvironmentsRepository: ServiceEnvironmentsRepository,
     private val deploymentsConfiguration: SolidblocksDeploymentsConfiguration,
 ) {
     private val logger = KotlinLogging.logger {}
@@ -152,12 +159,16 @@ class DeploymentService(
             }
         }
 
+        val manager = serviceManagerRegistry.byType(entity.type)
+        val configuration = serviceService.getConfiguration(service, permissions, effectiveVersion).orEmpty()
+
         // What the service needs before it can run is the manager's to state, and the version the
         // deployment would pin is what has to satisfy it - not whatever was configured since.
-        serviceManagerRegistry.byType(entity.type)?.let { manager ->
-            val configuration = serviceService.getConfiguration(service, permissions, effectiveVersion).orEmpty()
-            manager.validateOnDeploy(entity, configuration).throwIfInvalid()
-        }
+        manager?.validateOnDeploy(entity, configuration)?.throwIfInvalid()
+
+        // The pair before the machine: the machine's own wireguard identity is scoped to the pair,
+        // so there has to be one to scope it to.
+        val serviceEnvironment = serviceEnvironmentsRepository.create(service, environment, permissions)
 
         // Whether a deployment of this type runs on a machine at all is the type's own answer, and
         // the first deployment of a pair is the only one that chooses it: later ones inherit the
@@ -194,7 +205,10 @@ class DeploymentService(
                         ),
                     )
 
-                serverType != null -> serverService.createForDeployment(environmentEntity, entity, serverType, permissions).server.id
+                serverType != null ->
+                    serverService
+                        .createForDeployment(environmentEntity, entity, serverType, serviceEnvironment, permissions)
+                        .server.id
 
                 alreadyDeployed -> null
 
@@ -211,6 +225,15 @@ class DeploymentService(
                         ),
                     )
             }
+
+        // The pair keeps the machine its first deployment chose, so a caller that has the pair -
+        // the wireguard identity is read through it - does not have to walk the deployments to
+        // find out which machine it means.
+        server?.let { serviceEnvironmentsRepository.updateServer(serviceEnvironment.id, it) }
+
+        // Mints what the rollout needs and the pair keeps. Before the deployment row, so a failure
+        // here leaves no deployment behind, and inside this transaction either way.
+        manager?.beforeDeploy(serviceEnvironment, configuration, permissions)
 
         val deployment = deploymentsRepository.create(service, environment, permissions, effectiveVersion, server)
         activityLogService.log(

@@ -70,13 +70,14 @@ describe('PostgresqlStandaloneView', () => {
     version: 17,
     port: 5432,
     superuser: 'rds',
-    password: 'secret',
     connections: [
       {
         environmentId: 'env-default',
         environmentName: 'default',
         deployment: 'dep-1',
         host: '10.0.0.1',
+        password: 'secret',
+        databases: [],
       },
     ],
   };
@@ -194,12 +195,17 @@ describe('PostgresqlStandaloneView', () => {
           environmentName: 'prod',
           deployment: 'dep-prod',
           host: '10.0.0.9',
+          // each environment runs a cluster of its own, so each has its own password
+          password: 'prod-secret',
+          databases: [],
         },
         {
           environmentId: 'env-dev',
           environmentName: 'dev',
           deployment: 'dep-dev',
           host: '10.0.0.1',
+          password: 'dev-secret',
+          databases: [],
         },
       ],
     });
@@ -218,9 +224,10 @@ describe('PostgresqlStandaloneView', () => {
     select.dispatchEvent(new Event('change'));
     harness.detectChanges();
 
-    // the other environment is another machine, reached at another address
+    // the other environment is another machine, reached at another address and with its own
+    // password - a credential of one environment never opens the other
     expect(el.textContent).toContain('10.0.0.1');
-    expect(el.textContent).toContain('postgresql://rds:secret@10.0.0.1:5432/postgres');
+    expect(el.textContent).toContain('postgresql://rds:dev-secret@10.0.0.1:5432/postgres');
   });
 
   it('shows the connection details on the connection tab', async () => {

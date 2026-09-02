@@ -3,6 +3,8 @@ package de.solidblocks.cloud.controller.services.pages
 import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.RandomSecrets
+import de.solidblocks.base.entities.EnvironmentId
+import de.solidblocks.base.entities.ServiceEnvironmentId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
@@ -28,7 +30,10 @@ import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.references.TenantEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
+import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
+import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentEntity
+import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentsRepository
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.core.secret.SecretService
 import de.solidblocks.s3.storage.BinaryStorageS3Backend
@@ -55,6 +60,7 @@ class PagesService(
     private val secretService: SecretService,
     private val domainService: DomainService,
     private val s3StorageBackend: S3StorageBackend,
+    private val serviceEnvironmentsRepository: ServiceEnvironmentsRepository,
 ) : ServiceManager {
     private val logger = KotlinLogging.logger {}
 
@@ -193,9 +199,28 @@ class PagesService(
         configuration: Map<String, Any>,
         permissions: ResourcePermissions,
     ) {
-        secretService.create(SecretType.ServiceAccessKey, service.id, RandomSecrets.urlSafeToken())
-        secretService.create(SecretType.ServiceSecretKey, service.id, RandomSecrets.urlSafeToken())
         reconcileAfterCommit()
+    }
+
+    /**
+     * Mints the key pair that publishes to this environment's bucket, once per environment the
+     * page is deployed into. One environment's content is not the other's, so neither is the key
+     * that writes it: a key handed out for staging cannot publish over what production serves.
+     */
+    override fun beforeDeploy(
+        serviceEnvironment: ServiceEnvironmentEntity,
+        configuration: Map<String, Any>,
+        permissions: ResourcePermissions,
+    ) {
+        // each half on its own, so a pair that somehow holds one of them keeps it rather than
+        // failing the deployment on the active-generation index
+        if (secretService.get(SecretType.ServiceAccessKey, serviceEnvironment.id) == null) {
+            secretService.create(SecretType.ServiceAccessKey, serviceEnvironment.id, RandomSecrets.urlSafeToken())
+        }
+
+        if (secretService.get(SecretType.ServiceSecretKey, serviceEnvironment.id) == null) {
+            secretService.create(SecretType.ServiceSecretKey, serviceEnvironment.id, RandomSecrets.urlSafeToken())
+        }
     }
 
     private fun reconcileAfterCommit() {
@@ -260,11 +285,24 @@ class PagesService(
         return removed + assigned
     }
 
-    fun credentials(id: ServiceId): PageCredentials? {
+    /**
+     * The keys that publish to one environment's bucket. Null while the page has never been
+     * deployed into that environment - there is no bucket to publish to yet either.
+     */
+    fun credentials(id: ServiceEnvironmentId): PageCredentials? {
         val accessKey = secretService.get(SecretType.ServiceAccessKey, id) ?: return null
         val secretKey = secretService.get(SecretType.ServiceSecretKey, id) ?: return null
         return PageCredentials(accessKey, secretKey)
     }
+
+    /** The same, for a page addressed by the service and environment its bucket belongs to. */
+    fun credentials(
+        service: ServiceId,
+        environment: EnvironmentId,
+        permissions: ResourcePermissions,
+    ): PageCredentials? = serviceEnvironmentsRepository.get(service, environment, permissions)?.let { credentials(it.id) }
+
+    private fun credentials(page: PageBucket): PageCredentials? = credentials(page.service.id, page.environment.id, adminPermissions())
 
     /**
      * What a bucket name stands for: the page, and the environment whose content it holds.
@@ -329,7 +367,7 @@ class PagesService(
         accessKeyId: String,
     ): String? {
         val page = pageForBucket(bucket) ?: return null
-        val credentials = credentials(page.service.id) ?: return null
+        val credentials = credentials(page) ?: return null
         return credentials.secretKey.takeIf { credentials.accessKey == accessKeyId }
     }
 

@@ -222,7 +222,14 @@ class JavaSpringServiceResourceGroupTest
                         PostgresqlStandaloneServiceConfig.DATABASES to emptyList<Any>(),
                     ),
                 )
-            secretService.create(SecretType.ServicePostgresqlPassword, database.id, "super-secret")
+            // the linked instance's own pair: its password belongs to the environment it runs in
+            val databaseEnvironment =
+                modelTestbed.serviceEnvironmentsRepository.create(
+                    database.id,
+                    fixture.environment.id,
+                    adminPermissions(),
+                )
+            secretService.create(SecretType.ServicePostgresqlSuperuserPassword, databaseEnvironment.id, "super-secret")
             modelTestbed.serversRepository.updateIpAddresses(fixture.server.id, "10.0.0.5", null, adminPermissions())
             modelTestbed.deploymentsRepository.create(
                 database.id,

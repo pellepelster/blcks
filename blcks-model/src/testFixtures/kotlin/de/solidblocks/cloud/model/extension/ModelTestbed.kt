@@ -18,6 +18,7 @@ import de.solidblocks.cloud.model.db.tables.references.SERVICES
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_ARTIFACTS
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_CONFIGURATIONS
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_DOMAINS
+import de.solidblocks.cloud.model.db.tables.references.SERVICE_ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_LINKS
 import de.solidblocks.cloud.model.db.tables.references.SHEDLOCK
 import de.solidblocks.cloud.model.db.tables.references.TAKEOUTS
@@ -40,6 +41,8 @@ import de.solidblocks.cloud.model.servers.ServersRepository
 import de.solidblocks.cloud.model.servertypes.DiskType
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
 import de.solidblocks.cloud.model.servertypes.ServerTypesRepository
+import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentEntity
+import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentsRepository
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.services.ServicesRepository
 import de.solidblocks.cloud.model.tenants.TenantEntity
@@ -63,6 +66,7 @@ class ModelTestbed(
     val providersRepository = applicationContext.getBean(ProvidersRepository::class.java)
     val secretsRepository = applicationContext.getBean(SecretsRepository::class.java)
     val domainsRepository = applicationContext.getBean(DomainsRepository::class.java)
+    val serviceEnvironmentsRepository = applicationContext.getBean(ServiceEnvironmentsRepository::class.java)
 
     /**
      * One transaction with the deferrable checks pushed to its end: services and
@@ -136,6 +140,11 @@ class ModelTestbed(
                 adminPermissions(),
             )
 
+        // The pair the deployments of this fixture target, pinned to its server the way the first
+        // deployment of a pair pins it. It is the scope the fixture's secrets are kept under.
+        val serviceEnvironment =
+            serviceEnvironmentsRepository.create(service.id, environment.id, adminPermissions(), server.id)
+
         return ServiceFixture(
             tenant = tenant,
             resourceGroup = resourceGroup.resourceGroup,
@@ -144,6 +153,7 @@ class ModelTestbed(
             serverType = serverType.serverType,
             environment = environment,
             server = server,
+            serviceEnvironment = serviceEnvironment,
         )
     }
 
@@ -180,6 +190,8 @@ class ModelTestbed(
         val serverType: ServerTypeEntity,
         val environment: EnvironmentEntity,
         val server: EnvironmentServerEntity,
+        /** The service/environment pair, and so the scope the fixture's per-pair secrets belong to. */
+        val serviceEnvironment: ServiceEnvironmentEntity,
     )
 
     companion object {
@@ -191,6 +203,8 @@ class ModelTestbed(
                 TAKEOUTS,
                 // deployments own the server link (fk_deployments_server), so they go before servers
                 DEPLOYMENTS,
+                // the pairs reference servers, so they go before them and after the secrets above
+                SERVICE_ENVIRONMENTS,
                 SERVERS,
                 SERVICE_DOMAINS,
                 SERVICE_LINKS,

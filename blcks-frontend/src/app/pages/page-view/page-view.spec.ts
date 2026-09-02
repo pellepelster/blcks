@@ -72,6 +72,8 @@ describe('PageView', () => {
         // the page's own host first, then the domains connected to this environment
         endpoints: ['http://my-site.tenant1.blcks.local', 'http://example.com'],
         deployed: true,
+        accessKey: 'the-access-key',
+        secretKey: 'the-secret-key',
       },
       {
         environment: { id: 'environment-2', resourceId: 'env0000000002', name: 'staging' },
@@ -79,11 +81,11 @@ describe('PageView', () => {
         // neither the tenant's default nor a domain of its own: nothing routes here
         endpoints: [],
         deployed: false,
+        accessKey: '',
+        secretKey: '',
       },
     ],
     s3Endpoint: 'http://s3.blcks.local',
-    accessKey: 'the-access-key',
-    secretKey: 'the-secret-key',
   };
 
   function flushCommon(page: Record<string, unknown> = PAGE): void {

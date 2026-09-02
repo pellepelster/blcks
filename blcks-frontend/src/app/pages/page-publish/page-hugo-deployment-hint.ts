@@ -10,10 +10,10 @@ import { CopyButton } from '../../shared';
  * and the address it is served under. The snippets are built in {@link snippet}
  * and {@link deploySnippet} so the rendered and the copied text cannot drift apart.
  *
- * Each environment holds its own content and so has its own bucket, so the snippet is built for
- * the environment the publish tab is set to - the tab owns that control, see the rule about a
- * tab's controls in doc/architecture/FRONTEND.md. The credentials are the page's own and are the
- * same for every environment.
+ * Each environment holds its own content and so has its own bucket and its own credentials, so the
+ * snippet is built for the environment the publish tab is set to - the tab owns that control, see
+ * the rule about a tab's controls in doc/architecture/FRONTEND.md. A key published to staging with
+ * cannot write over what production serves.
  */
 @Component({
   selector: 'blcks-page-hugo-deployment-hint',
@@ -28,11 +28,12 @@ export class PageHugoDeploymentHint {
   /** The environment the publish tab is set to; the snippet publishes to its bucket. */
   readonly environmentId = input.required<string>();
 
-  protected readonly bucket = computed(
-    () =>
-      this.page()?.environments.find((entry) => entry.environment.id === this.environmentId())
-        ?.bucket ?? '',
+  /** The publish tab's environment: the bucket to write to, and the keys that may write to it. */
+  private readonly environment = computed(() =>
+    this.page()?.environments.find((entry) => entry.environment.id === this.environmentId()),
   );
+
+  protected readonly bucket = computed(() => this.environment()?.['bucket'] ?? '');
 
   protected readonly snippet = computed(() => {
     const page = this.page();
@@ -49,13 +50,13 @@ export class PageHugoDeploymentHint {
 
   // hugo takes the S3 credentials from the AWS environment variables
   protected readonly deploySnippet = computed(() => {
-    const page = this.page();
-    if (!page) {
+    const environment = this.environment();
+    if (!environment) {
       return '';
     }
     return [
-      `AWS_ACCESS_KEY_ID=${page.accessKey} \\`,
-      `AWS_SECRET_ACCESS_KEY=${page.secretKey} \\`,
+      `AWS_ACCESS_KEY_ID=${environment['accessKey']} \\`,
+      `AWS_SECRET_ACCESS_KEY=${environment['secretKey']} \\`,
       'AWS_REGION=blcks \\',
       'hugo deploy --target blcks',
     ].join('\n');

@@ -30,6 +30,8 @@ import de.solidblocks.base.entities.ServerName
 import de.solidblocks.base.entities.ServerResourceId
 import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.ServerTypeName
+import de.solidblocks.base.entities.ServiceEnvironmentId
+import de.solidblocks.base.entities.ServiceEnvironmentResourceId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.ServiceName
 import de.solidblocks.base.entities.ServiceResourceId
@@ -81,6 +83,7 @@ import de.solidblocks.cloud.model.servers.ServerEntity
 import de.solidblocks.cloud.model.servers.TenantServerEntity
 import de.solidblocks.cloud.model.servertypes.DiskType
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
+import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentEntity
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.services.ServiceStatus
 import de.solidblocks.cloud.model.status.HealthEntity
@@ -244,6 +247,12 @@ class LogTextTest {
     @Test
     fun `DeploymentEntity names itself by its service and environment`() {
         DEPLOYMENT shouldBeAndPrint "deployment of website/production"
+    }
+
+    /** Named after its two parents, which is the whole of what the pair is. */
+    @Test
+    fun `ServiceEnvironmentEntity names itself by its service and environment`() {
+        SERVICE_ENVIRONMENT shouldBeAndPrint "service 'website' in environment 'production'"
     }
 
     @Test
@@ -890,6 +899,17 @@ class LogTextTest {
                 status = StatusEntity(StatusId(ID), ID, DeploymentStatus.ok, TIMESTAMP),
             )
 
+        private val SERVICE_ENVIRONMENT =
+            ServiceEnvironmentEntity(
+                id = ServiceEnvironmentId(ID),
+                resourceId = ServiceEnvironmentResourceId("service-environment-rid"),
+                service = SERVICE_REFERENCE,
+                environment = ENVIRONMENT_REFERENCE,
+                server = SERVER_REFERENCE,
+                created = TIMESTAMP,
+                updated = null,
+            )
+
         private val DOMAIN =
             DomainEntity(
                 id = DomainId(ID),
@@ -1013,16 +1033,20 @@ class LogTextTest {
                 HETZNER_SERVER_LOOKUP,
                 SSH_PRIVATE_KEY,
                 "rds",
-                SecretLookup(SecretType.ServicePostgresqlPassword, ServiceId(ID)),
+                SecretLookup(SecretType.ServicePostgresqlSuperuserPassword, ServiceEnvironmentId(ID)),
             )
 
         private val POSTGRESQL_OWNER =
-            PostgresqlUser("orders", SecretLookup(SecretType.ServicePostgresqlUserPassword("orders"), ServiceId(ID)), POSTGRESQL_INSTANCE)
+            PostgresqlUser(
+                "orders",
+                SecretLookup(SecretType.ServicePostgresqlUserPassword("orders"), ServiceEnvironmentId(ID)),
+                POSTGRESQL_INSTANCE,
+            )
 
         private val POSTGRESQL_USER =
             PostgresqlUser(
                 "reporting",
-                SecretLookup(SecretType.ServicePostgresqlUserPassword("reporting"), ServiceId(ID)),
+                SecretLookup(SecretType.ServicePostgresqlUserPassword("reporting"), ServiceEnvironmentId(ID)),
                 POSTGRESQL_INSTANCE,
             )
 

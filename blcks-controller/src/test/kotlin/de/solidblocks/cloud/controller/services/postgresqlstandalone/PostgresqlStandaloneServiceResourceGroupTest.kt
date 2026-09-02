@@ -76,7 +76,7 @@ class PostgresqlStandaloneServiceResourceGroupTest
         @Test
         fun `the roles fingerprint the same however often the group is built`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
-            secretService.create(SecretType.ServicePostgresqlPassword, fixture.service.id, "instance-secret")
+            secretService.create(SecretType.ServicePostgresqlSuperuserPassword, fixture.serviceEnvironment.id, "instance-secret")
             // the fixture's document names no version, and a manager refuses to read one without
             val version =
                 modelTestbed.servicesRepository
@@ -109,7 +109,7 @@ class PostgresqlStandaloneServiceResourceGroupTest
             val fixture = modelTestbed.serviceFixture()
             // the password the manager creates on create; the fixture's service was written by the
             // repository, which knows nothing about service types
-            secretService.create(SecretType.ServicePostgresqlPassword, fixture.service.id, "instance-secret")
+            secretService.create(SecretType.ServicePostgresqlSuperuserPassword, fixture.serviceEnvironment.id, "instance-secret")
             val version =
                 modelTestbed.servicesRepository
                     .update(fixture.service.id, mapOf(PostgresqlStandaloneServiceConfig.VERSION to "17"), adminPermissions())!!
@@ -171,7 +171,7 @@ class PostgresqlStandaloneServiceResourceGroupTest
         @Test
         fun `the shipper reads the unit the role installs for the version that was chosen`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
-            secretService.create(SecretType.ServicePostgresqlPassword, fixture.service.id, "instance-secret")
+            secretService.create(SecretType.ServicePostgresqlSuperuserPassword, fixture.serviceEnvironment.id, "instance-secret")
             val version =
                 modelTestbed.servicesRepository
                     .update(fixture.service.id, mapOf(PostgresqlStandaloneServiceConfig.VERSION to "16"), adminPermissions())!!
@@ -229,7 +229,7 @@ class PostgresqlStandaloneServiceResourceGroupTest
         @Test
         fun `the databases and users the configuration names are provisioned inside the instance`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
-            secretService.create(SecretType.ServicePostgresqlPassword, fixture.service.id, "instance-secret")
+            secretService.create(SecretType.ServicePostgresqlSuperuserPassword, fixture.serviceEnvironment.id, "instance-secret")
             val version =
                 modelTestbed.servicesRepository
                     .update(
@@ -292,7 +292,7 @@ class PostgresqlStandaloneServiceResourceGroupTest
             // every role's password is the service's own secret for that role
             resources.filterIsInstance<PostgresqlUser>().forEach {
                 it.password.type shouldBe SecretType.ServicePostgresqlUserPassword(it.name)
-                it.password.scope shouldBe fixture.service.id
+                it.password.scope shouldBe fixture.serviceEnvironment.id
             }
 
             // nothing inside the cluster is attempted before the role installed it
@@ -312,7 +312,7 @@ class PostgresqlStandaloneServiceResourceGroupTest
         @Test
         fun `a user two databases share is one role with a grant on each`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
-            secretService.create(SecretType.ServicePostgresqlPassword, fixture.service.id, "instance-secret")
+            secretService.create(SecretType.ServicePostgresqlSuperuserPassword, fixture.serviceEnvironment.id, "instance-secret")
             val version =
                 modelTestbed.servicesRepository
                     .update(

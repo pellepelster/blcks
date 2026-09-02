@@ -2,7 +2,6 @@ package de.solidblocks.cloud.controller.services.pages
 
 import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.SolidblocksBaseConfiguration
-import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.deployment.DeploymentService
@@ -21,6 +20,7 @@ import de.solidblocks.cloud.controller.services.pages.model.UpdatePageRequest
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
+import de.solidblocks.cloud.controller.testsupport.deployPage
 import de.solidblocks.cloud.controller.testsupport.permissions
 import de.solidblocks.cloud.controller.testsupport.seedOkStatus
 import de.solidblocks.cloud.controller.testsupport.tenantPrincipal
@@ -28,6 +28,7 @@ import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentsRepository
 import de.solidblocks.cloud.model.services.ServiceStatus
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import io.kotest.assertions.throwables.shouldThrow
@@ -61,6 +62,7 @@ class PagesControllerTest
         private val deploymentService: DeploymentService,
         private val pageMetricsService: PageMetricsService,
         private val environmentStatusService: ServiceEnvironmentStatusService,
+        private val serviceEnvironmentsRepository: ServiceEnvironmentsRepository,
     ) {
         private val controller =
             PagesController(
@@ -90,6 +92,9 @@ class PagesControllerTest
             val page = serviceService.create(tenant.id, "pages", "with-status", emptyMap(), tenant.permissions)
             serviceService.create(tenant.id, "pages", "without-status", emptyMap(), tenant.permissions)
             seedOkStatus(entityStatusService, entityHealthService, page, ServiceStatus.ok)
+            // the keys come with the deployment, so the page has to run somewhere to have any
+            val serviceEnvironment =
+                deployPage(deploymentService, environmentService, serviceEnvironmentsRepository, tenant, page)
 
             val pages = controller.list(tenantPrincipal(tenant)).associateBy { it.name }
 
@@ -99,9 +104,9 @@ class PagesControllerTest
             pages["with-status"]!!.environments.map { it.bucket } shouldBe
                 listOf("${tenant.name.name}-${ModelConstants.DEFAULT_ENVIRONMENT_NAME}-with-status")
             pages["with-status"]!!.s3Endpoint shouldBe caddyProxyManager.s3Endpoint
-            val credentials = pagesService.credentials(page.id)!!
-            pages["with-status"]!!.accessKey shouldBe credentials.accessKey
-            pages["with-status"]!!.secretKey shouldBe credentials.secretKey
+            val credentials = pagesService.credentials(serviceEnvironment.id)!!
+            pages["with-status"]!!.environments.single().accessKey shouldBe credentials.accessKey
+            pages["with-status"]!!.environments.single().secretKey shouldBe credentials.secretKey
             pages["with-status"]!!.health shouldBe "healthy"
             pages["without-status"]!!.status shouldBe ServiceStatus.unknown
             pages["without-status"]!!.health shouldBe "unknown"
@@ -125,8 +130,9 @@ class PagesControllerTest
             response.environments.single().endpoints shouldBe
                 listOf("http://${caddyProxyManager.pageHost(tenant.name.name, "fresh")}")
             response.domains.shouldBeEmpty()
-            val created = serviceService.get(ServiceId(UUID.fromString(response.id)), tenant.permissions)!!
-            response.accessKey shouldBe pagesService.credentials(created.id)!!.accessKey
+            // and no keys either: they are minted by the first deployment into an environment
+            response.environments.single().accessKey shouldBe ""
+            response.environments.single().secretKey shouldBe ""
             controller.list(tenantPrincipal(tenant)).map { it.name } shouldBe listOf("fresh")
         }
 

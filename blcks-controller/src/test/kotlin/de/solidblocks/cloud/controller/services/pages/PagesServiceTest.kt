@@ -12,6 +12,7 @@ import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.service.model.TextConfigurationOption
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.model.references.TenantEntityReference
+import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentsRepository
 import de.solidblocks.core.secret.SecretService
 import de.solidblocks.s3.storage.S3StorageBackend
 import io.kotest.matchers.booleans.shouldBeTrue
@@ -33,6 +34,7 @@ class PagesServiceTest {
             mock(SecretService::class.java),
             mock(DomainService::class.java),
             mock(S3StorageBackend::class.java),
+            mock(ServiceEnvironmentsRepository::class.java),
         )
 
     @Test

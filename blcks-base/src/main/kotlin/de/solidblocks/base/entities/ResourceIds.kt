@@ -37,6 +37,10 @@ class ServiceResourceId(
     id: String,
 ) : EntityResourceId(id)
 
+class ServiceEnvironmentResourceId(
+    id: String,
+) : EntityResourceId(id)
+
 class DeploymentResourceId(
     id: String,
 ) : EntityResourceId(id)

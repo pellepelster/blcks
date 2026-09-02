@@ -61,13 +61,18 @@ class ServiceLinkServiceTest
                             },
                     ),
                 )
-            secretService.create(SecretType.ServicePostgresqlPassword, service.id, "super-secret")
+            // the instance in the fixture's environment, which is the scope its passwords are
+            // kept under - the same instance in another environment has its own
+            val serviceEnvironment =
+                modelTestbed.serviceEnvironmentsRepository.create(service.id, fixture.environment.id, adminPermissions())
+
+            secretService.create(SecretType.ServicePostgresqlSuperuserPassword, serviceEnvironment.id, "super-secret")
             databases.forEach { database ->
-                secretService.create(SecretType.ServicePostgresqlUserPassword(database), service.id, "$database-secret")
+                secretService.create(SecretType.ServicePostgresqlUserPassword(database), serviceEnvironment.id, "$database-secret")
                 // the admin user blcks creates with the database, which is what a link hands over
                 secretService.create(
                     SecretType.ServicePostgresqlUserPassword(PostgresqlStandaloneServiceConfig.adminUser(database)),
-                    service.id,
+                    serviceEnvironment.id,
                     "$database-admin-secret",
                 )
             }

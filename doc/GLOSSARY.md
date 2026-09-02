@@ -86,6 +86,10 @@ one or more of admin, read and write. Admin includes read and write.
 
 ## Deployments and machines
 
+**service environment** - A service as it exists in one environment. The first
+deployment of the pair makes it. It holds what stays the same across rollouts:
+the server, and the secrets of that service in that environment.
+
 **deployment** - One rollout of a service into an environment. A deployment holds
 the configuration version to roll out, and usually owns a server.
 
@@ -209,7 +213,10 @@ or `caddy`. One subsystem owns each data type.
 takeout, and downloads it when it is complete.
 
 **secret** - A value that blcks keeps encrypted, such as an SSH key or a
-password. A secret has a type and an owning entity.
+password. A secret has a type and one owning entity. The owner can be a
+provider, an environment, a server or a service environment. A secret of a
+service environment belongs to that service in that one environment only, so
+two environments of a service do not share it.
 
 ## The provisioner
 

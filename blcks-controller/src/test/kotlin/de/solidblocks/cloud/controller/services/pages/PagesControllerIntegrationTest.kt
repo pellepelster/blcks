@@ -178,7 +178,11 @@ class PagesControllerIntegrationTest
                     ),
                 )
 
-            val (exitCode, output) = deploy(site, pagesService.credentials(page.id)!!)
+            // the keys the deploy signs with are minted by putting the page into the environment
+            deploymentService.create(page.id, environment.id, null, ResourcePermissions.tenantPermissions(tenant.name))
+            val credentials = pagesService.credentials(page.id, environment.id, adminPermissions())!!
+
+            val (exitCode, output) = deploy(site, credentials)
             withClue(output) { exitCode shouldBe 0 }
 
             // the deployed files were written to disk by the filesystem storage backend,
