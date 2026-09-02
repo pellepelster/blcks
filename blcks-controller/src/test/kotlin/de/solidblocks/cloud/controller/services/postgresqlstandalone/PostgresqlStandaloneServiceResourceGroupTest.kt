@@ -235,8 +235,12 @@ class PostgresqlStandaloneServiceResourceGroupTest
             pgbackrest.region shouldBe awsConfiguration.region
             // the region's own endpoint: the global one answers a bucket elsewhere with a redirect
             pgbackrest.endpoint shouldBe "s3.${awsConfiguration.region}.amazonaws.com"
-            // left to the role, which files a repository under its instance id and major version
-            pgbackrest.repoPath shouldBe null
+            // the tenant tree, so the instances sharing this bucket cannot write into each
+            // other's repository; the major version is last because a backup restores only
+            // into the version it was taken from
+            pgbackrest.repoPath shouldBe
+                "/tenants/${fixture.tenant.resourceId.id}/environments/${fixture.environment.resourceId.id}" +
+                "/services/${fixture.service.resourceId.id}/pgbackrest/17"
         }
 
         /** Backups are encrypted or they are not taken; the passphrase is not optional. */

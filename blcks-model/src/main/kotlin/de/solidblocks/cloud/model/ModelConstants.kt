@@ -150,6 +150,24 @@ object ModelConstants {
         dataType: String,
     ) = absolutePath(dataRoot(type), deploymentPath(deployment, dataType))
 
+    /**
+     * The pgBackRest repository of a [deployment], as a path inside the object storage bucket of
+     * the environment it runs in.
+     *
+     * The same tenant tree a machine's storage follows ([deploymentBackupDir]), minus the machine's
+     * root: a bucket is a root of its own. So the repository of one instance is
+     * `/tenants/<t>/environments/<e>/services/<s>/pgbackrest/<version>`, and two services sharing
+     * an environment's bucket can never write into one repository.
+     *
+     * [version] is the last segment because a cluster restores only into its own major version -
+     * the machine's data directory is separated the same way, and a repository written by one
+     * major version must not be found by another.
+     */
+    fun pgbackrestRepositoryPath(
+        deployment: DeploymentEntity,
+        version: Int,
+    ) = "/" + deploymentPath(deployment, StorageConstants.PGBACKREST_DIRECTORY, "$version").joinToString("/")
+
     /** The repository holding backups of [deploymentDataDir]'s data, below the backup root. */
     fun deploymentBackupDir(
         type: StorageType,
@@ -160,12 +178,14 @@ object ModelConstants {
     private fun deploymentPath(
         deployment: DeploymentEntity,
         dataType: String,
+        vararg below: String,
     ): List<String> {
         StorageConstants.requireValidSegment(dataType)
+        below.forEach { StorageConstants.requireValidSegment(it) }
         return StorageConstants.tenantPath(
             deployment.environment.tenant.resourceId,
             listOf(deployment.environment.resourceId, deployment.service.resourceId),
-            listOf(dataType),
+            listOf(dataType) + below,
         )
     }
 

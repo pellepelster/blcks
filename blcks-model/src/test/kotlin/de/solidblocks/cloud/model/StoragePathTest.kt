@@ -39,6 +39,7 @@ import de.solidblocks.cloud.model.status.HealthEntity
 import de.solidblocks.cloud.model.status.StatusEntity
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.util.UUID
@@ -79,6 +80,23 @@ class StoragePathTest {
     fun `a repository is the same path below the backup root`() {
         ModelConstants.deploymentBackupDir(StorageType.LOCAL, DEPLOYMENT, StorageConstants.PGBACKREST_DIRECTORY) shouldBe
             "/storage/local/backup/tenants/tenant-rid/environments/environment-rid/services/service-rid/pgbackrest"
+    }
+
+    /**
+     * The same tree, in the environment's bucket rather than on a machine: a bucket is a root of
+     * its own, so the repository path is the machine path without one.
+     */
+    @Test
+    fun `a backup repository in object storage follows the same tenant tree`() {
+        ModelConstants.pgbackrestRepositoryPath(DEPLOYMENT, version = 17) shouldBe
+            "/tenants/tenant-rid/environments/environment-rid/services/service-rid/pgbackrest/17"
+    }
+
+    /** A major version restores only into itself, so each keeps a repository of its own. */
+    @Test
+    fun `two major versions of one instance are two repositories`() {
+        ModelConstants.pgbackrestRepositoryPath(DEPLOYMENT, version = 17) shouldNotBe
+            ModelConstants.pgbackrestRepositoryPath(DEPLOYMENT, version = 18)
     }
 
     @Test

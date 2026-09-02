@@ -664,7 +664,7 @@ class PostgresqlStandaloneService(
             password = password,
             port = PORT,
             version = version,
-            pgbackrest = pgbackrestConfig(deployment),
+            pgbackrest = pgbackrestConfig(deployment, version),
         )
     }
 
@@ -682,12 +682,17 @@ class PostgresqlStandaloneService(
      * backups rather than failing to deploy - but it never runs with backups that are not
      * encrypted, so a missing passphrase turns the repository off as well.
      *
-     * The path inside the bucket is left to the role, which files a repository under its instance
-     * id and major version. That is what keeps instances sharing this bucket apart, and the major
-     * version belongs in the path because a backup restores only into the version it was taken
-     * from - which the tenant tree the rest of the storage layout is filed by does not say.
+     * The path inside the bucket follows the tenant tree a machine's storage follows, so the
+     * instances sharing this bucket never write into each other's repository and a restore onto a
+     * replacement machine finds the repository the old one wrote. [version] is the last segment,
+     * because a backup restores only into the major version it was taken from - which the tenant
+     * tree the rest of the storage layout is filed by does not say. See
+     * [ModelConstants.pgbackrestRepositoryPath].
      */
-    private fun pgbackrestConfig(deployment: DeploymentEntity): PgbackrestS3Config? {
+    private fun pgbackrestConfig(
+        deployment: DeploymentEntity,
+        version: Int,
+    ): PgbackrestS3Config? {
         val environment = deployment.environment
 
         val key = secretService.get(SecretType.EnvironmentAwsAccessKeyId, environment.id)
@@ -705,6 +710,7 @@ class PostgresqlStandaloneService(
             keySecret = keySecret,
             cipherPass = cipherPass,
             region = awsConfiguration.region,
+            repoPath = ModelConstants.pgbackrestRepositoryPath(deployment, version),
         )
     }
 
