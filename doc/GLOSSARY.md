@@ -28,6 +28,9 @@ write **provisioner resource group** when you write about the provisioner.
 
 **environment** - A place in a tenant where services run. Every tenant has a
 default environment. An environment holds servers and its own log project.
+A tenant can add more environments in the console, and it gives each new one only
+a name. The default environment stays the environment that the tenant registered
+with. A tenant can have a maximum of three environments.
 
 ## Services
 

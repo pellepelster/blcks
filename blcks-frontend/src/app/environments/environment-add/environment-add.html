@@ -1,0 +1,22 @@
+<div class="page page-narrow">
+  <form [formGroup]="form" (ngSubmit)="submit()" class="mb-3" novalidate>
+    <h1 class="mb-3">{{ t().environments.add.title }}</h1>
+
+    <blcks-form-errors [errors]="errors()" />
+
+    <div class="mb-3">
+      <blcks-input
+        [label]="t().environments.add.label"
+        [description]="t().environments.add.description"
+        field="name"
+        formControlName="name"
+        [errors]="errors()"
+      />
+    </div>
+
+    <button type="submit" class="btn btn-primary" [disabled]="submitting()">
+      {{ submitting() ? t().environments.add.submitting : t().environments.add.submit }}
+    </button>
+    <a routerLink="/environments" class="btn btn-link">{{ t().common.cancel }}</a>
+  </form>
+</div>

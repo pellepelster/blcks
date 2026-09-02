@@ -168,12 +168,25 @@ export const en = {
     list: {
       title: 'Environments',
       subtitle: 'The environments your services are deployed into.',
+      action: 'Add environment',
+      limitReached: 'An organization can have at most {max} environments.',
       errorText: 'Could not load environments.',
       emptyText: 'No environments yet.',
       column: {
         resourceId: 'Resource ID',
         default: 'Default',
       },
+    },
+    add: {
+      title: 'Add environment',
+      label: 'Environment name',
+      description:
+        'Lowercase letters, digits and hyphens, starting with a letter. It cannot be changed later.',
+      submit: 'Add environment',
+      submitting: 'Adding…',
+      invalidFormat:
+        'Must start with a letter and contain only lowercase letters, digits and hyphens.',
+      failed: 'Could not add the environment.',
     },
   },
   deployments: {

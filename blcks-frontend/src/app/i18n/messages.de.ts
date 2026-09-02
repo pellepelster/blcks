@@ -142,12 +142,25 @@ export const de: Messages = {
     list: {
       title: 'Umgebungen',
       subtitle: 'Die Umgebungen, in die deine Services ausgerollt werden.',
+      action: 'Umgebung anlegen',
+      limitReached: 'Eine Organisation kann höchstens {max} Umgebungen haben.',
       errorText: 'Umgebungen konnten nicht geladen werden.',
       emptyText: 'Noch keine Umgebungen.',
       column: {
         resourceId: 'Resource ID',
         default: 'Standard',
       },
+    },
+    add: {
+      title: 'Umgebung anlegen',
+      label: 'Name der Umgebung',
+      description:
+        'Kleinbuchstaben, Ziffern und Bindestriche, beginnend mit einem Buchstaben. Der Name kann später nicht mehr geändert werden.',
+      submit: 'Umgebung anlegen',
+      submitting: 'Wird angelegt…',
+      invalidFormat:
+        'Muss mit einem Buchstaben beginnen und darf nur Kleinbuchstaben, Ziffern und Bindestriche enthalten.',
+      failed: 'Die Umgebung konnte nicht angelegt werden.',
     },
   },
   deployments: {

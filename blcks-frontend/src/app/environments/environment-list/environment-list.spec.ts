@@ -1,8 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
 
-import { EnvironmentList } from './environment-list';
+import { EnvironmentList, MAX_ENVIRONMENTS } from './environment-list';
 import { EnvironmentResponse } from '../../api';
 
 describe('EnvironmentList', () => {
@@ -11,7 +12,7 @@ describe('EnvironmentList', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [EnvironmentList],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
     httpTesting = TestBed.inject(HttpTestingController);
   });
@@ -53,6 +54,24 @@ describe('EnvironmentList', () => {
   it('shows the empty state when there are no environments', () => {
     const el = render(() => flushList([]));
     expect(el.textContent).toContain('No environments yet');
+  });
+
+  it('offers the add action while the tenant is below the limit', () => {
+    const el = render(() => flushList([environment()]));
+    expect(el.querySelector('a.btn-primary')).not.toBeNull();
+    expect(el.textContent).toContain('Add environment');
+  });
+
+  it('replaces the add action with the limit once the tenant holds the maximum', () => {
+    const el = render(() =>
+      flushList(
+        Array.from({ length: MAX_ENVIRONMENTS }, (_, index) =>
+          environment({ id: `env-${index}`, name: `env-${index}` }),
+        ),
+      ),
+    );
+    expect(el.querySelector('a.btn-primary')).toBeNull();
+    expect(el.textContent).toContain(`at most ${MAX_ENVIRONMENTS} environments`);
   });
 
   it('shows an error state when the request fails', () => {
