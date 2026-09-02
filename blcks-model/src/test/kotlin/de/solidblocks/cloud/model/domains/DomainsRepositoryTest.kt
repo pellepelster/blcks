@@ -21,6 +21,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.dao.DuplicateKeyException
 
 @SpringBootTest(classes = [ModelTestConfiguration::class])
 @ExtendWith(ModelTestbedExtension::class)
@@ -75,6 +76,18 @@ class DomainsRepositoryTest
 
             shouldThrow<DataIntegrityViolationException> {
                 repository.create(tenant2.id, "example.com", adminPermissions())
+            }
+        }
+
+        @Test
+        fun `a resource id is unique across domains`(modelTestbed: ModelTestbed) {
+            val tenant1 = modelTestbed.tenantFixture().tenant
+            val tenant2 = modelTestbed.tenantFixture().tenant
+
+            val created = repository.create(tenant1.id, "one.example.com", adminPermissions())
+
+            shouldThrow<DuplicateKeyException> {
+                repository.create(tenant2.id, "two.example.com", adminPermissions(), resourceId = created.resourceId)
             }
         }
 

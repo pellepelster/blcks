@@ -2153,3 +2153,16 @@ databaseChangeLog:
             sql: >-
               CREATE UNIQUE INDEX idx_deployments_server_active
               ON deployments (server) WHERE superseded_by IS NULL AND deleted IS NULL
+
+  - changeSet:
+      id: domain-resource-id-unique
+      author: pelle
+      changes:
+        # every other resource id is unique; a domain's was merely declared, as a user's once was
+        - createIndex:
+            columns:
+              - column:
+                  name: resource_id
+            indexName: idx_domains_resource_id
+            tableName: domains
+            unique: true
