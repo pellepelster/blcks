@@ -102,6 +102,14 @@ replace. It is what the service runs now.
 **superseded deployment** - A deployment that a newer deployment replaced. It
 stays as history, and nothing reconciles it again.
 
+**undeploy** - Remove the active deployment of a service from an environment. The
+deployment's own reconcile loop destroys its resources; the server stays. See
+[ADR 0001](adr/0001-undeploy-through-reconciliation.md).
+
+**deleted deployment** - A deployment whose undeploy is complete. It stays as
+history, like a superseded deployment, and the service can be deployed into the
+environment again.
+
 **server** - A machine at a provider. A service environment owns the server its
 service runs on, and a server belongs to one service environment. An environment
 can also own servers of its own.
@@ -267,14 +275,14 @@ the admin API, where a person types names.
 
 ## Words we do not use
 
-| Do not write     | Write            | Why                                            |
-| ---------------- | ---------------- | ---------------------------------------------- |
-| customer         | tenant           | The account is a tenant in the model and in the API. |
-| app, application | service          | An application is what a service runs, not the service. |
-| VM, node, host   | server           | A machine of a tenant is a server.             |
-| instance         | server           | An instance is a PostgreSQL cluster.           |
-| release, rollout | deployment       | One rollout of a service is a deployment.      |
-| export, backup   | takeout          | A takeout is the archive that a tenant asks for. |
-| slug, key        | resource id      | The short id of an entity is a resource id.    |
-| credentials      | secret           | A stored, encrypted value is a secret.         |
-| bucket path      | blob path        | A file in the binary storage has a blob path.  |
+| Do not write     | Write       | Why                                                     |
+| ---------------- | ----------- | ------------------------------------------------------- |
+| customer         | tenant      | The account is a tenant in the model and in the API.    |
+| app, application | service     | An application is what a service runs, not the service. |
+| VM, node, host   | server      | A machine of a tenant is a server.                      |
+| instance         | server      | An instance is a PostgreSQL cluster.                    |
+| release, rollout | deployment  | One rollout of a service is a deployment.               |
+| export, backup   | takeout     | A takeout is the archive that a tenant asks for.        |
+| slug, key        | resource id | The short id of an entity is a resource id.             |
+| credentials      | secret      | A stored, encrypted value is a secret.                  |
+| bucket path      | blob path   | A file in the binary storage has a blob path.           |
