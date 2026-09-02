@@ -15,6 +15,7 @@ import de.solidblocks.cloud.model.db.tables.references.SERVICES
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_ARTIFACTS
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_CONFIGURATIONS
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_DOMAINS
+import de.solidblocks.cloud.model.db.tables.references.SERVICE_ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_LINKS
 import de.solidblocks.cloud.model.db.tables.references.TAKEOUTS
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
@@ -83,6 +84,13 @@ class TenantPurgeRepository(
                 .where(DEPLOYMENTS.SERVICE.`in`(serviceIds).or(DEPLOYMENTS.ENVIRONMENT.`in`(environments)))
                 .fetch(DEPLOYMENTS.ID)
                 .filterNotNull()
+        val serviceEnvironments =
+            dsl
+                .select(SERVICE_ENVIRONMENTS.ID)
+                .from(SERVICE_ENVIRONMENTS)
+                .where(SERVICE_ENVIRONMENTS.TENANT.eq(tenant.uuid))
+                .fetch(SERVICE_ENVIRONMENTS.ID)
+                .filterNotNull()
         val domains =
             dsl
                 .select(DOMAINS.ID)
@@ -103,7 +111,7 @@ class TenantPurgeRepository(
 
         val entityIds =
             listOf(tenant.uuid) + users + resourceGroups + environments + servers + serviceIds + deployments +
-                domains + takeouts
+                serviceEnvironments + domains + takeouts
 
         // satellites referencing entities by plain uuid, without foreign keys
         dsl.deleteFrom(ENTITY_STATUS).where(ENTITY_STATUS.ENTITY.`in`(entityIds)).execute()
@@ -129,7 +137,8 @@ class TenantPurgeRepository(
                 SECRETS.ENVIRONMENT
                     .`in`(environments)
                     .or(SECRETS.SERVER.`in`(servers))
-                    .or(SECRETS.SERVICE.`in`(serviceIds)),
+                    .or(SECRETS.SERVICE.`in`(serviceIds))
+                    .or(SECRETS.SERVICE_ENVIRONMENT.`in`(serviceEnvironments)),
             ).execute()
 
         // leaves before their referenced rows; domains only soft-reference services
@@ -137,6 +146,8 @@ class TenantPurgeRepository(
         // takeouts reference deployments, so they go first or the delete below fails
         dsl.deleteFrom(TAKEOUTS).where(TAKEOUTS.DEPLOYMENT.`in`(deployments)).execute()
         dsl.deleteFrom(DEPLOYMENTS).where(DEPLOYMENTS.ID.`in`(deployments)).execute()
+        // after the secrets scoped to them, before the services, environments and servers they name
+        dsl.deleteFrom(SERVICE_ENVIRONMENTS).where(SERVICE_ENVIRONMENTS.ID.`in`(serviceEnvironments)).execute()
         // the links before the artifacts and configurations they reference; the artifacts and
         // configurations after the deployments that reference them, before the services that own
         // them. The blobs themselves go with the tenant's storage directory (see

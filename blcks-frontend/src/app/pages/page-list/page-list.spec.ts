@@ -37,11 +37,11 @@ function publish(name: string) {
         bucket: `tenant1-default-${name}`,
         endpoints: ['http://my-site.tenant1.blcks.local'],
         deployed: true,
+        accessKey: 'the-access-key',
+        secretKey: 'the-secret-key',
       },
     ],
     s3Endpoint: 'http://s3.blcks.local',
-    accessKey: `${name}-access-key`,
-    secretKey: `${name}-secret-key`,
   };
 }
 

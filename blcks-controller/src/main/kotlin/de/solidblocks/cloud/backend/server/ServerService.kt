@@ -34,6 +34,8 @@ import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import de.solidblocks.cloud.model.servers.EnvironmentServersRepository
 import de.solidblocks.cloud.model.servers.ServersRepository
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
+import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentEntity
+import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentsRepository
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.core.lookup.SecretLookup
 import de.solidblocks.core.secret.SecretService
@@ -69,6 +71,7 @@ class ServerService(
     private val serverTypeService: ServerTypeService,
     private val environmentService: EnvironmentService,
     private val activityLogService: ActivityLogService,
+    private val serviceEnvironmentsRepository: ServiceEnvironmentsRepository,
     private val secretService: SecretService,
     private val jobManager: JobManager,
     private val serversConfiguration: SolidblocksServersConfiguration,
@@ -135,14 +138,30 @@ class ServerService(
         environment: EnvironmentEntity,
         service: ServiceEntity,
         serverType: ServerTypeId,
+        serviceEnvironment: ServiceEnvironmentEntity,
         permissions: ResourcePermissions,
-    ): ServerView =
-        create(
-            environment.id,
-            ModelConstants.serverName(environment.tenant.name, environment.name, service.name),
-            serverType,
-            permissions,
-        )
+    ): ServerView {
+        val view =
+            create(
+                environment.id,
+                ModelConstants.serverName(environment.tenant.name, environment.name, service.name),
+                serverType,
+                permissions,
+            )
+
+        // Minted with the machine rather than when somebody first connects: a key made on demand
+        // would be a key the running configuration does not yet hold.
+        //
+        // Scoped to the pair, not to this machine. The identity is what a device is told to
+        // expect, so a machine that replaces this one has to answer with the same one or every
+        // device that already trusts it stops connecting. A machine created outside a deployment
+        // has no pair and gets none - nothing connects to it.
+        val wireguardKey = WireguardKeys.generate()
+        secretService.create(SecretType.ServerWireguardPrivateKey, serviceEnvironment.id, wireguardKey.privateKey)
+        secretService.create(SecretType.ServerWireguardPublicKey, serviceEnvironment.id, wireguardKey.publicKey)
+
+        return view
+    }
 
     @Transactional
     fun create(
@@ -185,13 +204,6 @@ class ServerService(
             SSHKeyUtils.ED25519.publicKeyToOpenSsh(sshKey.publicKey),
         )
         secretService.create(SecretType.ServerApiSecret, server.id, RandomSecrets.urlSafeToken())
-
-        // Minted with the machine rather than when somebody first connects: the wireguard identity
-        // is a property of the machine, and a key made on demand would be a key the running
-        // configuration does not yet hold.
-        val wireguardKey = WireguardKeys.generate()
-        secretService.create(SecretType.ServerWireguardPrivateKey, server.id, wireguardKey.privateKey)
-        secretService.create(SecretType.ServerWireguardPublicKey, server.id, wireguardKey.publicKey)
 
         createJobs(server)
         environmentService.scheduleDiff(resolvedEnvironment)
@@ -295,6 +307,8 @@ class ServerService(
      * - not the database, not the log shipper - which is what keeps a first connection to a few
      * seconds rather than a full reconcile of the machine.
      *
+     * The identity it installs is the pair's, not this machine's: see [SecretType.ServerWireguardPrivateKey].
+     *
      * Keep this group minimal for that reason: another role added here is another role that runs
      * every time somebody connects.
      */
@@ -307,7 +321,7 @@ class ServerService(
             SecretLookup(SecretType.ServerSshPrivateKey, server.id),
         ) {
             val privateKey =
-                secretService.get(SecretType.ServerWireguardPrivateKey, server.id)
+                serviceEnvironment(server.id)?.let { secretService.get(SecretType.ServerWireguardPrivateKey, it.id) }
                     ?: throw IllegalStateException("${server.logText()} has no wireguard key")
 
             listOf(
@@ -408,7 +422,17 @@ class ServerService(
     fun wireguardPublicKey(
         id: ServerId,
         permissions: ResourcePermissions,
-    ): String? = secret(SecretType.ServerWireguardPublicKey, id, permissions)
+    ): String? =
+        repository.get(id, permissions)?.let { serviceEnvironment(it.id) }?.let {
+            secretService.get(SecretType.ServerWireguardPublicKey, it.id)
+        }
+
+    /**
+     * The service/environment pair the machine was created for, and so the scope its wireguard
+     * identity is kept under. Null for a machine that belongs to no deployment, which has none.
+     */
+    private fun serviceEnvironment(server: ServerId): ServiceEnvironmentEntity? =
+        serviceEnvironmentsRepository.getByServer(server, adminPermissions())
 
     /** When this machine last had a connect peer list applied to it, or null if it never has. */
     fun wireguardPeersApplied(

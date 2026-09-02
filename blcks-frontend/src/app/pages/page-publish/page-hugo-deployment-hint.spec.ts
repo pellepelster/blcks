@@ -21,17 +21,19 @@ const PAGE: PageResponse = {
       bucket: 'tenant1-default-my-site',
       endpoints: ['http://my-site.tenant1.blcks.local'],
       deployed: true,
+      accessKey: 'the-access-key',
+      secretKey: 'the-secret-key',
     },
     {
       environment: { id: 'environment-2', resourceId: 'env0000000002', name: 'staging' },
       bucket: 'tenant1-staging-my-site',
       endpoints: [],
       deployed: false,
+      accessKey: '',
+      secretKey: '',
     },
   ],
   s3Endpoint: 'http://s3.blcks.local',
-  accessKey: 'the-access-key',
-  secretKey: 'the-secret-key',
   endpoints: ['http://my-site.tenant1.blcks.local'],
 };
 

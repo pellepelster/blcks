@@ -100,6 +100,7 @@ class CaddyProxyManagerIntegrationTest
         private val tenantService: TenantService,
         private val pagesService: PagesService,
         private val environmentService: de.solidblocks.cloud.backend.environment.EnvironmentService,
+        private val deploymentService: de.solidblocks.cloud.backend.deployment.DeploymentService,
     ) {
         @TestConfiguration
         @EnableWebSecurity
@@ -177,8 +178,10 @@ class CaddyProxyManagerIntegrationTest
                     emptyMap(),
                     ResourcePermissions.tenantPermissions(tenant.name),
                 )
-            val credentials = pagesService.credentials(page.id)!!
+            // the keys come with the deployment that puts the page into the environment
             val environment = environmentService.getDefault(tenant.id, adminPermissions())!!
+            deploymentService.create(page.id, environment.id, null, ResourcePermissions.tenantPermissions(tenant.name))
+            val credentials = pagesService.credentials(page.id, environment.id, adminPermissions())!!
             val bucket = PagesService.bucket(tenantName, environment.name.name, page.name.name)
 
             val headers = signedS3Headers(caddyProxyManager.s3Host, "/$bucket", credentials)

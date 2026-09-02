@@ -30,7 +30,7 @@ class SecretTypeTest {
     @Test
     fun `fromRecord resolves a parameterised user password back to its user`() {
         SecretType.fromRecord(
-            secretsRecord("${SecretType.SERVICE_POSTGRESQL_USER_PREFIX}reporting", SECRETS.SERVICE),
+            secretsRecord("${SecretType.SERVICE_POSTGRESQL_USER_PREFIX}reporting", SECRETS.SERVICE_ENVIRONMENT),
         ) shouldBe SecretType.ServicePostgresqlUserPassword("reporting")
     }
 
@@ -38,7 +38,7 @@ class SecretTypeTest {
     @Test
     fun `fromRecord keeps the dashes of a user password's role name`() {
         SecretType.fromRecord(
-            secretsRecord("${SecretType.SERVICE_POSTGRESQL_USER_PREFIX}orders-eu", SECRETS.SERVICE),
+            secretsRecord("${SecretType.SERVICE_POSTGRESQL_USER_PREFIX}orders-eu", SECRETS.SERVICE_ENVIRONMENT),
         ) shouldBe SecretType.ServicePostgresqlUserPassword("orders-eu")
     }
 
@@ -51,7 +51,7 @@ class SecretTypeTest {
 
     /** The prefix alone is not a name: a role has one, and it is what the secret is filed under. */
     @Test
-    fun `a user password scoped to anything but a service is unknown`() {
+    fun `a user password scoped to anything but a service environment is unknown`() {
         shouldThrow<IllegalArgumentException> {
             SecretType.fromRecord(
                 secretsRecord("${SecretType.SERVICE_POSTGRESQL_USER_PREFIX}reporting", SECRETS.ENVIRONMENT),

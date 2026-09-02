@@ -2,6 +2,7 @@ package de.solidblocks.cloud.controller.services.postgresqlstandalone
 
 import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.entities.TenantName
+import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig
@@ -12,11 +13,16 @@ import de.solidblocks.cloud.controller.testsupport.permissions
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentEntity
+import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentsRepository
+import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldNotBeBlank
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -24,7 +30,8 @@ import java.util.UUID
 
 /**
  * What a postgresql-standalone service is on create, and what stays that way afterwards: the
- * version is chosen once, and the superuser password exists from the moment the service does.
+ * version is chosen once. The passwords are not part of that - they belong to the service in one
+ * environment and are minted by the deployment that puts it there.
  */
 @BackendServiceTest
 @DisableJobs
@@ -35,6 +42,8 @@ class PostgresqlStandaloneServiceTest
         private val postgresqlStandaloneService: PostgresqlStandaloneService,
         private val tenantProvisioner: TenantProvisioner,
         private val tenantService: TenantService,
+        private val environmentService: EnvironmentService,
+        private val serviceEnvironmentsRepository: ServiceEnvironmentsRepository,
     ) {
         private fun provisionTenant(): TenantEntity {
             val name = randomName("tenant")
@@ -46,6 +55,29 @@ class PostgresqlStandaloneServiceTest
             tenant: TenantEntity,
             configuration: Map<String, Any> = emptyMap(),
         ) = serviceService.create(tenant.id, PostgresqlStandaloneService.TYPE, randomName("db"), configuration, tenant.permissions)
+
+        /**
+         * The service in one environment, with the passwords its deployment mints. The hook is
+         * called directly rather than through a rollout: what is under test is what the minting
+         * does, not what else a deployment arranges.
+         */
+        private fun deploy(
+            tenant: TenantEntity,
+            service: ServiceEntity,
+            environment: de.solidblocks.cloud.model.environments.EnvironmentEntity =
+                environmentService.getDefault(tenant.id, adminPermissions())!!,
+        ): ServiceEnvironmentEntity {
+            val serviceEnvironment =
+                serviceEnvironmentsRepository.get(service.id, environment.id, adminPermissions())
+                    ?: serviceEnvironmentsRepository.create(service.id, environment.id, adminPermissions())
+
+            postgresqlStandaloneService.beforeDeploy(
+                serviceEnvironment,
+                serviceService.getConfiguration(service.id, tenant.permissions).orEmpty(),
+                tenant.permissions,
+            )
+            return serviceEnvironment
+        }
 
         @Test
         fun `a created service runs the newest supported version unless it asked for another`() {
@@ -158,23 +190,72 @@ class PostgresqlStandaloneServiceTest
                 .shouldNotBeNull()
         }
 
+        /** A service that runs nowhere has no cluster, so there is no password to hold either. */
         @Test
-        fun `a created service has the superuser password its clients need`() {
+        fun `a created service has no superuser password until it is deployed`() {
+            val tenant = provisionTenant()
+            val service = create(tenant)
+            val environment = environmentService.getDefault(tenant.id, adminPermissions())!!
+
+            serviceEnvironmentsRepository.get(service.id, environment.id, adminPermissions()).shouldBeNull()
+        }
+
+        @Test
+        fun `a deployed service has the superuser password its clients need`() {
             val tenant = provisionTenant()
 
-            val service = create(tenant)
+            val serviceEnvironment = deploy(tenant, create(tenant))
 
-            postgresqlStandaloneService.password(service.id).shouldNotBeNull().shouldNotBeBlank()
+            postgresqlStandaloneService.password(serviceEnvironment.id).shouldNotBeNull().shouldNotBeBlank()
         }
 
         @Test
         fun `two services get passwords of their own`() {
             val tenant = provisionTenant()
 
-            val first = postgresqlStandaloneService.password(create(tenant).id)
-            val second = postgresqlStandaloneService.password(create(tenant).id)
+            val first = postgresqlStandaloneService.password(deploy(tenant, create(tenant)).id)
+            val second = postgresqlStandaloneService.password(deploy(tenant, create(tenant)).id)
 
             (first == second) shouldBe false
+        }
+
+        /**
+         * The point of scoping the passwords to the pair: two environments of one service are two
+         * clusters, and a credential handed out for one must not open the other.
+         */
+        @Test
+        fun `two environments of one service get passwords of their own`() {
+            val tenant = provisionTenant()
+            val service = create(tenant)
+            serviceService.update(service.id, databases("orders"), tenant.permissions)
+
+            val staging =
+                environmentService.create(tenant.id, randomName("staging"), publicDefault = false, permissions = adminPermissions())
+
+            val default = deploy(tenant, service)
+            val other = deploy(tenant, service, staging)
+
+            postgresqlStandaloneService.password(default.id).shouldNotBeNull() shouldNotBe
+                postgresqlStandaloneService.password(other.id).shouldNotBeNull()
+            postgresqlStandaloneService.rolePassword(default.id, "orders").shouldNotBeNull() shouldNotBe
+                postgresqlStandaloneService.rolePassword(other.id, "orders").shouldNotBeNull()
+        }
+
+        /** A redeployment finds the password its clients already hold rather than minting a new one. */
+        @Test
+        fun `a second deployment of a pair leaves its passwords alone`() {
+            val tenant = provisionTenant()
+            val service = create(tenant)
+            serviceService.update(service.id, databases("orders"), tenant.permissions)
+
+            val serviceEnvironment = deploy(tenant, service)
+            val password = postgresqlStandaloneService.password(serviceEnvironment.id)
+            val role = postgresqlStandaloneService.rolePassword(serviceEnvironment.id, "orders")
+
+            deploy(tenant, service)
+
+            postgresqlStandaloneService.password(serviceEnvironment.id) shouldBe password
+            postgresqlStandaloneService.rolePassword(serviceEnvironment.id, "orders") shouldBe role
         }
 
         @Test
@@ -208,28 +289,34 @@ class PostgresqlStandaloneServiceTest
             val service = create(tenant)
 
             serviceService.update(service.id, databases(database("orders", user("reporting", read = true))), tenant.permissions)
+            val serviceEnvironment = deploy(tenant, service)
 
-            val owner = postgresqlStandaloneService.rolePassword(service.id, "orders").shouldNotBeNull()
-            val reporting = postgresqlStandaloneService.rolePassword(service.id, "reporting").shouldNotBeNull()
+            val owner = postgresqlStandaloneService.rolePassword(serviceEnvironment.id, "orders").shouldNotBeNull()
+            val reporting = postgresqlStandaloneService.rolePassword(serviceEnvironment.id, "reporting").shouldNotBeNull()
 
             owner.shouldNotBeBlank()
             reporting.shouldNotBeBlank()
             (owner == reporting) shouldBe false
         }
 
-        /** A password is what a client already holds, so a second update must not mint a new one. */
+        /**
+         * A password is what a client already holds, so the deployment that rolls out an added
+         * database must not mint a new one for the role that was already there.
+         */
         @Test
-        fun `an update leaves the password of a role it already knows alone`() {
+        fun `a deployment leaves the password of a role it already knows alone`() {
             val tenant = provisionTenant()
             val service = create(tenant)
 
             serviceService.update(service.id, databases("orders"), tenant.permissions)
-            val first = postgresqlStandaloneService.rolePassword(service.id, "orders")
+            val serviceEnvironment = deploy(tenant, service)
+            val first = postgresqlStandaloneService.rolePassword(serviceEnvironment.id, "orders")
 
             serviceService.update(service.id, databases("orders", "invoices"), tenant.permissions)
+            deploy(tenant, service)
 
-            postgresqlStandaloneService.rolePassword(service.id, "orders") shouldBe first
-            postgresqlStandaloneService.rolePassword(service.id, "invoices").shouldNotBeNull()
+            postgresqlStandaloneService.rolePassword(serviceEnvironment.id, "orders") shouldBe first
+            postgresqlStandaloneService.rolePassword(serviceEnvironment.id, "invoices").shouldNotBeNull()
         }
 
         /** One role with a grant on each, which is what a cluster-wide role can be. */
@@ -255,7 +342,7 @@ class PostgresqlStandaloneServiceTest
                 .map { it.name } shouldBe
                 listOf("reporting", "reporting")
             // and it is one role, so it has one password
-            postgresqlStandaloneService.rolePassword(service.id, "reporting").shouldNotBeNull()
+            postgresqlStandaloneService.rolePassword(deploy(tenant, service).id, "reporting").shouldNotBeNull()
         }
 
         @Test
@@ -302,9 +389,10 @@ class PostgresqlStandaloneServiceTest
             val service = create(tenant)
 
             serviceService.update(service.id, databases("orders"), tenant.permissions)
+            val serviceEnvironment = deploy(tenant, service)
 
-            val owner = postgresqlStandaloneService.rolePassword(service.id, "orders").shouldNotBeNull()
-            val admin = postgresqlStandaloneService.rolePassword(service.id, "orders_admin").shouldNotBeNull()
+            val owner = postgresqlStandaloneService.rolePassword(serviceEnvironment.id, "orders").shouldNotBeNull()
+            val admin = postgresqlStandaloneService.rolePassword(serviceEnvironment.id, "orders_admin").shouldNotBeNull()
 
             admin.shouldNotBeBlank()
             (owner == admin) shouldBe false
@@ -362,7 +450,7 @@ class PostgresqlStandaloneServiceTest
 
             serviceService.update(service.id, databases("orders-eu"), tenant.permissions)
 
-            postgresqlStandaloneService.rolePassword(service.id, "orders-eu").shouldNotBeNull()
+            postgresqlStandaloneService.rolePassword(deploy(tenant, service).id, "orders-eu").shouldNotBeNull()
         }
 
         @Test

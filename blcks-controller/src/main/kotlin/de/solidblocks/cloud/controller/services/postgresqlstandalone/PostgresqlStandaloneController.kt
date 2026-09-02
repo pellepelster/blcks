@@ -13,14 +13,17 @@ import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlS
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.CreatePostgresqlStandaloneRequest
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlConnectionResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseConfiguration
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseCredentialsResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseUserConfiguration
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseUserCredentialsResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseUserResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.UpdatePostgresqlStandaloneRequest
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.toResponse
 import de.solidblocks.cloud.model.resources.ResourcePermissions
+import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentsRepository
 import de.solidblocks.cloud.model.services.ServiceEntity
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Content
@@ -58,6 +61,7 @@ class PostgresqlStandaloneController(
     private val deploymentService: DeploymentService,
     private val serverService: ServerService,
     private val environmentStatusService: ServiceEnvironmentStatusService,
+    private val serviceEnvironmentsRepository: ServiceEnvironmentsRepository,
 ) {
     @Operation(operationId = "listPostgresqlStandaloneServices")
     @GetMapping(value = ["/services/postgresql-standalone"])
@@ -192,32 +196,23 @@ class PostgresqlStandaloneController(
             version = config.version,
             port = PostgresqlStandaloneService.PORT,
             superuser = PostgresqlStandaloneService.SUPERUSER,
-            // a service created before the secret existed has none; the response says so as an
-            // empty password rather than by failing the read
-            password = postgresqlStandaloneService.password(id).orEmpty(),
-            // a role whose password went missing reads as an empty one, for the same reason
+            // what the service is configured to hold; the passwords go with each environment's
+            // own cluster and are read per connection below
             databases =
                 config.databases.map { database ->
                     PostgresqlDatabaseResponse(
                         database.name,
                         database.name,
-                        postgresqlStandaloneService.rolePassword(id, database.name).orEmpty(),
                         PostgresqlStandaloneServiceConfig.adminUser(database.name),
-                        postgresqlStandaloneService.rolePassword(id, PostgresqlStandaloneServiceConfig.adminUser(database.name)).orEmpty(),
-                        database.users.map {
-                            PostgresqlDatabaseUserResponse(
-                                it.name,
-                                it.admin,
-                                it.read,
-                                it.write,
-                                postgresqlStandaloneService.rolePassword(id, it.name).orEmpty(),
-                            )
-                        },
+                        database.users.map { PostgresqlDatabaseUserResponse(it.name, it.admin, it.read, it.write) },
                     )
                 },
             connections =
                 deployments
                     .map { deployment ->
+                        val serviceEnvironment =
+                            serviceEnvironmentsRepository.get(id, deployment.environment.id, permissions)
+
                         PostgresqlConnectionResponse(
                             environmentId =
                                 deployment.environment.id.uuid
@@ -226,6 +221,32 @@ class PostgresqlStandaloneController(
                             deployment = deployment.id.uuid.toString(),
                             // null while the machine has not reported its address back yet
                             host = deployment.server?.let { serverService.get(it.id, permissions)?.server?.ipAddressV4 },
+                            // an instance whose secret went missing reads as an empty password
+                            // rather than failing the whole read
+                            password =
+                                serviceEnvironment
+                                    ?.let { postgresqlStandaloneService.password(it.id) }
+                                    .orEmpty(),
+                            databases =
+                                config.databases.map { database ->
+                                    val admin = PostgresqlStandaloneServiceConfig.adminUser(database.name)
+
+                                    fun rolePassword(role: String) =
+                                        serviceEnvironment
+                                            ?.let { postgresqlStandaloneService.rolePassword(it.id, role) }
+                                            .orEmpty()
+
+                                    PostgresqlDatabaseCredentialsResponse(
+                                        database.name,
+                                        database.name,
+                                        rolePassword(database.name),
+                                        admin,
+                                        rolePassword(admin),
+                                        database.users.map {
+                                            PostgresqlDatabaseUserCredentialsResponse(it.name, rolePassword(it.name))
+                                        },
+                                    )
+                                },
                         )
                     }.sortedBy { it.environmentName },
             capabilities = serviceManagerRegistry.capabilities(type).capabilitiesToResponse(),

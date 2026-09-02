@@ -22,10 +22,13 @@ data class PostgresqlStandaloneResponse(
     val version: Int,
     /** Where the instance listens on its machine. */
     val port: Int,
-    /** The superuser the role creates, and its password. */
+    /** The superuser the role creates. Its password is per environment, in [connections]. */
     val superuser: String,
-    val password: String,
-    /** The databases the instance holds, each owned by a role of the same name. */
+    /**
+     * The databases the instance holds, each owned by a role of the same name. What the service is
+     * configured to hold, so it reads the same wherever it runs; the passwords that go with them
+     * belong to one environment's instance and are in [connections].
+     */
     val databases: List<PostgresqlDatabaseResponse>,
     /**
      * Where the instance is reached, one entry per environment the service runs in. A service can
@@ -46,9 +49,12 @@ data class PostgresqlStandaloneResponse(
 )
 
 /**
- * One environment the instance runs in: the machine to reach it at, and the deployment that is
- * running there. Everything else a client needs - the port, the superuser, its password - belongs
- * to the service and is the same wherever it runs.
+ * One environment the instance runs in: the machine to reach it at, the deployment running there,
+ * and the credentials of that machine's cluster.
+ *
+ * The passwords are here rather than on the service because each environment runs a cluster of its
+ * own: two machines, two superusers, two sets of roles. Reading them per environment is what keeps
+ * a staging credential from opening the production instance.
  */
 data class PostgresqlConnectionResponse(
     val environmentId: String,
@@ -56,43 +62,60 @@ data class PostgresqlConnectionResponse(
     val deployment: String,
     /** Null while the machine of that deployment has not reported its address back yet. */
     val host: String?,
+    /** The superuser password of this environment's instance; empty while it has none. */
+    val password: String,
+    /** The role passwords of this environment's instance, one entry per database. */
+    val databases: List<PostgresqlDatabaseCredentialsResponse>,
 )
 
 /**
- * One database, the credentials a client connects to it with, and the users that may reach it.
- * The owner role carries the database's own name, so only the password has to be said.
+ * One database and the users that may reach it - what the service is configured to hold. The owner
+ * role carries the database's own name, so only the roles have to be said. The passwords are per
+ * environment: see [PostgresqlDatabaseCredentialsResponse].
  */
 data class PostgresqlDatabaseResponse(
     val name: String,
     val owner: String,
-    val password: String,
-    /** The admin user blcks creates with the database, and its password; what a link hands over. */
+    /** The admin user blcks creates with the database; what a link hands over. */
     val adminUser: String,
-    val adminPassword: String,
     val users: List<PostgresqlDatabaseUserResponse>,
 )
 
-/**
- * One database user, what it may do, and the password it connects with. A name under two
- * databases is one role, so the password is the same in both.
- */
+/** One database user and what it may do. Its password is per environment. */
 data class PostgresqlDatabaseUserResponse(
     val name: String,
     val admin: Boolean,
     val read: Boolean,
     val write: Boolean,
+)
+
+/**
+ * The credentials of one database on one environment's instance. A name under two databases is one
+ * role of that cluster, so the password is the same in both - and different in every other
+ * environment.
+ */
+data class PostgresqlDatabaseCredentialsResponse(
+    val name: String,
+    val owner: String,
+    val password: String,
+    val adminUser: String,
+    val adminPassword: String,
+    val users: List<PostgresqlDatabaseUserCredentialsResponse>,
+)
+
+data class PostgresqlDatabaseUserCredentialsResponse(
+    val name: String,
     val password: String,
 )
 
 /**
- * The passwords and the connections are read by the caller: the first are secrets only the service
- * manager decrypts, and the second belong to whatever is deployed right now.
+ * The connections are read by the caller: they belong to whatever is deployed right now, and carry
+ * the passwords, which are secrets only the service manager decrypts.
  */
 fun ServiceEntity.toResponse(
     version: Int,
     port: Int,
     superuser: String,
-    password: String,
     databases: List<PostgresqlDatabaseResponse>,
     connections: List<PostgresqlConnectionResponse>,
     capabilities: ServiceCapabilitiesResponse,
@@ -109,7 +132,6 @@ fun ServiceEntity.toResponse(
     version = version,
     port = port,
     superuser = superuser,
-    password = password,
     databases = databases,
     connections = connections,
     capabilities = capabilities,

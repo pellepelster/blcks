@@ -17,6 +17,7 @@ import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.references.TenantEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
+import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentEntity
 import de.solidblocks.cloud.model.services.ServiceEntity
 
 interface ServiceManager {
@@ -46,6 +47,23 @@ interface ServiceManager {
 
     fun afterCreate(
         service: ServiceEntity,
+        configuration: Map<String, Any>,
+        permissions: ResourcePermissions,
+    ) {
+    }
+
+    /**
+     * Runs when a deployment of [serviceEnvironment] is created, before anything is provisioned.
+     * Where a type mints what its rollout needs and its clients then keep: the secrets scoped to
+     * the pair, which a later rollout and a replacement machine both have to come up with again.
+     *
+     * Called by every deployment of the pair, so it has to be idempotent - only the first one has
+     * anything to create. It runs inside the transaction that creates the deployment: a secret
+     * minted here is there when the apply job reads it, and goes away with the deployment if the
+     * create is rolled back.
+     */
+    fun beforeDeploy(
+        serviceEnvironment: ServiceEnvironmentEntity,
         configuration: Map<String, Any>,
         permissions: ResourcePermissions,
     ) {

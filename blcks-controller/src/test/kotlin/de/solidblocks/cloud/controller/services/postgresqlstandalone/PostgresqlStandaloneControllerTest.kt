@@ -8,6 +8,7 @@ import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlS
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.CreatePostgresqlStandaloneRequest
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseRequest
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseUserRequest
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.UpdatePostgresqlStandaloneRequest
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
@@ -21,9 +22,7 @@ import de.solidblocks.cloud.model.services.ServiceStatus
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
-import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.string.shouldNotBeBlank
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpStatus
@@ -91,17 +90,19 @@ class PostgresqlStandaloneControllerTest
             exception.errors.map { it.field } shouldBe listOf("name")
         }
 
-        /** What a client needs to connect, reported from the moment the service exists. */
+        /**
+         * What a client needs to connect, apart from the passwords: those belong to one
+         * environment's cluster and come with its connection, once there is one.
+         */
         @Test
-        fun `a new service reports its credentials and where they are used`() {
+        fun `a new service reports what it is reached as, and nowhere it is reached yet`() {
             val tenant = provisionTenant()
 
             val response = controller.create(tenantPrincipal(tenant), CreatePostgresqlStandaloneRequest("creds", null))
 
             response.superuser shouldBe PostgresqlStandaloneService.SUPERUSER
-            response.password.shouldNotBeBlank()
             response.port shouldBe PostgresqlStandaloneService.PORT
-            // nothing deployed yet, so there is no machine to name
+            // nothing deployed yet, so there is no machine to name and no password to report
             response.connections.shouldBeEmpty()
         }
 
@@ -114,7 +115,6 @@ class PostgresqlStandaloneControllerTest
 
             read.name shouldBe "readback"
             read.version shouldBe 16
-            read.password shouldBe created.password
         }
 
         @Test
@@ -145,7 +145,7 @@ class PostgresqlStandaloneControllerTest
             response.databases.shouldBeEmpty()
         }
 
-        /** Each database is reported with the credentials a client connects to it with. */
+        /** Each database is reported with the roles a client connects as; the passwords are per environment. */
         @Test
         fun `update adds a database and reports what it is reached with`() {
             val tenant = provisionTenant()
@@ -155,10 +155,9 @@ class PostgresqlStandaloneControllerTest
 
             val database = updated.databases.single()
             database.name shouldBe "orders"
-            // the database's owner carries its name, and has a password of its own
+            // the database's owner carries its name
             database.owner shouldBe "orders"
-            database.password.shouldNotBeBlank()
-            (database.password == updated.password) shouldBe false
+            database.adminUser shouldBe PostgresqlStandaloneServiceConfig.adminUser("orders")
             database.users.shouldBeEmpty()
         }
 
@@ -183,12 +182,11 @@ class PostgresqlStandaloneControllerTest
             user.read shouldBe true
             user.write shouldBe false
             user.admin shouldBe false
-            user.password.shouldNotBeBlank()
         }
 
-        /** One role, so the password reported under each database is the same one. */
+        /** One name under two databases is one role, reported under both - with its own permissions in each. */
         @Test
-        fun `a user two databases share is reported under both with one password`() {
+        fun `a user two databases share is reported under both`() {
             val tenant = provisionTenant()
             val created = controller.create(tenantPrincipal(tenant), CreatePostgresqlStandaloneRequest("shop", null))
 
@@ -200,9 +198,7 @@ class PostgresqlStandaloneControllerTest
                     PostgresqlDatabaseRequest("invoices", listOf(PostgresqlDatabaseUserRequest("reporting", admin = true))),
                 )
 
-            val passwords = updated.databases.flatMap { it.users }.map { it.password }
-            passwords shouldHaveSize 2
-            passwords.distinct() shouldHaveSize 1
+            updated.databases.flatMap { it.users }.map { it.name } shouldBe listOf("reporting", "reporting")
             // the permissions are the grant's, so they differ per database
             updated.databases
                 .single { it.name == "invoices" }

@@ -25,8 +25,12 @@ class DeploymentDiffJobTest
         private val entityStatusService: EntityStatusService,
         private val scheduler: Scheduler,
     ) {
-        private fun deployment(modelTestbed: ModelTestbed): DeploymentEntity {
-            val fixture = modelTestbed.serviceFixture()
+        /** [pinServer] false leaves the pair unpinned, so the deployment runs on no machine. */
+        private fun deployment(
+            modelTestbed: ModelTestbed,
+            pinServer: Boolean = true,
+        ): DeploymentEntity {
+            val fixture = modelTestbed.serviceFixture(pinServer = pinServer)
             return modelTestbed.deploymentsRepository.create(
                 fixture.service.id,
                 fixture.environment.id,
@@ -66,7 +70,7 @@ class DeploymentDiffJobTest
 
         @Test
         fun `a serverless deployment waits for no parent`(modelTestbed: ModelTestbed) {
-            job.parentEntity(deployment(modelTestbed)).shouldBeNull()
+            job.parentEntity(deployment(modelTestbed, pinServer = false)).shouldBeNull()
         }
 
         @Test
@@ -78,7 +82,6 @@ class DeploymentDiffJobTest
                     fixture.environment.id,
                     adminPermissions(),
                     version = 0,
-                    server = fixture.server.id,
                 )
 
             val parent = job.parentEntity(deployment).shouldNotBeNull()

@@ -1,7 +1,7 @@
 package de.solidblocks.provisioner.postgresql
 
 import de.solidblocks.base.entities.ServerId
-import de.solidblocks.base.entities.ServiceId
+import de.solidblocks.base.entities.ServiceEnvironmentId
 import de.solidblocks.cloud.api.Success
 import de.solidblocks.cloud.api.TestProvisionerContext
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.has_changes
@@ -52,7 +52,7 @@ class PostgresqlProvisionersTest {
             .waitingFor(Wait.forLogMessage(".*database system is ready to accept connections.*", 2))
             .also { it.start() }
 
-    private val serviceId = ServiceId(UUID.randomUUID())
+    private val serviceEnvironmentId = ServiceEnvironmentId(UUID.randomUUID())
 
     /** Read live by the lookup provider, so a password can be registered as the test needs it. */
     private val secrets = mutableMapOf<String, String>()
@@ -75,7 +75,7 @@ class PostgresqlProvisionersTest {
             // never resolved: the test connects to the cluster without a machine in front of it
             SecretLookup(SecretType.ServerSshPrivateKey, ServerId(UUID.randomUUID())),
             SUPERUSER,
-            secret(SecretType.ServicePostgresqlPassword, SUPERUSER_PASSWORD),
+            secret(SecretType.ServicePostgresqlSuperuserPassword, SUPERUSER_PASSWORD),
         )
     }
 
@@ -314,9 +314,9 @@ class PostgresqlProvisionersTest {
     ) = PostgresqlDatabase(name, owner, instance)
 
     private fun secret(
-        type: SecretType<ServiceId>,
+        type: SecretType<ServiceEnvironmentId>,
         value: String,
-    ) = SecretLookup(type, serviceId).also { secrets[it.name] = value }
+    ) = SecretLookup(type, serviceEnvironmentId).also { secrets[it.name] = value }
 
     private fun connect(
         database: String,

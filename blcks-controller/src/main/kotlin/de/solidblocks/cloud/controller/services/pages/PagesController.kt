@@ -199,10 +199,6 @@ class PagesController(
         permissions: ResourcePermissions,
         environmentStatus: List<ServiceEnvironmentStatusResponse> = environmentStatusService.forService(page.id, permissions),
     ): PageResponse {
-        val credentials =
-            pagesService.credentials(page.id)
-                ?: throw IllegalStateException("page ${page.id.uuid} has no s3 credentials")
-
         val domains =
             domainService.listForService(page.id, permissions).mapNotNull { domain ->
                 val environment = domain.assignment?.environment ?: return@mapNotNull null
@@ -235,6 +231,13 @@ class PagesController(
             "${baseConfiguration.scheme()}://${caddyProxyManager.pageHost(tenantName, page.name.name)}"
         val domainsByEnvironment = domains.groupBy { it.environment.id }
 
+        val credentials =
+            environmentService
+                .list(page.resourceGroup.tenant.id, permissions)
+                .mapNotNull { environment ->
+                    pagesService.credentials(page.id, environment.id, permissions)?.let { environment.id to it }
+                }.toMap()
+
         val environments =
             environmentService.list(page.resourceGroup.tenant.id, permissions).map { environment ->
                 val environmentId = environment.id.uuid.toString()
@@ -252,6 +255,11 @@ class PagesController(
                                 "${baseConfiguration.scheme()}://${it.domain.name}"
                             },
                     deployed = environment.id in deployed,
+                    // Empty for an environment the page was never deployed into: the keys are
+                    // minted by the first deployment, which is also when the bucket starts
+                    // existing. The console renders that as "-" like every other empty value.
+                    accessKey = credentials[environment.id]?.accessKey.orEmpty(),
+                    secretKey = credentials[environment.id]?.secretKey.orEmpty(),
                 )
             }
 
@@ -259,8 +267,6 @@ class PagesController(
             domains = domains,
             environments = environments,
             s3Endpoint = caddyProxyManager.s3Endpoint,
-            accessKey = credentials.accessKey,
-            secretKey = credentials.secretKey,
             capabilities = serviceManagerRegistry.capabilities(page.type).capabilitiesToResponse(),
             environmentStatus = environmentStatus,
         )

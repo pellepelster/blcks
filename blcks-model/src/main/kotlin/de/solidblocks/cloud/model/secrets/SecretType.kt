@@ -4,7 +4,7 @@ import de.solidblocks.base.entities.EntityId
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ProviderId
 import de.solidblocks.base.entities.ServerId
-import de.solidblocks.base.entities.ServiceId
+import de.solidblocks.base.entities.ServiceEnvironmentId
 import de.solidblocks.cloud.model.db.tables.records.SecretsRecord
 import de.solidblocks.cloud.model.db.tables.references.SECRETS
 import org.jooq.Record
@@ -60,34 +60,52 @@ sealed class SecretType<ID : EntityId>(
     // The wireguard identity of the machine a connect tunnel terminates on. The private half
     // is installed by the role and never leaves the controller otherwise; the public half is
     // what a device is told to expect, so it can tell the machine it dialed from anything else
-    // answering on that address.
+    // answering on that address. Scoped to the pair rather than to the machine for that last
+    // reason: a replacement machine has to answer with the identity the devices already trust.
     data object ServerWireguardPrivateKey :
-        SecretType<ServerId>("wireguard-private-key", false, SECRETS.SERVER, ::ServerId)
+        SecretType<ServiceEnvironmentId>("wireguard-private-key", false, SECRETS.SERVICE_ENVIRONMENT, ::ServiceEnvironmentId)
 
     data object ServerWireguardPublicKey :
-        SecretType<ServerId>("wireguard-public-key", false, SECRETS.SERVER, ::ServerId)
+        SecretType<ServiceEnvironmentId>("wireguard-public-key", false, SECRETS.SERVICE_ENVIRONMENT, ::ServiceEnvironmentId)
 
-    data object ServiceAccessKey : SecretType<ServiceId>("access-key", false, SECRETS.SERVICE, ::ServiceId)
+    // The page's own S3 credentials. One environment's content is not the other's, and the bucket
+    // is already per environment, so the key that writes it is too.
+    data object ServiceAccessKey :
+        SecretType<ServiceEnvironmentId>("access-key", false, SECRETS.SERVICE_ENVIRONMENT, ::ServiceEnvironmentId)
 
-    data object ServiceSecretKey : SecretType<ServiceId>("secret-key", false, SECRETS.SERVICE, ::ServiceId)
+    data object ServiceSecretKey :
+        SecretType<ServiceEnvironmentId>("secret-key", false, SECRETS.SERVICE_ENVIRONMENT, ::ServiceEnvironmentId)
 
     // The password of the superuser the postgres_standalone role creates. It belongs to the
-    // service rather than to a deployment: a deployment is one rollout of the service, and a
-    // replacement machine has to come up with the password its clients already hold.
-    data object ServicePostgresqlPassword :
-        SecretType<ServiceId>("postgresql-superuser-password", false, SECRETS.SERVICE, ::ServiceId)
+    // service in one environment rather than to a deployment: a deployment is one rollout, and a
+    // replacement machine has to come up with the password its clients already hold. Scoping it to
+    // the service alone would go too far the other way - every environment would share one
+    // password, so a dev machine would hold the prod credential.
+    data object ServicePostgresqlSuperuserPassword :
+        SecretType<ServiceEnvironmentId>(
+            "postgresql-superuser-password",
+            false,
+            SECRETS.SERVICE_ENVIRONMENT,
+            ::ServiceEnvironmentId,
+        )
 
     /**
      * The password of one login role inside a postgresql instance. The only type carrying a
      * parameter: a service holds as many roles as it has databases and database users, and which
      * ones those are is configuration rather than vocabulary, so there is no fixed set of them to
      * declare. [user] is the role's name, which is unique within the service, so the name this
-     * builds is still one secret per role per service - exactly what the active-generation index
-     * already enforces.
+     * builds is still one secret per role per service environment - exactly what the
+     * active-generation index already enforces. Per environment, like the superuser password
+     * beside it: the roles of a dev instance are not the roles of the prod one.
      */
     data class ServicePostgresqlUserPassword(
         val user: String,
-    ) : SecretType<ServiceId>("$SERVICE_POSTGRESQL_USER_PREFIX$user", false, SECRETS.SERVICE, ::ServiceId)
+    ) : SecretType<ServiceEnvironmentId>(
+            "$SERVICE_POSTGRESQL_USER_PREFIX$user",
+            false,
+            SECRETS.SERVICE_ENVIRONMENT,
+            ::ServiceEnvironmentId,
+        )
 
     companion object {
         /** What tells a parameterised user password apart from the fixed names in [all]. */
@@ -116,7 +134,7 @@ sealed class SecretType<ID : EntityId>(
                 ServerWireguardPublicKey,
                 ServiceAccessKey,
                 ServiceSecretKey,
-                ServicePostgresqlPassword,
+                ServicePostgresqlSuperuserPassword,
             )
         }
 
@@ -125,7 +143,7 @@ sealed class SecretType<ID : EntityId>(
 
             // The parameterised family first: its members are not in `all`, because the set of
             // them is whatever roles the services happen to be configured with.
-            if (name != null && name.startsWith(SERVICE_POSTGRESQL_USER_PREFIX) && record.get(SECRETS.SERVICE) != null) {
+            if (name != null && name.startsWith(SERVICE_POSTGRESQL_USER_PREFIX) && record.get(SECRETS.SERVICE_ENVIRONMENT) != null) {
                 return ServicePostgresqlUserPassword(name.removePrefix(SERVICE_POSTGRESQL_USER_PREFIX))
             }
 

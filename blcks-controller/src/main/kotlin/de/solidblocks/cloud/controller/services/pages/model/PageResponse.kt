@@ -32,6 +32,13 @@ data class PageEnvironmentResponse(
      */
     val endpoints: List<String>,
     val deployed: Boolean,
+    /**
+     * The keys that publish to this environment's bucket, and nothing else. Empty until the page
+     * has been deployed here once, which is when they are minted - there is no bucket to publish
+     * to before that.
+     */
+    val accessKey: String,
+    val secretKey: String,
 )
 
 @Schema(additionalProperties = Schema.AdditionalPropertiesValue.TRUE)
@@ -47,8 +54,6 @@ data class PageResponse(
     val domains: List<PageDomainResponse>,
     val environments: List<PageEnvironmentResponse>,
     val s3Endpoint: String,
-    val accessKey: String,
-    val secretKey: String,
     /**
      * What each environment this service runs in reports, by environment name; empty for a service
      * that runs nowhere. The service's own status and health are a constant - the jobs behind them
@@ -61,16 +66,14 @@ data class PageResponse(
 )
 
 /**
- * The domains, the environments and the s3 credentials are read by the caller: they come from
- * services a page cannot reach on its own. The credentials are the page's own, one pair for
- * every environment it publishes to.
+ * The domains and the environments are read by the caller: they come from services a page cannot
+ * reach on its own. The s3 credentials ride along in the environments - one pair per environment
+ * the page publishes to, so a key never reaches past the bucket it belongs to.
  */
 fun ServiceEntity.toResponse(
     domains: List<PageDomainResponse>,
     environments: List<PageEnvironmentResponse>,
     s3Endpoint: String,
-    accessKey: String,
-    secretKey: String,
     capabilities: ServiceCapabilitiesResponse,
     environmentStatus: List<ServiceEnvironmentStatusResponse>,
 ) = PageResponse(
@@ -85,8 +88,6 @@ fun ServiceEntity.toResponse(
     domains = domains,
     environments = environments,
     s3Endpoint = s3Endpoint,
-    accessKey = accessKey,
-    secretKey = secretKey,
     capabilities = capabilities,
     environmentStatus = environmentStatus,
 )

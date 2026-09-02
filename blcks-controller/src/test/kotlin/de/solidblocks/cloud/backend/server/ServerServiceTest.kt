@@ -208,11 +208,16 @@ class ServerServiceTest
                     permissions = adminPermissions(),
                 )
 
+            // the pair the machine is created for; its wireguard identity is scoped to it
+            val serviceEnvironment =
+                modelTestbed.serviceEnvironmentsRepository.create(service.id, otherEnvironment.id, adminPermissions())
+
             val view =
                 serverService.createForDeployment(
                     otherEnvironment,
                     service,
                     serverType.id,
+                    serviceEnvironment,
                     fixture.tenant.permissions,
                 )
 
@@ -223,6 +228,11 @@ class ServerServiceTest
                 "${fixture.tenant.name.name}-${otherEnvironment.name.name}-${service.name.name}-default-0"
             modelTestbed.secretsRepository.get(SecretType.ServerSshPrivateKey, server.id).shouldNotBeNull()
             modelTestbed.secretsRepository.get(SecretType.ServerApiSecret, server.id).shouldNotBeNull()
+            // the identity a replacement machine has to come up with again, so it hangs off the
+            // pair rather than off this machine
+            modelTestbed.secretsRepository
+                .get(SecretType.ServerWireguardPrivateKey, serviceEnvironment.id)
+                .shouldNotBeNull()
         }
 
         @Test

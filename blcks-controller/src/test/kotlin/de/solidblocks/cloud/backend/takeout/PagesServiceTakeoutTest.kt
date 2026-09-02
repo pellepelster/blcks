@@ -35,6 +35,7 @@ import de.solidblocks.cloud.model.references.ResourceGroupEntityReference
 import de.solidblocks.cloud.model.references.ServiceEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.tenantPermissions
+import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentsRepository
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.services.ServiceStatus
 import de.solidblocks.cloud.model.tenants.TenantEntity
@@ -91,6 +92,7 @@ class PagesServiceTakeoutTest {
             mock(SecretService::class.java),
             mock(DomainService::class.java),
             storage,
+            mock(ServiceEnvironmentsRepository::class.java),
         )
 
     private val target get() = directory.resolve("takeout.zip")

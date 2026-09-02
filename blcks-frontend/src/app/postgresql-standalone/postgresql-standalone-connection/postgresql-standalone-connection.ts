@@ -8,9 +8,9 @@ import { CopyButton } from '../../shared';
 import { PostgresqlStandaloneStore } from '../postgresql-standalone-store';
 
 /**
- * "Connection" tab: what a client needs to reach the instance. The port, the superuser and its
- * password belong to the service and are the same wherever it runs; the host is the machine of one
- * environment, so the environment is picked here the way the log and metrics tabs pick it.
+ * "Connection" tab: what a client needs to reach the instance. The port and the superuser's name
+ * are the same wherever it runs; the host and the password belong to one environment's machine and
+ * its cluster, so the environment is picked here the way the log and metrics tabs pick it.
  *
  * The host is empty until there is a machine, which is why the connection url is only shown once
  * there is one - a url with no host in it connects to nothing.
@@ -52,17 +52,20 @@ export class PostgresqlStandaloneConnection {
   /** Empty values render as `-`, the way they do everywhere else in the console. */
   protected readonly host = computed(() => this.selected()?.host ?? '-');
 
+  /** The superuser password of the picked environment's cluster; every environment has its own. */
+  protected readonly password = computed(() => this.selected()?.password || '-');
+
   /**
    * The instance as one connection string, which is what a client is usually configured with.
    * Null until the chosen environment has a machine to name.
    */
   protected readonly url = computed(() => {
     const service = this.service();
-    const host = this.selected()?.host;
-    if (!service || !host) {
+    const selected = this.selected();
+    if (!service || !selected?.host) {
       return null;
     }
-    return `postgresql://${service.superuser}:${service.password}@${host}:${service.port}/postgres`;
+    return `postgresql://${service.superuser}:${selected.password}@${selected.host}:${service.port}/postgres`;
   });
 
   protected onEnvironmentChange(environmentId: string): void {

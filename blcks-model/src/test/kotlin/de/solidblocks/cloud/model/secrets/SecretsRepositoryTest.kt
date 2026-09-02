@@ -183,21 +183,21 @@ class SecretsRepositoryTest
         }
 
         @Test
-        fun `service scoped secrets round-trip and rotate`(modelTestbed: ModelTestbed) {
-            val service = modelTestbed.serviceFixture().service
+        fun `service environment scoped secrets round-trip and rotate`(modelTestbed: ModelTestbed) {
+            val serviceEnvironment = modelTestbed.serviceFixture().serviceEnvironment
 
-            val created = repository.create(SecretType.ServiceAccessKey, service.id, encryptedWithDefaultKey("the-access-key"))
+            val created = repository.create(SecretType.ServiceAccessKey, serviceEnvironment.id, encryptedWithDefaultKey("the-access-key"))
             created.type shouldBe SecretType.ServiceAccessKey
-            created.scope shouldBe service.id
+            created.scope shouldBe serviceEnvironment.id
 
             repository
-                .get(SecretType.ServiceAccessKey, service.id)!!
+                .get(SecretType.ServiceAccessKey, serviceEnvironment.id)!!
                 .secret
                 .decrypt(INSECURE_DEFAULT_SECRET_KEY) shouldBe "the-access-key"
 
-            val rotated = repository.rotate(SecretType.ServiceAccessKey, service.id, encryptedWithDefaultKey("new-access-key"))
+            val rotated = repository.rotate(SecretType.ServiceAccessKey, serviceEnvironment.id, encryptedWithDefaultKey("new-access-key"))
             rotated.generation shouldBe 2
-            repository.listGenerations(SecretType.ServiceAccessKey, service.id) shouldHaveSize 1
+            repository.listGenerations(SecretType.ServiceAccessKey, serviceEnvironment.id) shouldHaveSize 1
         }
 
         @Test

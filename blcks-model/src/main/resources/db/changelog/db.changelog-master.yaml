@@ -1959,3 +1959,154 @@ databaseChangeLog:
                   name: tenant
             indexName: idx_service_domains_tenant
             tableName: service_domains
+
+  - changeSet:
+      id: service-environment-scoped-secrets
+      author: pelle
+      changes:
+        # A service as it exists in one environment: the pair a deployment targets, lifted out of
+        # `deployments` into a row of its own. A deployment is one rollout and the next supersedes
+        # it, but what the pair holds has to outlive that - the machine it is pinned to, and the
+        # secrets its clients already carry. Before this, those secrets hung off the service, so
+        # every environment of a service shared one superuser password.
+        #
+        # The unique key on (service, environment) is the composition. Callers still address the
+        # pair by its two parents; `secrets` sees a single-column scope, like every other secret
+        # type. The three (id, tenant) pairs make a cross-tenant row impossible to write, the way
+        # service_links and service_domains do it.
+        - createTable:
+            tableName: service_environments
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: varchar(12)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: service
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: environment
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: tenant
+                  type: uuid
+                  constraints:
+                    nullable: false
+              # The machine the pair runs on, chosen on its first deployment and kept for every
+              # later one. Null for a service type that runs on shared infrastructure (pages), and
+              # for a pair whose first deployment has not chosen one yet.
+              - column:
+                  name: server
+                  type: uuid
+                  constraints:
+                    nullable: true
+                    foreignKeyName: fk_service_environments_server
+                    references: servers(id)
+              - column:
+                  name: created
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated
+                  type: timestamptz
+                  constraints:
+                    nullable: true
+        # the composed key: one row per service and environment, which is what makes the pair
+        # addressable by its parents without a scope column of two halves
+        - createIndex:
+            columns:
+              - column:
+                  name: service
+              - column:
+                  name: environment
+            indexName: idx_service_environments_service_environment
+            tableName: service_environments
+            unique: true
+        - createIndex:
+            columns:
+              - column:
+                  name: resource_id
+            indexName: idx_service_environments_resource_id
+            tableName: service_environments
+            unique: true
+        - addForeignKeyConstraint:
+            constraintName: fk_service_environments_service_tenant
+            baseTableName: service_environments
+            baseColumnNames: service, tenant
+            referencedTableName: services
+            referencedColumnNames: id, tenant
+        - addForeignKeyConstraint:
+            constraintName: fk_service_environments_environment_tenant
+            baseTableName: service_environments
+            baseColumnNames: environment, tenant
+            referencedTableName: environments
+            referencedColumnNames: id, tenant
+        - createIndex:
+            columns:
+              - column:
+                  name: tenant
+            indexName: idx_service_environments_tenant
+            tableName: service_environments
+        # A machine is created for one pair and hosts nothing else, so the reverse lookup - which
+        # pair owns this server's wireguard identity - is a single row by construction.
+        - sql:
+            sql: >-
+              CREATE UNIQUE INDEX idx_service_environments_server
+              ON service_environments (server) WHERE server IS NOT NULL
+
+        # The fifth scope. Secrets that belong to a service in one environment rather than to the
+        # service everywhere or to the machine of the day: the postgresql passwords, the page's S3
+        # credentials, and the wireguard identity a replacement machine has to come up with again.
+        - addColumn:
+            tableName: secrets
+            columns:
+              - column:
+                  name: service_environment
+                  type: uuid
+                  constraints:
+                    nullable: true
+                    foreignKeyName: fk_secrets_service_environment
+                    references: service_environments(id)
+        - createIndex:
+            columns:
+              - column:
+                  name: service_environment
+            indexName: idx_secrets_service_environment
+            tableName: secrets
+        # Both scope indexes and the single-scope check take the new column: they enumerate every
+        # scope column, so a new one has to be added to each or it stops being part of the key.
+        - sql:
+            sql: DROP INDEX idx_secrets_scope_active
+        - sql:
+            sql: >-
+              CREATE UNIQUE INDEX idx_secrets_scope_active
+              ON secrets (name, environment, server, provider, service, service_environment)
+              NULLS NOT DISTINCT
+              WHERE retired IS NULL
+        - sql:
+            sql: DROP INDEX idx_secrets_scope_generation
+        - sql:
+            sql: >-
+              CREATE UNIQUE INDEX idx_secrets_scope_generation
+              ON secrets (name, environment, server, provider, service, service_environment, generation)
+              NULLS NOT DISTINCT
+        - sql:
+            sql: >-
+              ALTER TABLE secrets DROP CONSTRAINT check_secrets_single_scope
+        - sql:
+            sql: >-
+              ALTER TABLE secrets
+              ADD CONSTRAINT check_secrets_single_scope
+              CHECK (num_nonnulls(environment, server, provider, service, service_environment) = 1)

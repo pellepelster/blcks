@@ -65,7 +65,7 @@ class JavaSpringServiceResourceGroupTest
 
         @Test
         fun `a deployment without a server provisions nothing`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.serviceFixture()
+            val fixture = modelTestbed.serviceFixture(pinServer = false)
             val deployment =
                 modelTestbed.deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
 
@@ -82,7 +82,6 @@ class JavaSpringServiceResourceGroupTest
                     fixture.environment.id,
                     adminPermissions(),
                     version = 0,
-                    server = fixture.server.id,
                 )
 
             val group = javaSpringService.createResourceGroup(deployment)
@@ -125,7 +124,6 @@ class JavaSpringServiceResourceGroupTest
                     fixture.environment.id,
                     adminPermissions(),
                     version = 0,
-                    server = fixture.server.id,
                 )
 
             fun markers() =
@@ -151,7 +149,6 @@ class JavaSpringServiceResourceGroupTest
                     fixture.environment.id,
                     adminPermissions(),
                     version = 0,
-                    server = fixture.server.id,
                 )
 
             val roles =
@@ -184,7 +181,6 @@ class JavaSpringServiceResourceGroupTest
                     fixture.environment.id,
                     adminPermissions(),
                     version = version,
-                    server = fixture.server.id,
                 )
 
             val vector =
@@ -209,7 +205,9 @@ class JavaSpringServiceResourceGroupTest
          */
         @Test
         fun `a link to a deployed postgres instance reaches the application as its environment`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.serviceFixture()
+            // the application and the instance run on machines of their own, so the fixture's pair
+            // is pinned below rather than to the fixture's server
+            val fixture = modelTestbed.serviceFixture(pinServer = false)
 
             val database =
                 modelTestbed.servicesRepository.create(
@@ -222,14 +220,22 @@ class JavaSpringServiceResourceGroupTest
                         PostgresqlStandaloneServiceConfig.DATABASES to emptyList<Any>(),
                     ),
                 )
-            secretService.create(SecretType.ServicePostgresqlPassword, database.id, "super-secret")
+            // the linked instance's own pair: its password belongs to the environment it runs in,
+            // and it is what pins the instance to the machine the link resolves to
+            val databaseEnvironment =
+                modelTestbed.serviceEnvironmentsRepository.create(
+                    database.id,
+                    fixture.environment.id,
+                    adminPermissions(),
+                    fixture.server.id,
+                )
+            secretService.create(SecretType.ServicePostgresqlSuperuserPassword, databaseEnvironment.id, "super-secret")
             modelTestbed.serversRepository.updateIpAddresses(fixture.server.id, "10.0.0.5", null, adminPermissions())
             modelTestbed.deploymentsRepository.create(
                 database.id,
                 fixture.environment.id,
                 adminPermissions(),
                 version = 0,
-                server = fixture.server.id,
             )
 
             val artifact =
@@ -268,13 +274,14 @@ class JavaSpringServiceResourceGroupTest
                     fixture.environment.id,
                     adminPermissions(),
                 )
+            modelTestbed.serviceEnvironmentsRepository.updateServer(fixture.serviceEnvironment.id, server.id)
+
             val deployment =
                 modelTestbed.deploymentsRepository.create(
                     fixture.service.id,
                     fixture.environment.id,
                     adminPermissions(),
                     version = version,
-                    server = server.id,
                 )
 
             val java =
@@ -311,7 +318,6 @@ class JavaSpringServiceResourceGroupTest
                     fixture.environment.id,
                     adminPermissions(),
                     version = 0,
-                    server = fixture.server.id,
                 )
 
             val roles =

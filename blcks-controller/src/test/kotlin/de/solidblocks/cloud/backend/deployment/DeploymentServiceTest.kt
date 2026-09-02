@@ -20,6 +20,7 @@ import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
+import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentsRepository
 import de.solidblocks.cloud.model.services.ServicesRepository
 import de.solidblocks.core.artifact.ArtifactService
 import io.kotest.assertions.throwables.shouldThrow
@@ -46,6 +47,7 @@ class DeploymentServiceTest
         private val serviceService: ServiceService,
         private val artifactService: ArtifactService,
         private val scheduler: Scheduler,
+        private val serviceEnvironmentsRepository: ServiceEnvironmentsRepository,
     ) {
         data class Fixture(
             val tenant: TenantId,
@@ -263,8 +265,13 @@ class DeploymentServiceTest
             deployment.server.shouldBeNull()
         }
 
+        /**
+         * The machine is the pair's, so a redeployment reads it back rather than inheriting it from
+         * the deployment it supersedes. That is what makes the pin the only answer to which machine
+         * a service runs on in an environment.
+         */
         @Test
-        fun `a redeployment keeps the previous deployment's server`(modelTestbed: ModelTestbed) {
+        fun `a redeployment lands on the machine the pair is pinned to`(modelTestbed: ModelTestbed) {
             val deployable = deployable(modelTestbed)
             val first =
                 deploymentService.create(
@@ -279,6 +286,45 @@ class DeploymentServiceTest
             val second = deploymentService.create(deployable.service, deployable.environment, null, adminPermissions())
 
             second.server.shouldNotBeNull().id shouldBe first.server!!.id
+            serviceEnvironmentsRepository
+                .get(deployable.service, deployable.environment, adminPermissions())!!
+                .server
+                .shouldNotBeNull()
+                .id shouldBe first.server!!.id
+        }
+
+        /** The first deployment that needs a machine is the one that chooses it, and it pins the pair. */
+        @Test
+        fun `the first deployment pins the pair to the machine it created`(modelTestbed: ModelTestbed) {
+            val deployable = deployable(modelTestbed)
+
+            val deployment =
+                deploymentService.create(
+                    deployable.service,
+                    deployable.environment,
+                    null,
+                    adminPermissions(),
+                    deployable.serverType,
+                )
+
+            serviceEnvironmentsRepository
+                .get(deployable.service, deployable.environment, adminPermissions())!!
+                .server
+                .shouldNotBeNull()
+                .id shouldBe deployment.server!!.id
+        }
+
+        /** A type that serves through shared infrastructure never pins one. */
+        @Test
+        fun `a service on shared infrastructure leaves its pair unpinned`(modelTestbed: ModelTestbed) {
+            val fixture = fixture(modelTestbed)
+
+            deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
+
+            serviceEnvironmentsRepository
+                .get(fixture.service, fixture.environment, adminPermissions())!!
+                .server
+                .shouldBeNull()
         }
 
         @Test
@@ -515,7 +561,6 @@ class DeploymentServiceTest
                     fixture.environment.id,
                     adminPermissions(),
                     version = 0,
-                    server = fixture.server.id,
                 )
 
             deploymentService.scheduleApplies(fixture.server.id)
@@ -525,7 +570,8 @@ class DeploymentServiceTest
 
         @Test
         fun `scheduleApplies applies nothing for a server no deployment runs on`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.serviceFixture()
+            // the pair is unpinned, so the deployment runs on no machine and the server has none
+            val fixture = modelTestbed.serviceFixture(pinServer = false)
             val deployment =
                 modelTestbed.deploymentsRepository.create(
                     fixture.service.id,

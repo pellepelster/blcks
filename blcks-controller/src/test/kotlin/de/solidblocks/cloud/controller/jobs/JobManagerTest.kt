@@ -55,7 +55,6 @@ class JobManagerTest
                     fixture.environment.id,
                     adminPermissions(),
                     version = 0,
-                    server = fixture.server.id,
                 )
             jobManager.createAndScheduleDiffJob(deployment, DeploymentDiffJob::class.java, interval = 3600)
             scheduler.getJobKeys(GroupMatcher.jobGroupEquals(jobGroupName(deployment))).shouldNotBeEmptyGroup()

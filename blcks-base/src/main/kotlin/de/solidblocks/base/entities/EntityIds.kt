@@ -22,6 +22,10 @@ class ServiceId(
     uuid: UUID,
 ) : EntityId(uuid)
 
+class ServiceEnvironmentId(
+    uuid: UUID,
+) : EntityId(uuid)
+
 class ServerTypeId(
     uuid: UUID,
 ) : EntityId(uuid)

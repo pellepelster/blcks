@@ -23,6 +23,7 @@ import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
+import de.solidblocks.cloud.model.db.tables.references.SERVICE_ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.environments.toEnvironmentEntityReference
 import de.solidblocks.cloud.model.references.DeploymentEntityReference
@@ -46,13 +47,21 @@ class DeploymentsRepository(
     val healthRepository: EntityHealthRepository,
     val statusRepository: EntityStatusRepository,
 ) : BaseRepository<DeploymentEntity, DeploymentId>(dsl) {
+    /**
+     * Creates a deployment of [service] into [environment] at [version].
+     *
+     * The machine is not passed in: it is read from the service environment, which is where a pair
+     * is pinned to one and where that stays. `deployments.server` is the record of what this
+     * rollout ran on - written from the pin, never read back to decide it - so a superseded
+     * deployment still says which machine it used. A pair that is not pinned, or not there at all,
+     * deploys onto no machine.
+     */
     @Transactional
     fun create(
         service: ServiceId,
         environment: EnvironmentId,
         permissions: ResourcePermissions,
         version: Int,
-        server: ServerId? = null,
     ): DeploymentEntity {
         // The tenant is the environment's; fk_deployments_service_tenant then holds the service
         // to the same one, so a deployment can never straddle two tenants.
@@ -79,28 +88,32 @@ class DeploymentsRepository(
             "deployments may only target existing non-deleted services of the environment's tenant"
         }
 
+        // The machine of the pair, which is the only place it is decided: a service stays on its
+        // server in an environment, so every rollout of the pair lands on the one it is pinned to.
+        val server =
+            dsl
+                .select(SERVICE_ENVIRONMENTS.SERVER)
+                .from(SERVICE_ENVIRONMENTS)
+                .where(
+                    SERVICE_ENVIRONMENTS.SERVICE
+                        .eq(service.uuid)
+                        .and(SERVICE_ENVIRONMENTS.ENVIRONMENT.eq(environment.uuid)),
+                ).fetchOne(SERVICE_ENVIRONMENTS.SERVER)
+
         val id = DeploymentId(newId())
 
         // Supersede the currently active deployment before inserting the new one, so
         // idx_deployments_service_environment_active never sees two active rows; the
         // deferred superseded_by FK is only checked at commit, when the new row exists.
-        // The superseded row's server carries over: a service stays on its server in an
-        // environment, so a redeployment inherits it and must never bring its own.
-        val supersededServer =
-            dsl
-                .update(DEPLOYMENTS)
-                .set(DEPLOYMENTS.SUPERSEDED_BY, id.uuid)
-                .where(
-                    DEPLOYMENTS.SERVICE
-                        .eq(service.uuid)
-                        .and(DEPLOYMENTS.ENVIRONMENT.eq(environment.uuid))
-                        .and(DEPLOYMENTS.SUPERSEDED_BY.isNull),
-                ).returning(DEPLOYMENTS.SERVER)
-                .fetchOne()
-
-        check(supersededServer == null || server == null) {
-            "a redeployment inherits its server and must not pass one"
-        }
+        dsl
+            .update(DEPLOYMENTS)
+            .set(DEPLOYMENTS.SUPERSEDED_BY, id.uuid)
+            .where(
+                DEPLOYMENTS.SERVICE
+                    .eq(service.uuid)
+                    .and(DEPLOYMENTS.ENVIRONMENT.eq(environment.uuid))
+                    .and(DEPLOYMENTS.SUPERSEDED_BY.isNull),
+            ).execute()
 
         dsl
             .insertInto(DEPLOYMENTS)
@@ -122,7 +135,7 @@ class DeploymentsRepository(
                 version,
                 modelNow(),
                 null,
-                server?.uuid ?: supersededServer?.get(DEPLOYMENTS.SERVER),
+                server,
                 tenant,
             ).execute()
 

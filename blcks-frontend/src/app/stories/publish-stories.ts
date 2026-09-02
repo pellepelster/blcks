@@ -37,16 +37,19 @@ export class PublishStories {
         // the page's own host serves the tenant's default environment and no other
         endpoints: ['http://blog.tenant1.blcks.local'],
         deployed: true,
+        accessKey: 'blog-access-key',
+        secretKey: 'blog-secret-key',
       },
       {
         environment: { id: 'environment-2', resourceId: 'env0000000002', name: 'staging' },
         bucket: 'tenant1-staging-blog',
         endpoints: [],
         deployed: false,
+        // never deployed there, so it has no keys yet
+        accessKey: '',
+        secretKey: '',
       },
     ],
     s3Endpoint: 'http://s3.blcks.local',
-    accessKey: 'blog-access-key',
-    secretKey: 'blog-secret-key',
   };
 }
