@@ -435,10 +435,10 @@ class LogTextTest {
         LIBVIRT_VM_LOOKUP shouldBeAndPrint "vm 'vm-1'"
     }
 
-    /** Roles are named after the machine they are applied to - that is the whole of what they are. */
+    /** Roles are named after the machine they are applied to, and the scope they are applied in. */
     @Test
     fun `AnsibleRoles names itself by the server it is applied to`() {
-        ANSIBLE_ROLES shouldBeAndPrint "ansible roles 'web-1-ansible-roles'"
+        ANSIBLE_ROLES shouldBeAndPrint "ansible roles 'web-1-machine-ansible-roles'"
     }
 
     @Test
@@ -1071,7 +1071,7 @@ class LogTextTest {
 
         private val LIBVIRT_VM_LOOKUP = LibvirtVmLookup("vm-1")
 
-        private val ANSIBLE_ROLES = AnsibleRoles(HETZNER_SERVER_LOOKUP, SSH_PRIVATE_KEY) { emptyList() }
+        private val ANSIBLE_ROLES = AnsibleRoles(HETZNER_SERVER_LOOKUP, SSH_PRIVATE_KEY, "machine") { emptyList() }
 
         private val ANSIBLE_ROLES_LOOKUP = AnsibleRolesLookup("web-1-ansible-roles")
 

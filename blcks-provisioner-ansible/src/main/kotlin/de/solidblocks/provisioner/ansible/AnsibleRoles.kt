@@ -24,14 +24,33 @@ import de.solidblocks.core.lookup.SecretLookup
 class AnsibleRoles(
     val server: BaseResourceLookup<out ServerResourceRuntime>,
     val sshPrivateKey: SecretLookup<*>,
+    /**
+     * What this role set is for, in one word - `machine`, `connect`, `deployment`.
+     *
+     * Several role sets apply to one machine, and they must not be told apart by the machine
+     * alone: the name is the resource's identity - it is what an [AnsibleRolesLookup] resolves
+     * against - and, for a run with no deployment to answer to, it is also the marker scope the
+     * roles are recorded under (see [AnsibleRolesProvisioner]). Two sets sharing a name share
+     * that scope, and each run then removes the markers the other one wrote, so both diff as
+     * changed forever and the two applies alternate without end.
+     */
+    scope: String,
     /** Overrides the account [ServerResourceRuntime.sshUser] names; null uses whatever the image takes. */
     val user: String? = null,
     dependsOn: Set<BaseResource> = emptySet(),
     val roles: (ProvisionerLookupContext) -> List<TypedRole>,
-) : BaseInfrastructureResource<AnsibleRolesRuntime>("${server.name}-ansible-roles", dependsOn + server) {
+) : BaseInfrastructureResource<AnsibleRolesRuntime>("${server.name}-$scope-ansible-roles", dependsOn + server) {
     override val lookupType = AnsibleRolesLookup::class
 
     override fun asLookup() = AnsibleRolesLookup(name)
 
     override fun logText() = "ansible roles '$name'"
+
+    companion object {
+        /**
+         * The scope of the roles a deployment applies to its machine. One per deployment group,
+         * so the group's own name is what tells two deployments on one machine apart.
+         */
+        const val DEPLOYMENT_SCOPE = "deployment"
+    }
 }

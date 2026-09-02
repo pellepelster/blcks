@@ -86,6 +86,16 @@ class ServerService(
 ) {
     private val logger = KotlinLogging.logger {}
 
+    companion object {
+        /**
+         * The names the two role sets of a machine are told apart by - and with them, the marker
+         * scopes they are recorded under. See [AnsibleRoles] for what one shared name costs.
+         */
+        const val MACHINE_ROLES_SCOPE = "machine"
+
+        const val CONNECT_ROLES_SCOPE = "connect"
+    }
+
     fun list(
         tenant: TenantId,
         permissions: ResourcePermissions,
@@ -304,6 +314,7 @@ class ServerService(
         AnsibleRoles(
             machine.server,
             SecretLookup(SecretType.ServerSshPrivateKey, server.id),
+            MACHINE_ROLES_SCOPE,
         ) {
             listOf(
                 CommonRole(),
@@ -334,6 +345,7 @@ class ServerService(
         AnsibleRoles(
             machine.server,
             SecretLookup(SecretType.ServerSshPrivateKey, server.id),
+            CONNECT_ROLES_SCOPE,
         ) {
             val privateKey =
                 placementSlot(server.id)?.let { secretService.get(SecretType.ServerWireguardPrivateKey, it.id) }
