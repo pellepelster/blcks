@@ -1,4 +1,6 @@
 databaseChangeLog:
+  # The whole schema in one changeset: the database is made from nothing and never migrated.
+  # A change to the schema is a change here, applied to a fresh database.
   - changeSet:
       id: initial-blcks-schema
       author: pelle
@@ -149,6 +151,13 @@ databaseChangeLog:
             indexName: idx_users_tenant_name
             tableName: users
             unique: true
+        - createIndex:
+            columns:
+              - column:
+                  name: resource_id
+            indexName: idx_users_resource_id
+            tableName: users
+            unique: true
 
         - createTable:
             tableName: resource_groups
@@ -200,6 +209,19 @@ databaseChangeLog:
               - column:
                   name: resource_id
             indexName: idx_resource_groups_resource_id
+            tableName: resource_groups
+            unique: true
+        # The (id, tenant) pair a child's composite foreign key references: a child that
+        # copies its parent's tenant into a column of its own is pinned to it by this key,
+        # so the copy cannot drift from the row it was copied from. Environments, services
+        # and domains carry the same pair.
+        - createIndex:
+            columns:
+              - column:
+                  name: id
+              - column:
+                  name: tenant
+            indexName: idx_resource_groups_id_tenant
             tableName: resource_groups
             unique: true
 
@@ -278,6 +300,15 @@ databaseChangeLog:
               - column:
                   name: logs_project_id
             indexName: idx_environments_logs_project_id
+            tableName: environments
+            unique: true
+        - createIndex:
+            columns:
+              - column:
+                  name: id
+              - column:
+                  name: tenant
+            indexName: idx_environments_id_tenant
             tableName: environments
             unique: true
         - sql:
@@ -374,6 +405,17 @@ databaseChangeLog:
                     nullable: false
                     foreignKeyName: fk_services_resource_group
                     references: resource_groups(id)
+              # A service names its tenant in a column of its own, so the database can hold what
+              # only the repositories' double joins defended before: a deployment's environment and
+              # service belong to one tenant, and a domain only ever serves a service of its own
+              # tenant. The column is a constraint carrier, not a second source - it is populated
+              # from the resource group on create, and the composite foreign key below ties it back
+              # to that parent, so it cannot drift from the row it was copied from.
+              - column:
+                  name: tenant
+                  type: uuid
+                  constraints:
+                    nullable: false
               - column:
                   name: created
                   type: timestamptz
@@ -389,6 +431,13 @@ databaseChangeLog:
                   type: timestamptz
                   constraints:
                     nullable: true
+        # the pair, not the tenant alone: this is what pins the copied tenant to the resource group
+        - addForeignKeyConstraint:
+            constraintName: fk_services_resource_group_tenant
+            baseTableName: services
+            baseColumnNames: resource_group, tenant
+            referencedTableName: resource_groups
+            referencedColumnNames: id, tenant
         - createIndex:
             columns:
               - column:
@@ -396,6 +445,37 @@ databaseChangeLog:
             indexName: idx_services_resource_id
             tableName: services
             unique: true
+        - createIndex:
+            columns:
+              - column:
+                  name: tenant
+            indexName: idx_services_tenant
+            tableName: services
+        - createIndex:
+            columns:
+              - column:
+                  name: id
+              - column:
+                  name: tenant
+            indexName: idx_services_id_tenant
+            tableName: services
+            unique: true
+        # Partial unique index: a service name is unique per resource group among
+        # non-deleted services.
+        - sql:
+            sql: >-
+              CREATE UNIQUE INDEX idx_services_resource_group_name
+              ON services (resource_group, name)
+              WHERE deleted IS NULL
+        # Full (non-partial) index on the FK column: the partial index above only
+        # covers non-deleted rows, so it cannot back FK enforcement or queries
+        # touching deleted services.
+        - createIndex:
+            columns:
+              - column:
+                  name: resource_group
+            indexName: idx_services_resource_group
+            tableName: services
 
         - createTable:
             tableName: providers
@@ -470,6 +550,7 @@ databaseChangeLog:
                   type: timestamptz
                   constraints:
                     nullable: true
+        # a name is claimed once, across all tenants
         - createIndex:
             columns:
               - column:
@@ -477,6 +558,28 @@ databaseChangeLog:
             indexName: idx_domains_name
             tableName: domains
             unique: true
+        - createIndex:
+            columns:
+              - column:
+                  name: resource_id
+            indexName: idx_domains_resource_id
+            tableName: domains
+            unique: true
+        - createIndex:
+            columns:
+              - column:
+                  name: id
+              - column:
+                  name: tenant
+            indexName: idx_domains_id_tenant
+            tableName: domains
+            unique: true
+        - createIndex:
+            columns:
+              - column:
+                  name: tenant
+            indexName: idx_domains_tenant
+            tableName: domains
 
         - createTable:
             tableName: server_types
@@ -595,10 +698,13 @@ databaseChangeLog:
               - column:
                   name: ip_address_v6
                   type: varchar(64)
-              # FK to deployments is added after the deployments table is created below.
+              # When this server last had a peer list applied to it. Whether a device can already
+              # reach a server is otherwise only answerable by reading the role markers off the
+              # machine, which is an ssh round trip on a path whose whole point is to avoid one.
+              # Written by the apply, read by the connect endpoint.
               - column:
-                  name: deployment
-                  type: uuid
+                  name: wireguard_peers_applied
+                  type: timestamptz
                   constraints:
                     nullable: true
         - createIndex:
@@ -626,19 +732,125 @@ databaseChangeLog:
                   name: environment
             indexName: idx_servers_environment
             tableName: servers
-        - createIndex:
-            columns:
-              - column:
-                  name: deployment
-            indexName: idx_servers_deployment
-            tableName: servers
         # A server is unassigned (both NULL), tenant-assigned (tenant set) or
         # environment-assigned (environment set, tenant derived via environments.tenant).
         - sql:
             sql: >-
               ALTER TABLE servers
-              ADD CONSTRAINT chk_servers_tenant_xor_environment
+              ADD CONSTRAINT check_servers_tenant_xor_environment
               CHECK (tenant IS NULL OR environment IS NULL)
+        # A server name is unique inside its parent, like every other name. An unassigned
+        # server has no parent and stays free; ServersRepository.get(name) still surfaces a
+        # duplicate there as an error rather than a silent null.
+        - sql:
+            sql: >-
+              CREATE UNIQUE INDEX idx_servers_environment_name
+              ON servers (environment, name) WHERE environment IS NOT NULL
+        - sql:
+            sql: >-
+              CREATE UNIQUE INDEX idx_servers_tenant_name
+              ON servers (tenant, name) WHERE tenant IS NOT NULL
+
+        # A service as it exists in one environment: the pair a deployment targets. A deployment is
+        # one rollout and the next supersedes it, but what the pair holds has to outlive that - the
+        # machine it is pinned to, and the secrets its clients already carry. Hung off the service
+        # instead, every environment of a service would share one superuser password.
+        #
+        # The unique key on (service, environment) is the composition. Callers address the pair by
+        # its two parents; `secrets` sees a single-column scope, like every other secret type. The
+        # two (id, tenant) pairs make a cross-tenant row impossible to write, the way service_links
+        # and service_domains do it.
+        - createTable:
+            tableName: service_environments
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: varchar(12)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: service
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: environment
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: tenant
+                  type: uuid
+                  constraints:
+                    nullable: false
+              # The machine the pair runs on, chosen on its first deployment and kept for every
+              # later one. Null for a service type that runs on shared infrastructure (pages), and
+              # for a pair whose first deployment has not chosen one yet.
+              - column:
+                  name: server
+                  type: uuid
+                  constraints:
+                    nullable: true
+                    foreignKeyName: fk_service_environments_server
+                    references: servers(id)
+              - column:
+                  name: created
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated
+                  type: timestamptz
+                  constraints:
+                    nullable: true
+        # the composed key: one row per service and environment, which is what makes the pair
+        # addressable by its parents without a scope column of two halves
+        - createIndex:
+            columns:
+              - column:
+                  name: service
+              - column:
+                  name: environment
+            indexName: idx_service_environments_service_environment
+            tableName: service_environments
+            unique: true
+        - createIndex:
+            columns:
+              - column:
+                  name: resource_id
+            indexName: idx_service_environments_resource_id
+            tableName: service_environments
+            unique: true
+        - addForeignKeyConstraint:
+            constraintName: fk_service_environments_service_tenant
+            baseTableName: service_environments
+            baseColumnNames: service, tenant
+            referencedTableName: services
+            referencedColumnNames: id, tenant
+        - addForeignKeyConstraint:
+            constraintName: fk_service_environments_environment_tenant
+            baseTableName: service_environments
+            baseColumnNames: environment, tenant
+            referencedTableName: environments
+            referencedColumnNames: id, tenant
+        - createIndex:
+            columns:
+              - column:
+                  name: tenant
+            indexName: idx_service_environments_tenant
+            tableName: service_environments
+        # A machine is created for one pair and hosts nothing else, so the reverse lookup - which
+        # pair owns this server's wireguard identity - is a single row by construction.
+        - sql:
+            sql: >-
+              CREATE UNIQUE INDEX idx_service_environments_server
+              ON service_environments (server) WHERE server IS NOT NULL
 
         - createTable:
             tableName: deployments
@@ -668,6 +880,8 @@ databaseChangeLog:
                     nullable: false
                     foreignKeyName: fk_deployments_service
                     references: services(id)
+              # the service configuration version this rollout pins; held to an existing one by
+              # fk_deployments_configuration below
               - column:
                   name: version
                   type: int
@@ -676,6 +890,37 @@ databaseChangeLog:
               - column:
                   name: superseded_by
                   type: uuid
+                  constraints:
+                    nullable: true
+              # The machine this rollout ran on: a deployment points at its server and a server
+              # accumulates deployments over time (the supersede chain). Written from the pair's
+              # pin, never read back to decide it, so a superseded deployment still says which
+              # machine it used.
+              - column:
+                  name: server
+                  type: uuid
+                  constraints:
+                    nullable: true
+                    foreignKeyName: fk_deployments_server
+                    references: servers(id)
+              # The tenant, copied from the environment and pinned to it and to the service by the
+              # two composite foreign keys below: a deployment can never straddle two tenants.
+              - column:
+                  name: tenant
+                  type: uuid
+                  constraints:
+                    nullable: false
+              # A deployment is deleted by its own reconcile loop, and the request has to survive
+              # the restart that empties entity_status, so both ends of the deletion are columns of
+              # the row: when a tenant asked for it, and when it was complete. See doc/adr/0001.
+              - column:
+                  name: deletion_requested
+                  type: timestamptz
+                  constraints:
+                    nullable: true
+              - column:
+                  name: deleted
+                  type: timestamptz
                   constraints:
                     nullable: true
               - column:
@@ -713,14 +958,18 @@ databaseChangeLog:
                   name: superseded_by
             indexName: idx_deployments_superseded_by
             tableName: deployments
-        # Servers reference their deployment; added here because the servers table is
-        # created before deployments.
-        - addForeignKeyConstraint:
-            constraintName: fk_servers_deployment
-            baseTableName: servers
-            baseColumnNames: deployment
-            referencedTableName: deployments
-            referencedColumnNames: id
+        - createIndex:
+            columns:
+              - column:
+                  name: server
+            indexName: idx_deployments_server
+            tableName: deployments
+        - createIndex:
+            columns:
+              - column:
+                  name: tenant
+            indexName: idx_deployments_tenant
+            tableName: deployments
         # Deferred so a new deployment can supersede the active one (pointing at the new id)
         # before the new row is inserted; the reference is checked at commit.
         - addForeignKeyConstraint:
@@ -731,13 +980,51 @@ databaseChangeLog:
             referencedColumnNames: id
             deferrable: true
             initiallyDeferred: true
-        # Partial unique index: at most one active (not superseded) deployment per
-        # service and environment.
+        - addForeignKeyConstraint:
+            constraintName: fk_deployments_environment_tenant
+            baseTableName: deployments
+            baseColumnNames: environment, tenant
+            referencedTableName: environments
+            referencedColumnNames: id, tenant
+        - addForeignKeyConstraint:
+            constraintName: fk_deployments_service_tenant
+            baseTableName: deployments
+            baseColumnNames: service, tenant
+            referencedTableName: services
+            referencedColumnNames: id, tenant
+        # A deployment targets a pair that exists - the row the first deployment of the pair makes
+        # (see ServiceEnvironmentsRepository) - held by the schema rather than by the order in which
+        # DeploymentService calls the repositories.
+        - addForeignKeyConstraint:
+            constraintName: fk_deployments_service_environment
+            baseTableName: deployments
+            baseColumnNames: service, environment
+            referencedTableName: service_environments
+            referencedColumnNames: service, environment
+        - sql:
+            sql: >-
+              ALTER TABLE deployments ADD CONSTRAINT check_deployments_deleted_requested
+              CHECK (deleted IS NULL OR deletion_requested IS NOT NULL)
+        # A deployment cannot supersede itself; the deferred foreign key alone would let it.
+        - sql:
+            sql: >-
+              ALTER TABLE deployments ADD CONSTRAINT check_deployments_superseded_by_not_self
+              CHECK (superseded_by IS DISTINCT FROM id)
+        # Partial unique indexes: at most one active deployment per service and environment, and
+        # per server. Active means not superseded and not deleted: a deleted deployment frees its
+        # service/environment pair and its server for a first deployment again, while one that is
+        # only requested for deletion still holds both until the destroy is complete. A full unique
+        # index over (service, environment, server) cannot hold - every redeploy repeats the same
+        # triple across the supersede chain, which is exactly the history the chain keeps.
         - sql:
             sql: >-
               CREATE UNIQUE INDEX idx_deployments_service_environment_active
               ON deployments (service, environment)
-              WHERE superseded_by IS NULL
+              WHERE superseded_by IS NULL AND deleted IS NULL
+        - sql:
+            sql: >-
+              CREATE UNIQUE INDEX idx_deployments_server_active
+              ON deployments (server) WHERE superseded_by IS NULL AND deleted IS NULL
 
         - createTable:
             tableName: entity_status
@@ -778,23 +1065,6 @@ databaseChangeLog:
                   descending: true
             indexName: idx_entity_status_entity_timestamp_id
             tableName: entity_status
-
-        # Partial unique index: a service name is unique per resource group among
-        # non-deleted services.
-        - sql:
-            sql: >-
-              CREATE UNIQUE INDEX idx_services_resource_group_name
-              ON services (resource_group, name)
-              WHERE deleted IS NULL
-        # Full (non-partial) index on the FK column: the partial index above only
-        # covers non-deleted rows, so it cannot back FK enforcement or queries
-        # touching deleted services.
-        - createIndex:
-            columns:
-              - column:
-                  name: resource_group
-            indexName: idx_services_resource_group
-            tableName: services
 
         - createTable:
             tableName: activity_log
@@ -876,6 +1146,12 @@ databaseChangeLog:
                   type: varchar(16)
                   constraints:
                     nullable: false
+              # A log entry can hang under another one, so a multi-step operation reads as
+              # one tree instead of a run of unrelated lines. `parent` is the entry above
+              # this one (NULL for a root); `root` is the top of the tree, denormalized in
+              # the same spirit as the resource columns above so that listing a page of
+              # trees is two indexed queries rather than a recursive CTE. A root is its
+              # own root.
               - column:
                   name: parent
                   type: uuid
@@ -940,7 +1216,45 @@ databaseChangeLog:
                   name: actor
             indexName: idx_activity_log_actor
             tableName: activity_log
+        # CASCADE rather than deferred: deleting an entry deletes its sub-entries.
+        # TenantPurgeRepository deletes activity_log rows by an OR over the entity
+        # columns and the actor, which can match a parent without matching its
+        # child, so without the cascade a purge could orphan a sub-entry.
+        - addForeignKeyConstraint:
+            constraintName: fk_activity_log_parent
+            baseTableName: activity_log
+            baseColumnNames: parent
+            referencedTableName: activity_log
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - addForeignKeyConstraint:
+            constraintName: fk_activity_log_root
+            baseTableName: activity_log
+            baseColumnNames: root
+            referencedTableName: activity_log
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - createIndex:
+            columns:
+              - column:
+                  name: parent
+            indexName: idx_activity_log_parent
+            tableName: activity_log
+        # the sub-entry fetch is `root IN (...)` ordered by timestamp
+        - createIndex:
+            columns:
+              - column:
+                  name: root
+              - column:
+                  name: timestamp
+            indexName: idx_activity_log_root_timestamp
+            tableName: activity_log
 
+        # A secret is scoped to exactly one owning entity, each scope a nullable column of its own:
+        # the environment, the server, the provider, the service, or the service in one environment.
+        # The last holds what belongs to a service in one environment rather than to the service
+        # everywhere or to the machine of the day: the postgresql passwords, the page's S3
+        # credentials, and the wireguard identity a replacement machine has to come up with again.
         - createTable:
             tableName: secrets
             columns:
@@ -983,6 +1297,13 @@ databaseChangeLog:
                     nullable: true
                     foreignKeyName: fk_secrets_service
                     references: services(id)
+              - column:
+                  name: service_environment
+                  type: uuid
+                  constraints:
+                    nullable: true
+                    foreignKeyName: fk_secrets_service_environment
+                    references: service_environments(id)
               - column:
                   name: generation
                   type: int
@@ -1042,31 +1363,41 @@ databaseChangeLog:
                   name: service
             indexName: idx_secrets_service
             tableName: secrets
-        # Partial unique index: at most one active (not retired) generation per
-        # secret name and scope. NULLS NOT DISTINCT makes the unused scope
-        # columns (always NULL for a given secret type) part of the key.
+        - createIndex:
+            columns:
+              - column:
+                  name: service_environment
+            indexName: idx_secrets_service_environment
+            tableName: secrets
+        # Both scope indexes and the single-scope check enumerate every scope column, so a new one
+        # has to be added to each or it stops being part of the key.
+        #
+        # Partial unique index: at most one active (not retired) generation per secret name and
+        # scope. NULLS NOT DISTINCT makes the unused scope columns (always NULL for a given secret
+        # type) part of the key.
         - sql:
             sql: >-
               CREATE UNIQUE INDEX idx_secrets_scope_active
-              ON secrets (name, environment, server, provider, service)
+              ON secrets (name, environment, server, provider, service, service_environment)
               NULLS NOT DISTINCT
               WHERE retired IS NULL
         # Backstop against two concurrent rotations allocating the same generation.
         - sql:
             sql: >-
               CREATE UNIQUE INDEX idx_secrets_scope_generation
-              ON secrets (name, environment, server, provider, service, generation)
+              ON secrets (name, environment, server, provider, service, service_environment, generation)
               NULLS NOT DISTINCT
-        # A secret is scoped to exactly one owning entity; multi-scope rows are
-        # never legitimate (unlike activity_log).
+        # Multi-scope rows are never legitimate (unlike activity_log).
         - sql:
             sql: >-
               ALTER TABLE secrets
               ADD CONSTRAINT check_secrets_single_scope
-              CHECK (num_nonnulls(environment, server, provider, service) = 1)
-        # A takeout is a request to export everything a deployment's service holds
-        # into a single zip. The file lives outside the database, in the blob store,
-        # addressed by a path derived from the takeout (see TakeoutService).
+              CHECK (num_nonnulls(environment, server, provider, service, service_environment) = 1)
+
+        # A takeout is a request to export everything a deployment's service holds into a single
+        # zip. The file lives outside the database, in the blob store, at a path derived from the
+        # takeout and never read from the row (see TakeoutService): the sha256 and finished
+        # timestamp already say the file is in place.
         - createTable:
             tableName: takeouts
             columns:
@@ -1097,13 +1428,6 @@ databaseChangeLog:
                   type: boolean
                   constraints:
                     nullable: false
-              # set once the zip is in place, and only its presence is read - the blob's
-              # address is always derived, never taken from here
-              - column:
-                  name: path
-                  type: varchar(1024)
-                  constraints:
-                    nullable: true
               - column:
                   name: size_bytes
                   type: bigint
@@ -1179,46 +1503,6 @@ databaseChangeLog:
               CREATE UNIQUE INDEX idx_takeouts_deployment_pending
               ON takeouts (deployment) WHERE pending
 
-        # A log entry can hang under another one, so a multi-step operation reads as
-        # one tree instead of a run of unrelated lines. `parent` is the entry above
-        # this one (NULL for a root); `root` is the top of the tree, denormalized in
-        # the same spirit as the resource columns above so that listing a page of
-        # trees is two indexed queries rather than a recursive CTE. A root is its
-        # own root.
-        # CASCADE rather than deferred: deleting an entry deletes its sub-entries.
-        # TenantPurgeRepository deletes activity_log rows by an OR over the entity
-        # columns and the actor, which can match a parent without matching its
-        # child, so without the cascade a purge could orphan a sub-entry.
-        - addForeignKeyConstraint:
-            constraintName: fk_activity_log_parent
-            baseTableName: activity_log
-            baseColumnNames: parent
-            referencedTableName: activity_log
-            referencedColumnNames: id
-            onDelete: CASCADE
-        - addForeignKeyConstraint:
-            constraintName: fk_activity_log_root
-            baseTableName: activity_log
-            baseColumnNames: root
-            referencedTableName: activity_log
-            referencedColumnNames: id
-            onDelete: CASCADE
-        - createIndex:
-            columns:
-              - column:
-                  name: parent
-            indexName: idx_activity_log_parent
-            tableName: activity_log
-        # the sub-entry fetch is `root IN (...)` ordered by timestamp
-        - createIndex:
-            columns:
-              - column:
-                  name: root
-              - column:
-                  name: timestamp
-            indexName: idx_activity_log_root_timestamp
-            tableName: activity_log
-
         # An artifact is a file belonging to an entity - uploaded through the API and
         # stored outside the database (see ArtifactService, which owns the BinaryStorage
         # blob). The row is the inventory; the blob is addressed by scope, name and
@@ -1230,7 +1514,7 @@ databaseChangeLog:
         #
         # Only `service` scopes an artifact today. The scope is modelled as its own
         # column (rather than a type+id pair) so a second one is a nullable column plus
-        # a check constraint, the way `secrets` carries four of them.
+        # a check constraint, the way `secrets` carries its scopes.
         - createTable:
             tableName: artifacts
             columns:
@@ -1316,11 +1600,11 @@ databaseChangeLog:
               NULLS NOT DISTINCT
 
         # A service's configuration documents, one row per version. The version is allocated
-        # on the services row itself (`services.version` below), so writing a document is an
+        # on the services row itself (`services.version` above), so writing a document is an
         # insert here plus a bump there, in one transaction - no lock machinery of its own.
         #
         # Scoped to services rather than generically to any entity, so every reference is
-        # a real constraint - see the composite keys at the end of this changeset.
+        # a real constraint - see the composite keys below.
         - createTable:
             tableName: service_configurations
             columns:
@@ -1434,66 +1718,6 @@ databaseChangeLog:
             deferrable: true
             initiallyDeferred: true
 
-  - changeSet:
-      id: deployment-owned-server-link
-      author: pelle
-      changes:
-        # The server link moves to the owning deployment: a deployment points at its
-        # target server, a server can accumulate deployments over time (the supersede
-        # chain). The old servers.deployment pointer went stale on every redeploy
-        # because superseding never moved it.
-        - addColumn:
-            tableName: deployments
-            columns:
-              - column:
-                  name: server
-                  type: uuid
-                  constraints:
-                    nullable: true
-        # Carry existing links over before the old column is dropped. The old model is
-        # a single pointer per server, so at most one deployment per server gets the
-        # link; a deployment that had several servers keeps one - inherent to the
-        # to-one flip. Links to superseded deployments are carried as history.
-        - sql:
-            sql: >-
-              UPDATE deployments SET server = s.id
-              FROM servers s WHERE s.deployment = deployments.id
-        - addForeignKeyConstraint:
-            constraintName: fk_deployments_server
-            baseTableName: deployments
-            baseColumnNames: server
-            referencedTableName: servers
-            referencedColumnNames: id
-        - createIndex:
-            columns:
-              - column:
-                  name: server
-            indexName: idx_deployments_server
-            tableName: deployments
-        # Once a service is deployed to a server in an environment it stays there, and
-        # no other service/environment pair may claim that server: at most one active
-        # (not superseded) deployment per server. A full unique index over
-        # (service, environment, server) cannot hold - every redeploy repeats the same
-        # triple across the supersede chain, which is exactly the history the flip
-        # allows. Same technique as idx_deployments_service_environment_active.
-        - sql:
-            sql: >-
-              CREATE UNIQUE INDEX idx_deployments_server_active
-              ON deployments (server) WHERE superseded_by IS NULL
-        - dropForeignKeyConstraint:
-            baseTableName: servers
-            constraintName: fk_servers_deployment
-        - dropIndex:
-            indexName: idx_servers_deployment
-            tableName: servers
-        - dropColumn:
-            tableName: servers
-            columnName: deployment
-
-  - changeSet:
-      id: ansible-events
-      author: pelle
-      changes:
         # Every event the http_notify callback plugin posts, kept raw. The event is
         # stored as jsonb rather than parsed columns because what is worth querying is
         # not decided yet - the parsed form only has to be good enough to log with,
@@ -1546,154 +1770,6 @@ databaseChangeLog:
             indexName: idx_ansible_events_deployment_run
             tableName: ansible_events
 
-  - changeSet:
-      id: tenant-integrity
-      author: pelle
-      changes:
-        # A service and a deployment each name their tenant in a column of their own, so the
-        # database can hold what only the repositories' double joins defended before: a
-        # deployment's environment and service belong to one tenant, and a domain only ever
-        # serves a service of its own tenant. The column is a constraint carrier, not a second
-        # source - it is populated from the parent on create and every composite foreign key
-        # below ties it back to that parent, so it cannot drift from the row it was copied from.
-        - createIndex:
-            columns:
-              - column:
-                  name: id
-              - column:
-                  name: tenant
-            indexName: idx_resource_groups_id_tenant
-            tableName: resource_groups
-            unique: true
-        - createIndex:
-            columns:
-              - column:
-                  name: id
-              - column:
-                  name: tenant
-            indexName: idx_environments_id_tenant
-            tableName: environments
-            unique: true
-
-        - addColumn:
-            tableName: services
-            columns:
-              - column:
-                  name: tenant
-                  type: uuid
-        - sql:
-            sql: >-
-              UPDATE services SET tenant = resource_groups.tenant
-              FROM resource_groups WHERE resource_groups.id = services.resource_group
-        - addNotNullConstraint:
-            tableName: services
-            columnName: tenant
-            columnDataType: uuid
-        # the pair, not the tenant alone: this is what pins the copied tenant to the resource group
-        - addForeignKeyConstraint:
-            constraintName: fk_services_resource_group_tenant
-            baseTableName: services
-            baseColumnNames: resource_group, tenant
-            referencedTableName: resource_groups
-            referencedColumnNames: id, tenant
-        - createIndex:
-            columns:
-              - column:
-                  name: tenant
-            indexName: idx_services_tenant
-            tableName: services
-        - createIndex:
-            columns:
-              - column:
-                  name: id
-              - column:
-                  name: tenant
-            indexName: idx_services_id_tenant
-            tableName: services
-            unique: true
-
-        - addColumn:
-            tableName: deployments
-            columns:
-              - column:
-                  name: tenant
-                  type: uuid
-        # Filled from the environment; a row whose service belongs to another tenant fails the
-        # second foreign key below, which is the point - such a row was never legitimate.
-        - sql:
-            sql: >-
-              UPDATE deployments SET tenant = environments.tenant
-              FROM environments WHERE environments.id = deployments.environment
-        - addNotNullConstraint:
-            tableName: deployments
-            columnName: tenant
-            columnDataType: uuid
-        - addForeignKeyConstraint:
-            constraintName: fk_deployments_environment_tenant
-            baseTableName: deployments
-            baseColumnNames: environment, tenant
-            referencedTableName: environments
-            referencedColumnNames: id, tenant
-        - addForeignKeyConstraint:
-            constraintName: fk_deployments_service_tenant
-            baseTableName: deployments
-            baseColumnNames: service, tenant
-            referencedTableName: services
-            referencedColumnNames: id, tenant
-        - createIndex:
-            columns:
-              - column:
-                  name: tenant
-            indexName: idx_deployments_tenant
-            tableName: deployments
-
-        - createIndex:
-            columns:
-              - column:
-                  name: id
-              - column:
-                  name: tenant
-            indexName: idx_domains_id_tenant
-            tableName: domains
-            unique: true
-        - createIndex:
-            columns:
-              - column:
-                  name: tenant
-            indexName: idx_domains_tenant
-            tableName: domains
-
-        # every other resource id is unique; users' was merely declared
-        - createIndex:
-            columns:
-              - column:
-                  name: resource_id
-            indexName: idx_users_resource_id
-            tableName: users
-            unique: true
-
-        # A server name is unique inside its parent, like every other name. An unassigned
-        # server has no parent and stays free; ServersRepository.get(name) still surfaces a
-        # duplicate there as an error rather than a silent null.
-        - sql:
-            sql: >-
-              CREATE UNIQUE INDEX idx_servers_environment_name
-              ON servers (environment, name) WHERE environment IS NOT NULL
-        - sql:
-            sql: >-
-              CREATE UNIQUE INDEX idx_servers_tenant_name
-              ON servers (tenant, name) WHERE tenant IS NOT NULL
-
-        # The archive's address is derived from the takeout, never read from the row; the
-        # sha256 and finished timestamp already say the file is in place.
-        - dropColumn:
-            tableName: takeouts
-            columnName: path
-
-  - changeSet:
-      id: service-links
-      author: pelle
-      changes:
         # Which services a service's configuration version links to. Like service_artifacts, the
         # link is a value inside that version's document, lifted into a row so a foreign key can
         # hold it: a linked service cannot be hard-deleted, and a link can only name a service of
@@ -1758,10 +1834,6 @@ databaseChangeLog:
             indexName: idx_service_links_target
             tableName: service_links
 
-  - changeSet:
-      id: connect-devices
-      author: pelle
-      changes:
         # One machine a tenant reaches its services from, as a wireguard peer. The device
         # generates its own key and sends only the public half, so the row holds nothing
         # that could open a tunnel by itself.
@@ -1819,7 +1891,6 @@ databaseChangeLog:
                   type: timestamptz
                   constraints:
                     nullable: true
-
         # One key is one device. Connecting from a machine that is already enrolled has to
         # find its own row rather than make a second: two peers sharing a key would fight
         # over the endpoint the server records, and neither tunnel would work.
@@ -1832,7 +1903,6 @@ databaseChangeLog:
             indexName: idx_connect_devices_tenant_public_key
             tableName: connect_devices
             unique: true
-
         # Two devices on one address inside the tunnel is a routing ambiguity, so the
         # allocation is made to fail rather than be resolved after the fact.
         - createIndex:
@@ -1844,7 +1914,6 @@ databaseChangeLog:
             indexName: idx_connect_devices_tenant_address
             tableName: connect_devices
             unique: true
-
         - createIndex:
             columns:
               - column:
@@ -1855,23 +1924,6 @@ databaseChangeLog:
             tableName: connect_devices
             unique: true
 
-        # When this server last had a peer list applied to it. Whether a device can already
-        # reach a server is otherwise only answerable by reading the role markers off the
-        # machine, which is an ssh round trip on a path whose whole point is to avoid one.
-        # Written by the apply, read by the connect endpoint.
-        - addColumn:
-            tableName: servers
-            columns:
-              - column:
-                  name: wireguard_peers_applied
-                  type: timestamptz
-                  constraints:
-                    nullable: true
-
-  - changeSet:
-      id: service-domain-assignments
-      author: pelle
-      changes:
         # Where a domain is served: one service, in one environment. The environment is here
         # because the same page runs in more than one of them and each has its own content,
         # so the name alone cannot say which files it answers with. The environment does not
@@ -1959,260 +2011,3 @@ databaseChangeLog:
                   name: tenant
             indexName: idx_service_domains_tenant
             tableName: service_domains
-
-  - changeSet:
-      id: service-environment-scoped-secrets
-      author: pelle
-      changes:
-        # A service as it exists in one environment: the pair a deployment targets, lifted out of
-        # `deployments` into a row of its own. A deployment is one rollout and the next supersedes
-        # it, but what the pair holds has to outlive that - the machine it is pinned to, and the
-        # secrets its clients already carry. Before this, those secrets hung off the service, so
-        # every environment of a service shared one superuser password.
-        #
-        # The unique key on (service, environment) is the composition. Callers still address the
-        # pair by its two parents; `secrets` sees a single-column scope, like every other secret
-        # type. The three (id, tenant) pairs make a cross-tenant row impossible to write, the way
-        # service_links and service_domains do it.
-        - createTable:
-            tableName: service_environments
-            columns:
-              - column:
-                  name: id
-                  type: uuid
-                  constraints:
-                    primaryKey: true
-                    nullable: false
-              - column:
-                  name: resource_id
-                  type: varchar(12)
-                  constraints:
-                    nullable: false
-              - column:
-                  name: service
-                  type: uuid
-                  constraints:
-                    nullable: false
-              - column:
-                  name: environment
-                  type: uuid
-                  constraints:
-                    nullable: false
-              - column:
-                  name: tenant
-                  type: uuid
-                  constraints:
-                    nullable: false
-              # The machine the pair runs on, chosen on its first deployment and kept for every
-              # later one. Null for a service type that runs on shared infrastructure (pages), and
-              # for a pair whose first deployment has not chosen one yet.
-              - column:
-                  name: server
-                  type: uuid
-                  constraints:
-                    nullable: true
-                    foreignKeyName: fk_service_environments_server
-                    references: servers(id)
-              - column:
-                  name: created
-                  type: timestamptz
-                  constraints:
-                    nullable: false
-              - column:
-                  name: updated
-                  type: timestamptz
-                  constraints:
-                    nullable: true
-        # the composed key: one row per service and environment, which is what makes the pair
-        # addressable by its parents without a scope column of two halves
-        - createIndex:
-            columns:
-              - column:
-                  name: service
-              - column:
-                  name: environment
-            indexName: idx_service_environments_service_environment
-            tableName: service_environments
-            unique: true
-        - createIndex:
-            columns:
-              - column:
-                  name: resource_id
-            indexName: idx_service_environments_resource_id
-            tableName: service_environments
-            unique: true
-        - addForeignKeyConstraint:
-            constraintName: fk_service_environments_service_tenant
-            baseTableName: service_environments
-            baseColumnNames: service, tenant
-            referencedTableName: services
-            referencedColumnNames: id, tenant
-        - addForeignKeyConstraint:
-            constraintName: fk_service_environments_environment_tenant
-            baseTableName: service_environments
-            baseColumnNames: environment, tenant
-            referencedTableName: environments
-            referencedColumnNames: id, tenant
-        - createIndex:
-            columns:
-              - column:
-                  name: tenant
-            indexName: idx_service_environments_tenant
-            tableName: service_environments
-        # A machine is created for one pair and hosts nothing else, so the reverse lookup - which
-        # pair owns this server's wireguard identity - is a single row by construction.
-        - sql:
-            sql: >-
-              CREATE UNIQUE INDEX idx_service_environments_server
-              ON service_environments (server) WHERE server IS NOT NULL
-
-        # The fifth scope. Secrets that belong to a service in one environment rather than to the
-        # service everywhere or to the machine of the day: the postgresql passwords, the page's S3
-        # credentials, and the wireguard identity a replacement machine has to come up with again.
-        - addColumn:
-            tableName: secrets
-            columns:
-              - column:
-                  name: service_environment
-                  type: uuid
-                  constraints:
-                    nullable: true
-                    foreignKeyName: fk_secrets_service_environment
-                    references: service_environments(id)
-        - createIndex:
-            columns:
-              - column:
-                  name: service_environment
-            indexName: idx_secrets_service_environment
-            tableName: secrets
-        # Both scope indexes and the single-scope check take the new column: they enumerate every
-        # scope column, so a new one has to be added to each or it stops being part of the key.
-        - sql:
-            sql: DROP INDEX idx_secrets_scope_active
-        - sql:
-            sql: >-
-              CREATE UNIQUE INDEX idx_secrets_scope_active
-              ON secrets (name, environment, server, provider, service, service_environment)
-              NULLS NOT DISTINCT
-              WHERE retired IS NULL
-        - sql:
-            sql: DROP INDEX idx_secrets_scope_generation
-        - sql:
-            sql: >-
-              CREATE UNIQUE INDEX idx_secrets_scope_generation
-              ON secrets (name, environment, server, provider, service, service_environment, generation)
-              NULLS NOT DISTINCT
-        - sql:
-            sql: >-
-              ALTER TABLE secrets DROP CONSTRAINT check_secrets_single_scope
-        - sql:
-            sql: >-
-              ALTER TABLE secrets
-              ADD CONSTRAINT check_secrets_single_scope
-              CHECK (num_nonnulls(environment, server, provider, service, service_environment) = 1)
-
-  - changeSet:
-      id: deployment-deletion
-      author: pelle
-      changes:
-        # A deployment is deleted by its own reconcile loop, and the request has to survive the
-        # restart that empties entity_status, so both ends of the deletion are columns of the row:
-        # when a tenant asked for it, and when it was complete. See doc/adr/0001.
-        - addColumn:
-            tableName: deployments
-            columns:
-              - column:
-                  name: deletion_requested
-                  type: timestamptz
-                  constraints:
-                    nullable: true
-              - column:
-                  name: deleted
-                  type: timestamptz
-                  constraints:
-                    nullable: true
-        - sql:
-            sql: >-
-              ALTER TABLE deployments ADD CONSTRAINT chk_deployments_deleted_requested
-              CHECK (deleted IS NULL OR deletion_requested IS NOT NULL)
-        # Active now means not superseded and not deleted: a deleted deployment frees its
-        # service/environment pair and its server for a first deployment again. A deployment
-        # that is only requested for deletion still holds both until the destroy is complete.
-        - dropIndex:
-            indexName: idx_deployments_service_environment_active
-            tableName: deployments
-        - sql:
-            sql: >-
-              CREATE UNIQUE INDEX idx_deployments_service_environment_active
-              ON deployments (service, environment)
-              WHERE superseded_by IS NULL AND deleted IS NULL
-        - dropIndex:
-            indexName: idx_deployments_server_active
-            tableName: deployments
-        - sql:
-            sql: >-
-              CREATE UNIQUE INDEX idx_deployments_server_active
-              ON deployments (server) WHERE superseded_by IS NULL AND deleted IS NULL
-
-  - changeSet:
-      id: domain-resource-id-unique
-      author: pelle
-      changes:
-        # every other resource id is unique; a domain's was merely declared, as a user's once was
-        - createIndex:
-            columns:
-              - column:
-                  name: resource_id
-            indexName: idx_domains_resource_id
-            tableName: domains
-            unique: true
-
-  - changeSet:
-      id: deployment-service-environment
-      author: pelle
-      changes:
-        # A deployment targets a pair that exists - the row the first deployment of the pair makes
-        # (see ServiceEnvironmentsRepository) - held by the schema rather than by the order in which
-        # DeploymentService calls the repositories. The unique key on (service, environment) is what
-        # the foreign key references.
-        #
-        # The pairs the deployments of an older schema never had are made first, each pinned to the
-        # machine of the pair's active deployment when it has one, as its first deployment would have
-        # pinned it. A resource id is twelve of the characters ModelConstants.newResourceId draws from.
-        - sql:
-            sql: >-
-              INSERT INTO service_environments (id, resource_id, service, environment, tenant, server, created)
-              SELECT gen_random_uuid(), substr(md5(random()::text), 1, 12), d.service, d.environment, d.tenant,
-                     (SELECT a.server FROM deployments a
-                      WHERE a.service = d.service AND a.environment = d.environment
-                        AND a.superseded_by IS NULL AND a.deleted IS NULL),
-                     min(d.created)
-              FROM deployments d
-              WHERE NOT EXISTS (SELECT 1 FROM service_environments se
-                                WHERE se.service = d.service AND se.environment = d.environment)
-              GROUP BY d.service, d.environment, d.tenant
-        - addForeignKeyConstraint:
-            constraintName: fk_deployments_service_environment
-            baseTableName: deployments
-            baseColumnNames: service, environment
-            referencedTableName: service_environments
-            referencedColumnNames: service, environment
-
-  - changeSet:
-      id: check-constraint-names
-      author: pelle
-      changes:
-        # One prefix for a check constraint: the one three of the five already had.
-        - sql:
-            sql: >-
-              ALTER TABLE servers RENAME CONSTRAINT chk_servers_tenant_xor_environment
-              TO check_servers_tenant_xor_environment
-        - sql:
-            sql: >-
-              ALTER TABLE deployments RENAME CONSTRAINT chk_deployments_deleted_requested
-              TO check_deployments_deleted_requested
-        # A deployment cannot supersede itself; the deferred foreign key alone would let it.
-        - sql:
-            sql: >-
-              ALTER TABLE deployments ADD CONSTRAINT check_deployments_superseded_by_not_self
-              CHECK (superseded_by IS DISTINCT FROM id)
