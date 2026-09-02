@@ -26,6 +26,15 @@ class ServiceEnvironmentId(
     uuid: UUID,
 ) : EntityId(uuid)
 
+/**
+ * One placement slot of a service/environment pair: a machine the pair runs on, and the part that
+ * machine plays. A slot outlives a rollout, so it is what the machine and its wireguard identity
+ * belong to.
+ */
+class ServiceEnvironmentServerId(
+    uuid: UUID,
+) : EntityId(uuid)
+
 class ServerTypeId(
     uuid: UUID,
 ) : EntityId(uuid)
@@ -43,6 +52,14 @@ class DomainId(
 ) : EntityId(uuid)
 
 class DeploymentId(
+    uuid: UUID,
+) : EntityId(uuid)
+
+/**
+ * One rollout of a deployment on one machine. A deployment says what is rolled out and an instance
+ * says where it ran, one row per machine.
+ */
+class DeploymentInstanceId(
     uuid: UUID,
 ) : EntityId(uuid)
 

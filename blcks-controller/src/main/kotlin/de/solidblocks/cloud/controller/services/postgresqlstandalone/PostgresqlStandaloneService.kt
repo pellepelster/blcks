@@ -553,6 +553,7 @@ class PostgresqlStandaloneService(
             AnsibleRoles(
                 machine,
                 SecretLookup(SecretType.ServerSshPrivateKey, server.id),
+                AnsibleRoles.DEPLOYMENT_SCOPE,
             ) {
                 val postgres = postgresRole(deployment, version(deployment))
 

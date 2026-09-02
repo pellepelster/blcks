@@ -413,7 +413,7 @@ class DeploymentLogsServiceTest {
                     0,
                     resourceGroup,
                 ),
-            server = null,
+            instances = emptyList(),
             version = version,
             supersededBy = null,
             environment =

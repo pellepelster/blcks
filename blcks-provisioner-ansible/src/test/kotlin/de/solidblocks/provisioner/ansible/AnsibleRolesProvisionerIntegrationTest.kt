@@ -92,7 +92,12 @@ class AnsibleRolesProvisionerIntegrationTest {
                 appliedVm.shouldBeInstanceOf<Success<LibvirtVmRuntime>>()
                 val ip = appliedVm.data.ipAddress.shouldNotBeNull()
 
-                val resource = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey) { listOf(PostgresStandaloneRole("test", "/data", "secret")) }
+                val resource =
+                    AnsibleRoles(
+                        vm.asLookup(),
+                        vm.sshPrivateKey,
+                        "deployment",
+                    ) { listOf(PostgresStandaloneRole("test", "/data", "secret")) }
 
                 // ansible-playbook has no plan mode, so the diff asks the machine what was applied
                 // to it: a machine the roles never ran on carries no markers
@@ -117,7 +122,11 @@ class AnsibleRolesProvisionerIntegrationTest {
 
                 // the same role told something else - a rotated password - is not what ran here
                 val rotated =
-                    AnsibleRoles(vm.asLookup(), vm.sshPrivateKey) { listOf(PostgresStandaloneRole("test", "/data", "other-secret")) }
+                    AnsibleRoles(
+                        vm.asLookup(),
+                        vm.sshPrivateKey,
+                        "deployment",
+                    ) { listOf(PostgresStandaloneRole("test", "/data", "other-secret")) }
                 diffStatus(rotated, context) shouldBe ResourceDiffStatus.has_changes
             } finally {
                 libvirtProvisioner.destroy(LibvirtVmLookup(vm.name), TestDestroyContext)

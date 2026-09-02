@@ -1,6 +1,8 @@
 package de.solidblocks.cloud.backend.deployment
 
 import de.solidblocks.base.entities.DeploymentId
+import de.solidblocks.base.entities.DeploymentInstanceId
+import de.solidblocks.base.entities.DeploymentInstanceResourceId
 import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.EnvironmentName
@@ -27,9 +29,11 @@ import de.solidblocks.cloud.controller.service.model.MetricLineDefinition
 import de.solidblocks.cloud.controller.service.model.MetricsQueryContext
 import de.solidblocks.cloud.controller.service.model.MetricsUnit
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
+import de.solidblocks.cloud.model.deployments.DeploymentInstanceEntity
 import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.detachedHealth
 import de.solidblocks.cloud.model.detachedStatus
+import de.solidblocks.cloud.model.references.DeploymentEntityReference
 import de.solidblocks.cloud.model.references.EnvironmentEntityReference
 import de.solidblocks.cloud.model.references.ResourceGroupEntityReference
 import de.solidblocks.cloud.model.references.ServerEntityReference
@@ -357,7 +361,25 @@ class DeploymentMetricsServiceTest {
                     0,
                     resourceGroup,
                 ),
-            server = server,
+            instances =
+                listOfNotNull(
+                    server?.let {
+                        DeploymentInstanceEntity(
+                            id = DeploymentInstanceId(UUID.randomUUID()),
+                            resourceId = DeploymentInstanceResourceId("depinst00001"),
+                            deployment =
+                                DeploymentEntityReference(
+                                    DeploymentId(UUID.randomUUID()),
+                                    DeploymentResourceId("dep000000001"),
+                                ),
+                            server = it,
+                            role = "default",
+                            index = 0,
+                            created = NOW,
+                            updated = null,
+                        )
+                    },
+                ),
             version = 1,
             supersededBy = null,
             environment =

@@ -105,7 +105,7 @@ class ProvisionerFactoryTest {
             )
 
         return factory.provisioner(ansibleTarget = target).use { provisioner ->
-            val roles = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey) { listOf(CommonRole()) }
+            val roles = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, "machine") { listOf(CommonRole()) }
             val result = provisioner.diff(listOf(ResourceGroup("group", listOf(roles))))
             result.shouldBeInstanceOf<Success<Map<ResourceGroup, List<ResourceDiff>>>>()
             result.data.values
@@ -135,7 +135,7 @@ class ProvisionerFactoryTest {
                 val probingFactory =
                     ProvisionerFactory(emptyList(), listOf(probe), "http://localhost:8080/api/v1/ansible/events")
                 probingFactory.provisioner(ansibleTarget = target).use { provisioner ->
-                    val roles = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey) { listOf(CommonRole()) }
+                    val roles = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, "machine") { listOf(CommonRole()) }
                     provisioner.diff(listOf(ResourceGroup("group", listOf(roles))))
                     probe.seen.shouldNotBeNull()
                 }

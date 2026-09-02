@@ -69,11 +69,11 @@ class ServiceEnvironmentsRepositoryTest
         }
 
         @Test
-        fun `updateServer pins the pair to the machine its first deployment chose`(modelTestbed: ModelTestbed) {
+        fun `addServer places the machine its first deployment chose`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture(pinServer = false)
             val pair = repository.create(fixture.service.id, fixture.environment.id, adminPermissions())
 
-            repository.updateServer(pair.id, fixture.server.id)
+            repository.addServer(pair.id, fixture.server.id)
 
             repository
                 .get(pair.id, adminPermissions())!!
@@ -83,11 +83,11 @@ class ServiceEnvironmentsRepositoryTest
         }
 
         /**
-         * The guard that keeps the pin the single answer: a pair that has a machine takes no other,
-         * so nothing can quietly move a service to a second one.
+         * The guard that keeps a slot the single answer: a pair that fills a slot does not fill it
+         * again, so nothing can quietly move a service onto a second machine in the same part.
          */
         @Test
-        fun `updateServer refuses a pair that is already pinned`(modelTestbed: ModelTestbed) {
+        fun `addServer refuses a slot the pair already fills`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
             val another =
                 modelTestbed.environmentServersRepository.create(
@@ -98,19 +98,19 @@ class ServiceEnvironmentsRepositoryTest
                 )
 
             shouldThrow<IllegalStateException> {
-                repository.updateServer(fixture.serviceEnvironment.id, another.id)
+                repository.addServer(fixture.serviceEnvironment.id, another.id)
             }
         }
 
-        /** A machine is created for one pair and hosts nothing else. */
+        /** A machine fills one slot of one pair and hosts nothing else. */
         @Test
-        fun `a machine cannot be pinned to two pairs`(modelTestbed: ModelTestbed) {
+        fun `a machine cannot be placed in two pairs`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
             val other = modelTestbed.serviceFixture(pinServer = false)
             val pair = repository.create(other.service.id, other.environment.id, adminPermissions())
 
             shouldThrow<DataIntegrityViolationException> {
-                repository.updateServer(pair.id, fixture.server.id)
+                repository.addServer(pair.id, fixture.server.id)
             }
         }
 

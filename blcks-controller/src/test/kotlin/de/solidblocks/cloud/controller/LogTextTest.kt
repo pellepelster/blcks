@@ -8,6 +8,8 @@ import de.solidblocks.base.entities.ConnectDeviceId
 import de.solidblocks.base.entities.ConnectDeviceName
 import de.solidblocks.base.entities.ConnectDeviceResourceId
 import de.solidblocks.base.entities.DeploymentId
+import de.solidblocks.base.entities.DeploymentInstanceId
+import de.solidblocks.base.entities.DeploymentInstanceResourceId
 import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.base.entities.DomainId
 import de.solidblocks.base.entities.DomainName
@@ -32,6 +34,7 @@ import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.ServerTypeName
 import de.solidblocks.base.entities.ServiceEnvironmentId
 import de.solidblocks.base.entities.ServiceEnvironmentResourceId
+import de.solidblocks.base.entities.ServiceEnvironmentServerId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.ServiceName
 import de.solidblocks.base.entities.ServiceResourceId
@@ -59,6 +62,7 @@ import de.solidblocks.cloud.model.artifacts.ArtifactEntity
 import de.solidblocks.cloud.model.artifacts.ArtifactType
 import de.solidblocks.cloud.model.connect.ConnectDeviceEntity
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
+import de.solidblocks.cloud.model.deployments.DeploymentInstanceEntity
 import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.domains.DomainEntity
 import de.solidblocks.cloud.model.domains.DomainStatus
@@ -84,6 +88,7 @@ import de.solidblocks.cloud.model.servers.TenantServerEntity
 import de.solidblocks.cloud.model.servertypes.DiskType
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
 import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentEntity
+import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentServerEntity
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.services.ServiceStatus
 import de.solidblocks.cloud.model.status.HealthEntity
@@ -255,6 +260,18 @@ class LogTextTest {
         SERVICE_ENVIRONMENT shouldBeAndPrint "service 'website' in environment 'production'"
     }
 
+    /** One machine of a rollout: which rollout, and which machine. */
+    @Test
+    fun `DeploymentInstanceEntity names itself by its deployment and its server`() {
+        DEPLOYMENT.instances.single() shouldBeAndPrint "deployment (deployment-rid) on server 'web-1'"
+    }
+
+    /** A slot says which machine plays which part, and is read beside the pair that owns it. */
+    @Test
+    fun `ServiceEnvironmentServerEntity names itself by its server and its part`() {
+        SERVICE_ENVIRONMENT.servers.single() shouldBeAndPrint "server 'web-1' as slot default/0"
+    }
+
     @Test
     fun `DeploymentEntityReference names itself by its resource id`() {
         DEPLOYMENT_REFERENCE shouldBeAndPrint "deployment (deployment-rid)"
@@ -418,10 +435,10 @@ class LogTextTest {
         LIBVIRT_VM_LOOKUP shouldBeAndPrint "vm 'vm-1'"
     }
 
-    /** Roles are named after the machine they are applied to - that is the whole of what they are. */
+    /** Roles are named after the machine they are applied to, and the scope they are applied in. */
     @Test
     fun `AnsibleRoles names itself by the server it is applied to`() {
-        ANSIBLE_ROLES shouldBeAndPrint "ansible roles 'web-1-ansible-roles'"
+        ANSIBLE_ROLES shouldBeAndPrint "ansible roles 'web-1-machine-ansible-roles'"
     }
 
     @Test
@@ -891,7 +908,23 @@ class LogTextTest {
                 id = DeploymentId(ID),
                 resourceId = DeploymentResourceId("deployment-rid"),
                 service = SERVICE_REFERENCE,
-                server = SERVER_REFERENCE,
+                instances =
+                    listOf(
+                        DeploymentInstanceEntity(
+                            id = DeploymentInstanceId(ID),
+                            resourceId = DeploymentInstanceResourceId("deployment-instance-rid"),
+                            deployment =
+                                DeploymentEntityReference(
+                                    DeploymentId(ID),
+                                    DeploymentResourceId("deployment-rid"),
+                                ),
+                            server = SERVER_REFERENCE,
+                            role = "default",
+                            index = 0,
+                            created = TIMESTAMP,
+                            updated = null,
+                        ),
+                    ),
                 version = 1,
                 supersededBy = null,
                 environment = ENVIRONMENT_REFERENCE,
@@ -908,7 +941,18 @@ class LogTextTest {
                 resourceId = ServiceEnvironmentResourceId("service-environment-rid"),
                 service = SERVICE_REFERENCE,
                 environment = ENVIRONMENT_REFERENCE,
-                server = SERVER_REFERENCE,
+                servers =
+                    listOf(
+                        ServiceEnvironmentServerEntity(
+                            id = ServiceEnvironmentServerId(ID),
+                            serviceEnvironment = ServiceEnvironmentId(ID),
+                            server = SERVER_REFERENCE,
+                            role = "default",
+                            index = 0,
+                            created = TIMESTAMP,
+                            updated = null,
+                        ),
+                    ),
                 created = TIMESTAMP,
                 updated = null,
             )
@@ -1027,7 +1071,7 @@ class LogTextTest {
 
         private val LIBVIRT_VM_LOOKUP = LibvirtVmLookup("vm-1")
 
-        private val ANSIBLE_ROLES = AnsibleRoles(HETZNER_SERVER_LOOKUP, SSH_PRIVATE_KEY) { emptyList() }
+        private val ANSIBLE_ROLES = AnsibleRoles(HETZNER_SERVER_LOOKUP, SSH_PRIVATE_KEY, "machine") { emptyList() }
 
         private val ANSIBLE_ROLES_LOOKUP = AnsibleRolesLookup("web-1-ansible-roles")
 

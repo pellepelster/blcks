@@ -229,9 +229,10 @@ class ServerServiceTest
             modelTestbed.secretsRepository.get(SecretType.ServerSshPrivateKey, server.id).shouldNotBeNull()
             modelTestbed.secretsRepository.get(SecretType.ServerApiSecret, server.id).shouldNotBeNull()
             // the identity a replacement machine has to come up with again, so it hangs off the
-            // pair rather than off this machine
+            // placement slot rather than off this machine
+            val slot = modelTestbed.serviceEnvironmentServersRepository.getByServer(server.id).shouldNotBeNull()
             modelTestbed.secretsRepository
-                .get(SecretType.ServerWireguardPrivateKey, serviceEnvironment.id)
+                .get(SecretType.ServerWireguardPrivateKey, slot.id)
                 .shouldNotBeNull()
         }
 

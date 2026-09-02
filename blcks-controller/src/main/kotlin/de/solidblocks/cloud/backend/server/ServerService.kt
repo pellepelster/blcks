@@ -35,6 +35,8 @@ import de.solidblocks.cloud.model.servers.EnvironmentServersRepository
 import de.solidblocks.cloud.model.servers.ServersRepository
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
 import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentEntity
+import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentServerEntity
+import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentServersRepository
 import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentsRepository
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.core.lookup.SecretLookup
@@ -72,6 +74,7 @@ class ServerService(
     private val environmentService: EnvironmentService,
     private val activityLogService: ActivityLogService,
     private val serviceEnvironmentsRepository: ServiceEnvironmentsRepository,
+    private val serviceEnvironmentServersRepository: ServiceEnvironmentServersRepository,
     private val secretService: SecretService,
     private val jobManager: JobManager,
     private val serversConfiguration: SolidblocksServersConfiguration,
@@ -82,6 +85,16 @@ class ServerService(
     @Lazy private val connectService: ConnectService,
 ) {
     private val logger = KotlinLogging.logger {}
+
+    companion object {
+        /**
+         * The names the two role sets of a machine are told apart by - and with them, the marker
+         * scopes they are recorded under. See [AnsibleRoles] for what one shared name costs.
+         */
+        const val MACHINE_ROLES_SCOPE = "machine"
+
+        const val CONNECT_ROLES_SCOPE = "connect"
+    }
 
     fun list(
         tenant: TenantId,
@@ -129,9 +142,15 @@ class ServerService(
     }
 
     /**
-     * Creates the server [service] runs on in [environment], under the name
-     * [ModelConstants.serverName] derives for that pair. The resource id is minted up front
-     * because the name is built from it; the user never chooses it.
+     * Creates the machine [service] runs on in [environment] as the slot [role]/[index] of the
+     * pair, and places it there.
+     *
+     * The name is what [ModelConstants.serverName] derives from the pair and the slot, so the name
+     * of a machine says which part of the service it is. The resource id is minted up front because
+     * the name is built from it; the user never chooses it.
+     *
+     * The machine, its slot and its wireguard identity are made together, in one transaction: the
+     * identity belongs to the slot, so there is no moment where a machine is placed without one.
      */
     @Transactional
     fun createForDeployment(
@@ -140,25 +159,31 @@ class ServerService(
         serverType: ServerTypeId,
         serviceEnvironment: ServiceEnvironmentEntity,
         permissions: ResourcePermissions,
+        role: String = ServiceEnvironmentServersRepository.DEFAULT_ROLE,
+        index: Int = 0,
     ): ServerView {
         val view =
             create(
                 environment.id,
-                ModelConstants.serverName(environment.tenant.name, environment.name, service.name),
+                ModelConstants.serverName(environment.tenant.name, environment.name, service.name, role, index),
                 serverType,
                 permissions,
             )
 
+        val slot = serviceEnvironmentsRepository.addServer(serviceEnvironment.id, view.server.id, role, index)
+
         // Minted with the machine rather than when somebody first connects: a key made on demand
         // would be a key the running configuration does not yet hold.
         //
-        // Scoped to the pair, not to this machine. The identity is what a device is told to
-        // expect, so a machine that replaces this one has to answer with the same one or every
-        // device that already trusts it stops connecting. A machine created outside a deployment
-        // has no pair and gets none - nothing connects to it.
+        // Scoped to the slot, not to this machine and not to the pair. The identity is what a
+        // device is told to expect, so a machine that replaces the one in this slot has to answer
+        // with the same one or every device that already trusts it stops connecting; and a pair
+        // that fills several slots needs an identity per machine, not one they all share. A
+        // machine created outside a deployment fills no slot and gets none - nothing connects to
+        // it.
         val wireguardKey = WireguardKeys.generate()
-        secretService.create(SecretType.ServerWireguardPrivateKey, serviceEnvironment.id, wireguardKey.privateKey)
-        secretService.create(SecretType.ServerWireguardPublicKey, serviceEnvironment.id, wireguardKey.publicKey)
+        secretService.create(SecretType.ServerWireguardPrivateKey, slot, wireguardKey.privateKey)
+        secretService.create(SecretType.ServerWireguardPublicKey, slot, wireguardKey.publicKey)
 
         return view
     }
@@ -289,6 +314,7 @@ class ServerService(
         AnsibleRoles(
             machine.server,
             SecretLookup(SecretType.ServerSshPrivateKey, server.id),
+            MACHINE_ROLES_SCOPE,
         ) {
             listOf(
                 CommonRole(),
@@ -319,9 +345,10 @@ class ServerService(
         AnsibleRoles(
             machine.server,
             SecretLookup(SecretType.ServerSshPrivateKey, server.id),
+            CONNECT_ROLES_SCOPE,
         ) {
             val privateKey =
-                serviceEnvironment(server.id)?.let { secretService.get(SecretType.ServerWireguardPrivateKey, it.id) }
+                placementSlot(server.id)?.let { secretService.get(SecretType.ServerWireguardPrivateKey, it.id) }
                     ?: throw IllegalStateException("${server.logText()} has no wireguard key")
 
             listOf(
@@ -423,16 +450,16 @@ class ServerService(
         id: ServerId,
         permissions: ResourcePermissions,
     ): String? =
-        repository.get(id, permissions)?.let { serviceEnvironment(it.id) }?.let {
+        repository.get(id, permissions)?.let { placementSlot(it.id) }?.let {
             secretService.get(SecretType.ServerWireguardPublicKey, it.id)
         }
 
     /**
-     * The service/environment pair the machine was created for, and so the scope its wireguard
-     * identity is kept under. Null for a machine that belongs to no deployment, which has none.
+     * The placement slot the machine fills, and so the scope its wireguard identity is kept under.
+     * Null for a machine that fills no slot - one an environment owns rather than a deployment -
+     * which has no identity.
      */
-    private fun serviceEnvironment(server: ServerId): ServiceEnvironmentEntity? =
-        serviceEnvironmentsRepository.getByServer(server, adminPermissions())
+    private fun placementSlot(server: ServerId): ServiceEnvironmentServerEntity? = serviceEnvironmentServersRepository.getByServer(server)
 
     /** When this machine last had a connect peer list applied to it, or null if it never has. */
     fun wireguardPeersApplied(

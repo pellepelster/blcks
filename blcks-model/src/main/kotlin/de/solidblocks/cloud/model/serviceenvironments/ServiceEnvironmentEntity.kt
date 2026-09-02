@@ -25,13 +25,25 @@ data class ServiceEnvironmentEntity(
     val service: ServiceEntityReference,
     val environment: EnvironmentEntityReference,
     /**
-     * The machine this pair runs on, chosen by its first deployment and kept by every later one.
-     * Null for a service type that runs on shared infrastructure, and until a first deployment
-     * picks one.
+     * The placement of the pair: the machines it runs on, and the part each one plays. Chosen by
+     * the first deployment and kept by every later one, so a redeploy lands on the machines the
+     * pair already has.
+     *
+     * Empty for a service type that runs on shared infrastructure, and until a first deployment
+     * picks a machine.
      */
-    val server: ServerEntityReference?,
+    val servers: List<ServiceEnvironmentServerEntity>,
     val created: Instant,
     val updated: Instant?,
 ) : ResourceEntity<ServiceEnvironmentId, ServiceEnvironmentResourceId> {
+    /**
+     * The one machine this pair runs on, or null while it has none.
+     *
+     * A pair fills exactly one slot today, so this reads the only one there is. It is what every
+     * caller that assumes one machine per pair uses, and it is the thing that goes when a service
+     * can run on several machines.
+     */
+    val server: ServerEntityReference? get() = servers.firstOrNull()?.server
+
     override fun logText() = "service '${service.name.name}' in environment '${environment.name.name}'"
 }

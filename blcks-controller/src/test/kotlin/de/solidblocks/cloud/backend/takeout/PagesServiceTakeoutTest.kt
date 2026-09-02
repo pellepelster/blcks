@@ -321,7 +321,7 @@ class PagesServiceTakeoutTest {
                     0,
                     resourceGroup,
                 ),
-            server = null,
+            instances = emptyList(),
             version = 1,
             supersededBy = null,
             environment = page.environment.toReference(),

@@ -53,7 +53,11 @@ class ServerServiceResourceGroupTest
             val fixture = modelTestbed.serviceFixture()
             secretService.create(SecretType.ServerSshPublicKey, fixture.server.id, "ssh-ed25519 AAAA public")
             secretService.create(SecretType.ServerSshPrivateKey, fixture.server.id, "the-private-key")
-            secretService.create(SecretType.ServerWireguardPrivateKey, fixture.serviceEnvironment.id, "the-wireguard-key")
+            secretService.create(
+                SecretType.ServerWireguardPrivateKey,
+                fixture.serviceEnvironmentServer!!,
+                "the-wireguard-key",
+            )
 
             val group = serverService.createResourceGroup(fixture.server)
 
@@ -61,6 +65,11 @@ class ServerServiceResourceGroupTest
             // device connecting does not re-run an apt upgrade of the machine
             val ansible = group.resources.filterIsInstance<AnsibleRoles>()
             ansible.size shouldBe 2
+
+            // and a name of their own, which is what that scope is made of: sharing one, both
+            // sets would write the machine's markers over each other, each apply undoing the
+            // other's and neither ever diffing as up to date again
+            ansible.map { it.name }.toSet().size shouldBe 2
 
             val resolved = ansible.map { it.roles(TestRuntimeContext(machineRuntime("/dev/vdb"))) }
 

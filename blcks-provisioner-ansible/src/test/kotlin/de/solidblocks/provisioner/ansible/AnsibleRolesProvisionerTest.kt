@@ -109,7 +109,7 @@ class AnsibleRolesProvisionerTest {
         roles: List<TypedRole> = applied,
     ): ResourceDiff =
         runBlocking {
-            val resource = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey) { roles }
+            val resource = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, "machine") { roles }
             val runtime =
                 if (machineExists) LibvirtVmRuntime("server1", true, "10.0.0.1", 1, 1, 4) else null
             // the outcome of the previous run is a property of the run, so it arrives as a
@@ -203,7 +203,7 @@ class AnsibleRolesProvisionerTest {
         markers.readScope shouldBe "deployment1"
 
         diffFor(PreviousRun.SUCCEEDED, markers = markers)
-        markers.readScope shouldBe "server1-ansible-roles"
+        markers.readScope shouldBe "server1-machine-ansible-roles"
     }
 
     /**
@@ -232,7 +232,7 @@ class AnsibleRolesProvisionerTest {
     fun `roles that cannot be assembled have changes rather than reading as applied`() {
         runBlocking {
             val resource =
-                AnsibleRoles(vm.asLookup(), vm.sshPrivateKey) { throw RuntimeException("no storage volume to mount") }
+                AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, "machine") { throw RuntimeException("no storage volume to mount") }
             val context =
                 TestProvisionerContext(
                     listOf(VmLookup(LibvirtVmRuntime("server1", true, "10.0.0.1", 1, 1, 4)), PrivateKey),
@@ -251,7 +251,7 @@ class AnsibleRolesProvisionerTest {
             // the block is resolved before anything else, so a role set that cannot be built
             // fails here rather than after five minutes of waiting for the machine's ssh
             val resource =
-                AnsibleRoles(vm.asLookup(), vm.sshPrivateKey) {
+                AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, "machine") {
                     throw RuntimeException("no storage volume to mount")
                 }
 
@@ -267,7 +267,7 @@ class AnsibleRolesProvisionerTest {
     fun `lookup returns null`() {
         runBlocking {
             AnsibleRolesProvisioner(Ansible(), unreachable)
-                .lookup(AnsibleRolesLookup("server1-ansible-roles"), TestLookupContext)
+                .lookup(AnsibleRolesLookup("server1-machine-ansible-roles"), TestLookupContext)
                 .shouldBeNull()
         }
     }

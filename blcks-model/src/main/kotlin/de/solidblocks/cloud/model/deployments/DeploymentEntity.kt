@@ -16,8 +16,14 @@ data class DeploymentEntity(
     override val id: DeploymentId,
     override val resourceId: DeploymentResourceId,
     val service: ServiceEntityReference,
-    /** The server this deployment targets; null for deployments that run nowhere yet (e.g. pages). */
-    val server: ServerEntityReference?,
+    /**
+     * The machines this rollout reached, one instance for each. Empty for a service type that runs
+     * on shared infrastructure (pages), and for a pair whose placement is still empty.
+     *
+     * Written from the placement slots of the pair when the deployment is created, and never moved
+     * after: a superseded deployment keeps its instances as the record of where it ran.
+     */
+    val instances: List<DeploymentInstanceEntity>,
     /**
      * The service configuration version this deployment rolled out, and with it everything it runs
      * - settings and artifact alike, since the artifact is a value in that version's document.
@@ -42,6 +48,16 @@ data class DeploymentEntity(
 ) : ResourceEntity<DeploymentId, DeploymentResourceId>,
     HasEntityStatus<DeploymentStatus> {
     override val statusType get() = DeploymentStatus::class
+
+    /**
+     * The one machine this rollout reached, or null when it reached none.
+     *
+     * A deployment reaches exactly one machine today, so this reads the only instance there is. It
+     * is what every caller that assumes one machine per rollout uses, and it is the thing that goes
+     * when a service can be deployed to several machines: such a caller has to say which instance
+     * it means, or work on all of them.
+     */
+    val server: ServerEntityReference? get() = instances.firstOrNull()?.server
 
     /** Not superseded and not deleted: what the service runs in the environment now. */
     val isActive get() = supersededBy == null && deleted == null

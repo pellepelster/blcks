@@ -3,6 +3,8 @@ package de.solidblocks.cloud.model
 import de.solidblocks.base.StorageConstants
 import de.solidblocks.base.StorageType
 import de.solidblocks.base.entities.DeploymentId
+import de.solidblocks.base.entities.DeploymentInstanceId
+import de.solidblocks.base.entities.DeploymentInstanceResourceId
 import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.EnvironmentName
@@ -25,7 +27,9 @@ import de.solidblocks.base.entities.TenantName
 import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
+import de.solidblocks.cloud.model.deployments.DeploymentInstanceEntity
 import de.solidblocks.cloud.model.deployments.DeploymentStatus
+import de.solidblocks.cloud.model.references.DeploymentEntityReference
 import de.solidblocks.cloud.model.references.EnvironmentEntityReference
 import de.solidblocks.cloud.model.references.ResourceGroupEntityReference
 import de.solidblocks.cloud.model.references.ServerEntityReference
@@ -146,7 +150,23 @@ class StoragePathTest {
                 id = DeploymentId(ID),
                 resourceId = DeploymentResourceId("deployment-rid"),
                 service = SERVICE,
-                server = ServerEntityReference(ServerId(ID), ServerResourceId("server-rid"), ServerName("web-1")),
+                instances =
+                    listOf(
+                        DeploymentInstanceEntity(
+                            id = DeploymentInstanceId(ID),
+                            resourceId = DeploymentInstanceResourceId("deployment-instance-rid"),
+                            deployment =
+                                DeploymentEntityReference(
+                                    DeploymentId(ID),
+                                    DeploymentResourceId("deployment-rid"),
+                                ),
+                            server = ServerEntityReference(ServerId(ID), ServerResourceId("server-rid"), ServerName("web-1")),
+                            role = "default",
+                            index = 0,
+                            created = TIMESTAMP,
+                            updated = null,
+                        ),
+                    ),
                 version = 1,
                 supersededBy = null,
                 environment = ENVIRONMENT,

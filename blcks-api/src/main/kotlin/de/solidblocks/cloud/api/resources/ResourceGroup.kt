@@ -32,6 +32,25 @@ data class ResourceGroup(
     val dependsOn: Set<ResourceGroup> = emptySet(),
     val readinessHealthChecks: List<HealthCheck> = emptyList(),
 ) {
+    init {
+        // A lookup resolves to the resource of its type that carries its name, so two resources
+        // of one type and name in a group are not two resources at all - whichever is found
+        // first stands for both, and anything the resource itself scopes by name (the ansible
+        // role markers on a machine, for one) is silently shared between them. Fail where the
+        // group is built rather than let that surface as a reconcile loop that never settles.
+        val duplicates =
+            resources
+                .groupBy { it.lookupType to it.name }
+                .filterValues { it.size > 1 }
+                .values
+                .map { it.first() }
+
+        require(duplicates.isEmpty()) {
+            "resource group '$name' has more than one resource named the same: " +
+                duplicates.joinToString(", ") { it.logText() }
+        }
+    }
+
     private val hierarchicalResources by lazy { resources.hierarchicalResourceList() }
 
     fun hierarchicalResourceList() = hierarchicalResources

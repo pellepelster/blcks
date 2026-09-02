@@ -45,6 +45,16 @@ class DeploymentResourceId(
     id: String,
 ) : EntityResourceId(id)
 
+/**
+ * One rollout on one machine. This is what an ansible run of a deployment is identified by once a
+ * deployment can reach more than one machine: the marker scope on the machine, the events the run
+ * reports and the check for the run before it are all per machine, so a failure on one machine is
+ * not read as a failure of the whole rollout.
+ */
+class DeploymentInstanceResourceId(
+    id: String,
+) : EntityResourceId(id)
+
 class ServerResourceId(
     id: String,
 ) : EntityResourceId(id)

@@ -5,6 +5,7 @@ import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ProviderId
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServiceEnvironmentId
+import de.solidblocks.base.entities.ServiceEnvironmentServerId
 import de.solidblocks.cloud.model.db.tables.records.SecretsRecord
 import de.solidblocks.cloud.model.db.tables.references.SECRETS
 import org.jooq.Record
@@ -60,13 +61,26 @@ sealed class SecretType<ID : EntityId>(
     // The wireguard identity of the machine a connect tunnel terminates on. The private half
     // is installed by the role and never leaves the controller otherwise; the public half is
     // what a device is told to expect, so it can tell the machine it dialed from anything else
-    // answering on that address. Scoped to the pair rather than to the machine for that last
-    // reason: a replacement machine has to answer with the identity the devices already trust.
+    // answering on that address.
+    //
+    // Scoped to the placement slot: not to the machine, because a machine that replaces this one
+    // has to answer with the identity the devices already trust, and not to the pair, because a
+    // pair fills several slots and each of its machines needs an identity a device can tell apart.
     data object ServerWireguardPrivateKey :
-        SecretType<ServiceEnvironmentId>("wireguard-private-key", false, SECRETS.SERVICE_ENVIRONMENT, ::ServiceEnvironmentId)
+        SecretType<ServiceEnvironmentServerId>(
+            "wireguard-private-key",
+            false,
+            SECRETS.SERVICE_ENVIRONMENT_SERVER,
+            ::ServiceEnvironmentServerId,
+        )
 
     data object ServerWireguardPublicKey :
-        SecretType<ServiceEnvironmentId>("wireguard-public-key", false, SECRETS.SERVICE_ENVIRONMENT, ::ServiceEnvironmentId)
+        SecretType<ServiceEnvironmentServerId>(
+            "wireguard-public-key",
+            false,
+            SECRETS.SERVICE_ENVIRONMENT_SERVER,
+            ::ServiceEnvironmentServerId,
+        )
 
     // The page's own S3 credentials. One environment's content is not the other's, and the bucket
     // is already per environment, so the key that writes it is too.

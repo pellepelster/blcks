@@ -274,7 +274,7 @@ class JavaSpringServiceResourceGroupTest
                     fixture.environment.id,
                     adminPermissions(),
                 )
-            modelTestbed.serviceEnvironmentsRepository.updateServer(fixture.serviceEnvironment.id, server.id)
+            modelTestbed.serviceEnvironmentsRepository.addServer(fixture.serviceEnvironment.id, server.id)
 
             val deployment =
                 modelTestbed.deploymentsRepository.create(
