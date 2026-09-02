@@ -36,7 +36,7 @@ sealed class SecretType<ID : EntityId>(
     data object EnvironmentServerCaCertificate :
         SecretType<EnvironmentId>("server-root-ca-certificate", true, SECRETS.ENVIRONMENT, ::EnvironmentId)
 
-    data object BackupEncryptionKey :
+    data object EnvironmentBackupEncryptionKey :
         SecretType<EnvironmentId>("backup-encryption-key", true, SECRETS.ENVIRONMENT, ::EnvironmentId)
 
     data object ServerSshPrivateKey : SecretType<ServerId>("ssh-private-key", false, SECRETS.SERVER, ::ServerId)
@@ -97,11 +97,11 @@ sealed class SecretType<ID : EntityId>(
 
     // The page's own S3 credentials. One environment's content is not the other's, and the bucket
     // is already per environment, so the key that writes it is too.
-    data object ServiceAccessKey :
-        SecretType<ServiceEnvironmentId>("access-key", false, SECRETS.SERVICE_ENVIRONMENT, ::ServiceEnvironmentId)
+    data object PagesAccessKey :
+        SecretType<ServiceEnvironmentId>("pages-access-key", false, SECRETS.SERVICE_ENVIRONMENT, ::ServiceEnvironmentId)
 
-    data object ServiceSecretKey :
-        SecretType<ServiceEnvironmentId>("secret-key", false, SECRETS.SERVICE_ENVIRONMENT, ::ServiceEnvironmentId)
+    data object PagesSecretKey :
+        SecretType<ServiceEnvironmentId>("pages-secret-key", false, SECRETS.SERVICE_ENVIRONMENT, ::ServiceEnvironmentId)
 
     // The password of the superuser the postgres_standalone role creates. It belongs to the
     // service in one environment rather than to a deployment: a deployment is one rollout, and a
@@ -148,7 +148,7 @@ sealed class SecretType<ID : EntityId>(
                 EnvironmentClientCaCertificate,
                 EnvironmentServerCaPrivateKey,
                 EnvironmentServerCaCertificate,
-                BackupEncryptionKey,
+                EnvironmentBackupEncryptionKey,
                 ServerSshPrivateKey,
                 ServerSshPublicKey,
                 ServerSshHostPrivateKey,
@@ -161,8 +161,8 @@ sealed class SecretType<ID : EntityId>(
                 ServerApiSecret,
                 ServerWireguardPrivateKey,
                 ServerWireguardPublicKey,
-                ServiceAccessKey,
-                ServiceSecretKey,
+                PagesAccessKey,
+                PagesSecretKey,
                 ServicePostgresqlSuperuserPassword,
             )
         }

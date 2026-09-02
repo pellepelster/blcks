@@ -162,7 +162,7 @@ class TenantPurgeRepositoryTest
             modelTestbed.secretsRepository.create(SecretType.EnvironmentSshPrivateKey, environment.id, encryptedWithDefaultKey("env"))
             modelTestbed.secretsRepository.create(SecretType.ServerSshPrivateKey, fixture.server.id, encryptedWithDefaultKey("server"))
             modelTestbed.secretsRepository.create(
-                SecretType.ServiceAccessKey,
+                SecretType.PagesAccessKey,
                 fixture.serviceEnvironment.id,
                 encryptedWithDefaultKey("service"),
             )

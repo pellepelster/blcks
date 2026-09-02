@@ -123,7 +123,7 @@ class EnvironmentServiceTest
                     permissions = adminPermissions(),
                 )
 
-            modelTestbed.secretsRepository.get(SecretType.BackupEncryptionKey, created.id)!!.generation shouldBe 1
+            modelTestbed.secretsRepository.get(SecretType.EnvironmentBackupEncryptionKey, created.id)!!.generation shouldBe 1
             environmentService
                 .backupEncryptionKey(created.id, adminPermissions())
                 .shouldNotBeNull() shouldMatch "[0-9a-f]{64}"

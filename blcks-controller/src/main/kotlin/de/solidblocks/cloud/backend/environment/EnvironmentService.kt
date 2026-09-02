@@ -92,7 +92,7 @@ class EnvironmentService(
         val serverRootCa = CaUtils.generateRootCa("${environment.name.name} server root ca", caValidUntil)
         secretService.create(SecretType.EnvironmentServerCaPrivateKey, environment.id, serverRootCa.privateKeyPem)
         secretService.create(SecretType.EnvironmentServerCaCertificate, environment.id, serverRootCa.certificatePem)
-        secretService.create(SecretType.BackupEncryptionKey, environment.id, RandomSecrets.hexKey())
+        secretService.create(SecretType.EnvironmentBackupEncryptionKey, environment.id, RandomSecrets.hexKey())
         activityLogService.log(environment, ActivityLogSeverity.info, "${environment.logText()} created")
 
         createJobs(environment)
@@ -153,7 +153,7 @@ class EnvironmentService(
         id: EnvironmentId,
         permissions: ResourcePermissions,
         generation: Int? = null,
-    ): String? = secret(SecretType.BackupEncryptionKey, id, permissions, generation)
+    ): String? = secret(SecretType.EnvironmentBackupEncryptionKey, id, permissions, generation)
 
     fun rotateBackupEncryptionKey(
         id: EnvironmentId,
@@ -163,7 +163,7 @@ class EnvironmentService(
             repository.get(id, permissions)
                 ?: throw IllegalArgumentException("environment ${id.uuid} not found")
 
-        val secret = secretService.rotate(SecretType.BackupEncryptionKey, environment.id, RandomSecrets.hexKey())
+        val secret = secretService.rotate(SecretType.EnvironmentBackupEncryptionKey, environment.id, RandomSecrets.hexKey())
         activityLogService.log(
             environment,
             ActivityLogSeverity.info,

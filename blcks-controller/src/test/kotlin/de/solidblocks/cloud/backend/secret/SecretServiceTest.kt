@@ -36,20 +36,20 @@ class SecretServiceTest
         fun `rotate encrypts the new generation with the active key and retires the previous one`(modelTestbed: ModelTestbed) {
             val environment = modelTestbed.tenantFixture().environment
             modelTestbed.secretsRepository.create(
-                SecretType.BackupEncryptionKey,
+                SecretType.EnvironmentBackupEncryptionKey,
                 environment.id,
                 EncryptedSecret.encrypt(INSECURE_DEFAULT_SECRET_KEY, 1, "old-backup-key"),
             )
 
-            val rotated = secretService.rotate(SecretType.BackupEncryptionKey, environment.id, "new-backup-key")
+            val rotated = secretService.rotate(SecretType.EnvironmentBackupEncryptionKey, environment.id, "new-backup-key")
 
             rotated.generation shouldBe 2
             rotated.retired.shouldBeNull()
             rotated.secret.keyVersion shouldBe 2
             rotated.secret.decrypt("the-rotated-key") shouldBe "new-backup-key"
 
-            secretService.get(SecretType.BackupEncryptionKey, environment.id) shouldBe "new-backup-key"
-            secretService.get(SecretType.BackupEncryptionKey, environment.id, generation = 1) shouldBe "old-backup-key"
+            secretService.get(SecretType.EnvironmentBackupEncryptionKey, environment.id) shouldBe "new-backup-key"
+            secretService.get(SecretType.EnvironmentBackupEncryptionKey, environment.id, generation = 1) shouldBe "old-backup-key"
         }
 
         @Test
@@ -77,11 +77,11 @@ class SecretServiceTest
         @Test
         fun `generations returns generation metadata newest first`(modelTestbed: ModelTestbed) {
             val environment = modelTestbed.tenantFixture().environment
-            secretService.create(SecretType.BackupEncryptionKey, environment.id, "key-1")
-            secretService.rotate(SecretType.BackupEncryptionKey, environment.id, "key-2")
-            secretService.rotate(SecretType.BackupEncryptionKey, environment.id, "key-3")
+            secretService.create(SecretType.EnvironmentBackupEncryptionKey, environment.id, "key-1")
+            secretService.rotate(SecretType.EnvironmentBackupEncryptionKey, environment.id, "key-2")
+            secretService.rotate(SecretType.EnvironmentBackupEncryptionKey, environment.id, "key-3")
 
-            val generations = secretService.generations(SecretType.BackupEncryptionKey, environment.id)
+            val generations = secretService.generations(SecretType.EnvironmentBackupEncryptionKey, environment.id)
 
             generations.map { it.generation } shouldBe listOf(3, 2, 1)
             generations.first().retired.shouldBeNull()
@@ -167,21 +167,21 @@ class SecretServiceTest
         fun `rotateSecretKeys re-encrypts retired backup key generations so old backups stay decryptable`(modelTestbed: ModelTestbed) {
             val environment = modelTestbed.tenantFixture().environment
             modelTestbed.secretsRepository.create(
-                SecretType.BackupEncryptionKey,
+                SecretType.EnvironmentBackupEncryptionKey,
                 environment.id,
                 EncryptedSecret.encrypt(INSECURE_DEFAULT_SECRET_KEY, 1, "old-backup-key"),
             )
             modelTestbed.secretsRepository.rotate(
-                SecretType.BackupEncryptionKey,
+                SecretType.EnvironmentBackupEncryptionKey,
                 environment.id,
                 EncryptedSecret.encrypt(INSECURE_DEFAULT_SECRET_KEY, 1, "new-backup-key"),
             )
 
             secretService.rotateSecretKeys()
 
-            val retired = modelTestbed.secretsRepository.get(SecretType.BackupEncryptionKey, environment.id, generation = 1)!!
+            val retired = modelTestbed.secretsRepository.get(SecretType.EnvironmentBackupEncryptionKey, environment.id, generation = 1)!!
             retired.secret.keyVersion shouldBe 2
-            secretService.get(SecretType.BackupEncryptionKey, environment.id, generation = 1) shouldBe "old-backup-key"
-            secretService.get(SecretType.BackupEncryptionKey, environment.id) shouldBe "new-backup-key"
+            secretService.get(SecretType.EnvironmentBackupEncryptionKey, environment.id, generation = 1) shouldBe "old-backup-key"
+            secretService.get(SecretType.EnvironmentBackupEncryptionKey, environment.id) shouldBe "new-backup-key"
         }
     }

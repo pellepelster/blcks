@@ -73,16 +73,16 @@ class SecretsRepositoryTest
         @Test
         fun `rotate retires the previous generation and keeps history for history-retaining types`(modelTestbed: ModelTestbed) {
             val environment = modelTestbed.tenantFixture().environment
-            repository.create(SecretType.BackupEncryptionKey, environment.id, encryptedWithDefaultKey("old-key"))
+            repository.create(SecretType.EnvironmentBackupEncryptionKey, environment.id, encryptedWithDefaultKey("old-key"))
 
-            val rotated = repository.rotate(SecretType.BackupEncryptionKey, environment.id, encryptedWithDefaultKey("new-key"))
+            val rotated = repository.rotate(SecretType.EnvironmentBackupEncryptionKey, environment.id, encryptedWithDefaultKey("new-key"))
 
             rotated.generation shouldBe 2
             rotated.retired.shouldBeNull()
 
-            repository.listGenerations(SecretType.BackupEncryptionKey, environment.id) shouldHaveSize 2
+            repository.listGenerations(SecretType.EnvironmentBackupEncryptionKey, environment.id) shouldHaveSize 2
             repository
-                .get(SecretType.BackupEncryptionKey, environment.id)!!
+                .get(SecretType.EnvironmentBackupEncryptionKey, environment.id)!!
                 .secret
                 .decrypt(INSECURE_DEFAULT_SECRET_KEY) shouldBe "new-key"
         }
@@ -90,10 +90,10 @@ class SecretsRepositoryTest
         @Test
         fun `get by generation returns retired generations`(modelTestbed: ModelTestbed) {
             val environment = modelTestbed.tenantFixture().environment
-            repository.create(SecretType.BackupEncryptionKey, environment.id, encryptedWithDefaultKey("old-key"))
-            repository.rotate(SecretType.BackupEncryptionKey, environment.id, encryptedWithDefaultKey("new-key"))
+            repository.create(SecretType.EnvironmentBackupEncryptionKey, environment.id, encryptedWithDefaultKey("old-key"))
+            repository.rotate(SecretType.EnvironmentBackupEncryptionKey, environment.id, encryptedWithDefaultKey("new-key"))
 
-            val retired = repository.get(SecretType.BackupEncryptionKey, environment.id, generation = 1).shouldNotBeNull()
+            val retired = repository.get(SecretType.EnvironmentBackupEncryptionKey, environment.id, generation = 1).shouldNotBeNull()
             retired.retired.shouldNotBeNull()
             retired.secret.decrypt(INSECURE_DEFAULT_SECRET_KEY) shouldBe "old-key"
         }
@@ -152,15 +152,15 @@ class SecretsRepositoryTest
         fun `the same secret name is isolated between two scope entities`(modelTestbed: ModelTestbed) {
             val environmentA = modelTestbed.tenantFixture().environment
             val environmentB = modelTestbed.tenantFixture().environment
-            repository.create(SecretType.BackupEncryptionKey, environmentA.id, encryptedWithDefaultKey("key-a"))
-            repository.create(SecretType.BackupEncryptionKey, environmentB.id, encryptedWithDefaultKey("key-b"))
+            repository.create(SecretType.EnvironmentBackupEncryptionKey, environmentA.id, encryptedWithDefaultKey("key-a"))
+            repository.create(SecretType.EnvironmentBackupEncryptionKey, environmentB.id, encryptedWithDefaultKey("key-b"))
 
             repository
-                .get(SecretType.BackupEncryptionKey, environmentA.id)!!
+                .get(SecretType.EnvironmentBackupEncryptionKey, environmentA.id)!!
                 .secret
                 .decrypt(INSECURE_DEFAULT_SECRET_KEY) shouldBe "key-a"
             repository
-                .get(SecretType.BackupEncryptionKey, environmentB.id)!!
+                .get(SecretType.EnvironmentBackupEncryptionKey, environmentB.id)!!
                 .secret
                 .decrypt(INSECURE_DEFAULT_SECRET_KEY) shouldBe "key-b"
         }
@@ -186,18 +186,18 @@ class SecretsRepositoryTest
         fun `service environment scoped secrets round-trip and rotate`(modelTestbed: ModelTestbed) {
             val serviceEnvironment = modelTestbed.serviceFixture().serviceEnvironment
 
-            val created = repository.create(SecretType.ServiceAccessKey, serviceEnvironment.id, encryptedWithDefaultKey("the-access-key"))
-            created.type shouldBe SecretType.ServiceAccessKey
+            val created = repository.create(SecretType.PagesAccessKey, serviceEnvironment.id, encryptedWithDefaultKey("the-access-key"))
+            created.type shouldBe SecretType.PagesAccessKey
             created.scope shouldBe serviceEnvironment.id
 
             repository
-                .get(SecretType.ServiceAccessKey, serviceEnvironment.id)!!
+                .get(SecretType.PagesAccessKey, serviceEnvironment.id)!!
                 .secret
                 .decrypt(INSECURE_DEFAULT_SECRET_KEY) shouldBe "the-access-key"
 
-            val rotated = repository.rotate(SecretType.ServiceAccessKey, serviceEnvironment.id, encryptedWithDefaultKey("new-access-key"))
+            val rotated = repository.rotate(SecretType.PagesAccessKey, serviceEnvironment.id, encryptedWithDefaultKey("new-access-key"))
             rotated.generation shouldBe 2
-            repository.listGenerations(SecretType.ServiceAccessKey, serviceEnvironment.id) shouldHaveSize 1
+            repository.listGenerations(SecretType.PagesAccessKey, serviceEnvironment.id) shouldHaveSize 1
         }
 
         @Test
@@ -233,12 +233,12 @@ class SecretsRepositoryTest
         @Test
         fun `listGenerations returns generations newest first`(modelTestbed: ModelTestbed) {
             val environment = modelTestbed.tenantFixture().environment
-            repository.create(SecretType.BackupEncryptionKey, environment.id, encryptedWithDefaultKey("key-1"))
-            repository.rotate(SecretType.BackupEncryptionKey, environment.id, encryptedWithDefaultKey("key-2"))
-            repository.rotate(SecretType.BackupEncryptionKey, environment.id, encryptedWithDefaultKey("key-3"))
+            repository.create(SecretType.EnvironmentBackupEncryptionKey, environment.id, encryptedWithDefaultKey("key-1"))
+            repository.rotate(SecretType.EnvironmentBackupEncryptionKey, environment.id, encryptedWithDefaultKey("key-2"))
+            repository.rotate(SecretType.EnvironmentBackupEncryptionKey, environment.id, encryptedWithDefaultKey("key-3"))
 
             repository
-                .listGenerations(SecretType.BackupEncryptionKey, environment.id)
+                .listGenerations(SecretType.EnvironmentBackupEncryptionKey, environment.id)
                 .map { it.generation } shouldBe listOf(3, 2, 1)
         }
 
@@ -313,8 +313,8 @@ class SecretsRepositoryTest
         @Test
         fun `listByKeyVersionBelow returns active and retired secrets on older key versions`(modelTestbed: ModelTestbed) {
             val environment = modelTestbed.tenantFixture().environment
-            repository.create(SecretType.BackupEncryptionKey, environment.id, encryptedWithDefaultKey("old-key"))
-            repository.rotate(SecretType.BackupEncryptionKey, environment.id, encryptedWithDefaultKey("new-key"))
+            repository.create(SecretType.EnvironmentBackupEncryptionKey, environment.id, encryptedWithDefaultKey("old-key"))
+            repository.rotate(SecretType.EnvironmentBackupEncryptionKey, environment.id, encryptedWithDefaultKey("new-key"))
 
             repository.listByKeyVersionBelow(1) shouldHaveSize 0
             repository.listByKeyVersionBelow(2) shouldHaveSize 2

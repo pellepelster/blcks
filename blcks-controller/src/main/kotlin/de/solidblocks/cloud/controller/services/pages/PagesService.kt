@@ -214,12 +214,12 @@ class PagesService(
     ) {
         // each half on its own, so a pair that somehow holds one of them keeps it rather than
         // failing the deployment on the active-generation index
-        if (secretService.get(SecretType.ServiceAccessKey, serviceEnvironment.id) == null) {
-            secretService.create(SecretType.ServiceAccessKey, serviceEnvironment.id, RandomSecrets.urlSafeToken())
+        if (secretService.get(SecretType.PagesAccessKey, serviceEnvironment.id) == null) {
+            secretService.create(SecretType.PagesAccessKey, serviceEnvironment.id, RandomSecrets.urlSafeToken())
         }
 
-        if (secretService.get(SecretType.ServiceSecretKey, serviceEnvironment.id) == null) {
-            secretService.create(SecretType.ServiceSecretKey, serviceEnvironment.id, RandomSecrets.urlSafeToken())
+        if (secretService.get(SecretType.PagesSecretKey, serviceEnvironment.id) == null) {
+            secretService.create(SecretType.PagesSecretKey, serviceEnvironment.id, RandomSecrets.urlSafeToken())
         }
     }
 
@@ -296,8 +296,8 @@ class PagesService(
      * deployed into that environment - there is no bucket to publish to yet either.
      */
     fun credentials(id: ServiceEnvironmentId): PageCredentials? {
-        val accessKey = secretService.get(SecretType.ServiceAccessKey, id) ?: return null
-        val secretKey = secretService.get(SecretType.ServiceSecretKey, id) ?: return null
+        val accessKey = secretService.get(SecretType.PagesAccessKey, id) ?: return null
+        val secretKey = secretService.get(SecretType.PagesSecretKey, id) ?: return null
         return PageCredentials(accessKey, secretKey)
     }
 
