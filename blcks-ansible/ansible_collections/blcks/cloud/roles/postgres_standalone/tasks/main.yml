@@ -374,10 +374,15 @@
 
     # A repository holding only WAL and no base backup is unrecoverable, and the
     # restore check reads it as "no backup yet", so a new repository gets its
-    # first full backup here instead of waiting for the scheduled one. Last of
-    # all: it is the only task whose failure must not cost the instance its
-    # configuration, its timers or its superuser, and taking it here means the
-    # first backup already contains the superuser.
+    # first full backup here instead of waiting for the scheduled one. The timers
+    # take the next full at 02:00, so without this a new instance would hold
+    # nothing restorable for up to a day; a full backup of a freshly initialised
+    # cluster is a few megabytes, so it costs the play seconds. This is the only
+    # task that takes it - a second one beside the pgBackRest setup would leave
+    # every fresh instance with two identical full backups. Last of all: it is
+    # the only task whose failure must not cost the instance its configuration,
+    # its timers or its superuser, and taking it here means the first backup
+    # already contains the superuser.
     - name: Take the initial full backup for {{ postgres_standalone_instance_id }}
       ansible.builtin.command:
         cmd: "pgbackrest --stanza={{ postgres_standalone_instance_id }} --type=full backup"
