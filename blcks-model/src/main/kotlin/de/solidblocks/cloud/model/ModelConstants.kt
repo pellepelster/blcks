@@ -80,7 +80,10 @@ object ModelConstants {
      * the same name in two installations want the same bucket and the second one loses - the
      * apply then reports the bucket as missing on every run.
      */
-    fun bucketName(entity: EnvironmentEntity) = "${entity.tenant.name.name}-${entity.name.name}"
+    fun bucketName(entity: EnvironmentEntity) = bucketName(entity.toReference())
+
+    /** The same name from a reference, which is all a deployment carries of its environment. */
+    fun bucketName(entity: EnvironmentEntityReference) = "${entity.tenant.name.name}-${entity.name.name}"
 
     fun resourceGroupName(entity: DeploymentEntity) = "deployment-${entity.resourceId}"
 

@@ -13,6 +13,7 @@ import de.solidblocks.cloud.api.TestRuntimeContext
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.api.resources.ServerResourceRuntime
 import de.solidblocks.cloud.controller.jobs.DisableJobs
+import de.solidblocks.cloud.controller.providers.aws.SolidblocksAwsConfiguration
 import de.solidblocks.cloud.controller.service.model.MetricChartStyle
 import de.solidblocks.cloud.controller.service.model.MetricsQueryContext
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig
@@ -31,6 +32,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.comparables.shouldBeLessThan
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -49,6 +51,7 @@ class PostgresqlStandaloneServiceResourceGroupTest
     constructor(
         private val postgresqlStandaloneService: PostgresqlStandaloneService,
         private val secretService: SecretService,
+        private val awsConfiguration: SolidblocksAwsConfiguration,
     ) {
         /** What the block sees when it resolves the machine it applies to. */
         private fun machineRuntime(device: String?) =
@@ -164,6 +167,87 @@ class PostgresqlStandaloneServiceResourceGroupTest
             // resolved when the roles run, not read while the group is built
             roles.sshPrivateKey.type shouldBe SecretType.ServerSshPrivateKey
             roles.sshPrivateKey.scope shouldBe fixture.server.id
+        }
+
+        /**
+         * The role a deployment of the fixture's service installs. The superuser password the
+         * manager mints on create has to be there already: the fixture's service was written by
+         * the repository, which knows nothing about service types.
+         */
+        private fun postgresRole(
+            modelTestbed: ModelTestbed,
+            fixture: ModelTestbed.ServiceFixture,
+        ): PostgresStandaloneRole {
+            val version =
+                modelTestbed.servicesRepository
+                    .update(fixture.service.id, mapOf(PostgresqlStandaloneServiceConfig.VERSION to "17"), adminPermissions())!!
+                    .configurationVersion!!
+
+            val deployment =
+                modelTestbed.deploymentsRepository.create(
+                    fixture.service.id,
+                    fixture.environment.id,
+                    adminPermissions(),
+                    version = version,
+                )
+
+            return postgresqlStandaloneService
+                .createResourceGroup(deployment)
+                .resources
+                .single()
+                .shouldBeInstanceOf<AnsibleRoles>()
+                .roles(TestRuntimeContext(machineRuntime("/dev/vdb")))
+                .filterIsInstance<PostgresStandaloneRole>()
+                .single()
+        }
+
+        /**
+         * An installation with no aws account registered provisions no bucket, so the environment
+         * has no writer for one. The instance runs all the same - it is a deployment that fails
+         * that costs the tenant their service, not a repository that is missing.
+         */
+        @Test
+        fun `an environment without object storage deploys an instance without backups`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            secretService.create(SecretType.ServicePostgresqlSuperuserPassword, fixture.serviceEnvironment.id, "instance-secret")
+
+            postgresRole(modelTestbed, fixture).pgbackrest shouldBe null
+        }
+
+        /**
+         * The environment's own bucket and its own writer, not the account credential the
+         * controller creates buckets with - that one never reaches a tenant's machine.
+         */
+        @Test
+        fun `an instance backs up to the bucket of its environment`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            secretService.create(SecretType.ServicePostgresqlSuperuserPassword, fixture.serviceEnvironment.id, "instance-secret")
+            secretService.create(SecretType.EnvironmentAwsAccessKeyId, fixture.environment.id, "AKIAEXAMPLE")
+            secretService.create(SecretType.EnvironmentAwsSecretAccessKey, fixture.environment.id, "bucket-writer-secret")
+            secretService.create(SecretType.EnvironmentBackupEncryptionKey, fixture.environment.id, "repository-passphrase")
+
+            val pgbackrest = postgresRole(modelTestbed, fixture).pgbackrest.shouldNotBeNull()
+
+            pgbackrest.bucket shouldBe ModelConstants.bucketName(fixture.environment)
+            pgbackrest.key shouldBe "AKIAEXAMPLE"
+            pgbackrest.keySecret shouldBe "bucket-writer-secret"
+            pgbackrest.cipherPass shouldBe "repository-passphrase"
+            pgbackrest.region shouldBe awsConfiguration.region
+            // the region's own endpoint: the global one answers a bucket elsewhere with a redirect
+            pgbackrest.endpoint shouldBe "s3.${awsConfiguration.region}.amazonaws.com"
+            // left to the role, which files a repository under its instance id and major version
+            pgbackrest.repoPath shouldBe null
+        }
+
+        /** Backups are encrypted or they are not taken; the passphrase is not optional. */
+        @Test
+        fun `an environment without a passphrase deploys an instance without backups`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            secretService.create(SecretType.ServicePostgresqlSuperuserPassword, fixture.serviceEnvironment.id, "instance-secret")
+            secretService.create(SecretType.EnvironmentAwsAccessKeyId, fixture.environment.id, "AKIAEXAMPLE")
+            secretService.create(SecretType.EnvironmentAwsSecretAccessKey, fixture.environment.id, "bucket-writer-secret")
+
+            postgresRole(modelTestbed, fixture).pgbackrest shouldBe null
         }
 
         @Test

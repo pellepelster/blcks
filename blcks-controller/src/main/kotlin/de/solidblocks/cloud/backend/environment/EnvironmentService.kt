@@ -155,6 +155,15 @@ class EnvironmentService(
         generation: Int? = null,
     ): String? = secret(SecretType.EnvironmentBackupEncryptionKey, id, permissions, generation)
 
+    /**
+     * Mints a new backup encryption key and retires the one before it.
+     *
+     * The retired generations are kept, and they have to be: the key is the passphrase the
+     * pgBackRest repository of every postgresql instance in this environment is encrypted with. A
+     * rotation does not re-encrypt what a repository already holds, so an instance that takes the
+     * new key on its next deployment can no longer read the backups it took under the old one -
+     * only the generation they were written under reads those.
+     */
     fun rotateBackupEncryptionKey(
         id: EnvironmentId,
         permissions: ResourcePermissions,

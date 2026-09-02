@@ -36,6 +36,10 @@ sealed class SecretType<ID : EntityId>(
     data object EnvironmentServerCaCertificate :
         SecretType<EnvironmentId>("server-root-ca-certificate", true, SECRETS.ENVIRONMENT, ::EnvironmentId)
 
+    // The passphrase the backup repositories of the environment are encrypted with - the pgBackRest
+    // repository of every postgresql instance in it. History is retained because a repository is
+    // not re-encrypted when the key is rotated: what was written under a retired generation is
+    // readable only with that generation.
     data object EnvironmentBackupEncryptionKey :
         SecretType<EnvironmentId>("backup-encryption-key", true, SECRETS.ENVIRONMENT, ::EnvironmentId)
 
