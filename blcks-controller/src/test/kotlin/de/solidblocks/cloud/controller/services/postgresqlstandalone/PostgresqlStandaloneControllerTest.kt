@@ -234,6 +234,25 @@ class PostgresqlStandaloneControllerTest
             UpdatePostgresqlStandaloneRequest(databases.toList()),
         )
 
+        /** No deployment, no server, so there is no repository anywhere to ask. */
+        @Test
+        fun `backups of a service that is deployed nowhere are empty`() {
+            val tenant = provisionTenant()
+            val created = controller.create(tenantPrincipal(tenant), CreatePostgresqlStandaloneRequest("shop", null))
+
+            controller.backups(tenantPrincipal(tenant), UUID.fromString(created.id)).shouldBeEmpty()
+        }
+
+        @Test
+        fun `backups refuses a service of another type`() {
+            val tenant = provisionTenant()
+            val page = serviceService.create(tenant.id, "pages", "a-page", emptyMap(), tenant.permissions)
+
+            shouldThrow<ResponseStatusException> {
+                controller.backups(tenantPrincipal(tenant), page.id.uuid)
+            }.statusCode shouldBe HttpStatus.NOT_FOUND
+        }
+
         @Test
         fun `update refuses a service of another type`() {
             val tenant = provisionTenant()

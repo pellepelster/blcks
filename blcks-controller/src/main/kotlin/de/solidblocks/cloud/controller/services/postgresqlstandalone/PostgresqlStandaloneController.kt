@@ -11,6 +11,7 @@ import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.service.model.ServiceEnvironmentStatusResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.CreatePostgresqlStandaloneRequest
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlBackupsResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlConnectionResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseConfiguration
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseCredentialsResponse
@@ -21,10 +22,13 @@ import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.Postg
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.UpdatePostgresqlStandaloneRequest
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.toBackupsResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.toResponse
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.unreachableBackups
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentsRepository
 import de.solidblocks.cloud.model.services.ServiceEntity
+import io.github.oshai.kotlinlogging.KotlinLogging
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
@@ -58,11 +62,14 @@ class PostgresqlStandaloneController(
     private val serviceService: ServiceService,
     private val serviceManagerRegistry: ServiceManagerRegistry,
     private val postgresqlStandaloneService: PostgresqlStandaloneService,
+    private val pgbackrestInfo: PgbackrestInfo,
     private val deploymentService: DeploymentService,
     private val serverService: ServerService,
     private val environmentStatusService: ServiceEnvironmentStatusService,
     private val serviceEnvironmentsRepository: ServiceEnvironmentsRepository,
 ) {
+    private val logger = KotlinLogging.logger {}
+
     @Operation(operationId = "listPostgresqlStandaloneServices")
     @GetMapping(value = ["/services/postgresql-standalone"])
     fun list(
@@ -101,6 +108,53 @@ class PostgresqlStandaloneController(
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
         return service.response(configuration, permissions)
+    }
+
+    /**
+     * What the pgBackRest repository of the service holds, one entry per environment it runs in.
+     * Read on the servers when the request is made: the repository is the only thing that knows
+     * which backups there are, and blcks keeps no record of them (see [PgbackrestInfo]).
+     *
+     * An environment whose server cannot be reached gets an entry that says so rather than failing
+     * the request, so a reader still sees the backups of the environments that answered. A service
+     * that is deployed nowhere has no repository, and the list is empty.
+     */
+    @Operation(operationId = "listPostgresqlStandaloneBackups")
+    @GetMapping(value = ["/services/postgresql-standalone/{id}/backups"])
+    fun backups(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+    ): List<PostgresqlBackupsResponse> {
+        val permissions = principal.permissions()
+        val service =
+            serviceService.get(ServiceId(id), permissions)?.takeIf { it.type == PostgresqlStandaloneService.TYPE }
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+        return deploymentService
+            .listActive(service.id, permissions)
+            .map { deployment ->
+                val environmentId =
+                    deployment.environment.id.uuid
+                        .toString()
+                val environmentName = deployment.environment.name.name
+                val deploymentId = deployment.id.uuid.toString()
+
+                try {
+                    pgbackrestInfo.read(deployment).toBackupsResponse(environmentId, environmentName, deploymentId)
+                } catch (e: Exception) {
+                    // a machine that is down, an ssh key that is not there yet, a pgbackrest that
+                    // was never installed - one environment's fault, not the whole answer's
+                    logger.warn(e) { "${deployment.logText()} could not be asked for its backups" }
+
+                    unreachableBackups(
+                        environmentId,
+                        environmentName,
+                        deploymentId,
+                        PgbackrestInfo.stanza(deployment),
+                        e.message ?: e.javaClass.simpleName,
+                    )
+                }
+            }.sortedBy { it.environmentName }
     }
 
     @Operation(operationId = "createPostgresqlStandaloneService")
