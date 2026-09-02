@@ -124,6 +124,25 @@
     - not (postgres_standalone_pgbackrest_restore | bool)
     - postgres_standalone_pgbackrest_readable | bool
 
+# The timers below take the next full at 02:00 and the next incremental at half
+# past, so without this a new instance would hold nothing restorable for up to a
+# day. A full backup of a freshly initialised cluster is a few megabytes, so
+# taking it here costs the play seconds and leaves the instance recoverable from
+# the moment it is first deployed. Only when the repository holds nothing: every
+# later run finds a backup and leaves this to the timers.
+- name: Take the first pgBackRest backup of {{ postgres_standalone_instance_id }}
+  ansible.builtin.command:
+    cmd: "pgbackrest --stanza={{ postgres_standalone_instance_id }} --type=full backup"
+  become_user: postgres
+  changed_when: true
+  when:
+    - postgres_standalone_pgbackrest_readable | bool
+    - not (postgres_standalone_pgbackrest_restore | bool)
+    - >-
+      postgres_standalone_pgbackrest_info.stdout | default('[]', true) | from_json
+      | selectattr('name', 'equalto', postgres_standalone_instance_id)
+      | map(attribute='backup') | first | default([], true) | length == 0
+
 - name: Install the pgBackRest backup services for {{ postgres_standalone_instance_id }}
   ansible.builtin.template:
     src: pgbackrest-backup.service.j2

@@ -61,6 +61,14 @@ export const DEPLOYMENT_TABS: readonly DeploymentTabRegistration[] = [
     appliesTo: (deployment) => deployment.service.type === POSTGRESQL_STANDALONE,
   },
   {
+    // the repository is written by the machine of this one type, and read back off it
+    path: 'backups',
+    label: (messages) => messages.postgresql.view.tab.backups,
+    component: () =>
+      import('./deployment-backups/deployment-backups-tab').then((m) => m.DeploymentBackupsTab),
+    appliesTo: (deployment) => deployment.service.type === POSTGRESQL_STANDALONE,
+  },
+  {
     // only a type that can export what it holds has anything to put on the tab
     path: 'exports',
     label: (messages) => messages.deployments.view.tab.exports,

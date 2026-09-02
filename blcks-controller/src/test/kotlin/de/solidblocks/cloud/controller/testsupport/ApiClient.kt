@@ -49,6 +49,8 @@ class ApiClient(
 
     fun get(path: String): ApiResponse = send(request(path).GET())
 
+    fun delete(path: String): ApiResponse = send(request(path).DELETE())
+
     /** For a download rather than a document: an archive read as a string would not survive it. */
     fun getBytes(path: String): BinaryApiResponse {
         val response = client.send(request(path).GET().build(), HttpResponse.BodyHandlers.ofByteArray())

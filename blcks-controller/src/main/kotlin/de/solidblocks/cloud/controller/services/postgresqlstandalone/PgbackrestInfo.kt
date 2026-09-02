@@ -2,6 +2,7 @@ package de.solidblocks.cloud.controller.services.postgresqlstandalone
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
+import de.solidblocks.cloud.backend.cache.CacheConfiguration
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PgbackrestBackup
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PgbackrestStanza
@@ -13,6 +14,7 @@ import de.solidblocks.ssh.HostVerification
 import de.solidblocks.ssh.SSHClient
 import de.solidblocks.ssh.SSHKeyUtils
 import io.github.oshai.kotlinlogging.KotlinLogging
+import org.springframework.cache.annotation.Cacheable
 import org.springframework.stereotype.Component
 import java.time.Instant
 import kotlin.time.Duration.Companion.minutes
@@ -41,7 +43,14 @@ class PgbackrestInfo(
      * Throws when the server cannot be reached or when pgBackRest does not answer. A repository
      * that cannot be read is not a failure of that kind: pgBackRest reports it as a status code,
      * and the caller gets a stanza whose [PgbackrestStatus.code] says so.
+     *
+     * Answered from the cache for a minute, keyed by the deployment - the repository belongs to
+     * one instance in one environment, and two deployments of a service are two servers with two
+     * repositories. A reader opening the tab of a service that runs in several environments would
+     * otherwise cost one ssh session per environment per render; see
+     * [CacheConfiguration.POSTGRESQL_BACKUPS] for why a minute is the window.
      */
+    @Cacheable(CacheConfiguration.POSTGRESQL_BACKUPS, key = "#deployment.id.uuid")
     fun read(deployment: DeploymentEntity): PgbackrestStanza {
         val stanza = stanza(deployment)
 

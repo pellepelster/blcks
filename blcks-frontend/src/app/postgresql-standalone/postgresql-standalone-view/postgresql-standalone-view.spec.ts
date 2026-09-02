@@ -141,7 +141,15 @@ describe('PostgresqlStandaloneView', () => {
     const tabs = Array.from(el.querySelectorAll('.tab-nav .nav-link')).map((tab) =>
       tab.textContent?.trim(),
     );
-    expect(tabs).toEqual(['Configuration', 'Connection', 'Connect', 'Logs', 'Metrics', 'Exports']);
+    expect(tabs).toEqual([
+      'Configuration',
+      'Connection',
+      'Connect',
+      'Logs',
+      'Metrics',
+      'Backups',
+      'Exports',
+    ]);
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Configuration');
   });
 
@@ -270,6 +278,126 @@ describe('PostgresqlStandaloneView', () => {
         ?.textContent,
     ).toContain('General');
   });
+
+  /**
+   * What the machine's repository holds. The endpoint answers every environment the instance runs
+   * in, and the picker says which of the answers is drawn: a repository belongs to one machine.
+   */
+  it('lists the backups of the environment the reader picked', async () => {
+    const harness = await RouterTestingHarness.create('/services/postgresql-standalone/1/backups');
+
+    flushCommon({
+      ...SERVICE,
+      connections: [
+        {
+          environmentId: 'env-prod',
+          environmentName: 'prod',
+          deployment: 'dep-prod',
+          host: '10.0.0.9',
+        },
+        {
+          environmentId: 'env-dev',
+          environmentName: 'dev',
+          deployment: 'dep-dev',
+          host: '10.0.0.1',
+        },
+      ],
+    });
+    harness.detectChanges();
+    flushBackups([
+      entry('env-prod', [backup('20260902-080000F', 'full')]),
+      entry('env-dev', [backup('20260902-090000F', 'full')]),
+    ]);
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    // the first environment that answered, until the reader picks another
+    expect(el.textContent).toContain('20260902-080000F');
+    expect(el.textContent).toContain('full');
+    // 26 MB held, 3 MB written: what the repository stores is the compressed size
+    expect(el.textContent).toContain('26.0 MB');
+    expect(el.textContent).toContain('3.0 MB');
+
+    const select = el.querySelector('select') as HTMLSelectElement;
+    select.value = 'env-dev';
+    select.dispatchEvent(new Event('change'));
+    harness.detectChanges();
+
+    // the other environment is another machine with a repository of its own, and the one answer
+    // already holds both: picking does not ask again
+    expect(el.textContent).toContain('20260902-090000F');
+    expect(el.textContent).not.toContain('20260902-080000F');
+  });
+
+  /** A service that is deployed nowhere has no repository, and the endpoint answers nothing. */
+  it('says so when the instance is deployed nowhere', async () => {
+    const harness = await RouterTestingHarness.create('/services/postgresql-standalone/1/backups');
+
+    flushCommon();
+    harness.detectChanges();
+    flushBackups([]);
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('not deployed here');
+  });
+
+  /** A repository that is there and cannot be read says why, in pgbackrest's own words. */
+  it('shows why a repository could not be read', async () => {
+    const harness = await RouterTestingHarness.create('/services/postgresql-standalone/1/backups');
+
+    flushCommon();
+    harness.detectChanges();
+    flushBackups([
+      {
+        ...entry('env-default', []),
+        status: {
+          code: 99,
+          message: '[FileMissingError] unable to load info file',
+          backupRunning: false,
+        },
+      },
+    ]);
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.alert-danger')?.textContent).toContain('unable to load info file');
+  });
+
+  function backup(label: string, type: string) {
+    return {
+      label,
+      type,
+      prior: null,
+      started: '2026-09-02T08:00:00Z',
+      stopped: '2026-09-02T08:00:25Z',
+      databaseSizeBytes: 26038272,
+      databaseDeltaBytes: 26038272,
+      repositorySizeBytes: 3000000,
+      repositoryDeltaBytes: 3000000,
+      error: false,
+    };
+  }
+
+  /** One environment's answer: the repository of the machine the instance runs on there. */
+  function entry(environment: string, backups: Record<string, unknown>[]) {
+    return {
+      environmentId: environment,
+      environmentName: environment,
+      deployment: `dep-${environment}`,
+      stanza: 'tenant1_default_orders',
+      status: { code: 0, message: 'ok', backupRunning: false },
+      backups,
+      error: null,
+    };
+  }
+
+  /** The one request the tab makes: every environment the instance runs in, in one answer. */
+  function flushBackups(entries: Record<string, unknown>[]): void {
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.includes('/backups'))
+      .flush(entries);
+  }
 
   /** A password on screen is read by whoever is behind the reader; see the shared secret value. */
   it('hides the superuser password until the reader asks for it', async () => {

@@ -108,6 +108,16 @@ What the names in [Naming](#naming) stand for: which class may talk to which.
 - **The frontend references an entity by id, never name**: a `UUID` in the request, the `id` on the `<Type>Response`.
   Name lookups stay where a human types one - the admin API and `blcks-admin-cli`.
 
+### Caching
+
+- **A local cache is Caffeine**, declared as a `CaffeineCache` bean in `backend/cache/CacheConfiguration` and used
+  through Spring's `@Cacheable`. The cache manager is a `SimpleCacheManager` over the declared caches on purpose: a name
+  that is not declared there is a typo, not a cache with an unstated expiry.
+- **Declare what the call site cannot say**: the expiry and the maximum size live with the cache, beside a note on why
+  that window is the right one. `@Cacheable("...")` at the call site says only what is cached.
+- A cache holds what one process may answer with for a moment - the result of an expensive read (`pgbackrest info` is an
+  ssh session per call). Anything another node has to see, or that must survive a restart, is a row.
+
 ### Frontend patterns
 
 - Reusable UI shells live in `blcks-frontend/src/app/shared`, imported via its index; each gets a dev-only story page

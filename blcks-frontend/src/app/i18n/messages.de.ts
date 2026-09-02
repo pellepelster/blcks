@@ -331,12 +331,32 @@ export const de: Messages = {
         connect: 'Verbinden',
         logs: 'Logs',
         metrics: 'Metriken',
+        backups: 'Backups',
         exports: 'Exporte',
       },
     },
     exports: {
       description:
         'Exportiere jede Datenbank dieser Instanz als Zip-Archiv mit Dumps. Die Vorbereitung dauert einen Moment; das Archiv wird nach einigen Tagen gelöscht.',
+    },
+    backups: {
+      description:
+        'Was die Instanz in ihrem Backup-Repository hat. Ein Backup wird beim ersten Deployment erstellt, danach stündlich und einmal pro Nacht vollständig.',
+      errorText: 'Die Backups konnten nicht gelesen werden.',
+      notDeployed: 'Dieser Service ist hier nicht deployt, es gibt also kein Repository zu lesen.',
+      emptyText: 'Noch kein Backup. Das erste wird kurz nach dem Deployment der Instanz erstellt.',
+      repositoryProblem: 'Das Backup-Repository kann nicht gelesen werden:',
+      running: 'ein Backup läuft',
+      failed: 'fehlgeschlagen',
+      type: { full: 'vollständig', diff: 'differenziell', incr: 'inkrementell' },
+      column: {
+        label: 'Backup',
+        type: 'Typ',
+        started: 'Start',
+        finished: 'Ende',
+        size: 'Datenbank',
+        repository: 'Gespeichert',
+      },
     },
     connection: {
       errorText: 'Die Verbindungsdaten konnten nicht geladen werden.',

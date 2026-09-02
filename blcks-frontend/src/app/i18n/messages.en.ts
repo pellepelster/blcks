@@ -355,12 +355,33 @@ export const en = {
         connect: 'Connect',
         logs: 'Logs',
         metrics: 'Metrics',
+        backups: 'Backups',
         exports: 'Exports',
       },
     },
     exports: {
       description:
         'Export every database on this instance as a zip archive of dumps. Preparing one takes a while; the archive is deleted after a few days.',
+    },
+    backups: {
+      description:
+        'What the instance has in its backup repository. A backup is taken when the service is first deployed, then every hour, and a full one every night.',
+      errorText: 'Could not read the backups.',
+      /** No repository at all, which is not an empty repository. */
+      notDeployed: 'This service is not deployed here, so there is no repository to read.',
+      emptyText: 'No backup yet. The first one is taken shortly after the instance is deployed.',
+      repositoryProblem: 'The backup repository cannot be read:',
+      running: 'a backup is running',
+      failed: 'failed',
+      type: { full: 'full', diff: 'differential', incr: 'incremental' },
+      column: {
+        label: 'Backup',
+        type: 'Type',
+        started: 'Started',
+        finished: 'Finished',
+        size: 'Database',
+        repository: 'Stored',
+      },
     },
     connection: {
       errorText: 'Could not load the connection details.',

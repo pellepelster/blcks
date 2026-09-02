@@ -40,6 +40,7 @@ describe('the deployment tabs', () => {
       'metrics',
       'connection',
       'connect',
+      'backups',
       'exports',
     ]);
   });
@@ -66,6 +67,7 @@ describe('the deployment tabs', () => {
       'metrics',
       'connection',
       'connect',
+      'backups',
     ]);
     expect(paths(deployment('java-spring'))).toEqual(['logs', 'metrics']);
   });

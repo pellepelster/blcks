@@ -20,6 +20,8 @@ import de.solidblocks.cloud.model.ansible.AnsibleEventsRepository
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
+import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.infra.test.aws.awsTestContext
 import de.solidblocks.keycloak.KeycloakManager
 import de.solidblocks.provisioner.libvirt.LibvirtWrapper
 import de.solidblocks.ssh.HostVerification
@@ -32,6 +34,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.collections.shouldNotBeEmpty
+import io.kotest.matchers.longs.shouldBeLessThan
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -41,6 +44,8 @@ import org.awaitility.kotlin.atMost
 import org.awaitility.kotlin.await
 import org.awaitility.kotlin.until
 import org.awaitility.kotlin.withPollInterval
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -61,6 +66,7 @@ import java.time.Duration.ofMinutes
 import java.time.Duration.ofSeconds
 import java.util.Properties
 import java.util.zip.ZipInputStream
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * The postgresql-standalone path on the libvirt provider: a service is created with a version, the
@@ -115,6 +121,26 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             private const val READY_MESSAGE = "ready to accept connections"
 
             /**
+             * The account the environment's bucket and its writer are created in. A backup
+             * repository is object storage, and there is none in the local stack - so the tests
+             * that are about backups need a real one, and are skipped without it.
+             *
+             * The bucket is the environment's own (`<tenant>-<environment>`), named after a
+             * tenant this test registers under a random name, so two runs never share one.
+             */
+            private val AWS_ACCESS_KEY_ID: String? = System.getenv("AWS_ACCESS_KEY_ID")
+
+            private val AWS_SECRET_ACCESS_KEY: String? = System.getenv("AWS_SECRET_ACCESS_KEY")
+
+            private val awsConfigured = !AWS_ACCESS_KEY_ID.isNullOrBlank() && !AWS_SECRET_ACCESS_KEY.isNullOrBlank()
+
+            /** The provider name the environment's object storage is provisioned under. */
+            private const val AWS_PROVIDER = "aws-test"
+
+            /** What the restore test writes before the machine dies and reads after it is rebuilt. */
+            private const val RESTORE_TABLE = "restore_marker"
+
+            /**
              * The databases the second test configures, and the user listed under both - with a
              * read grant on one and an admin grant on the other.
              */
@@ -150,12 +176,35 @@ class PostgresqlStandaloneLibVirtIntegrationTest
 
         private val libvirt = LibvirtWrapper()
 
+        /**
+         * What the environment's object storage left in the account, so a run does not pay for the
+         * bucket it filled. The bucket and its writer are the environment's, created by the
+         * environment's own apply, so the test deletes what it did not create - which is what
+         * [de.solidblocks.infra.test.aws.AwsTestContext] is for.
+         */
+        private val awsResources = if (awsConfigured) awsTestContext() else null
+
         private val logStore = LogStoreClient(LibVirtStack.storeUrl)
 
         override val serverTypeName = "small"
 
         override fun seedProvider(admin: ApiClient) {
             admin.post("/api/v1/admin/providers/libvirt", mapOf("name" to LibVirtStack.PROVIDER)).successful()
+
+            // Registering it is what gives every environment a bucket and a writer of its own,
+            // which is what a deployed instance backs up to. Without an account the instances
+            // deploy without backups, exactly as an installation with no object storage does.
+            if (awsConfigured) {
+                admin
+                    .post(
+                        "/api/v1/admin/providers/aws",
+                        mapOf(
+                            "name" to AWS_PROVIDER,
+                            "accessKeyId" to AWS_ACCESS_KEY_ID,
+                            "secretAccessKey" to AWS_SECRET_ACCESS_KEY,
+                        ),
+                    ).successful()
+            }
         }
 
         override fun seedServerTypes(admin: ApiClient) {
@@ -167,9 +216,40 @@ class PostgresqlStandaloneLibVirtIntegrationTest
         /** A domain left behind keeps its disk image and its name. */
         override fun destroyMachine(name: String) = libvirt.destroy(name)
 
+        /** The tenant of the running test, whose object storage goes when the test is over. */
+        private var tenantUnderTest: String? = null
+
+        /** Registers a tenant and remembers it, so [deleteTenantAndItsObjectStorage] finds it. */
+        private fun registerTrackedTenant() = registerTenant().also { tenantUnderTest = it.tenant.name.name }
+
+        /**
+         * Runs after every test, passed or failed: a bucket left behind is paid for, and every
+         * environment gets one while an object storage provider is registered.
+         *
+         * The tenant goes first and the bucket second, in that order and not the other way round:
+         * the environment's diff runs every few seconds under test, and it re-creates a bucket
+         * that is missing - so deleting the bucket under a live environment deletes nothing for
+         * longer than a moment. Removing the tenant takes its environment and its jobs with it.
+         */
+        @AfterEach
+        fun deleteTenantAndItsObjectStorage() {
+            val tenant = tenantUnderTest ?: return
+            tenantUnderTest = null
+
+            runCatching { adminApi().delete("/api/v1/admin/tenants/$tenant") }
+
+            awsResources?.let {
+                val bucket = "$tenant-${ModelConstants.DEFAULT_ENVIRONMENT_NAME}"
+                it.trackBucket(bucket)
+                // one writer per bucket, and it carries the bucket's name
+                it.trackIamUser(bucket)
+                it.afterAll()
+            }
+        }
+
         @Test
         fun `a postgresql-standalone service is created with a version and deployed as a running database`() {
-            val registered = registerTenant()
+            val registered = registerTrackedTenant()
             val api = tenantApi(registered)
 
             seedProvider(adminApi())
@@ -223,7 +303,107 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             // test dials directly.
             awaitDeploymentHealthy(deployed)
 
+            // The role does not only install the cluster, it makes it recoverable: it creates the
+            // stanza in the environment's bucket and takes the first backup there and then,
+            // rather than leaving the instance with nothing until the nightly timer fires.
+            if (awsConfigured) {
+                val backup = awaitFirstBackup(api, service, deployed).backups.first()
+                backup["type"].asText() shouldBe "full"
+                backup["error"].asBoolean() shouldBe false
+                // what it wrote is smaller than what it read: the repository is compressed
+                backup["repositorySizeBytes"].asLong() shouldBeLessThan backup["databaseSizeBytes"].asLong()
+            }
+
             verifyLogsShipped(deployed.deployment)
+        }
+
+        /**
+         * The reason a backup exists at all: the machine is gone - its domain and both its disks -
+         * and what the instance held comes back on the machine that replaces it.
+         *
+         * Nothing in the test rebuilds anything. The server's own diff finds no machine at the
+         * provider and makes one, the deployment's apply then runs the role on it, and the role
+         * finds a cluster it did not initialise the last time and restores the repository into it.
+         * The row this test writes before the machine dies is what proves it was the backup that
+         * came back, and not a cluster that was merely re-created empty.
+         */
+        @Test
+        fun `an instance whose machine is destroyed is rebuilt and restored from its backup`() {
+            assumeTrue(awsConfigured, "needs AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY for the backup repository")
+
+            val registered = registerTrackedTenant()
+            val api = tenantApi(registered)
+
+            seedProvider(adminApi())
+            seedServerTypes(adminApi())
+
+            val service =
+                api
+                    .post(
+                        "/api/v1/services/postgresql-standalone",
+                        mapOf("name" to randomName("db"), "version" to VERSION),
+                    ).successful()
+                    .json()
+
+            val deployed = deploy(api, registered.tenant, service)
+            val address = deployed.server.ipAddressV4.shouldNotBeNull()
+            val password = connection(api, service)["password"].asText()
+
+            await atMost ofMinutes(2) withPollInterval ofSeconds(5) until {
+                runCatching { connect(address, password).use { true } }.getOrDefault(false)
+            }
+
+            // the first backup is the deployment's own; the data below is written after it, so a
+            // restore of that one would not bring it back
+            awaitFirstBackup(api, service, deployed)
+
+            val marker = randomName("marker")
+            connect(address, password).use { connection ->
+                connection.createStatement().use { statement ->
+                    statement.execute("CREATE TABLE $RESTORE_TABLE (marker text)")
+                    statement.execute("INSERT INTO $RESTORE_TABLE VALUES ('$marker')")
+                    // the row has to be in the write-ahead log the backup reads, not only in a
+                    // buffer the machine takes to its grave
+                    statement.execute("CHECKPOINT")
+                }
+            }
+
+            // A backup of the data, taken the way the machine's own timer takes one - the hourly
+            // one is too far off for a test, so this asks for it now.
+            takeBackup(deployed)
+            val beforeDestroy = backups(api, service, deployed)
+            withClue("the data has to be in a backup of its own") { beforeDestroy.backups.size shouldBe 2 }
+
+            val machine = machineName(deployed)
+            withClue("the machine to destroy has to exist") { machineExists(machine) shouldBe true }
+
+            // the domain, its root disk and its data disk: nothing of the instance survives this
+            libvirt.destroy(machine)
+            machineExists(machine) shouldBe false
+
+            // The server's diff runs on its own interval and finds the machine missing; the
+            // deployment's apply follows once the new one answers. Both are slow, and the restore
+            // of the repository happens inside the second.
+            await atMost ofMinutes(20) withPollInterval ofSeconds(15) until { machineExists(machine) }
+
+            val rebuilt =
+                await
+                    .atMost(ofMinutes(20))
+                    .pollInterval(ofSeconds(15))
+                    .until({ servers.get(deployed.server.id, adminPermissions())?.server?.ipAddressV4 }, { it != null })
+                    .shouldNotBeNull()
+
+            await atMost ofMinutes(20) withPollInterval ofSeconds(15) until {
+                runCatching { connect(rebuilt, password).use { true } }.getOrDefault(false)
+            }
+
+            // The whole point: the row written before the machine died is on the machine that
+            // replaced it, which it can only be by way of the repository.
+            await atMost ofMinutes(10) withPollInterval ofSeconds(15) until {
+                runCatching {
+                    connect(rebuilt, password).use { it.query("SELECT marker FROM $RESTORE_TABLE") == marker }
+                }.getOrDefault(false)
+            }
         }
 
         /**
@@ -234,7 +414,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
          */
         @Test
         fun `the databases and users a service is configured with are created inside the instance`() {
-            val registered = registerTenant()
+            val registered = registerTrackedTenant()
             val api = tenantApi(registered)
 
             seedProvider(adminApi())
@@ -324,7 +504,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
          */
         @Test
         fun `a takeout of a deployed instance holds valid sql that restores into a working database`() {
-            val registered = registerTenant()
+            val registered = registerTrackedTenant()
             val api = tenantApi(registered)
 
             seedProvider(adminApi())
@@ -553,6 +733,79 @@ class PostgresqlStandaloneLibVirtIntegrationTest
                 .successful()
                 .json()["connections"]
                 .single()
+
+        /** What the api says is in the instance's repository, for the environment it runs in. */
+        private fun backups(
+            api: ApiClient,
+            service: JsonNode,
+            deployed: Deployed,
+        ): BackupsView {
+            val environment =
+                deployed.deployment.environment.id.uuid
+                    .toString()
+            val response =
+                api
+                    .get("/api/v1/services/postgresql-standalone/${service["id"].asText()}/backups?environment=$environment")
+                    .successful()
+                    .json()
+
+            return BackupsView(
+                configured = response["configured"].asBoolean(),
+                ok = response["status"].takeIf { !it.isNull }?.get("ok")?.asBoolean() ?: false,
+                backups = response["backups"].toList(),
+            )
+        }
+
+        /** The answer of the backups endpoint, as far as these tests read it. */
+        private data class BackupsView(
+            val configured: Boolean,
+            val ok: Boolean,
+            val backups: List<JsonNode>,
+        )
+
+        /**
+         * Waits until the repository holds a backup. The endpoint caches what the machine said for
+         * a minute, so a backup taken now is seen within that; the wait is long enough for the
+         * first one, which is taken by the deployment itself.
+         */
+        private fun awaitFirstBackup(
+            api: ApiClient,
+            service: JsonNode,
+            deployed: Deployed,
+        ): BackupsView =
+            await
+                .atMost(ofMinutes(10))
+                .pollInterval(ofSeconds(15))
+                .until({ backups(api, service, deployed) }, { it.configured && it.ok && it.backups.isNotEmpty() })
+
+        /**
+         * Takes a backup now, the way the machine's own timer does - as the postgres user, on the
+         * machine, into the same repository. The timers install a full at 02:00 and an incremental
+         * at half past, neither of which a test can wait for.
+         */
+        private fun takeBackup(deployed: Deployed) {
+            val access = servers.sshAccess(deployed.server).shouldNotBeNull()
+            val stanza = ModelConstants.postgresInstanceId(deployed.deployment)
+
+            SSHClient(
+                access.host,
+                SSHKeyUtils.loadKey(access.privateKey),
+                HostVerification.Pinned(access.hostPublicKey),
+                username = access.user,
+            ).use { ssh ->
+                val result =
+                    ssh.command("sudo -n -u postgres pgbackrest --stanza=$stanza --type=incr backup", 10.minutes)
+                withClue("the backup said: ${result.stdErr}") { result.exitCode shouldBe 0 }
+            }
+        }
+
+        /** What the machine is called at the provider, which is what a destroy and a rebuild use. */
+        private fun machineName(deployed: Deployed) =
+            ModelConstants.serverName(
+                deployed.deployment.environment.tenant.name,
+                deployed.deployment.environment.name,
+                deployed.deployment.service.name,
+            )
 
         /** A connection to the deployed instance; tls is off, the same way a client on the machine's network reaches it. */
         private fun connect(

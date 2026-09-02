@@ -179,7 +179,10 @@ env = { TEST_INCLUDE_INTEGRATION = "1" }
 run = "./gradlew :blcks-controller:test --tests '*JavaSpringServiceLibVirtIntegrationTest*'"
 
 [tasks."dev:controller:test:integration:libvirt:postgresql"]
-description = "Run the libvirt postgresql-standalone integration test, which connects to the database it deploys (needs `mise env:local:clean-start`)"
+description = "Run the libvirt postgresql-standalone integration test, which connects to the database it deploys and restores it from its backup (needs `mise env:local:clean-start`)"
+# The backup tests need a real bucket: a pgBackRest repository is object storage and the local
+# stack has none, so the aws credentials the kotlin conventions put on every test task are what
+# they run with. Without them they are skipped and the rest of the test runs.
 env = { TEST_INCLUDE_INTEGRATION = "1" }
 run = "./gradlew :blcks-controller:test --tests '*PostgresqlStandaloneLibVirtIntegrationTest*'"
 
@@ -607,7 +610,7 @@ run = [
     "mise run env:dev:tf:config:apply",
 ]
 
-[tasks."env:aws:clean"]
+[tasks."env:dev:aws:clean"]
 description = "Empty the blcks-dev-backup bucket via aws-nuke"
 env = {
     AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks-dev/admin/access_key') }}",

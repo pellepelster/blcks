@@ -141,7 +141,7 @@ describe('DeploymentView', () => {
     const el = harness.fixture.nativeElement as HTMLElement;
     expect(
       Array.from(el.querySelectorAll('.tab-nav .nav-link')).map((tab) => tab.textContent?.trim()),
-    ).toEqual(['Logs', 'Metrics', 'Connection', 'Connect', 'Exports']);
+    ).toEqual(['Logs', 'Metrics', 'Connection', 'Connect', 'Backups', 'Exports']);
   });
 
   /**

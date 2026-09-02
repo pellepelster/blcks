@@ -17,6 +17,11 @@ extra["kotlin-serialization.version"] = "1.8.0"
 // 3.20.3 that blcks-model generates its classes with. Keep codegen and runtime aligned.
 extra["jooq.version"] = "3.20.3"
 
+// The aws sdk compiles against the coroutines 1.9 api (`CancellableContinuation.resume` with a
+// three-argument handler). The Boot BOM pins 1.8.1, which resolves the api jar to 1.9.0 and the
+// jvm implementation to 1.8.1 - and the first aws call then fails with NoSuchMethodError.
+extra["kotlin-coroutines.version"] = "1.9.0"
+
 kotlin {
     compilerOptions {
         freeCompilerArgs.add("-Xjsr305=strict")
@@ -26,6 +31,9 @@ kotlin {
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
+    implementation("org.springframework.boot:spring-boot-starter-cache")
+    // the local cache everything in this application caches with; see CacheConfiguration
+    implementation("com.github.ben-manes.caffeine:caffeine")
     implementation("org.springframework.boot:spring-boot-starter-jooq")
     implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.9")
