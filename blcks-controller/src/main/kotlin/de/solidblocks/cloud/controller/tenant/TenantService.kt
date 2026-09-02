@@ -132,7 +132,16 @@ class TenantService(
             "${failed.map { it.system }} did not remove everything, keeping ${tenant.logText()} so the wipe can be retried"
         }
 
-        val purge = purgeRepository.purge(tenant.id)
+        // The data is gone by now, so a purge that fails leaves a row whose blobs are missing. The
+        // wipe above is idempotent, so the delete can simply be retried; the resource id is what
+        // finds the row's leftovers if it is not.
+        val purge =
+            runCatching { purgeRepository.purge(tenant.id) }.getOrElse {
+                throw IllegalStateException(
+                    "purging ${tenant.logText()} (${tenant.resourceId.id}) failed; its data is already removed, retry the delete",
+                    it,
+                )
+            }
         logger.info { "purged ${tenant.logText()}: ${purge.entityIds.size} entities" }
 
         purge.entityIds.forEach { jobManager.deleteAllJobsFor(it) }

@@ -2,25 +2,34 @@ package de.solidblocks.cloud.model.tenants
 
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
+import de.solidblocks.cloud.model.db.tables.references.ANSIBLE_EVENTS
 import de.solidblocks.cloud.model.db.tables.references.ARTIFACTS
+import de.solidblocks.cloud.model.db.tables.references.CONNECT_DEVICES
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.db.tables.references.DOMAINS
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_HEALTH
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_STATUS
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
+import de.solidblocks.cloud.model.db.tables.references.PROVIDERS
 import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.cloud.model.db.tables.references.SECRETS
 import de.solidblocks.cloud.model.db.tables.references.SERVERS
+import de.solidblocks.cloud.model.db.tables.references.SERVER_TYPES
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_ARTIFACTS
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_CONFIGURATIONS
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_DOMAINS
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_LINKS
+import de.solidblocks.cloud.model.db.tables.references.SHEDLOCK
 import de.solidblocks.cloud.model.db.tables.references.TAKEOUTS
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.db.tables.references.USERS
+import org.jooq.Condition
 import org.jooq.DSLContext
+import org.jooq.Record
+import org.jooq.Table
+import org.jooq.TableField
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
@@ -30,6 +39,12 @@ import java.util.UUID
  * by the admin wipe (`TenantService.delete`): it deliberately bypasses the
  * per-entity services and their invariants (e.g. deployed services refusing
  * deletion) because the whole graph goes at once.
+ *
+ * Every table of the schema is in exactly one of [PURGED], [PURGED_WITHOUT_KEY] and [GLOBAL], and
+ * `TenantPurgeRepositoryTest` holds the three lists against the schema: a table added without
+ * being placed fails the build rather than the next wipe. The rows are collected from the column
+ * that names the tenant most directly - `services.tenant`, `deployments.tenant` - not by walking
+ * the graph, which is how the servers of an environment were once left behind.
  */
 @Repository
 class TenantPurgeRepository(
@@ -42,129 +57,128 @@ class TenantPurgeRepository(
 
     @Transactional
     fun purge(tenant: TenantId): PurgeResult {
-        val users =
-            dsl
-                .select(USERS.ID)
-                .from(USERS)
-                .where(USERS.TENANT.eq(tenant.uuid))
-                .fetch(USERS.ID)
-                .filterNotNull()
-        val resourceGroups =
-            dsl
-                .select(RESOURCE_GROUPS.ID)
-                .from(RESOURCE_GROUPS)
-                .where(RESOURCE_GROUPS.TENANT.eq(tenant.uuid))
-                .fetch(RESOURCE_GROUPS.ID)
-                .filterNotNull()
-        val environments =
-            dsl
-                .select(ENVIRONMENTS.ID)
-                .from(ENVIRONMENTS)
-                .where(ENVIRONMENTS.TENANT.eq(tenant.uuid))
-                .fetch(ENVIRONMENTS.ID)
-                .filterNotNull()
-        val servers =
-            dsl
-                .select(SERVERS.ID)
-                .from(SERVERS)
-                .where(SERVERS.TENANT.eq(tenant.uuid))
-                .fetch(SERVERS.ID)
-                .filterNotNull()
-        val serviceIds =
-            dsl
-                .select(SERVICES.ID)
-                .from(SERVICES)
-                .where(SERVICES.RESOURCE_GROUP.`in`(resourceGroups))
-                .fetch(SERVICES.ID)
-                .filterNotNull()
-        val deployments =
-            dsl
-                .select(DEPLOYMENTS.ID)
-                .from(DEPLOYMENTS)
-                .where(DEPLOYMENTS.SERVICE.`in`(serviceIds).or(DEPLOYMENTS.ENVIRONMENT.`in`(environments)))
-                .fetch(DEPLOYMENTS.ID)
-                .filterNotNull()
-        val serviceEnvironments =
-            dsl
-                .select(SERVICE_ENVIRONMENTS.ID)
-                .from(SERVICE_ENVIRONMENTS)
-                .where(SERVICE_ENVIRONMENTS.TENANT.eq(tenant.uuid))
-                .fetch(SERVICE_ENVIRONMENTS.ID)
-                .filterNotNull()
-        val domains =
-            dsl
-                .select(DOMAINS.ID)
-                .from(DOMAINS)
-                .where(DOMAINS.TENANT.eq(tenant.uuid))
-                .fetch(DOMAINS.ID)
-                .filterNotNull()
+        val id = tenant.uuid
 
-        // A takeout carries its status in entity_status like any other entity, so its rows go
-        // with the tenant rather than waiting for the next boot to be swept.
-        val takeouts =
+        val users = ids(USERS, USERS.ID, USERS.TENANT.eq(id))
+        val resourceGroups = ids(RESOURCE_GROUPS, RESOURCE_GROUPS.ID, RESOURCE_GROUPS.TENANT.eq(id))
+        val environments = ids(ENVIRONMENTS, ENVIRONMENTS.ID, ENVIRONMENTS.TENANT.eq(id))
+        // assigned to the tenant, or to one of its environments
+        val servers = ids(SERVERS, SERVERS.ID, SERVERS.TENANT.eq(id).or(SERVERS.ENVIRONMENT.`in`(environments)))
+        // soft-deleted ones included: their configurations and artifacts are still rows
+        val services = ids(SERVICES, SERVICES.ID, SERVICES.TENANT.eq(id))
+        val deployments = ids(DEPLOYMENTS, DEPLOYMENTS.ID, DEPLOYMENTS.TENANT.eq(id))
+        val domains = ids(DOMAINS, DOMAINS.ID, DOMAINS.TENANT.eq(id))
+        val serviceEnvironments =
+            ids(SERVICE_ENVIRONMENTS, SERVICE_ENVIRONMENTS.ID, SERVICE_ENVIRONMENTS.TENANT.eq(id))
+        val takeouts = ids(TAKEOUTS, TAKEOUTS.ID, TAKEOUTS.DEPLOYMENT.`in`(deployments))
+        val connectDevices = ids(CONNECT_DEVICES, CONNECT_DEVICES.ID, CONNECT_DEVICES.TENANT.eq(id))
+
+        // ansible events are keyed by the deployment's resource id, not its uuid
+        val deploymentResourceIds =
             dsl
-                .select(TAKEOUTS.ID)
-                .from(TAKEOUTS)
-                .where(TAKEOUTS.DEPLOYMENT.`in`(deployments))
-                .fetch(TAKEOUTS.ID)
+                .select(DEPLOYMENTS.RESOURCE_ID)
+                .from(DEPLOYMENTS)
+                .where(DEPLOYMENTS.ID.`in`(deployments))
+                .fetch(DEPLOYMENTS.RESOURCE_ID)
                 .filterNotNull()
 
         val entityIds =
-            listOf(tenant.uuid) + users + resourceGroups + environments + servers + serviceIds + deployments +
-                serviceEnvironments + domains + takeouts
+            listOf(id) + users + resourceGroups + environments + servers + services + deployments +
+                serviceEnvironments + domains + takeouts + connectDevices
 
-        // satellites referencing entities by plain uuid, without foreign keys
+        // the tables no foreign key reaches, each by what it keys on
         dsl.deleteFrom(ENTITY_STATUS).where(ENTITY_STATUS.ENTITY.`in`(entityIds)).execute()
         dsl.deleteFrom(ENTITY_HEALTH).where(ENTITY_HEALTH.ENTITY.`in`(entityIds)).execute()
+        dsl.deleteFrom(ANSIBLE_EVENTS).where(ANSIBLE_EVENTS.DEPLOYMENT_RESOURCE_ID.`in`(deploymentResourceIds)).execute()
 
-        // log lines may reference any of the deleted entities (or a user as actor)
-        dsl
-            .deleteFrom(ACTIVITY_LOG)
-            .where(
-                ACTIVITY_LOG.TENANT
-                    .eq(tenant.uuid)
-                    .or(ACTIVITY_LOG.RESOURCE_GROUP.`in`(resourceGroups))
-                    .or(ACTIVITY_LOG.ENVIRONMENT.`in`(environments))
-                    .or(ACTIVITY_LOG.SERVICE.`in`(serviceIds))
-                    .or(ACTIVITY_LOG.DEPLOYMENT.`in`(deployments))
-                    .or(ACTIVITY_LOG.SERVER.`in`(servers))
-                    .or(ACTIVITY_LOG.ACTOR.`in`(users)),
-            ).execute()
-
-        dsl
-            .deleteFrom(SECRETS)
-            .where(
-                SECRETS.ENVIRONMENT
-                    .`in`(environments)
-                    .or(SECRETS.SERVER.`in`(servers))
-                    .or(SECRETS.SERVICE.`in`(serviceIds))
-                    .or(SECRETS.SERVICE_ENVIRONMENT.`in`(serviceEnvironments)),
-            ).execute()
-
-        // leaves before their referenced rows; domains only soft-reference services
-        // (SET NULL), but they belong to the tenant and go too
-        // takeouts reference deployments, so they go first or the delete below fails
-        dsl.deleteFrom(TAKEOUTS).where(TAKEOUTS.DEPLOYMENT.`in`(deployments)).execute()
-        dsl.deleteFrom(DEPLOYMENTS).where(DEPLOYMENTS.ID.`in`(deployments)).execute()
-        // after the secrets scoped to them, before the services, environments and servers they name
-        dsl.deleteFrom(SERVICE_ENVIRONMENTS).where(SERVICE_ENVIRONMENTS.ID.`in`(serviceEnvironments)).execute()
-        // the links before the artifacts and configurations they reference; the artifacts and
-        // configurations after the deployments that reference them, before the services that own
-        // them. The blobs themselves go with the tenant's storage directory (see
-        // TenantStorageManager).
-        dsl.deleteFrom(SERVICE_DOMAINS).where(SERVICE_DOMAINS.DOMAIN.`in`(domains)).execute()
-        dsl.deleteFrom(SERVICE_LINKS).where(SERVICE_LINKS.SERVICE.`in`(serviceIds)).execute()
-        dsl.deleteFrom(SERVICE_ARTIFACTS).where(SERVICE_ARTIFACTS.SERVICE.`in`(serviceIds)).execute()
-        dsl.deleteFrom(ARTIFACTS).where(ARTIFACTS.SERVICE.`in`(serviceIds)).execute()
-        dsl.deleteFrom(SERVICE_CONFIGURATIONS).where(SERVICE_CONFIGURATIONS.SERVICE.`in`(serviceIds)).execute()
-        dsl.deleteFrom(DOMAINS).where(DOMAINS.ID.`in`(domains)).execute()
-        dsl.deleteFrom(SERVICES).where(SERVICES.ID.`in`(serviceIds)).execute()
-        dsl.deleteFrom(SERVERS).where(SERVERS.ID.`in`(servers)).execute()
-        dsl.deleteFrom(ENVIRONMENTS).where(ENVIRONMENTS.ID.`in`(environments)).execute()
-        dsl.deleteFrom(RESOURCE_GROUPS).where(RESOURCE_GROUPS.ID.`in`(resourceGroups)).execute()
-        dsl.deleteFrom(USERS).where(USERS.ID.`in`(users)).execute()
-        dsl.deleteFrom(TENANTS).where(TENANTS.ID.eq(tenant.uuid)).execute()
+        // then the graph, leaves first, in the order of PURGED
+        val deletions: List<Pair<Table<*>, Condition>> =
+            listOf(
+                SECRETS to
+                    SECRETS.ENVIRONMENT
+                        .`in`(environments)
+                        .or(SECRETS.SERVER.`in`(servers))
+                        .or(SECRETS.SERVICE.`in`(services))
+                        .or(SECRETS.SERVICE_ENVIRONMENT.`in`(serviceEnvironments)),
+                // a line is filed under every level it touches, and under its actor
+                ACTIVITY_LOG to
+                    ACTIVITY_LOG.TENANT
+                        .eq(id)
+                        .or(ACTIVITY_LOG.RESOURCE_GROUP.`in`(resourceGroups))
+                        .or(ACTIVITY_LOG.ENVIRONMENT.`in`(environments))
+                        .or(ACTIVITY_LOG.SERVICE.`in`(services))
+                        .or(ACTIVITY_LOG.DEPLOYMENT.`in`(deployments))
+                        .or(ACTIVITY_LOG.SERVER.`in`(servers))
+                        .or(ACTIVITY_LOG.DOMAIN.`in`(domains))
+                        .or(ACTIVITY_LOG.ACTOR.`in`(users)),
+                TAKEOUTS to TAKEOUTS.ID.`in`(takeouts),
+                // deployments own the server link, so they go before servers
+                DEPLOYMENTS to DEPLOYMENTS.ID.`in`(deployments),
+                // after the secrets scoped to them, before the services, environments and servers they name
+                SERVICE_ENVIRONMENTS to SERVICE_ENVIRONMENTS.ID.`in`(serviceEnvironments),
+                SERVICE_DOMAINS to SERVICE_DOMAINS.TENANT.eq(id),
+                SERVICE_LINKS to SERVICE_LINKS.TENANT.eq(id),
+                // the links before the artifacts and configurations they reference; those after
+                // the deployments that pin them, before the services that own them. The blobs go
+                // with the tenant's storage directory (see TenantStorageManager).
+                SERVICE_ARTIFACTS to SERVICE_ARTIFACTS.SERVICE.`in`(services),
+                ARTIFACTS to ARTIFACTS.SERVICE.`in`(services),
+                SERVICE_CONFIGURATIONS to SERVICE_CONFIGURATIONS.SERVICE.`in`(services),
+                DOMAINS to DOMAINS.ID.`in`(domains),
+                SERVICES to SERVICES.ID.`in`(services),
+                CONNECT_DEVICES to CONNECT_DEVICES.ID.`in`(connectDevices),
+                SERVERS to SERVERS.ID.`in`(servers),
+                ENVIRONMENTS to ENVIRONMENTS.ID.`in`(environments),
+                RESOURCE_GROUPS to RESOURCE_GROUPS.ID.`in`(resourceGroups),
+                USERS to USERS.ID.`in`(users),
+                TENANTS to TENANTS.ID.eq(id),
+            )
+        check(deletions.map { it.first } == PURGED) { "the purge does not delete the tables PURGED names, in that order" }
+        deletions.forEach { (table, condition) -> dsl.deleteFrom(table).where(condition).execute() }
 
         return PurgeResult(entityIds = entityIds)
+    }
+
+    private fun <R : Record> ids(
+        table: Table<R>,
+        id: TableField<R, UUID?>,
+        condition: Condition,
+    ): List<UUID> =
+        dsl
+            .select(id)
+            .from(table)
+            .where(condition)
+            .fetch(id)
+            .filterNotNull()
+
+    companion object {
+        /** Reached from `tenants` over foreign keys; deleted in this order, leaves first. */
+        val PURGED: List<Table<*>> =
+            listOf(
+                SECRETS,
+                ACTIVITY_LOG,
+                TAKEOUTS,
+                DEPLOYMENTS,
+                SERVICE_ENVIRONMENTS,
+                SERVICE_DOMAINS,
+                SERVICE_LINKS,
+                SERVICE_ARTIFACTS,
+                ARTIFACTS,
+                SERVICE_CONFIGURATIONS,
+                DOMAINS,
+                SERVICES,
+                CONNECT_DEVICES,
+                SERVERS,
+                ENVIRONMENTS,
+                RESOURCE_GROUPS,
+                USERS,
+                TENANTS,
+            )
+
+        /** Hold a tenant's rows by a bare uuid or a resource id, so no foreign key leads here. */
+        val PURGED_WITHOUT_KEY: List<Table<*>> = listOf(ENTITY_STATUS, ENTITY_HEALTH, ANSIBLE_EVENTS)
+
+        /** The platform's own, never a tenant's. */
+        val GLOBAL: List<Table<*>> = listOf(PROVIDERS, SERVER_TYPES, SHEDLOCK)
     }
 }

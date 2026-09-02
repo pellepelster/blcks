@@ -5,7 +5,6 @@ import de.solidblocks.cloud.model.ModelTestConfiguration
 import de.solidblocks.cloud.model.deployments.DeploymentsRepository
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
-import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.services.ServiceStatus
@@ -176,22 +175,11 @@ class TakeoutsRepositoryTest
 
         @Test
         fun `purging a tenant removes its takeouts`(modelTestbed: ModelTestbed) {
-            // deliberately not serviceFixture(): the server it creates trips an unrelated
-            // foreign key in the purge, which would hide what this test is about
-            val resourceGroup = modelTestbed.resourceGroupFixture()
-            val service =
-                modelTestbed.servicesRepository.create(
-                    resourceGroup.resourceGroup.id,
-                    randomName("service"),
-                    "pages",
-                    adminPermissions(),
-                )
-            val deployment =
-                deploymentsRepository.create(service.id, resourceGroup.environment.id, adminPermissions(), version = 0)
+            val (fixture, deployment) = deployment(modelTestbed)
             val takeout = repository.create(deployment.id, adminPermissions())
 
             // takeouts reference deployments, so a purge that missed them would fail here
-            purgeRepository.purge(resourceGroup.tenant.id)
+            purgeRepository.purge(fixture.tenant.id)
 
             repository.list(adminPermissions()).shouldBeEmpty()
             // the status rows go with the takeout: nothing keys them to a tenant afterwards

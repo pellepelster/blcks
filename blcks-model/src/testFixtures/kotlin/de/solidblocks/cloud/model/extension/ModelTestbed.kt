@@ -1,7 +1,12 @@
 package de.solidblocks.cloud.model.extension
 
 import de.solidblocks.cloud.model.ModelConstants
+import de.solidblocks.cloud.model.UserRepository
+import de.solidblocks.cloud.model.ansible.AnsibleEventsRepository
+import de.solidblocks.cloud.model.artifacts.ArtifactsRepository
+import de.solidblocks.cloud.model.connect.ConnectDevicesRepository
 import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
+import de.solidblocks.cloud.model.db.tables.references.ANSIBLE_EVENTS
 import de.solidblocks.cloud.model.db.tables.references.ARTIFACTS
 import de.solidblocks.cloud.model.db.tables.references.CONNECT_DEVICES
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
@@ -28,6 +33,7 @@ import de.solidblocks.cloud.model.deployments.DeploymentsRepository
 import de.solidblocks.cloud.model.domains.DomainsRepository
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentsRepository
+import de.solidblocks.cloud.model.log.ActivityLogsRepository
 import de.solidblocks.cloud.model.providers.ProviderEntity
 import de.solidblocks.cloud.model.providers.ProvidersRepository
 import de.solidblocks.cloud.model.randomName
@@ -43,10 +49,15 @@ import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
 import de.solidblocks.cloud.model.servertypes.ServerTypesRepository
 import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentEntity
 import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentsRepository
+import de.solidblocks.cloud.model.services.ServiceArtifactsRepository
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.services.ServiceLinksRepository
 import de.solidblocks.cloud.model.services.ServicesRepository
+import de.solidblocks.cloud.model.status.EntityHealthRepository
+import de.solidblocks.cloud.model.status.EntityStatusRepository
+import de.solidblocks.cloud.model.takeouts.TakeoutsRepository
 import de.solidblocks.cloud.model.tenants.TenantEntity
+import de.solidblocks.cloud.model.tenants.TenantPurgeRepository
 import de.solidblocks.cloud.model.tenants.TenantsRepository
 import org.jooq.DSLContext
 import org.jooq.Table
@@ -69,6 +80,16 @@ class ModelTestbed(
     val domainsRepository = applicationContext.getBean(DomainsRepository::class.java)
     val serviceEnvironmentsRepository = applicationContext.getBean(ServiceEnvironmentsRepository::class.java)
     val serviceLinksRepository = applicationContext.getBean(ServiceLinksRepository::class.java)
+    val serviceArtifactsRepository = applicationContext.getBean(ServiceArtifactsRepository::class.java)
+    val artifactsRepository = applicationContext.getBean(ArtifactsRepository::class.java)
+    val takeoutsRepository = applicationContext.getBean(TakeoutsRepository::class.java)
+    val userRepository = applicationContext.getBean(UserRepository::class.java)
+    val connectDevicesRepository = applicationContext.getBean(ConnectDevicesRepository::class.java)
+    val ansibleEventsRepository = applicationContext.getBean(AnsibleEventsRepository::class.java)
+    val activityLogsRepository = applicationContext.getBean(ActivityLogsRepository::class.java)
+    val entityHealthRepository = applicationContext.getBean(EntityHealthRepository::class.java)
+    val entityStatusRepository = applicationContext.getBean(EntityStatusRepository::class.java)
+    val tenantPurgeRepository = applicationContext.getBean(TenantPurgeRepository::class.java)
 
     /**
      * One transaction with the deferrable checks pushed to its end: services and
@@ -207,9 +228,11 @@ class ModelTestbed(
     )
 
     companion object {
-        // Children before parents so a delete is never blocked by a foreign key.
-        private val TABLES_IN_DELETION_ORDER: List<Table<*>> =
+        // Children before parents so a delete is never blocked by a foreign key. Every table of
+        // the schema, which TenantPurgeRepositoryTest holds it to.
+        val TABLES_IN_DELETION_ORDER: List<Table<*>> =
             listOf(
+                ANSIBLE_EVENTS,
                 SECRETS,
                 ACTIVITY_LOG,
                 TAKEOUTS,
