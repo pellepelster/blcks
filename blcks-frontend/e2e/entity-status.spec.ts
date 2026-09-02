@@ -14,7 +14,8 @@ test.describe('Entity status story', () => {
     const story = page.locator('[data-story="text"]');
 
     await expect(story.locator('span.font-mono')).toHaveCount(11);
-    await expect(story.getByText('ok', { exact: true })).toHaveClass(/status-text-running/);
+    // a quiet status is grey: `ok` says there is no work to do, not that the thing answers
+    await expect(story.getByText('ok', { exact: true })).toHaveClass(/status-text-stopped/);
     // work outstanding is amber, work in flight carries the provisioning color
     await expect(story.getByText('pending', { exact: true })).toHaveClass(/status-text-degraded/);
     await expect(story.getByText('working', { exact: true })).toHaveClass(
