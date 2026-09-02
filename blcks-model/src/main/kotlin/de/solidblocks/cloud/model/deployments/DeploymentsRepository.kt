@@ -317,7 +317,7 @@ class DeploymentsRepository(
     fun list(
         tenant: TenantId,
         permissions: ResourcePermissions,
-    ) = list(permissions, ENVIRONMENTS.TENANT.eq(tenant.uuid))
+    ) = list(permissions, DEPLOYMENTS.TENANT.eq(tenant.uuid))
 
     fun listActive(
         environment: EnvironmentId?,
@@ -352,7 +352,7 @@ class DeploymentsRepository(
     fun activeDeployments(
         tenant: TenantId,
         permissions: ResourcePermissions,
-    ) = list(permissions, ACTIVE.and(TENANTS.ID.eq(tenant.uuid)))
+    ) = list(permissions, ACTIVE.and(DEPLOYMENTS.TENANT.eq(tenant.uuid)))
 
     fun activeDeployments(
         server: ServerId,

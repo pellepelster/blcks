@@ -9,7 +9,7 @@ when it is fixed.
 - **Tenant purge does not remove environment servers.**
   `TenantPurgeRepository.purge` collects servers with `servers.tenant = <tenant>`.
   An environment server has `tenant = NULL` (see
-  `chk_servers_tenant_xor_environment`), so it stays, and the delete of
+  `check_servers_tenant_xor_environment`), so it stays, and the delete of
   `environments` fails on `fk_servers_environment`. `TakeoutsRepositoryTest`
   ("purging a tenant removes its takeouts") avoids `serviceFixture()` because of
   this. Fix: collect `servers.tenant = <tenant> OR servers.environment IN

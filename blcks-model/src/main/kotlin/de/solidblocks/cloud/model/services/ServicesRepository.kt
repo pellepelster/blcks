@@ -110,8 +110,10 @@ class ServicesRepository(
             SERVICES
                 .leftJoin(RESOURCE_GROUPS)
                 .on(SERVICES.RESOURCE_GROUP.eq(RESOURCE_GROUPS.ID))
+                // the service's own tenant column, which fk_services_resource_group_tenant holds
+                // to its resource group's
                 .leftJoin(TENANTS)
-                .on(RESOURCE_GROUPS.TENANT.eq(TENANTS.ID))
+                .on(SERVICES.TENANT.eq(TENANTS.ID))
                 .leftJoin(entityHealthRepository.latestPerEntity(SERVICES.ID))
                 .on(DSL.trueCondition())
                 .leftJoin(entityStatusRepository.latestPerEntity(SERVICES.ID))
@@ -157,7 +159,7 @@ class ServicesRepository(
     fun list(
         id: TenantId,
         permissions: ResourcePermissions,
-    ) = list(permissions, TENANTS.ID.eq(id.uuid))
+    ) = list(permissions, SERVICES.TENANT.eq(id.uuid))
 
     /**
      * The service's stored configuration at [version] - the newest when it is null. Reading a

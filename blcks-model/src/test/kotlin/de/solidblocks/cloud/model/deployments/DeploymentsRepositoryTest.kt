@@ -165,6 +165,21 @@ class DeploymentsRepositoryTest
             repository.create(fixture.service.id, other.id, adminPermissions(), version = 0).server.shouldBeNull()
         }
 
+        /** The deferred foreign key alone would let a row point at itself. */
+        @Test
+        fun `a deployment cannot supersede itself`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+
+            shouldThrow<DataIntegrityViolationException> {
+                modelTestbed.dsl
+                    .update(DEPLOYMENTS)
+                    .set(DEPLOYMENTS.SUPERSEDED_BY, deployment.id.uuid)
+                    .where(DEPLOYMENTS.ID.eq(deployment.id.uuid))
+                    .execute()
+            }
+        }
+
         @Test
         fun `requestDeletion answers not found outside the permissions`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()

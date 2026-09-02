@@ -105,7 +105,7 @@ class DomainsRepository(
     fun list(
         tenant: TenantId,
         permissions: ResourcePermissions,
-    ) = list(permissions, TENANTS.ID.eq(tenant.uuid))
+    ) = list(permissions, DOMAINS.TENANT.eq(tenant.uuid))
 
     fun list(
         service: ServiceId,

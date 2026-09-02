@@ -52,7 +52,7 @@ class ConnectDevicesRepository(
     override fun get(
         id: ConnectDeviceId,
         permissions: ResourcePermissions,
-    ) = list(permissions, CONNECT_DEVICES.ID.eq(id.uuid)).firstOrNull()
+    ) = list(permissions, CONNECT_DEVICES.ID.eq(id.uuid)).singleOrNull()
 
     override fun get(
         name: ConnectDeviceName,
@@ -64,13 +64,17 @@ class ConnectDevicesRepository(
         permissions: ResourcePermissions,
     ) = list(permissions, CONNECT_DEVICES.TENANT.eq(tenant.uuid))
 
+    // a name is unique within a tenant (idx_connect_devices_tenant_name), so singleOrNull never sees ambiguity
     fun get(
         tenant: TenantId,
         name: ConnectDeviceName,
         permissions: ResourcePermissions,
-    ) = list(permissions, CONNECT_DEVICES.TENANT.eq(tenant.uuid).and(CONNECT_DEVICES.NAME.eq(name.name))).firstOrNull()
+    ) = list(permissions, CONNECT_DEVICES.TENANT.eq(tenant.uuid).and(CONNECT_DEVICES.NAME.eq(name.name))).singleOrNull()
 
-    /** The device this public key belongs to, which is what makes enrolling the same machine twice free. */
+    /**
+     * The device this public key belongs to, which is what makes enrolling the same machine twice
+     * free; one key is one device (idx_connect_devices_tenant_public_key).
+     */
     fun getByPublicKey(
         tenant: TenantId,
         publicKey: String,
@@ -78,7 +82,7 @@ class ConnectDevicesRepository(
     ) = list(
         permissions,
         CONNECT_DEVICES.TENANT.eq(tenant.uuid).and(CONNECT_DEVICES.PUBLIC_KEY.eq(publicKey)),
-    ).firstOrNull()
+    ).singleOrNull()
 
     /**
      * The device holding [publicKey], enrolling it if this tenant has never seen it.

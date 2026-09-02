@@ -2197,3 +2197,22 @@ databaseChangeLog:
             baseColumnNames: service, environment
             referencedTableName: service_environments
             referencedColumnNames: service, environment
+
+  - changeSet:
+      id: check-constraint-names
+      author: pelle
+      changes:
+        # One prefix for a check constraint: the one three of the five already had.
+        - sql:
+            sql: >-
+              ALTER TABLE servers RENAME CONSTRAINT chk_servers_tenant_xor_environment
+              TO check_servers_tenant_xor_environment
+        - sql:
+            sql: >-
+              ALTER TABLE deployments RENAME CONSTRAINT chk_deployments_deleted_requested
+              TO check_deployments_deleted_requested
+        # A deployment cannot supersede itself; the deferred foreign key alone would let it.
+        - sql:
+            sql: >-
+              ALTER TABLE deployments ADD CONSTRAINT check_deployments_superseded_by_not_self
+              CHECK (superseded_by IS DISTINCT FROM id)
