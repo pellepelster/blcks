@@ -277,9 +277,34 @@ dir = "{{config_root}}/blcks-frontend"
 run = "npm run build -- --configuration production,dev"
 
 [tasks."dev:cli:build"]
-description = "Build the connect CLI"
+description = "Build the connect CLI for the host platform"
 dir = "{{config_root}}/blcks-cli"
-run = "go build -o build/blcks ."
+run = "go build -o build/blcks-cli ."
+
+# The release artifacts. One binary per platform, all of them from this host: the CLI is
+# pure go (the wireguard peer is a userspace stack, nothing links against libc), so CGO_ENABLED=0
+# cross builds without a toolchain for the target.
+[tasks."dev:cli:build:all"]
+description = "Build the connect CLI for linux, macOS and windows"
+dir = "{{config_root}}/blcks-cli"
+env = { CGO_ENABLED = "0" }
+run = '''
+set -eu
+
+for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
+  os="${target%/*}"
+  arch="${target#*/}"
+
+  # windows does not run a file that has no .exe extension
+  artifact="build/blcks-cli-$os-$arch"
+  if [ "$os" = "windows" ]; then
+    artifact="$artifact.exe"
+  fi
+
+  GOOS="$os" GOARCH="$arch" go build -o "$artifact" .
+  echo "built $artifact"
+done
+'''
 
 [tasks."dev:cli:test"]
 description = "Run the connect CLI's tests"
