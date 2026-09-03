@@ -36,6 +36,20 @@ class DeploymentApplyJob(
     ) {
     override fun createResourceGroup(entity: DeploymentEntity) = service.createResourceGroup(entity)
 
+    /**
+     * The machine this deployment runs on, not the deployment itself.
+     *
+     * The server's own jobs apply roles to the same machine, and two ansible runs against one host
+     * fight over apt's dpkg lock: the loser fails the play, the run is retried, and the retry
+     * collides again. Naming the machine puts the server's diff and apply and every deployment's
+     * diff and apply on it under one lock, so shedlock lets one of them run and skips the rest
+     * until the next tick.
+     *
+     * A deployment with no machine - a service that provisions no server - has nothing to share
+     * and keeps a lock of its own.
+     */
+    override fun lockName(entity: DeploymentEntity) = (entity.server?.id ?: entity.id).toString()
+
     /** No provisioning onto a machine the server has not reconciled yet; serverless stays ungated. */
     override fun parentEntity(entity: DeploymentEntity): ParentStatusReference<*>? = entity.server?.asStatusParent()
 

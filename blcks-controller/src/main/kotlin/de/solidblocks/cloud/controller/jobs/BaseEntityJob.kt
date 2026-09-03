@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.jobs
 
+import de.solidblocks.base.SolidblocksJobsConfiguration
 import de.solidblocks.base.entities.Entity
 import de.solidblocks.base.entities.EntityId
 import de.solidblocks.cloud.api.health.HealthStatus
@@ -64,6 +65,8 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
     private val entityHealthService = applicationContext.getBean(EntityHealthService::class.java)
 
     private val executor = applicationContext.getBean(LockingTaskExecutor::class.java)
+
+    private val jobsConfiguration = applicationContext.getBean(SolidblocksJobsConfiguration::class.java)
 
     val jobManager = applicationContext.getBean(JobManager::class.java)
 
@@ -145,7 +148,7 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
                         false
                     }
                 },
-                defaultLockConfig(lockName(entity)),
+                defaultLockConfig(lockName(entity), jobsConfiguration.lockDuration),
             )
 
         if (!result.wasExecuted()) {
@@ -188,6 +191,11 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
         return false
     }
 
+    /**
+     * What this run excludes other runs from. The entity by default; a job that works on a machine
+     * names the machine instead, so everything touching one machine takes the same lock - see
+     * [de.solidblocks.cloud.backend.deployment.DeploymentApplyJob].
+     */
     open fun lockName(entity: T) = entity.id.toString()
 
     abstract fun executeForEntity(
