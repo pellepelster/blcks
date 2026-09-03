@@ -7,6 +7,7 @@ import de.solidblocks.cloud.model.db.tables.references.ARTIFACTS
 import de.solidblocks.cloud.model.db.tables.references.CONNECT_DEVICES
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENT_INSTANCES
+import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENT_SECRETS
 import de.solidblocks.cloud.model.db.tables.references.DOMAINS
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_HEALTH
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_STATUS
@@ -126,6 +127,9 @@ class TenantPurgeRepository(
                 TAKEOUTS to TAKEOUTS.ID.`in`(takeouts),
                 // an instance names its deployment and its server, so it goes before both
                 DEPLOYMENT_INSTANCES to DEPLOYMENT_INSTANCES.ID.`in`(deploymentInstances),
+                // the secret generations a deployment pinned; they name only their deployment,
+                // and the secrets themselves are already gone by here
+                DEPLOYMENT_SECRETS to DEPLOYMENT_SECRETS.DEPLOYMENT.`in`(deployments),
                 DEPLOYMENTS to DEPLOYMENTS.ID.`in`(deployments),
                 // after the secrets scoped to them, before the pairs and servers they name
                 SERVICE_ENVIRONMENT_SERVERS to SERVICE_ENVIRONMENT_SERVERS.ID.`in`(serviceEnvironmentServers),
@@ -174,6 +178,7 @@ class TenantPurgeRepository(
                 ACTIVITY_LOG,
                 TAKEOUTS,
                 DEPLOYMENT_INSTANCES,
+                DEPLOYMENT_SECRETS,
                 DEPLOYMENTS,
                 SERVICE_ENVIRONMENT_SERVERS,
                 SERVICE_ENVIRONMENTS,

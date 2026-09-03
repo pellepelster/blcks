@@ -47,25 +47,36 @@ class PostgresqlStandaloneServiceHealthCheckTest
          */
         @Test
         fun `an instance that does not answer fails the probe`(modelTestbed: ModelTestbed) {
-            val (deployment, serviceEnvironment) = deployment(modelTestbed)
-            secretService.create(SecretType.ServicePostgresqlSuperuserPassword, serviceEnvironment.id, "instance-secret")
+            val (deployment, _) = deployment(modelTestbed)
             val closed = closedPort()
 
-            val context = FakeDeploymentHealthContext(deployment, forwardTo = { closed })
+            val context =
+                FakeDeploymentHealthContext(
+                    deployment,
+                    forwardTo = { closed },
+                    secrets = mapOf(SecretType.ServicePostgresqlSuperuserPassword.secretName to "instance-secret"),
+                )
 
             shouldThrow<Exception> { postgresqlStandaloneService.healthCheck(context) }
             // the port the instance listens on is the one the check asks for
             context.forwarded shouldContainExactly listOf(PostgresqlStandaloneService.PORT)
+            // and the password came from the deployment, not from whatever the pair holds now
+            context.read shouldContainExactly listOf(SecretType.ServicePostgresqlSuperuserPassword.secretName)
         }
 
         /**
          * An instance whose superuser password went missing cannot be probed. That is not a fault
          * of the instance, so the check says nothing rather than reporting it broken - and it
          * opens no session to find out.
+         *
+         * The pair holds a password all the same, and the probe does not reach for it: what a
+         * probe may log in with is what its deployment rolled out with, and a password the pair
+         * gained since is one the instance has never been told.
          */
         @Test
         fun `an instance without a superuser password reports no health and probes nothing`(modelTestbed: ModelTestbed) {
-            val (deployment, _) = deployment(modelTestbed)
+            val (deployment, serviceEnvironment) = deployment(modelTestbed)
+            secretService.create(SecretType.ServicePostgresqlSuperuserPassword, serviceEnvironment.id, "not-what-was-deployed")
 
             val context = FakeDeploymentHealthContext(deployment)
 

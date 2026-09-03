@@ -12,6 +12,7 @@ import de.solidblocks.cloud.model.db.tables.references.ARTIFACTS
 import de.solidblocks.cloud.model.db.tables.references.CONNECT_DEVICES
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENT_INSTANCES
+import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENT_SECRETS
 import de.solidblocks.cloud.model.db.tables.references.DOMAINS
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_HEALTH
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_STATUS
@@ -250,6 +251,8 @@ class ModelTestbed(
                 TAKEOUTS,
                 // an instance references its deployment and its server, so it goes before both
                 DEPLOYMENT_INSTANCES,
+                // the generations a deployment pinned; they reference only their deployment
+                DEPLOYMENT_SECRETS,
                 DEPLOYMENTS,
                 // the slots reference servers and are referenced by the secrets above, so they go
                 // after those and before both of their parents

@@ -26,7 +26,6 @@ import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.toBac
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.toResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.unreachableBackups
 import de.solidblocks.cloud.model.resources.ResourcePermissions
-import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentsRepository
 import de.solidblocks.cloud.model.services.ServiceEntity
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.swagger.v3.oas.annotations.Operation
@@ -66,7 +65,6 @@ class PostgresqlStandaloneController(
     private val deploymentService: DeploymentService,
     private val serverService: ServerService,
     private val environmentStatusService: ServiceEnvironmentStatusService,
-    private val serviceEnvironmentsRepository: ServiceEnvironmentsRepository,
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -264,9 +262,6 @@ class PostgresqlStandaloneController(
             connections =
                 deployments
                     .map { deployment ->
-                        val serviceEnvironment =
-                            serviceEnvironmentsRepository.get(id, deployment.environment.id, permissions)
-
                         PostgresqlConnectionResponse(
                             environmentId =
                                 deployment.environment.id.uuid
@@ -275,20 +270,16 @@ class PostgresqlStandaloneController(
                             deployment = deployment.id.uuid.toString(),
                             // null while the machine has not reported its address back yet
                             host = deployment.server?.let { serverService.get(it.id, permissions)?.server?.ipAddressV4 },
-                            // an instance whose secret went missing reads as an empty password
-                            // rather than failing the whole read
-                            password =
-                                serviceEnvironment
-                                    ?.let { postgresqlStandaloneService.password(it.id) }
-                                    .orEmpty(),
+                            // What this deployment rolled out with, which is what the instance
+                            // answers to - not whichever generation is active. An instance whose
+                            // secret went missing reads as an empty password rather than failing
+                            // the whole read.
+                            password = postgresqlStandaloneService.password(deployment).orEmpty(),
                             databases =
                                 config.databases.map { database ->
                                     val admin = PostgresqlStandaloneServiceConfig.adminUser(database.name)
 
-                                    fun rolePassword(role: String) =
-                                        serviceEnvironment
-                                            ?.let { postgresqlStandaloneService.rolePassword(it.id, role) }
-                                            .orEmpty()
+                                    fun rolePassword(role: String) = postgresqlStandaloneService.rolePassword(deployment, role).orEmpty()
 
                                     PostgresqlDatabaseCredentialsResponse(
                                         database.name,

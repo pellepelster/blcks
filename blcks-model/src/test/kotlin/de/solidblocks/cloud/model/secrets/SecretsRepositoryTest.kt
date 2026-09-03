@@ -197,7 +197,15 @@ class SecretsRepositoryTest
 
             val rotated = repository.rotate(SecretType.PagesAccessKey, serviceEnvironment.id, encryptedWithDefaultKey("new-access-key"))
             rotated.generation shouldBe 2
-            repository.listGenerations(SecretType.PagesAccessKey, serviceEnvironment.id) shouldHaveSize 1
+
+            // The retired generation stays: a deployment pins the generation it rolled out with
+            // (see DeploymentSecretsRepository), and it has to stay readable after a rotation.
+            repository.listGenerations(SecretType.PagesAccessKey, serviceEnvironment.id) shouldHaveSize 2
+            repository
+                .get(SecretType.PagesAccessKey, serviceEnvironment.id, generation = 1)
+                .shouldNotBeNull()
+                .secret
+                .decrypt(INSECURE_DEFAULT_SECRET_KEY) shouldBe "the-access-key"
         }
 
         @Test

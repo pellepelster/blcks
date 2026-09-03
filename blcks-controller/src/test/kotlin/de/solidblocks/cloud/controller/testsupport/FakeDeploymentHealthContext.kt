@@ -1,7 +1,9 @@
 package de.solidblocks.cloud.controller.testsupport
 
+import de.solidblocks.base.entities.EntityId
 import de.solidblocks.cloud.controller.service.model.DeploymentHealthContext
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
+import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.ssh.SSHClient
 import kotlin.time.Duration
 
@@ -13,6 +15,10 @@ import kotlin.time.Duration
  * [forwardTo] turns the port a manager asks for into the local port the test wants it to reach - a
  * local http server, a closed port, a container. Left out, a probe that forwards anything fails
  * the test, so a manager that was not supposed to reach the machine says so.
+ *
+ * [secrets] is what the deployment rolled out with, by secret name. A probe that asks for one the
+ * test did not name gets null, which is a pair with no such secret - the case a manager reports
+ * no health for.
  */
 class FakeDeploymentHealthContext(
     override val deployment: DeploymentEntity,
@@ -23,6 +29,7 @@ class FakeDeploymentHealthContext(
     private val commands: (String) -> SSHClient.SSHCommandResult = {
         throw IllegalStateException("the health check ran '$it', which this test did not expect")
     },
+    private val secrets: Map<String, String> = emptyMap(),
 ) : DeploymentHealthContext {
     /** The remote ports the health check asked for, in order. */
     val forwarded = mutableListOf<Int>()
@@ -32,6 +39,17 @@ class FakeDeploymentHealthContext(
 
     /** Thrown at the next [checkInterrupted], for a test of a health check that is stopped. */
     var interruptWith: RuntimeException? = null
+
+    /** The secrets the health check asked for, in order. */
+    val read = mutableListOf<String>()
+
+    override fun <ID : EntityId> secret(
+        type: SecretType<ID>,
+        scope: ID,
+    ): String? {
+        read.add(type.secretName)
+        return secrets[type.secretName]
+    }
 
     override fun <T> forwardPort(
         remotePort: Int,

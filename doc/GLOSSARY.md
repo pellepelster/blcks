@@ -221,7 +221,8 @@ tenant cannot change it.
 java-spring service. An artifact has a type and a generation.
 
 **generation** - One upload of an artifact. An artifact type that keeps history
-keeps each generation, and a deployment can hold an older one.
+keeps each generation, and a deployment can hold an older one. A secret also has
+generations; write **secret generation** for those.
 
 ## Storage
 
@@ -269,6 +270,18 @@ password. A secret has a type and one owning entity. The owner can be a
 provider, an environment, a server or a service environment. A secret of a
 service environment belongs to that service in that one environment only, so
 two environments of a service do not share it.
+
+**secret generation** - One value of a secret. A secret starts at generation 1,
+and a rotation retires the generation before it and makes the next one. A type
+that keeps its history keeps the retired generations; the other types keep the
+last one only. Write **secret generation** and not "generation", because a
+generation is also one upload of an artifact.
+
+**pinned generation** - The secret generation that one deployment rolled
+out with. A deployment records it when it is made, in the same way that it
+records its configuration version. Everything that reads what a deployment runs
+reads the pinned generation, so a rotation does not reach a deployment that ran
+before it. See [ADR 0005](adr/0005-a-deployment-pins-the-secret-generations-it-rolled-out.md).
 
 ## The provisioner
 

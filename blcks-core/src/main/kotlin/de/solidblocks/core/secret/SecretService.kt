@@ -50,6 +50,16 @@ class SecretService(
     ): List<SecretEntity> = repository.listGenerations(type, scope)
 
     /**
+     * The number of the active generation, or null when the secret does not exist. No plaintext:
+     * a caller that only records which generation is current - a deployment pinning what it rolls
+     * out - has no business decrypting it.
+     */
+    fun <ID : EntityId> activeGeneration(
+        type: SecretType<ID>,
+        scope: ID,
+    ): Int? = repository.get(type, scope)?.generation
+
+    /**
      * Re-encrypts all secrets still on an older key version with the active key, including
      * retired generations so data encrypted with historic secret values stays decryptable.
      * A secret that cannot be re-encrypted (missing key version, corrupt ciphertext) is

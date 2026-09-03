@@ -1174,6 +1174,56 @@ databaseChangeLog:
         # one active instance by construction, and the instances of superseded deployments stay as
         # the history of that machine.
 
+        # Which generation of each of its service's secrets a deployment rolled out with.
+        #
+        # A deployment already pins the configuration version it rolled out, and everything that
+        # reads what a deployment runs reads that version rather than the newest one. A secret is
+        # the one input that the version cannot carry: it is scoped to the service environment, not
+        # to the service, so it lives in `secrets` and every reader took whichever generation was
+        # active. A rotated secret then reached the probe, the export and the link of a deployment
+        # that is still running the generation before it, and the probe reported the service broken
+        # for having the password it was rolled out with.
+        #
+        # One row per secret the deployment's configuration names, written when the deployment is
+        # created, never updated: a deployment is a rollout, and what it rolled out does not change.
+        # The generation a row names outlives the rotation that retires it, which is why the
+        # service-scoped secret types retain their history (see SecretType.retainsHistory).
+        #
+        # Keyed by name and not by a scope column: the scope is the deployment's own pair, and the
+        # name is what `SecretType.secretName` answers - including the parameterised postgresql
+        # role passwords, whose set is whatever the configuration names.
+        - createTable:
+            tableName: deployment_secrets
+            columns:
+              - column:
+                  name: deployment
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_deployment_secrets_deployment
+                    references: deployments(id)
+              - column:
+                  name: name
+                  type: varchar(256)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: generation
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        # A deployment pins one generation of a secret, which is also the lookup every reader
+        # makes: the generation of this name for this deployment.
+        - addPrimaryKey:
+            tableName: deployment_secrets
+            columnNames: deployment, name
+            constraintName: pk_deployment_secrets
+
         - createTable:
             tableName: entity_status
             columns:
