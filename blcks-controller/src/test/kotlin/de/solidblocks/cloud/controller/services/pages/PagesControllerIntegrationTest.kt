@@ -199,9 +199,8 @@ class PagesControllerIntegrationTest
             Files.readString(pageData.resolve("index.html")) shouldBe "<h1>hello hugo</h1>"
             Files.readString(pageData.resolve("css/main.css")) shouldBe "body { color: green }"
 
-            // the page host serves an environment only once the page is rolled out there, and
-            // creating a deployment triggers no reconciliation of its own
-            deploymentService.create(page.id, environment.id, null, adminPermissions())
+            // the page host serves an environment only once the page is rolled out there, which the
+            // deployment above did; creating one triggers no reconciliation of its own
             caddyProxyManager.reconcile()
 
             // and they are served by caddy under <page>.<tenant>.<root-domain>, out of the
