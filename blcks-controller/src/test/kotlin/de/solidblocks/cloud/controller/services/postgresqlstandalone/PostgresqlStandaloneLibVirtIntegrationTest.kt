@@ -419,8 +419,13 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             // A backup of the data, taken the way the machine's own timer takes one - the hourly
             // one is too far off for a test, so this asks for it now.
             takeBackup(deployed)
-            val beforeDestroy = backups(api, service, deployed)
-            withClue("the data has to be in a backup of its own") { beforeDestroy.backups.size shouldBe 2 }
+            // The data has to be in a backup of its own, which is the one the restore below comes
+            // back from. Waited for rather than read once: the endpoint answers with what the
+            // machine said up to a minute ago, so the backup just taken is not in the first answer.
+            await
+                .atMost(ofMinutes(3))
+                .pollInterval(ofSeconds(15))
+                .until({ backups(api, service, deployed).backups.size }, { it == 2 })
 
             val machine = machineName(deployed)
             withClue("the machine to destroy has to exist") { machineExists(machine) shouldBe true }
@@ -845,22 +850,29 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             val environment =
                 deployed.deployment.environment.id.uuid
                     .toString()
-            val response =
+            // one entry per environment the service runs in, so the one this test deployed into
+            // has to be picked out rather than assumed to be the only one
+            val entry =
                 api
-                    .get("/api/v1/services/postgresql-standalone/${service["id"].asText()}/backups?environment=$environment")
+                    .get("/api/v1/services/postgresql-standalone/${service["id"].asText()}/backups")
                     .successful()
                     .json()
+                    .firstOrNull { it["environmentId"].asText() == environment }
 
             return BackupsView(
-                configured = response["configured"].asBoolean(),
-                ok = response["status"].takeIf { !it.isNull }?.get("ok")?.asBoolean() ?: false,
-                backups = response["backups"].toList(),
+                reachable = entry != null && entry["error"].let { it == null || it.isNull },
+                // code 0 is a repository pgBackRest read and found in order; see
+                // PostgresqlBackupStatusResponse for the rest
+                ok = entry?.get("status")?.takeIf { !it.isNull }?.get("code")?.asInt() == 0,
+                backups = entry?.get("backups")?.toList() ?: emptyList(),
             )
         }
 
-        /** The answer of the backups endpoint, as far as these tests read it. */
+        /** The answer of the backups endpoint for one environment, as far as these tests read it. */
         private data class BackupsView(
-            val configured: Boolean,
+            /** True when the environment's instance answered at all. */
+            val reachable: Boolean,
+            /** True when pgBackRest reports the repository as being in order. */
             val ok: Boolean,
             val backups: List<JsonNode>,
         )
@@ -878,7 +890,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             await
                 .atMost(ofMinutes(10))
                 .pollInterval(ofSeconds(15))
-                .until({ backups(api, service, deployed) }, { it.configured && it.ok && it.backups.isNotEmpty() })
+                .until({ backups(api, service, deployed) }, { it.reachable && it.ok && it.backups.isNotEmpty() })
 
         /**
          * Takes a backup now, the way the machine's own timer does - as the postgres user, on the

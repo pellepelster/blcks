@@ -14,6 +14,7 @@ import de.solidblocks.cloud.controller.testsupport.LogStoreClient
 import de.solidblocks.cloud.controller.testsupport.MetricsStoreClient
 import de.solidblocks.cloud.controller.testsupport.RealSecurityTestConfiguration
 import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
+import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.ansible.AnsibleEventsRepository
 import de.solidblocks.cloud.model.artifacts.ArtifactType
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
@@ -177,11 +178,22 @@ class JavaSpringServiceLibVirtIntegrationTest
             val stored = configured["databases"].single()
             stored["name"].asText() shouldBe DATABASE
             stored["adminUser"].asText() shouldBe "${DATABASE}_admin"
-            val adminPassword = stored["adminPassword"].asText()
-            adminPassword.shouldNotBeBlank()
 
             val deployedDatabase = deploy(api, registered.tenant, database)
             val databaseAddress = deployedDatabase.server.ipAddressV4.shouldNotBeNull()
+
+            // The password belongs to the environment's own cluster rather than to the service, so
+            // it exists only once a deployment has made that pair - which is why it is read here
+            // and not beside the database that was configured above.
+            val adminPassword =
+                api
+                    .get("/api/v1/services/postgresql-standalone/${database["id"].asText()}")
+                    .successful()
+                    .json()["connections"]
+                    .single()["databases"]
+                    .single()["adminPassword"]
+                    .asText()
+            adminPassword.shouldNotBeBlank()
 
             val service = api.post("/api/v1/services/java-spring", mapOf("name" to randomName("app"))).successful().json()
             val serviceId = service["id"].asText()
@@ -292,8 +304,11 @@ class JavaSpringServiceLibVirtIntegrationTest
 
             val records = queryLogs(serviceResourceId, tenant)
             records.shouldNotBeEmpty()
+            // the unit the java_service role installs is named after the deployment, so it carries
+            // the environment as well as the service; the label the records are read by does not
+            val unit = "${ModelConstants.serviceResourceId(deployment)}.service"
             records.joinToString("\n").let { body ->
-                body shouldContain "\"unit\":\"$serviceResourceId.service\""
+                body shouldContain "\"unit\":\"$unit\""
                 body shouldContain "\"deployment_resource_id\":\"${deployment.resourceId.id}\""
                 body shouldContain "\"server_resource_id\":\"${server.resourceId.id}\""
                 body shouldContain "\"environment_resource_id\":\"${deployment.environment.resourceId.id}\""
