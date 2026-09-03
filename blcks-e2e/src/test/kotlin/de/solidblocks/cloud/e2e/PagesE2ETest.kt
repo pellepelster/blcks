@@ -6,6 +6,7 @@ import com.microsoft.playwright.Page
 import com.microsoft.playwright.Playwright
 import com.microsoft.playwright.PlaywrightException
 import com.microsoft.playwright.options.AriaRole
+import com.microsoft.playwright.options.SelectOption
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import org.junit.jupiter.api.AfterAll
@@ -74,8 +75,12 @@ class PagesE2ETest {
             val pageHost = "$pageName.$tenant.$ROOT_DOMAIN"
             assertServedAt(page, pageId, listOf("http://$pageHost", "http://$domain"))
 
+            // the bucket and the keys that may write to it belong to the service and the
+            // environment together, so they exist only once the page is deployed there
+            deployToEnvironment(page, pageId, DEFAULT_ENVIRONMENT)
+
             val target = readPublishTarget(page, pageId)
-            target.bucket shouldBe "$tenant-$pageName"
+            target.bucket shouldBe "$tenant-$DEFAULT_ENVIRONMENT-$pageName"
 
             HugoSite(marker).publish(target)
 
@@ -137,6 +142,10 @@ class PagesE2ETest {
     /**
      * Connects [domain] to the page in the editor: the domain selection is the page's,
      * not the domain's, since a domain serves at most one service.
+     *
+     * The page's domains are an `environmententitylist` option - a row per "this domain, in that
+     * environment" - so a row is added and both halves are picked by name (see the frontend's
+     * environment-entity-list-select component).
      */
     private fun connectDomain(
         page: Page,
@@ -146,14 +155,18 @@ class PagesE2ETest {
         page.getByRole(AriaRole.LINK, Page.GetByRoleOptions().setName("Edit")).click()
         page.waitForURL("**/services/pages/$pageId/edit")
 
-        // the tag select opens on its control and lists the tenant's domains as
-        // checkbox labels (see the frontend's tag-select component)
-        page.locator(".tag-control").click()
-        page.locator(".tag-menu").getByText(domain, Locator.GetByTextOptions().setExact(true)).click()
+        val domains = page.locator("blcks-environment-entity-list-select")
+        domains.getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName("Add").setExact(true)).click()
+
+        // the two selects of the row it added, named after the option's attribute
+        page.locator("#domains-entity-0").selectOption(SelectOption().setLabel(domain))
+        page.locator("#domains-environment-0").selectOption(SelectOption().setLabel(DEFAULT_ENVIRONMENT))
         screenshots.capture(page, "domain-selected")
 
+        // saving returns to the service that was edited rather than to the overview, and the
+        // service view opens on a tab of its own
         page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName("Save")).click()
-        page.waitForURL("**/home")
+        page.waitForURL("**/services/pages/$pageId/**")
     }
 
     /** Asserts the page's endpoints tab lists exactly the addresses it is served under. */
@@ -167,6 +180,31 @@ class PagesE2ETest {
             page.getByRole(AriaRole.LINK, Page.GetByRoleOptions().setName(it).setExact(true)).waitFor()
         }
         screenshots.capture(page, "endpoints")
+    }
+
+    /**
+     * Deploys the page into [environment] from the service view's deploy menu. A pages service
+     * brings no machine of its own, so the dialog only states the plan and is submitted as it is.
+     */
+    private fun deployToEnvironment(
+        page: Page,
+        pageId: String,
+        environment: String,
+    ) {
+        page.navigate("$APP_URL/services/pages/$pageId")
+        // the action's label ends in an ellipsis, since choosing the environment comes next
+        page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName("Deploy\u2026")).click()
+        // the menu entry names the environment and, beside it, what the deployment would do -
+        // so it is matched on the name it carries rather than on the whole label
+        page
+            .locator(".dropdown-menu")
+            .getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(environment))
+            .click()
+        page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(DEPLOY_SUBMIT)).click()
+
+        // the dialog offers the deployment list once the deployment was accepted
+        page.getByRole(AriaRole.LINK, Page.GetByRoleOptions().setName("Go to deployments")).waitFor()
+        screenshots.capture(page, "deployed")
     }
 
     /**
@@ -246,6 +284,9 @@ class PagesE2ETest {
         private val RESOURCE_URL: Pattern = Pattern.compile(".*/[a-z]+/[0-9a-f-]{36}.*")
 
         private val PAGE_ID = Regex("/services/pages/([0-9a-f-]{36})")
+
+        /** The deploy dialog's submit button, whose label carries the version it deploys. */
+        private val DEPLOY_SUBMIT: Pattern = Pattern.compile("^Deploy version ")
 
         private val BUCKET_AND_ENDPOINT = Regex("""URL = "s3://([^?]+)\?endpoint=([^&]+)&""")
 
