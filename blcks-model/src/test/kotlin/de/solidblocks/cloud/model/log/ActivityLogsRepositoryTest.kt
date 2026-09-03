@@ -187,6 +187,47 @@ class ActivityLogsRepositoryTest
                 ).entries shouldHaveSize 0
         }
 
+        /**
+         * A service that runs in two environments has one log per environment, which is what a
+         * reader of one of them asks for.
+         */
+        @Test
+        fun `list narrows the entries to one environment`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val other =
+                modelTestbed.environmentsRepository.create(
+                    tenant = fixture.tenant.id,
+                    name = randomName("environment"),
+                    publicDefault = false,
+                    permissions = adminPermissions(),
+                )
+            // the pair is what a deployment targets, and the first deployment of one makes it
+            modelTestbed.serviceEnvironmentsRepository.create(fixture.service.id, other.id, adminPermissions())
+            val here = deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+            val there = deploymentsRepository.create(fixture.service.id, other.id, adminPermissions(), version = 0)
+
+            repository.log(here, ActivityLogSeverity.info, "rolled out here", actor = null)
+            repository.log(there, ActivityLogSeverity.info, "rolled out there", actor = null)
+            // the service's own line, which happened in no environment at all
+            repository.log(fixture.service, ActivityLogSeverity.info, "service created", actor = null)
+
+            repository.list(adminPermissions(), fixture.service.id, 0, 10).entries.map { it.line } shouldBe
+                listOf("service created", "rolled out there", "rolled out here")
+
+            repository
+                .list(adminPermissions(), fixture.service.id, 0, 10, environment = fixture.environment.id)
+                .entries
+                .map { it.line } shouldBe listOf("rolled out here")
+
+            // narrowing and not replacing the id: the other service in the same environment is
+            // still not in this log
+            val elsewhere = modelTestbed.serviceFixture()
+            repository
+                .list(adminPermissions(), elsewhere.service.id, 0, 10, environment = fixture.environment.id)
+                .entries
+                .shouldBeEmpty()
+        }
+
         @Test
         fun `list paginates entries newest first across pages`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())

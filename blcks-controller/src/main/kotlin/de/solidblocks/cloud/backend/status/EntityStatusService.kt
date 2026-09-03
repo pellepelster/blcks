@@ -80,7 +80,9 @@ class EntityStatusService(
                 StatusTone.error -> ActivityLogSeverity.error
                 StatusTone.ok, StatusTone.pending, StatusTone.working, StatusTone.unknown -> ActivityLogSeverity.info
             },
-            "${entity.logText()} status changed from $previous to $status",
+            // "provisioner for ...", because the status is the provisioner's and not the thing's:
+            // an idle server is a server nothing is provisioning, not one that does nothing
+            "provisioner for ${entity.logText()} status changed from $previous to $status",
         )
     }
 

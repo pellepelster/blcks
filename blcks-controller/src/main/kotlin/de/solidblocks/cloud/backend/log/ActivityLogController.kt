@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.backend.log
 
 import de.solidblocks.base.entities.AnyEntityId
+import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.cloud.backend.log.model.ActivityLogPageResponse
 import de.solidblocks.cloud.backend.log.model.toResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
@@ -37,6 +38,11 @@ class ActivityLogController(
                 since = since,
             ).toResponse()
 
+    /**
+     * The log of one resource. [environment] narrows it to what happened in that environment,
+     * which is what a reader of a service that runs in several asks for - the service's own lines
+     * are then not in it, because they did not happen in an environment.
+     */
     @Operation(operationId = "listActivityLog")
     @GetMapping(value = ["/activity-log/{entityId}"])
     fun list(
@@ -45,6 +51,7 @@ class ActivityLogController(
         @RequestParam(required = false) page: Int?,
         @RequestParam(required = false) pageSize: Int?,
         @RequestParam(required = false) since: Instant?,
+        @RequestParam(required = false) environment: UUID?,
     ): ActivityLogPageResponse =
         activityLogService
             .logs(
@@ -53,5 +60,6 @@ class ActivityLogController(
                 page = page ?: ActivityLogService.DEFAULT_PAGE,
                 pageSize = pageSize ?: ActivityLogService.DEFAULT_PAGE_SIZE,
                 since = since,
+                environment = environment?.let { EnvironmentId(it) },
             ).toResponse()
 }

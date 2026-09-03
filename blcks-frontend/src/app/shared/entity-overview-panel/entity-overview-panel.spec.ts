@@ -54,7 +54,8 @@ describe('EntityOverviewPanel', () => {
     // name/status/health on the first line, created/updated on the second
     const lines = el.querySelectorAll('.card-body > div');
     expect(lines).toHaveLength(2);
-    expect(lines[0].textContent).toContain('Status');
+    // "Provisioner status", because the value is what the provisioner is doing to the entity
+    expect(lines[0].textContent).toContain('Provisioner status');
     expect(lines[1].textContent).toContain('Created');
   });
 
@@ -76,7 +77,7 @@ describe('EntityOverviewPanel', () => {
   it('hides metadata and status/health while not loaded', () => {
     const el = render({ name: 'example.com' });
     expect(el.textContent).not.toContain('Created');
-    expect(el.textContent).not.toContain('Status');
+    expect(el.textContent).not.toContain('Provisioner status');
     expect(el.textContent).not.toContain('Health');
   });
 

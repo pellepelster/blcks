@@ -49,6 +49,13 @@ export const en = {
     column: {
       name: 'Name',
       status: 'Status',
+      /**
+       * What the provisioner is doing to the thing, which is what `statusValue` names: `idle` is
+       * a resource nothing is being done to, not one that does nothing. Every reading of an
+       * entity's own status is labelled with this; plain `status` is for the others, such as a
+       * takeout's.
+       */
+      provisionerStatus: 'Provisioner status',
       health: 'Health',
       type: 'Type',
       value: 'Value',
@@ -166,6 +173,8 @@ export const en = {
     /** Head of the tab a service hosts; a rollout's entries are the service's too. */
     service: {
       subtitle: 'What changed on this service and on each of its deployments, newest first.',
+      /** The picker's first choice: the whole service, which is where a reader starts. */
+      allEnvironments: 'all',
     },
     deployment: {
       subtitle: 'What changed on this deployment, newest first.',
@@ -393,7 +402,9 @@ export const en = {
       /** No repository at all, which is not an empty repository. */
       notDeployed: 'This service is not deployed here, so there is no repository to read.',
       emptyText: 'No backup yet. The first one is taken shortly after the instance is deployed.',
-      repositoryProblem: 'The backup repository cannot be read:',
+      /** Generic on purpose: what pgbackrest said is in the controller log, not on this screen. */
+      repositoryProblem:
+        'The backup repository of this instance cannot be read. Ask an operator to look at it.',
       running: 'a backup is running',
       failed: 'failed',
       type: { full: 'full', diff: 'differential', incr: 'incremental' },

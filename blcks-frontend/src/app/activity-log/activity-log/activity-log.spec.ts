@@ -18,8 +18,14 @@ describe('ActivityLog', () => {
     response: (page?: number, pageSize?: number) => Observable<ActivityLogPageResponse>,
   ) {
     const listTenantActivityLog = vi.fn(response);
-    const listActivityLog = vi.fn((_entityId: string, page?: number, pageSize?: number) =>
-      response(page, pageSize),
+    const listActivityLog = vi.fn(
+      (
+        _entityId: string,
+        page?: number,
+        pageSize?: number,
+        _since?: string,
+        _environment?: string,
+      ) => response(page, pageSize),
     );
     TestBed.configureTestingModule({
       imports: [ActivityLog],
@@ -44,6 +50,12 @@ describe('ActivityLog', () => {
     fixture.detectChanges();
     return fixture;
   }
+
+  /** The choices a service's tab offers: "all" first, then the environments it runs in. */
+  const choices = [
+    { environmentId: '', environmentName: 'all' },
+    { environmentId: 'env-prod', environmentName: 'prod' },
+  ];
 
   const page = (
     entries: ActivityLogPageResponse['entries'],
@@ -115,7 +127,7 @@ describe('ActivityLog', () => {
   it('reads only the given scope when there is one', () => {
     const { listTenantActivityLog, listActivityLog } = configure(() => of(page([])));
     create('svc-1');
-    expect(listActivityLog).toHaveBeenCalledWith('svc-1', 0, 50);
+    expect(listActivityLog).toHaveBeenCalledWith('svc-1', 0, 50, undefined, undefined);
     expect(listTenantActivityLog).not.toHaveBeenCalled();
   });
 
@@ -131,10 +143,10 @@ describe('ActivityLog', () => {
       .find((b) => b.textContent?.trim() === 'Next')
       ?.click();
     fixture.detectChanges();
-    expect(listActivityLog).toHaveBeenLastCalledWith('dep-1', 1, 50);
+    expect(listActivityLog).toHaveBeenLastCalledWith('dep-1', 1, 50, undefined, undefined);
 
     vi.advanceTimersByTime(10_000);
-    expect(listActivityLog).toHaveBeenLastCalledWith('dep-1', 1, 50);
+    expect(listActivityLog).toHaveBeenLastCalledWith('dep-1', 1, 50, undefined, undefined);
   });
 
   it('shows the empty state when there is no activity', () => {
@@ -257,6 +269,70 @@ describe('ActivityLog', () => {
     fixture.detectChanges();
 
     expect(listTenantActivityLog).toHaveBeenCalledTimes(2);
+  });
+
+  // A service runs in several environments at once, and each is a rollout with a log of its own.
+  it('offers no environment picker when the host gives it no choices', () => {
+    configure(() => of(page([])));
+    expect((create('svc-1').nativeElement as HTMLElement).querySelector('select')).toBeNull();
+  });
+
+  it('narrows the read to the environment the host selected', () => {
+    const { listActivityLog } = configure(() => of(page([])));
+
+    const fixture = create('svc-1');
+    fixture.componentRef.setInput('environments', choices);
+    fixture.componentRef.setInput('selectedEnvironment', 'env-prod');
+    fixture.detectChanges();
+
+    expect(listActivityLog).toHaveBeenLastCalledWith('svc-1', 0, 50, undefined, 'env-prod');
+  });
+
+  it('reads the whole scope again when the host selects every environment', () => {
+    const { listActivityLog } = configure(() => of(page([])));
+
+    const fixture = create('svc-1');
+    fixture.componentRef.setInput('environments', choices);
+    fixture.componentRef.setInput('selectedEnvironment', 'env-prod');
+    fixture.detectChanges();
+    fixture.componentRef.setInput('selectedEnvironment', '');
+    fixture.detectChanges();
+
+    expect(listActivityLog).toHaveBeenLastCalledWith('svc-1', 0, 50, undefined, undefined);
+  });
+
+  /** A different environment is a different log, so it starts at its own first page. */
+  it('reads the first page of a newly selected environment', () => {
+    const { listActivityLog } = configure((requestedPage) =>
+      of(page([entry('log-1', `page ${requestedPage} entry`)], 137)),
+    );
+
+    const fixture = create('svc-1');
+    const el = fixture.nativeElement as HTMLElement;
+
+    Array.from(el.querySelectorAll<HTMLButtonElement>('.page-link'))
+      .find((b) => b.textContent?.trim() === 'Next')
+      ?.click();
+    fixture.detectChanges();
+    expect(listActivityLog).toHaveBeenLastCalledWith('svc-1', 1, 50, undefined, undefined);
+
+    fixture.componentRef.setInput('environments', choices);
+    fixture.componentRef.setInput('selectedEnvironment', 'env-prod');
+    fixture.detectChanges();
+
+    expect(listActivityLog).toHaveBeenLastCalledWith('svc-1', 0, 50, undefined, 'env-prod');
+  });
+
+  /** Binding the picker is not a change to it: the poll's first tick already read that log. */
+  it('does not read twice when the host binds its choices', () => {
+    const { listActivityLog } = configure(() => of(page([])));
+
+    const fixture = create('svc-1');
+    fixture.componentRef.setInput('environments', choices);
+    fixture.componentRef.setInput('selectedEnvironment', '');
+    fixture.detectChanges();
+
+    expect(listActivityLog).toHaveBeenCalledTimes(1);
   });
 
   it('indents a sub-entry below its parent', () => {

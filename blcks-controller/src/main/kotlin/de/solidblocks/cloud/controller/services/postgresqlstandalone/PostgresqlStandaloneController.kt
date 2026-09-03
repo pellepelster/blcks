@@ -22,6 +22,7 @@ import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.Postg
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.UpdatePostgresqlStandaloneRequest
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.pendingBackups
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.toBackupsResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.toResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.unreachableBackups
@@ -114,8 +115,13 @@ class PostgresqlStandaloneController(
      * which backups there are, and blcks keeps no record of them (see [PgbackrestInfo]).
      *
      * An environment whose server cannot be reached gets an entry that says so rather than failing
-     * the request, so a reader still sees the backups of the environments that answered. A service
-     * that is deployed nowhere has no repository, and the list is empty.
+     * the request, so a reader still sees the backups of the environments that answered. What went
+     * wrong stays in this log: it is an ssh failure or pgBackRest's own words, and the entry only
+     * carries the flag that the instance could not be asked. A service that is deployed nowhere has
+     * no repository, and the list is empty.
+     *
+     * An environment whose rollout has not reached a machine yet is neither: it reads the way an
+     * empty repository reads, because that is what it is.
      */
     @Operation(operationId = "listPostgresqlStandaloneBackups")
     @GetMapping(value = ["/services/postgresql-standalone/{id}/backups"])
@@ -137,20 +143,20 @@ class PostgresqlStandaloneController(
                 val environmentName = deployment.environment.name.name
                 val deploymentId = deployment.id.uuid.toString()
 
+                val stanza = PgbackrestInfo.stanza(deployment)
+
                 try {
-                    pgbackrestInfo.read(deployment).toBackupsResponse(environmentId, environmentName, deploymentId)
+                    pgbackrestInfo
+                        .read(deployment)
+                        ?.toBackupsResponse(environmentId, environmentName, deploymentId)
+                        ?: pendingBackups(environmentId, environmentName, deploymentId, stanza)
                 } catch (e: Exception) {
-                    // a machine that is down, an ssh key that is not there yet, a pgbackrest that
-                    // was never installed - one environment's fault, not the whole answer's
+                    // a machine that is down, an apply that has not installed pgbackrest yet - one
+                    // environment's fault, not the whole answer's. The reason is logged here and
+                    // never answered to the caller: a tenant cannot act on it.
                     logger.warn(e) { "${deployment.logText()} could not be asked for its backups" }
 
-                    unreachableBackups(
-                        environmentId,
-                        environmentName,
-                        deploymentId,
-                        PgbackrestInfo.stanza(deployment),
-                        e.message ?: e.javaClass.simpleName,
-                    )
+                    unreachableBackups(environmentId, environmentName, deploymentId, stanza)
                 }
             }.sortedBy { it.environmentName }
     }
