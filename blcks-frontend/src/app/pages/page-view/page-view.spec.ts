@@ -52,7 +52,12 @@ describe('PageView', () => {
     name: 'my-site',
     type: 'pages',
     // a page exports what it published, so the view offers the tab
-    capabilities: { requiresServer: false, supportsTakeout: true, supportsHealthCheck: false },
+    capabilities: {
+      requiresServer: false,
+      supportsTakeout: true,
+      supportsHealthCheck: false,
+      supportsSecretRotation: false,
+    },
     environmentStatus: [],
     status: 'ok',
     statusTone: 'ok',
@@ -164,6 +169,24 @@ describe('PageView', () => {
     const labels = [...groups[0].querySelectorAll('.btn')].map((b) => b.textContent?.trim());
     expect(labels).toEqual(['✎ Edit', 'Deploy…']);
     // nothing sits beside the group
+    expect(el.querySelectorAll('.page-actions .btn')).toHaveLength(labels.length);
+  });
+
+  /**
+   * A page keeps its publish key, so the action belongs in its bar too. Guarded on the capability
+   * rather than on the type: what a service keeps is the backend's answer.
+   */
+  it('holds the rotation action in the same group for a type that keeps secrets', async () => {
+    const harness = await RouterTestingHarness.create('/services/pages/1');
+
+    flushCommon({ ...PAGE, capabilities: { ...PAGE.capabilities, supportsSecretRotation: true } });
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    const groups = el.querySelectorAll('.page-actions > .btn-group');
+    expect(groups).toHaveLength(1);
+    const labels = [...groups[0].querySelectorAll('.btn')].map((b) => b.textContent?.trim());
+    expect(labels).toEqual(['✎ Edit', 'Deploy…', 'Rotate secrets…']);
     expect(el.querySelectorAll('.page-actions .btn')).toHaveLength(labels.length);
   });
 

@@ -277,6 +277,12 @@ that keeps its history keeps the retired generations; the other types keep the
 last one only. Write **secret generation** and not "generation", because a
 generation is also one upload of an artifact.
 
+**secret rotation** - The action that makes the next secret generation of a
+service in one environment. A tenant starts it in the console. The rotation
+writes a configuration version that carries the new secrets, and the deployment
+of that version is what puts them in place. The environments of a service each
+hold their own secrets, so a rotation is always of one environment.
+
 **pinned generation** - The secret generation that one deployment rolled
 out with. A deployment records it when it is made, in the same way that it
 records its configuration version. Everything that reads what a deployment runs

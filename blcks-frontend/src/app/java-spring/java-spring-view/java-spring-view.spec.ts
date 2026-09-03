@@ -44,7 +44,12 @@ describe('JavaSpringView', () => {
     name: 'my-api',
     type: 'java-spring',
     // runs on a machine of its own, and exports nothing
-    capabilities: { requiresServer: true, supportsTakeout: false, supportsHealthCheck: true },
+    capabilities: {
+      requiresServer: true,
+      supportsTakeout: false,
+      supportsHealthCheck: true,
+      supportsSecretRotation: false,
+    },
     environmentStatus: [],
     status: 'ok',
     statusTone: 'ok',

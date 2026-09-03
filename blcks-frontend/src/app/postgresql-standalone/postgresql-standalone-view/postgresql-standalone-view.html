@@ -16,6 +16,15 @@
             [requiresServer]="service.capabilities.requiresServer"
           />
         }
+        <!-- guard the button, not the group: a type that keeps no secrets of its own has
+             nothing to rotate -->
+        @if (service.capabilities?.supportsSecretRotation) {
+          <blcks-service-rotate-secrets
+            [serviceId]="service.id"
+            [serviceName]="service.name"
+            [serviceType]="service.type"
+          />
+        }
       }
     </div>
   </blcks-page-header>

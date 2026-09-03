@@ -23,13 +23,23 @@ data class ServiceCapabilities(
      * checked" rather than showing an `unknown` that reads as a fault.
      */
     val supportsHealthCheck: Boolean,
+    /**
+     * Whether this type keeps secrets a tenant may rotate, which is what decides if the console
+     * offers the action at all.
+     */
+    val supportsSecretRotation: Boolean,
 ) {
     companion object {
         /**
          * What a type this controller has no manager for can do, which is nothing: it deploys
-         * nothing that needs a machine, and there is nobody to ask for an export.
+         * nothing that needs a machine, and there is nobody to ask for an export or a rotation.
          */
         val UNKNOWN_TYPE =
-            ServiceCapabilities(requiresServer = false, supportsTakeout = false, supportsHealthCheck = false)
+            ServiceCapabilities(
+                requiresServer = false,
+                supportsTakeout = false,
+                supportsHealthCheck = false,
+                supportsSecretRotation = false,
+            )
     }
 }

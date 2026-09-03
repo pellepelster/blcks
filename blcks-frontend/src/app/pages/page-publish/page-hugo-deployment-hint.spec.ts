@@ -8,7 +8,12 @@ const PAGE: PageResponse = {
   id: '1',
   name: 'my-site',
   type: 'pages',
-  capabilities: { requiresServer: false, supportsTakeout: true, supportsHealthCheck: false },
+  capabilities: {
+    requiresServer: false,
+    supportsTakeout: true,
+    supportsHealthCheck: false,
+    supportsSecretRotation: false,
+  },
   environmentStatus: [],
   status: 'ok',
   statusTone: 'ok',

@@ -61,7 +61,12 @@ describe('PostgresqlStandaloneView', () => {
     id: '1',
     name: 'orders',
     type: 'postgresql-standalone',
-    capabilities: { requiresServer: true, supportsTakeout: true, supportsHealthCheck: true },
+    capabilities: {
+      requiresServer: true,
+      supportsTakeout: true,
+      supportsHealthCheck: true,
+      supportsSecretRotation: false,
+    },
     status: 'ok',
     statusTone: 'ok',
     health: 'healthy',
@@ -175,6 +180,28 @@ describe('PostgresqlStandaloneView', () => {
     expect(groups).toHaveLength(1);
     expect(groups[0].querySelectorAll('.btn')).toHaveLength(2);
     expect(el.querySelectorAll('.page-actions .btn')).toHaveLength(2);
+  });
+
+  /**
+   * The rotation button is guarded on the capability, not on the type: what a service keeps is
+   * the backend's answer, and the view asks it rather than holding a list of type names.
+   */
+  it('offers the rotation action for a type that keeps secrets of its own', async () => {
+    const harness = await RouterTestingHarness.create('/services/postgresql-standalone/1');
+
+    flushCommon({
+      ...SERVICE,
+      capabilities: { ...SERVICE.capabilities, supportsSecretRotation: true },
+    });
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    const buttons = [...el.querySelectorAll('.page-actions button')].map((b) =>
+      b.textContent?.trim(),
+    );
+    expect(buttons).toEqual(['Deploy…', 'Rotate secrets…']);
+    // still the one group that holds every action of the view
+    expect(el.querySelectorAll('.page-actions > .btn-group')).toHaveLength(1);
   });
 
   it('deploys the newest configuration version, not the PostgreSQL major version', async () => {
@@ -460,7 +487,12 @@ describe('PostgresqlStandaloneView', () => {
         id: '1',
         name: 'orders',
         type: 'postgresql-standalone',
-        capabilities: { requiresServer: false, supportsTakeout: true, supportsHealthCheck: false },
+        capabilities: {
+          requiresServer: false,
+          supportsTakeout: true,
+          supportsHealthCheck: false,
+          supportsSecretRotation: false,
+        },
       },
       environment: { id: `env-${environment}`, name: environment, tenant: 'tenant-1' },
       version: 0,

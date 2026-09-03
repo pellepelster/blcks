@@ -811,6 +811,14 @@ class PostgresqlStandaloneService(
         "jdbc:postgresql://localhost:$localPort/$MAINTENANCE_DATABASE" +
             "?connectTimeout=$PROBE_TIMEOUT_SECONDS&socketTimeout=$PROBE_TIMEOUT_SECONDS&loginTimeout=$PROBE_TIMEOUT_SECONDS"
 
+    /**
+     * Rotating mints the next generation of every password of the pair. The instance still answers
+     * with the generation its deployment pinned (ADR 0005), so what makes the rotation effective is
+     * the deployment of the version the rotation wrote: the role applies the new superuser password
+     * and each user resource re-states its own.
+     */
+    override val supportsSecretRotation = true
+
     override val supportsTakeout = true
 
     /**

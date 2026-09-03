@@ -37,7 +37,12 @@ describe('DeploymentLogs', () => {
       id: 'svc-1',
       name: 'db',
       type: 'postgresql-standalone',
-      capabilities: { requiresServer: false, supportsTakeout: true, supportsHealthCheck: false },
+      capabilities: {
+        requiresServer: false,
+        supportsTakeout: true,
+        supportsHealthCheck: false,
+        supportsSecretRotation: false,
+      },
     },
     environment: { id: `env-${environment}`, name: environment, tenant: 'tenant-1' },
   });

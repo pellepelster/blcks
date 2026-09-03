@@ -21,6 +21,11 @@ data class ServiceCapabilitiesResponse(
      * health at all, which the console shows as "not checked" rather than as unknown.
      */
     val supportsHealthCheck: Boolean,
+    /**
+     * Whether this type keeps secrets of its own that a tenant may rotate, which is what decides
+     * if the view offers the action.
+     */
+    val supportsSecretRotation: Boolean,
 )
 
 fun ServiceCapabilities.toResponse() =
@@ -28,4 +33,5 @@ fun ServiceCapabilities.toResponse() =
         requiresServer = requiresServer,
         supportsTakeout = supportsTakeout,
         supportsHealthCheck = supportsHealthCheck,
+        supportsSecretRotation = supportsSecretRotation,
     )

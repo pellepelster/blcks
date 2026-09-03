@@ -101,6 +101,12 @@ enum class ErrorCodes {
     /** The service type has no takeout of its own. */
     TAKEOUT_NOT_SUPPORTED,
 
+    /** The service type keeps no secrets of its own, so there is nothing to rotate. */
+    SECRET_ROTATION_NOT_SUPPORTED,
+
+    /** The service has never run in the named environment, so it holds no secrets there. */
+    SERVICE_NOT_IN_ENVIRONMENT,
+
     /** The value is chosen on create and cannot be changed afterwards. */
     IMMUTABLE,
 
