@@ -9,6 +9,7 @@ import { JavaSpringLogs } from './java-spring-logs/java-spring-logs';
 import { JavaSpringMetrics } from './java-spring-metrics/java-spring-metrics';
 import { JavaSpringVersion } from './java-spring-version/java-spring-version';
 import { JavaSpringView } from './java-spring-view/java-spring-view';
+import { ServiceActivityLog } from '../services/service-activity-log/service-activity-log';
 import { ServiceConnect } from '../services/service-connect/service-connect';
 
 // Type-scoped section under /services/java-spring, mirroring pages.routes.ts: the list
@@ -43,6 +44,7 @@ export const javaSpringRoutes: Routes = [
       { path: 'metrics', component: JavaSpringMetrics },
       // registered whatever the type can do; the view shows the tab when it can export
       { path: 'exports', component: JavaSpringExports },
+      { path: 'activity-log', component: ServiceActivityLog },
     ],
   },
   { path: ':id/edit', component: JavaSpringEditor },

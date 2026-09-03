@@ -1,0 +1,46 @@
+<blcks-resource-list-section
+  [title]="title()"
+  [subtitle]="subtitle()"
+  [loading]="loading()"
+  [error]="loadError()"
+  [empty]="entries().length === 0"
+  [errorText]="t().activityLog.list.errorText"
+  [emptyText]="t().activityLog.list.emptyText"
+>
+  <button sectionAction type="button" class="btn btn-sm btn-outline-secondary" (click)="refresh()">
+    {{ t().common.refresh }}
+  </button>
+  <thead>
+    <tr>
+      <th scope="col" class="label-mono">{{ t().activityLog.list.column.time }}</th>
+      <th scope="col" class="label-mono">{{ t().activityLog.list.column.severity }}</th>
+      <th scope="col" class="label-mono">{{ t().activityLog.list.column.scope }}</th>
+      <th scope="col" class="label-mono">{{ t().activityLog.list.column.message }}</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (row of rows(); track row.entry.id) {
+      @let entry = row.entry;
+      <tr>
+        <td class="font-mono text-secondary text-nowrap">
+          {{ entry.timestamp | localDateTime }}
+        </td>
+        <td>
+          <span class="badge {{ severityClass(entry.severity) }}">{{ entry.severity }}</span>
+        </td>
+        <td class="font-mono text-secondary">{{ scope(entry) }}</td>
+        <td>
+          <span [style.padding-left.rem]="row.depth * 1.25">{{ entry.line }}</span>
+        </td>
+      </tr>
+    }
+  </tbody>
+  <blcks-paginator
+    footer
+    class="d-block mt-3"
+    [page]="page()"
+    [pageSize]="pageData().pageSize"
+    [total]="total()"
+    (pageChange)="onPageChange($event)"
+  />
+</blcks-resource-list-section>

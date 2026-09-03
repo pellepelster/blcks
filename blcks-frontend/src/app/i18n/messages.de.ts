@@ -137,6 +137,13 @@ export const de: Messages = {
         message: 'Log',
       },
     },
+    service: {
+      subtitle:
+        'Was sich an diesem Service und an jedem seiner Deployments geändert hat, neueste zuerst.',
+    },
+    deployment: {
+      subtitle: 'Was sich an diesem Deployment geändert hat, neueste zuerst.',
+    },
   },
   environments: {
     list: {
@@ -183,6 +190,7 @@ export const de: Messages = {
         logs: 'Logs',
         metrics: 'Metriken',
         exports: 'Exporte',
+        activityLog: 'Aktivitätsprotokoll',
       },
       exports: {
         description:
@@ -307,6 +315,7 @@ export const de: Messages = {
         logs: 'Protokoll',
         metrics: 'Metriken',
         exports: 'Exports',
+        activityLog: 'Aktivitätsprotokoll',
       },
     },
     exports: {
@@ -346,6 +355,7 @@ export const de: Messages = {
         metrics: 'Metriken',
         backups: 'Backups',
         exports: 'Exporte',
+        activityLog: 'Aktivitätsprotokoll',
       },
     },
     exports: {
@@ -407,6 +417,7 @@ export const de: Messages = {
         endpoints: 'Endpunkte',
         metrics: 'Metriken',
         exports: 'Exporte',
+        activityLog: 'Aktivitätsprotokoll',
       },
     },
     endpoints: {

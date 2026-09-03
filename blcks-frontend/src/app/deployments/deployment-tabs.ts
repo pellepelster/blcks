@@ -76,6 +76,15 @@ export const DEPLOYMENT_TABS: readonly DeploymentTabRegistration[] = [
       import('./deployment-exports/deployment-exports-tab').then((m) => m.DeploymentExportsTab),
     appliesTo: (deployment) => deployment.service.capabilities.supportsTakeout,
   },
+  {
+    // what blcks did to the rollout, which every rollout has whatever its type
+    path: 'activity-log',
+    label: (messages) => messages.deployments.view.tab.activityLog,
+    component: () =>
+      import('./deployment-activity-log/deployment-activity-log-tab').then(
+        (m) => m.DeploymentActivityLogTab,
+      ),
+  },
 ];
 
 /** The tabs this deployment carries, in the order they are registered. */

@@ -163,6 +163,13 @@ export const en = {
         message: 'Message',
       },
     },
+    /** Head of the tab a service hosts; a rollout's entries are the service's too. */
+    service: {
+      subtitle: 'What changed on this service and on each of its deployments, newest first.',
+    },
+    deployment: {
+      subtitle: 'What changed on this deployment, newest first.',
+    },
   },
   environments: {
     list: {
@@ -210,6 +217,7 @@ export const en = {
         logs: 'Logs',
         metrics: 'Metrics',
         exports: 'Exports',
+        activityLog: 'Activity log',
       },
       exports: {
         description:
@@ -331,6 +339,7 @@ export const en = {
         logs: 'Logs',
         metrics: 'Metrics',
         exports: 'Exports',
+        activityLog: 'Activity log',
       },
     },
     exports: {
@@ -370,6 +379,7 @@ export const en = {
         metrics: 'Metrics',
         backups: 'Backups',
         exports: 'Exports',
+        activityLog: 'Activity log',
       },
     },
     exports: {
@@ -431,6 +441,7 @@ export const en = {
         endpoints: 'Endpoints',
         metrics: 'Metrics',
         exports: 'Exports',
+        activityLog: 'Activity log',
       },
     },
     endpoints: {

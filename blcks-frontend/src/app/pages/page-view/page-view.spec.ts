@@ -143,7 +143,7 @@ describe('PageView', () => {
     expect(el.querySelector('.status-text-stopped')?.textContent).toContain('idle');
     expect(el.textContent).toContain('not checked');
     expect(el.querySelectorAll('.status-text-running')).toHaveLength(0);
-    expect(el.querySelectorAll('.tab-nav .nav-link')).toHaveLength(5);
+    expect(el.querySelectorAll('.tab-nav .nav-link')).toHaveLength(6);
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Configuration');
     expect(el.querySelector('input')).toBeNull();
     expect(el.querySelector('.page-actions a')?.getAttribute('href')).toBe(
@@ -235,7 +235,7 @@ describe('PageView', () => {
     // type exports what it holds, and a tab offered on a guess would lead to an empty one.
     expect(
       Array.from(el.querySelectorAll('.tab-nav .nav-link')).map((tab) => tab.textContent?.trim()),
-    ).toEqual(['Configuration', 'Publish', 'Endpoints', 'Metrics']);
+    ).toEqual(['Configuration', 'Publish', 'Endpoints', 'Metrics', 'Activity log']);
   });
 
   // the tabs render what the view holds; asking again on every tab click is a request per click
