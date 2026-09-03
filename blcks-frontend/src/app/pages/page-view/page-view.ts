@@ -4,6 +4,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
 import { ServiceDeploy } from '../../services/service-deploy/service-deploy';
+import { ServiceRotateSecrets } from '../../services/service-rotate-secrets/service-rotate-secrets';
 import { EntityOverviewPanel, serviceTitle } from '../../shared';
 import { PageStore } from '../page-store';
 
@@ -23,6 +24,7 @@ import { PageStore } from '../page-store';
     PageHeader,
     EntityOverviewPanel,
     ServiceDeploy,
+    ServiceRotateSecrets,
   ],
   templateUrl: './page-view.html',
   // the tabs are rendered in this component's outlet, so they inherit this injector and

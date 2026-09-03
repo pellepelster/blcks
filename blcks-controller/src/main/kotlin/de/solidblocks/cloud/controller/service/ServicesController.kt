@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.service
 
+import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.backend.deployment.HostMetricCharts
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
@@ -8,6 +9,7 @@ import de.solidblocks.cloud.controller.service.model.ServiceFrontendConfiguratio
 import de.solidblocks.cloud.controller.service.model.ServiceLinkGroupResponse
 import de.solidblocks.cloud.controller.service.model.ServiceMetricsConfigResponse
 import de.solidblocks.cloud.controller.service.model.ServiceResponse
+import de.solidblocks.cloud.controller.service.model.ServiceSecretRotationResponse
 import de.solidblocks.cloud.controller.service.model.ServiceStatusResponse
 import de.solidblocks.cloud.controller.service.model.ServiceVersionResponse
 import de.solidblocks.cloud.controller.service.model.ValidateWizardStepRequest
@@ -132,6 +134,35 @@ class ServicesController(
 
         return metricsConfigResponse(manager.metricRanges(), HostMetricCharts.chartsOf(manager))
     }
+
+    /**
+     * Mints the next generation of every secret the type keeps for the service in one environment,
+     * and answers the configuration version that carries them.
+     *
+     * The environment is part of the path because the secrets are: a service holds its own set in
+     * each environment it runs in, and rotating one leaves the others alone. Nothing is rolled out
+     * here - the running deployment keeps the secrets its machine was given, and the version this
+     * answers is what has to be deployed to put the new ones in place.
+     */
+    @Operation(operationId = "rotateServiceSecrets")
+    @PostMapping(value = ["/services/{id}/environments/{environmentId}/rotate-secrets"])
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "Secrets rotated"),
+        ApiResponse(
+            responseCode = "400",
+            description = "The type keeps no secrets, or the service has never run in the environment",
+            content = [Content(schema = Schema(implementation = ValidationErrorResponse::class))],
+        ),
+    )
+    fun rotateServiceSecrets(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+        @PathVariable environmentId: UUID,
+    ): ServiceSecretRotationResponse =
+        (
+            serviceService.rotateSecrets(ServiceId(id), EnvironmentId(environmentId), principal.permissions())
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        ).toResponse()
 
     @Operation(operationId = "delete")
     @DeleteMapping(value = ["/services/{id}"])

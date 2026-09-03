@@ -686,6 +686,28 @@ export const de: Messages = {
       failed: 'Der Rollout ist fehlgeschlagen.',
       allDeployments: 'Zu den Rollouts',
     },
+    rotateSecrets: {
+      action: 'Secrets rotieren…',
+      /** Kopfzeile des Umgebungsmenüs: wo die Secrets liegen. */
+      inEnvironment: 'In Umgebung',
+      title: 'Secrets von {service} in {environment} rotieren',
+      intro:
+        'Das erzeugt eine neue Generation jedes Secrets, das der Service in dieser Umgebung hält, und eine Konfigurationsversion, die sie trägt.',
+      warningOnDeploy:
+        'Alles, was sich mit den aktuellen Zugangsdaten verbindet, funktioniert bis zum Deployment der neuen Version weiter und danach nicht mehr. Aktualisiere deine Clients.',
+      warningImmediate:
+        'Der aktuelle Publish-Key funktioniert sofort nicht mehr. Aktualisiere das Deployment-Ziel in deiner Site-Konfiguration, bevor du erneut veröffentlichst.',
+      neverDeployed: 'hier nie deployt',
+      notRunning: 'läuft nicht',
+      errorText: 'Die Umgebungen konnten nicht gelesen werden.',
+      emptyText: 'Es gibt keine Umgebungen, in denen Secrets rotiert werden können.',
+      submit: 'Secrets rotieren',
+      submitting: 'Rotiere…',
+      rotated: 'Die Secrets von {environment} wurden rotiert. Version {version} trägt sie.',
+      deployHint:
+        'Was dort läuft, nutzt weiterhin die Secrets, mit denen es deployt wurde. Deploye die neue Version, um die neuen zu aktivieren.',
+      failed: 'Die Secrets konnten nicht rotiert werden.',
+    },
     view: {
       notFound: 'Service nicht gefunden.',
       artifact: {

@@ -45,6 +45,7 @@ describe('ServiceListOverview', () => {
             requiresServer: false,
             supportsTakeout: true,
             supportsHealthCheck: false,
+            supportsSecretRotation: false,
           },
           environmentStatus: [
             {
@@ -71,6 +72,7 @@ describe('ServiceListOverview', () => {
             requiresServer: false,
             supportsTakeout: true,
             supportsHealthCheck: false,
+            supportsSecretRotation: false,
           },
           environmentStatus: [],
           status: 'error',
@@ -100,6 +102,7 @@ describe('ServiceListOverview', () => {
             requiresServer: false,
             supportsTakeout: true,
             supportsHealthCheck: false,
+            supportsSecretRotation: false,
           },
           environmentStatus: [],
           status: 'ok',

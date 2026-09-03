@@ -24,7 +24,12 @@ describe('PostgresqlStandaloneList', () => {
       id: 'svc-1',
       name: 'orders',
       type: 'postgresql-standalone',
-      capabilities: { requiresServer: true, supportsTakeout: true, supportsHealthCheck: true },
+      capabilities: {
+        requiresServer: true,
+        supportsTakeout: true,
+        supportsHealthCheck: true,
+        supportsSecretRotation: false,
+      },
       environmentStatus: [
         {
           deployment: 'dep-1',
