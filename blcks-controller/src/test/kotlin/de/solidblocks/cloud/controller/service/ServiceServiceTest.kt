@@ -168,6 +168,22 @@ class ServiceServiceTest
         }
 
         @Test
+        fun `delete logs the service it removed as a warning`() {
+            val tenant = provisionTenant()
+            val service = serviceService.create(tenant.id, "validating", "svc-logged", emptyMap(), tenant.permissions)
+
+            serviceService.delete(service.id, tenant.permissions) shouldBe true
+
+            // the delete is a soft one, so the entries of the service are still readable
+            val entry =
+                activityLogService
+                    .logs(adminPermissions(), service.id)
+                    .entries
+                    .single { it.line == "${service.logText()} deleted" }
+            entry.severity shouldBe ActivityLogSeverity.warning
+        }
+
+        @Test
         fun `create schedules the recurring service health check job`() {
             val tenant = provisionTenant()
 

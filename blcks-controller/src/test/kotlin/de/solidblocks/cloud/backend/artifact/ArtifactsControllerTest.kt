@@ -1,7 +1,9 @@
 package de.solidblocks.cloud.backend.artifact
 
 import de.solidblocks.base.ErrorCodes
+import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantName
+import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.service.distributionZipBytes
 import de.solidblocks.cloud.controller.service.executableJarBytes
@@ -20,6 +22,7 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminP
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -39,6 +42,7 @@ class ArtifactsControllerTest
         private val javaSpringController: JavaSpringController,
         private val tenantProvisioner: TenantProvisioner,
         private val tenantService: TenantService,
+        private val activityLogService: ActivityLogService,
     ) {
         private fun provisionTenant(): TenantEntity {
             val name = randomName("tenant")
@@ -230,6 +234,30 @@ class ArtifactsControllerTest
 
             controller.list(tenantPrincipal(tenant), id, name).shouldBeEmpty()
         }
+
+        @Test
+        fun `an upload and a delete are both logged under the service`() {
+            val tenant = provisionTenant()
+            val service = service(tenant)
+            val id = UUID.fromString(service.id)
+            val name = ArtifactType.JavaSpringJar.artifactName
+            val artifact = controller.upload(tenantPrincipal(tenant), id, name, jar())
+
+            artifactLines(id) shouldBe
+                listOf("artifact '$name' uploaded for service '${service.name}' (generation 1, ${artifact.sizeBytes} bytes)")
+
+            controller.delete(tenantPrincipal(tenant), UUID.fromString(artifact.id))
+
+            // the row is gone, but the entry stays: it hangs off the service, not the artifact
+            artifactLines(id) shouldContain "artifact '$name' deleted from service '${service.name}' (generation 1)"
+        }
+
+        private fun artifactLines(service: UUID) =
+            activityLogService
+                .logs(adminPermissions(), ServiceId(service))
+                .entries
+                .map { it.line }
+                .filter { it.startsWith("artifact") }
 
         /** The whole point of generations: selecting one and uploading a newer one both work. */
         @Test

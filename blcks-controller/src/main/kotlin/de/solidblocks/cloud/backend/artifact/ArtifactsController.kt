@@ -5,6 +5,7 @@ import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.backend.artifact.model.ArtifactResponse
 import de.solidblocks.cloud.backend.artifact.model.toResponse
 import de.solidblocks.cloud.backend.download.blobDownload
+import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
@@ -12,6 +13,7 @@ import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.service.model.ArtifactConfigurationOption
 import de.solidblocks.cloud.controller.service.model.artifactOptions
 import de.solidblocks.cloud.model.artifacts.ArtifactType
+import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.core.artifact.ArtifactService
@@ -47,6 +49,10 @@ import java.util.UUID
  * An upload does not touch the service's configuration - it stores a generation and hands it
  * back. Which generation a service *uses* is a configuration value the editor saves separately,
  * so uploading is never the same act as switching over to it.
+ *
+ * The activity log entries for an artifact are written here and not in [ArtifactService], which
+ * owns the entity: that service is in `blcks-core`, which does not see [ActivityLogService]. This
+ * is the only place that stores or removes an artifact (see ADR 0004).
  */
 @RestController
 @RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
@@ -54,6 +60,7 @@ class ArtifactsController(
     private val artifactService: ArtifactService,
     private val serviceService: ServiceService,
     private val serviceManagerRegistry: ServiceManagerRegistry,
+    private val activityLogService: ActivityLogService,
 ) {
     @Operation(operationId = "uploadServiceArtifact")
     @PostMapping(
@@ -107,6 +114,13 @@ class ArtifactsController(
             } catch (e: IllegalArgumentException) {
                 throw ResponseStatusException(HttpStatus.BAD_REQUEST, e.message, e)
             }
+
+        activityLogService.log(
+            artifact,
+            ActivityLogSeverity.info,
+            "${artifact.logText()} uploaded for service '${service.name.name}' " +
+                "(generation ${artifact.generation}, ${artifact.sizeBytes} bytes)",
+        )
 
         return artifact.toResponse(artifactService.isReferenced(artifact))
     }
@@ -198,6 +212,15 @@ class ArtifactsController(
         } catch (e: IllegalStateException) {
             throw ResponseStatusException(HttpStatus.CONFLICT, e.message, e)
         }
+
+        // The artifact row goes, but the entry stays: an artifact has no column of its own in the
+        // activity log, so the entry is filed under the service (see `Entity.expand`).
+        activityLogService.log(
+            artifact,
+            ActivityLogSeverity.warning,
+            "${artifact.logText()} deleted from service '${artifact.service.name.name}' " +
+                "(generation ${artifact.generation})",
+        )
     }
 
     private fun service(
