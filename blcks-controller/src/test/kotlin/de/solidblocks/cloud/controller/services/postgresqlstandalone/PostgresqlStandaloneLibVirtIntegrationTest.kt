@@ -863,7 +863,12 @@ class PostgresqlStandaloneLibVirtIntegrationTest
                 reachable = entry != null && entry["error"].let { it == null || it.isNull },
                 // code 0 is a repository pgBackRest read and found in order; see
                 // PostgresqlBackupStatusResponse for the rest
-                ok = entry?.get("status")?.takeIf { !it.isNull }?.get("code")?.asInt() == 0,
+                ok =
+                    entry
+                        ?.get("status")
+                        ?.takeIf { !it.isNull }
+                        ?.get("code")
+                        ?.asInt() == 0,
                 backups = entry?.get("backups")?.toList() ?: emptyList(),
             )
         }

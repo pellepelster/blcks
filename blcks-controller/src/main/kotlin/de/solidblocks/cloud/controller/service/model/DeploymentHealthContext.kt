@@ -1,6 +1,8 @@
 package de.solidblocks.cloud.controller.service.model
 
+import de.solidblocks.base.entities.EntityId
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
+import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.ssh.SSHClient
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -30,6 +32,23 @@ interface DeploymentHealthContext {
      * of the service. A probe reads what is deployed, not what somebody has configured since.
      */
     val configuration: Map<String, Any>
+
+    /**
+     * The value of [type] as this deployment rolled it out: the generation the deployment pinned,
+     * and not whichever one is active now.
+     *
+     * A probe reads what is deployed, the same way [configuration] is the version that was rolled
+     * out and not the newest one. A manager that read the secret itself would take the active
+     * generation, and a rotation would then make every running deployment report unhealthy for
+     * answering with the secret it was actually given - which is why the probe asks here rather
+     * than reaching for a secret service of its own.
+     *
+     * Null when the pair has no such secret.
+     */
+    fun <ID : EntityId> secret(
+        type: SecretType<ID>,
+        scope: ID,
+    ): String?
 
     /**
      * Runs [block] with a local port that reaches [remotePort] on the deployment's machine. What

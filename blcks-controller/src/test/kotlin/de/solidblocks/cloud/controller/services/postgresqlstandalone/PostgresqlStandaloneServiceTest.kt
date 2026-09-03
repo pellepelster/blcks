@@ -13,12 +13,15 @@ import de.solidblocks.cloud.controller.testsupport.permissions
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentEntity
 import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentsRepository
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.tenants.TenantEntity
+import de.solidblocks.core.secret.SecretService
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -44,7 +47,20 @@ class PostgresqlStandaloneServiceTest
         private val tenantService: TenantService,
         private val environmentService: EnvironmentService,
         private val serviceEnvironmentsRepository: ServiceEnvironmentsRepository,
+        private val secretService: SecretService,
     ) {
+        /**
+         * What the pair holds now, which is what minting is about. A reader of a *deployment* asks
+         * the manager, which answers the generation that deployment rolled out with; these tests
+         * are about the secret the pair was given, so they read it at the pair.
+         */
+        private fun password(pair: ServiceEnvironmentEntity) = secretService.get(SecretType.ServicePostgresqlSuperuserPassword, pair.id)
+
+        private fun rolePassword(
+            pair: ServiceEnvironmentEntity,
+            role: String,
+        ) = secretService.get(SecretType.ServicePostgresqlUserPassword(role), pair.id)
+
         private fun provisionTenant(): TenantEntity {
             val name = randomName("tenant")
             tenantProvisioner.provision(name, UUID.randomUUID().toString())
@@ -206,15 +222,15 @@ class PostgresqlStandaloneServiceTest
 
             val serviceEnvironment = deploy(tenant, create(tenant))
 
-            postgresqlStandaloneService.password(serviceEnvironment.id).shouldNotBeNull().shouldNotBeBlank()
+            password(serviceEnvironment).shouldNotBeNull().shouldNotBeBlank()
         }
 
         @Test
         fun `two services get passwords of their own`() {
             val tenant = provisionTenant()
 
-            val first = postgresqlStandaloneService.password(deploy(tenant, create(tenant)).id)
-            val second = postgresqlStandaloneService.password(deploy(tenant, create(tenant)).id)
+            val first = password(deploy(tenant, create(tenant)))
+            val second = password(deploy(tenant, create(tenant)))
 
             (first == second) shouldBe false
         }
@@ -235,10 +251,10 @@ class PostgresqlStandaloneServiceTest
             val default = deploy(tenant, service)
             val other = deploy(tenant, service, staging)
 
-            postgresqlStandaloneService.password(default.id).shouldNotBeNull() shouldNotBe
-                postgresqlStandaloneService.password(other.id).shouldNotBeNull()
-            postgresqlStandaloneService.rolePassword(default.id, "orders").shouldNotBeNull() shouldNotBe
-                postgresqlStandaloneService.rolePassword(other.id, "orders").shouldNotBeNull()
+            password(default).shouldNotBeNull() shouldNotBe
+                password(other).shouldNotBeNull()
+            rolePassword(default, "orders").shouldNotBeNull() shouldNotBe
+                rolePassword(other, "orders").shouldNotBeNull()
         }
 
         /** A redeployment finds the password its clients already hold rather than minting a new one. */
@@ -249,13 +265,37 @@ class PostgresqlStandaloneServiceTest
             serviceService.update(service.id, databases("orders"), tenant.permissions)
 
             val serviceEnvironment = deploy(tenant, service)
-            val password = postgresqlStandaloneService.password(serviceEnvironment.id)
-            val role = postgresqlStandaloneService.rolePassword(serviceEnvironment.id, "orders")
+            val password = password(serviceEnvironment)
+            val role = rolePassword(serviceEnvironment, "orders")
 
             deploy(tenant, service)
 
-            postgresqlStandaloneService.password(serviceEnvironment.id) shouldBe password
-            postgresqlStandaloneService.rolePassword(serviceEnvironment.id, "orders") shouldBe role
+            password(serviceEnvironment) shouldBe password
+            rolePassword(serviceEnvironment, "orders") shouldBe role
+        }
+
+        /**
+         * What the type declares is what a deployment mints, pins and later rotates, so the list
+         * has to name every password the instance runs with - the superuser's, and one per login
+         * role the configuration names.
+         */
+        @Test
+        fun `secrets names the superuser password and one per role`() {
+            val tenant = provisionTenant()
+            val service = create(tenant)
+            serviceService.update(service.id, databases(database("orders"), database("stock", user("reader"))), tenant.permissions)
+            val configuration = serviceService.getConfiguration(service.id, tenant.permissions)!!
+            val pair = deploy(tenant, service)
+
+            postgresqlStandaloneService.secrets(pair, configuration).map { it.secretName } shouldContainExactlyInAnyOrder
+                listOf(
+                    SecretType.ServicePostgresqlSuperuserPassword.secretName,
+                    SecretType.ServicePostgresqlUserPassword("orders").secretName,
+                    SecretType.ServicePostgresqlUserPassword("orders_admin").secretName,
+                    SecretType.ServicePostgresqlUserPassword("stock").secretName,
+                    SecretType.ServicePostgresqlUserPassword("stock_admin").secretName,
+                    SecretType.ServicePostgresqlUserPassword("reader").secretName,
+                )
         }
 
         @Test
@@ -291,8 +331,8 @@ class PostgresqlStandaloneServiceTest
             serviceService.update(service.id, databases(database("orders", user("reporting", read = true))), tenant.permissions)
             val serviceEnvironment = deploy(tenant, service)
 
-            val owner = postgresqlStandaloneService.rolePassword(serviceEnvironment.id, "orders").shouldNotBeNull()
-            val reporting = postgresqlStandaloneService.rolePassword(serviceEnvironment.id, "reporting").shouldNotBeNull()
+            val owner = rolePassword(serviceEnvironment, "orders").shouldNotBeNull()
+            val reporting = rolePassword(serviceEnvironment, "reporting").shouldNotBeNull()
 
             owner.shouldNotBeBlank()
             reporting.shouldNotBeBlank()
@@ -310,13 +350,13 @@ class PostgresqlStandaloneServiceTest
 
             serviceService.update(service.id, databases("orders"), tenant.permissions)
             val serviceEnvironment = deploy(tenant, service)
-            val first = postgresqlStandaloneService.rolePassword(serviceEnvironment.id, "orders")
+            val first = rolePassword(serviceEnvironment, "orders")
 
             serviceService.update(service.id, databases("orders", "invoices"), tenant.permissions)
             deploy(tenant, service)
 
-            postgresqlStandaloneService.rolePassword(serviceEnvironment.id, "orders") shouldBe first
-            postgresqlStandaloneService.rolePassword(serviceEnvironment.id, "invoices").shouldNotBeNull()
+            rolePassword(serviceEnvironment, "orders") shouldBe first
+            rolePassword(serviceEnvironment, "invoices").shouldNotBeNull()
         }
 
         /** One role with a grant on each, which is what a cluster-wide role can be. */
@@ -342,7 +382,7 @@ class PostgresqlStandaloneServiceTest
                 .map { it.name } shouldBe
                 listOf("reporting", "reporting")
             // and it is one role, so it has one password
-            postgresqlStandaloneService.rolePassword(deploy(tenant, service).id, "reporting").shouldNotBeNull()
+            rolePassword(deploy(tenant, service), "reporting").shouldNotBeNull()
         }
 
         @Test
@@ -391,8 +431,8 @@ class PostgresqlStandaloneServiceTest
             serviceService.update(service.id, databases("orders"), tenant.permissions)
             val serviceEnvironment = deploy(tenant, service)
 
-            val owner = postgresqlStandaloneService.rolePassword(serviceEnvironment.id, "orders").shouldNotBeNull()
-            val admin = postgresqlStandaloneService.rolePassword(serviceEnvironment.id, "orders_admin").shouldNotBeNull()
+            val owner = rolePassword(serviceEnvironment, "orders").shouldNotBeNull()
+            val admin = rolePassword(serviceEnvironment, "orders_admin").shouldNotBeNull()
 
             admin.shouldNotBeBlank()
             (owner == admin) shouldBe false
@@ -450,7 +490,7 @@ class PostgresqlStandaloneServiceTest
 
             serviceService.update(service.id, databases("orders-eu"), tenant.permissions)
 
-            postgresqlStandaloneService.rolePassword(deploy(tenant, service).id, "orders-eu").shouldNotBeNull()
+            rolePassword(deploy(tenant, service), "orders-eu").shouldNotBeNull()
         }
 
         @Test

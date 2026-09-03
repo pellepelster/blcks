@@ -101,21 +101,29 @@ sealed class SecretType<ID : EntityId>(
 
     // The page's own S3 credentials. One environment's content is not the other's, and the bucket
     // is already per environment, so the key that writes it is too.
+    //
+    // History is retained for the same reason every service-scoped secret retains it: a deployment
+    // pins the generation it rolled out with (see `deployment_secrets`), and that generation has to
+    // stay readable after a rotation retires it.
     data object PagesAccessKey :
-        SecretType<ServiceEnvironmentId>("pages-access-key", false, SECRETS.SERVICE_ENVIRONMENT, ::ServiceEnvironmentId)
+        SecretType<ServiceEnvironmentId>("pages-access-key", true, SECRETS.SERVICE_ENVIRONMENT, ::ServiceEnvironmentId)
 
     data object PagesSecretKey :
-        SecretType<ServiceEnvironmentId>("pages-secret-key", false, SECRETS.SERVICE_ENVIRONMENT, ::ServiceEnvironmentId)
+        SecretType<ServiceEnvironmentId>("pages-secret-key", true, SECRETS.SERVICE_ENVIRONMENT, ::ServiceEnvironmentId)
 
     // The password of the superuser the postgres_standalone role creates. It belongs to the
     // service in one environment rather than to a deployment: a deployment is one rollout, and a
     // replacement machine has to come up with the password its clients already hold. Scoping it to
     // the service alone would go too far the other way - every environment would share one
     // password, so a dev machine would hold the prod credential.
+    //
+    // History is retained: a deployment pins the generation it rolled out with, and a rotation is
+    // applied by the deployment of the next configuration version rather than under the running
+    // one, so the retired generation is what the running instance still answers with.
     data object ServicePostgresqlSuperuserPassword :
         SecretType<ServiceEnvironmentId>(
             "postgresql-superuser-password",
-            false,
+            true,
             SECRETS.SERVICE_ENVIRONMENT,
             ::ServiceEnvironmentId,
         )
@@ -127,13 +135,14 @@ sealed class SecretType<ID : EntityId>(
      * declare. [user] is the role's name, which is unique within the service, so the name this
      * builds is still one secret per role per service environment - exactly what the
      * active-generation index already enforces. Per environment, like the superuser password
-     * beside it: the roles of a dev instance are not the roles of the prod one.
+     * beside it: the roles of a dev instance are not the roles of the prod one. History is
+     * retained for the same reason as the superuser password's.
      */
     data class ServicePostgresqlUserPassword(
         val user: String,
     ) : SecretType<ServiceEnvironmentId>(
             "$SERVICE_POSTGRESQL_USER_PREFIX$user",
-            false,
+            true,
             SECRETS.SERVICE_ENVIRONMENT,
             ::ServiceEnvironmentId,
         )
