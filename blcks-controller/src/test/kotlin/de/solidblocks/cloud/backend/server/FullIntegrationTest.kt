@@ -6,7 +6,6 @@ import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.backend.status.EntityStatusService
-import de.solidblocks.cloud.controller.jobs.JobCleanupExtension
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.testsupport.permissions
 import de.solidblocks.cloud.controller.testsupport.seedServerType
@@ -47,7 +46,7 @@ import kotlin.time.toJavaDuration
 @Import(AnsibleEventsHttpTestConfiguration::class)
 @ActiveProfiles("test")
 @Tag("integration")
-@ExtendWith(JobCleanupExtension::class, ModelTestbedExtension::class, LibvirtCleanupExtension::class)
+@ExtendWith(ModelTestbedExtension::class, LibvirtCleanupExtension::class)
 class FullIntegrationTest
     @Autowired
     constructor(
