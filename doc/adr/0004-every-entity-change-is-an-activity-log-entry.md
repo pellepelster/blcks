@@ -61,11 +61,20 @@ read.
    place that makes a user row. Where a service cannot write its own entry, write it in the
    component that makes the row, and give the reason in a comment there.
 
-3. **The message says what happened, in the words of the glossary.** Write the entity with its
-   `logText()`, then the change as a verb in the past: `created`, `updated`, `deleted`, `removed`,
-   `assigned`, `rotated`. Give the fact that makes the line useful, for example the service type,
-   the configuration version or the name of the server type. Do not write an identifier that a
-   person cannot use, and do not write PII.
+3. **The message says what happened, in the words the tenant reads.** Name the entity, then the
+   change as a verb in the past: `created`, `updated`, `deleted`, `removed`, `requested`,
+   `expired`, `rotated`. Give the fact that makes the line useful, for example the service type,
+   the configuration version or the environment. Do not write an identifier that a person cannot
+   use, and do not write PII.
+
+   The line is a sentence and not a template. `logText()` is the short form of an entity, and it
+   is used where it reads as part of the sentence; where it does not, write the entity out. A
+   `logText()` inside another one never reads well, so do not nest them.
+
+   The reader is the tenant, so where the tenant-facing word differs from the word of the model,
+   the line uses the tenant-facing one: an activity log entry says **account** where the model
+   says **tenant** (see doc/GLOSSARY.md). This applies to the activity log alone. The application
+   log, the API and the code keep the words of the glossary.
 
 4. **The severity says how the change is to be read.** A change that succeeded is `info`. A change
    that starts a loss of data or of availability is `warning`, for example an undeploy request or a

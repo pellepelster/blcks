@@ -147,7 +147,7 @@ class TakeoutService(
         activityLogService.log(
             takeout,
             ActivityLogSeverity.info,
-            "${takeout.logText()} requested for ${entity.logText()}",
+            "takeout requested for service '${takeout.service.name.name}' in ${takeout.environment.logText()}",
         )
 
         scheduleJob(takeout)
@@ -246,7 +246,7 @@ class TakeoutService(
             activityLogService.log(
                 takeout,
                 ActivityLogSeverity.warning,
-                "${takeout.logText()} expired, the archive was removed",
+                "takeout for service '${takeout.service.name.name}' expired, the archive was removed",
             )
         }
 
@@ -260,7 +260,7 @@ class TakeoutService(
             activityLogService.log(
                 takeout,
                 ActivityLogSeverity.error,
-                "${takeout.logText()} was abandoned, the export gave no result",
+                "takeout service '${takeout.service.name.name}' was aborted, the export gave no result",
             )
         }
     }

@@ -423,7 +423,7 @@ class ServiceServiceTest
             val entries = activityLogService.logs(adminPermissions(), service.id).entries
             entries.map { it.line } shouldBe
                 listOf(
-                    "${service.logText()} configuration updated to version 1",
+                    "configuration for ${service.logText()} updated to version 1",
                     "something was added",
                     "something went wrong",
                     "${service.logText()} created (validating)",
@@ -444,7 +444,7 @@ class ServiceServiceTest
             val entries = activityLogService.logs(adminPermissions(), service.id).entries
             entries.map { it.line } shouldBe
                 listOf(
-                    "${service.logText()} configuration updated to version 1",
+                    "configuration for ${service.logText()} updated to version 1",
                     "${service.logText()} created (validating)",
                 )
         }

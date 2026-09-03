@@ -170,7 +170,7 @@ class PagesServiceDomainsTest
             val subEntries = entries.filter { it.parent != null }.groupBy { it.parent }
 
             entries
-                .filter { it.line.startsWith("${page.logText()} configuration updated") }
+                .filter { it.line.startsWith("configuration for ${page.logText()} updated") }
                 .map { root -> subEntries[root.id].orEmpty().map { it.line } }
                 .shouldContainExactlyInAnyOrder(
                     listOf("${first.logText()} was added in ${environment.logText()}"),

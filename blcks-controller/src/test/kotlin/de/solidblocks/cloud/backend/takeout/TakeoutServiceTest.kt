@@ -274,13 +274,14 @@ class TakeoutServiceTest
             // the second request hands back the takeout in flight, so it adds no entry
             takeoutService.request(deployment.id, adminPermissions())
 
-            val requested = takeoutLines(takeout)
-            requested shouldBe listOf("${takeout.logText()} requested for ${deployment.logText()}")
+            val service = takeout.service.name.name
+            val environment = takeout.environment.logText()
+            takeoutLines(takeout) shouldBe listOf("takeout requested for service '$service' in $environment")
 
             takeoutJob.executeForEntity(takeout, JobDataMap())
             takeoutService.sweep(expireBefore = modelNow().plusDays(1), staleBefore = modelNow().plusDays(1))
 
-            takeoutLines(takeout) shouldContain "${takeout.logText()} expired, the archive was removed"
+            takeoutLines(takeout) shouldContain "takeout for service '$service' expired, the archive was removed"
         }
 
         @Test
@@ -291,7 +292,7 @@ class TakeoutServiceTest
 
             takeoutService.sweep(expireBefore = modelNow().plusDays(1), staleBefore = modelNow().plusDays(1))
 
-            val abandoned = "${stranded.logText()} was abandoned, the export gave no result"
+            val abandoned = "takeout service '${stranded.service.name.name}' was aborted, the export gave no result"
             takeoutLines(stranded) shouldContain abandoned
             activityLogService
                 .logs(adminPermissions(), stranded.service.id)
@@ -302,13 +303,13 @@ class TakeoutServiceTest
 
         /**
          * A takeout has no scope of its own; its entries are filed under the service, together
-         * with everything else that service did. Filtering by the takeout's own text is what
-         * separates them again.
+         * with everything else that service did. Every takeout line opens with the word, which
+         * is what separates them again.
          */
         private fun takeoutLines(takeout: TakeoutEntity) =
             activityLogService
                 .logs(adminPermissions(), takeout.service.id)
                 .entries
                 .map { it.line }
-                .filter { it.startsWith(takeout.logText()) }
+                .filter { it.startsWith("takeout") }
     }

@@ -149,9 +149,21 @@ class ConnectService(
     ): Boolean {
         val device = repository.get(id, permissions) ?: return false
 
+        // The servers are read before the row goes, so the entry can name them; the peer is on
+        // every server of the tenant, not on one, and each drops it at its next reconcile.
+        val servers = serverService.list(device.tenant.id, permissions).map { it.server.logText() }
+
         if (!repository.delete(id, permissions)) return false
 
-        activityLogService.log(device, ActivityLogSeverity.info, "${device.logText()} removed")
+        activityLogService.log(
+            device,
+            ActivityLogSeverity.info,
+            if (servers.isEmpty()) {
+                "device '${device.name.name}' connection removed"
+            } else {
+                "device '${device.name.name}' connection removed from ${servers.joinToString()}"
+            },
+        )
         return true
     }
 
@@ -243,7 +255,7 @@ class ConnectService(
             activityLogService.log(
                 device,
                 ActivityLogSeverity.info,
-                "${device.logText()} enrolled at ${device.address}",
+                "device '${device.name.name}' enrolled for connections to ${server.logText()}",
             )
             logger.info { "${device.logText()} enrolled for ${resolvedService.logText()}" }
         }

@@ -56,7 +56,7 @@ class TenantProvisionerTest
             // the user hangs off the tenant, which is the whole scope of a user, and the name of
             // a user is PII, so the entry carries the resource id and not the name
             val lines = activityLogService.logs(adminPermissions(), tenant.id).entries.map { it.line }
-            lines shouldContain "${tenant.logText()} created"
+            lines shouldContain "account '${tenant.name.name}' created"
             lines shouldContain "user created (${user.resourceId.id})"
             lines.none { it.contains(name) && it.startsWith("user") } shouldBe true
         }

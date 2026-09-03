@@ -77,7 +77,9 @@ class TenantService(
         (validate(name) + validateAvailability(name)).throwIfInvalid()
 
         val tenant = repository.create(name, permissions, resourceId)
-        activityLogService.log(tenant, ActivityLogSeverity.info, "${tenant.logText()} created")
+        // "account" and not the glossary's "tenant": the activity log is read by the tenant, and
+        // an account is what a tenant is called where a tenant reads it (see doc/GLOSSARY.md).
+        activityLogService.log(tenant, ActivityLogSeverity.info, "account '${tenant.name.name}' created")
         createJobs(tenant)
 
         resourceGroupService.create(tenant.id, DEFAULT_RESOURCE_GROUP_NAME, adminPermissions())
