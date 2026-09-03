@@ -108,7 +108,7 @@ describe('JavaSpringView', () => {
     const tabs = Array.from(el.querySelectorAll('.tab-nav .nav-link')).map((tab) =>
       tab.textContent?.trim(),
     );
-    expect(tabs).toEqual(['Configuration', 'Connect', 'Logs', 'Metrics']);
+    expect(tabs).toEqual(['Configuration', 'Connect', 'Logs', 'Metrics', 'Activity log']);
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Configuration');
   });
 

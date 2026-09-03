@@ -149,6 +149,7 @@ describe('PostgresqlStandaloneView', () => {
       'Metrics',
       'Backups',
       'Exports',
+      'Activity log',
     ]);
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Configuration');
   });

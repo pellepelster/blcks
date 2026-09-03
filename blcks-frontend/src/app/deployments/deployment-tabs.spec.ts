@@ -42,11 +42,17 @@ describe('the deployment tabs', () => {
       'connect',
       'backups',
       'exports',
+      'activity-log',
     ]);
   });
 
   it('gives every deployment its journal', () => {
     expect(paths(deployment('pages', { requiresServer: false }))).toContain('logs');
+  });
+
+  // what blcks did to a rollout is recorded whatever the rollout runs on
+  it('gives every deployment its activity log', () => {
+    expect(paths(deployment('pages', { requiresServer: false }))).toContain('activity-log');
   });
 
   // the readings are the machine's, so a type that runs on no server of its own has none
@@ -68,8 +74,9 @@ describe('the deployment tabs', () => {
       'connection',
       'connect',
       'backups',
+      'activity-log',
     ]);
-    expect(paths(deployment('java-spring'))).toEqual(['logs', 'metrics']);
+    expect(paths(deployment('java-spring'))).toEqual(['logs', 'metrics', 'activity-log']);
   });
 
   it('has nothing to show before the deployment is read', () => {

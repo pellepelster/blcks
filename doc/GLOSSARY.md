@@ -296,7 +296,7 @@ the first reconcile. When there is nothing to do a deployment and a server say
 health says whether the entity answers.
 
 **activity log** - The record of what changed for an entity. The console shows
-it, and a tenant reads it.
+it for the workspace, for a service, and for a deployment. A tenant reads it.
 
 ## Parts of the system
 

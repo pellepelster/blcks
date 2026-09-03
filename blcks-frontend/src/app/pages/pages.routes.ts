@@ -8,6 +8,7 @@ import { PageExports } from './page-exports/page-exports';
 import { PageList } from './page-list/page-list';
 import { PagePublish } from './page-publish/page-publish';
 import { PageView } from './page-view/page-view';
+import { ServiceActivityLog } from '../services/service-activity-log/service-activity-log';
 
 // Type-scoped section under /services/pages: the list and the read-only view at
 // /services/pages/:id,
@@ -31,6 +32,7 @@ export const pagesRoutes: Routes = [
           { path: 'publish', component: PagePublish },
           { path: 'endpoints', component: PageEndpoints },
           { path: 'exports', component: PageExports },
+          { path: 'activity-log', component: ServiceActivityLog },
           // lazily loaded on its own: it is the only route that pulls in chart.js, and
           // a static import would put the charting library in every pages navigation
           {
