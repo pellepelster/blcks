@@ -8,7 +8,6 @@ import de.solidblocks.cloud.backend.environment.EnvironmentDiffJob
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
-import de.solidblocks.cloud.controller.jobs.JobCleanupExtension
 import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
 import de.solidblocks.cloud.controller.testsupport.permissions
@@ -55,7 +54,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean
         "solidblocks.secret-keys.2=the-rotated-key",
     ],
 )
-@ExtendWith(JobCleanupExtension::class, ModelTestbedExtension::class)
+@ExtendWith(ModelTestbedExtension::class)
 class ServerServiceTest
     @Autowired
     constructor(

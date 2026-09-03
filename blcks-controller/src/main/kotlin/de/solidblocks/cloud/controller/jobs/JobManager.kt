@@ -219,7 +219,17 @@ class JobManager(
         }
     }
 
+    /**
+     * Removes every job from the scheduler and waits for the runs in flight to stop, so nothing
+     * this manager scheduled is still writing when the call returns.
+     *
+     * A scheduler that was never started is left stopped: it is one that was configured not to run
+     * (`spring.quartz.auto-startup=false`), and starting it here would set its jobs going instead.
+     */
     fun cancelAndRemoveAllJobs(timeout: Duration = DEFAULT_DRAIN_TIMEOUT) {
+        // Read before the standby below, which makes isStarted false whatever it was.
+        val wasStarted = scheduler.isStarted
+
         scheduler.standby()
         try {
             scheduler.clear()
@@ -240,10 +250,12 @@ class JobManager(
                 Thread.sleep(DRAIN_POLL_INTERVAL_MILLIS)
             }
         } finally {
-            // Never leave the scheduler in standby - everything scheduled afterwards would
-            // silently never fire. isStarted is false while in standby, so it cannot be used
-            // to decide whether to restart.
-            scheduler.start()
+            // Never leave a running scheduler in standby - everything scheduled afterwards would
+            // silently never fire. isStarted is false while in standby, so the answer has to come
+            // from the value read before it.
+            if (wasStarted) {
+                scheduler.start()
+            }
         }
     }
 

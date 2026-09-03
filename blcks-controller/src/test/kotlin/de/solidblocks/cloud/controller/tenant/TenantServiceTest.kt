@@ -4,7 +4,7 @@ import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.entities.EnvironmentName
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.environment.EnvironmentService
-import de.solidblocks.cloud.controller.testsupport.BackendServiceTestWithJobs
+import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.ModelConstants.DEFAULT_ENVIRONMENT_NAME
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -16,7 +16,7 @@ import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 
-@BackendServiceTestWithJobs
+@BackendServiceTest
 class TenantServiceTest
     @Autowired
     constructor(

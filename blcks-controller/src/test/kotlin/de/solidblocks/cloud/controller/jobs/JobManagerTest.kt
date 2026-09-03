@@ -3,7 +3,7 @@ package de.solidblocks.cloud.controller.jobs
 import de.solidblocks.cloud.backend.Constants.jobGroupName
 import de.solidblocks.cloud.backend.deployment.DeploymentDiffJob
 import de.solidblocks.cloud.backend.status.EntityStatusService
-import de.solidblocks.cloud.controller.testsupport.BackendServiceTestWithJobs
+import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.tenants.TenantEntity
@@ -25,7 +25,7 @@ import java.time.Duration
  * The drain is what makes "the jobs are gone" true, so these run against the real scheduler: the
  * job executes on a quartz worker while the test drains it from its own thread.
  */
-@BackendServiceTestWithJobs
+@BackendServiceTest
 class JobManagerTest
     @Autowired
     constructor(

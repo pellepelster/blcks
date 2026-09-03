@@ -17,7 +17,7 @@ import de.solidblocks.cloud.controller.services.pages.PagesService
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
-import de.solidblocks.cloud.controller.testsupport.BackendServiceTestWithJobs
+import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.controller.testsupport.createPage
 import de.solidblocks.cloud.controller.testsupport.permissions
 import de.solidblocks.cloud.controller.testsupport.seedBackupRepository
@@ -41,7 +41,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean
 import java.time.Instant
 import java.util.UUID
 
-@BackendServiceTestWithJobs
+@BackendServiceTest
 class ConnectServiceTest
     @Autowired
     constructor(

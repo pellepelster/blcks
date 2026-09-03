@@ -20,6 +20,7 @@ import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -93,20 +94,36 @@ class TenantPurgeRepositoryTest
             PURGED_WITHOUT_KEY.map { it.name }.none { it in reachable } shouldBe true
         }
 
-        /** The testbed's own wipe is a hand-kept list too, with the same failure mode. */
+        /**
+         * The testbed's wipe leaves nothing behind. A table it misses is what makes a run after
+         * the first one impossible: the wipe is one transaction, so its rows fail the whole wipe
+         * and the database stays as it was.
+         */
         @Test
-        fun `the testbed wipes every table`() {
-            val tables =
-                dsl
-                    .fetch(
-                        "select table_name from information_schema.tables where table_schema = current_schema() and table_type = 'BASE TABLE'",
-                    ).map {
-                        it.get(0, String::class.java)
-                    }.toSet() -
-                    liquibase
+        fun `the testbed wipe empties every table`(modelTestbed: ModelTestbed) {
+            modelTestbed.serviceFixture()
+            modelTestbed.cleanAllTables()
 
-            ModelTestbed.TABLES_IN_DELETION_ORDER.map { it.name } shouldContainExactlyInAnyOrder tables
+            val nonEmpty = tables().filter { rowCount(it) > 0 }
+            nonEmpty.shouldBeEmpty()
         }
+
+        /** Liquibase's rows describe the schema, so a wipe that took them would break the next boot. */
+        @Test
+        fun `the testbed wipe keeps the liquibase changelog`(modelTestbed: ModelTestbed) {
+            modelTestbed.cleanAllTables()
+
+            rowCount("databasechangelog") shouldBeGreaterThan 0
+        }
+
+        private fun tables() =
+            dsl
+                .fetch(
+                    "select table_name from information_schema.tables where table_schema = current_schema() and table_type = 'BASE TABLE'",
+                ).map { it.get(0, String::class.java) }
+                .toSet() - liquibase
+
+        private fun rowCount(table: String) = dsl.fetchOne("select count(*) from \"$table\"")!!.get(0, Int::class.java)
 
         /**
          * A tenant with a row in every table it can have one in - the estate a real tenant

@@ -11,7 +11,7 @@ import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.controller.jobs.JobManager
-import de.solidblocks.cloud.controller.testsupport.BackendServiceTestWithJobs
+import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.model.ansible.AnsibleEventsRepository
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.randomName
@@ -32,7 +32,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import java.util.UUID
 
-@BackendServiceTestWithJobs
+@BackendServiceTest
 class AnsibleEventsServiceTest
     @Autowired
     constructor(

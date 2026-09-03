@@ -6,33 +6,6 @@ import de.solidblocks.cloud.model.UserRepository
 import de.solidblocks.cloud.model.ansible.AnsibleEventsRepository
 import de.solidblocks.cloud.model.artifacts.ArtifactsRepository
 import de.solidblocks.cloud.model.connect.ConnectDevicesRepository
-import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
-import de.solidblocks.cloud.model.db.tables.references.ANSIBLE_EVENTS
-import de.solidblocks.cloud.model.db.tables.references.ARTIFACTS
-import de.solidblocks.cloud.model.db.tables.references.CONNECT_DEVICES
-import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
-import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENT_INSTANCES
-import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENT_SECRETS
-import de.solidblocks.cloud.model.db.tables.references.DOMAINS
-import de.solidblocks.cloud.model.db.tables.references.ENTITY_HEALTH
-import de.solidblocks.cloud.model.db.tables.references.ENTITY_STATUS
-import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
-import de.solidblocks.cloud.model.db.tables.references.PROVIDERS
-import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
-import de.solidblocks.cloud.model.db.tables.references.SECRETS
-import de.solidblocks.cloud.model.db.tables.references.SERVERS
-import de.solidblocks.cloud.model.db.tables.references.SERVER_TYPES
-import de.solidblocks.cloud.model.db.tables.references.SERVICES
-import de.solidblocks.cloud.model.db.tables.references.SERVICE_ARTIFACTS
-import de.solidblocks.cloud.model.db.tables.references.SERVICE_CONFIGURATIONS
-import de.solidblocks.cloud.model.db.tables.references.SERVICE_DOMAINS
-import de.solidblocks.cloud.model.db.tables.references.SERVICE_ENVIRONMENTS
-import de.solidblocks.cloud.model.db.tables.references.SERVICE_ENVIRONMENT_SERVERS
-import de.solidblocks.cloud.model.db.tables.references.SERVICE_LINKS
-import de.solidblocks.cloud.model.db.tables.references.SHEDLOCK
-import de.solidblocks.cloud.model.db.tables.references.TAKEOUTS
-import de.solidblocks.cloud.model.db.tables.references.TENANTS
-import de.solidblocks.cloud.model.db.tables.references.USERS
 import de.solidblocks.cloud.model.deployments.DeploymentsRepository
 import de.solidblocks.cloud.model.domains.DomainsRepository
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
@@ -65,11 +38,10 @@ import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.cloud.model.tenants.TenantPurgeRepository
 import de.solidblocks.cloud.model.tenants.TenantsRepository
 import org.jooq.DSLContext
-import org.jooq.Table
 import org.springframework.context.ApplicationContext
 
 class ModelTestbed(
-    applicationContext: ApplicationContext,
+    private val applicationContext: ApplicationContext,
 ) {
     val dsl = applicationContext.getBean(DSLContext::class.java)
     val servicesRepository = applicationContext.getBean(ServicesRepository::class.java)
@@ -99,17 +71,50 @@ class ModelTestbed(
     val tenantPurgeRepository = applicationContext.getBean(TenantPurgeRepository::class.java)
 
     /**
-     * One transaction with the deferrable checks pushed to its end: services and
-     * service_configurations reference each other (fk_services_current_configuration is
-     * deferred), so no per-table order satisfies both with statement-level commits. The
-     * order still has to satisfy the immediate foreign keys, which deferring leaves alone.
+     * Empties every table of the schema, leaving the liquibase changelog - the record of the
+     * schema itself, which a context booting later in the same jvm reads to find the changelog
+     * already applied.
+     *
+     * The tables come from the catalog and go in one `truncate`, which `mise run dev:data:restore`
+     * does for the same reason: one statement over all tables at once cannot trip over the foreign
+     * keys between them. So there is no deletion order to keep in step with the schema, and no
+     * table a hand-kept list can come to miss. A missed table is not a small failure - the wipe is
+     * one transaction, so a single row it cannot delete rolls the whole wipe back and hands the
+     * next run a fully populated database.
+     *
+     * [BeforeSchemaCleanup] beans run first, so nothing this context started is still writing
+     * while the schema empties. `truncate` waits for the locks it needs rather than failing on
+     * them, which without that step would be a wait on a running job; [CLEANUP_LOCK_TIMEOUT]
+     * bounds the wait so a writer that never stops surfaces here as an error rather than as a
+     * hung test run.
      */
     fun cleanAllTables() {
+        applicationContext.getBeansOfType(BeforeSchemaCleanup::class.java).values.forEach {
+            it.beforeSchemaCleanup()
+        }
+
         dsl.transaction { tx ->
-            tx.dsl().execute("SET CONSTRAINTS ALL DEFERRED")
-            TABLES_IN_DELETION_ORDER.forEach { tx.dsl().deleteFrom(it).execute() }
+            tx.dsl().execute("set local lock_timeout = '$CLEANUP_LOCK_TIMEOUT'")
+
+            val tables = tablesToWipe(tx.dsl())
+            if (tables.isEmpty()) {
+                return@transaction
+            }
+
+            tx.dsl().execute("truncate table ${tables.joinToString { "\"$it\"" }} cascade")
         }
     }
+
+    /** Every base table of the current schema that holds rows of a test, newest schema and all. */
+    private fun tablesToWipe(dsl: DSLContext): List<String> =
+        dsl
+            .fetch(
+                """
+                select table_name from information_schema.tables
+                where table_schema = current_schema() and table_type = 'BASE TABLE'
+                """.trimIndent(),
+            ).map { it.get(0, String::class.java) }
+            .filter { it !in LIQUIBASE_TABLES }
 
     fun tenantFixture(): TenantFixture {
         val tenant = tenantsRepository.create(randomName("tenant"), adminPermissions())
@@ -241,41 +246,14 @@ class ModelTestbed(
     )
 
     companion object {
-        // Children before parents so a delete is never blocked by a foreign key. Every table of
-        // the schema, which TenantPurgeRepositoryTest holds it to.
-        val TABLES_IN_DELETION_ORDER: List<Table<*>> =
-            listOf(
-                ANSIBLE_EVENTS,
-                SECRETS,
-                ACTIVITY_LOG,
-                TAKEOUTS,
-                // an instance references its deployment and its server, so it goes before both
-                DEPLOYMENT_INSTANCES,
-                // the generations a deployment pinned; they reference only their deployment
-                DEPLOYMENT_SECRETS,
-                DEPLOYMENTS,
-                // the slots reference servers and are referenced by the secrets above, so they go
-                // after those and before both of their parents
-                SERVICE_ENVIRONMENT_SERVERS,
-                SERVICE_ENVIRONMENTS,
-                SERVERS,
-                SERVICE_DOMAINS,
-                SERVICE_LINKS,
-                SERVICE_ARTIFACTS,
-                ARTIFACTS,
-                SERVICE_CONFIGURATIONS,
-                SERVICES,
-                SERVER_TYPES,
-                ENVIRONMENTS,
-                RESOURCE_GROUPS,
-                USERS,
-                ENTITY_STATUS,
-                ENTITY_HEALTH,
-                PROVIDERS,
-                DOMAINS,
-                CONNECT_DEVICES,
-                TENANTS,
-                SHEDLOCK,
-            )
+        /**
+         * The liquibase bookkeeping the wipe leaves alone: it describes the schema rather than
+         * holding any test's rows, and a context booting later in the same jvm reads it to find
+         * the changelog already applied.
+         */
+        private val LIQUIBASE_TABLES = setOf("databasechangelog", "databasechangeloglock")
+
+        /** How long the wipe waits for a writer to let go before it gives up and says so. */
+        private const val CLEANUP_LOCK_TIMEOUT = "30s"
     }
 }

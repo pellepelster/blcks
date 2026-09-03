@@ -1,7 +1,6 @@
 package de.solidblocks.cloud.controller.testsupport
 
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
-import de.solidblocks.cloud.controller.jobs.JobCleanupExtension
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.boot.test.context.SpringBootTest
@@ -22,9 +21,11 @@ const val TEST_PROFILE = "test"
  * The context nearly every service and controller test wants: the backend beans against the local
  * test database, with each test starting from empty tables.
  *
- * Combine with `@DisableJobs` when the test only inspects what was scheduled rather than letting it
- * run, which is what most of them do. A test that needs the scheduler running wants
- * [BackendServiceTestWithJobs] instead, so its jobs are cleaned up between tests.
+ * The scheduler runs unless the test says otherwise, and its jobs are stopped before every wipe -
+ * no test keeps another one's jobs, and none of them outlive the class that started them (see the
+ * `BeforeSchemaCleanup` bean of [BackendServiceTestConfiguration]). Combine with `@DisableJobs`
+ * when the test only inspects what was scheduled rather than letting it run, which is what most of
+ * them do.
  */
 @Target(AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.RUNTIME)
@@ -32,14 +33,6 @@ const val TEST_PROFILE = "test"
 @ExtendWith(ModelTestbedExtension::class)
 @ActiveProfiles(TEST_PROFILE)
 annotation class BackendServiceTest
-
-/** [BackendServiceTest] plus the cleanup that keeps one test's jobs out of the next one's scheduler. */
-@Target(AnnotationTarget.CLASS)
-@Retention(AnnotationRetention.RUNTIME)
-@SpringBootTest(classes = [BackendServiceTestConfiguration::class])
-@ExtendWith(JobCleanupExtension::class, ModelTestbedExtension::class)
-@ActiveProfiles(TEST_PROFILE)
-annotation class BackendServiceTestWithJobs
 
 /**
  * The two secret keys the key-rotation paths are written against: 1 is the key at rest, 2 the one
