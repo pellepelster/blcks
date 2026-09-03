@@ -15,7 +15,8 @@ test.describe('Entity overview panel story', () => {
     const story = page.locator('[data-story="full"]');
 
     await expect(story.getByText('example.com')).toBeVisible();
-    await expect(story.getByText('ok', { exact: true })).toHaveClass(/status-text-running/);
+    // the status is grey when there is nothing to do; only the health beside it is green
+    await expect(story.getByText('ok', { exact: true })).toHaveClass(/status-text-stopped/);
     await expect(story.getByText('healthy', { exact: true })).toHaveClass(/status-text-running/);
     const lines = story.locator('.card-body > div');
     await expect(lines).toHaveCount(2);
