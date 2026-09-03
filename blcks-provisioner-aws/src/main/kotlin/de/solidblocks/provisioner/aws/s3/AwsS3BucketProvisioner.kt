@@ -2,6 +2,7 @@ package de.solidblocks.provisioner.aws.s3
 
 import aws.sdk.kotlin.runtime.auth.credentials.StaticCredentialsProvider
 import aws.sdk.kotlin.services.s3.S3Client
+import aws.sdk.kotlin.services.s3.model.BucketAlreadyOwnedByYou
 import aws.sdk.kotlin.services.s3.model.BucketLocationConstraint
 import aws.sdk.kotlin.services.s3.model.CreateBucketConfiguration
 import aws.sdk.kotlin.services.s3.model.CreateBucketRequest
@@ -82,19 +83,27 @@ class AwsS3BucketProvisioner(
         s3Client().use { client ->
             if (!client.bucketExists(resource.name)) {
                 logger.info { "creating ${resource.logText()} in region '$region'" }
-                client.createBucket(
-                    CreateBucketRequest {
-                        bucket = resource.name
-                        // us-east-1 is the API's own default and is the one region it rejects
-                        // as an explicit location constraint
-                        if (region != US_EAST_1) {
-                            createBucketConfiguration =
-                                CreateBucketConfiguration {
-                                    locationConstraint = BucketLocationConstraint.fromValue(region)
-                                }
-                        }
-                    },
-                )
+
+                try {
+                    client.createBucket(
+                        CreateBucketRequest {
+                            bucket = resource.name
+                            // us-east-1 is the API's own default and is the one region it rejects
+                            // as an explicit location constraint
+                            if (region != US_EAST_1) {
+                                createBucketConfiguration =
+                                    CreateBucketConfiguration {
+                                        locationConstraint = BucketLocationConstraint.fromValue(region)
+                                    }
+                            }
+                        },
+                    )
+                } catch (e: BucketAlreadyOwnedByYou) {
+                    // The head above said the bucket was not there, but a single miss is no proof:
+                    // S3 takes an answer back moments after giving it. The bucket is this account's
+                    // own and already exists, which is what this apply is after anyway.
+                    logger.info { "${resource.logText()} already exists" }
+                }
 
                 waitConfig.waitForConsecutive(
                     CONSECUTIVE_ANSWERS,
@@ -120,7 +129,17 @@ class AwsS3BucketProvisioner(
                 },
             )
 
-            lookup(resource.asLookup(), context)?.let { Success(it) }
+            // Waited for the same way the create above is: S3 takes an answer back moments after
+            // giving it, so a bucket that is in every way correct can answer one lookup with
+            // nothing - and read once, that nothing would fail the apply of a bucket that is
+            // there.
+            waitConfig
+                .waitForConsecutive(
+                    CONSECUTIVE_ANSWERS,
+                    { logger.info { "waiting for ${resource.logText()}" } },
+                ) {
+                    runCatching { lookup(resource.asLookup(), context) }.getOrNull()
+                }?.let { Success(it) }
                 ?: Error("error applying ${resource.logText()}")
         }
 
@@ -133,12 +152,10 @@ class AwsS3BucketProvisioner(
         context: ProvisionerDestroyContext,
     ): Boolean {
         s3Client().use { client ->
-            // a bucket that is not there has nothing to destroy, and listing its contents
-            // below would answer with an error rather than with an empty bucket
-            if (!client.bucketExists(lookup.name)) {
-                return false
-            }
-
+            // No head first: a single miss is no proof that the bucket is gone, and skipping the
+            // destroy on one would leave a bucket behind and report that there was none. A bucket
+            // that really is not there answers the listing below with NoSuchBucket, which is
+            // caught and reported as nothing to do.
             try {
                 var truncated = true
                 while (truncated) {
