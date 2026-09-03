@@ -37,11 +37,20 @@ trap 'kill $watcher 2>/dev/null' EXIT INT TERM
 """
 
 [tasks."dev:seed"]
-description = "Register the local test tenant and the hetzner-cloud and libvirt providers"
+description = "Register the local test tenant and the aws, hetzner-cloud and libvirt providers"
 env = {
     BLCKS_TOKEN = "aaaa-bbbb-cccc",
-    BLCKS_HCLOUD_API_TOKEN = "{{ exec(command='pass hetzner/blcks/dev/hcloud_api_token') }}" }
+    BLCKS_HCLOUD_API_TOKEN = "{{ exec(command='pass hetzner/blcks/dev/hcloud_api_token') }}",
+    # the account the controller creates the per-environment backup buckets and their IAM
+    # writers with; `provider create-aws` reads these two itself
+    AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks-dev/admin/access_key') }}",
+    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks-dev/admin/secret_access_key') }}" }
 run = """
+# Before the tenant, so the first apply of its environments already provisions a bucket. An
+# environment with no bucket has no writer for one, and a postgresql-standalone service always
+# backs up - it cannot be deployed into such an environment at all.
+./gradlew -q :blcks-admin-cli:run --args="provider create-aws --name aws-shared"
+
 ./gradlew -q :blcks-admin-cli:run --args="tenant register --name tenant1 --email tenant1@blcks.local --password password1"
 ./gradlew -q :blcks-admin-cli:run --args="provider create-hetzner-cloud --name hetzner-cloud-shared"
 ./gradlew -q :blcks-admin-cli:run --args="server-type create --name CX23 --provider hetzner-cloud-shared --cpus 2 --memory 4096 --disk-size 40 --disk-type nvme"

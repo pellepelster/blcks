@@ -55,8 +55,10 @@ import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.Postg
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig.Companion.USERS
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig.Companion.VERSION
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig.Companion.WRITE
+import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
+import de.solidblocks.cloud.model.references.EnvironmentEntityReference
 import de.solidblocks.cloud.model.references.TenantEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -341,18 +343,25 @@ class PostgresqlStandaloneService(
             PostgresqlStandaloneServiceConfig.from(configuration).roleNames().map { ServicePostgresqlUserPassword(it) }
 
     /**
-     * Mints the ones that are not there yet.
+     * Refuses an environment that cannot back up, then mints the secrets that are not there yet.
      *
      * Every deployment of the pair runs this, and only the first has anything to create - a
      * redeployment and a replacement machine both have to come up with the password the clients
      * already hold. A role added to the configuration later gets its password on the deployment
      * that rolls the change out, which is also when the instance learns about the role.
+     *
+     * The repository is checked here and not only where the roles are built, because this runs in
+     * the transaction that creates the deployment: the deploy request is refused with a validation
+     * error and leaves no deployment behind, instead of a rollout that boots a machine and only
+     * then finds it has nowhere to back up to.
      */
     override fun beforeDeploy(
         serviceEnvironment: ServiceEnvironmentEntity,
         configuration: Map<String, Any>,
         permissions: ResourcePermissions,
     ) {
+        requireRepository(serviceEnvironment.environment)
+
         secrets(serviceEnvironment, configuration)
             .filter { secretService.get(it, serviceEnvironment.id) == null }
             .forEach { secretService.create(it, serviceEnvironment.id, RandomSecrets.urlSafeToken()) }
@@ -688,7 +697,7 @@ class PostgresqlStandaloneService(
     }
 
     /**
-     * Where the instance backs up to, or null when there is nowhere to back it up to.
+     * Where the instance backs up to. Every instance of this type has one; see [requireRepository].
      *
      * The repository is the environment's own bucket, written with the environment's own IAM user
      * - the key provisioned together with that bucket, and never the account credential the
@@ -696,10 +705,11 @@ class PostgresqlStandaloneService(
      * the passphrase are read per environment, because one environment's backups are not
      * another's: a repository is only as separate as the credential that reaches it.
      *
-     * Null when the environment has no bucket writer or no passphrase. An installation with no
-     * aws provider registered provisions no bucket at all, and the instance then runs with no
-     * backups rather than failing to deploy - but it never runs with backups that are not
-     * encrypted, so a missing passphrase turns the repository off as well.
+     * Throws when the environment has no bucket writer or no passphrase - a repository is
+     * encrypted or it is not written, so a missing passphrase is as fatal as a missing bucket.
+     * The deploy request that created this deployment was refused for the same reason, so a throw
+     * here is a repository the environment lost between that request and this rollout: the apply
+     * fails and the instance keeps the configuration it has, which still backs up.
      *
      * The path inside the bucket follows the tenant tree a machine's storage follows, so the
      * instances sharing this bucket never write into each other's repository and a restore onto a
@@ -713,27 +723,72 @@ class PostgresqlStandaloneService(
     private fun pgbackrestConfig(
         deployment: DeploymentEntity,
         version: Int,
-    ): PgbackrestS3Config? {
+    ): PgbackrestS3Config {
         val environment = deployment.environment
 
-        val key = secretService.get(SecretType.EnvironmentAwsAccessKeyId, environment.id)
-        val keySecret = secretService.get(SecretType.EnvironmentAwsSecretAccessKey, environment.id)
-        val cipherPass = secretService.get(SecretType.EnvironmentBackupEncryptionKey, environment.id)
-
-        if (key == null || keySecret == null || cipherPass == null) {
-            logger.debug { "${environment.logText()} has no encrypted object storage, ${deployment.logText()} deploys without backups" }
-            return null
-        }
+        val repository =
+            repositoryCredentials(environment)
+                ?: throw IllegalStateException(
+                    "${environment.logText()} has no encrypted object storage, so ${deployment.logText()} has nowhere to back up to",
+                )
 
         return PgbackrestS3Config(
             bucket = ModelConstants.bucketName(environment),
-            key = key,
-            keySecret = keySecret,
-            cipherPass = cipherPass,
+            key = repository.key,
+            keySecret = repository.keySecret,
+            cipherPass = repository.cipherPass,
             region = awsConfiguration.region,
             repoPath = ModelConstants.pgbackrestRepositoryPath(deployment, version),
         )
     }
+
+    /**
+     * Refuses the deploy when [environment] has nothing to back up to.
+     *
+     * An instance of this type always backs up. A database deployed without a repository holds
+     * the only copy of its data and gives a restore nothing to read, and blcks would have no way
+     * to say so afterwards: the machine carries no pgBackRest, so every later read of its backups
+     * fails on the missing command rather than on the missing repository. A deployment that never
+     * happens is the one outcome a tenant can still act on.
+     *
+     * The bucket and its writer are provisioned with the environment, so this is an installation
+     * with no aws provider registered rather than a request that got something wrong - which is
+     * why the error is a manager's own refusal and names no field.
+     */
+    private fun requireRepository(environment: EnvironmentEntityReference) {
+        if (repositoryCredentials(environment) != null) return
+
+        throw ValidationErrorsException(
+            listOf(
+                ErrorMessage(
+                    ErrorCodes.REJECTED,
+                    "",
+                    "environment '${environment.name.name}' has no object storage to back up to, so a " +
+                        "'$TYPE' service cannot be deployed into it",
+                ),
+            ),
+        )
+    }
+
+    /**
+     * What reaches the environment's repository, or null when one of the three is missing. The
+     * bucket writer is provisioned with the bucket, so an installation with no aws provider has
+     * neither; the passphrase is minted with the environment, because a repository is encrypted or
+     * it is not written.
+     */
+    private fun repositoryCredentials(environment: EnvironmentEntityReference): RepositoryCredentials? {
+        val key = secretService.get(SecretType.EnvironmentAwsAccessKeyId, environment.id) ?: return null
+        val keySecret = secretService.get(SecretType.EnvironmentAwsSecretAccessKey, environment.id) ?: return null
+        val cipherPass = secretService.get(SecretType.EnvironmentBackupEncryptionKey, environment.id) ?: return null
+
+        return RepositoryCredentials(key, keySecret, cipherPass)
+    }
+
+    private data class RepositoryCredentials(
+        val key: String,
+        val keySecret: String,
+        val cipherPass: String,
+    )
 
     private fun vectorServiceRole(
         deployment: DeploymentEntity,

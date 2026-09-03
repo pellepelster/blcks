@@ -10,6 +10,7 @@ import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.controller.testsupport.permissions
+import de.solidblocks.cloud.controller.testsupport.seedBackupRepository
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -83,6 +84,8 @@ class PostgresqlStandaloneServiceTest
             environment: de.solidblocks.cloud.model.environments.EnvironmentEntity =
                 environmentService.getDefault(tenant.id, adminPermissions())!!,
         ): ServiceEnvironmentEntity {
+            seedBackupRepository(secretService, environment.id)
+
             val serviceEnvironment =
                 serviceEnvironmentsRepository.get(service.id, environment.id, adminPermissions())
                     ?: serviceEnvironmentsRepository.create(service.id, environment.id, adminPermissions())
