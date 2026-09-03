@@ -359,12 +359,14 @@ class ServerService(
     )
 
     /**
-     * The wireguard server every machine runs, so the tenant's connect devices can reach what
-     * listens on it.
+     * The wireguard server a machine runs, so the tenant's connect devices can reach what listens
+     * on it. Empty for a machine that fills no slot of a service: it has no wireguard identity,
+     * because nothing connects to it.
      *
      * It belongs to the **server's** group rather than to a deployment's, for two reasons. Every
-     * machine has one, whatever runs on it, and this is the one place all of them go through. And
-     * the group is its own marker scope, so installing a device applies this role and nothing else
+     * machine a service runs on has one, whatever that service is, and this is the one place all
+     * of them go through. And the group is its own marker scope, so installing a device applies
+     * this role and nothing else
      * - not the database, not the log shipper - which is what keeps a first connection to a few
      * seconds rather than a full reconcile of the machine.
      *
@@ -376,27 +378,35 @@ class ServerService(
     private fun connectRoles(
         server: EnvironmentServerEntity,
         machine: ServerResources,
-    ) = listOf(
-        AnsibleRoles(
-            machine.server,
-            SecretLookup(SecretType.ServerSshPrivateKey, server.id),
-            SecretLookup(SecretType.ServerSshHostPublicKey, server.id),
-            CONNECT_ROLES_SCOPE,
-        ) {
-            val privateKey =
-                placementSlot(server.id)?.let { secretService.get(SecretType.ServerWireguardPrivateKey, it.id) }
-                    ?: throw IllegalStateException("${server.logText()} has no wireguard key")
+    ): List<AnsibleRoles> {
+        // A machine that fills no slot of a service has no wireguard identity, because nothing
+        // connects to it - see createForDeployment. Its apply carries no connect roles at all
+        // rather than failing over the key it was never given, which would leave the machine
+        // without even the base roles the group beside this one installs.
+        placementSlot(server.id) ?: return emptyList()
 
-            listOf(
-                WireguardRole(
-                    privateKey = privateKey,
-                    address = ConnectNetwork.SERVER_INTERFACE_ADDRESS,
-                    listenPort = ConnectNetwork.LISTEN_PORT,
-                    peers = connectService.wireguardPeers(server.environment.tenant.id, adminPermissions()),
-                ),
-            )
-        },
-    )
+        return listOf(
+            AnsibleRoles(
+                machine.server,
+                SecretLookup(SecretType.ServerSshPrivateKey, server.id),
+                SecretLookup(SecretType.ServerSshHostPublicKey, server.id),
+                CONNECT_ROLES_SCOPE,
+            ) {
+                val privateKey =
+                    placementSlot(server.id)?.let { secretService.get(SecretType.ServerWireguardPrivateKey, it.id) }
+                        ?: throw IllegalStateException("${server.logText()} has no wireguard key")
+
+                listOf(
+                    WireguardRole(
+                        privateKey = privateKey,
+                        address = ConnectNetwork.SERVER_INTERFACE_ADDRESS,
+                        listenPort = ConnectNetwork.LISTEN_PORT,
+                        peers = connectService.wireguardPeers(server.environment.tenant.id, adminPermissions()),
+                    ),
+                )
+            },
+        )
+    }
 
     @Transactional
     fun updateIpAddresses(
