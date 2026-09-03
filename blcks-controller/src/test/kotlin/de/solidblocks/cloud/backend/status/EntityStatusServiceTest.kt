@@ -37,7 +37,7 @@ class EntityStatusServiceTest
 
             val entries = statusChanges(tenant)
             entries shouldHaveSize 1
-            entries.first().line shouldBe "${tenant.logText()} status changed from ok to error"
+            entries.first().line shouldBe "provisioner for ${tenant.logText()} status changed from ok to error"
         }
 
         @Test
@@ -110,7 +110,7 @@ class EntityStatusServiceTest
 
             val entry = statusChanges(tenant).first()
             entry.severity shouldBe ActivityLogSeverity.info
-            entry.line shouldBe "${tenant.logText()} status changed from error to ok"
+            entry.line shouldBe "provisioner for ${tenant.logText()} status changed from error to ok"
         }
 
         @Test
@@ -127,7 +127,7 @@ class EntityStatusServiceTest
                     .entries
                     .first { it.line.contains("status changed") }
 
-            entry.line shouldBe "${server.logText()} status changed from pending to idle"
+            entry.line shouldBe "provisioner for ${server.logText()} status changed from pending to idle"
             entry.server?.id shouldBe server.id
             entry.environment?.id shouldBe fixture.environment.id
             entry.tenant?.id shouldBe fixture.tenant.id

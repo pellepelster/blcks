@@ -38,11 +38,14 @@ class PgbackrestInfo(
     private val logger = KotlinLogging.logger {}
 
     /**
-     * The stanza of [deployment], read on its server.
+     * The stanza of [deployment], read on its server. Null while the machine cannot be asked yet:
+     * the deployment has no machine, or the machine has not reported the ssh access to reach it
+     * with. That is a rollout that has not finished, not a fault, and a reader of the backups is
+     * told what an empty repository is told - there is nothing there yet.
      *
-     * Throws when the server cannot be reached or when pgBackRest does not answer. A repository
-     * that cannot be read is not a failure of that kind: pgBackRest reports it as a status code,
-     * and the caller gets a stanza whose [PgbackrestStatus.code] says so.
+     * Throws when the machine is there and does not answer, or when pgBackRest does not. A
+     * repository that cannot be read is not a failure of that kind: pgBackRest reports it as a
+     * status code, and the caller gets a stanza whose [PgbackrestStatus.code] says so.
      *
      * Answered from the cache for a minute, keyed by the deployment - the repository belongs to
      * one instance in one environment, and two deployments of a service are two servers with two
@@ -51,20 +54,26 @@ class PgbackrestInfo(
      * [CacheConfiguration.POSTGRESQL_BACKUPS] for why a minute is the window.
      */
     @Cacheable(CacheConfiguration.POSTGRESQL_BACKUPS, key = "#deployment.id.uuid")
-    fun read(deployment: DeploymentEntity): PgbackrestStanza {
+    fun read(deployment: DeploymentEntity): PgbackrestStanza? {
         val stanza = stanza(deployment)
 
-        val server =
-            deployment.server
-                ?: throw IllegalStateException("${deployment.logText()} has no server to read backups from")
+        val server = deployment.server
+
+        if (server == null) {
+            logger.debug { "${deployment.logText()} has no server yet, so it has no repository to read" }
+            return null
+        }
 
         val view =
             serverService.get(server.id, adminPermissions())
                 ?: throw IllegalStateException("${deployment.logText()} references unknown ${server.logText()}")
 
-        val access =
-            serverService.sshAccess(view.server)
-                ?: throw IllegalStateException("${server.logText()} cannot be reached over ssh yet")
+        val access = serverService.sshAccess(view.server)
+
+        if (access == null) {
+            logger.debug { "${server.logText()} cannot be reached over ssh yet, so its repository cannot be read" }
+            return null
+        }
 
         val output =
             SSHClient(
@@ -83,9 +92,21 @@ class PgbackrestInfo(
                 result.stdOut
             }
 
-        logger.debug { "${deployment.logText()} read the pgbackrest info of stanza '$stanza'" }
+        val info = parse(output, stanza)
 
-        return parse(output, stanza)
+        // pgBackRest's own words about a repository it cannot read go here and nowhere else: the
+        // reader of the console gets a message of its own, so nothing of the server's leaks into
+        // the api (see `PostgresqlBackupsResponse.error`).
+        if (info.status.code !in READABLE_CODES) {
+            logger.warn {
+                "${deployment.logText()} reports stanza '$stanza' as unreadable " +
+                    "(code ${info.status.code}: ${info.status.message})"
+            }
+        } else {
+            logger.debug { "${deployment.logText()} read the pgbackrest info of stanza '$stanza'" }
+        }
+
+        return info
     }
 
     companion object {
@@ -171,6 +192,13 @@ class PgbackrestInfo(
         private fun JsonNode.number() = takeIf { it.isNumber }?.asLong()
 
         private fun JsonNode.text() = takeIf { it.isTextual }?.asText()
+
+        /**
+         * The codes of a repository this service can reason about: 0 is ok, 1 is a stanza that
+         * was not created yet and 2 is one that holds no backup. Anything else describes a
+         * repository that cannot be read.
+         */
+        val READABLE_CODES = setOf(0, 1, 2)
 
         /** The code pgBackRest gives a repository it cannot read. */
         const val MISSING_CODE = 99

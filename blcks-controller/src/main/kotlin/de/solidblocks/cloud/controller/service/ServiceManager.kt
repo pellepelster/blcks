@@ -2,6 +2,7 @@ package de.solidblocks.cloud.controller.service
 
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.entities.ArtifactId
+import de.solidblocks.base.entities.ServiceEnvironmentId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.api.resources.ResourceGroup
@@ -17,6 +18,7 @@ import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.references.TenantEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
+import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentEntity
 import de.solidblocks.cloud.model.services.ServiceEntity
 
@@ -51,6 +53,24 @@ interface ServiceManager {
         permissions: ResourcePermissions,
     ) {
     }
+
+    /**
+     * The secrets this type keeps for [serviceEnvironment], as the configuration it is handed
+     * names them.
+     *
+     * One declaration, three readers: [beforeDeploy] mints the ones that are missing, a deployment
+     * pins the generation of each of them (see `DeploymentSecretService`), and a rotation rotates
+     * exactly this set. A type that lists a secret here and mints it elsewhere gets a deployment
+     * that pins nothing for it, which then reads whichever generation is active - so this list is
+     * the whole truth about what a pair of this type holds.
+     *
+     * Empty by default: a type with no secrets of its own - `java-spring`, which is configured
+     * with the secrets of the services it links to - has nothing to declare.
+     */
+    fun secrets(
+        serviceEnvironment: ServiceEnvironmentEntity,
+        configuration: Map<String, Any>,
+    ): List<SecretType<ServiceEnvironmentId>> = emptyList()
 
     /**
      * Runs when a deployment of [serviceEnvironment] is created, before anything is provisioned.

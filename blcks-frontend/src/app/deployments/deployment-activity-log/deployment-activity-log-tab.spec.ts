@@ -48,7 +48,7 @@ describe('DeploymentActivityLogTab', () => {
   it('reads the log of the deployment the route names', () => {
     const { listActivityLog, listTenantActivityLog } = configure();
     create();
-    expect(listActivityLog).toHaveBeenCalledWith('dep-1', 0, 50);
+    expect(listActivityLog).toHaveBeenCalledWith('dep-1', 0, 50, undefined, undefined);
     expect(listTenantActivityLog).not.toHaveBeenCalled();
   });
 

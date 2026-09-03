@@ -67,6 +67,7 @@ class DeploymentService(
     private val jobManager: JobManager,
     private val ansibleEventsService: AnsibleEventsService,
     private val serviceEnvironmentsRepository: ServiceEnvironmentsRepository,
+    private val deploymentSecretService: DeploymentSecretService,
     private val deploymentsConfiguration: SolidblocksDeploymentsConfiguration,
 ) {
     private val logger = KotlinLogging.logger {}
@@ -253,6 +254,14 @@ class DeploymentService(
         manager?.beforeDeploy(serviceEnvironment, configuration, permissions)
 
         val deployment = deploymentsRepository.create(service, environment, permissions, effectiveVersion)
+
+        // What the rollout carries, beside the configuration version the row itself pins: the
+        // generation each of the pair's secrets is at now. Everything that later reads what this
+        // deployment runs reads these, so a rotation leaves it provisioning, probing and linking
+        // with the secrets its machine was actually given.
+        manager?.let {
+            deploymentSecretService.pin(deployment.id, serviceEnvironment.id, it.secrets(serviceEnvironment, configuration))
+        }
         activityLogService.log(
             deployment,
             ActivityLogSeverity.info,

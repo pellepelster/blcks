@@ -44,6 +44,7 @@ import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServi
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig.Companion.PORTS
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig.Companion.STRUCTURED_LOGGING
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService
+import de.solidblocks.cloud.controller.utils.HttpCheck
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.artifacts.ArtifactType
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
@@ -60,8 +61,6 @@ import de.solidblocks.victorialogs.VictoriaLogsProperties
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Component
-import java.net.HttpURLConnection
-import java.net.URI
 
 @Component
 class JavaSpringService(
@@ -219,7 +218,7 @@ class JavaSpringService(
         val unhealthy =
             ports.filterNot { port ->
                 context.checkInterrupted("http probe of port ${port.port}")
-                context.forwardPort(port.port) { localPort -> answersHttp(localPort) }
+                context.forwardPort(port.port) { localPort -> HttpCheck.checkLocal(localPort) }
             }
 
         return if (unhealthy.isEmpty()) {
@@ -229,24 +228,6 @@ class JavaSpringService(
                 "${context.deployment.logText()} does not answer on port(s) ${unhealthy.joinToString { "${it.port}" }}"
             }
             HealthStatus.unhealthy
-        }
-    }
-
-    /** Whether anything answers http at [localPort]; the status it answers with does not matter. */
-    private fun answersHttp(localPort: Int): Boolean {
-        val connection = URI("http://localhost:$localPort/").toURL().openConnection() as HttpURLConnection
-
-        return try {
-            connection.requestMethod = "GET"
-            connection.connectTimeout = PROBE_TIMEOUT_MILLIS
-            connection.readTimeout = PROBE_TIMEOUT_MILLIS
-            // reading the status is what completes the exchange; nothing answering throws
-            connection.responseCode > 0
-        } catch (e: Exception) {
-            logger.debug(e) { "nothing answered http on the forwarded port $localPort" }
-            false
-        } finally {
-            connection.disconnect()
         }
     }
 
@@ -504,8 +485,5 @@ class JavaSpringService(
         const val DEFAULT_PROTOCOL = "http"
 
         const val MAX_JAR_SIZE_BYTES = 512L * 1024 * 1024
-
-        /** What a probe of a running application takes; see the note on [DeploymentHealthContext]. */
-        const val PROBE_TIMEOUT_MILLIS = 5000
     }
 }

@@ -62,6 +62,59 @@ class SecretLookupProviderTest
             }.shouldBeNull()
         }
 
+        /**
+         * What pinning is for: a resource of a deployment names the generation that deployment
+         * rolled out with, so a rotation does not change the value it provisions with.
+         */
+        @Test
+        fun `lookup of a pinned generation returns that generation, not the active one`(modelTestbed: ModelTestbed) {
+            val serviceEnvironment = modelTestbed.serviceFixture().serviceEnvironment
+            secretService.create(SecretType.PagesAccessKey, serviceEnvironment.id, "the-first-key")
+            secretService.rotate(SecretType.PagesAccessKey, serviceEnvironment.id, "the-second-key")
+
+            runBlocking {
+                secretLookupProvider.lookup(
+                    SecretLookup(SecretType.PagesAccessKey, serviceEnvironment.id, generation = 1),
+                    TestLookupContext,
+                )
+            }.shouldNotBeNull().value shouldBe "the-first-key"
+
+            runBlocking {
+                secretLookupProvider.lookup(SecretLookup(SecretType.PagesAccessKey, serviceEnvironment.id), TestLookupContext)
+            }.shouldNotBeNull().value shouldBe "the-second-key"
+        }
+
+        /**
+         * Two generations have to be two resources: the name is the resource identity, so sharing
+         * one would make a resource that depends on the new generation resolve to the applied one.
+         */
+        @Test
+        fun `two generations of one secret are two lookups`(modelTestbed: ModelTestbed) {
+            val serviceEnvironment = modelTestbed.serviceFixture().serviceEnvironment
+
+            val first = SecretLookup(SecretType.PagesAccessKey, serviceEnvironment.id, generation = 1)
+            val second = SecretLookup(SecretType.PagesAccessKey, serviceEnvironment.id, generation = 2)
+            val active = SecretLookup(SecretType.PagesAccessKey, serviceEnvironment.id)
+
+            (first.name == second.name) shouldBe false
+            (first.name == active.name) shouldBe false
+        }
+
+        /** A pinned generation that is gone resolves to nothing, and never to the active one. */
+        @Test
+        fun `lookup of a generation that is gone returns null`(modelTestbed: ModelTestbed) {
+            val provider = modelTestbed.providerFixture().provider
+            secretService.create(SecretType.SharedHetznerApiKey, provider.id, "old-key")
+            secretService.rotate(SecretType.SharedHetznerApiKey, provider.id, "new-key")
+
+            runBlocking {
+                secretLookupProvider.lookup(
+                    SecretLookup(SecretType.SharedHetznerApiKey, provider.id, generation = 1),
+                    TestLookupContext,
+                )
+            }.shouldBeNull()
+        }
+
         @Test
         fun `runtime log text does not leak the secret value`() {
             SecretRuntime("s3cret").logText() shouldNotContain "s3cret"

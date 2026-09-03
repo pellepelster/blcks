@@ -343,8 +343,11 @@ describe('PostgresqlStandaloneView', () => {
     expect(el.textContent).toContain('not deployed here');
   });
 
-  /** A repository that is there and cannot be read says why, in pgbackrest's own words. */
-  it('shows why a repository could not be read', async () => {
+  /**
+   * A repository that is there and cannot be read says so, and says nothing else: pgbackrest's
+   * own wording is an operator's business and stays in the controller log.
+   */
+  it('says a repository could not be read without repeating pgbackrest', async () => {
     const harness = await RouterTestingHarness.create('/services/postgresql-standalone/1/backups');
 
     flushCommon();
@@ -362,7 +365,42 @@ describe('PostgresqlStandaloneView', () => {
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('.alert-danger')?.textContent).toContain('unable to load info file');
+    const alert = el.querySelector('.alert-danger')?.textContent;
+    expect(alert).toContain('cannot be read');
+    expect(alert).not.toContain('FileMissingError');
+  });
+
+  /**
+   * An instance the backend could not ask - a machine that is down, an ssh session that failed.
+   * The reason is the controller's to log; the reader gets one generic line.
+   */
+  it('says the backups could not be read when the instance could not be asked', async () => {
+    const harness = await RouterTestingHarness.create('/services/postgresql-standalone/1/backups');
+
+    flushCommon();
+    harness.detectChanges();
+    flushBackups([{ ...entry('env-default', []), status: null, error: true }]);
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.alert-danger')?.textContent).toContain('Could not read the backups');
+  });
+
+  /**
+   * A rollout that has not reached a machine yet: the backend answers no status and no error, so
+   * this reads the way an empty repository reads rather than as something being wrong.
+   */
+  it('says there is no backup yet while the instance has no machine', async () => {
+    const harness = await RouterTestingHarness.create('/services/postgresql-standalone/1/backups');
+
+    flushCommon();
+    harness.detectChanges();
+    flushBackups([{ ...entry('env-default', []), status: null }]);
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.alert-danger')).toBeNull();
+    expect(el.textContent).toContain('No backup yet');
   });
 
   function backup(label: string, type: string) {
@@ -389,7 +427,7 @@ describe('PostgresqlStandaloneView', () => {
       stanza: 'tenant1_default_orders',
       status: { code: 0, message: 'ok', backupRunning: false },
       backups,
-      error: null,
+      error: false,
     };
   }
 

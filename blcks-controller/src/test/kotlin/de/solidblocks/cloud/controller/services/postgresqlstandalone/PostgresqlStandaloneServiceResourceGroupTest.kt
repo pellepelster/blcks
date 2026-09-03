@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.services.postgresqlstandalone
 
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.StorageConstants
 import de.solidblocks.base.StorageType
 import de.solidblocks.base.entities.ServerResourceId
@@ -18,7 +19,10 @@ import de.solidblocks.cloud.controller.service.model.MetricChartStyle
 import de.solidblocks.cloud.controller.service.model.MetricsQueryContext
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
+import de.solidblocks.cloud.controller.testsupport.seedBackupRepository
+import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.ModelConstants
+import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
@@ -28,6 +32,7 @@ import de.solidblocks.provisioner.libvirt.LibvirtVmLookup
 import de.solidblocks.provisioner.postgresql.database.PostgresqlDatabase
 import de.solidblocks.provisioner.postgresql.grant.PostgresqlDatabaseGrant
 import de.solidblocks.provisioner.postgresql.user.PostgresqlUser
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
@@ -78,8 +83,7 @@ class PostgresqlStandaloneServiceResourceGroupTest
          */
         @Test
         fun `the roles fingerprint the same however often the group is built`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.serviceFixture()
-            secretService.create(SecretType.ServicePostgresqlSuperuserPassword, fixture.serviceEnvironment.id, "instance-secret")
+            val fixture = postgresFixture(modelTestbed)
             // the fixture's document names no version, and a manager refuses to read one without
             val version =
                 modelTestbed.servicesRepository
@@ -108,10 +112,7 @@ class PostgresqlStandaloneServiceResourceGroupTest
 
         @Test
         fun `a deployment on a server installs the instance below the volume root`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.serviceFixture()
-            // the password the manager creates on create; the fixture's service was written by the
-            // repository, which knows nothing about service types
-            secretService.create(SecretType.ServicePostgresqlSuperuserPassword, fixture.serviceEnvironment.id, "instance-secret")
+            val fixture = postgresFixture(modelTestbed)
             val version =
                 modelTestbed.servicesRepository
                     .update(fixture.service.id, mapOf(PostgresqlStandaloneServiceConfig.VERSION to "17"), adminPermissions())!!
@@ -174,24 +175,8 @@ class PostgresqlStandaloneServiceResourceGroupTest
          * manager mints on create has to be there already: the fixture's service was written by
          * the repository, which knows nothing about service types.
          */
-        private fun postgresRole(
-            modelTestbed: ModelTestbed,
-            fixture: ModelTestbed.ServiceFixture,
-        ): PostgresStandaloneRole {
-            val version =
-                modelTestbed.servicesRepository
-                    .update(fixture.service.id, mapOf(PostgresqlStandaloneServiceConfig.VERSION to "17"), adminPermissions())!!
-                    .configurationVersion!!
-
-            val deployment =
-                modelTestbed.deploymentsRepository.create(
-                    fixture.service.id,
-                    fixture.environment.id,
-                    adminPermissions(),
-                    version = version,
-                )
-
-            return postgresqlStandaloneService
+        private fun postgresRole(deployment: DeploymentEntity): PostgresStandaloneRole =
+            postgresqlStandaloneService
                 .createResourceGroup(deployment)
                 .resources
                 .single()
@@ -199,19 +184,103 @@ class PostgresqlStandaloneServiceResourceGroupTest
                 .roles(TestRuntimeContext(machineRuntime("/dev/vdb")))
                 .filterIsInstance<PostgresStandaloneRole>()
                 .single()
+
+        /**
+         * The fixture's service with everything a deployment of this type needs: the superuser
+         * password the manager mints on create - the fixture's service was written by the
+         * repository, which knows nothing about service types - and the environment's repository,
+         * which an instance of this type always has.
+         */
+        private fun postgresFixture(modelTestbed: ModelTestbed): ModelTestbed.ServiceFixture {
+            val fixture = modelTestbed.serviceFixture()
+            secretService.create(SecretType.ServicePostgresqlSuperuserPassword, fixture.serviceEnvironment.id, "instance-secret")
+            seedBackupRepository(secretService, fixture.environment.id)
+            return fixture
+        }
+
+        /** The configuration a deploy of this type is handed; its version names the secrets to mint. */
+        private val deployConfiguration = mapOf<String, Any>(PostgresqlStandaloneServiceConfig.VERSION to "17")
+
+        /** A deployment of the fixture's service at the version the role tests roll out. */
+        private fun deployment(
+            modelTestbed: ModelTestbed,
+            fixture: ModelTestbed.ServiceFixture,
+        ): DeploymentEntity {
+            val version =
+                modelTestbed.servicesRepository
+                    .update(fixture.service.id, mapOf(PostgresqlStandaloneServiceConfig.VERSION to "17"), adminPermissions())!!
+                    .configurationVersion!!
+
+            return modelTestbed.deploymentsRepository.create(
+                fixture.service.id,
+                fixture.environment.id,
+                adminPermissions(),
+                version = version,
+            )
         }
 
         /**
          * An installation with no aws account registered provisions no bucket, so the environment
-         * has no writer for one. The instance runs all the same - it is a deployment that fails
-         * that costs the tenant their service, not a repository that is missing.
+         * has no writer for one. An instance of this type always backs up, so such a deployment is
+         * refused: it would hold the only copy of its data, and the machine would carry no
+         * pgBackRest to say so with.
          */
         @Test
-        fun `an environment without object storage deploys an instance without backups`(modelTestbed: ModelTestbed) {
+        fun `a deployment into an environment without object storage is refused`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+
+            val exception =
+                shouldThrow<ValidationErrorsException> {
+                    postgresqlStandaloneService.beforeDeploy(fixture.serviceEnvironment, deployConfiguration, adminPermissions())
+                }
+
+            exception.errors.single().code shouldBe ErrorCodes.REJECTED
+            exception.errors.single().message shouldContain "no object storage"
+            // refused before anything was minted, so a retry after the bucket is there is a
+            // deployment that mints its secrets for the first time
+            secretService.get(SecretType.ServicePostgresqlSuperuserPassword, fixture.serviceEnvironment.id) shouldBe null
+        }
+
+        /** Backups are encrypted or they are not taken; the passphrase is not optional either. */
+        @Test
+        fun `a deployment into an environment without a passphrase is refused`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            secretService.create(SecretType.EnvironmentAwsAccessKeyId, fixture.environment.id, "AKIAEXAMPLE")
+            secretService.create(SecretType.EnvironmentAwsSecretAccessKey, fixture.environment.id, "bucket-writer-secret")
+
+            // the passphrase the environment mints on create is not there either: this fixture's
+            // environment was written by the repository, which mints nothing
+            shouldThrow<ValidationErrorsException> {
+                postgresqlStandaloneService.beforeDeploy(fixture.serviceEnvironment, deployConfiguration, adminPermissions())
+            }.errors
+                .single()
+                .code shouldBe ErrorCodes.REJECTED
+        }
+
+        /**
+         * The refusal above is the early one, on the deploy request. A repository the environment
+         * loses afterwards fails the apply of the deployment it already has, rather than quietly
+         * rolling out an instance that does not back up.
+         */
+        @Test
+        fun `building the roles fails when the environment lost its repository`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
             secretService.create(SecretType.ServicePostgresqlSuperuserPassword, fixture.serviceEnvironment.id, "instance-secret")
 
-            postgresRole(modelTestbed, fixture).pgbackrest shouldBe null
+            shouldThrow<IllegalStateException> {
+                postgresRole(deployment(modelTestbed, fixture))
+            }.message shouldContain "nowhere to back up to"
+        }
+
+        /** Nothing is refused when the environment has its repository. */
+        @Test
+        fun `a deployment into an environment with object storage mints the instance secrets`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            seedBackupRepository(secretService, fixture.environment.id)
+
+            postgresqlStandaloneService.beforeDeploy(fixture.serviceEnvironment, deployConfiguration, adminPermissions())
+
+            secretService.get(SecretType.ServicePostgresqlSuperuserPassword, fixture.serviceEnvironment.id).shouldNotBeNull()
         }
 
         /**
@@ -220,13 +289,9 @@ class PostgresqlStandaloneServiceResourceGroupTest
          */
         @Test
         fun `an instance backs up to the bucket of its environment`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.serviceFixture()
-            secretService.create(SecretType.ServicePostgresqlSuperuserPassword, fixture.serviceEnvironment.id, "instance-secret")
-            secretService.create(SecretType.EnvironmentAwsAccessKeyId, fixture.environment.id, "AKIAEXAMPLE")
-            secretService.create(SecretType.EnvironmentAwsSecretAccessKey, fixture.environment.id, "bucket-writer-secret")
-            secretService.create(SecretType.EnvironmentBackupEncryptionKey, fixture.environment.id, "repository-passphrase")
+            val fixture = postgresFixture(modelTestbed)
 
-            val pgbackrest = postgresRole(modelTestbed, fixture).pgbackrest.shouldNotBeNull()
+            val pgbackrest = postgresRole(deployment(modelTestbed, fixture)).pgbackrest.shouldNotBeNull()
 
             pgbackrest.bucket shouldBe ModelConstants.bucketName(fixture.environment)
             pgbackrest.key shouldBe "AKIAEXAMPLE"
@@ -243,21 +308,9 @@ class PostgresqlStandaloneServiceResourceGroupTest
                 "/services/${fixture.service.resourceId.id}/pgbackrest/17"
         }
 
-        /** Backups are encrypted or they are not taken; the passphrase is not optional. */
-        @Test
-        fun `an environment without a passphrase deploys an instance without backups`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.serviceFixture()
-            secretService.create(SecretType.ServicePostgresqlSuperuserPassword, fixture.serviceEnvironment.id, "instance-secret")
-            secretService.create(SecretType.EnvironmentAwsAccessKeyId, fixture.environment.id, "AKIAEXAMPLE")
-            secretService.create(SecretType.EnvironmentAwsSecretAccessKey, fixture.environment.id, "bucket-writer-secret")
-
-            postgresRole(modelTestbed, fixture).pgbackrest shouldBe null
-        }
-
         @Test
         fun `the shipper reads the unit the role installs for the version that was chosen`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.serviceFixture()
-            secretService.create(SecretType.ServicePostgresqlSuperuserPassword, fixture.serviceEnvironment.id, "instance-secret")
+            val fixture = postgresFixture(modelTestbed)
             val version =
                 modelTestbed.servicesRepository
                     .update(fixture.service.id, mapOf(PostgresqlStandaloneServiceConfig.VERSION to "16"), adminPermissions())!!
@@ -313,8 +366,7 @@ class PostgresqlStandaloneServiceResourceGroupTest
          */
         @Test
         fun `the databases and users the configuration names are provisioned inside the instance`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.serviceFixture()
-            secretService.create(SecretType.ServicePostgresqlSuperuserPassword, fixture.serviceEnvironment.id, "instance-secret")
+            val fixture = postgresFixture(modelTestbed)
             val version =
                 modelTestbed.servicesRepository
                     .update(
@@ -395,8 +447,7 @@ class PostgresqlStandaloneServiceResourceGroupTest
          */
         @Test
         fun `a user two databases share is one role with a grant on each`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.serviceFixture()
-            secretService.create(SecretType.ServicePostgresqlSuperuserPassword, fixture.serviceEnvironment.id, "instance-secret")
+            val fixture = postgresFixture(modelTestbed)
             val version =
                 modelTestbed.servicesRepository
                     .update(

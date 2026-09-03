@@ -1,10 +1,12 @@
 package de.solidblocks.cloud.backend.deployment
 
+import de.solidblocks.base.entities.EntityId
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.controller.service.model.DeploymentHealthContext
 import de.solidblocks.cloud.controller.service.model.DeploymentUnreachableException
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.ssh.HostVerification
 import de.solidblocks.ssh.SSHClient
 import de.solidblocks.ssh.SSHKeyUtils
@@ -26,6 +28,7 @@ internal class SshDeploymentHealthContext(
     override val deployment: DeploymentEntity,
     override val configuration: Map<String, Any>,
     private val serverService: ServerService,
+    private val deploymentSecretService: DeploymentSecretService,
     /** The job's own [de.solidblocks.cloud.controller.jobs.BaseEntityJob.checkInterrupted]. */
     private val onCheckInterrupted: (String) -> Unit,
 ) : DeploymentHealthContext,
@@ -33,6 +36,11 @@ internal class SshDeploymentHealthContext(
     private val logger = KotlinLogging.logger {}
 
     private var client: SSHClient? = null
+
+    override fun <ID : EntityId> secret(
+        type: SecretType<ID>,
+        scope: ID,
+    ): String? = deploymentSecretService.secret(deployment.id, type, scope)
 
     override fun <T> forwardPort(
         remotePort: Int,

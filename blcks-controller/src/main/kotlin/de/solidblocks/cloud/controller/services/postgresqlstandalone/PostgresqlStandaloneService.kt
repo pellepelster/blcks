@@ -17,6 +17,7 @@ import de.solidblocks.cloud.api.ensureDataVolumeDevice
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.api.resources.BaseInfrastructureResource
 import de.solidblocks.cloud.api.resources.ResourceGroup
+import de.solidblocks.cloud.backend.deployment.DeploymentSecretService
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.backend.takeout.TakeoutZipSink
 import de.solidblocks.cloud.controller.providers.ServerResourcesFactoryRegistry
@@ -54,8 +55,10 @@ import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.Postg
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig.Companion.USERS
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig.Companion.VERSION
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig.Companion.WRITE
+import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
+import de.solidblocks.cloud.model.references.EnvironmentEntityReference
 import de.solidblocks.cloud.model.references.TenantEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -85,6 +88,7 @@ class PostgresqlStandaloneService(
     private val serverService: ServerService,
     private val serverResourcesFactoryRegistry: ServerResourcesFactoryRegistry,
     private val secretService: SecretService,
+    private val deploymentSecretService: DeploymentSecretService,
     private val victoriaLogsProperties: VictoriaLogsProperties,
     private val logsTokenMinter: LogsTokenMinter,
     private val postgresqlDump: PostgresqlDump,
@@ -321,49 +325,76 @@ class PostgresqlStandaloneService(
     }
 
     /**
-     * Mints what this environment's instance runs with: its superuser password, and one password
-     * per login role the configuration names.
+     * What this environment's instance runs with: its superuser password, and one password per
+     * login role the configuration names.
+     *
+     * The set of role passwords follows the configuration, so it is the configuration of the
+     * version being deployed that decides which ones a deployment mints and pins - a role added
+     * later belongs to the version that added it, and to no rollout before that one.
+     *
+     * The instances of two environments are two clusters with two sets of roles, so none of these
+     * is shared between them.
+     */
+    override fun secrets(
+        serviceEnvironment: ServiceEnvironmentEntity,
+        configuration: Map<String, Any>,
+    ): List<SecretType<ServiceEnvironmentId>> =
+        listOf(SecretType.ServicePostgresqlSuperuserPassword) +
+            PostgresqlStandaloneServiceConfig.from(configuration).roleNames().map { ServicePostgresqlUserPassword(it) }
+
+    /**
+     * Refuses an environment that cannot back up, then mints the secrets that are not there yet.
      *
      * Every deployment of the pair runs this, and only the first has anything to create - a
      * redeployment and a replacement machine both have to come up with the password the clients
      * already hold. A role added to the configuration later gets its password on the deployment
      * that rolls the change out, which is also when the instance learns about the role.
      *
-     * The instances of two environments are two clusters with two sets of roles, so none of these
-     * is shared between them.
+     * The repository is checked here and not only where the roles are built, because this runs in
+     * the transaction that creates the deployment: the deploy request is refused with a validation
+     * error and leaves no deployment behind, instead of a rollout that boots a machine and only
+     * then finds it has nowhere to back up to.
      */
     override fun beforeDeploy(
         serviceEnvironment: ServiceEnvironmentEntity,
         configuration: Map<String, Any>,
         permissions: ResourcePermissions,
     ) {
-        if (password(serviceEnvironment.id) == null) {
-            secretService.create(
-                SecretType.ServicePostgresqlSuperuserPassword,
-                serviceEnvironment.id,
-                RandomSecrets.urlSafeToken(),
-            )
-        }
+        requireRepository(serviceEnvironment.environment)
 
-        createMissingRolePasswords(serviceEnvironment.id, configuration)
+        secrets(serviceEnvironment, configuration)
+            .filter { secretService.get(it, serviceEnvironment.id) == null }
+            .forEach { secretService.create(it, serviceEnvironment.id, RandomSecrets.urlSafeToken()) }
     }
 
-    private fun createMissingRolePasswords(
-        serviceEnvironment: ServiceEnvironmentId,
-        configuration: Map<String, Any>,
-    ): List<String> =
-        PostgresqlStandaloneServiceConfig
-            .from(configuration)
-            .roleNames()
-            .filter { secretService.get(ServicePostgresqlUserPassword(it), serviceEnvironment) == null }
-            .onEach { secretService.create(ServicePostgresqlUserPassword(it), serviceEnvironment, RandomSecrets.urlSafeToken()) }
-
+    /**
+     * The password of [role] as [deployment] rolled it out, and not whichever generation is active.
+     *
+     * Every password of this type is read through a deployment, because every reader of one is
+     * about a rollout: what the instance was given, what a client of that instance can connect
+     * with, what the console shows beside it. A rotation mints a generation the running instance
+     * has never been told, and it is the deployment of the next configuration version that gives
+     * it one - so reading the newest generation here would hand out a password that does not open
+     * the cluster it names.
+     */
     fun rolePassword(
-        id: ServiceEnvironmentId,
+        deployment: DeploymentEntity,
         role: String,
-    ): String? = secretService.get(ServicePostgresqlUserPassword(role), id)
+    ): String? = deploymentSecret(deployment, ServicePostgresqlUserPassword(role))
 
-    fun password(id: ServiceEnvironmentId): String? = secretService.get(SecretType.ServicePostgresqlSuperuserPassword, id)
+    /** The superuser password as [deployment] rolled it out; see [rolePassword]. */
+    fun password(deployment: DeploymentEntity): String? = deploymentSecret(deployment, SecretType.ServicePostgresqlSuperuserPassword)
+
+    private fun deploymentSecret(
+        deployment: DeploymentEntity,
+        type: SecretType<ServiceEnvironmentId>,
+    ): String? = deploymentSecretService.secret(deployment.id, type, serviceEnvironment(deployment).id)
+
+    /** The lookup a resource of [deployment] names [type] with, pinned the same way. */
+    private fun secretLookup(
+        deployment: DeploymentEntity,
+        type: SecretType<ServiceEnvironmentId>,
+    ): SecretLookup<ServiceEnvironmentId> = deploymentSecretService.lookup(deployment.id, type, serviceEnvironment(deployment).id)
 
     /**
      * The pair a deployment belongs to, which is the scope its passwords are kept under. Always
@@ -376,7 +407,7 @@ class PostgresqlStandaloneService(
     private fun postgresExporterRole(deployment: DeploymentEntity): PostgresExporterRole? {
         if (victoriaLogsProperties.effectiveMetricsIngestUrl == null) return null
 
-        val password = password(serviceEnvironment(deployment).id) ?: return null
+        val password = password(deployment) ?: return null
         val encoded = URLEncoder.encode(password, Charsets.UTF_8)
 
         return PostgresExporterRole("postgresql://$SUPERUSER:$encoded@localhost:$PORT/postgres?sslmode=disable")
@@ -497,17 +528,16 @@ class PostgresqlStandaloneService(
         // The linked instance is the one in this deployment's environment, so the credentials
         // handed over are that environment's - a service linked in staging never learns the
         // production password.
-        val serviceEnvironment = serviceEnvironment(deployment)
         val password =
-            password(serviceEnvironment.id)
-                ?: throw IllegalStateException("${serviceEnvironment.logText()} has no superuser password")
+            password(deployment)
+                ?: throw IllegalStateException("${deployment.logText()} has no superuser password")
 
         val databases =
             PostgresqlStandaloneServiceConfig.from(configuration).databases.associate { database ->
                 val admin = PostgresqlStandaloneServiceConfig.adminUser(database.name)
                 val adminPassword =
-                    rolePassword(serviceEnvironment.id, admin)
-                        ?: throw IllegalStateException("${serviceEnvironment.logText()} has no password for '$admin'")
+                    rolePassword(deployment, admin)
+                        ?: throw IllegalStateException("${deployment.logText()} has no password for '$admin'")
                 databaseGroupId(database.name) to
                     mapOf(
                         DATABASE_VARIABLE to database.name,
@@ -585,7 +615,7 @@ class PostgresqlStandaloneService(
                 sshPrivateKey,
                 SecretLookup(SecretType.ServerSshHostPublicKey, server.id),
                 SUPERUSER,
-                SecretLookup(SecretType.ServicePostgresqlSuperuserPassword, serviceEnvironment(deployment).id),
+                secretLookup(deployment, SecretType.ServicePostgresqlSuperuserPassword),
                 PORT,
             )
 
@@ -597,12 +627,11 @@ class PostgresqlStandaloneService(
         instance: PostgresqlInstance,
         roles: AnsibleRoles,
     ): List<BaseInfrastructureResource<*>> {
-        val serviceEnvironment = serviceEnvironment(deployment)
         val config = config(deployment)
 
         val allRoles = mutableMapOf<String, PostgresqlUser>()
 
-        fun role(name: String) = allRoles.getOrPut(name) { postgresqlUser(serviceEnvironment.id, name, instance, roles) }
+        fun role(name: String) = allRoles.getOrPut(name) { postgresqlUser(deployment, name, instance, roles) }
 
         val grants = mutableListOf<PostgresqlDatabaseGrant>()
         val databases =
@@ -643,20 +672,19 @@ class PostgresqlStandaloneService(
     }
 
     private fun postgresqlUser(
-        serviceEnvironment: ServiceEnvironmentId,
+        deployment: DeploymentEntity,
         name: String,
         instance: PostgresqlInstance,
         roles: AnsibleRoles,
-    ) = PostgresqlUser(name, SecretLookup(ServicePostgresqlUserPassword(name), serviceEnvironment), instance, setOf(roles))
+    ) = PostgresqlUser(name, secretLookup(deployment, ServicePostgresqlUserPassword(name)), instance, setOf(roles))
 
     private fun postgresRole(
         deployment: DeploymentEntity,
         version: Int,
     ): PostgresStandaloneRole {
-        val serviceEnvironment = serviceEnvironment(deployment)
         val password =
-            password(serviceEnvironment.id)
-                ?: throw IllegalStateException("${serviceEnvironment.logText()} has no superuser password")
+            password(deployment)
+                ?: throw IllegalStateException("${deployment.logText()} has no superuser password")
 
         return PostgresStandaloneRole(
             id = ModelConstants.postgresInstanceId(deployment),
@@ -669,7 +697,7 @@ class PostgresqlStandaloneService(
     }
 
     /**
-     * Where the instance backs up to, or null when there is nowhere to back it up to.
+     * Where the instance backs up to. Every instance of this type has one; see [requireRepository].
      *
      * The repository is the environment's own bucket, written with the environment's own IAM user
      * - the key provisioned together with that bucket, and never the account credential the
@@ -677,10 +705,11 @@ class PostgresqlStandaloneService(
      * the passphrase are read per environment, because one environment's backups are not
      * another's: a repository is only as separate as the credential that reaches it.
      *
-     * Null when the environment has no bucket writer or no passphrase. An installation with no
-     * aws provider registered provisions no bucket at all, and the instance then runs with no
-     * backups rather than failing to deploy - but it never runs with backups that are not
-     * encrypted, so a missing passphrase turns the repository off as well.
+     * Throws when the environment has no bucket writer or no passphrase - a repository is
+     * encrypted or it is not written, so a missing passphrase is as fatal as a missing bucket.
+     * The deploy request that created this deployment was refused for the same reason, so a throw
+     * here is a repository the environment lost between that request and this rollout: the apply
+     * fails and the instance keeps the configuration it has, which still backs up.
      *
      * The path inside the bucket follows the tenant tree a machine's storage follows, so the
      * instances sharing this bucket never write into each other's repository and a restore onto a
@@ -694,27 +723,72 @@ class PostgresqlStandaloneService(
     private fun pgbackrestConfig(
         deployment: DeploymentEntity,
         version: Int,
-    ): PgbackrestS3Config? {
+    ): PgbackrestS3Config {
         val environment = deployment.environment
 
-        val key = secretService.get(SecretType.EnvironmentAwsAccessKeyId, environment.id)
-        val keySecret = secretService.get(SecretType.EnvironmentAwsSecretAccessKey, environment.id)
-        val cipherPass = secretService.get(SecretType.EnvironmentBackupEncryptionKey, environment.id)
-
-        if (key == null || keySecret == null || cipherPass == null) {
-            logger.debug { "${environment.logText()} has no encrypted object storage, ${deployment.logText()} deploys without backups" }
-            return null
-        }
+        val repository =
+            repositoryCredentials(environment)
+                ?: throw IllegalStateException(
+                    "${environment.logText()} has no encrypted object storage, so ${deployment.logText()} has nowhere to back up to",
+                )
 
         return PgbackrestS3Config(
             bucket = ModelConstants.bucketName(environment),
-            key = key,
-            keySecret = keySecret,
-            cipherPass = cipherPass,
+            key = repository.key,
+            keySecret = repository.keySecret,
+            cipherPass = repository.cipherPass,
             region = awsConfiguration.region,
             repoPath = ModelConstants.pgbackrestRepositoryPath(deployment, version),
         )
     }
+
+    /**
+     * Refuses the deploy when [environment] has nothing to back up to.
+     *
+     * An instance of this type always backs up. A database deployed without a repository holds
+     * the only copy of its data and gives a restore nothing to read, and blcks would have no way
+     * to say so afterwards: the machine carries no pgBackRest, so every later read of its backups
+     * fails on the missing command rather than on the missing repository. A deployment that never
+     * happens is the one outcome a tenant can still act on.
+     *
+     * The bucket and its writer are provisioned with the environment, so this is an installation
+     * with no aws provider registered rather than a request that got something wrong - which is
+     * why the error is a manager's own refusal and names no field.
+     */
+    private fun requireRepository(environment: EnvironmentEntityReference) {
+        if (repositoryCredentials(environment) != null) return
+
+        throw ValidationErrorsException(
+            listOf(
+                ErrorMessage(
+                    ErrorCodes.REJECTED,
+                    "",
+                    "environment '${environment.name.name}' has no object storage to back up to, so a " +
+                        "'$TYPE' service cannot be deployed into it",
+                ),
+            ),
+        )
+    }
+
+    /**
+     * What reaches the environment's repository, or null when one of the three is missing. The
+     * bucket writer is provisioned with the bucket, so an installation with no aws provider has
+     * neither; the passphrase is minted with the environment, because a repository is encrypted or
+     * it is not written.
+     */
+    private fun repositoryCredentials(environment: EnvironmentEntityReference): RepositoryCredentials? {
+        val key = secretService.get(SecretType.EnvironmentAwsAccessKeyId, environment.id) ?: return null
+        val keySecret = secretService.get(SecretType.EnvironmentAwsSecretAccessKey, environment.id) ?: return null
+        val cipherPass = secretService.get(SecretType.EnvironmentBackupEncryptionKey, environment.id) ?: return null
+
+        return RepositoryCredentials(key, keySecret, cipherPass)
+    }
+
+    private data class RepositoryCredentials(
+        val key: String,
+        val keySecret: String,
+        val cipherPass: String,
+    )
 
     private fun vectorServiceRole(
         deployment: DeploymentEntity,
@@ -761,8 +835,11 @@ class PostgresqlStandaloneService(
     override fun healthCheck(context: DeploymentHealthContext): HealthStatus {
         val serviceEnvironment = serviceEnvironment(context.deployment)
 
+        // Through the context, so the probe uses the generation this deployment rolled out with:
+        // a rotated password belongs to the deployment that will roll it out, and logging in with
+        // it here would report a running instance broken for holding the one it was given.
         val password =
-            password(serviceEnvironment.id) ?: run {
+            context.secret(SecretType.ServicePostgresqlSuperuserPassword, serviceEnvironment.id) ?: run {
                 logger.info { "${serviceEnvironment.logText()} has no superuser password, reporting no health" }
                 return HealthStatus.unknown
             }
@@ -801,10 +878,9 @@ class PostgresqlStandaloneService(
         zip: TakeoutZipSink,
         permissions: ResourcePermissions,
     ) {
-        val serviceEnvironment = serviceEnvironment(deployment)
         val password =
-            password(serviceEnvironment.id)
-                ?: throw IllegalStateException("${serviceEnvironment.logText()} has no superuser password")
+            password(deployment)
+                ?: throw IllegalStateException("${deployment.logText()} has no superuser password")
 
         postgresqlDump.createTakeout(deployment, version(deployment), password, zip)
     }

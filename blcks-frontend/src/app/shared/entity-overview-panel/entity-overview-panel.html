@@ -14,7 +14,7 @@
       }
       @if (status(); as s) {
         <div>
-          <div class="label-mono">{{ t().common.column.status }}</div>
+          <div class="label-mono">{{ t().common.column.provisionerStatus }}</div>
           <div class="font-mono fw-semibold" [class]="statusTone() ?? 'unknown' | statusColor">
             {{ s | statusLabel }}
           </div>
@@ -43,7 +43,7 @@
         <div class="deployment-rollup">
           <div class="label-mono">{{ t().common.column.environment }}</div>
           <div class="label-mono">{{ t().common.column.version }}</div>
-          <div class="label-mono">{{ t().common.column.status }}</div>
+          <div class="label-mono">{{ t().common.column.provisionerStatus }}</div>
           <div class="label-mono">{{ t().common.column.health }}</div>
           @for (row of rows; track row.deployment) {
             <div class="font-mono">

@@ -8,6 +8,7 @@ import de.solidblocks.base.entities.DomainName
 import de.solidblocks.base.entities.DomainResourceId
 import de.solidblocks.base.entities.Entity
 import de.solidblocks.base.entities.EntityId
+import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.LogsAccountId
 import de.solidblocks.base.entities.ResourceGroupId
 import de.solidblocks.base.entities.ResourceGroupName
@@ -141,6 +142,12 @@ class ActivityLogsRepository(
      * roots alone would drop an entry from the log of the entity it was recorded against as soon as
      * someone wrapped it in a scope. Visibility stays a property of the root: a caller who may read
      * the root reads its whole tree.
+     *
+     * [environment] narrows the match to entries recorded in one environment, which is how a
+     * reader of a service that runs in several asks for the log of one of them. It narrows and does
+     * not replace [id]: an entry has to match both, so a service's own lines - a create, an update,
+     * anything the service has without an environment - are not in that log, because they did not
+     * happen in an environment.
      */
     fun list(
         permissions: ResourcePermissions,
@@ -148,13 +155,18 @@ class ActivityLogsRepository(
         page: Int,
         pageSize: Int,
         since: Instant? = null,
+        environment: EnvironmentId? = null,
     ): ActivityLogPage {
         val matched = ACTIVITY_LOG.`as`("matched")
         val matchingRoots =
             DSL
                 .select(matched.ROOT)
                 .from(matched)
-                .where(entitiesFilter(matched, id).and(sinceFilter(matched, since)))
+                .where(
+                    entitiesFilter(matched, id)
+                        .and(sinceFilter(matched, since))
+                        .and(environmentFilter(matched, environment)),
+                )
 
         val permissionConditions = permissionConditions(permissions)
 
@@ -209,6 +221,11 @@ class ActivityLogsRepository(
         .or(log.DEPLOYMENT.eq(id.uuid))
         .or(log.SERVER.eq(id.uuid))
         .or(log.DOMAIN.eq(id.uuid))
+
+    private fun environmentFilter(
+        log: ActivityLog,
+        environment: EnvironmentId?,
+    ) = environment?.let { log.ENVIRONMENT.eq(it.uuid) } ?: DSL.noCondition()
 
     private fun sinceFilter(
         log: ActivityLog,

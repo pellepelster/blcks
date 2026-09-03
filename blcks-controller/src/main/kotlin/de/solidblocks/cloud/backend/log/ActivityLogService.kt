@@ -3,6 +3,7 @@ package de.solidblocks.cloud.backend.log
 import de.solidblocks.base.entities.ActivityLogId
 import de.solidblocks.base.entities.Entity
 import de.solidblocks.base.entities.EntityId
+import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.UserId
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.user.UserService
@@ -77,13 +78,15 @@ class ActivityLogService(
             result
         }
 
+    /** [environment] narrows the log to one environment; see `ActivityLogsRepository.list`. */
     fun logs(
         permissions: ResourcePermissions,
         id: EntityId,
         page: Int = DEFAULT_PAGE,
         pageSize: Int = DEFAULT_PAGE_SIZE,
         since: Instant? = null,
-    ): ActivityLogPage = activityLogsRepository.list(permissions, id, page, pageSize, since)
+        environment: EnvironmentId? = null,
+    ): ActivityLogPage = activityLogsRepository.list(permissions, id, page, pageSize, since, environment)
 
     private fun currentActor(): UserId? {
         val authentication = SecurityContextHolder.getContext().authentication ?: return null

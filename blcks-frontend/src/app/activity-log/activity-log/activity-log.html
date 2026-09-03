@@ -1,15 +1,29 @@
-<blcks-resource-list-section
-  [title]="title()"
-  [subtitle]="subtitle()"
+<div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+  <!-- Only a service hosts a picker; the workspace page and a deployment read one log. -->
+  @if (picksEnvironment()) {
+    <blcks-environment-picker
+      [choices]="environments()"
+      [selected]="selectedEnvironment() ?? ''"
+      (selectedChange)="selectedEnvironmentChange.emit($event)"
+    />
+  }
+  @if (subtitle()) {
+    <span class="text-muted flex-grow-1">{{ subtitle() }}</span>
+  } @else {
+    <span class="flex-grow-1"></span>
+  }
+  <button type="button" class="btn btn-sm btn-outline-secondary" (click)="refresh()">
+    {{ t().common.refresh }}
+  </button>
+</div>
+
+<blcks-resource-list-body
   [loading]="loading()"
   [error]="loadError()"
   [empty]="entries().length === 0"
   [errorText]="t().activityLog.list.errorText"
   [emptyText]="t().activityLog.list.emptyText"
 >
-  <button sectionAction type="button" class="btn btn-sm btn-outline-secondary" (click)="refresh()">
-    {{ t().common.refresh }}
-  </button>
   <thead>
     <tr>
       <th scope="col" class="label-mono">{{ t().activityLog.list.column.time }}</th>
@@ -43,4 +57,4 @@
     [total]="total()"
     (pageChange)="onPageChange($event)"
   />
-</blcks-resource-list-section>
+</blcks-resource-list-body>

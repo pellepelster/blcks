@@ -40,6 +40,7 @@ class DeploymentHealthCheckJob(
     repository: DeploymentsRepository,
     jobConfiguration: SolidblocksDeploymentsConfiguration,
     private val serverService: ServerService,
+    private val deploymentSecretService: DeploymentSecretService,
     // lazy: the registry holds the managers, and a manager reaches back into the services
     @param:Lazy private val serviceManagerRegistry: ServiceManagerRegistry,
     @param:Lazy private val serviceService: ServiceService,
@@ -66,7 +67,13 @@ class DeploymentHealthCheckJob(
         val configuration =
             serviceService.getConfiguration(entity.service.id, adminPermissions(), entity.version).orEmpty()
 
-        return SshDeploymentHealthContext(entity, configuration, serverService, ::checkInterrupted).use { context ->
+        return SshDeploymentHealthContext(
+            entity,
+            configuration,
+            serverService,
+            deploymentSecretService,
+            ::checkInterrupted,
+        ).use { context ->
             try {
                 manager.healthCheck(context)
             } catch (e: JobInterruptedException) {

@@ -68,17 +68,20 @@ export class PostgresqlStandaloneBackups {
   );
 
   /**
-   * Why this environment has nothing to show: the server could not be asked at all (the backend
-   * answers the entry with an `error` rather than failing the whole request), or pgbackrest could
-   * not read the repository - the message is its own wording either way.
+   * The instance could not be asked at all - a machine that is down, an ssh session that failed.
+   * The backend answers the entry with this flag rather than failing the whole request, and keeps
+   * the reason in its own log: it is an ssh or pgbackrest fault that a reader cannot act on.
    */
-  protected readonly problem = computed(() => {
-    const answer = this.backups();
-    if (!answer) {
-      return null;
-    }
-    const status = answer.status;
-    return answer.error ?? (status && !repositoryOk(status.code) ? status.message : null);
+  protected readonly unreachable = computed(() => this.backups()?.error === true);
+
+  /**
+   * The instance answered and pgbackrest cannot read the repository. A state of its own, because
+   * the machine is fine and the backups are not: what to do about it differs. pgbackrest's own
+   * wording stays in the controller log.
+   */
+  protected readonly repositoryProblem = computed(() => {
+    const status = this.backups()?.status;
+    return status !== undefined && status !== null && !repositoryOk(status.code);
   });
 
   protected readonly running = computed(() => this.backups()?.status?.backupRunning === true);

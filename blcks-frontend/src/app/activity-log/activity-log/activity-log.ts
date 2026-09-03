@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { Subject } from 'rxjs';
 
 import {
@@ -7,10 +7,18 @@ import {
   ActivityLogResponse,
 } from '../../api';
 import { Translations } from '../../i18n';
-import { LocalDateTimePipe, Paginator, ResourceListSection, poll } from '../../shared';
+import {
+  EnvironmentPicker,
+  PickableEnvironment,
+} from '../../services/environment-picker/environment-picker';
+import { LocalDateTimePipe, Paginator, poll } from '../../shared';
+import { ResourceListBody } from '../../shared/resource-list/resource-list-body';
 
 const PAGE_SIZE = 50;
 const REFRESH_INTERVAL_MS = 10_000;
+
+/** No environment has been seen yet, which no selection can be - undefined is "every environment". */
+const FIRST_RUN = Symbol('first run');
 
 /**
  * The activity log of one scope, newest first: what blcks did, against which resource, and how
@@ -23,10 +31,13 @@ const REFRESH_INTERVAL_MS = 10_000;
  *
  * A page holds `PAGE_SIZE` root entries, each followed by its own sub-entries indented under it,
  * so a multi-step operation reads as one block instead of a run of unrelated lines.
+ *
+ * No section head: the toolbar carries the environment picker and the refresh button, in the
+ * place every other tab of a service puts them.
  */
 @Component({
   selector: 'blcks-activity-log',
-  imports: [ResourceListSection, LocalDateTimePipe, Paginator],
+  imports: [ResourceListBody, EnvironmentPicker, LocalDateTimePipe, Paginator],
   templateUrl: './activity-log.html',
 })
 export class ActivityLog {
@@ -38,9 +49,35 @@ export class ActivityLog {
    * workspace-wide page wants; a tab passes the service or the deployment it is the tab of.
    */
   readonly entityId = input<string>();
-  /** The section head's label; empty leaves the head a rule carrying the refresh button. */
-  readonly title = input('');
+
+  /** What the log is about, shown beside the toolbar; empty leaves the toolbar to itself. */
   readonly subtitle = input('');
+
+  /**
+   * The environments to pick between, empty for a host that reads one log. A service runs in
+   * several and each has a log of its own - what its rollout did there, and what has happened to
+   * it since - so a reader of one of them has to say which.
+   */
+  readonly environments = input<PickableEnvironment[]>([]);
+
+  /**
+   * The environment the log is narrowed to. Null or empty is the whole scope, which is what the
+   * host's "every environment" choice selects - a service's own lines happened in no environment
+   * and are only in that one.
+   */
+  readonly selectedEnvironment = input<string | null>(null);
+
+  readonly selectedEnvironmentChange = output<string>();
+
+  /** A host that offers no environments has nothing to pick between. */
+  protected readonly picksEnvironment = computed(() => this.environments().length > 0);
+
+  /**
+   * The environment a read narrows to, undefined for the whole scope. Null and the empty id of
+   * the "every environment" choice both mean the same thing, so they read as the same value and
+   * moving between them is not a change.
+   */
+  private readonly environment = computed(() => this.selectedEnvironment() || undefined);
 
   protected readonly loading = signal(true);
   protected readonly loadError = signal(false);
@@ -71,6 +108,9 @@ export class ActivityLog {
   /** A page change and the refresh button both ask for the next read now, not on the next tick. */
   private readonly reload = new Subject<void>();
 
+  /** What the picker stood at when it was last seen; [FIRST_RUN] until it has been. */
+  private lastEnvironment: string | undefined | typeof FIRST_RUN = FIRST_RUN;
+
   /**
    * The log grows on its own while the page is open, so it is polled rather than loaded. Started
    * here rather than in `ngOnInit`, which is no injection context: the first read is a timer
@@ -84,14 +124,38 @@ export class ActivityLog {
       { loading: this.loading, error: this.loadError, value: this.pageData },
       this.reload,
     );
+
+    // A different environment is a different log, so it is read at once and from its first page
+    // rather than from whichever page the previous one was on. Not on the first run: the poll's
+    // own first tick reads that one, and a second read of it would only be a wasted request.
+    effect(() => {
+      const environment = this.environment();
+      const changed = this.lastEnvironment !== FIRST_RUN && this.lastEnvironment !== environment;
+      this.lastEnvironment = environment;
+
+      if (changed) {
+        this.page.set(0);
+        this.reload.next();
+      }
+    });
   }
 
-  /** The scoped endpoint when there is a scope, the workspace-wide one when there is not. */
+  /**
+   * The scoped endpoint when there is a scope, the workspace-wide one when there is not. The
+   * chosen environment narrows the scoped read; the workspace-wide one takes no environment,
+   * because nothing there offers one to pick.
+   */
   private read() {
     const entityId = this.entityId();
     return entityId === undefined
       ? this.activityLogService.listTenantActivityLog(this.page(), PAGE_SIZE)
-      : this.activityLogService.listActivityLog(entityId, this.page(), PAGE_SIZE);
+      : this.activityLogService.listActivityLog(
+          entityId,
+          this.page(),
+          PAGE_SIZE,
+          undefined,
+          this.environment(),
+        );
   }
 
   protected onPageChange(page: number): void {

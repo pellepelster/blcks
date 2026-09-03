@@ -20,12 +20,14 @@ import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.controller.testsupport.createPage
 import de.solidblocks.cloud.controller.testsupport.permissions
+import de.solidblocks.cloud.controller.testsupport.seedBackupRepository
 import de.solidblocks.cloud.controller.testsupport.seedServerType
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.connect.ConnectNetwork
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.tenants.TenantEntity
+import de.solidblocks.core.secret.SecretService
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
@@ -52,6 +54,7 @@ class ConnectServiceTest
         private val environmentService: EnvironmentService,
         private val tenantService: TenantService,
         private val tenantProvisioner: TenantProvisioner,
+        private val secretService: SecretService,
     ) {
         @MockitoBean
         val jobManager: JobManager = mock()
@@ -336,6 +339,7 @@ class ConnectServiceTest
             environmentName: String,
         ) {
             val environment = environmentService.create(fixture.tenant.id, environmentName, false, fixture.tenant.permissions)
+            seedBackupRepository(secretService, environment.id)
             val deployment =
                 deploymentService.create(fixture.service, environment.id, null, fixture.tenant.permissions, fixture.serverType)
 
@@ -359,6 +363,7 @@ class ConnectServiceTest
             val tenant = provisionTenant()
             val serverType = seedServerType(providerService, serverTypeService, "cx21-${newId()}".take(20))
             val environment = environmentService.getDefault(tenant.id, tenant.permissions)!!
+            seedBackupRepository(secretService, environment.id)
 
             val service = serviceService.create(tenant.id, type, "svc", configuration, tenant.permissions)
             val deployment = deploymentService.create(service.id, environment.id, null, tenant.permissions, serverType.id)

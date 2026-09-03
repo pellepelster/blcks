@@ -17,9 +17,11 @@
   } @else if (loadError()) {
     <div class="alert alert-danger" role="alert">{{ t().postgresql.backups.errorText }}</div>
   } @else if (backups(); as backups) {
-    @if (problem(); as problem) {
+    @if (unreachable()) {
+      <div class="alert alert-danger" role="alert">{{ t().postgresql.backups.errorText }}</div>
+    } @else if (repositoryProblem()) {
       <div class="alert alert-danger" role="alert">
-        {{ t().postgresql.backups.repositoryProblem }} <span class="font-mono">{{ problem }}</span>
+        {{ t().postgresql.backups.repositoryProblem }}
       </div>
     }
 

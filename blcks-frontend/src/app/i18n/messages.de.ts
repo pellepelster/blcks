@@ -35,6 +35,7 @@ export const de: Messages = {
     column: {
       name: 'Name',
       status: 'Status',
+      provisionerStatus: 'Provisioner-Status',
       health: 'Verfügbarkeit',
       type: 'Typ',
       value: 'Wert',
@@ -140,6 +141,7 @@ export const de: Messages = {
     service: {
       subtitle:
         'Was sich an diesem Service und an jedem seiner Deployments geändert hat, neueste zuerst.',
+      allEnvironments: 'alle',
     },
     deployment: {
       subtitle: 'Was sich an diesem Deployment geändert hat, neueste zuerst.',
@@ -368,7 +370,8 @@ export const de: Messages = {
       errorText: 'Die Backups konnten nicht gelesen werden.',
       notDeployed: 'Dieser Service ist hier nicht deployt, es gibt also kein Repository zu lesen.',
       emptyText: 'Noch kein Backup. Das erste wird kurz nach dem Deployment der Instanz erstellt.',
-      repositoryProblem: 'Das Backup-Repository kann nicht gelesen werden:',
+      repositoryProblem:
+        'Das Backup-Repository dieser Instanz kann nicht gelesen werden. Bitte einen Operator darum, es zu prüfen.',
       running: 'ein Backup läuft',
       failed: 'fehlgeschlagen',
       type: { full: 'vollständig', diff: 'differenziell', incr: 'inkrementell' },
