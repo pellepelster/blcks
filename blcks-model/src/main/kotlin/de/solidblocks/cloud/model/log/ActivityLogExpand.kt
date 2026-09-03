@@ -8,6 +8,7 @@ import de.solidblocks.base.entities.ResourceGroupId
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantId
+import de.solidblocks.cloud.model.User
 import de.solidblocks.cloud.model.artifacts.ArtifactEntity
 import de.solidblocks.cloud.model.connect.ConnectDeviceEntity
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
@@ -78,6 +79,10 @@ fun Entity<*>.expand(): ExpandedEntity =
         // A device belongs to a tenant and to nothing smaller, so the tenant is the whole
         // scope; which device it was is in the message, through its logText.
         is ConnectDeviceEntity -> ExpandedEntity(tenant = tenant.id)
+
+        // A user belongs to a tenant and to nothing smaller. The name of a user is PII, so the
+        // message names the user by its resource id and not through logText.
+        is User -> ExpandedEntity(tenant = tenant)
 
         is ServerEntity -> ExpandedEntity(server = id)
         is TenantServerEntity -> ExpandedEntity(tenant = tenant.id, server = id)

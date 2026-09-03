@@ -19,6 +19,11 @@ readers see most often in the wrong place, and what to write in their place.
 **tenant** - A customer account. A tenant holds resource groups, environments,
 domains and users. Every stored row belongs to one tenant.
 
+**account** - The word for a tenant in the text that a tenant reads. Write
+**tenant** in the model, in the API, in the code and in this documentation, and
+write **account** only where the reader is the tenant, such as an activity log
+line. The thing is the same thing.
+
 **user** - A person who signs in to the console. A user belongs to one tenant.
 Keycloak holds the login, and blcks holds the user row.
 

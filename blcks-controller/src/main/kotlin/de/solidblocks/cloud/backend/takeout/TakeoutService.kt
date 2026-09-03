@@ -7,10 +7,12 @@ import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TakeoutId
 import de.solidblocks.cloud.backend.deployment.DeploymentService
+import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.ModelConstants.modelNow
+import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.takeouts.TakeoutEntity
@@ -43,6 +45,7 @@ class TakeoutService(
     private val jobManager: JobManager,
     private val takeoutConfiguration: SolidblocksTakeoutConfiguration,
     private val environment: Environment,
+    private val activityLogService: ActivityLogService,
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -139,6 +142,14 @@ class TakeoutService(
                 }
             }
 
+        // Only a takeout this call made is logged: the two returns above hand back one that
+        // already exists, and it was logged when it was made.
+        activityLogService.log(
+            takeout,
+            ActivityLogSeverity.info,
+            "takeout requested for service '${takeout.service.name.name}' in ${takeout.environment.logText()}",
+        )
+
         scheduleJob(takeout)
         return takeout
     }
@@ -229,12 +240,28 @@ class TakeoutService(
             storage.delete(takeoutBlobPath(takeout))
             repository.markExpired(takeout.id)
             logger.info { "expired ${takeout.logText()}" }
+
+            // The archive is gone and the tenant can no longer download it, so this is a warning
+            // and not an information. The sweep runs with no security context, so it has no actor.
+            activityLogService.log(
+                takeout,
+                ActivityLogSeverity.warning,
+                "takeout for service '${takeout.service.name.name}' expired, the archive was removed",
+            )
         }
 
         val stale = repository.listStaleRunning(staleBefore, adminPermissions())
         stale.forEach { takeout ->
             repository.markFailed(takeout.id, "abandoned: no result after ${takeoutConfiguration.staleMinutes} minutes")
             logger.warn { "reclaimed abandoned ${takeout.logText()}" }
+
+            // Written here and not by the status job: the sweep marks the row failed itself, so
+            // the job that would report the change is no longer running.
+            activityLogService.log(
+                takeout,
+                ActivityLogSeverity.error,
+                "takeout for service '${takeout.service.name.name}' was aborted, the export gave no result",
+            )
         }
     }
 

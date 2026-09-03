@@ -141,7 +141,7 @@ class ServiceService(
 
         activityLogService.scope(
             service,
-            "configuration for ${service.logText()} was updated new version is ${updated.configurationVersion}",
+            "configuration for ${service.logText()} updated to version ${updated.configurationVersion}",
         ) { scope ->
             manager.afterUpdate(service, merged, permissions).forEach {
                 scope.log(it.severity, it.message)
