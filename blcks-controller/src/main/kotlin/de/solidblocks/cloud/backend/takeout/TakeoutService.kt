@@ -260,7 +260,7 @@ class TakeoutService(
             activityLogService.log(
                 takeout,
                 ActivityLogSeverity.error,
-                "takeout service '${takeout.service.name.name}' was aborted, the export gave no result",
+                "takeout for service '${takeout.service.name.name}' was aborted, the export gave no result",
             )
         }
     }
