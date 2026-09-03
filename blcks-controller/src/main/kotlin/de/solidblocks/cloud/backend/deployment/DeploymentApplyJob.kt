@@ -39,11 +39,15 @@ class DeploymentApplyJob(
     /**
      * The machine this deployment runs on, not the deployment itself.
      *
-     * The server's own jobs apply roles to the same machine, and two ansible runs against one host
-     * fight over apt's dpkg lock: the loser fails the play, the run is retried, and the retry
-     * collides again. Naming the machine puts the server's diff and apply and every deployment's
-     * diff and apply on it under one lock, so shedlock lets one of them run and skips the rest
-     * until the next tick.
+     * [de.solidblocks.cloud.backend.server.ServerApplyJob] applies roles to the same machine, and
+     * two ansible runs against one host fight over apt's dpkg lock: the loser fails the play, the
+     * run is retried, and the retry collides again. That job locks on the server, which is the
+     * machine, so naming the machine here puts both applies under one lock and shedlock runs one
+     * and skips the other until its next tick.
+     *
+     * Only the applies. The diff jobs read role markers over ssh and run no package manager, so
+     * they never collided - and holding the machine's lock for them starved the server's own diff,
+     * which is what notices a machine that has gone away and has to be rebuilt.
      *
      * A deployment with no machine - a service that provisions no server - has nothing to share
      * and keeps a lock of its own.
