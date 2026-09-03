@@ -213,6 +213,13 @@ class PagesService(
     ) = listOf(SecretType.PagesAccessKey, SecretType.PagesSecretKey)
 
     /**
+     * Rotating takes the retired key out of use at once, because the publish endpoint reads the
+     * active generation (see [credentials]) - so a `hugo deploy` still configured with the old key
+     * stops publishing, and a key that leaked stops working without waiting for a deployment.
+     */
+    override val supportsSecretRotation = true
+
+    /**
      * Mints the key pair once per environment the page is deployed into.
      *
      * Each half on its own, so a pair that somehow holds one of them keeps it rather than failing

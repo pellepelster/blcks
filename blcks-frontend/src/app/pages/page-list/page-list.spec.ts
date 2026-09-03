@@ -27,7 +27,12 @@ const ENVIRONMENT_STATUS: ServiceEnvironmentStatusResponse[] = [
 function publish(name: string) {
   return {
     type: 'pages',
-    capabilities: { requiresServer: false, supportsTakeout: true, supportsHealthCheck: false },
+    capabilities: {
+      requiresServer: false,
+      supportsTakeout: true,
+      supportsHealthCheck: false,
+      supportsSecretRotation: false,
+    },
     environmentStatus: ENVIRONMENT_STATUS,
     created: '2026-08-09T10:00:00Z',
     domains: [],

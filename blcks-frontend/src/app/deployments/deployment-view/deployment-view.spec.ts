@@ -30,6 +30,7 @@ describe('DeploymentView', () => {
       requiresServer: true,
       supportsTakeout: false,
       supportsHealthCheck: true,
+      supportsSecretRotation: false,
     },
     type = 'java-spring',
   ): Record<string, unknown> {
@@ -60,7 +61,12 @@ describe('DeploymentView', () => {
   }
 
   function flushDeployment(
-    capabilities = { requiresServer: true, supportsTakeout: false, supportsHealthCheck: true },
+    capabilities = {
+      requiresServer: true,
+      supportsTakeout: false,
+      supportsHealthCheck: true,
+      supportsSecretRotation: false,
+    },
     type = 'java-spring',
     overrides: Record<string, unknown> = {},
   ): void {
@@ -113,7 +119,12 @@ describe('DeploymentView', () => {
   it('offers no metrics tab for a type that runs on no server of its own', async () => {
     const harness = await RouterTestingHarness.create('/deployments/1');
 
-    flushDeployment({ requiresServer: false, supportsTakeout: true, supportsHealthCheck: false });
+    flushDeployment({
+      requiresServer: false,
+      supportsTakeout: true,
+      supportsHealthCheck: false,
+      supportsSecretRotation: false,
+    });
     flushLogs();
     harness.detectChanges();
     await harness.fixture.whenStable();
@@ -130,7 +141,12 @@ describe('DeploymentView', () => {
     const harness = await RouterTestingHarness.create('/deployments/1');
 
     flushDeployment(
-      { requiresServer: true, supportsTakeout: true, supportsHealthCheck: true },
+      {
+        requiresServer: true,
+        supportsTakeout: true,
+        supportsHealthCheck: true,
+        supportsSecretRotation: false,
+      },
       'postgresql-standalone',
     );
     flushLogs();
