@@ -55,11 +55,16 @@ read.
    the same transaction as the change, and after the change is known to have happened. A service
    that writes no entry for a mutation is incomplete.
 
-   `UserService` is the one exception, and it stays the only one. `ActivityLogService` reads the
-   acting user through `UserService`, so a user service that writes entries makes a cycle that the
-   container cannot build. `TenantProvisioner` writes the entry for the user, and it is the only
-   place that makes a user row. Where a service cannot write its own entry, write it in the
-   component that makes the row, and give the reason in a comment there.
+   Two services cannot write their own entries, and both write them one step out. `UserService`
+   cannot, because `ActivityLogService` reads the acting user through it and a user service that
+   writes entries makes a cycle the container cannot build; `TenantProvisioner` writes that entry,
+   and it is the only place that makes a user row. `ArtifactService` cannot, because it is in
+   `blcks-core`, which does not see `ActivityLogService`; `ArtifactsController` writes those
+   entries, and it is the only place that stores or removes an artifact.
+
+   Where a service cannot write its own entry, write it in the only component that makes the
+   change, and give the reason in a comment there. Add an exception only for a reason of this
+   kind - a cycle or a module boundary - and never because a call site is more convenient.
 
 3. **The message says what happened, in the words the tenant reads.** Name the entity, then the
    change as a verb in the past: `created`, `updated`, `deleted`, `removed`, `requested`,

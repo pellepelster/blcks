@@ -172,6 +172,10 @@ class ServiceService(
             ServiceDeleteResult.Deleted -> {}
         }
 
+        // The delete is a soft one, so the row the entry hangs off stays and the entry stays
+        // readable (ADR 0004). A deletion starts a loss, so it is a warning and not information.
+        activityLogService.log(service, ActivityLogSeverity.warning, "${service.logText()} deleted")
+
         jobManager.deleteAllJobsForEntity(service)
         serviceManagerRegistry.byType(service.type)?.afterDelete(service, permissions)
 
