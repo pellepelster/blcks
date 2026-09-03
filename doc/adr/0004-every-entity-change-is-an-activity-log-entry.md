@@ -55,6 +55,12 @@ read.
    the same transaction as the change, and after the change is known to have happened. A service
    that writes no entry for a mutation is incomplete.
 
+   `UserService` is the one exception, and it stays the only one. `ActivityLogService` reads the
+   acting user through `UserService`, so a user service that writes entries makes a cycle that the
+   container cannot build. `TenantProvisioner` writes the entry for the user, and it is the only
+   place that makes a user row. Where a service cannot write its own entry, write it in the
+   component that makes the row, and give the reason in a comment there.
+
 3. **The message says what happened, in the words of the glossary.** Write the entity with its
    `logText()`, then the change as a verb in the past: `created`, `updated`, `deleted`, `removed`,
    `assigned`, `rotated`. Give the fact that makes the line useful, for example the service type,

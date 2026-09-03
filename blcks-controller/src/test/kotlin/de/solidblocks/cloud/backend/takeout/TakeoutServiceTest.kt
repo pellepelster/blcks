@@ -7,6 +7,7 @@ import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
+import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.services.pages.PagesService
@@ -15,6 +16,7 @@ import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.extension.ModelTestbed
+import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -63,6 +65,7 @@ class TakeoutServiceTest
         private val deploymentService: DeploymentService,
         private val environmentService: EnvironmentService,
         private val s3StorageBackend: S3StorageBackend,
+        private val activityLogService: ActivityLogService,
     ) {
         @BeforeEach
         fun emptyBucket() {
@@ -263,4 +266,49 @@ class TakeoutServiceTest
             // and the freed slot can be used again
             takeoutService.request(deployment.id, adminPermissions()).status.status shouldBe TakeoutStatus.created
         }
+
+        @Test
+        fun `a request is logged once, and so is the expiry of its archive`() {
+            val deployment = pagesDeployment()
+            val takeout = takeoutService.request(deployment.id, adminPermissions())
+            // the second request hands back the takeout in flight, so it adds no entry
+            takeoutService.request(deployment.id, adminPermissions())
+
+            val requested = takeoutLines(takeout)
+            requested shouldBe listOf("${takeout.logText()} requested for ${deployment.logText()}")
+
+            takeoutJob.executeForEntity(takeout, JobDataMap())
+            takeoutService.sweep(expireBefore = modelNow().plusDays(1), staleBefore = modelNow().plusDays(1))
+
+            takeoutLines(takeout) shouldContain "${takeout.logText()} expired, the archive was removed"
+        }
+
+        @Test
+        fun `an abandoned run is logged as an error`() {
+            val deployment = pagesDeployment()
+            val stranded = takeoutService.request(deployment.id, adminPermissions())
+            repository.markRunning(stranded.id)
+
+            takeoutService.sweep(expireBefore = modelNow().plusDays(1), staleBefore = modelNow().plusDays(1))
+
+            val abandoned = "${stranded.logText()} was abandoned, the export gave no result"
+            takeoutLines(stranded) shouldContain abandoned
+            activityLogService
+                .logs(adminPermissions(), stranded.service.id)
+                .entries
+                .single { it.line == abandoned }
+                .severity shouldBe ActivityLogSeverity.error
+        }
+
+        /**
+         * A takeout has no scope of its own; its entries are filed under the service, together
+         * with everything else that service did. Filtering by the takeout's own text is what
+         * separates them again.
+         */
+        private fun takeoutLines(takeout: TakeoutEntity) =
+            activityLogService
+                .logs(adminPermissions(), takeout.service.id)
+                .entries
+                .map { it.line }
+                .filter { it.startsWith(takeout.logText()) }
     }

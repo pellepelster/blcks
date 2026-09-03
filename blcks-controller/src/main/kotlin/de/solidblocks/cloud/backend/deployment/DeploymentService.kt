@@ -256,7 +256,7 @@ class DeploymentService(
         activityLogService.log(
             deployment,
             ActivityLogSeverity.info,
-            "created deployment for '${deployment.service.logText()}' in ${deployment.logText()}",
+            "${deployment.logText()} created (version ${deployment.version})",
         )
 
         // The jobs follow the service/environment pair, not the single deployment: the deployment
@@ -304,7 +304,7 @@ class DeploymentService(
             DeploymentDeletionResult.Requested -> {}
         }
 
-        activityLogService.log(deployment, ActivityLogSeverity.warning, "requested undeploy of ${deployment.logText()}")
+        activityLogService.log(deployment, ActivityLogSeverity.warning, "undeploy requested for ${deployment.logText()}")
 
         return deploymentsRepository.get(id, permissions)
     }
