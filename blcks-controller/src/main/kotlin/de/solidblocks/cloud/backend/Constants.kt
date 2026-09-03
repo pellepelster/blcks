@@ -23,10 +23,16 @@ object Constants {
             else -> entity.id.uuid.toString()
         }
 
-    fun defaultLockConfig(lockName: String) =
-        LockConfiguration(Instant.now(), lockName, Duration.ofMinutes(7), Duration.ofSeconds(0)).also {
-            if (it.name.length > 65) {
-                throw RuntimeException("lock name '${it.name}' too long")
-            }
+    /**
+     * [lockAtMostFor] is passed in rather than fixed here: how long a run may hold its lock is
+     * configured, see [de.solidblocks.base.SolidblocksJobsConfiguration].
+     */
+    fun defaultLockConfig(
+        lockName: String,
+        lockAtMostFor: Duration,
+    ) = LockConfiguration(Instant.now(), lockName, lockAtMostFor, Duration.ofSeconds(0)).also {
+        if (it.name.length > 65) {
+            throw RuntimeException("lock name '${it.name}' too long")
         }
+    }
 }

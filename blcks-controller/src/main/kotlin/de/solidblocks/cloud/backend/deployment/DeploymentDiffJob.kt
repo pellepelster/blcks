@@ -38,6 +38,9 @@ class DeploymentDiffJob(
         DeploymentStatus.pending,
         DeploymentStatus.error,
     ) {
+    /** The machine, for the reason [DeploymentApplyJob.lockName] gives. */
+    override fun lockName(entity: DeploymentEntity) = (entity.server?.id ?: entity.id).toString()
+
     override fun createResourceGroup(entity: DeploymentEntity) = service.createResourceGroup(entity)
 
     /** No provisioning onto a machine the server has not reconciled yet; serverless stays ungated. */
