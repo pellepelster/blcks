@@ -34,6 +34,9 @@ const val DEVICE_APPROVED_HEADER = "Device Login Successful"
 /** The root domain the local backend serves its hosts under (see application.yml). */
 const val ROOT_DOMAIN = "blcks.local"
 
+/** The environment a registered tenant starts with (see ModelConstants.DEFAULT_ENVIRONMENT_NAME). */
+const val DEFAULT_ENVIRONMENT = "default"
+
 /** A headless chromium, optionally with extra command line [args]. */
 fun launchChromium(
     playwright: Playwright,
