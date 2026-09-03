@@ -74,10 +74,11 @@ class EntityStatusService(
 
         activityLogService.log(
             entity,
+            // Only an error tone is a problem. Pending and working are steps of normal
+            // operation, so they stay info and do not fill the log with false warnings.
             when (status.tone) {
                 StatusTone.error -> ActivityLogSeverity.error
-                StatusTone.pending, StatusTone.working -> ActivityLogSeverity.warning
-                StatusTone.ok, StatusTone.unknown -> ActivityLogSeverity.info
+                StatusTone.ok, StatusTone.pending, StatusTone.working, StatusTone.unknown -> ActivityLogSeverity.info
             },
             "${entity.logText()} status changed from $previous to $status",
         )
