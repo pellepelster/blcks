@@ -15,17 +15,21 @@ import de.solidblocks.cloud.backend.ansible.AnsibleEventsService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.server.ServerService
+import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
 import de.solidblocks.cloud.controller.service.ServiceService
+import de.solidblocks.cloud.controller.service.model.DeploymentPlacement
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.controller.utils.throwIfInvalid
 import de.solidblocks.cloud.model.deployments.DeploymentDeletionResult
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.deployments.DeploymentsRepository
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
+import de.solidblocks.cloud.model.providers.ProviderEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentEntity
 import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentsRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
@@ -62,6 +66,7 @@ class DeploymentService(
     // this service - eager injection would be a cycle
     @param:Lazy private val serviceManagerRegistry: ServiceManagerRegistry,
     private val serverService: ServerService,
+    private val serverTypeService: ServerTypeService,
     private val environmentService: EnvironmentService,
     private val activityLogService: ActivityLogService,
     private val jobManager: JobManager,
@@ -185,18 +190,27 @@ class DeploymentService(
         val manager = serviceManagerRegistry.byType(entity.type)
         val configuration = serviceService.getConfiguration(service, permissions, effectiveVersion).orEmpty()
 
+        // Whether a deployment of this type runs on a machine at all is the type's own answer, and
+        // the pair is what says whether it still needs one: the machine is pinned there, so a pair
+        // that has one takes no other, whatever its deployments did since.
+        val requiresServer = serviceManagerRegistry.capabilities(entity.type).requiresServer
+
+        // Where this rollout lands, answered before anything is made, so a refusal on it costs no
+        // machine. The pair is only read here; the create below is what makes it.
+        val placement =
+            DeploymentPlacement(
+                environmentEntity,
+                provider(serviceEnvironmentsRepository.get(service, environment, permissions), requiresServer, serverType, permissions),
+            )
+
         // What the service needs before it can run is the manager's to state, and the version the
         // deployment would pin is what has to satisfy it - not whatever was configured since.
-        manager?.validateOnDeploy(entity, configuration)?.throwIfInvalid()
+        manager?.validateOnDeploy(entity, configuration, placement)?.throwIfInvalid()
 
         // The pair before the machine: the machine's own wireguard identity is scoped to the pair,
         // so there has to be one to scope it to.
         val serviceEnvironment = serviceEnvironmentsRepository.create(service, environment, permissions)
 
-        // Whether a deployment of this type runs on a machine at all is the type's own answer, and
-        // the pair is what says whether it still needs one: the machine is pinned there, so a pair
-        // that has one takes no other, whatever its deployments did since.
-        val requiresServer = serviceManagerRegistry.capabilities(entity.type).requiresServer
         val pinned = serviceEnvironment.server != null
 
         val server =
@@ -328,6 +342,33 @@ class DeploymentService(
         code: ErrorCodes,
         message: String,
     ): Nothing = throw ValidationErrorsException(listOf(ErrorMessage(code, "", message)))
+
+    /**
+     * The provider of the machine a rollout will run on, or null when it runs on none.
+     *
+     * A pair keeps the machine its first deployment chose, so a redeploy reads the provider from
+     * that machine whatever the request names. Only a first deployment reads it from the server
+     * type of the request. Neither branch makes anything, so the answer is there while a refusal
+     * still costs nothing.
+     *
+     * Null is "no machine and so no provider": a type that runs on shared infrastructure, or a
+     * first deployment that named no server type - which the machine decision below refuses on its
+     * own. A server type that is not known reads as null here for the same reason.
+     */
+    private fun provider(
+        serviceEnvironment: ServiceEnvironmentEntity?,
+        requiresServer: Boolean,
+        serverType: ServerTypeId?,
+        permissions: ResourcePermissions,
+    ): ProviderEntity? {
+        if (!requiresServer) return null
+
+        serviceEnvironment?.server?.let {
+            return serverService.get(it.id, permissions)?.serverType?.provider
+        }
+
+        return serverType?.let { serverTypeService.get(it, permissions)?.provider }
+    }
 
     /**
      * Only the active deployments get their jobs back after a restart - a superseded one is

@@ -61,6 +61,12 @@ The service that links gets environment variables from the target service. A lin
 is part of the configuration of the service that links, so each configuration
 version has its own links.
 
+A link gives the address of the machine of the target service. That address is
+available only in one environment at one provider. Thus blcks refuses a rollout if
+the target service does not run in the same environment, or if the two services run
+on machines of different providers. blcks does this check at the rollout, because a
+service gets an environment only from a deployment.
+
 **link variable group** - A set of environment variables that a service gives to a
 service that links to it, for example the connection, the superuser, or one
 database. The tenant selects the groups in the link dialog. The name of each

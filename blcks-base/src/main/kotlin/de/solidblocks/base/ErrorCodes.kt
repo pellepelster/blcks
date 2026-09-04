@@ -79,6 +79,14 @@ enum class ErrorCodes {
     /** The link names a service that cannot be linked, or a variable group it does not offer. */
     INVALID_LINK,
 
+    /**
+     * The link is correct, but the target is not where the rollout needs it: it does not run in the
+     * environment, or it runs at a different provider. A link publishes the address of the target's
+     * machine, and that address only routes in one environment at one provider.
+     */
+    LINK_NOT_IN_ENVIRONMENT,
+    LINK_PROVIDER_MISMATCH,
+
     /** The environment already runs exactly this version of the service. */
     ALREADY_DEPLOYED,
 

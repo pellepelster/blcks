@@ -25,6 +25,7 @@ import de.solidblocks.cloud.controller.service.model.ChoiceConfigurationOption
 import de.solidblocks.cloud.controller.service.model.ConfigurationOptionContainer
 import de.solidblocks.cloud.controller.service.model.ConfigurationOptionContainerType
 import de.solidblocks.cloud.controller.service.model.DeploymentHealthContext
+import de.solidblocks.cloud.controller.service.model.DeploymentPlacement
 import de.solidblocks.cloud.controller.service.model.DropdownChoice
 import de.solidblocks.cloud.controller.service.model.ListConfigurationOption
 import de.solidblocks.cloud.controller.service.model.NumberConfigurationOption
@@ -422,6 +423,7 @@ class JavaSpringService(
     override fun validateOnDeploy(
         service: ServiceEntity,
         configuration: Map<String, Any>,
+        placement: DeploymentPlacement,
     ): List<ErrorMessage> {
         val config = JavaSpringServiceConfig.from(configuration)
         if (config.artifact == null) {
@@ -433,7 +435,13 @@ class JavaSpringService(
                 ),
             )
         }
-        return validateSelectedArtifact(service, config)
+
+        // Where the rollout lands is what makes a link resolvable, so the links are read against
+        // the placement here and not when they are saved: a service reaches an environment only
+        // through a deployment.
+        val permissions = ResourcePermissions.tenantPermissions(service.resourceGroup.tenant.name)
+        return validateSelectedArtifact(service, config) +
+            serviceLinkService.validatePlacement(service, config.links, placement, linksOption.attribute, permissions)
     }
 
     private fun duplicatePorts(config: JavaSpringServiceConfig): List<ErrorMessage> =

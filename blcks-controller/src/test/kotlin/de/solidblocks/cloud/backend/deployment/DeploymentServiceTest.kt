@@ -3,6 +3,7 @@ package de.solidblocks.cloud.backend.deployment
 import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.EnvironmentId
+import de.solidblocks.base.entities.ResourceGroupId
 import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantId
@@ -12,9 +13,12 @@ import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.service.executableJarBytes
 import de.solidblocks.cloud.controller.services.javaspring.JavaSpringService
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.controller.testsupport.hasJob
 import de.solidblocks.cloud.controller.testsupport.jobKeyFor
+import de.solidblocks.cloud.controller.testsupport.seedBackupRepository
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.artifacts.ArtifactType
 import de.solidblocks.cloud.model.extension.ModelTestbed
@@ -24,12 +28,14 @@ import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentsRepository
 import de.solidblocks.cloud.model.services.ServicesRepository
 import de.solidblocks.core.artifact.ArtifactService
+import de.solidblocks.core.secret.SecretService
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
 import org.quartz.Scheduler
 import org.springframework.beans.factory.annotation.Autowired
@@ -49,6 +55,7 @@ class DeploymentServiceTest
         private val artifactService: ArtifactService,
         private val scheduler: Scheduler,
         private val serviceEnvironmentsRepository: ServiceEnvironmentsRepository,
+        private val secretService: SecretService,
     ) {
         data class Fixture(
             val tenant: TenantId,
@@ -689,5 +696,142 @@ class DeploymentServiceTest
             deploymentService.scheduleApplies(fixture.server.id)
 
             scheduler.hasJob("DeploymentApplyJob", deployment) shouldBe false
+        }
+
+        /**
+         * A postgres instance in the same resource group, which is what a java-spring service is
+         * allowed to link to. Deployed only when [serverType] is given, so a test can also have a
+         * target that exists but runs nowhere.
+         */
+        private fun linkTarget(
+            resourceGroup: ResourceGroupId,
+            environment: EnvironmentId,
+            serverType: ServerTypeId? = null,
+        ): ServiceId {
+            val service =
+                servicesRepository.create(
+                    resourceGroup,
+                    randomName("database"),
+                    PostgresqlStandaloneService.TYPE,
+                    adminPermissions(),
+                    mapOf(PostgresqlStandaloneServiceConfig.VERSION to "17"),
+                )
+            serverType?.let {
+                // a postgres deployment refuses an environment with no object storage to back up to
+                seedBackupRepository(secretService, environment)
+                deploymentService.create(service.id, environment, null, adminPermissions(), it)
+            }
+            return service.id
+        }
+
+        /** The linking service's next version, carrying the artifact its type insists on and one link. */
+        private fun linkTo(
+            service: ServiceId,
+            artifact: String,
+            target: ServiceId,
+        ): Int {
+            serviceService.update(
+                service,
+                mapOf(
+                    JavaSpringServiceConfig.ARTIFACT to artifact,
+                    JavaSpringServiceConfig.LINKS to
+                        listOf(mapOf("service" to target.uuid.toString(), "groups" to listOf("connection"))),
+                ),
+                adminPermissions(),
+            )
+            return servicesRepository.get(service, adminPermissions())!!.version
+        }
+
+        @Test
+        fun `a deployment is refused when a linked service does not run in the environment`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.resourceGroupFixture()
+            val serverType = modelTestbed.serverTypeFixture()
+            val service =
+                servicesRepository
+                    .create(fixture.resourceGroup.id, randomName("service"), JavaSpringService.TYPE, adminPermissions())
+                    .id
+            val artifact = storeJar(service, "first").id.uuid.toString()
+            val target = linkTarget(fixture.resourceGroup.id, fixture.environment.id)
+            linkTo(service, artifact, target)
+
+            val error =
+                shouldThrow<ValidationErrorsException> {
+                    deploymentService.create(service, fixture.environment.id, null, adminPermissions(), serverType.serverType.id)
+                }
+
+            error.errors.single().code shouldBe ErrorCodes.LINK_NOT_IN_ENVIRONMENT
+            error.errors.single().message shouldContain "does not run in environment"
+            // the refusal comes before the pair and its machine are made
+            serviceEnvironmentsRepository.get(service, fixture.environment.id, adminPermissions()).shouldBeNull()
+        }
+
+        @Test
+        fun `a deployment is refused when a linked service runs at another provider`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.resourceGroupFixture()
+            val here = modelTestbed.serverTypeFixture()
+            val elsewhere = modelTestbed.serverTypeFixture()
+            val service =
+                servicesRepository
+                    .create(fixture.resourceGroup.id, randomName("service"), JavaSpringService.TYPE, adminPermissions())
+                    .id
+            val artifact = storeJar(service, "first").id.uuid.toString()
+            val target =
+                linkTarget(fixture.resourceGroup.id, fixture.environment.id, elsewhere.serverType.id)
+            linkTo(service, artifact, target)
+
+            val error =
+                shouldThrow<ValidationErrorsException> {
+                    deploymentService.create(service, fixture.environment.id, null, adminPermissions(), here.serverType.id)
+                }
+
+            error.errors.single().code shouldBe ErrorCodes.LINK_PROVIDER_MISMATCH
+            error.errors.single().message shouldContain "the same provider"
+        }
+
+        @Test
+        fun `a deployment is allowed when the linked service runs in the environment at the same provider`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.resourceGroupFixture()
+            val serverType = modelTestbed.serverTypeFixture()
+            val service =
+                servicesRepository
+                    .create(fixture.resourceGroup.id, randomName("service"), JavaSpringService.TYPE, adminPermissions())
+                    .id
+            val artifact = storeJar(service, "first").id.uuid.toString()
+            val target =
+                linkTarget(fixture.resourceGroup.id, fixture.environment.id, serverType.serverType.id)
+            val version = linkTo(service, artifact, target)
+
+            deploymentService
+                .create(service, fixture.environment.id, null, adminPermissions(), serverType.serverType.id)
+                .version shouldBe version
+        }
+
+        /**
+         * The provider of a redeployment comes from the machine the pair is pinned to, because that
+         * is where it lands - the request names no server type at all.
+         */
+        @Test
+        fun `a redeployment reads the provider from the machine the pair already has`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.resourceGroupFixture()
+            val here = modelTestbed.serverTypeFixture()
+            val elsewhere = modelTestbed.serverTypeFixture()
+            val service =
+                servicesRepository
+                    .create(fixture.resourceGroup.id, randomName("service"), JavaSpringService.TYPE, adminPermissions())
+                    .id
+            val artifact = storeJar(service, "first").id.uuid.toString()
+            serviceService.update(service, mapOf(JavaSpringServiceConfig.ARTIFACT to artifact), adminPermissions())
+            deploymentService.create(service, fixture.environment.id, null, adminPermissions(), here.serverType.id)
+
+            val target =
+                linkTarget(fixture.resourceGroup.id, fixture.environment.id, elsewhere.serverType.id)
+            linkTo(service, artifact, target)
+
+            val error =
+                shouldThrow<ValidationErrorsException> {
+                    deploymentService.create(service, fixture.environment.id, null, adminPermissions())
+                }
+
+            error.errors.single().code shouldBe ErrorCodes.LINK_PROVIDER_MISMATCH
         }
     }
