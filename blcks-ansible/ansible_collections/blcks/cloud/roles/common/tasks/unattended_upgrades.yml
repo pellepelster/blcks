@@ -1,0 +1,65 @@
+---
+# unattended-upgrades runs from apt-daily-upgrade.service, and the apt package
+# ships that service together with the timer that starts it. The role installs the
+# package and replaces the schedule of the vendor timer with a drop-in; it writes
+# no unit of its own.
+- name: Install unattended-upgrades
+  ansible.builtin.apt:
+    name: unattended-upgrades
+    state: present
+  when: common_unattended_upgrades_enabled | bool
+
+# apt-daily-upgrade.service reads these two keys to decide whether to do anything:
+# with Unattended-Upgrade at 0 the timer still runs and the service installs
+# nothing. Written in both states, so that a machine that had the timer turned off
+# again also stops installing.
+- name: Configure the periodic apt work
+  ansible.builtin.template:
+    src: 20auto-upgrades.j2
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Create the drop-in directory of the unattended-upgrades timer
+  ansible.builtin.file:
+    path: /etc/systemd/system/apt-daily-upgrade.timer.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: common_unattended_upgrades_enabled | bool
+
+- name: Set the schedule of the unattended-upgrades timer
+  ansible.builtin.template:
+    src: apt-daily-upgrade-schedule.conf.j2
+    dest: /etc/systemd/system/apt-daily-upgrade.timer.d/blcks-schedule.conf
+    owner: root
+    group: root
+    mode: "0644"
+  register: common_unattended_upgrades_schedule
+  when: common_unattended_upgrades_enabled | bool
+
+# The machine keeps the schedule of the vendor unit again.
+- name: Remove the schedule of the unattended-upgrades timer
+  ansible.builtin.file:
+    path: /etc/systemd/system/apt-daily-upgrade.timer.d/blcks-schedule.conf
+    state: absent
+  when: not (common_unattended_upgrades_enabled | bool)
+
+- name: Enable the unattended-upgrades timer
+  ansible.builtin.systemd:
+    name: apt-daily-upgrade.timer
+    enabled: "{{ common_unattended_upgrades_enabled | bool }}"
+    state: "{{ 'started' if common_unattended_upgrades_enabled | bool else 'stopped' }}"
+    daemon_reload: true
+
+# A timer that already runs keeps the moment it computed from the schedule it
+# started with, so a new schedule only takes effect after a restart.
+- name: Restart the unattended-upgrades timer for the new schedule
+  ansible.builtin.systemd:
+    name: apt-daily-upgrade.timer
+    state: restarted
+  when:
+    - common_unattended_upgrades_enabled | bool
+    - common_unattended_upgrades_schedule is changed

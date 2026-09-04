@@ -51,9 +51,11 @@ postgres_standalone_pgbackrest_repo_path: >-
 # Number of full backups to retain (older ones and their WAL are expired).
 postgres_standalone_pgbackrest_retention_full: 2
 # systemd OnCalendar schedules: daily full, hourly incremental (offset to :30 so
-# the hourly run never collides with the daily full's repository lock).
-postgres_standalone_pgbackrest_full_on_calendar: "*-*-* 02:00:00"
-postgres_standalone_pgbackrest_incr_on_calendar: "*-*-* *:30:00"
+# the hourly run never collides with the daily full's repository lock). Rendered
+# from a Schedule in the controller; name the zone, or the timers follow the local
+# time of the machine.
+postgres_standalone_pgbackrest_full_on_calendar: "*-*-* 02:00:00 UTC"
+postgres_standalone_pgbackrest_incr_on_calendar: "*-*-* *:30:00 UTC"
 # Required when postgres_standalone_pgbackrest_enabled (see argument_specs.yml):
 #   postgres_standalone_pgbackrest_s3_bucket      target S3 bucket
 #   postgres_standalone_pgbackrest_s3_key         S3 access key id

@@ -3,3 +3,13 @@
 common_apt_upgrade: dist
 # remove and clean up packages that are no longer required after upgrading.
 common_apt_autoremove: true
+# whether the machine installs pending updates on a timer of its own, between two
+# runs of the playbook.
+common_unattended_upgrades_enabled: true
+# systemd OnCalendar expression for the unattended-upgrades run. Rendered from a
+# Schedule in the controller; name the zone, or the timer follows the local time
+# of the machine.
+common_unattended_upgrades_on_calendar: "*-*-* 06:00:00 UTC"
+# window the run is randomly delayed into, so that the machines do not all reach
+# the mirrors in the same second.
+common_unattended_upgrades_randomized_delay: 60m

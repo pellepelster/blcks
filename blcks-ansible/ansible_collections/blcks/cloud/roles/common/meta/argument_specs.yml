@@ -19,3 +19,23 @@ argument_specs:
         type: bool
         default: true
         description: Whether to autoremove and autoclean unused packages after upgrading.
+      common_unattended_upgrades_enabled:
+        type: bool
+        default: true
+        description: >-
+          Whether the machine installs pending updates on a timer of its own,
+          between two runs of the playbook.
+      common_unattended_upgrades_on_calendar:
+        type: str
+        default: "*-*-* 06:00:00 UTC"
+        description: >-
+          systemd OnCalendar expression for the unattended-upgrades run. It replaces
+          the schedule of the apt-daily-upgrade.timer of the vendor. Name the zone,
+          or the timer follows the local time of the machine.
+      common_unattended_upgrades_randomized_delay:
+        type: str
+        default: 60m
+        description: >-
+          RandomizedDelaySec of the unattended-upgrades timer. It spreads the runs
+          of the machines, which would otherwise all reach the mirrors in the same
+          second.

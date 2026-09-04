@@ -24,3 +24,8 @@
         autoremove: true
         autoclean: true
       when: common_apt_autoremove
+
+    # The upgrade above only runs with the playbook. This keeps the machine up to
+    # date between two runs of it.
+    - name: Configure unattended-upgrades
+      ansible.builtin.include_tasks: unattended_upgrades.yml

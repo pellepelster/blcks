@@ -1,0 +1,9 @@
+# {{ ansible_managed }}
+[Timer]
+# The empty assignment discards the schedule of the vendor unit. Without it the
+# value below is added to that schedule, and the run keeps its default moment too.
+OnCalendar=
+OnCalendar={{ common_unattended_upgrades_on_calendar }}
+RandomizedDelaySec={{ common_unattended_upgrades_randomized_delay }}
+# A machine that was off at the moment of a run makes it up at the next start.
+Persistent=true

@@ -1,6 +1,8 @@
 package de.solidblocks.cloud.ansible.roles
 
+import de.solidblocks.base.schedule.Schedule
 import de.solidblocks.pki.CertificateWithKey
+import java.time.LocalTime
 
 data class PgbackrestS3Config(
     val bucket: String,
@@ -24,8 +26,15 @@ data class PgbackrestS3Config(
     // the repositories of two passphrases of one instance never collide.
     val repoPath: String? = null,
     val retentionFull: Int = 2,
-    val fullOnCalendar: String = "*-*-* 02:00:00",
-    val incrOnCalendar: String = "*-*-* *:30:00",
+    /** When the full backup runs. The early morning keeps it away from the busy hours. */
+    val fullSchedule: Schedule = Schedule.Daily(LocalTime.of(2, 0)),
+    /**
+     * When the incremental backup runs.
+     *
+     * Offset from the full backup, because the two share the lock of the repository: an
+     * incremental backup that starts while the full one still holds it fails.
+     */
+    val incrSchedule: Schedule = Schedule.Hourly(minute = 30),
 )
 
 data class PostgresStandaloneRole(
@@ -121,8 +130,8 @@ data class PostgresStandaloneRole(
                     put("postgres_standalone_pgbackrest_repo_path", repoPath)
                 }
                 put("postgres_standalone_pgbackrest_retention_full", "${it.retentionFull}")
-                put("postgres_standalone_pgbackrest_full_on_calendar", it.fullOnCalendar)
-                put("postgres_standalone_pgbackrest_incr_on_calendar", it.incrOnCalendar)
+                put("postgres_standalone_pgbackrest_full_on_calendar", it.fullSchedule.onCalendar())
+                put("postgres_standalone_pgbackrest_incr_on_calendar", it.incrSchedule.onCalendar())
             }
         }
 

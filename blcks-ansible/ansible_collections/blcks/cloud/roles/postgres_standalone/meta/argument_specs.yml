@@ -201,9 +201,13 @@ argument_specs:
           needed to recover them are expired.
       postgres_standalone_pgbackrest_full_on_calendar:
         type: str
-        default: "*-*-* 02:00:00"
-        description: systemd OnCalendar expression for the full backup timer.
+        default: "*-*-* 02:00:00 UTC"
+        description: >-
+          systemd OnCalendar expression for the full backup timer. Name the zone,
+          or the timer follows the local time of the machine.
       postgres_standalone_pgbackrest_incr_on_calendar:
         type: str
-        default: "*-*-* *:30:00"
-        description: systemd OnCalendar expression for the incremental backup timer.
+        default: "*-*-* *:30:00 UTC"
+        description: >-
+          systemd OnCalendar expression for the incremental backup timer. Name the
+          zone, or the timer follows the local time of the machine.
