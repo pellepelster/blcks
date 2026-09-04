@@ -43,26 +43,41 @@ class TenantService(
 ) {
     private val logger = KotlinLogging.logger {}
 
+    companion object {
+        /**
+         * The prefix blcks keeps for itself. A tenant name becomes a dns label under the root
+         * domain (`<page name>.<tenant name>.<root domain>`) and the first segment of bucket and
+         * network names, which is where the hosts and the buckets of blcks itself already are,
+         * so a tenant that starts with this prefix can make a name that belongs to blcks.
+         */
+        const val RESERVED_NAME_PREFIX = "blcks"
+    }
+
     fun validate(name: String) = validateName(name)
 
     /**
-     * Whether [name] is still free to take. Beyond being unique it must not be another
-     * tenant's name cut at a dash, nor have one as its own prefix: a page's data lives in
-     * a `<tenant name>-<page name>` bucket, so `acme` and `acme-my` can mint the very same
-     * bucket name from two different pages (`acme` + `my-site`, `acme-my` + `site`) and
-     * nothing in the name says which of them owns it (see `PagesService.pageForBucket`).
-     * Keeping the names free of one another as prefixes is what keeps that bucket name
-     * decodable - and it is checked here, where one of the two names does not exist yet,
-     * because by the time both pages exist there is no fair way to pick a loser.
+     * Whether [name] is still free to take. It must not start with [RESERVED_NAME_PREFIX], and
+     * beyond being unique it must not be another tenant's name cut at a dash, nor have one as
+     * its own prefix: a page's data lives in a `<tenant name>-<page name>` bucket, so `acme`
+     * and `acme-my` can mint the very same bucket name from two different pages (`acme` +
+     * `my-site`, `acme-my` + `site`) and nothing in the name says which of them owns it (see
+     * `PagesService.pageForBucket`). Keeping the names free of one another as prefixes is what
+     * keeps that bucket name decodable - and it is checked here, where one of the two names
+     * does not exist yet, because by the time both pages exist there is no fair way to pick a
+     * loser.
      *
      * Only names taken from here on are constrained; a pair that predates the rule stays
      * as it is, and the resolver refuses to resolve what it cannot tell apart.
      */
     fun validateAvailability(name: String): List<ErrorMessage> =
-        if (repository.list(adminPermissions()).any { it.name.name.sharesBucketNamespaceWith(name) }) {
-            listOf(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "this name is too close to the name of an existing organization"))
-        } else {
-            emptyList()
+        when {
+            name.lowercase().startsWith(RESERVED_NAME_PREFIX) ->
+                listOf(ErrorMessage(ErrorCodes.NAME_RESERVED, "name", "a name that starts with '$RESERVED_NAME_PREFIX' is not available"))
+
+            repository.list(adminPermissions()).any { it.name.name.sharesBucketNamespaceWith(name) } ->
+                listOf(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "this name is too close to the name of an existing organization"))
+
+            else -> emptyList()
         }
 
     /** Whether either name is the other one cut at a dash, e.g. `acme` and `acme-my`. */

@@ -78,6 +78,27 @@ class TenantServiceTest
         }
 
         @Test
+        fun `validateAvailability refuses a name that starts with the reserved prefix`() {
+            // the hosts and the buckets of blcks itself are under this prefix
+            tenantService.validateAvailability("blcks").first().code shouldBe ErrorCodes.NAME_RESERVED
+            tenantService.validateAvailability("blcks-tenant").first().code shouldBe ErrorCodes.NAME_RESERVED
+            tenantService.validateAvailability("blckstenant").first().code shouldBe ErrorCodes.NAME_RESERVED
+        }
+
+        @Test
+        fun `validateAvailability accepts a name that only holds the reserved prefix later`() {
+            tenantService.validateAvailability("my-blcks-tenant").shouldBeEmpty()
+        }
+
+        @Test
+        fun `create refuses a name that starts with the reserved prefix and persists nothing`() {
+            shouldThrow<ValidationErrorsException> {
+                tenantService.create("blcks-tenant", adminPermissions())
+            }
+            tenantService.getByName(TenantName("blcks-tenant"), adminPermissions()) shouldBe null
+        }
+
+        @Test
         fun `create refuses a name that shares a bucket namespace with an existing tenant`() {
             tenantService.create("valid-tenant", adminPermissions())
 
