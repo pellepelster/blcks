@@ -76,6 +76,9 @@ class AnsibleDockerQuadletTest {
         // whoami echoes the request and the name it was given via the environment
         response.body() shouldContain "Hostname:"
         response.body() shouldContain "hello-from-quadlet"
+
+        // the unit carries the environment, secrets included, so only root may read it
+        ssh(vm, "sudo stat -c '%a %U' /etc/containers/systemd/whoami.container") shouldBe "600 root"
     }
 
     @Test
