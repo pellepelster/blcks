@@ -3,7 +3,6 @@ package de.solidblocks.cloud.controller.services.javaspring
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import de.solidblocks.base.entities.EnvironmentId
-import de.solidblocks.base.entities.ServiceResourceId
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.health.EntityHealthService
@@ -17,6 +16,10 @@ import de.solidblocks.cloud.controller.testsupport.LogStoreClient
 import de.solidblocks.cloud.controller.testsupport.MetricsStoreClient
 import de.solidblocks.cloud.controller.testsupport.RealSecurityTestConfiguration
 import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
+import de.solidblocks.cloud.controller.testsupport.labelValues
+import de.solidblocks.cloud.controller.testsupport.verifyHostMetricsShipped
+import de.solidblocks.cloud.controller.testsupport.verifyLogsShipped
+import de.solidblocks.cloud.controller.testsupport.verifyNoActivityLogErrors
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.ansible.AnsibleEventsRepository
 import de.solidblocks.cloud.model.artifacts.ArtifactType
@@ -28,10 +31,7 @@ import de.solidblocks.core.secret.SecretService
 import de.solidblocks.infra.test.examples.JavaSpringExample
 import de.solidblocks.keycloak.KeycloakManager
 import de.solidblocks.provisioner.libvirt.LibvirtWrapper
-import de.solidblocks.victorialogs.LogsTenant
-import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
-import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -116,6 +116,9 @@ class JavaSpringServiceLibVirtIntegrationTest
             private const val DATABASE = "hello-world"
 
             private const val POSTGRES_VERSION = 17
+
+            /** The table the example keeps its visits in, which its report names. */
+            private const val VISITS_TABLE = "visits"
 
             @JvmStatic
             @DynamicPropertySource
@@ -276,7 +279,8 @@ class JavaSpringServiceLibVirtIntegrationTest
                     .json()
             linked["links"].single()["service"].asText() shouldBe database["id"].asText()
 
-            val address = deploy(api, registered.tenant, service).server.ipAddressV4.shouldNotBeNull()
+            val deployed = deploy(api, registered.tenant, service)
+            val address = deployed.server.ipAddressV4.shouldNotBeNull()
 
             // spring only finishes booting once liquibase has created its table in the linked
             // database, so answering at all is already the connection having been made
@@ -287,8 +291,24 @@ class JavaSpringServiceLibVirtIntegrationTest
             // the application reports the backend it got, and the database of the link is the one
             // it names - the example works this out from the datasource it was configured with
             val report = report(address)
-            report["storage"]["kind"].asText() shouldBe "database"
-            report["storage"]["details"]["database"].asText() shouldBe DATABASE
+            val storage = report["storage"]
+            storage["kind"].asText() shouldBe "database"
+            storage["details"]["database"].asText() shouldBe DATABASE
+
+            // And it is this instance it keeps them in, rather than a database of some kind. The
+            // example describes the datasource spring built, so the address, the port and the user
+            // in it are the ones the link handed over: the machine the database was deployed onto
+            // above, the port the type publishes, and the admin user blcks made for the database.
+            // A backend that says it is neither persistent nor shared is the in-memory counter,
+            // which is what the application falls back to when no link reached it.
+            storage["name"].asText() shouldBe "PostgreSQL"
+            storage["persistent"].asBoolean() shouldBe true
+            storage["shared"].asBoolean() shouldBe true
+            storage["details"]["host"].asText() shouldBe databaseAddress
+            storage["details"]["port"].asText() shouldBe "$POSTGRES_PORT"
+            storage["details"]["user"].asText() shouldBe "${DATABASE}_admin"
+            // the table the count is read back out of at the end of this test
+            storage["details"]["table"].asText() shouldBe VISITS_TABLE
 
             // the environment is part of that report, and the password the link handed over is
             // masked in it: this page has no authentication
@@ -303,8 +323,11 @@ class JavaSpringServiceLibVirtIntegrationTest
             // and they are rows in the deployed instance, not a number in the application: the
             // database answers with the same count, reached with the credentials the link gave
             connect(databaseAddress, adminPassword).use { connection ->
-                connection.query("SELECT count(*) FROM visits") shouldBe "$second"
+                connection.query("SELECT count(*) FROM $VISITS_TABLE") shouldBe "$second"
             }
+
+            verifyShipped(deployed.deployment, deployed.server)
+            api.verifyNoActivityLogErrors()
         }
 
         /** One visit, as the example reports it in the format this test asks for. */
@@ -338,83 +361,37 @@ class JavaSpringServiceLibVirtIntegrationTest
                 }
             }
 
-        /**
-         * The vector_service role shipped the application's journal: spring logged its start-up to
-         * the unit's journal, the shipper wrote it over the bridge with the token the controller
-         * minted for this machine, and the local stack's vmauth filed it under the tenant that
-         * token names - not the root tenant, and not one the machine could have asked for. The
-         * records carry the ids of everything that runs on the machine.
-         */
+        /** Everything this provider's setup can verify once the application answers. */
         override fun verifyDeployed(
+            api: ApiClient,
             deployment: DeploymentEntity,
             server: BaseServerEntity,
         ) {
-            val serviceResourceId = deployment.service.resourceId
-            val tenant = LogsTenant(deployment.service.resourceGroup.tenant.logsAccountId, deployment.environment.logsProjectId)
-
-            await atMost ofMinutes(3) withPollInterval ofSeconds(10) until {
-                queryLogs(serviceResourceId, tenant).isNotEmpty()
-            }
-
-            // the deployment log view reads this tenant and no other, so a record in root is a
-            // record the view never shows
-            queryLogs(serviceResourceId, LogsTenant.ROOT).shouldBeEmpty()
-
-            verifyMetricsShipped(deployment, server)
-
-            val records = queryLogs(serviceResourceId, tenant)
-            records.shouldNotBeEmpty()
-            // the unit the java_service role installs is named after the deployment, so it carries
-            // the environment as well as the service; the label the records are read by does not
-            val unit = "${ModelConstants.serviceResourceId(deployment)}.service"
-            records.joinToString("\n").let { body ->
-                body shouldContain "\"unit\":\"$unit\""
-                body shouldContain "\"deployment_resource_id\":\"${deployment.resourceId.id}\""
-                body shouldContain "\"server_resource_id\":\"${server.resourceId.id}\""
-                body shouldContain "\"environment_resource_id\":\"${deployment.environment.resourceId.id}\""
-                body shouldContain "\"tenant_resource_id\":\"${deployment.service.resourceGroup.tenant.resourceId.id}\""
-            }
+            verifyShipped(deployment, server)
+            api.verifyNoActivityLogErrors()
         }
 
         /**
-         * The same machine's host metrics reached the metric store: the shipper sampled the host,
-         * wrote over the bridge with the token the controller minted, and the store kept the
-         * series.
-         *
-         * The tenant label is the point. The machine sets it itself, but vmauth replaces it with
-         * the one the token names before the store ever sees it - so a series carrying this
-         * deployment's tenant is a series the store filed there, not one a machine claimed.
+         * What this type's rollout shipped, in the two stores: spring logged its start-up to the
+         * journal of the unit the java_service role installed, and the shipper sampled the machine
+         * beside it. The application keeps no exporter of its own, so the readings are the host's.
          */
-        private fun verifyMetricsShipped(
+        private fun verifyShipped(
             deployment: DeploymentEntity,
             server: BaseServerEntity,
         ) {
-            val byServer = """{server_resource_id="${server.resourceId.id}"}"""
+            logStore.verifyLogsShipped(
+                deployment,
+                server,
+                // the unit the java_service role installs is named after the deployment, so it
+                // carries the environment as well as the service
+                unit = "${ModelConstants.serviceResourceId(deployment)}.service",
+            )
 
-            await atMost ofMinutes(3) withPollInterval ofSeconds(10) until {
-                metricsStore.query("""host_memory_available_bytes$byServer""").isNotEmpty()
-            }
+            metricsStore.verifyHostMetricsShipped(deployment, server)
 
-            // what the machine is: how hot, how full, how much memory is left
-            listOf("host_cpu_seconds_total", "host_memory_available_bytes", "host_filesystem_free_bytes").forEach {
-                metricsStore.query("$it$byServer").shouldNotBeEmpty()
-            }
-
-            val series = metricsStore.query("""host_memory_available_bytes$byServer""").first()
-            series["tenant_resource_id"] shouldBe deployment.service.resourceGroup.tenant.resourceId.id
-            series["service_resource_id"] shouldBe deployment.service.resourceId.id
-            series["deployment_resource_id"] shouldBe deployment.resourceId.id
-            // and the storage roots are what the filesystem series are about, which is what says
-            // a machine is filling up
-            metricsStore
-                .query("""host_filesystem_free_bytes$byServer""")
-                .mapNotNull { it["mountpoint"] }
-                .shouldContain("/")
+            // the storage roots are what the filesystem series are about, which is what says a
+            // machine is filling up
+            metricsStore.labelValues("host_filesystem_free_bytes", server, "mountpoint").shouldContain("/")
         }
-
-        /** The records of the service in [tenant]; the store's own port skips vmauth, so it is named here. */
-        private fun queryLogs(
-            serviceResourceId: ServiceResourceId,
-            tenant: LogsTenant,
-        ) = logStore.query("service_resource_id:\"$serviceResourceId\"", tenant)
     }

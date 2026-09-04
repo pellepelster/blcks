@@ -3,7 +3,6 @@ package de.solidblocks.cloud.controller.services.postgresqlstandalone
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import de.solidblocks.base.entities.EnvironmentId
-import de.solidblocks.base.entities.ServiceResourceId
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.health.EntityHealthService
@@ -18,27 +17,28 @@ import de.solidblocks.cloud.controller.testsupport.MetricsStoreClient
 import de.solidblocks.cloud.controller.testsupport.RealSecurityTestConfiguration
 import de.solidblocks.cloud.controller.testsupport.ServiceDeploymentIntegrationTestBase
 import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
+import de.solidblocks.cloud.controller.testsupport.labelValues
+import de.solidblocks.cloud.controller.testsupport.verifyHostMetricsShipped
+import de.solidblocks.cloud.controller.testsupport.verifyLogsShipped
+import de.solidblocks.cloud.controller.testsupport.verifyNoActivityLogErrors
+import de.solidblocks.cloud.controller.testsupport.verifyServiceMetricsShipped
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.ansible.AnsibleEventsRepository
-import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
-import de.solidblocks.cloud.model.servers.BaseServerEntity
 import de.solidblocks.core.secret.SecretService
 import de.solidblocks.keycloak.KeycloakManager
 import de.solidblocks.provisioner.libvirt.LibvirtWrapper
 import de.solidblocks.ssh.HostVerification
 import de.solidblocks.ssh.SSHClient
 import de.solidblocks.ssh.SSHKeyUtils
-import de.solidblocks.victorialogs.LogsTenant
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldHaveSize
-import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.longs.shouldBeLessThan
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -335,8 +335,8 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             // what it wrote is smaller than what it read: the repository is compressed
             backup["repositorySizeBytes"].asLong() shouldBeLessThan backup["databaseSizeBytes"].asLong()
 
-            verifyLogsShipped(deployed.deployment)
-            verifyMetricsShipped(deployed.deployment, deployed.server)
+            verifyShipped(deployed)
+            api.verifyNoActivityLogErrors()
         }
 
         /**
@@ -400,6 +400,13 @@ class PostgresqlStandaloneLibVirtIntegrationTest
                 .atMost(ofMinutes(3))
                 .pollInterval(ofSeconds(15))
                 .until({ backups(api, service, deployed).backups.size }, { it == 2 })
+
+            // Asserted here and not at the end: what follows destroys the machine on purpose, and
+            // an instance that lost its machine stops shipping and reports the very unhealthy
+            // transitions [verifyNoActivityLogErrors] asserts the absence of. This is the last
+            // moment the deployment is still the one the rollout made.
+            verifyShipped(deployed)
+            api.verifyNoActivityLogErrors()
 
             val machine = machineName(deployed)
             withClue("the machine to destroy has to exist") { machineExists(machine) shouldBe true }
@@ -478,10 +485,8 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             configured["databases"].map { it["name"].asText() }.toSet() shouldBe setOf(DATABASE, OTHER_DATABASE)
             configured["databases"].flatMap { it["users"] }.map { it["name"].asText() }.toSet() shouldBe setOf(READER)
 
-            val address =
-                deploy(api, registered.tenant, service, awaitBackupRepository(defaultEnvironment(api)))
-                    .server.ipAddressV4
-                    .shouldNotBeNull()
+            val deployed = deploy(api, registered.tenant, service, awaitBackupRepository(defaultEnvironment(api)))
+            val address = deployed.server.ipAddressV4.shouldNotBeNull()
 
             // and the passwords are this environment's cluster's, so they are read once there is
             // one - the deployment is what makes the pair that holds them
@@ -525,6 +530,9 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             connect(address, readerPassword, user = READER, database = OTHER_DATABASE).use { connection ->
                 connection.createStatement().use { statement -> statement.execute("CREATE TABLE letters (letter TEXT)") }
             }
+
+            verifyShipped(deployed)
+            api.verifyNoActivityLogErrors()
         }
 
         /**
@@ -649,6 +657,9 @@ class PostgresqlStandaloneLibVirtIntegrationTest
                     it.query("SELECT id FROM numbers") shouldBe "42"
                 }
             }
+
+            verifyShipped(deployed)
+            api.verifyNoActivityLogErrors()
         }
 
         private fun takeoutStatus(
@@ -712,95 +723,53 @@ class PostgresqlStandaloneLibVirtIntegrationTest
         private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
         /**
-         * The server's own log reached the store. A PostgreSQL instance writes what it has to say
-         * to its own log file rather than to the journal, so this is the half of the shipping that
-         * the unit's journal alone would not cover - and the level is a field, because the shipper
-         * read the record as the json document postgres wrote.
+         * What this type's rollout shipped, in the two stores.
          *
-         * Filed under the deployment's own tenant, which is what the machine's token names, and
-         * not under the root tenant the platform's own writers use.
-         */
-        private fun verifyLogsShipped(deployment: DeploymentEntity) {
-            val serviceResourceId = deployment.service.resourceId
-            val tenant = LogsTenant(deployment.service.resourceGroup.tenant.logsAccountId, deployment.environment.logsProjectId)
-
-            await atMost ofMinutes(3) withPollInterval ofSeconds(10) until {
-                queryLogs(serviceResourceId, tenant).any { it.contains(READY_MESSAGE) }
-            }
-
-            val records = queryLogs(serviceResourceId, tenant)
-            records.shouldNotBeEmpty()
-            records.first { it.contains(READY_MESSAGE) }.let { record ->
-                // the severity postgres calls its ordinary one, arriving as a field rather than
-                // as text somebody has to scrape it back out of
-                record shouldContain "\"level\":\"LOG\""
-                record shouldContain "\"deployment_resource_id\":\"${deployment.resourceId.id}\""
-                // the unit is named for the instance, which carries the tenant and the
-                // environment as well as the service
-                record shouldContain "\"unit\":\"postgresql@$VERSION-${ModelConstants.postgresInstanceId(deployment)}.service\""
-            }
-
-            // the deployment log view reads this tenant and no other, so a record in root is a
-            // record the view never shows
-            queryLogs(serviceResourceId, LogsTenant.ROOT).shouldBeEmpty()
-        }
-
-        private fun queryLogs(
-            serviceResourceId: ServiceResourceId,
-            tenant: LogsTenant,
-        ) = logStore.query("service_resource_id:\"$serviceResourceId\"", tenant)
-
-        /**
-         * The other half of what the shipper on the machine does: the readings, beside the records
-         * [verifyLogsShipped] waits for.
+         * A PostgreSQL instance writes what it has to say to its own log file rather than to the
+         * journal, so the record waited for is the cluster saying it is up - the half of the
+         * shipping that the unit's journal alone would not cover. The level arrives as a field,
+         * because the shipper read the record as the json document postgres wrote.
          *
-         * Two sets of series, and both have to be there. The machine's own - how hot, how full,
-         * how much memory is left - are what the shared host charts are drawn from, and every type
-         * has them. The instance's are the exporter's, scraped on the loopback by the same shipper
-         * and labelled with the deployment that installed it; they are what this type's own charts
-         * are drawn from (`PostgresqlStandaloneService.metricCharts`), and without them the
+         * The readings are the instance's as well as the machine's: without the exporter's, the
          * metrics tab of a postgresql service would show the machine and nothing of the database
          * running on it.
          */
-        private fun verifyMetricsShipped(
-            deployment: DeploymentEntity,
-            server: BaseServerEntity,
-        ) {
-            val byServer = """{server_resource_id="${server.resourceId.id}"}"""
+        private fun verifyShipped(deployed: Deployed) {
+            val deployment = deployed.deployment
+            val server = deployed.server
 
-            await atMost ofMinutes(3) withPollInterval ofSeconds(10) until {
-                metricsStore.query("host_memory_available_bytes$byServer").isNotEmpty()
-            }
+            logStore.verifyLogsShipped(
+                deployment,
+                server,
+                // the unit is named for the instance, which carries the tenant and the environment
+                // as well as the service
+                unit = "postgresql@$VERSION-${ModelConstants.postgresInstanceId(deployment)}.service",
+                matching = { it.contains(READY_MESSAGE) },
+                // the severity postgres calls its ordinary one, arriving as a field rather than as
+                // text somebody has to scrape it back out of
+                alsoContains = listOf("\"level\":\"LOG\""),
+            )
 
-            listOf("host_cpu_seconds_total", "host_memory_available_bytes", "host_filesystem_free_bytes").forEach {
-                withClue(it) { metricsStore.query("$it$byServer").shouldNotBeEmpty() }
-            }
+            metricsStore.verifyHostMetricsShipped(deployment, server)
 
-            // The instance's own readings take longer than the machine's: the exporter has to be
-            // up, and the shipper has to have scraped it at least once.
             val connections = "${PostgresqlStandaloneService.METRIC_PREFIX}numbackends"
-            await atMost ofMinutes(3) withPollInterval ofSeconds(10) until {
-                metricsStore.query("$connections$byServer").isNotEmpty()
-            }
+            metricsStore.verifyServiceMetricsShipped(
+                deployment,
+                server,
+                // what the type's own charts ask for: connections, transactions, cache, rows
+                series =
+                    listOf(
+                        connections,
+                        "${PostgresqlStandaloneService.METRIC_PREFIX}xact_commit",
+                        "${PostgresqlStandaloneService.METRIC_PREFIX}blks_hit",
+                        "${PostgresqlStandaloneService.METRIC_PREFIX}tup_fetched",
+                    ),
+            )
 
-            // what the type's own charts ask for: connections, transactions, cache, rows
-            listOf(
-                connections,
-                "${PostgresqlStandaloneService.METRIC_PREFIX}xact_commit",
-                "${PostgresqlStandaloneService.METRIC_PREFIX}blks_hit",
-                "${PostgresqlStandaloneService.METRIC_PREFIX}tup_fetched",
-            ).forEach { withClue(it) { metricsStore.query("$it$byServer").shouldNotBeEmpty() } }
-
-            // A reading carries what it is of, which is what scopes a chart to one deployment -
-            // and an instance's readings are per database, which is what the connections chart
-            // draws a line each for.
-            val series = metricsStore.query("$connections$byServer").first()
-            series["tenant_resource_id"] shouldBe deployment.service.resourceGroup.tenant.resourceId.id
-            series["service_resource_id"] shouldBe deployment.service.resourceId.id
-            series["deployment_resource_id"] shouldBe deployment.resourceId.id
+            // an instance's readings are per database, which is what the connections chart draws a
+            // line each for
             metricsStore
-                .query("$connections$byServer")
-                .mapNotNull { it["datname"] }
+                .labelValues(connections, server, "datname")
                 .shouldContain(PostgresqlStandaloneService.MAINTENANCE_DATABASE)
         }
 

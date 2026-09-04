@@ -5,6 +5,7 @@ import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.controller.tenant.TenantService
+import de.solidblocks.cloud.controller.testsupport.ApiClient
 import de.solidblocks.cloud.controller.testsupport.ServiceDeploymentIntegrationTestBase
 import de.solidblocks.cloud.model.ansible.AnsibleEventsRepository
 import de.solidblocks.cloud.model.artifacts.ArtifactType
@@ -58,8 +59,14 @@ abstract class JavaSpringServiceIntegrationTestBase(
         private fun exampleDistZip(): Path = JavaSpringExample.ensureBuilt().distZip
     }
 
-    /** Runs once the application answers, for what only this provider's setup can verify. */
+    /**
+     * Runs once the application answers, for what only this provider's setup can verify.
+     *
+     * Takes the tenant's client as well as the deployment: what a provider verifies here includes
+     * what the api reports about the rollout, the activity log among it.
+     */
     protected open fun verifyDeployed(
+        api: ApiClient,
         deployment: DeploymentEntity,
         server: BaseServerEntity,
     ) {
@@ -123,6 +130,6 @@ abstract class JavaSpringServiceIntegrationTestBase(
         // test dials directly.
         awaitDeploymentHealthy(deployed)
 
-        verifyDeployed(deployed.deployment, deployed.server)
+        verifyDeployed(api, deployed.deployment, deployed.server)
     }
 }

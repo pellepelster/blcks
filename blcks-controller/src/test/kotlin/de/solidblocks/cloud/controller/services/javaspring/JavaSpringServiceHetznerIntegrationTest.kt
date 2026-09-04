@@ -1,7 +1,6 @@
 package de.solidblocks.cloud.controller.services.javaspring
 
 import com.fasterxml.jackson.databind.ObjectMapper
-import de.solidblocks.base.entities.ServiceResourceId
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.health.EntityHealthService
@@ -11,6 +10,8 @@ import de.solidblocks.cloud.controller.testsupport.ApiClient
 import de.solidblocks.cloud.controller.testsupport.LogStoreClient
 import de.solidblocks.cloud.controller.testsupport.RealSecurityTestConfiguration
 import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
+import de.solidblocks.cloud.controller.testsupport.verifyLogsShipped
+import de.solidblocks.cloud.controller.testsupport.verifyNoActivityLogErrors
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.ansible.AnsibleEventsRepository
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
@@ -19,14 +20,10 @@ import de.solidblocks.cloud.model.servers.BaseServerEntity
 import de.solidblocks.hetzner.cloud.HetznerApi
 import de.solidblocks.hetzner.cloud.resources.RRType
 import de.solidblocks.keycloak.KeycloakManager
-import de.solidblocks.victorialogs.LogsTenant
-import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
-import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.longs.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.string.shouldContain
 import kotlinx.coroutines.runBlocking
 import org.awaitility.kotlin.atMost
 import org.awaitility.kotlin.await
@@ -189,31 +186,18 @@ class JavaSpringServiceHetznerIntegrationTest
          * for, which is what the token is for.
          */
         override fun verifyDeployed(
+            api: ApiClient,
             deployment: DeploymentEntity,
             server: BaseServerEntity,
         ) {
             verifyServedUnderItsOwnName(deployment, server)
 
-            val serviceResourceId = deployment.service.resourceId
-            val tenant = LogsTenant(deployment.service.resourceGroup.tenant.logsAccountId, deployment.environment.logsProjectId)
-
-            await atMost ofMinutes(3) withPollInterval ofSeconds(10) until {
-                queryLogs(serviceResourceId, tenant).isNotEmpty()
-            }
-
-            // the machine's records are in its own tenant and nowhere else: root holds the
-            // platform's own writers, and the store never answers across tenants
-            queryLogs(serviceResourceId, LogsTenant.ROOT).shouldBeEmpty()
-
-            val records = queryLogs(serviceResourceId, tenant)
-            records.shouldNotBeEmpty()
-            records.joinToString("\n").let { body ->
-                body shouldContain "\"unit\":\"$serviceResourceId.service\""
-                body shouldContain "\"deployment_resource_id\":\"${deployment.resourceId.id}\""
-                body shouldContain "\"server_resource_id\":\"${server.resourceId.id}\""
-                body shouldContain "\"environment_resource_id\":\"${deployment.environment.resourceId.id}\""
-                body shouldContain "\"tenant_resource_id\":\"${deployment.service.resourceGroup.tenant.resourceId.id}\""
-            }
+            logStore.verifyLogsShipped(
+                deployment,
+                server,
+                unit = "${deployment.service.resourceId}.service",
+            )
+            api.verifyNoActivityLogErrors()
         }
 
         /**
@@ -265,10 +249,4 @@ class JavaSpringServiceHetznerIntegrationTest
             plain.statusCode() shouldBe HTTP_PERMANENT_REDIRECT
             plain.headers().firstValue("location").get() shouldBe "https://$domain/"
         }
-
-        /** The records of the service in [tenant]; the loopback port skips vmauth, so the tenant is named here. */
-        private fun queryLogs(
-            serviceResourceId: ServiceResourceId,
-            tenant: LogsTenant,
-        ) = logStore.query("service_resource_id:\"$serviceResourceId\"", tenant)
     }
