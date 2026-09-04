@@ -30,6 +30,12 @@
     # and HTTPS handling. dev keeps start-dev, which re-augments on boot and so
     # tolerates an image whose build-time options drifted from the environment.
     blcks_keycloak_command: "{{ 'start --optimized' if blcks_environment == 'prod' else 'start-dev' }}"
+    # Where keycloak's administrative surface is reachable, on this machine's
+    # loopback only. Caddy refuses it on the public host, so the config stack
+    # forwards this port over ssh (`mise env:<env>:keycloak:tunnel`). The mise
+    # tasks use the same number on both ends, and it is deliberately not 8080 or
+    # 8081: those are what a developer's local stack already binds.
+    blcks_keycloak_admin_port: 18081
 
   tasks:
     - name: Ensure the caddy directories exist
@@ -113,10 +119,21 @@
           }
 
           # keycloak is reachable before the controller has pushed any config, so
-          # the config stack's keycloak provider (and logins) work on a freshly
-          # provisioned environment
+          # logins work on a freshly provisioned environment
           idp.{{ blcks_root_domain }} {
           	import access_log
+
+          	# Keycloak's administrative surface is not served to the internet, here
+          	# as in the config the controller pushes over this one: the admin console
+          	# and rest api, and the master realm the admin account lives in. Blocked
+          	# in both, so the window between this container starting and the first
+          	# reconcile does not serve what the reconciled config refuses.
+          	#
+          	# The config stack manages the realm through an ssh tunnel to this
+          	# machine instead - see `mise env:dev:keycloak:tunnel`.
+          	@keycloak_admin path /admin /admin/* /realms/master /realms/master/*
+          	respond @keycloak_admin 403
+
           	reverse_proxy keycloak:8080
           }
 
@@ -195,6 +212,15 @@
           - name: keycloak
             image: "{{ blcks_keycloak_image }}"
             command: "{{ blcks_keycloak_command }}"
+            # The administrative surface, on the loopback of this machine only. Caddy
+            # refuses it on the public host, so the config stack reaches it by
+            # forwarding this port over ssh (`mise env:dev:keycloak:tunnel`).
+            #
+            # Bound to 127.0.0.1 rather than published: a port published on every
+            # interface would be the exposure the caddy rule just removed, and this
+            # machine has no host firewall behind which it could be published.
+            ports:
+              - "127.0.0.1:{{ blcks_keycloak_admin_port }}:8080"
             environment:
               # matches the vendor baked into the image; under --optimized a
               # differing value here would be ignored, not applied

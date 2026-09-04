@@ -455,6 +455,27 @@ run = '''
 stack="${usage_stack}"
 # the variadic args arrive shell-quoted (e.g. '-input=false'); eval restores them
 eval "set -- ${usage_args}"
+
+# The config stack manages keycloak, whose admin api caddy refuses on the public
+# host. It is reached by forwarding the loopback port the keycloak container
+# publishes on the controller, for the life of this terraform run. Opened here
+# rather than in each config task, so init, apply and destroy all get it.
+#
+# ExitOnForwardFailure makes a port that is already taken fail the run: without
+# it ssh would connect anyway and terraform would talk to whatever holds the
+# port locally.
+if [ "$stack" = "config" ]; then
+    control="$(mktemp -u -t blcks-dev-keycloak-XXXXXX)"
+    if ! ssh -F output/environments/dev/ssh/config -f -N \
+        -o ExitOnForwardFailure=yes -M -S "$control" \
+        -L "18081:127.0.0.1:18081" blcks-dev-controller; then
+        echo "could not forward keycloak's admin port from blcks-dev-controller." >&2
+        echo "is :18081 already taken here, or has the playbook not run since the port was added?" >&2
+        exit 1
+    fi
+    trap 'ssh -S "$control" -O exit blcks-dev-controller 2>/dev/null' EXIT
+fi
+
 terraform -chdir="environments/dev/$stack" "$@"
 '''
 
@@ -477,6 +498,20 @@ run = '''
 stack="${usage_stack}"
 # the variadic args arrive shell-quoted (e.g. '-input=false'); eval restores them
 eval "set -- ${usage_args}"
+
+# the keycloak admin tunnel the config stack needs; see env:dev:tf
+if [ "$stack" = "config" ]; then
+    control="$(mktemp -u -t blcks-prod-keycloak-XXXXXX)"
+    if ! ssh -F output/environments/prod/ssh/config -f -N \
+        -o ExitOnForwardFailure=yes -M -S "$control" \
+        -L "18081:127.0.0.1:18081" blcks-prod-controller; then
+        echo "could not forward keycloak's admin port from blcks-prod-controller." >&2
+        echo "is :18081 already taken here, or has the playbook not run since the port was added?" >&2
+        exit 1
+    fi
+    trap 'ssh -S "$control" -O exit blcks-prod-controller 2>/dev/null' EXIT
+fi
+
 terraform -chdir="environments/prod/$stack" "$@"
 '''
 
@@ -656,6 +691,21 @@ run = "ssh -F output/environments/dev/ssh/config -N -L 9429:127.0.0.1:9429 blcks
 [tasks."env:prod:logs:ui"]
 description = "Tunnel the prod VictoriaLogs UI to :9429"
 run = "ssh -F output/environments/prod/ssh/config -N -L 9429:127.0.0.1:9429 blcks-prod-logs"
+
+# Keycloak's admin console and admin api are not served on the public host: caddy
+# refuses `/admin/*` and `/realms/master*` there, so the only way in is this
+# forward of the loopback port the container publishes on the controller. Open it
+# and the console is at http://localhost:18081/admin/ in a browser.
+#
+# `env:<env>:tf:config:*` opens the same tunnel on its own for the length of the
+# terraform run, so provisioning needs no tunnel started by hand.
+[tasks."env:dev:keycloak:tunnel"]
+description = "Tunnel the dev keycloak admin console and api to :18081"
+run = "ssh -F output/environments/dev/ssh/config -N -L 18081:127.0.0.1:18081 blcks-dev-controller"
+
+[tasks."env:prod:keycloak:tunnel"]
+description = "Tunnel the prod keycloak admin console and api to :18081"
+run = "ssh -F output/environments/prod/ssh/config -N -L 18081:127.0.0.1:18081 blcks-prod-controller"
 
 [tasks."env:dev:ansible:run"]
 description = "Run the ansible playbook against the dev environment"

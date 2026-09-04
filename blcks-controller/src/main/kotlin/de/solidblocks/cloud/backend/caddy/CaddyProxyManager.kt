@@ -243,6 +243,27 @@ class CaddyProxyManager(
                     terminal()
                 }
 
+                // Keycloak's administrative surface is not served to the internet: the admin
+                // console and rest api, and the master realm the admin account lives in. Whoever
+                // holds the admin password would otherwise administer every realm from anywhere,
+                // and the login form is an online target for guessing it.
+                //
+                // First and terminal, so it is answered before the proxy route below. The realms
+                // the platform actually uses are untouched: the console and the cli log in through
+                // `realms/blcks`, and the controller reaches keycloak on the container network
+                // rather than through this host at all.
+                //
+                // The one caller that needs what this blocks is the terraform config stack, which
+                // manages the realm and its clients. It reaches keycloak through an ssh tunnel to
+                // this machine instead - see `mise env:dev:keycloak:tunnel`.
+                route {
+                    host(idpHost)
+                    path(*KEYCLOAK_ADMIN_PATHS)
+                    logField(SCOPE_FIELD, PLATFORM_SCOPE)
+                    respond(FORBIDDEN)
+                    terminal()
+                }
+
                 route {
                     host(idpHost)
                     logField(SCOPE_FIELD, PLATFORM_SCOPE)
@@ -356,6 +377,23 @@ class CaddyProxyManager(
 
         /** A temporary redirect, so it can be taken back without waiting out browser caches. */
         const val FOUND = 302
+
+        /** Refused rather than 404: the path exists, and this says it is not served here. */
+        const val FORBIDDEN = 403
+
+        /**
+         * The paths of keycloak's administrative surface, refused on the idp host.
+         *
+         * The admin prefix and everything below it is the admin console and the admin rest api.
+         * The master realm prefix is the realm the admin account lives in, so its token endpoint -
+         * the one a password grant for that account goes through - and its account console are
+         * refused with it. Each prefix is listed twice, bare and with a wildcard, because caddy
+         * matches a path exactly.
+         *
+         * The realms the platform serves are not affected: the blcks realm keeps answering logins,
+         * tokens and the jwks the api validates against.
+         */
+        val KEYCLOAK_ADMIN_PATHS = arrayOf("/admin", "/admin/*", "/realms/master", "/realms/master/*")
 
         /** Marks the records of the platform's own hosts, which belong to no tenant. */
         const val SCOPE_FIELD = "scope"
