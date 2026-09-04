@@ -44,6 +44,38 @@ document holds no package URL.
 The two snapshots can be of different formats. An SPDX document and a CycloneDX BOM of one Syft scan
 give the same packages, thus their diff is empty.
 
+### What a package of a diff holds
+
+`SbomPackage` holds what both formats can say about a package, under one name, thus a package that
+was read from an SPDX document can be compared with a package that was read from a CycloneDX BOM.
+A field is `null` or empty where the document does not hold it, and the SPDX sentinels `NONE` and
+`NOASSERTION` become `null`, because they say that there is no value.
+
+| `SbomPackage` | Read from SPDX | Read from CycloneDX |
+| --- | --- | --- |
+| `identity` | the package URL without its version, or the name |  |
+| `reference` | `SPDXID` | `bom-ref` |
+| `name`, `version` | `name`, `versionInfo` | `name`, `version` |
+| `purl` | `externalRefs` type `purl` | `purl` |
+| `cpes` | `externalRefs` category `SECURITY` | `cpe` and the `syft:cpe23` properties |
+| `kind` | `primaryPackagePurpose` | `type` |
+| `supplier` | `supplier` | `supplier.name` |
+| `author` | `originator`, as `name <email>` | `publisher`, `author` or `authors` |
+| `licenses` | `licenseDeclared`, `licenseConcluded` | `licenses` |
+| `copyright` | `copyrightText` | `copyright` |
+| `description` | `description` or `summary` | `description` |
+| `homepage` | `homepage` | `externalReferences` type `website` |
+| `downloadLocation` | `downloadLocation` | `externalReferences` type `distribution` |
+| `checksums` | `checksums` | `hashes` |
+
+`kind` and `checksums` use one name for both formats: `SbomPackageKind` and `SbomHashAlgorithm`. SPDX
+writes `SHA1` where CycloneDX writes `SHA-1`, thus the two cannot be compared before the name is made
+the same.
+
+What only one format holds is not in `SbomPackage`: the free `syft:` properties and the group of
+CycloneDX, and the build dates, the file licenses and the source information of SPDX. Read the format
+specific document for those.
+
 ## What the two formats hold about a package
 
 Syft writes one scan into both formats. The two formats do not hold the same information about a

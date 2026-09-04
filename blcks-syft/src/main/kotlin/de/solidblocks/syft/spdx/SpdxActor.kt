@@ -25,6 +25,22 @@ sealed interface SpdxActor {
     /** The value as the document holds it. */
     val raw: String
 
+    /**
+     * The actor as one line, without the prefix: `name <email>`, or `name` where there is no email
+     * address. [NoAssertion] gives `null`.
+     *
+     * CycloneDX writes a person as free text in the same form, thus this value can be compared with
+     * a CycloneDX `publisher`.
+     */
+    val displayName: String?
+        get() =
+            when (this) {
+                is NoAssertion -> null
+                is Person -> if (email == null) name else "$name <$email>"
+                is Organization -> if (email == null) name else "$name <$email>"
+                is Tool -> identifier
+            }
+
     /** The producer makes no statement about the person or the organization. */
     data object NoAssertion : SpdxActor {
         override val raw = SPDX_NO_ASSERTION

@@ -2,6 +2,7 @@ package de.solidblocks.syft
 
 import de.solidblocks.syft.diff.SbomDiff
 import de.solidblocks.syft.diff.SbomPackageIdentity
+import de.solidblocks.syft.diff.SbomPackageKind
 import de.solidblocks.syft.diff.SbomSnapshot
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
@@ -80,6 +81,39 @@ class SbomDiffTest {
         change.previous.name shouldBe "libssl3t64"
         change.previous.version shouldBe "3.5.6-1~deb13u2"
         change.current.version shouldBe "3.5.7-1~deb13u2"
+    }
+
+    @Test
+    fun `an added package carries the information that both formats hold`() {
+        val jq = SbomDiff.between(before, changed).added.first { it.name == "jq" }
+
+        jq.version shouldBe "1.7.1-6+deb13u3"
+        jq.reference shouldBe "SPDXRef-Package-deb-jq-9c1d79298a8e71e6"
+        jq.cpes.map { it.value } shouldContainExactly
+            listOf("""cpe:2.3:a:jq:jq:1.7.1-6\+deb13u3:*:*:*:*:*:*:*""")
+
+        // The SPDX document holds NOASSERTION for all of these.
+        jq.licenses shouldBe emptyList()
+        jq.supplier shouldBe null
+        jq.downloadLocation shouldBe null
+    }
+
+    @Test
+    fun `a diff of the CycloneDX documents carries the maintainer and the kind`() {
+        val diff =
+            SbomDiff.between(
+                SbomSnapshot.of(Fixtures.cycloneDxOf(Fixtures.DEBIAN13_BEFORE_CYCLONE_DX)),
+                SbomSnapshot.of(Fixtures.cycloneDxOf(Fixtures.DEBIAN13_CHANGED_CYCLONE_DX)),
+            )
+
+        val jq = diff.added.first { it.name == "jq" }
+        jq.author shouldBe "ChangZhuo Chen (陳昌倬) <czchen@debian.org>"
+        jq.kind shouldBe SbomPackageKind.LIBRARY
+        jq.reference shouldBe "9c1d79298a8e71e6"
+
+        // The same change as the SPDX documents give.
+        diff.removed.map { it.name } shouldContainExactly listOf("tzdata")
+        diff.changed.map { it.name } shouldContainExactly listOf("libssl3t64", "openssl-provider-legacy")
     }
 
     @Test
