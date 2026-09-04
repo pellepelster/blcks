@@ -34,7 +34,7 @@ Read this file first. It contains rules for the complete repository.
 * README.md - general project overview.
 * .agents/skills/** - discoverable workflow skills. Skills prefixed authling- are Authling-specific; existing generic and chatto- skills are Chatto-specific unless their text explicitly says otherwise.
 * doc/fdr/INDEX.md - blcks features behavior and rationale.
-* doc/adr/INDEX.md — blcks and explicitly repository-wide architecture decisions.
+* doc/adr/INDEX.md - blcks and explicitly repository-wide architecture decisions.
 * doc/architecture/INDEX.md - current blcks runtime inventory, split by components
 * doc/GLOSSARY.md - canonical blcks terminology.
 
