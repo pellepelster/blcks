@@ -98,7 +98,10 @@ class FullIntegrationTest
             // reports the row as ok and there is no pending/apply cycle to wait through. What a
             // deployment does to a real machine - ansible running, its events landing in the
             // activity log - is covered by JavaSpringServiceIntegrationTest.
-            await withPollInterval (ofSeconds(1)) atMost (ofMinutes(1)) until {
+            // Two minutes rather than one: the common role installs syft on a machine that has
+            // none, which is a download and an unpack the first apply of a machine now waits
+            // through. One minute was the time this took before that, with nothing to spare.
+            await withPollInterval (ofSeconds(1)) atMost (ofMinutes(2)) until {
                 val status = statusService.latest(server.server.id, ServerStatus::class)?.status
                 println("${server.server.logText()}: $status")
                 status == ServerStatus.idle

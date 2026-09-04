@@ -97,6 +97,26 @@ argument_specs:
           set, remote TLS connections must present a client certificate signed
           by this CA (clientcert=verify-ca) in addition to password
           authentication. Requires postgres_standalone_server_certificate.
+      postgres_standalone_exporter_enabled:
+        type: bool
+        default: false
+        description: >-
+          Run the Prometheus exporter (C(prometheus-postgres-exporter)) for this
+          instance. It answers on the loopback at
+          postgres_standalone_exporter_port and sends nothing anywhere itself; a
+          shipper on the same machine scrapes it. The role builds the connection
+          string from postgres_standalone_superuser_name,
+          postgres_standalone_superuser_password and postgres_standalone_port, so
+          the credential is stated once. At most one instance per host may enable
+          this - Debian ships one unit and one environment file for the exporter,
+          so a second instance would take the first one's readings away; the role
+          fails the run when two instances in one play enable it.
+      postgres_standalone_exporter_port:
+        type: int
+        default: 9187
+        description: >-
+          Port the exporter answers its metrics on, the one its own package
+          defaults to. It listens on 127.0.0.1 only.
       postgres_standalone_pgbackrest_enabled:
         type: bool
         default: false
@@ -181,9 +201,13 @@ argument_specs:
           needed to recover them are expired.
       postgres_standalone_pgbackrest_full_on_calendar:
         type: str
-        default: "*-*-* 02:00:00"
-        description: systemd OnCalendar expression for the full backup timer.
+        default: "*-*-* 02:00:00 UTC"
+        description: >-
+          systemd OnCalendar expression for the full backup timer. Name the zone,
+          or the timer follows the local time of the machine.
       postgres_standalone_pgbackrest_incr_on_calendar:
         type: str
-        default: "*-*-* *:30:00"
-        description: systemd OnCalendar expression for the incremental backup timer.
+        default: "*-*-* *:30:00 UTC"
+        description: >-
+          systemd OnCalendar expression for the incremental backup timer. Name the
+          zone, or the timer follows the local time of the machine.

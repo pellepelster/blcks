@@ -45,6 +45,35 @@ Set `postgres_standalone_server_certificate` and
   PostgreSQL cannot enable TLS without a server certificate, the client CA
   option requires the server certificate options.
 
+## Metrics (Prometheus exporter)
+
+Set `postgres_standalone_exporter_enabled: true` to run
+`prometheus-postgres-exporter` for the instance:
+
+- Installs Debian's own package rather than a release binary, so the exporter
+  brings the unit and the unprivileged account it runs as, and is updated with
+  the machine.
+- Builds the connection string from `postgres_standalone_superuser_name`,
+  `postgres_standalone_superuser_password` and `postgres_standalone_port` and
+  writes it to `/etc/default/prometheus-postgres-exporter` as `root:prometheus
+  0640`, so only the account the unit runs as reads it. The caller states no
+  DSN: the instance's identity and credential are already role variables, and
+  stating them twice is how the two drift apart.
+- Listens on `127.0.0.1:<postgres_standalone_exporter_port>` (9187 by default)
+  and sends nothing anywhere. A shipper on the same machine scrapes it - see the
+  `vector_service` role's `vector_service_scrape_endpoints`.
+- Runs as the role's last step, after the superuser exists (the exporter
+  authenticates as it, and a restore replaces the whole cluster including its
+  roles) and after the provisioning marker is removed (a failure here must not
+  make the next run restore over a cluster that is already live).
+- Is stopped, disabled and has its connection string removed by an undeploy,
+  before the instance is stopped, so it never scrapes an instance going down.
+
+**At most one instance per host may enable it.** The Debian package ships one
+unit and one environment file, so a second instance would take the first one's
+readings away. The role asserts this: two instances in one play that both enable
+the exporter fail the run.
+
 ## Backups (pgBackRest → S3)
 
 Set `postgres_standalone_pgbackrest_enabled: true` to back the instance up to an

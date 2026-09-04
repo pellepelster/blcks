@@ -13,7 +13,21 @@ data class SolidblocksAddressesConfiguration(
     /** Address other components (e.g. Caddy) use to reach this application. */
     val localAddress: String = "http://localhost:8080",
     val ansibleEventsUrl: String = "http://localhost:8080/api/v1/ansible/events",
+    /**
+     * Where a machine posts the SBOM of what it has installed, without the format at the end of it.
+     *
+     * The machine reaches this itself, unlike [ansibleEventsUrl], which the control node of an
+     * ansible run posts to. In a deployed environment it therefore names the api as the machines
+     * reach it, and not a loopback of the controller.
+     */
+    val syftReportsUrl: String = "http://localhost:8080/api/v1/syft/reports",
 ) {
+    /** Where the CycloneDX pass of a machine goes. */
+    val cycloneDxReportUrl: String get() = "${syftReportsUrl.trimEnd('/')}/cyclonedx"
+
+    /** Where the SPDX pass of a machine goes. */
+    val spdxReportUrl: String get() = "${syftReportsUrl.trimEnd('/')}/spdx"
+
     val effectiveIpAddressesV4: List<String> by lazy {
         ipAddressesV4.cleaned().ifEmpty { listOf(primaryIpAddress()) }
     }

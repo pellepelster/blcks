@@ -54,7 +54,7 @@ class AnsibleHttpNotifyTest {
         )
 
         val requests = wiremock.findAll(postRequestedFor(urlMatching(".*")))
-        requests.forEach { it.getHeader("Authorization") shouldBe "Ansible test-token" }
+        requests.forEach { it.getHeader("Authorization") shouldBe "Server test-token" }
 
         val envelopes = requests.map { AnsibleEventParser.parse(it.bodyAsString) }
         envelopes.forEach { it.meta shouldBe mapOf("test-key" to "test-value") }

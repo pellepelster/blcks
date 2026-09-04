@@ -1,0 +1,12 @@
+---
+# The name syft gives an architecture in its release assets, by the name ansible
+# gathers. An architecture that is not here has no pinned release, and the role
+# fails the play rather than downloading something it cannot verify.
+common_syft_architectures:
+  x86_64: amd64
+  aarch64: arm64
+common_syft_architecture: "{{ common_syft_architectures[ansible_facts['architecture']] | default('', true) }}"
+common_syft_archive_url: >-
+  https://github.com/anchore/syft/releases/download/v{{ common_syft_version }}/syft_{{ common_syft_version
+  }}_linux_{{ common_syft_architecture }}.tar.gz
+common_syft_archive_checksum: "{{ common_syft_checksums[common_syft_architecture] | default('', true) }}"

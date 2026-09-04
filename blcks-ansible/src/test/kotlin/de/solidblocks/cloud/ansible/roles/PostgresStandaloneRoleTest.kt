@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.ansible.roles
 
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.maps.shouldContain
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -56,5 +57,31 @@ class PostgresStandaloneRoleTest {
     fun `states whether the instance times its block reads`() {
         role().vars shouldContain ("postgres_standalone_track_io_timing" to "true")
         role(trackIoTiming = false).vars shouldContain ("postgres_standalone_track_io_timing" to "false")
+    }
+
+    /**
+     * The role builds the exporter's connection string from the superuser and the port it already
+     * holds, so nothing here restates the instance's credential.
+     */
+    @Test
+    fun `runs an exporter only when a port is given`() {
+        role().vars.keys shouldNotContain "postgres_standalone_exporter_enabled"
+        role().metricsUrl shouldBe null
+
+        val exported = PostgresStandaloneRole("abc123", "/data", "secret", exporterPort = 9187)
+        exported.vars shouldContain ("postgres_standalone_exporter_enabled" to "true")
+        exported.vars shouldContain ("postgres_standalone_exporter_port" to "9187")
+    }
+
+    /** What a shipper on the same machine is pointed at; the exporter sends nothing itself. */
+    @Test
+    fun `says where its metrics are read from`() {
+        PostgresStandaloneRole("abc123", "/data", "secret", exporterPort = 9188).metricsUrl shouldBe
+            "http://localhost:9188/metrics"
+    }
+
+    @Test
+    fun `refuses an exporter port that is not a port`() {
+        shouldThrow<IllegalArgumentException> { PostgresStandaloneRole("abc123", "/data", "secret", exporterPort = 0) }
     }
 }

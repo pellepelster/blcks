@@ -1,5 +1,0 @@
----
-# Port the exporter answers its metrics on, the one its own package defaults to.
-postgres_exporter_port: 9187
-# Required, no default (see meta/argument_specs.yml):
-#   postgres_exporter_dsn   connection string the exporter reads the instance with

@@ -24,7 +24,7 @@ import org.springframework.security.core.context.SecurityContextHolder
 import java.util.UUID
 
 @ExtendWith(ClearSecurityContextExtension::class)
-class AnsibleApiTokenAuthenticationFilterTest {
+class ServerApiTokenAuthenticationFilterTest {
     private val server =
         ServerEntity(
             ServerId(UUID.randomUUID()),
@@ -40,31 +40,55 @@ class AnsibleApiTokenAuthenticationFilterTest {
             `when`(it.resolveApiSecret("s3cret")).thenReturn(server)
         }
 
-    private val filter = AnsibleApiTokenAuthenticationFilter(serverService)
+    private val filter = ServerApiTokenAuthenticationFilter(serverService)
 
     @Test
     fun `authenticates the server principal when the token resolves on the events endpoint`() {
-        val authentication = authenticate("Ansible s3cret")
+        val authentication = authenticate("Server s3cret")
 
         authentication.shouldNotBeNull()
-        val token = authentication.shouldBeInstanceOf<SolidblocksAnsibleAuthenticationToken>()
-        token.principal shouldBe SolidblocksAnsiblePrincipal(server.id, server.name)
-        token.authorities.map { it.authority } shouldBe listOf("ROLE_ANSIBLE")
+        val token = authentication.shouldBeInstanceOf<SolidblocksServerAuthenticationToken>()
+        token.principal shouldBe SolidblocksServerPrincipal(server.id, server.name)
+        token.authorities.map { it.authority } shouldBe listOf("ROLE_SERVER")
     }
 
     @Test
     fun `leaves the context unauthenticated when the token does not resolve to a server`() {
-        authenticate("Ansible wrong") shouldBe null
+        authenticate("Server wrong") shouldBe null
+    }
+
+    @Test
+    fun `authenticates each path the api secret of a server opens`() {
+        ServerApiTokenAuthenticationFilter.SERVER_PATHS.forEach { path ->
+            authenticate("Server s3cret", uri = path).shouldNotBeNull()
+        }
+    }
+
+    /** What the secret opens, written out: a path added to the filter must be a deliberate one. */
+    @Test
+    fun `the api secret of a server opens the ansible events and the two syft reports, and nothing else`() {
+        ServerApiTokenAuthenticationFilter.SERVER_PATHS shouldBe
+            setOf(
+                "/api/v1/ansible/events",
+                "/api/v1/syft/reports/cyclonedx",
+                "/api/v1/syft/reports/spdx",
+            )
     }
 
     @Test
     fun `does not authenticate any other path even with a valid token`() {
-        authenticate("Ansible s3cret", uri = "/api/v1/servers") shouldBe null
+        listOf(
+            "/api/v1/servers",
+            "/api/v1/admin/tenants",
+            // the prefix of the report paths is not itself one of them
+            "/api/v1/syft/reports",
+            "/api/v1/syft/reports/cyclonedx/more",
+        ).forEach { authenticate("Server s3cret", uri = it) shouldBe null }
     }
 
     @Test
     fun `does not authenticate any other method even with a valid token`() {
-        authenticate("Ansible s3cret", method = "GET") shouldBe null
+        authenticate("Server s3cret", method = "GET") shouldBe null
     }
 
     @Test
@@ -81,7 +105,7 @@ class AnsibleApiTokenAuthenticationFilterTest {
     private fun authenticate(
         header: String?,
         method: String = "POST",
-        uri: String = AnsibleApiTokenAuthenticationFilter.EVENTS_PATH,
+        uri: String = ServerApiTokenAuthenticationFilter.EVENTS_PATH,
     ) = MockHttpServletRequest(method, uri)
         .apply { header?.let { addHeader(HttpHeaders.AUTHORIZATION, it) } }
         .also { filter.doFilter(it, MockHttpServletResponse(), MockFilterChain()) }

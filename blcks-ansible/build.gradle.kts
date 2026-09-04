@@ -19,6 +19,8 @@ dependencies {
     // pgjdbc needs client keys as PKCS#8 DER; used to convert the PEM keys from blcks-pki.
     testImplementation("org.bouncycastle:bcpkix-jdk18on:1.81")
     testImplementation(project(":blcks-infra-test"))
+    // the sbom documents a machine reports are parsed to check it reported real ones
+    testImplementation(project(":blcks-syft"))
     // infra-test pulls the S3 client in at runtime only; tests that inspect
     // bucket contents themselves need it on the compile classpath.
     testImplementation("com.amazonaws:aws-java-sdk-s3:1.12.455")

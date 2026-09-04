@@ -2,6 +2,7 @@ package de.solidblocks.syft
 
 import de.solidblocks.syft.cyclonedx.CycloneDxBom
 import de.solidblocks.syft.spdx.SpdxDocument
+import java.time.Instant
 
 /**
  * The SBOM document formats that this module reads.
@@ -35,11 +36,24 @@ sealed interface Sbom {
     /** The format of the document. */
     val format: SbomFormat
 
+    /**
+     * When the scan was made, as the document itself says.
+     *
+     * Null only for a CycloneDX BOM that carries no `metadata.timestamp`, which the specification
+     * permits. An SPDX document always says when it was created, thus one always has it.
+     *
+     * This is the time of the scan and not the time a reader received the document. A machine that
+     * reports late still reports what it saw when it looked.
+     */
+    val timestamp: Instant?
+
     /** An SPDX document. */
     data class Spdx(
         val document: SpdxDocument,
     ) : Sbom {
         override val format get() = SbomFormat.SPDX
+
+        override val timestamp get() = document.creationInfo.created
     }
 
     /** A CycloneDX bill of materials. */
@@ -47,6 +61,8 @@ sealed interface Sbom {
         val bom: CycloneDxBom,
     ) : Sbom {
         override val format get() = SbomFormat.CYCLONE_DX
+
+        override val timestamp get() = bom.metadata?.timestamp?.toInstant()
     }
 }
 

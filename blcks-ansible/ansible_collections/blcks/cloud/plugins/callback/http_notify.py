@@ -26,7 +26,7 @@ DOCUMENTATION = """
             default: http://localhost:8080/api/v1/ansible/events
             type: str
         token:
-            description: Optional token sent in the Authorization header with the Ansible scheme.
+            description: Optional token sent in the Authorization header with the Server scheme.
             env:
                 - name: ANSIBLE_HTTP_NOTIFY_TOKEN
             type: str
@@ -59,7 +59,7 @@ class CallbackModule(CallbackBase):
         ).encode("utf-8")
         headers = {"Content-Type": "application/json"}
         if self.token:
-            headers["Authorization"] = "Ansible %s" % self.token
+            headers["Authorization"] = "Server %s" % self.token
         request = urllib.request.Request(self.url, data=payload, headers=headers)
         try:
             urllib.request.urlopen(request, timeout=5).close()

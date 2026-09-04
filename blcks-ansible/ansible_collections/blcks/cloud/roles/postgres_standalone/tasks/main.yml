@@ -402,3 +402,11 @@
         path: "{{ postgres_standalone_base_data_dir }}/{{ postgres_standalone_instance_id }}/.blcks-provisioning"
         state: absent
       changed_when: false
+
+    # Last of all, and after the marker above: the exporter authenticates as the
+    # superuser created a few tasks up, and a failure to install it must not
+    # leave the instance looking half-provisioned - the next run would then
+    # restore over a cluster that is already live.
+    - name: Set up the Prometheus exporter for {{ postgres_standalone_instance_id }}
+      ansible.builtin.include_tasks: exporter.yml
+      when: postgres_standalone_exporter_enabled | bool

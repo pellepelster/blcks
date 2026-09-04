@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.backend.server
 
 import de.solidblocks.base.RandomSecrets
+import de.solidblocks.base.SolidblocksAddressesConfiguration
 import de.solidblocks.base.SolidblocksServersConfiguration
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServerId
@@ -8,6 +9,7 @@ import de.solidblocks.base.entities.ServerName
 import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.cloud.ansible.roles.CommonRole
+import de.solidblocks.cloud.ansible.roles.SbomReportConfig
 import de.solidblocks.cloud.ansible.roles.StorageRole
 import de.solidblocks.cloud.ansible.roles.WireguardRole
 import de.solidblocks.cloud.api.ensureDataVolumeDevice
@@ -84,6 +86,8 @@ class ServerService(
     private val secretService: SecretService,
     private val jobManager: JobManager,
     private val serversConfiguration: SolidblocksServersConfiguration,
+    // where a machine posts the sbom of what it has installed
+    private val addressesConfiguration: SolidblocksAddressesConfiguration,
     // lazy: the factories report applied addresses back through this service
     @Lazy private val serverResourcesFactoryRegistry: ServerResourcesFactoryRegistry,
     // lazy: connect resolves a machine through this service, and this service builds the
@@ -326,6 +330,23 @@ class ServerService(
     }
 
     /**
+     * Where this machine posts the SBOM of what it has installed, and with which secret, or null
+     * for a machine that has no api secret yet and therefore has nothing to report with.
+     *
+     * The same secret the machine reports its ansible events with: it is the one thing the machine
+     * is given to say who it is, and the controller resolves the server from it (see
+     * `ServerApiTokenAuthenticationFilter`).
+     */
+    private fun sbomReport(server: EnvironmentServerEntity) =
+        apiSecret(server.id, adminPermissions())?.let {
+            SbomReportConfig(
+                cycloneDxUrl = addressesConfiguration.cycloneDxReportUrl,
+                spdxUrl = addressesConfiguration.spdxReportUrl,
+                apiToken = it,
+            )
+        }
+
+    /**
      * What every machine has, whatever runs on it: the base packages and the storage roots.
      *
      * These belong to the server rather than to a deployment. A machine's storage is the
@@ -352,7 +373,7 @@ class ServerService(
             MACHINE_ROLES_SCOPE,
         ) {
             listOf(
-                CommonRole(),
+                CommonRole(sbomReport = sbomReport(server)),
                 StorageRole(it.ensureDataVolumeDevice(machine.server)),
             )
         },

@@ -16,6 +16,7 @@ import de.solidblocks.cloud.model.db.tables.references.PROVIDERS
 import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.cloud.model.db.tables.references.SECRETS
 import de.solidblocks.cloud.model.db.tables.references.SERVERS
+import de.solidblocks.cloud.model.db.tables.references.SERVER_SYFT_REPORTS
 import de.solidblocks.cloud.model.db.tables.references.SERVER_TYPES
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_ARTIFACTS
@@ -146,6 +147,9 @@ class TenantPurgeRepository(
                 DOMAINS to DOMAINS.ID.`in`(domains),
                 SERVICES to SERVICES.ID.`in`(services),
                 CONNECT_DEVICES to CONNECT_DEVICES.ID.`in`(connectDevices),
+                // what the machines reported of what they had installed, before the servers those
+                // reports hang off
+                SERVER_SYFT_REPORTS to SERVER_SYFT_REPORTS.SERVER.`in`(servers),
                 SERVERS to SERVERS.ID.`in`(servers),
                 ENVIRONMENTS to ENVIRONMENTS.ID.`in`(environments),
                 RESOURCE_GROUPS to RESOURCE_GROUPS.ID.`in`(resourceGroups),
@@ -190,6 +194,7 @@ class TenantPurgeRepository(
                 DOMAINS,
                 SERVICES,
                 CONNECT_DEVICES,
+                SERVER_SYFT_REPORTS,
                 SERVERS,
                 ENVIRONMENTS,
                 RESOURCE_GROUPS,

@@ -77,6 +77,9 @@ object LibVirtStack {
     ) {
         registry.add("server.port") { serverPort }
         registry.add("solidblocks.addresses.ansible-events-url") { ansibleEventsUrl }
+        // the machine posts its sbom itself, unlike its ansible events, which the control node
+        // posts - so this side is named by the gateway and not by the loopback
+        registry.add("solidblocks.addresses.syft-reports-url") { "http://${gateway()}:$serverPort/api/v1/syft/reports" }
         registry.add("victorialogs.url") { queryUrl }
         registry.add("victorialogs.ingest-url") { ingestUrl }
         registry.add("victorialogs.password") { LocalProfile["victorialogs.password"] }

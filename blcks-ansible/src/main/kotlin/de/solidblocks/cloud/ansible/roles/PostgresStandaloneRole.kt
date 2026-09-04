@@ -1,6 +1,8 @@
 package de.solidblocks.cloud.ansible.roles
 
+import de.solidblocks.base.schedule.Schedule
 import de.solidblocks.pki.CertificateWithKey
+import java.time.LocalTime
 
 data class PgbackrestS3Config(
     val bucket: String,
@@ -24,8 +26,15 @@ data class PgbackrestS3Config(
     // the repositories of two passphrases of one instance never collide.
     val repoPath: String? = null,
     val retentionFull: Int = 2,
-    val fullOnCalendar: String = "*-*-* 02:00:00",
-    val incrOnCalendar: String = "*-*-* *:30:00",
+    /** When the full backup runs. The early morning keeps it away from the busy hours. */
+    val fullSchedule: Schedule = Schedule.Daily(LocalTime.of(2, 0)),
+    /**
+     * When the incremental backup runs.
+     *
+     * Offset from the full backup, because the two share the lock of the repository: an
+     * incremental backup that starts while the full one still holds it fails.
+     */
+    val incrSchedule: Schedule = Schedule.Hourly(minute = 30),
 )
 
 data class PostgresStandaloneRole(
@@ -36,6 +45,17 @@ data class PostgresStandaloneRole(
     val version: Int = 18,
     /** Whether the instance times its block reads and writes, which is what makes I/O latency readable. */
     val trackIoTiming: Boolean = true,
+    /**
+     * Port the Prometheus exporter answers the instance's metrics on, or null to run none.
+     *
+     * The role builds the exporter's connection string from the superuser and the port above, so
+     * nothing here restates the instance's credential. The exporter listens on the loopback and
+     * sends nothing anywhere; whoever ships metrics from this machine scrapes [metricsUrl].
+     *
+     * At most one instance per host may run one - the Debian package ships a single unit and a
+     * single environment file - and the role fails a play in which two instances ask for it.
+     */
+    val exporterPort: Int? = null,
     val pgbackrest: PgbackrestS3Config? = null,
     // When set, TLS is enabled and remote connections must use it.
     val serverCertificate: CertificateWithKey? = null,
@@ -47,7 +67,14 @@ data class PostgresStandaloneRole(
         require(clientCaCertificate == null || serverCertificate != null) {
             "clientCaCertificate requires a serverCertificate, TLS cannot be enabled without one"
         }
+        require(exporterPort == null || exporterPort in 1..MAX_PORT) { "exporterPort must be a port, got $exporterPort" }
     }
+
+    /**
+     * Where the instance's metrics are read from, for whoever scrapes them, or null when no
+     * exporter runs. On the loopback: the exporter answers there and nowhere else.
+     */
+    val metricsUrl: String? get() = exporterPort?.let { "http://localhost:$it/metrics" }
 
     /**
      * The cluster's data directory. The role appends `<instance id>/<version>` to the base
@@ -79,6 +106,10 @@ data class PostgresStandaloneRole(
             put("postgres_standalone_track_io_timing", trackIoTiming.toString())
             put("postgres_standalone_port", "$port")
             put("postgres_standalone_superuser_password", password)
+            exporterPort?.let {
+                put("postgres_standalone_exporter_enabled", "true")
+                put("postgres_standalone_exporter_port", "$it")
+            }
             serverCertificate?.let {
                 put("postgres_standalone_server_certificate", it.certificatePem)
                 put("postgres_standalone_server_certificate_key", it.privateKeyPem)
@@ -99,8 +130,15 @@ data class PostgresStandaloneRole(
                     put("postgres_standalone_pgbackrest_repo_path", repoPath)
                 }
                 put("postgres_standalone_pgbackrest_retention_full", "${it.retentionFull}")
-                put("postgres_standalone_pgbackrest_full_on_calendar", it.fullOnCalendar)
-                put("postgres_standalone_pgbackrest_incr_on_calendar", it.incrOnCalendar)
+                put("postgres_standalone_pgbackrest_full_on_calendar", it.fullSchedule.onCalendar())
+                put("postgres_standalone_pgbackrest_incr_on_calendar", it.incrSchedule.onCalendar())
             }
         }
+
+    companion object {
+        /** What the exporter's own package listens on. */
+        const val DEFAULT_EXPORTER_PORT = 9187
+
+        private const val MAX_PORT = 65535
+    }
 }

@@ -22,11 +22,14 @@ import de.solidblocks.cloud.ansible.roles.PostgresStandaloneRole
 import de.solidblocks.pki.CaUtils
 import de.solidblocks.pki.CertificateWithKey
 import de.solidblocks.provisioner.libvirt.LibvirtWrapper
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.should
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNot
+import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldContain
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -279,6 +282,61 @@ class AnsiblePostgresStandaloneTest {
         // the log directory belongs to postgres and its group; the shipper joins that group
         ssh(vm, "sudo stat -c %U:%G:%a ${role.logDir}") shouldBe "postgres:postgres:750"
         ssh(vm, "sudo sh -c 'stat -c %U:%G:%a ${role.logDir}/*.json'") shouldBe "postgres:postgres:640"
+    }
+
+    /**
+     * The exporter the role installs beside the instance. It is given no connection string: the
+     * role builds one from the superuser and the port it already holds, so a working `/metrics`
+     * is also what says the credential reached it intact.
+     */
+    @Test
+    fun `runs an exporter that answers the instance's metrics on the loopback`(vm: LibvirtWrapper.LibVirtVm) {
+        val role = PostgresStandaloneRole(generateTestId(), "/data", "metrics-secret", exporterPort = 9187)
+
+        Ansible().applyRoles(
+            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey),
+            listOf(role),
+            notifyUrl,
+        )
+
+        // it authenticated and read the instance, rather than only answering its own up metric
+        val metrics = ssh(vm, "curl -sf http://localhost:9187/metrics")
+        metrics shouldContain "pg_up 1"
+        metrics shouldContain "pg_stat_database_numbackends"
+
+        // the loopback and nowhere else: the shipper that reads it runs on this machine
+        ssh(vm, "curl -sf --max-time 5 http://${vm.ip}:9187/metrics >/dev/null 2>&1; echo ${'$'}?") shouldNotBe "0"
+
+        // the connection string is a credential, readable by the account the unit runs as only
+        ssh(vm, "sudo stat -c %U:%G:%a /etc/default/prometheus-postgres-exporter") shouldBe "root:prometheus:640"
+
+        // an undeploy takes the exporter with the instance, credential included
+        Ansible().applyRoles(
+            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey),
+            listOf(role.undeployed()),
+            notifyUrl,
+        )
+
+        ssh(vm, "systemctl is-active prometheus-postgres-exporter.service || true") shouldBe "inactive"
+        ssh(vm, "test -e /etc/default/prometheus-postgres-exporter; echo ${'$'}?") shouldBe "1"
+    }
+
+    /** One unit and one environment file ship with the package, so two instances cannot share it. */
+    @Test
+    fun `refuses to run an exporter for two instances of one host`(vm: LibvirtWrapper.LibVirtVm) {
+        val roles =
+            listOf(
+                PostgresStandaloneRole("alpha", "/data/a", "alpha-secret", exporterPort = 9187),
+                PostgresStandaloneRole("beta", "/data/b", "beta-secret", port = 5433, exporterPort = 9187),
+            )
+
+        shouldThrow<IllegalStateException> {
+            Ansible().applyRoles(
+                Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey),
+                roles,
+                notifyUrl,
+            )
+        }
     }
 
     private fun JsonObject.string(name: String) = this[name]?.jsonPrimitive?.contentOrNull

@@ -27,6 +27,7 @@ import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.servers.BaseServerEntity
+import de.solidblocks.cloud.model.syft.ServerSyftReportsRepository
 import de.solidblocks.core.secret.SecretService
 import de.solidblocks.infra.test.examples.JavaSpringExample
 import de.solidblocks.keycloak.KeycloakManager
@@ -95,6 +96,8 @@ class JavaSpringServiceLibVirtIntegrationTest
         // read directly, because the bucket writer's key an environment's apply stores is not on
         // any api - see [BackupRepository.awaitOn]
         private val secretService: SecretService,
+        // what the machine reported of the packages it has, read back where it was filed
+        private val serverSyftReportsRepository: ServerSyftReportsRepository,
     ) : JavaSpringServiceIntegrationTestBase(
             port,
             tenantService,
@@ -327,6 +330,11 @@ class JavaSpringServiceLibVirtIntegrationTest
             }
 
             verifyShipped(deployed.deployment, deployed.server)
+
+            // and the machine reported what it has installed: one SBOM in each format, posted with
+            // the api secret of its server after the machine installed its updates
+            verifySbomReported(deployed.server, serverSyftReportsRepository)
+
             api.verifyNoActivityLogErrors()
         }
 

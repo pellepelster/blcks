@@ -176,5 +176,5 @@ argument_specs:
         description: >-
           Prometheus endpoints on this machine scraped beside the host's own
           readings, as absolute urls (e.g.
-          C(http://localhost:9187/metrics), the exporter the C(postgres_exporter)
-          role installs). Empty scrapes none.
+          C(http://localhost:9187/metrics), the exporter the
+          C(postgres_standalone) role installs). Empty scrapes none.

@@ -49,6 +49,36 @@
       loop_control:
         label: "{{ item.path | basename }}"
 
+    # The exporter is set up as the last step of a deploy, so an instance whose
+    # deploy never got that far has no unit for systemd to stop. Its connection
+    # string is written in the same block, and so says whether it is there.
+    - name: Check whether {{ postgres_standalone_instance_id }} got as far as its exporter
+      ansible.builtin.stat:
+        path: /etc/default/prometheus-postgres-exporter
+      register: postgres_standalone_exporter_installed
+
+    - name: Take the Prometheus exporter of {{ postgres_standalone_instance_id }} away
+      when:
+        - postgres_standalone_exporter_enabled | bool
+        - postgres_standalone_exporter_installed.stat.exists
+      block:
+        # Before the instance is stopped, so the exporter never scrapes an
+        # instance that is going down. Only this instance's exporter: at most one
+        # instance per host runs one, so the unit stopped here is this one's own.
+        - name: Stop and disable the Prometheus exporter of {{ postgres_standalone_instance_id }}
+          ansible.builtin.systemd:
+            name: prometheus-postgres-exporter.service
+            enabled: false
+            state: stopped
+
+        # The connection string opens an instance that is being taken away, and a
+        # deploy writes it again from the same variables. What stays is the data
+        # and the backups, not a credential nothing reads.
+        - name: Remove the exporter's connection string for {{ postgres_standalone_instance_id }}
+          ansible.builtin.file:
+            path: /etc/default/prometheus-postgres-exporter
+            state: absent
+
     - name: Stop the {{ postgres_standalone_instance_id }} instance
       ansible.builtin.systemd:
         name: "postgresql@{{ postgres_standalone_version }}-{{ postgres_standalone_instance_id }}.service"

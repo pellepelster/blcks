@@ -60,6 +60,8 @@ dependencies {
     implementation("org.jetbrains.kotlin:kotlin-reflect")
 
     implementation(project(":blcks-ssh"))
+    // the syft reports a machine posts are parsed before they are logged
+    implementation(project(":blcks-syft"))
 
     implementation("net.javacrumbs.shedlock:shedlock-spring:6.0.2")
     implementation("net.javacrumbs.shedlock:shedlock-provider-jdbc:6.0.2")

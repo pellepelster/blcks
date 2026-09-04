@@ -27,6 +27,7 @@ import de.solidblocks.cloud.model.ansible.AnsibleEventsRepository
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.syft.ServerSyftReportsRepository
 import de.solidblocks.core.secret.SecretService
 import de.solidblocks.keycloak.KeycloakManager
 import de.solidblocks.provisioner.libvirt.LibvirtWrapper
@@ -109,6 +110,8 @@ class PostgresqlStandaloneLibVirtIntegrationTest
         // read directly, because the writer's key an environment's apply stores is not on any
         // api - see [awaitBackupRepository]
         private val secretService: SecretService,
+        // what the machine reported of the packages it has, read back where it was filed
+        private val serverSyftReportsRepository: ServerSyftReportsRepository,
     ) : ServiceDeploymentIntegrationTestBase(
             port,
             tenantService,
@@ -336,6 +339,11 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             backup["repositorySizeBytes"].asLong() shouldBeLessThan backup["databaseSizeBytes"].asLong()
 
             verifyShipped(deployed)
+
+            // and the machine reported what it has installed: one SBOM in each format, posted with
+            // the api secret of its server after the machine installed its updates
+            verifySbomReported(deployed.server, serverSyftReportsRepository)
+
             api.verifyNoActivityLogErrors()
         }
 

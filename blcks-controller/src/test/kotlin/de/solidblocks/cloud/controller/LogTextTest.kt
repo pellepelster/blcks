@@ -438,12 +438,12 @@ class LogTextTest {
     /** Roles are named after the machine they are applied to, and the scope they are applied in. */
     @Test
     fun `AnsibleRoles names itself by the server it is applied to`() {
-        ANSIBLE_ROLES shouldBeAndPrint "ansible roles 'web-1-machine-ansible-roles'"
+        SERVER_ROLES shouldBeAndPrint "ansible roles 'web-1-machine-ansible-roles'"
     }
 
     @Test
     fun `AnsibleRolesLookup reads like the roles it stands for`() {
-        ANSIBLE_ROLES_LOOKUP shouldBeAndPrint "ansible roles 'web-1-ansible-roles'"
+        SERVER_ROLES_LOOKUP shouldBeAndPrint "ansible roles 'web-1-ansible-roles'"
     }
 
     @Test
@@ -1085,9 +1085,9 @@ class LogTextTest {
 
         private val LIBVIRT_VM_LOOKUP = LibvirtVmLookup("vm-1")
 
-        private val ANSIBLE_ROLES = AnsibleRoles(HETZNER_SERVER_LOOKUP, SSH_PRIVATE_KEY, SSH_HOST_PUBLIC_KEY, "machine") { emptyList() }
+        private val SERVER_ROLES = AnsibleRoles(HETZNER_SERVER_LOOKUP, SSH_PRIVATE_KEY, SSH_HOST_PUBLIC_KEY, "machine") { emptyList() }
 
-        private val ANSIBLE_ROLES_LOOKUP = AnsibleRolesLookup("web-1-ansible-roles")
+        private val SERVER_ROLES_LOOKUP = AnsibleRolesLookup("web-1-ansible-roles")
 
         private val POSTGRESQL_INSTANCE =
             PostgresqlInstance(

@@ -8,7 +8,6 @@ import de.solidblocks.base.StorageType
 import de.solidblocks.base.entities.ServerResourceId
 import de.solidblocks.base.entities.ServiceEnvironmentId
 import de.solidblocks.cloud.ansible.roles.PgbackrestS3Config
-import de.solidblocks.cloud.ansible.roles.PostgresExporterRole
 import de.solidblocks.cloud.ansible.roles.PostgresStandaloneRole
 import de.solidblocks.cloud.ansible.roles.StorageRole
 import de.solidblocks.cloud.ansible.roles.VectorFileFormat
@@ -82,7 +81,6 @@ import de.solidblocks.victorialogs.VictoriaLogsProperties
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Component
-import java.net.URLEncoder
 import java.sql.DriverManager
 
 @Component
@@ -404,15 +402,6 @@ class PostgresqlStandaloneService(
         serviceEnvironmentsRepository.get(deployment.service.id, deployment.environment.id, adminPermissions())
             ?: throw IllegalStateException("${deployment.logText()} has no service environment")
 
-    private fun postgresExporterRole(deployment: DeploymentEntity): PostgresExporterRole? {
-        if (victoriaLogsProperties.effectiveMetricsIngestUrl == null) return null
-
-        val password = password(deployment) ?: return null
-        val encoded = URLEncoder.encode(password, Charsets.UTF_8)
-
-        return PostgresExporterRole("postgresql://$SUPERUSER:$encoded@localhost:$PORT/postgres?sslmode=disable")
-    }
-
     override fun metricCharts(): List<MetricChartDefinition> =
         listOf(
             MetricChartDefinition(CONNECTIONS_CHART, "Connections", MetricsUnit.count, MetricChartStyle.line) { context ->
@@ -591,8 +580,6 @@ class PostgresqlStandaloneService(
             ) {
                 val postgres = postgresRole(it, deployment, version(deployment))
 
-                val exporter = postgresExporterRole(deployment)
-
                 listOfNotNull(
                     // The server's own group applies this too, and that is where the machine's
                     // storage belongs. It is applied here as well so the roots are mounted before
@@ -603,8 +590,7 @@ class PostgresqlStandaloneService(
                     // with the machine.
                     StorageRole(it.ensureDataVolumeDevice(machine)),
                     postgres,
-                    exporter,
-                    vectorServiceRole(deployment, server.resourceId, postgres, exporter),
+                    vectorServiceRole(deployment, server.resourceId, postgres),
                 )
             }
 
@@ -693,6 +679,13 @@ class PostgresqlStandaloneService(
             password = password,
             port = PORT,
             version = version,
+            // No exporter when nothing on this installation collects metrics: what it answers
+            // would be read by nobody, and the credential it is written with would sit on the
+            // machine for nothing. One instance per machine, so it never contends for the unit.
+            exporterPort =
+                victoriaLogsProperties.effectiveMetricsIngestUrl?.let {
+                    PostgresStandaloneRole.DEFAULT_EXPORTER_PORT
+                },
             pgbackrest = pgbackrestConfig(context, deployment, version),
         )
     }
@@ -776,7 +769,6 @@ class PostgresqlStandaloneService(
         deployment: DeploymentEntity,
         serverResourceId: ServerResourceId,
         postgres: PostgresStandaloneRole,
-        exporter: PostgresExporterRole?,
     ): VectorServiceRole {
         val service = deployment.service
         val tenant = LogsTenant(service.resourceGroup.tenant.logsAccountId, deployment.environment.logsProjectId)
@@ -799,7 +791,7 @@ class PostgresqlStandaloneService(
             structuredLogging = false,
             // where the machine's own cpu, memory and disk go; null ships none
             victoriaMetricsUrl = victoriaLogsProperties.effectiveMetricsIngestUrl,
-            scrapeEndpoints = listOfNotNull(exporter?.metricsUrl),
+            scrapeEndpoints = listOfNotNull(postgres.metricsUrl),
         )
     }
 
