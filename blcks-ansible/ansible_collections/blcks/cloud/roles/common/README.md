@@ -34,16 +34,44 @@ See `meta/argument_specs.yml` for all variables.
       common_unattended_upgrades_on_calendar: "Sun *-*-* 03:00:00 UTC"
 ```
 
-## Running another unit after an upgrade
+## Reporting the SBOM
 
-`apt-daily-upgrade.service` is a normal unit, so a drop-in on it starts a unit of
-yours when the upgrade is done:
+With `common_syft_enabled`, the role installs [Syft][syft] and makes the host
+report what it has installed. Debian ships no syft package, so the binary comes
+from the release of the project and `get_url` refuses an archive whose digest is
+not the one pinned in `common_syft_checksums`.
+
+`/usr/local/bin/blcks-syft-report` scans the host once, writes the SBOM in both
+formats out of that one scan, and posts each document to its endpoint:
+
+| pass       | goes to                                     |
+|------------|---------------------------------------------|
+| CycloneDX  | `common_syft_cyclonedx_report_endpoint_url` |
+| SPDX       | `common_syft_spdx_report_endpoint_url`      |
+
+Scanning once rather than once per format halves the work, and makes the two
+documents say the same moment - which is what dates the report on the controller.
+
+Each POST carries `Authorization: Server <common_syft_api_token>`, the api secret
+of the server. The controller resolves the server from that secret, so the report
+says nothing about which host it belongs to. The secret is kept in
+`/etc/blcks/syft-report.env` (mode 0600) and reaches curl through a configuration
+file rather than the command line, where any user of the host could read it.
+
+The report follows the update instead of a schedule of its own, through a drop-in
+on `apt-daily-upgrade.service`:
 
 ```ini
-# /etc/systemd/system/apt-daily-upgrade.service.d/after.conf
+# /etc/systemd/system/apt-daily-upgrade.service.d/blcks-syft-report.conf
 [Unit]
-OnSuccess=your-unit.service
+OnSuccess=blcks-syft-report.service
 ```
 
-The unit starts after each run that exits 0, and not only after a run that
-installed something.
+`OnSuccess` starts the report when the upgrade exited 0. After a failed upgrade the
+host reports nothing, because nothing is known to have changed. The report unit is
+never enabled: only a finished upgrade starts it. Run it by hand with
+`systemctl start blcks-syft-report.service`.
+
+The same drop-in mechanism starts any other unit after an upgrade.
+
+[syft]: https://github.com/anchore/syft

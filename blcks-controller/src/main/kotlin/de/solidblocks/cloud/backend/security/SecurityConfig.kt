@@ -31,7 +31,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource
  * either a valid Keycloak-issued JWT or the admin API token (see
  * [AdminApiTokenAuthenticationFilter]). The ansible events endpoint is the
  * exception: it accepts only a server's api secret (see
- * [AnsibleApiTokenAuthenticationFilter]). The OpenAPI docs are permitted so the
+ * [ServerApiTokenAuthenticationFilter]). The OpenAPI docs are permitted so the
  * frontend client codegen (generateOpenApiDocs) can fetch the spec.
  */
 @Configuration
@@ -39,7 +39,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource
 class SecurityConfig(
     private val jwtAuthenticationConverter: SolidblocksJwtAuthenticationConverter,
     private val adminApiTokenAuthenticationFilter: AdminApiTokenAuthenticationFilter,
-    private val ansibleApiTokenAuthenticationFilter: AnsibleApiTokenAuthenticationFilter,
+    private val serverApiTokenAuthenticationFilter: ServerApiTokenAuthenticationFilter,
     private val baseConfiguration: SolidblocksBaseConfiguration,
 ) {
     @Bean
@@ -76,14 +76,19 @@ class SecurityConfig(
                     .permitAll()
                     .requestMatchers("/api/v1/admin/**")
                     .hasRole("ADMIN")
-                    .requestMatchers(HttpMethod.POST, AnsibleApiTokenAuthenticationFilter.EVENTS_PATH)
-                    .hasRole("ANSIBLE")
+                    // the paths a machine reaches with the api secret of its server, and the whole
+                    // of them: the filter authenticates no other path, this rule admits no other
+                    // caller
+                    .requestMatchers(
+                        HttpMethod.POST,
+                        *ServerApiTokenAuthenticationFilter.SERVER_PATHS.toTypedArray(),
+                    ).hasRole("ANSIBLE")
                     .anyRequest()
                     .authenticated()
             }.oauth2ResourceServer { resourceServer ->
                 resourceServer.jwt { it.jwtAuthenticationConverter(jwtAuthenticationConverter) }
             }.addFilterBefore(adminApiTokenAuthenticationFilter, BearerTokenAuthenticationFilter::class.java)
-            .addFilterBefore(ansibleApiTokenAuthenticationFilter, BearerTokenAuthenticationFilter::class.java)
+            .addFilterBefore(serverApiTokenAuthenticationFilter, BearerTokenAuthenticationFilter::class.java)
         return http.build()
     }
 

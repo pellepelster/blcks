@@ -39,3 +39,43 @@ argument_specs:
           RandomizedDelaySec of the unattended-upgrades timer. It spreads the runs
           of the machines, which would otherwise all reach the mirrors in the same
           second.
+      common_syft_enabled:
+        type: bool
+        default: false
+        description: >-
+          Whether the machine reports the SBOM of what it has installed. The report
+          runs after each unattended-upgrades run, once in each format. When true
+          the two endpoints and the api token below are required.
+      common_syft_version:
+        type: str
+        default: "1.51.1"
+        description: >-
+          The syft release the machine installs. Debian ships no syft package, so
+          the binary comes from the release of the project.
+      common_syft_checksums:
+        type: dict
+        description: >-
+          Checksum of the release archive of each architecture, keyed by the name
+          syft gives it (amd64, arm64). An architecture with no entry fails the run
+          rather than installing something unverified.
+      common_syft_scan_target:
+        type: str
+        default: "dir:/var/lib/dpkg"
+        description: >-
+          What syft reads, in the source syntax of syft. The package database by
+          default; C(dir:/) reads the whole disk and takes minutes rather than
+          seconds.
+      common_syft_cyclonedx_report_endpoint_url:
+        type: str
+        description: >-
+          Where the CycloneDX pass is posted. Required when common_syft_enabled.
+      common_syft_spdx_report_endpoint_url:
+        type: str
+        description: >-
+          Where the SPDX pass is posted. Required when common_syft_enabled.
+      common_syft_api_token:
+        type: str
+        no_log: true
+        description: >-
+          The api secret of the server, sent with each report as
+          C(Authorization: Server <token>). Required when common_syft_enabled.

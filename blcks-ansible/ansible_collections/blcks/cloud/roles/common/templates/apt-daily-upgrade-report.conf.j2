@@ -1,0 +1,7 @@
+# {{ ansible_managed }}
+[Unit]
+# What the machine has installed changes when the update installs it, so the report
+# follows the update rather than a schedule of its own. OnSuccess starts the report
+# when the upgrade exited 0; after a failed upgrade the machine reports nothing,
+# because nothing is known to have changed.
+OnSuccess=blcks-syft-report.service

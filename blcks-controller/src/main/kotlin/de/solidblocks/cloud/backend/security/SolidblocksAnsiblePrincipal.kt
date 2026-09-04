@@ -7,7 +7,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority
 
 /**
  * The authenticated caller when access is granted via a server's ansible api
- * secret (`Authorization: Ansible <token>`). Identifies the server whose secret
+ * secret (`Authorization: Server <token>`). Identifies the server whose secret
  * was presented, so received events can be attributed to it. Controllers read it
  * via `@AuthenticationPrincipal SolidblocksAnsiblePrincipal`.
  */

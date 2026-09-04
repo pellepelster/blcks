@@ -2,8 +2,8 @@ package de.solidblocks.cloud.controller.testsupport
 
 import de.solidblocks.cloud.backend.security.AdminApiConfig
 import de.solidblocks.cloud.backend.security.AdminApiTokenAuthenticationFilter
-import de.solidblocks.cloud.backend.security.AnsibleApiTokenAuthenticationFilter
 import de.solidblocks.cloud.backend.security.SecurityConfig
+import de.solidblocks.cloud.backend.security.ServerApiTokenAuthenticationFilter
 import de.solidblocks.cloud.backend.security.SolidblocksJwtAuthenticationConverter
 import de.solidblocks.cloud.backend.server.ServerService
 import org.springframework.boot.test.context.TestConfiguration
@@ -30,7 +30,7 @@ class RealSecurityTestConfiguration {
         AdminApiTokenAuthenticationFilter(adminApiToken)
 
     @Bean
-    fun ansibleApiTokenAuthenticationFilter(serverService: ServerService) = AnsibleApiTokenAuthenticationFilter(serverService)
+    fun serverApiTokenAuthenticationFilter(serverService: ServerService) = ServerApiTokenAuthenticationFilter(serverService)
 
     // Boot auto-registers every Filter bean with the servlet container; disabled so each filter
     // runs only inside the security chain (a plain registration runs first, and
@@ -40,6 +40,6 @@ class RealSecurityTestConfiguration {
         FilterRegistrationBean(filter).apply { isEnabled = false }
 
     @Bean
-    fun ansibleApiTokenAuthenticationFilterRegistration(filter: AnsibleApiTokenAuthenticationFilter) =
+    fun serverApiTokenAuthenticationFilterRegistration(filter: ServerApiTokenAuthenticationFilter) =
         FilterRegistrationBean(filter).apply { isEnabled = false }
 }

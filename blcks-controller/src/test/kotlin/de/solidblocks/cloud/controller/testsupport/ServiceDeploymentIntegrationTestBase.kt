@@ -21,14 +21,24 @@ import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.servers.BaseServerEntity
+import de.solidblocks.cloud.model.syft.ServerSyftReportsRepository
+import de.solidblocks.cloud.model.syft.SyftReportType
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.keycloak.KeycloakManager
 import de.solidblocks.provisioner.ansible.AnsibleRolesProvisioner
+import de.solidblocks.ssh.HostVerification
+import de.solidblocks.ssh.SSHClient
+import de.solidblocks.ssh.SSHKeyUtils
+import de.solidblocks.ssh.ensureCommand
+import de.solidblocks.syft.Sbom
+import de.solidblocks.syft.SbomParser
+import io.kotest.matchers.collections.shouldContainAnyOf
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.types.shouldBeInstanceOf
 import org.awaitility.kotlin.atMost
 import org.awaitility.kotlin.await
 import org.awaitility.kotlin.until
@@ -44,6 +54,7 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration.ofMinutes
 import java.time.Duration.ofSeconds
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 import ch.qos.logback.classic.Logger as LogbackLogger
 
@@ -410,6 +421,58 @@ abstract class ServiceDeploymentIntegrationTestBase(
                 destroyMachine(name)
             }
         }
+    }
+
+    /**
+     * Makes the machine report the SBOM of what it has installed, and waits until both formats
+     * arrived.
+     *
+     * The report follows the update rather than a schedule of its own, so the update is what
+     * starts it here too: this runs the unattended-upgrades unit and lets its `OnSuccess` start
+     * the report, which is the path a machine takes on its own. Nothing is stubbed - the machine
+     * posts over the bridge to this controller, authenticated with the api secret of its server,
+     * and the rows come back out of the repository.
+     */
+    protected fun verifySbomReported(
+        server: BaseServerEntity,
+        serverSyftReportsRepository: ServerSyftReportsRepository,
+    ) {
+        val access = serverService.sshAccess(server).shouldNotBeNull()
+        SSHClient(
+            access.host,
+            SSHKeyUtils.loadKey(access.privateKey),
+            HostVerification.Pinned(access.hostPublicKey),
+            username = access.user,
+        ).use { it.ensureCommand("sudo systemctl start apt-daily-upgrade.service") }
+
+        // syft reads the package database and posts twice, which takes seconds rather than the
+        // minutes a machine takes to come up - but the unit runs after the upgrade returns
+        await atMost ofMinutes(5) withPollInterval ofSeconds(5) until {
+            serverSyftReportsRepository.list(server.id).map { it.type }.toSet() ==
+                setOf(SyftReportType.CYCLONEDX, SyftReportType.SPDX)
+        }
+
+        val reports = serverSyftReportsRepository.list(server.id).associateBy { it.type }
+
+        // each row holds the document the machine wrote, and each parses as the format it is filed
+        // under - so what was stored is a real SBOM and not whatever the machine happened to post
+        val cycloneDx =
+            SbomParser.parse(reports.getValue(SyftReportType.CYCLONEDX).report).shouldBeInstanceOf<Sbom.CycloneDx>()
+        cycloneDx.bom.allComponents.map { it.name } shouldContainAnyOf listOf("bash", "dpkg")
+
+        val spdx = SbomParser.parse(reports.getValue(SyftReportType.SPDX).report).shouldBeInstanceOf<Sbom.Spdx>()
+        spdx.document.packages.map { it.name } shouldContainAnyOf listOf("bash", "dpkg")
+
+        // the row is timed by the scan and not by the moment the controller wrote it. Compared by
+        // the second: postgres keeps microseconds, and what syft writes need not be that exact.
+        reports.values.forEach {
+            val scanned = SbomParser.parse(it.report).timestamp.shouldNotBeNull()
+            it.reportCreated.truncatedTo(ChronoUnit.SECONDS) shouldBe scanned.truncatedTo(ChronoUnit.SECONDS)
+        }
+
+        // one scan wrote both documents, so both say the same moment
+        reports.getValue(SyftReportType.CYCLONEDX).reportCreated.truncatedTo(ChronoUnit.SECONDS) shouldBe
+            reports.getValue(SyftReportType.SPDX).reportCreated.truncatedTo(ChronoUnit.SECONDS)
     }
 
     /** A server type request the way `mise dev:seed` creates them. */

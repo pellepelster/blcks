@@ -1989,6 +1989,63 @@ databaseChangeLog:
             indexName: idx_ansible_events_deployment_run
             tableName: ansible_events
 
+        # The SBOM a machine reports of what it has installed, one row per report and format. The
+        # document is kept as it arrived: what reads it is a diff between two reports of one
+        # server, and that needs the document the machine wrote rather than a projection of it.
+        - createTable:
+            tableName: server_syft_reports
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: server
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_server_syft_reports_server
+                    references: servers(id)
+                    deleteCascade: true
+              - column:
+                  name: type
+                  type: varchar(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: report
+                  type: jsonb
+                  constraints:
+                    nullable: false
+              # When the scan was made, read out of the document itself, so that the row says when
+              # the machine looked and not when the report reached the controller. A machine that
+              # reports late is still ordered by the moment it scanned.
+              - column:
+                  name: report_created
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              # When the row was written.
+              - column:
+                  name: created
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        # Reading back means "the reports of this server", and within it "the reports of this
+        # format", newest first by the moment of the scan - one index serves both.
+        - createIndex:
+            columns:
+              - column:
+                  name: server
+              - column:
+                  name: type
+              - column:
+                  name: report_created
+            indexName: idx_server_syft_reports_server_type
+            tableName: server_syft_reports
+
         # Which services a service's configuration version links to. Like service_artifacts, the
         # link is a value inside that version's document, lifted into a row so a foreign key can
         # hold it: a linked service cannot be hard-deleted, and a link can only name a service of
