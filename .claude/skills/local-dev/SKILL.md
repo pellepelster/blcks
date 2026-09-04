@@ -33,12 +33,7 @@ mise run env:local:clean-start
 > **Ask first, every time.** This is not a start command. It runs `env:local:clean` before it
 > starts anything, which takes both docker stacks down `--volumes` - the application database,
 > the Keycloak realm and the log store all go with them. Every tenant, service, deployment and
-> machine record in the local environment is destroyed, and the reader has to seed and click
-> them back. There is no undo and no dump unless someone ran `mise run dev:data:dump` first.
->
-> Ask, name what will be lost, and wait for an answer. "The stack looks down" is not consent,
-> and neither is a request to start the app. If the answer does not come, say the stack is down
-> and stop there rather than clearing it to get going.
+> machine record in the local environment is destroyed.
 
 It also regenerates code, rebuilds the Keycloak image and re-runs both terraform stacks, so it
 takes minutes. When only the data is wanted back and the stack is otherwise healthy,

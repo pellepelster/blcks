@@ -167,7 +167,8 @@
         storage_local_dir: /storage/local
     - role: blcks.cloud.postgres_standalone
       vars:
-        postgres_standalone_base_data_dir: "{{ storage_volume_data_dir }}/postgresql"
+        postgres_standalone_base_data_dir: "{{ storage_volume_data_dir }}/postgresql/data"
+        postgres_standalone_log_dir: "{{ storage_volume_data_dir }}/postgresql/logs"
     - role: blcks_postgres_databases
 
   # Deploys the container stack after the caddy files above exist (post_tasks
@@ -233,7 +234,7 @@
               # how caddy dials the controller, and how the controller reaches
               # caddy and keycloak: all three are containers on the shared blcks
               # network and address each other by container name
-              SOLIDBLOCKS_LOCALADDRESS: "http://controller:8080"
+              BLCKS_CONTROLLER_LOCAL_ADDRESS: "http://controller:8080"
               CADDY_ADMINURL: "http://caddy:2019"
               # where the page metrics tab reads request counts from: the
               # environment's log store over the private network, through the

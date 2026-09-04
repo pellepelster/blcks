@@ -43,6 +43,14 @@ solidblocks:
     ansible-events-url: ${BLCKS_ANSIBLE_EVENTS_URL:http://localhost:8080/api/v1/ansible/events}
     ip-addresses-v4: ${BLCKS_CONTROLLER_IP_ADDRESSES_V4:}
     ip-addresses-v6: ${BLCKS_CONTROLLER_IP_ADDRESSES_V6:}
+    # How caddy dials this application (see CaddyProxyManager.upstream). On a deployed
+    # environment both are containers on the shared network, so this has to be the
+    # controller's container name - the default below is caddy itself from inside the caddy
+    # container, and every proxied host answers the maintenance page. Bound through this
+    # placeholder on purpose: the property sits under `solidblocks.addresses`, so the
+    # variable an environment sets has to be named for that full prefix, and one named for
+    # `solidblocks` alone binds to nothing and fails silently.
+    local-address: ${BLCKS_CONTROLLER_LOCAL_ADDRESS:http://localhost:8080}
   # Where the buckets an environment provisions are created. The account they are created in is
   # the registered `aws` provider; without one an environment provisions no bucket at all.
   aws:
