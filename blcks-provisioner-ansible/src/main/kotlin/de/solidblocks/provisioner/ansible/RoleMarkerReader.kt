@@ -9,6 +9,7 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Component
 import java.net.InetSocketAddress
 import java.net.Socket
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Reads back what a machine says was applied to it - the markers of [RoleMarkers].
@@ -60,7 +61,7 @@ class SshRoleMarkerReader : RoleMarkerReader {
                 username = user,
                 port = machine.sshPort,
             ).use { ssh ->
-                val result = ssh.command(RoleMarkers.readCommand(scope))
+                val result = ssh.command(RoleMarkers.readCommand(scope), READ_TIMEOUT)
                 if (result.exitCode != 0) {
                     logger.warn { "reading role markers of '$scope' from $host failed: ${result.stdErr}" }
                     null
@@ -83,5 +84,17 @@ class SshRoleMarkerReader : RoleMarkerReader {
 
     companion object {
         private const val CONNECT_TIMEOUT_MILLIS = 5_000
+
+        /**
+         * How long the read itself may take, well short of [SSHClient]'s own default.
+         *
+         * The command lists a handful of small files and is done in milliseconds, so the only way
+         * to reach this is a machine that stops answering with the channel already open - and a
+         * diff that then waits a whole minute outlives the budget a job drain gives it to stop
+         * (`JobManager.DEFAULT_DRAIN_TIMEOUT`), because an ssh call in flight cannot be
+         * interrupted. A probe that is over long before that is what keeps a machine going away
+         * from stalling the drain.
+         */
+        private val READ_TIMEOUT = 10.seconds
     }
 }
