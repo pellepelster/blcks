@@ -25,6 +25,13 @@ class JavaSpringServicePortsTest
         private fun ports(vararg ports: Pair<String, String>) =
             mapOf(JavaSpringServiceConfig.PORTS to ports.map { mapOf("port" to it.first, "protocol" to it.second) })
 
+        /** The same rows, each with the public flag the caller states. */
+        private fun publicPorts(vararg ports: Triple<String, String, Boolean>) =
+            mapOf(
+                JavaSpringServiceConfig.PORTS to
+                    ports.map { mapOf("port" to it.first, "protocol" to it.second, "public" to it.third) },
+            )
+
         @Test
         fun `distinct ports are accepted`(modelTestbed: ModelTestbed) {
             val service = modelTestbed.serviceFixture().service
@@ -55,6 +62,55 @@ class JavaSpringServicePortsTest
         }
 
         @Test
+        fun `one public port is accepted`(modelTestbed: ModelTestbed) {
+            val service = modelTestbed.serviceFixture().service
+
+            javaSpringService
+                .validateOnUpdate(
+                    service,
+                    publicPorts(Triple("8080", "http", true), Triple("9090", "http", false)),
+                ).shouldBeEmpty()
+        }
+
+        /** One domain reaches one port, so a second public port could never be served. */
+        @Test
+        fun `a second public port is rejected`(modelTestbed: ModelTestbed) {
+            val service = modelTestbed.serviceFixture().service
+
+            val errors =
+                javaSpringService.validateOnUpdate(
+                    service,
+                    publicPorts(Triple("8080", "http", true), Triple("9090", "http", true)),
+                )
+
+            errors shouldHaveSize 1
+            errors.first().code shouldBe ErrorCodes.DUPLICATE_VALUE
+            errors.first().field shouldBe JavaSpringServiceConfig.PORTS
+        }
+
+        /** The web server in front speaks http, and would answer a tcp port as http. */
+        @Test
+        fun `a public port that is not http is rejected`(modelTestbed: ModelTestbed) {
+            val service = modelTestbed.serviceFixture().service
+
+            val errors = javaSpringService.validateOnUpdate(service, publicPorts(Triple("6379", "tcp", true)))
+
+            errors shouldHaveSize 1
+            errors.first().code shouldBe ErrorCodes.INVALID_VALUE
+            errors.first().field shouldBe JavaSpringServiceConfig.PORTS
+        }
+
+        /** A row stored before the flag existed is not public, and is not made one by reading it. */
+        @Test
+        fun `a port row with no public flag is not public`() {
+            JavaSpringServiceConfig
+                .from(ports("8080" to "http"))
+                .ports
+                .single()
+                .public shouldBe false
+        }
+
+        @Test
         fun `no ports at all are accepted`(modelTestbed: ModelTestbed) {
             val service = modelTestbed.serviceFixture().service
 
@@ -64,7 +120,7 @@ class JavaSpringServicePortsTest
         @Test
         fun `a new service listens on 8080 over http`() {
             javaSpringService.defaultConfiguration(emptyMap())[JavaSpringServiceConfig.PORTS] shouldBe
-                listOf(mapOf("port" to "8080", "protocol" to "http"))
+                listOf(mapOf("port" to "8080", "protocol" to "http", "public" to true))
         }
 
         @Test

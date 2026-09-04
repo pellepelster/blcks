@@ -27,6 +27,9 @@ export interface DeploymentTabRegistration {
 /** The one service type whose deployments are reached with credentials of their own. */
 const POSTGRESQL_STANDALONE = 'postgresql-standalone';
 
+/** The type whose deployments are reached at an address of their own. */
+const JAVA_SPRING = 'java-spring';
+
 export const DEPLOYMENT_TABS: readonly DeploymentTabRegistration[] = [
   {
     path: 'logs',
@@ -43,14 +46,18 @@ export const DEPLOYMENT_TABS: readonly DeploymentTabRegistration[] = [
     appliesTo: (deployment) => deployment.service.capabilities.requiresServer,
   },
   {
-    // a host, a port and an account: what this type's clients need and no other type has
+    // Where this rollout is reached. Two types answer that, in their own words - a host, a port
+    // and an account for one, a url for the other - so the tab is registered once and the
+    // component it loads renders whichever the deployment is of. One registration because a
+    // route is built for every entry, and two entries would claim the same path.
     path: 'endpoints',
-    label: (messages) => messages.postgresql.view.tab.endpoints,
+    label: (messages) => messages.deployments.view.tab.endpoints,
     component: () =>
       import('./deployment-endpoints/deployment-endpoints-tab').then(
         (m) => m.DeploymentEndpointsTab,
       ),
-    appliesTo: (deployment) => deployment.service.type === POSTGRESQL_STANDALONE,
+    appliesTo: (deployment) =>
+      deployment.service.type === POSTGRESQL_STANDALONE || deployment.service.type === JAVA_SPRING,
   },
   {
     // the tunnel reaches something that listens on its machine alone, which is this type

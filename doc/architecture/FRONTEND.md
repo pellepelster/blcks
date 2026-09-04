@@ -142,9 +142,10 @@ tab cannot exist in the bar without a route or the other way round.
 ```ts
 {
   path: 'endpoints',
-  label: (messages) => messages.postgresql.view.tab.endpoints,
+  label: (messages) => messages.deployments.view.tab.endpoints,
   component: () => import('...').then((m) => m.DeploymentEndpointsTab),
-  appliesTo: (deployment) => deployment.service.type === POSTGRESQL_STANDALONE,
+  appliesTo: (deployment) =>
+    deployment.service.type === POSTGRESQL_STANDALONE || deployment.service.type === JAVA_SPRING,
 }
 ```
 

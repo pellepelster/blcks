@@ -232,7 +232,7 @@ class JavaSpringServiceResourceGroupTest
                     .roles(TestRuntimeContext(machineRuntime("/dev/vdb")))
                     .filterIsInstance<JavaServiceRole>()
                     .single()
-            // the name as a client dials it, and the port the application declared
+            // the name as a client dials it, and the port the tenant made public
             java.domain shouldBe
                 "${fixture.service.name.name}.${fixture.environment.name.name}." +
                 "${fixture.tenant.name.name}.${baseConfiguration.rootDomain}"
@@ -284,6 +284,83 @@ class JavaSpringServiceResourceGroupTest
         }
 
         /**
+         * Which port is served is the tenant's to say, not the order the rows happen to be in:
+         * the web server gets the public one even when another http port is listed first.
+         */
+        @Test
+        fun `the public port is what is served, whatever order the ports are in`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture(providerType = "hetzner-cloud")
+            val artifact =
+                artifactService.store(
+                    ArtifactType.JavaSpringJar,
+                    fixture.service.id,
+                    "app.jar",
+                    "application/java-archive",
+                    adminPermissions(),
+                ) {
+                    ByteArrayInputStream(executableJarBytes())
+                }
+            val version =
+                modelTestbed.servicesRepository
+                    .update(
+                        fixture.service.id,
+                        mapOf(
+                            JavaSpringServiceConfig.ARTIFACT to artifact.id.uuid.toString(),
+                            JavaSpringServiceConfig.PORTS to
+                                JavaSpringServiceConfig.portAttributes(
+                                    listOf(
+                                        JavaSpringPort(8080, "http"),
+                                        JavaSpringPort(9090, "http", public = true),
+                                    ),
+                                ),
+                        ),
+                        adminPermissions(),
+                    )!!
+                    .configurationVersion!!
+            val deployment =
+                modelTestbed.deploymentsRepository.create(
+                    fixture.service.id,
+                    fixture.environment.id,
+                    adminPermissions(),
+                    version = version,
+                )
+
+            javaSpringService.publicPort(deployment)?.port shouldBe 9090
+
+            javaSpringService
+                .createResourceGroup(deployment)
+                .resources
+                .filterIsInstance<AnsibleRoles>()
+                .single()
+                .roles(TestRuntimeContext(machineRuntime("/dev/vdb")))
+                .filterIsInstance<JavaServiceRole>()
+                .single()
+                .port shouldBe 9090
+        }
+
+        /**
+         * A service nobody made public is served by nothing: no record is published, and the role
+         * is given no domain - which is what takes a site the machine still carries away again.
+         */
+        @Test
+        fun `a service with no public port publishes no name`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture(providerType = "hetzner-cloud")
+            val deployment = deployment(modelTestbed, fixture, httpPort = 8080, public = false)
+
+            val group = javaSpringService.createResourceGroup(deployment)
+
+            group.resources.filterIsInstance<HetznerDnsRecord>().shouldBeEmpty()
+            group.resources
+                .single()
+                .shouldBeInstanceOf<AnsibleRoles>()
+                .roles(TestRuntimeContext(machineRuntime("/dev/vdb")))
+                .filterIsInstance<JavaServiceRole>()
+                .single()
+                .domain
+                .shouldBeNull()
+        }
+
+        /**
          * A name may hold more than a dns label may - a dot and an underscore are both allowed in
          * one - so a service can be named something that is not a domain. It is deployed without
          * one rather than not deployed: the rollout is what the tenant asked for, the name is not.
@@ -313,7 +390,7 @@ class JavaSpringServiceResourceGroupTest
                         service.id,
                         mapOf(
                             JavaSpringServiceConfig.PORTS to
-                                JavaSpringServiceConfig.portAttributes(listOf(JavaSpringPort(8080, "http"))),
+                                JavaSpringServiceConfig.portAttributes(listOf(JavaSpringPort(8080, "http", public = true))),
                         ),
                         adminPermissions(),
                     )!!
@@ -328,13 +405,15 @@ class JavaSpringServiceResourceGroupTest
         }
 
         /**
-         * A deployment of [fixture] that runs the example jar on [httpPort]; null declares a tcp
-         * port instead, which is an application no web server can serve.
+         * A deployment of [fixture] that runs the example jar on [httpPort], public unless
+         * [public] says otherwise; a null [httpPort] declares a tcp port instead, which is an
+         * application no web server can serve.
          */
         private fun deployment(
             modelTestbed: ModelTestbed,
             fixture: ModelTestbed.ServiceFixture,
             httpPort: Int?,
+            public: Boolean = true,
         ): DeploymentEntity {
             val artifact =
                 artifactService.store(
@@ -354,7 +433,10 @@ class JavaSpringServiceResourceGroupTest
                             JavaSpringServiceConfig.ARTIFACT to artifact.id.uuid.toString(),
                             JavaSpringServiceConfig.PORTS to
                                 JavaSpringServiceConfig.portAttributes(
-                                    listOf(httpPort?.let { JavaSpringPort(it, "http") } ?: JavaSpringPort(6379, "tcp")),
+                                    listOf(
+                                        httpPort?.let { JavaSpringPort(it, "http", public = public) }
+                                            ?: JavaSpringPort(6379, "tcp"),
+                                    ),
                                 ),
                         ),
                         adminPermissions(),

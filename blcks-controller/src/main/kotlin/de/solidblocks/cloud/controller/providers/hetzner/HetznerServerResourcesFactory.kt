@@ -70,6 +70,9 @@ class HetznerServerResourcesFactory(
 
     override fun networkResources(name: String) = listOf(HetznerNetwork(name, DEFAULT_NETWORK_IP_RANGE))
 
+    /** Hetzner serves the dns of a zone under the same token the machines come from. */
+    override val hostsDns = true
+
     /**
      * An A record in the zone, holding whatever public address the machine has. Hetzner serves the
      * dns of a zone under the same token the machines come from, so nothing else has to be

@@ -101,7 +101,7 @@ describe('DeploymentView', () => {
     expect(el.querySelector('.status-text-stopped')?.textContent).toContain('idle');
     expect(
       Array.from(el.querySelectorAll('.tab-nav .nav-link')).map((tab) => tab.textContent?.trim()),
-    ).toEqual(['Logs', 'Metrics', 'Activity log']);
+    ).toEqual(['Logs', 'Metrics', 'Endpoints', 'Activity log']);
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Logs');
     expect(el.textContent).toContain('No log lines');
   });
@@ -122,7 +122,7 @@ describe('DeploymentView', () => {
     const el = harness.fixture.nativeElement as HTMLElement;
     expect(
       Array.from(el.querySelectorAll('.tab-nav .nav-link')).map((tab) => tab.textContent?.trim()),
-    ).toEqual(['Logs', 'Exports', 'Activity log']);
+    ).toEqual(['Logs', 'Endpoints', 'Exports', 'Activity log']);
   });
 
   /** A host, a port and an account are what this one type's clients need; see deployment-tabs.ts. */
@@ -150,7 +150,8 @@ describe('DeploymentView', () => {
    * went.
    */
   it('sends a reader who opened a tab this type has not to the first one it has', async () => {
-    const harness = await RouterTestingHarness.create('/deployments/1/endpoints');
+    // the repository belongs to postgresql-standalone, and the fixture is a java-spring rollout
+    const harness = await RouterTestingHarness.create('/deployments/1/backups');
 
     flushDeployment();
     harness.detectChanges();

@@ -66,8 +66,11 @@ describe('the deployment tabs', () => {
     expect(paths(deployment('java-spring'))).not.toContain('exports');
   });
 
-  /** A host, a port and an account are what this one type's clients need. */
-  it('offers the endpoints and the tunnel to the type whose clients need them', () => {
+  /**
+   * Where a rollout is reached is a question two types answer, so both carry the endpoints tab -
+   * the tunnel and the repository stay the one type's own.
+   */
+  it('offers the endpoints to both types that are reached, and the tunnel to one', () => {
     expect(paths(deployment('postgresql-standalone'))).toEqual([
       'logs',
       'metrics',
@@ -76,7 +79,13 @@ describe('the deployment tabs', () => {
       'backups',
       'activity-log',
     ]);
-    expect(paths(deployment('java-spring'))).toEqual(['logs', 'metrics', 'activity-log']);
+    expect(paths(deployment('java-spring'))).toEqual([
+      'logs',
+      'metrics',
+      'endpoints',
+      'activity-log',
+    ]);
+    expect(paths(deployment('pages', { requiresServer: false }))).not.toContain('endpoints');
   });
 
   it('has nothing to show before the deployment is read', () => {

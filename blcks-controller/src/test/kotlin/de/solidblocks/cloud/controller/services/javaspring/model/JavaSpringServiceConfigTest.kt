@@ -16,7 +16,7 @@ class JavaSpringServiceConfigTest {
     private val config =
         JavaSpringServiceConfig(
             artifact = artifact,
-            ports = listOf(JavaSpringPort(8080, "http"), JavaSpringPort(9090, "tcp")),
+            ports = listOf(JavaSpringPort(8080, "http", public = true), JavaSpringPort(9090, "tcp")),
             structuredLogging = true,
             links = listOf(ServiceLinkConfiguration(target, setOf("connection", "admin"))),
         )
@@ -32,7 +32,10 @@ class JavaSpringServiceConfigTest {
 
         document[JavaSpringServiceConfig.ARTIFACT] shouldBe artifact.uuid.toString()
         document[JavaSpringServiceConfig.PORTS] shouldBe
-            listOf(mapOf("port" to "8080", "protocol" to "http"), mapOf("port" to "9090", "protocol" to "tcp"))
+            listOf(
+                mapOf("port" to "8080", "protocol" to "http", "public" to true),
+                mapOf("port" to "9090", "protocol" to "tcp", "public" to false),
+            )
         document[JavaSpringServiceConfig.LINKS] shouldBe
             listOf(
                 mapOf(

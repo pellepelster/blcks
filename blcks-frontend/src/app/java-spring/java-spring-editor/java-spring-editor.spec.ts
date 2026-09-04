@@ -42,6 +42,7 @@ const JAVA_SPRING_CONFIG = {
                   { label: 'TCP', name: 'tcp' },
                 ],
               },
+              { type: 'boolean', attribute: 'public', title: 'Public' },
             ],
           },
         ],
@@ -77,7 +78,10 @@ describe('JavaSpringEditor', () => {
     httpTesting = TestBed.inject(HttpTestingController);
   });
 
-  function render(ports: { port: number; protocol: string }[], structuredLogging = false) {
+  function render(
+    ports: { port: number; protocol: string; public?: boolean }[],
+    structuredLogging = false,
+  ) {
     const fixture = TestBed.createComponent(JavaSpringEditor);
     fixture.detectChanges();
     httpTesting
@@ -106,7 +110,9 @@ describe('JavaSpringEditor', () => {
   });
 
   it('saves the ports beside the artifact', () => {
-    const fixture = render([{ port: 8080, protocol: 'http' }]);
+    // the stored port is the public one; the port added below is not, so both halves of the
+    // flag make the round trip
+    const fixture = render([{ port: 8080, protocol: 'http', public: true }]);
     const el = fixture.nativeElement as HTMLElement;
 
     // add a second port through the list's dialog
@@ -130,8 +136,8 @@ describe('JavaSpringEditor', () => {
     expect(put.request.body).toEqual({
       artifact: undefined,
       ports: [
-        { port: 8080, protocol: 'http' },
-        { port: 9090, protocol: 'tcp' },
+        { port: 8080, protocol: 'http', public: true },
+        { port: 9090, protocol: 'tcp', public: false },
       ],
       structuredLogging: false,
       links: [],

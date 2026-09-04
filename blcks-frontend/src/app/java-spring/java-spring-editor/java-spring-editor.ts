@@ -52,5 +52,7 @@ function toPortRequests(ports: unknown): JavaSpringPortRequest[] {
   return ports.map((item: Record<string, unknown>) => ({
     port: Number(item['port']),
     protocol: String(item['protocol'] ?? ''),
+    // the checkbox writes a real boolean; a row saved before it existed has none
+    public: item['public'] === true,
   }));
 }

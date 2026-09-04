@@ -9,6 +9,11 @@ import java.util.UUID
 data class JavaSpringPort(
     val port: Int,
     val protocol: String,
+    /**
+     * Whether the web server in front of the application serves this port to the world. A service
+     * has one public port or none: one domain reaches one port (see [JavaSpringService.publicPort]).
+     */
+    val public: Boolean = false,
 )
 
 data class JavaSpringServiceConfig(
@@ -31,6 +36,7 @@ data class JavaSpringServiceConfig(
         const val PORTS = "ports"
         const val PORT = "port"
         const val PROTOCOL = "protocol"
+        const val PUBLIC = "public"
 
         const val STRUCTURED_LOGGING = "structuredLogging"
 
@@ -44,8 +50,10 @@ data class JavaSpringServiceConfig(
                 links = linksOf(configuration[LINKS]),
             )
 
-        fun portAttributes(ports: List<JavaSpringPort>): List<Map<String, String>> =
-            ports.map { mapOf(PORT to it.port.toString(), PROTOCOL to it.protocol) }
+        // Any rather than String: the public flag is a real boolean, which is what the boolean
+        // option in the editor writes and what the validator accepts.
+        fun portAttributes(ports: List<JavaSpringPort>): List<Map<String, Any>> =
+            ports.map { mapOf(PORT to it.port.toString(), PROTOCOL to it.protocol, PUBLIC to it.public) }
 
         fun linkAttributes(links: List<ServiceLinkConfiguration>): List<Map<String, Any>> =
             links.map {
@@ -65,7 +73,9 @@ data class JavaSpringServiceConfig(
             (value as? List<*>).orEmpty().mapNotNull { entry ->
                 val item = entry as? Map<*, *> ?: return@mapNotNull null
                 val port = item[PORT]?.toString()?.toIntOrNull() ?: return@mapNotNull null
-                JavaSpringPort(port, item[PROTOCOL]?.toString().orEmpty())
+                // read the same lenient way as the rest: a row stored before the flag existed,
+                // or one carrying anything but a true, is not public
+                JavaSpringPort(port, item[PROTOCOL]?.toString().orEmpty(), item[PUBLIC] == true)
             }
 
         private fun linksOf(value: Any?): List<ServiceLinkConfiguration> =

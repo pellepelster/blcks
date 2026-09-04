@@ -38,7 +38,7 @@ class JavaSpringServiceCreateDefaultsTest
             val service = serviceService.create(tenant.id, JavaSpringService.TYPE, "app", emptyMap(), tenant.permissions)
 
             serviceService.getConfiguration(service.id, tenant.permissions)!![JavaSpringServiceConfig.PORTS] shouldBe
-                listOf(mapOf("port" to "8080", "protocol" to "http"))
+                listOf(mapOf("port" to "8080", "protocol" to "http", "public" to true))
         }
 
         @Test
@@ -50,7 +50,7 @@ class JavaSpringServiceCreateDefaultsTest
             serviceService.update(service.id, mapOf(JavaSpringServiceConfig.ARTIFACT to ""), tenant.permissions)
 
             serviceService.getConfiguration(service.id, tenant.permissions)!![JavaSpringServiceConfig.PORTS] shouldBe
-                listOf(mapOf("port" to "8080", "protocol" to "http"))
+                listOf(mapOf("port" to "8080", "protocol" to "http", "public" to true))
         }
 
         @Test
