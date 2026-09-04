@@ -82,6 +82,13 @@ object StorageConstants {
     /** The environment's log store. */
     const val VICTORIALOGS_DIRECTORY = "victorialogs"
 
+    /**
+     * The platform's own static files, which the ingress caddy serves at
+     * `static.<root domain>`. Belongs to no tenant, and is filled by the
+     * `blcks_static` ansible role rather than by a running service.
+     */
+    const val STATIC_DIRECTORY = "static"
+
     private val NUL: Char = Char(0)
 
     /**

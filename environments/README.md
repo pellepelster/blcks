@@ -66,6 +66,18 @@ is only ever reached through that tunnel. What the accounts may do is in the
 [`victorialogs`](../blcks-ansible/ansible_collections/blcks/cloud/roles/victorialogs/README.md)
 role.
 
+## Static files
+
+The repository's [`static/`](../static) directory is served at `static.<zone>`. The
+playbook copies it to `/storage/volume/data/static` with the
+[`blcks_static`](modules/ansible/blcks_static/README.md) role, and caddy reads it from
+there - the controller builds the route from `solidblocks.static-dir`, whose default is
+that same path. Put a new file there and run `mise env:dev:ansible:run`.
+
+Only files are served: caddy answers no index document and lists no directory, so a
+request must name a file. A file removed from `static/` is not removed from the
+machine; delete it there when it must stop being served.
+
 ## Destroying one
 
 ```sh

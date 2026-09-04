@@ -12,6 +12,7 @@ import de.solidblocks.cloud.controller.services.pages.PagesService
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
 import de.solidblocks.cloud.controller.testsupport.CONTAINER_PAGES_ROOT
+import de.solidblocks.cloud.controller.testsupport.CONTAINER_STATIC_ROOT
 import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
 import de.solidblocks.cloud.controller.testsupport.caddyContainer
 import de.solidblocks.cloud.controller.testsupport.rawHttpGet
@@ -88,6 +89,9 @@ private const val MANAGEMENT_PORT = 18098
         "management.server.port=$MANAGEMENT_PORT",
         "solidblocks.s3.data-dir-web=$CONTAINER_PAGES_ROOT",
         "solidblocks.s3.data-dir=${'$'}{java.io.tmpdir}/caddy-proxy-test-s3",
+        // the static directory as caddy sees it; a deployed environment mounts the host
+        // directory at the same path, so no such override is needed there
+        "solidblocks.static-dir=$CONTAINER_STATIC_ROOT",
     ],
 )
 class CaddyProxyManagerIntegrationTest
@@ -250,6 +254,26 @@ class CaddyProxyManagerIntegrationTest
             response shouldContain "<h1>acme blog</h1>"
         }
 
+        @Test
+        fun `the static host serves a file, and answers a directory with a 404`() {
+            Files.writeString(staticRoot.resolve("robots.txt"), "User-agent: *")
+            // an index document in the served tree: it must stay a plain file, reachable
+            // by its own name and never answered for the directory holding it
+            val directory = staticRoot.resolve("assets")
+            Files.createDirectories(directory)
+            Files.writeString(directory.resolve("index.html"), "<h1>listing</h1>")
+
+            val file = get(caddy.host, caddy.getMappedPort(80), host = caddyProxyManager.staticHost, path = "/robots.txt")
+            file shouldContain "200 OK"
+            file shouldContain "User-agent: *"
+
+            // no index document, and no listing either: the directory is a 404
+            val dir = get(caddy.host, caddy.getMappedPort(80), host = caddyProxyManager.staticHost, path = "/assets/")
+            dir shouldContain "404"
+            dir shouldNotContain "<h1>listing</h1>"
+            dir shouldNotContain "robots.txt"
+        }
+
         /** Minimal HTTP/1.1 GET over a raw socket, so the `Host` header can be set freely. */
         private fun get(
             address: String,
@@ -306,6 +330,9 @@ class CaddyProxyManagerIntegrationTest
             /** S3 storage root on the host, mounted into the caddy container. */
             private val pagesRoot: Path = Files.createTempDirectory("caddy-pages")
 
+            /** The platform's static file directory on the host, mounted into the caddy container. */
+            private val staticRoot: Path = Files.createTempDirectory("caddy-static")
+
             init {
                 // exposed before the caddy container (and the application) start, so
                 // proxied requests reach the host application from the very first push
@@ -315,6 +342,6 @@ class CaddyProxyManagerIntegrationTest
             @Container
             @JvmStatic
             val caddy: GenericContainer<*> =
-                caddyContainer(pagesRoot, accessToHost = true)
+                caddyContainer(pagesRoot, accessToHost = true, staticRoot = staticRoot)
         }
     }

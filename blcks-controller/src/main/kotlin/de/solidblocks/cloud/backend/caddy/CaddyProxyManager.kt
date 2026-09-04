@@ -65,6 +65,14 @@ class CaddyProxyManager(
     /** File the access log is written to *inside Caddy*. */
     @Value("\${caddy.access-log-file:/var/log/caddy/access.log}")
     private val accessLogFile: String,
+    /**
+     * Directory the platform's own static files are served from, as seen *inside Caddy*. An
+     * environment fills it with the `blcks_static` ansible role and mounts it into the Caddy
+     * container at the same path, so the default is what a deployed environment serves (see
+     * doc/architecture/STORAGE.md).
+     */
+    @Value("\${solidblocks.static-dir:/storage/volume/data/static}")
+    private val staticDir: String,
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -75,6 +83,9 @@ class CaddyProxyManager(
     val idpHost: String get() = "idp.${baseConfiguration.rootDomain}"
 
     val consoleHost: String get() = "console.${baseConfiguration.rootDomain}"
+
+    /** Host the files in `staticDir` are served under: the platform's own assets, not a tenant's. */
+    val staticHost: String get() = "static.${baseConfiguration.rootDomain}"
 
     val consoleUrl: String get() = "${baseConfiguration.scheme()}://$consoleHost"
 
@@ -246,6 +257,16 @@ class CaddyProxyManager(
                     // browsers address it at the root of this host
                     rewrite("$CONSOLE_PATH{http.request.uri}")
                     reverseProxy(upstream())
+                    terminal()
+                }
+
+                // the platform's own static files. Files only: an empty index name list stops
+                // caddy from answering a directory with an index document, and without `browse`
+                // it lists no directory either, so anything but an existing file answers 404.
+                route {
+                    host(staticHost)
+                    logField(SCOPE_FIELD, PLATFORM_SCOPE)
+                    fileServer(root = staticDir, indexNames = emptyList())
                     terminal()
                 }
 

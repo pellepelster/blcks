@@ -68,6 +68,9 @@ class StoragePathTest {
             "/storage/volume/data/caddy"
         ModelConstants.platformDataDir(StorageType.VOLUME, StorageConstants.POSTGRESQL_DIRECTORY) shouldBe
             "/storage/volume/data/postgresql"
+        // the default of `solidblocks.static-dir`, which the ingress caddy serves from
+        ModelConstants.platformDataDir(StorageType.VOLUME, StorageConstants.STATIC_DIRECTORY) shouldBe
+            "/storage/volume/data/static"
     }
 
     @Test

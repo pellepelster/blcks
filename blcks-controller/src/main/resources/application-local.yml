@@ -10,6 +10,9 @@ solidblocks:
   ssl-disable: true
   admin:
     token: aaaa-bbbb-cccc
+  # where the local stack's caddy mounts the repository's static directory
+  # (see environments/local/docker-compose.core.yml)
+  static-dir: /srv/static
   s3:
     data-dir: build/s3-data
     data-dir-web: /srv/pages

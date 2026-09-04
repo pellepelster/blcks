@@ -363,6 +363,11 @@ the jobs.
 **admin CLI** - The `blcks-admin-cli` command line tool. An operator uses it for
 the admin API, where a person types names.
 
+**static files** - The files of the platform that caddy serves at
+`static.<root domain>`. They are the files in the `static` directory of the
+repository, and they belong to no tenant. The files of a tenant are not static
+files; write **pages** for the service type that serves them.
+
 ## Words we do not use
 
 | Do not write     | Write       | Why                                                     |

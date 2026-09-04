@@ -63,6 +63,7 @@ class CaddyProxyManagerTest {
         S3Properties(dataDir = "/srv/pages"),
         "/srv/error-pages",
         "/var/log/caddy/access.log",
+        "/srv/static",
     )
 
     private val manager = manager()
@@ -347,6 +348,25 @@ class CaddyProxyManagerTest {
     }
 
     @Test
+    fun `the static host serves files from the static directory`() {
+        manager.staticHost shouldBe "static.example.com"
+
+        val route =
+            routes(emptyList()).routes.single { route ->
+                route.match?.single()?.host == listOf("static.example.com")
+            }
+        route.terminal shouldBe true
+
+        val fileServer = route.handle.filterIsInstance<CaddyFileServer>().single()
+        fileServer.root shouldBe "/srv/static"
+        // files only: an empty list is not caddy's default (index.html, index.txt), so a
+        // directory is answered with a 404 rather than with an index document
+        fileServer.indexNames shouldBe emptyList()
+        // nothing rewrites the request, and no `browse` handler lists the directory
+        route.handle.filterIsInstance<CaddyRewrite>().shouldHaveSize(0)
+    }
+
+    @Test
     fun `the bare root domain redirects to the console`() {
         val route =
             routes(emptyList()).routes.single { it.match?.single()?.host == listOf("example.com") }
@@ -369,10 +389,10 @@ class CaddyProxyManagerTest {
                 ),
             )
 
-        // the api, s3, idp, console and root domain routes plus one per page
-        routes shouldHaveSize 8
+        // the api, s3, idp, console, static and root domain routes plus one per page
+        routes shouldHaveSize 9
 
-        val pageRoutes = routes.drop(5)
+        val pageRoutes = routes.drop(6)
         pageRoutes.map {
             it.match!!
                 .single()
@@ -411,7 +431,7 @@ class CaddyProxyManagerTest {
             )
 
         // the page host and its domain for the default environment, the domain alone for staging
-        val pageRoutes = routes.drop(5)
+        val pageRoutes = routes.drop(6)
         pageRoutes.map {
             it.match!!
                 .single()
@@ -453,7 +473,7 @@ class CaddyProxyManagerTest {
                 ),
             )
 
-        val route = routes.drop(5).single()
+        val route = routes.drop(6).single()
         route.handle
             .filterIsInstance<CaddyRewrite>()
             .single()
@@ -558,7 +578,13 @@ class CaddyProxyManagerTest {
     fun `the platform hosts are marked as platform traffic`() {
         val server = routes(emptyList())
 
-        listOf("api.example.com", "s3.example.com", "idp.example.com", "console.example.com").forEach { host ->
+        listOf(
+            "api.example.com",
+            "s3.example.com",
+            "idp.example.com",
+            "console.example.com",
+            "static.example.com",
+        ).forEach { host ->
             val route = server.routes.single { it.match?.single()?.host == listOf(host) }
 
             route.handle.filterIsInstance<CaddyLogAppend>().single() shouldBe

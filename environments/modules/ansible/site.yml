@@ -170,6 +170,13 @@
         postgres_standalone_base_data_dir: "{{ storage_volume_data_dir }}/postgresql/data"
         postgres_standalone_log_dir: "{{ storage_volume_data_dir }}/postgresql/logs"
     - role: blcks_postgres_databases
+    # The platform's own static files, served at static.<root domain>. The
+    # controller is told the same path through `solidblocks.static-dir`, whose
+    # default this is, and caddy mounts it read only below.
+    - role: blcks_static
+      vars:
+        blcks_static_src: "{{ playbook_dir }}/../../../static"
+        blcks_static_dir: "{{ storage_volume_data_dir }}/static"
 
   # Deploys the container stack after the caddy files above exist (post_tasks
   # run after tasks); the role parameters become vars on the import.
@@ -285,6 +292,9 @@
               # the controller configures here (see CaddyProxyManager)
               - "{{ caddy_dir }}/logs:/var/log/caddy"
               - "{{ storage_volume_data_dir }}/tenants:{{ storage_volume_data_dir }}/tenants:ro"
+              # the platform's static files (see the blcks_static role), at the same
+              # path the controller pushes as the file_server root
+              - "{{ storage_volume_data_dir }}/static:{{ storage_volume_data_dir }}/static:ro"
 
     # Ships caddy's access logs to the environment's logs server, over the
     # private network. Deployed after the container stack, because caddy's log
