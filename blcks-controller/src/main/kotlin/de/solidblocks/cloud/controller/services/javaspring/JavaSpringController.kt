@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.controller.services.javaspring
 
 import de.solidblocks.base.entities.ServiceId
+import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.controller.service.ServiceEnvironmentStatusService
@@ -10,6 +11,7 @@ import de.solidblocks.cloud.controller.service.model.ServiceEnvironmentStatusRes
 import de.solidblocks.cloud.controller.service.model.ServiceLinkConfiguration
 import de.solidblocks.cloud.controller.services.javaspring.JavaSpringService
 import de.solidblocks.cloud.controller.services.javaspring.model.CreateJavaSpringRequest
+import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringEndpointResponse
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringPort
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringResponse
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig
@@ -49,6 +51,8 @@ class JavaSpringController(
     private val serviceService: ServiceService,
     private val serviceManagerRegistry: ServiceManagerRegistry,
     private val environmentStatusService: ServiceEnvironmentStatusService,
+    private val deploymentService: DeploymentService,
+    private val javaSpringService: JavaSpringService,
 ) {
     @Operation(operationId = "listJavaSpringServices")
     @GetMapping(value = ["/services/java-spring"])
@@ -93,6 +97,7 @@ class JavaSpringController(
             configuration,
             service.capabilities(),
             environmentStatusService.forService(service.id, permissions),
+            service.endpoints(permissions),
         )
     }
 
@@ -143,7 +148,7 @@ class JavaSpringController(
                 request.ports?.let { ports ->
                     put(
                         JavaSpringServiceConfig.PORTS,
-                        JavaSpringServiceConfig.portAttributes(ports.map { JavaSpringPort(it.port, it.protocol) }),
+                        JavaSpringServiceConfig.portAttributes(ports.map { JavaSpringPort(it.port, it.protocol, it.public) }),
                     )
                 }
                 request.structuredLogging?.let { put(JavaSpringServiceConfig.STRUCTURED_LOGGING, it) }
@@ -168,11 +173,36 @@ class JavaSpringController(
     private fun ServiceEntity.capabilities() = serviceManagerRegistry.capabilities(type).capabilitiesToResponse()
 
     /**
+     * Where the service is reached, one entry per environment it runs in now. The address itself
+     * is the service manager's to decide - it is the same rule that decides what the machine was
+     * told to serve - so this only names the rollouts and asks for each.
+     */
+    private fun ServiceEntity.endpoints(permissions: ResourcePermissions) =
+        deploymentService
+            .listActive(id, permissions)
+            .map {
+                JavaSpringEndpointResponse(
+                    environmentId =
+                        it.environment.id.uuid
+                            .toString(),
+                    environmentName = it.environment.name.name,
+                    deployment = it.id.uuid.toString(),
+                    url = javaSpringService.endpointUrl(it),
+                )
+            }.sortedBy { it.environmentName }
+
+    /**
      * Reads the newest stored configuration, which the conversion cannot do for itself.
      * [environmentStatus] is read by the caller: a list reads it once for every service it holds.
      */
     private fun ServiceEntity.withConfiguration(
         permissions: ResourcePermissions,
         environmentStatus: List<ServiceEnvironmentStatusResponse> = environmentStatusService.forService(id, permissions),
-    ): JavaSpringResponse = toResponse(serviceService.getConfiguration(id, permissions).orEmpty(), capabilities(), environmentStatus)
+    ): JavaSpringResponse =
+        toResponse(
+            serviceService.getConfiguration(id, permissions).orEmpty(),
+            capabilities(),
+            environmentStatus,
+            endpoints(permissions),
+        )
 }

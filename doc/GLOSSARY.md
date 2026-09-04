@@ -162,10 +162,16 @@ the maintenance page until the environment has a deployment.
 **endpoint** - One address at which a service is reached, in one environment. A
 service that runs in more than one environment has one endpoint for each. The
 console shows the endpoints of a service on its **Endpoints** tab: for `pages` the
-addresses that serve the site, and for `postgresql-standalone` the host, the port
-and the accounts of that environment's cluster. Do not write **connection** for
-this; a connection is what a client makes to an endpoint, and **connect** is the
-tunnel feature.
+addresses that serve the site, for `java-spring` the address of the public port,
+and for `postgresql-standalone` the host, the port and the accounts of that
+environment's cluster. Do not write **connection** for this; a connection is what a
+client makes to an endpoint, and **connect** is the tunnel feature.
+
+**public port** - The one port of a service that the web server in front of it
+serves to the world. A service has one public port or none, because one domain
+reaches one port. Only an http port can be public. Do not confuse this with an
+**exported port**, which is a port that a connect device can reach through a
+tunnel.
 
 **service domain** - The name that blcks gives to a service of its own, with the
 shape `<service>.<environment>.<tenant>.<root domain>`. blcks makes the name when

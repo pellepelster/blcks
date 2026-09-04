@@ -48,6 +48,14 @@ interface ServerResourcesFactory {
     fun networkResources(name: String): List<BaseInfrastructureResource<*>>
 
     /**
+     * Whether the provider hosts dns, and so whether a service on one of its machines can be
+     * reached under a name at all. False makes [dnsRecordResources] empty; it is stated on its own
+     * because a caller that only asks the question should not have to build the resources to
+     * answer it.
+     */
+    val hostsDns: Boolean
+
+    /**
      * What the provider contributes to publish [recordName], relative to the dns zone [zone], as
      * the address of the machine [serverName]. Empty when the provider hosts no dns of its own,
      * and then a service on it has no name to be reached under.

@@ -98,9 +98,9 @@ class JavaSpringControllerTest
 
             val response = controller.create(tenantPrincipal(tenant), CreateJavaSpringRequest("seeded"))
 
-            response.ports shouldBe listOf(JavaSpringPortResponse(8080, "http"))
+            response.ports shouldBe listOf(JavaSpringPortResponse(8080, "http", public = true))
             controller.get(tenantPrincipal(tenant), UUID.fromString(response.id)).ports shouldBe
-                listOf(JavaSpringPortResponse(8080, "http"))
+                listOf(JavaSpringPortResponse(8080, "http", public = true))
         }
 
         @Test
@@ -120,7 +120,8 @@ class JavaSpringControllerTest
                     ),
                 )
 
-            updated.ports shouldBe listOf(JavaSpringPortResponse(8080, "http"), JavaSpringPortResponse(9090, "tcp"))
+            updated.ports shouldBe
+                listOf(JavaSpringPortResponse(8080, "http", public = false), JavaSpringPortResponse(9090, "tcp", public = false))
             controller.get(tenantPrincipal(tenant), UUID.fromString(created.id)).ports shouldBe updated.ports
         }
 
@@ -136,7 +137,7 @@ class JavaSpringControllerTest
                     UpdateJavaSpringRequest(artifact = null, ports = null, structuredLogging = null, links = null),
                 )
 
-            updated.ports shouldBe listOf(JavaSpringPortResponse(8080, "http"))
+            updated.ports shouldBe listOf(JavaSpringPortResponse(8080, "http", public = true))
         }
 
         @Test
@@ -214,11 +215,11 @@ class JavaSpringControllerTest
 
             // version 0 is what create seeded, version 1 what the update wrote
             controller.get(tenantPrincipal(tenant), UUID.fromString(created.id), 0).ports shouldBe
-                listOf(JavaSpringPortResponse(8080, "http"))
+                listOf(JavaSpringPortResponse(8080, "http", public = true))
             controller.get(tenantPrincipal(tenant), UUID.fromString(created.id), 1).ports shouldBe
-                listOf(JavaSpringPortResponse(9090, "tcp"))
+                listOf(JavaSpringPortResponse(9090, "tcp", public = false))
             controller.get(tenantPrincipal(tenant), UUID.fromString(created.id)).ports shouldBe
-                listOf(JavaSpringPortResponse(9090, "tcp"))
+                listOf(JavaSpringPortResponse(9090, "tcp", public = false))
         }
 
         @Test

@@ -44,6 +44,7 @@ import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServi
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig.Companion.ARTIFACT
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig.Companion.LINKS
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig.Companion.PORTS
+import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig.Companion.PUBLIC
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig.Companion.STRUCTURED_LOGGING
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService
 import de.solidblocks.cloud.controller.utils.HttpCheck
@@ -105,6 +106,13 @@ class JavaSpringService(
                         choices = listOf(DropdownChoice("HTTP", "http"), DropdownChoice("TCP", "tcp")),
                         required = true,
                         title = "Protocol",
+                    ),
+                    BooleanConfigurationOption(
+                        PUBLIC,
+                        title = "Public",
+                        description =
+                            "Serve this port to the world, under the name of the service. " +
+                                "A service has one public port or none, and only an http port can be one.",
                     ),
                 ),
             title = "Ports",
@@ -248,9 +256,8 @@ class JavaSpringService(
 
         // What the service is reached under, and what publishes it. Three things have to hold:
         // the provider hosts dns (a libvirt deployment is left exactly as it was), the names
-        // make a domain, and the application declares an http port - a tcp port forwarded by a
-        // web server would be answered as http.
-        val httpPort = config(deployment)?.ports?.firstOrNull { it.protocol == DEFAULT_PROTOCOL }?.port
+        // make a domain, and the service has a public port to serve.
+        val httpPort = publicPort(deployment)?.port
         val recordName = ModelConstants.serviceDomainName(deployment)
         val domain = ModelConstants.serviceDomain(deployment, baseConfiguration.rootDomain)
         val dnsRecords =
@@ -390,12 +397,53 @@ class JavaSpringService(
      */
     private fun acmeEmail() = "info@${baseConfiguration.rootDomain}"
 
+    /**
+     * The port the web server in front of the application serves: the one that is both public and
+     * http, or null when the service has none. [validateOnUpdate] refuses a second public port and
+     * a public port that is not http, so there is at most one to find.
+     */
+    fun publicPort(deployment: DeploymentEntity): JavaSpringPort? =
+        config(deployment)?.ports?.firstOrNull { it.public && it.protocol == DEFAULT_PROTOCOL }
+
+    /**
+     * Where [deployment] is reached, or null while it is reached nowhere.
+     *
+     * The one definition of the address, read by the api and by [createResourceGroup] alike, so
+     * what the console shows cannot drift from what the machine was told to serve:
+     *
+     * - a public port and a provider that hosts dns: the service's own name, over the scheme this
+     *   installation serves (`https`, or `http` where `solidblocks.ssl-disable` is set);
+     * - a public port and no dns - a libvirt domain has no public address to publish - the
+     *   machine's own address and the port itself;
+     * - no public port, or a machine that has not reported an address yet: nothing.
+     */
+    fun endpointUrl(deployment: DeploymentEntity): String? {
+        val port = publicPort(deployment) ?: return null
+        val server = deployment.server ?: return null
+        val view = serverService.get(server.id, adminPermissions()) ?: return null
+
+        val domain = ModelConstants.serviceDomain(deployment, baseConfiguration.rootDomain)
+        if (serverResourcesFactoryRegistry.forProvider(view.serverType.provider).hostsDns && domain != null) {
+            return "${baseConfiguration.scheme()}://$domain"
+        }
+
+        return view.server.ipAddressV4?.let { "http://$it:${port.port}" }
+    }
+
     override fun defaultConfiguration(configuration: Map<String, Any>): Map<String, Any> {
         val withPorts =
             if (configuration.containsKey(PORTS)) {
                 configuration
             } else {
-                configuration + (PORTS to JavaSpringServiceConfig.portAttributes(listOf(JavaSpringPort(DEFAULT_PORT, DEFAULT_PROTOCOL))))
+                // public: the one port a service is born with is the one the world reaches,
+                // so the common case needs no thought
+                configuration +
+                    (
+                        PORTS to
+                            JavaSpringServiceConfig.portAttributes(
+                                listOf(JavaSpringPort(DEFAULT_PORT, DEFAULT_PROTOCOL, public = true)),
+                            )
+                    )
             }
 
         return if (withPorts.containsKey(STRUCTURED_LOGGING)) withPorts else withPorts + (STRUCTURED_LOGGING to false)
@@ -406,7 +454,7 @@ class JavaSpringService(
         configuration: Map<String, Any>,
     ): List<ErrorMessage> {
         val config = JavaSpringServiceConfig.from(configuration)
-        return duplicatePorts(config) + validateSelectedArtifact(existing, config) +
+        return duplicatePorts(config) + publicPorts(config) + validateSelectedArtifact(existing, config) +
             (frontendConfiguration.editor.validate(configuration, linksOption).ifEmpty { validateLinks(existing, config) })
     }
 
@@ -482,6 +530,37 @@ class JavaSpringService(
         val permissions = ResourcePermissions.tenantPermissions(service.resourceGroup.tenant.name)
         return validateSelectedArtifact(service, config) +
             serviceLinkService.validatePlacement(service, config.links, placement, linksOption.attribute, permissions)
+    }
+
+    /**
+     * A service is served under one domain, and one domain reaches one port - so a second public
+     * port could never be served, and is refused rather than silently ignored. Only an http port
+     * can be public: the web server in front speaks http, and would answer a tcp port as http.
+     */
+    private fun publicPorts(config: JavaSpringServiceConfig): List<ErrorMessage> {
+        val public = config.ports.filter { it.public }
+
+        val tooMany =
+            if (public.size > 1) {
+                listOf(
+                    ErrorMessage(
+                        ErrorCodes.DUPLICATE_VALUE,
+                        portsOption.attribute,
+                        "only one port can be public, and ${public.joinToString { "${it.port}" }} are",
+                    ),
+                )
+            } else {
+                emptyList()
+            }
+
+        return tooMany +
+            public.filterNot { it.protocol == DEFAULT_PROTOCOL }.map {
+                ErrorMessage(
+                    ErrorCodes.INVALID_VALUE,
+                    portsOption.attribute,
+                    "port '${it.port}/${it.protocol}' is not http, so it cannot be public",
+                )
+            }
     }
 
     private fun duplicatePorts(config: JavaSpringServiceConfig): List<ErrorMessage> =

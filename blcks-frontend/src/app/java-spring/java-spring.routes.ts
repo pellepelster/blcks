@@ -4,6 +4,7 @@ import { SectionOutlet } from '../shared';
 import { JavaSpringConfiguration } from './java-spring-configuration/java-spring-configuration';
 import { JavaSpringExports } from './java-spring-exports/java-spring-exports';
 import { JavaSpringEditor } from './java-spring-editor/java-spring-editor';
+import { JavaSpringEndpointsTab } from './java-spring-endpoints/java-spring-endpoints-tab';
 import { JavaSpringList } from './java-spring-list/java-spring-list';
 import { JavaSpringLogs } from './java-spring-logs/java-spring-logs';
 import { JavaSpringMetrics } from './java-spring-metrics/java-spring-metrics';
@@ -39,6 +40,7 @@ export const javaSpringRoutes: Routes = [
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'configuration' },
       { path: 'configuration', component: JavaSpringConfiguration },
+      { path: 'endpoints', component: JavaSpringEndpointsTab },
       { path: 'connect', component: ServiceConnect },
       { path: 'logs', component: JavaSpringLogs },
       { path: 'metrics', component: JavaSpringMetrics },

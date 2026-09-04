@@ -43,12 +43,32 @@ data class JavaSpringResponse(
     val environmentStatus: List<ServiceEnvironmentStatusResponse>,
     /** What the type of this service can do; see [ServiceCapabilitiesResponse]. */
     val capabilities: ServiceCapabilitiesResponse,
+    /**
+     * Where the application is reached, one entry per environment it runs in. A service can run in
+     * several at once, and each is a machine of its own with an address of its own. Empty while the
+     * service is deployed nowhere.
+     */
+    val endpoints: List<JavaSpringEndpointResponse>,
+)
+
+/**
+ * One environment the application runs in, and the address it answers at there.
+ *
+ * [url] is null while the rollout has no address to name: a service with no public port is served
+ * by nothing, and a machine that has not reported its address yet cannot be reached either.
+ */
+data class JavaSpringEndpointResponse(
+    val environmentId: String,
+    val environmentName: String,
+    val deployment: String,
+    val url: String?,
 )
 
 fun ServiceEntity.toResponse(
     configuration: Map<String, Any>,
     capabilities: ServiceCapabilitiesResponse,
     environmentStatus: List<ServiceEnvironmentStatusResponse>,
+    endpoints: List<JavaSpringEndpointResponse>,
 ): JavaSpringResponse {
     val config = JavaSpringServiceConfig.from(configuration)
     return JavaSpringResponse(
@@ -61,10 +81,11 @@ fun ServiceEntity.toResponse(
         created = created,
         updated = updated,
         artifact = config.artifact?.uuid?.toString(),
-        ports = config.ports.map { JavaSpringPortResponse(it.port, it.protocol) },
+        ports = config.ports.map { JavaSpringPortResponse(it.port, it.protocol, it.public) },
         structuredLogging = config.structuredLogging,
         links = config.links.map { ServiceLinkResponse(it.target.uuid.toString(), it.groups.toList()) },
         capabilities = capabilities,
         environmentStatus = environmentStatus,
+        endpoints = endpoints,
     )
 }

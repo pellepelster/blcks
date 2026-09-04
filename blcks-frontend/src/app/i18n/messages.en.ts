@@ -225,6 +225,8 @@ export const en = {
       tab: {
         logs: 'Logs',
         metrics: 'Metrics',
+        // two service types carry this tab, so the label is neither one's
+        endpoints: 'Endpoints',
         exports: 'Exports',
         activityLog: 'Activity log',
       },
@@ -344,12 +346,20 @@ export const en = {
       actions: 'Service actions',
       tab: {
         configuration: 'Configuration',
+        endpoints: 'Endpoints',
         connect: 'Connect',
         logs: 'Logs',
         metrics: 'Metrics',
         exports: 'Exports',
         activityLog: 'Activity log',
       },
+    },
+    endpoints: {
+      errorText: 'Could not load the endpoints.',
+      servedAt: 'Served at',
+      /** No public port, or a machine that has not reported its address yet. */
+      noAddressText: 'No address yet. Make one port public on the configuration tab.',
+      notDeployedText: 'This service is deployed nowhere, so there is no address to show.',
     },
     exports: {
       description:

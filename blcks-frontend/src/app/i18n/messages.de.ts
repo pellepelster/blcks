@@ -191,6 +191,7 @@ export const de: Messages = {
       tab: {
         logs: 'Logs',
         metrics: 'Metriken',
+        endpoints: 'Endpunkte',
         exports: 'Exporte',
         activityLog: 'Aktivitätsprotokoll',
       },
@@ -313,12 +314,19 @@ export const de: Messages = {
       actions: 'Service-Aktionen',
       tab: {
         configuration: 'Konfiguration',
+        endpoints: 'Endpunkte',
         connect: 'Verbinden',
         logs: 'Protokoll',
         metrics: 'Metriken',
         exports: 'Exports',
         activityLog: 'Aktivitätsprotokoll',
       },
+    },
+    endpoints: {
+      errorText: 'Die Endpunkte konnten nicht geladen werden.',
+      servedAt: 'Erreichbar unter',
+      noAddressText: 'Noch keine Adresse. Mache einen Port auf dem Konfigurations-Tab öffentlich.',
+      notDeployedText: 'Dieser Service ist nirgends deployt, es gibt also keine Adresse.',
     },
     exports: {
       description:
