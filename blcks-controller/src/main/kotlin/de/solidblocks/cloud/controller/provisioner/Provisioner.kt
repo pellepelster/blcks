@@ -42,6 +42,13 @@ open class Provisioner(
 
     private val logger = KotlinLogging.logger {}
 
+    /**
+     * Resolves one lookup on its own, outside a diff or an apply - what a health check that only
+     * asks whether a resource is still there needs. Null when it is not.
+     */
+    fun <RuntimeType, ResourceLookupType : BaseResourceLookup<RuntimeType>> lookup(lookup: ResourceLookupType): RuntimeType? =
+        lookupContext().lookup(lookup)
+
     // Nested lookups resolve through the registry with this same context.
     private fun lookupContext(): ProvisionerLookupContext =
         object : ProvisionerLookupContext {

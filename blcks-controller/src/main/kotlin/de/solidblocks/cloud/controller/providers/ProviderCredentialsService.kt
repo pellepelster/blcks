@@ -28,11 +28,18 @@ class ProviderCredentialsService(
     private val awsConfiguration: SolidblocksAwsConfiguration,
 ) {
     /**
-     * The credentials for the provider of the deployment's target server. A serverless deployment
-     * provisions nothing that needs credentials, so it resolves to none; a provider whose type
-     * needs no credential (libvirt) does the same.
+     * The credentials for the provider of the deployment's target server, together with the AWS
+     * account. A serverless deployment provisions nothing that needs credentials, so it resolves
+     * to none; a provider whose type needs no credential (libvirt) does the same.
+     *
+     * The account rides along whatever the machine runs on: a deployment resolves the bucket of
+     * its environment - a `postgresql-standalone` instance backs up to it - and a lookup only
+     * resolves while the run holds the credentials of the account that owns it.
      */
-    fun forDeployment(deployment: DeploymentEntity): List<ProviderCredentials> = deployment.server?.let { forServer(it.id) } ?: emptyList()
+    fun forDeployment(deployment: DeploymentEntity): List<ProviderCredentials> =
+        deployment.server?.let { server ->
+            forServer(server.id) + listOfNotNull(awsProviderService.provider()?.let { forProvider(it) })
+        } ?: emptyList()
 
     /** The credentials for the provider of the server's type; none when the provider needs none. */
     fun forServer(id: ServerId): List<ProviderCredentials> {

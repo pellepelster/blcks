@@ -11,6 +11,7 @@ import de.solidblocks.provisioner.aws.s3.AwsS3Bucket
 import de.solidblocks.provisioner.hetzner.cloud.network.HetznerNetwork
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -90,6 +91,26 @@ class EnvironmentServiceResourceGroupTest
 
             group.resources.filterIsInstance<AwsS3Bucket>().shouldBeEmpty()
             group.resources.filterIsInstance<AwsIamUser>().shouldBeEmpty()
+        }
+
+        /**
+         * The lookup the environment's health check and every deployment that backs up resolve -
+         * the same bucket the group above provisions, named the same way.
+         */
+        @Test
+        fun `the backup bucket is the one the environment provisions`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.tenantFixture()
+            modelTestbed.providersRepository.create("aws-account", "aws", adminPermissions())
+
+            environmentService.backupBucket(fixture.environment)?.name shouldBe ModelConstants.bucketName(fixture.environment)
+        }
+
+        /** No account, no bucket for any environment, so there is nothing to look up or to miss. */
+        @Test
+        fun `an environment has no backup bucket while no aws account is registered`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.tenantFixture()
+
+            environmentService.backupBucket(fixture.environment).shouldBeNull()
         }
 
         @Test

@@ -50,8 +50,8 @@ fun deployPage(
  * The bucket and the IAM user that writes it are provisioned with the environment, and the apply
  * that does it puts the writer's key on the environment. No apply runs in a test, so an
  * environment a test made by hand has no key - and a `postgresql-standalone` service always backs
- * up, so a deployment into such an environment is refused (see
- * `PostgresqlStandaloneService.requireRepository`). Every test that deploys one of those needs
+ * up, so building the roles of such a deployment fails (see
+ * `PostgresqlStandaloneService.pgbackrestConfig`). Every test that rolls one of those out needs
  * this first.
  *
  * Each secret only when it is missing: the passphrase is minted with the environment, and one
