@@ -101,6 +101,27 @@ class JavaSpringFileTypeTest {
     }
 
     @Test
+    fun `a start script that would leave the service directory has no entry point`() {
+        // the path becomes the unit's ExecStart, and the archive comes from the tenant
+        val dist =
+            zip(
+                "../bin/myapp" to "#!/bin/sh",
+                "../lib/myapp.jar" to "jar",
+            )
+
+        detectFileType(dist).shouldBeUnrunnable()
+    }
+
+    @Test
+    fun `a start script that systemd would not read as one path has no entry point`() {
+        // a space starts a further argument, '%' starts a specifier
+        detectFileType(zip("myapp/bin/my app" to "#!/bin/sh", "myapp/lib/myapp.jar" to "jar"))
+            .shouldBeUnrunnable()
+        detectFileType(zip("myapp/bin/%h" to "#!/bin/sh", "myapp/lib/myapp.jar" to "jar"))
+            .shouldBeUnrunnable()
+    }
+
+    @Test
     fun `an archive holding two top level directories is not a distribution`() {
         val archive =
             zip(

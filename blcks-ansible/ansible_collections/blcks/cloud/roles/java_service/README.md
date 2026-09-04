@@ -44,7 +44,14 @@ again and reloads caddy, the same rule the properties file follows.
 Key behaviours:
 
 - The application is root-owned and group-readable: the service user runs it
-  but cannot replace it.
+  but cannot replace it. For a zip the role sets these permissions itself
+  (`u=rwX,g=rX,o=`) and does not keep the permissions from the archive, so an
+  archive cannot make the tree writable for the account that runs it. The role
+  sets the start script to `0750`. `java_service_zip_bin` must be a path of
+  `[A-Za-z0-9._-]` names below the zip root: the role refuses a leading slash and
+  a `..`, which name a file outside `/opt/<id>` in `ExecStart`.
+- The unit sets `UMask=0027`, so other accounts on the machine cannot read the
+  files that the application writes while it runs.
 - A changed jar, zip, unit or properties file restarts the running service; an
   unchanged re-run changes nothing.
 - Both paths are controller-local: the files are uploaded from the machine

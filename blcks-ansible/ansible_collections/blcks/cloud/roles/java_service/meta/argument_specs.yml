@@ -41,13 +41,20 @@ argument_specs:
         default: ""
         description: >-
           Controller-local path of an application zip, extracted below
-          C(/opt/<id>) and started via C(java_service_zip_bin).
+          C(/opt/<id>) and started via C(java_service_zip_bin). The role sets the
+          permissions of each extracted file and does not keep the permissions
+          from the archive: owned by root, readable for the service's group, and
+          executable only where the archive is executable.
       java_service_zip_bin:
         type: str
         default: ""
         description: >-
           Start script inside the zip, relative to the zip root
-          (e.g. C(dist/bin/my-service)); required with C(java_service_zip).
+          (e.g. C(dist/bin/my-service)); required with C(java_service_zip). The
+          unit's C(ExecStart) takes this path unchanged, so it must be names of
+          C([A-Za-z0-9._-]) separated by C(/), without a leading slash and
+          without C(..), so that it names one file below C(/opt/<id>). The role
+          sets that file to C(0750), owned by root.
       java_service_structured_logging:
         type: bool
         default: false

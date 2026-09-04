@@ -15,6 +15,10 @@ ExecStart=/usr/bin/java -jar /opt/{{ java_service_id }}/service.jar
 ExecStart=/opt/{{ java_service_id }}/{{ java_service_zip_bin }}
 {% endif %}
 Restart=on-failure
+# The default umask 0022 makes each file the application writes - logs, temp files,
+# uploads - readable for every account on the machine; 0027 keeps them to the
+# service and its group, as /opt/<id> does.
+UMask=0027
 
 [Install]
 WantedBy=multi-user.target

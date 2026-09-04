@@ -28,6 +28,23 @@ class JavaServiceRoleTest {
     }
 
     @Test
+    fun `refuses a start script that would name a file outside the service directory`() {
+        // the value goes into ExecStart as it stands
+        shouldThrow<IllegalArgumentException> { JavaServiceRole("abc123", zip = zip, zipBin = "/usr/bin/id") }
+        shouldThrow<IllegalArgumentException> { JavaServiceRole("abc123", zip = zip, zipBin = "../../usr/bin/id") }
+        shouldThrow<IllegalArgumentException> { JavaServiceRole("abc123", zip = zip, zipBin = "dist/../../bin/app") }
+        // systemd would read these as a further argument and as a specifier
+        shouldThrow<IllegalArgumentException> { JavaServiceRole("abc123", zip = zip, zipBin = "dist/bin/app --flag") }
+        shouldThrow<IllegalArgumentException> { JavaServiceRole("abc123", zip = zip, zipBin = "%h/app") }
+        shouldThrow<IllegalArgumentException> { JavaServiceRole("abc123", zip = zip, zipBin = "") }
+
+        JavaServiceRole("abc123", zip = zip, zipBin = "dist/bin/my-service").vars shouldContain
+            ("java_service_zip_bin" to "dist/bin/my-service")
+        JavaServiceRole("abc123", zip = zip, zipBin = "app.sh").vars shouldContain
+            ("java_service_zip_bin" to "app.sh")
+    }
+
+    @Test
     fun `states the logging switch either way, so turning it off reaches the machine`() {
         JavaServiceRole("abc123", jar = jar).vars shouldContain
             ("java_service_structured_logging" to "false")

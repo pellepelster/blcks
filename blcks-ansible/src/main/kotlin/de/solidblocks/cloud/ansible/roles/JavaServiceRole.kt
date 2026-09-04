@@ -31,6 +31,14 @@ data class JavaServiceRole(
     init {
         require((jar == null) != (zip == null)) { "exactly one of jar and zip must be set" }
         require(zip == null || zipBin != null) { "zip requires zipBin" }
+        // the unit's ExecStart takes the start script unchanged, so it must name one file
+        // below /opt/<id>: a leading slash or a '..' leaves the directory, and a space or a
+        // '%' becomes a further argument or a systemd specifier. The role checks this too,
+        // but failing here is failing before a machine was touched
+        zipBin?.let {
+            require(it.matches(ZIP_BIN)) { "'$it' is not a path below the zip root" }
+            require(".." !in it.split("/")) { "'$it' leaves the zip root" }
+        }
         // an environment file is one name=value per line; the role checks this too, but
         // failing here is failing before a machine was touched
         environment.forEach { (key, value) ->
@@ -83,5 +91,8 @@ data class JavaServiceRole(
         private val DOMAIN = Regex("[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+")
 
         private val EMAIL = Regex("\\S+@\\S+")
+
+        /** A relative path: names of letters, digits, dot, underscore and dash, separated by `/`. */
+        private val ZIP_BIN = Regex("[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*")
     }
 }
