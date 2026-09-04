@@ -95,6 +95,7 @@ export const de: Messages = {
     pages: 'Pages',
     domains: 'Domains',
     deployments: 'Deployments',
+    servers: 'Server',
     environments: 'Umgebungen',
     javaSpring: 'Java Spring',
     postgresql: 'PostgreSQL',

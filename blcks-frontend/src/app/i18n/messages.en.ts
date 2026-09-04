@@ -127,6 +127,7 @@ export const en = {
     pages: 'Pages',
     domains: 'Domains',
     deployments: 'Deployments',
+    servers: 'Servers',
     environments: 'Environments',
     javaSpring: 'Java Spring',
     postgresql: 'PostgreSQL',

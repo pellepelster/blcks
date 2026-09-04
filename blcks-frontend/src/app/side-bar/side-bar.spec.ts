@@ -40,6 +40,11 @@ describe('SideBar', () => {
     expect(el.textContent).toContain('Java Spring');
     expect(el.textContent).toContain('Environments');
     expect(el.textContent).toContain('Deployments');
+    expect(el.textContent).toContain('Servers');
+    // the machines list is a top level item, not one of the service types
+    const servers = el.querySelector('a[href="/servers"]');
+    expect(servers?.textContent).toContain('Servers');
+    expect(servers?.classList.contains('nav-sub-item')).toBe(false);
   });
 
   it('nests the service types under the services item', () => {
