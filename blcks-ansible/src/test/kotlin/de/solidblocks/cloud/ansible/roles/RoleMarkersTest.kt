@@ -19,7 +19,7 @@ class RoleMarkersTest {
 
     @Test
     fun `the fingerprint is a hash, and says nothing about what a role was told`() {
-        val marker = RoleMarkers.of(listOf(PostgresExporterRole(dsn = "postgresql://postgres:super-secret@localhost/postgres")))
+        val marker = RoleMarkers.of(listOf(PostgresStandaloneRole("alpha", "/data", password = "super-secret")))
 
         val fingerprint = marker.values.single()
         fingerprint shouldMatch Regex("[0-9a-f]{64}")

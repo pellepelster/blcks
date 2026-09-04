@@ -62,3 +62,13 @@ postgres_standalone_pgbackrest_incr_on_calendar: "*-*-* *:30:00"
 #     the repository is always encrypted, and the passphrase is fixed for the
 #     lifetime of a repository - a changed passphrase starts a new repository
 #     below the same path, and only the old passphrase reads the old one
+
+# --- Prometheus exporter -------------------------------------------------------
+# Whether to run the Prometheus exporter for this instance. The exporter answers
+# on the loopback and sends nothing anywhere; a shipper beside it scrapes it.
+# At most one instance per host may enable it - Debian ships one unit and one
+# environment file for the exporter, so a second instance would take the first
+# one's readings away. The role asserts this within a play.
+postgres_standalone_exporter_enabled: false
+# Port the exporter answers its metrics on, the one its own package defaults to.
+postgres_standalone_exporter_port: 9187
