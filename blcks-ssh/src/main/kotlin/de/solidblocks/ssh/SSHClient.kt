@@ -137,6 +137,9 @@ class SSHClient(
 
     val verifyTimeout = Duration.ofSeconds(10)
 
+    /** How long [close] waits for the session to go; the client's own stop() carries its own. */
+    private val closeTimeout = Duration.ofSeconds(10)
+
     var session =
         client.connect(username, host, port).verify(verifyTimeout).session.also {
             it.addPublicKeyIdentity(keyPair)
@@ -272,9 +275,18 @@ class SSHClient(
         return tracker.use { block.invoke(port) }
     }
 
+    /**
+     * The counterpart of the `start()` the client was created with, and it waits.
+     *
+     * `close()` on either of these hands back a future rather than doing the work, so a caller
+     * that only calls it leaves the client's nio reader to finish a read whose executor is already
+     * gone - which surfaces, on a thread nobody is waiting on, as an `IllegalStateException:
+     * Executor has been shut down`. `stop()` is `close(true).await(...)`, so what it leaves behind
+     * is nothing.
+     */
     override fun close() {
-        session.close()
-        client.close()
+        session.close(true).await(closeTimeout)
+        client.stop()
     }
 
     companion object {
