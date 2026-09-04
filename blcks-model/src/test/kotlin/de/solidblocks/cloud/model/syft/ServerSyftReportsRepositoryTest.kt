@@ -85,6 +85,33 @@ class ServerSyftReportsRepositoryTest
             repository.latest(server, SyftReportType.CYCLONEDX).shouldBeNull()
         }
 
+        /**
+         * The format-blind [ServerSyftReportsRepository.latest] is what the package list reads,
+         * because either format holds the same packages.
+         */
+        @Test
+        fun `latest without a format is the newest scan of either format`(modelTestbed: ModelTestbed) {
+            val server = server(modelTestbed, "web-6")
+
+            repository.latest(server).shouldBeNull()
+
+            repository.create(server, SyftReportType.CYCLONEDX, cycloneDx, scanned.minusSeconds(3600))
+            val newer = repository.create(server, SyftReportType.SPDX, spdx, scanned)
+
+            repository.latest(server).shouldNotBeNull().id shouldBe newer.id
+
+            // a newer scan of the other format wins in turn - the format does not order anything
+            val newest =
+                repository.create(
+                    server,
+                    SyftReportType.CYCLONEDX,
+                    """{"bomFormat":"CycloneDX","specVersion":"1.7","version":2}""",
+                    scanned.plusSeconds(3600),
+                )
+
+            repository.latest(server).shouldNotBeNull().id shouldBe newest.id
+        }
+
         @Test
         fun `the reports of one server are not the reports of another`(modelTestbed: ModelTestbed) {
             val reporting = server(modelTestbed, "web-4")

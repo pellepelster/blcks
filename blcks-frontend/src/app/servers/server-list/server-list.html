@@ -22,7 +22,9 @@
   <tbody>
     @for (server of servers(); track server.id) {
       <tr>
-        <td class="font-mono fw-semibold">{{ server.name }}</td>
+        <td class="font-mono fw-semibold">
+          <a [routerLink]="[server.id]">{{ server.name }}</a>
+        </td>
         <td class="font-mono text-secondary">{{ server.providerType }}</td>
         <td class="font-mono text-secondary">{{ server.serverType }}</td>
         <td class="font-mono text-end">{{ server.cpus }}</td>

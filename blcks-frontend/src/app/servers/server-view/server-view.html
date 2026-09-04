@@ -1,0 +1,35 @@
+<div class="page page-full pb-0">
+  @if (server.loading()) {
+    <p class="text-muted">{{ t().common.loading }}</p>
+  } @else if (server.error()) {
+    <div class="alert alert-danger" role="alert">{{ t().servers.view.errorText }}</div>
+  } @else if (server.value(); as s) {
+    <blcks-page-header
+      [title]="s.name"
+      [subtitle]="
+        t().servers.view.subtitle +
+        ' · ' +
+        s.providerType +
+        ' · ' +
+        s.serverType +
+        ' · ' +
+        s.cpus +
+        ' × CPU · ' +
+        formatMemory(s.memory) +
+        ' · ' +
+        formatDisk(s)
+      "
+    />
+
+    <nav class="nav nav-underline tab-nav">
+      <a class="nav-link" routerLink="sbom" routerLinkActive="active">{{
+        t().servers.view.tab.sbom
+      }}</a>
+      <a class="nav-link" routerLink="activity-log" routerLinkActive="active">{{
+        t().servers.view.tab.activityLog
+      }}</a>
+    </nav>
+  }
+</div>
+
+<router-outlet />

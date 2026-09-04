@@ -151,6 +151,21 @@ for one half. See [ADR 0003](adr/0003-pre-generated-ssh-host-identity.md).
 **provider** - The place that machines come from, such as `hetzner-cloud`,
 `libvirt` or `aws`.
 
+**SBOM** - The list of the software that one machine has installed. The machine
+makes the SBOM with syft after it installs its updates, and it sends the SBOM to
+the controller. Write **SBOM** and not *bill of materials* and not *inventory*.
+The console shows the SBOM of a machine on the **SBOM** tab of the server.
+
+**syft report** - One SBOM document that one machine sent, as the machine wrote
+it. A machine sends one report for each of the two formats, CycloneDX and SPDX,
+for each scan. The controller keeps every report, thus it can compare two scans.
+Only the newest report says what the machine has installed now.
+
+**package** - One piece of software in an SBOM, such as `openssl`. A package has
+a name, a version and a package URL. Do not write *component* or *dependency* for
+this; those are the words of the two SBOM formats, and **package** is the word
+that blcks uses for both.
+
 **domain** - A DNS name that a tenant owns. A domain is assigned to one service in
 one environment.
 

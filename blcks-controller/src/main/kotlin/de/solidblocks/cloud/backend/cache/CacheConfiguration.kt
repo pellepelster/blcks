@@ -32,6 +32,12 @@ class CacheConfiguration {
                     // shows up while a reader is still looking, and long enough that the tab of a
                     // service running in several environments costs one session per machine.
                     cache(POSTGRESQL_BACKUPS, Duration.ofSeconds(60), maximumSize = 1_000),
+                    // The packages of one stored SBOM, which is a document of megabytes and is
+                    // read again for every keystroke in the search box. A report never changes,
+                    // so the entry can only go stale by being evicted; the lifetime is there to
+                    // give the heap back once nobody is looking at that machine any more, and the
+                    // size is small because one entry holds every package of a machine.
+                    cache(SBOM_SNAPSHOTS, Duration.ofMinutes(10), maximumSize = 64),
                 ),
             )
         }
@@ -52,5 +58,8 @@ class CacheConfiguration {
     companion object {
         /** What `pgbackrest info` last said about one deployment's repository. */
         const val POSTGRESQL_BACKUPS = "postgresql-backups"
+
+        /** The packages read out of one stored syft report, keyed by the report's id. */
+        const val SBOM_SNAPSHOTS = "sbom-snapshots"
     }
 }

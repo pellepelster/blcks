@@ -146,6 +146,9 @@ export const de: Messages = {
     deployment: {
       subtitle: 'Was sich an diesem Deployment geändert hat, neueste zuerst.',
     },
+    server: {
+      subtitle: 'Was sich an diesem Server geändert hat, neueste zuerst.',
+    },
   },
   environments: {
     list: {
@@ -373,8 +376,7 @@ export const de: Messages = {
         'Exportiere jede Datenbank dieser Instanz als Zip-Archiv mit Dumps. Die Vorbereitung dauert einen Moment; das Archiv wird nach einigen Tagen gelöscht.',
     },
     backups: {
-      description:
-        'Was die Instanz in ihrem Backup-Repository hat.',
+      description: 'Was die Instanz in ihrem Backup-Repository hat.',
       errorText: 'Die Backups konnten nicht gelesen werden.',
       notDeployed: 'Dieser Service ist hier nicht deployt, es gibt also kein Repository zu lesen.',
       emptyText: 'Noch kein Backup. Das erste wird kurz nach dem Deployment der Instanz erstellt.',
@@ -553,6 +555,31 @@ export const de: Messages = {
         disk: 'Speicher',
       },
       failed: 'Der Server konnte nicht erstellt werden.',
+    },
+    view: {
+      subtitle: 'Server',
+      errorText: 'Der Server konnte nicht geladen werden.',
+      tab: {
+        sbom: 'SBOM',
+        activityLog: 'Protokoll',
+      },
+      sbom: {
+        description:
+          'Die Software, die auf dieser Maschine installiert ist, so wie ihr neuester Scan sie ' +
+          'meldet. Suche nach Paketname, Version oder Package-URL.',
+        searchPlaceholder: 'Pakete durchsuchen',
+        errorText: 'Die Pakete konnten nicht geladen werden.',
+        emptyText: 'Noch keine Pakete. Die Maschine hat bisher keinen Scan gemeldet.',
+        emptySearchText: 'Kein Paket passt zu deiner Suche.',
+        scanned: 'Gescannt',
+        column: {
+          name: 'Paket',
+          version: 'Version',
+          kind: 'Typ',
+          licenses: 'Lizenzen',
+          purl: 'Package-URL',
+        },
+      },
     },
   },
   services: {

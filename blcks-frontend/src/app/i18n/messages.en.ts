@@ -179,6 +179,9 @@ export const en = {
     deployment: {
       subtitle: 'What changed on this deployment, newest first.',
     },
+    server: {
+      subtitle: 'What changed on this server, newest first.',
+    },
   },
   environments: {
     list: {
@@ -406,8 +409,7 @@ export const en = {
         'Export every database on this instance as a zip archive of dumps. Preparing one takes a while; the archive is deleted after a few days.',
     },
     backups: {
-      description:
-        'What the instance has in its backup repository.',
+      description: 'What the instance has in its backup repository.',
       errorText: 'Could not read the backups.',
       /** No repository at all, which is not an empty repository. */
       notDeployed: 'This service is not deployed here, so there is no repository to read.',
@@ -590,6 +592,31 @@ export const en = {
         disk: 'Disk',
       },
       failed: 'Could not create server.',
+    },
+    view: {
+      subtitle: 'server',
+      errorText: 'Could not load the server.',
+      tab: {
+        sbom: 'SBOM',
+        activityLog: 'Activity log',
+      },
+      sbom: {
+        description:
+          'The software this machine has installed, as its newest scan reports it. Search by ' +
+          'package name, version or package URL.',
+        searchPlaceholder: 'Search packages',
+        errorText: 'Could not load the packages.',
+        emptyText: 'No packages yet. The machine has not reported a scan so far.',
+        emptySearchText: 'No package matches your search.',
+        scanned: 'Scanned',
+        column: {
+          name: 'Package',
+          version: 'Version',
+          kind: 'Type',
+          licenses: 'Licenses',
+          purl: 'Package URL',
+        },
+      },
     },
   },
   services: {

@@ -112,6 +112,26 @@ class ServerSyftReportsRepository(
             .fetch()
             .map { it.toServerSyftReportEntity() }
 
+    /**
+     * The report the server made last, whichever format it has, or null where it never made one.
+     *
+     * A scan writes both formats, so two rows usually share a [ServerSyftReportEntity.reportCreated]
+     * and the row that was stored last wins. Which of the two that is does not matter to a reader
+     * of the packages: `SbomSnapshot` reads the same normalized packages out of either format.
+     */
+    fun latest(server: ServerId): ServerSyftReportEntity? =
+        dsl
+            .selectFrom(SERVER_SYFT_REPORTS)
+            .where(SERVER_SYFT_REPORTS.SERVER.eq(server.uuid))
+            .orderBy(
+                SERVER_SYFT_REPORTS.REPORT_CREATED.desc(),
+                SERVER_SYFT_REPORTS.CREATED.desc(),
+                // a tiebreak, so two rows written in the same instant still order the same way twice
+                SERVER_SYFT_REPORTS.ID.desc(),
+            ).limit(1)
+            .fetchOne()
+            ?.toServerSyftReportEntity()
+
     /** The report the server made last in [type], or null where it never made one. */
     fun latest(
         server: ServerId,
