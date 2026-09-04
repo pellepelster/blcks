@@ -129,8 +129,9 @@ class ModelTestbed(
         return TenantFixture(tenantsRepository.get(tenant.id, adminPermissions())!!, environment)
     }
 
-    fun providerFixture(): ProviderFixture =
-        ProviderFixture(providersRepository.create(randomName("provider"), "libvirt", adminPermissions()))
+    /** [type] is what decides which resources the machines of this provider are made of. */
+    fun providerFixture(type: String = "libvirt"): ProviderFixture =
+        ProviderFixture(providersRepository.create(randomName("provider"), type, adminPermissions()))
 
     fun serverTypeFixture(provider: ProviderEntity = providerFixture().provider): ServerTypeFixture =
         ServerTypeFixture(
@@ -158,9 +159,13 @@ class ModelTestbed(
     /**
      * A service with a machine and the pair that ties the two together. [pinServer] leaves the pair
      * unpinned when false, which is the state of a service that runs on shared infrastructure or
-     * has never been rolled out - a deployment of it lands on no machine.
+     * has never been rolled out - a deployment of it lands on no machine. [providerType] is where
+     * the machine comes from, which decides what a deployment onto it provisions.
      */
-    fun serviceFixture(pinServer: Boolean = true): ServiceFixture {
+    fun serviceFixture(
+        pinServer: Boolean = true,
+        providerType: String = "libvirt",
+    ): ServiceFixture {
         val resourceGroup = resourceGroupFixture()
         val tenant = resourceGroup.tenant
         val environment = resourceGroup.environment
@@ -171,7 +176,7 @@ class ModelTestbed(
                 "docker",
                 adminPermissions(),
             )
-        val serverType = serverTypeFixture()
+        val serverType = serverTypeFixture(providerFixture(providerType).provider)
         val server =
             environmentServersRepository.create(
                 serverType.serverType.id,

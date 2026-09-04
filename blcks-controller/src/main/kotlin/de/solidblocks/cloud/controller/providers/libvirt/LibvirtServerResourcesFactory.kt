@@ -52,6 +52,16 @@ class LibvirtServerResourcesFactory(
     /** Domains share the host's default network; there is nothing to provision for it. */
     override fun networkResources(name: String) = emptyList<BaseInfrastructureResource<*>>()
 
+    /**
+     * A domain has an address on the host's network and no public one, so there is nothing a
+     * public name could point at and libvirt hosts no dns to put it in.
+     */
+    override fun dnsRecordResources(
+        zone: String,
+        recordName: String,
+        serverName: String,
+    ) = emptyList<BaseInfrastructureResource<*>>()
+
     companion object {
         private const val MIB_PER_GIB = 1024
     }

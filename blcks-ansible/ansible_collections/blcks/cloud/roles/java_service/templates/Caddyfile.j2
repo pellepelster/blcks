@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+#
+# This file holds no site of its own. Each java service writes its own file below
+# {{ java_service_caddy_sites_dir }}, so two services on one machine do not write
+# one file over each other, and this file only collects them.
+{
+	# what `systemctl reload caddy` speaks to; caddy binds it on the loopback only
+	admin localhost:2019
+}
+
+import {{ java_service_caddy_sites_dir }}/*.caddy

@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.controller.services.javaspring
 
 import com.nimbusds.jwt.SignedJWT
+import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.StorageType
 import de.solidblocks.cloud.ansible.roles.CommonRole
 import de.solidblocks.cloud.ansible.roles.JavaServiceRole
@@ -12,25 +13,30 @@ import de.solidblocks.cloud.api.resources.ServerResourceRuntime
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.service.executableJarBytes
 import de.solidblocks.cloud.controller.service.model.ServiceLinkConfigurationOption
+import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringPort
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.artifacts.ArtifactType
+import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.core.artifact.ArtifactService
 import de.solidblocks.core.secret.SecretService
 import de.solidblocks.provisioner.ansible.AnsibleRoles
+import de.solidblocks.provisioner.hetzner.cloud.dnsrecord.HetznerDnsRecord
 import de.solidblocks.provisioner.libvirt.LibvirtVmLookup
 import de.solidblocks.victorialogs.LogsTokenMinter
 import de.solidblocks.victorialogs.VictoriaLogsProperties
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.comparables.shouldBeLessThan
 import io.kotest.matchers.ints.shouldBeLessThanOrEqual
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -54,6 +60,7 @@ class JavaSpringServiceResourceGroupTest
         private val secretService: SecretService,
         private val victoriaLogsProperties: VictoriaLogsProperties,
         private val logsTokenMinter: LogsTokenMinter,
+        private val baseConfiguration: SolidblocksBaseConfiguration,
     ) {
         /** What the block sees when it resolves the machine it applies to. */
         private fun machineRuntime(device: String?) =
@@ -196,6 +203,170 @@ class JavaSpringServiceResourceGroupTest
             // told whether or not an application was ever selected: the shipper is applied either
             // way, and one reading json as text is worse than one reading text
             vector.structuredLogging shouldBe true
+        }
+
+        /**
+         * The name a service answers under, and what publishes it. Hetzner serves the dns of the
+         * root domain's zone, so a deployment onto it publishes a record beside its roles; the
+         * roles wait for it, because a certificate is issued against a request to that name.
+         */
+        @Test
+        fun `a deployment at a provider with dns is published under its own name`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture(providerType = "hetzner-cloud")
+            val deployment = deployment(modelTestbed, fixture, httpPort = 8080)
+
+            val group = javaSpringService.createResourceGroup(deployment)
+
+            val record = group.resources.filterIsInstance<HetznerDnsRecord>().single()
+            // named relative to the zone that holds it, from names rather than resource ids:
+            // this is what a person reads and types
+            record.name shouldBe
+                "${fixture.service.name.name}.${fixture.environment.name.name}.${fixture.tenant.name.name}"
+            record.zone.name shouldBe baseConfiguration.rootDomain
+
+            val roles = group.resources.filterIsInstance<AnsibleRoles>().single()
+            roles.dependsOn shouldContain record
+
+            val java =
+                roles
+                    .roles(TestRuntimeContext(machineRuntime("/dev/vdb")))
+                    .filterIsInstance<JavaServiceRole>()
+                    .single()
+            // the name as a client dials it, and the port the application declared
+            java.domain shouldBe
+                "${fixture.service.name.name}.${fixture.environment.name.name}." +
+                "${fixture.tenant.name.name}.${baseConfiguration.rootDomain}"
+            java.port shouldBe 8080
+            java.ssl shouldBe !baseConfiguration.sslDisable
+            java.acmeEmail shouldBe "info@${baseConfiguration.rootDomain}"
+        }
+
+        @Test
+        fun `a deployment at a provider without dns keeps its ports and gets no name`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment = deployment(modelTestbed, fixture, httpPort = 8080)
+
+            val group = javaSpringService.createResourceGroup(deployment)
+
+            // a libvirt domain has no public address, so there is nothing a name could point at
+            group.resources.single().shouldBeInstanceOf<AnsibleRoles>()
+            group.resources
+                .single()
+                .shouldBeInstanceOf<AnsibleRoles>()
+                .roles(TestRuntimeContext(machineRuntime("/dev/vdb")))
+                .filterIsInstance<JavaServiceRole>()
+                .single()
+                .domain
+                .shouldBeNull()
+        }
+
+        /**
+         * Only an http port can be served by a web server: a tcp port forwarded by one would be
+         * answered as http and would not work, so an application that declares none is left as it
+         * is - no record, and no site on the machine.
+         */
+        @Test
+        fun `an application with no http port is published under no name`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture(providerType = "hetzner-cloud")
+            val deployment = deployment(modelTestbed, fixture, httpPort = null)
+
+            val group = javaSpringService.createResourceGroup(deployment)
+
+            group.resources.filterIsInstance<HetznerDnsRecord>().shouldBeEmpty()
+            group.resources
+                .single()
+                .shouldBeInstanceOf<AnsibleRoles>()
+                .roles(TestRuntimeContext(machineRuntime("/dev/vdb")))
+                .filterIsInstance<JavaServiceRole>()
+                .single()
+                .domain
+                .shouldBeNull()
+        }
+
+        /**
+         * A name may hold more than a dns label may - a dot and an underscore are both allowed in
+         * one - so a service can be named something that is not a domain. It is deployed without
+         * one rather than not deployed: the rollout is what the tenant asked for, the name is not.
+         */
+        @Test
+        fun `a service whose name is no dns label is deployed without a name`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture(providerType = "hetzner-cloud")
+            val service =
+                modelTestbed.servicesRepository.create(
+                    fixture.resourceGroup.id,
+                    "my_app.1",
+                    JavaSpringService.TYPE,
+                    adminPermissions(),
+                )
+            // a machine of its own: the fixture's server is already pinned to the fixture's pair
+            val server =
+                modelTestbed.environmentServersRepository.create(
+                    fixture.serverType.id,
+                    "named-server",
+                    fixture.environment.id,
+                    adminPermissions(),
+                )
+            modelTestbed.serviceEnvironmentsRepository.create(service.id, fixture.environment.id, adminPermissions(), server.id)
+            val version =
+                modelTestbed.servicesRepository
+                    .update(
+                        service.id,
+                        mapOf(
+                            JavaSpringServiceConfig.PORTS to
+                                JavaSpringServiceConfig.portAttributes(listOf(JavaSpringPort(8080, "http"))),
+                        ),
+                        adminPermissions(),
+                    )!!
+                    .configurationVersion!!
+            val deployment =
+                modelTestbed.deploymentsRepository.create(service.id, fixture.environment.id, adminPermissions(), version = version)
+
+            val group = javaSpringService.createResourceGroup(deployment)
+
+            group.resources.filterIsInstance<HetznerDnsRecord>().shouldBeEmpty()
+            group.resources.single().shouldBeInstanceOf<AnsibleRoles>()
+        }
+
+        /**
+         * A deployment of [fixture] that runs the example jar on [httpPort]; null declares a tcp
+         * port instead, which is an application no web server can serve.
+         */
+        private fun deployment(
+            modelTestbed: ModelTestbed,
+            fixture: ModelTestbed.ServiceFixture,
+            httpPort: Int?,
+        ): DeploymentEntity {
+            val artifact =
+                artifactService.store(
+                    ArtifactType.JavaSpringJar,
+                    fixture.service.id,
+                    "app.jar",
+                    "application/java-archive",
+                    adminPermissions(),
+                ) {
+                    ByteArrayInputStream(executableJarBytes())
+                }
+            val version =
+                modelTestbed.servicesRepository
+                    .update(
+                        fixture.service.id,
+                        mapOf(
+                            JavaSpringServiceConfig.ARTIFACT to artifact.id.uuid.toString(),
+                            JavaSpringServiceConfig.PORTS to
+                                JavaSpringServiceConfig.portAttributes(
+                                    listOf(httpPort?.let { JavaSpringPort(it, "http") } ?: JavaSpringPort(6379, "tcp")),
+                                ),
+                        ),
+                        adminPermissions(),
+                    )!!
+                    .configurationVersion!!
+
+            return modelTestbed.deploymentsRepository.create(
+                fixture.service.id,
+                fixture.environment.id,
+                adminPermissions(),
+                version = version,
+            )
         }
 
         /**

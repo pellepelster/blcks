@@ -69,3 +69,49 @@ argument_specs:
           C(EnvironmentFile), readable by root and the service's group only. The
           file is written whatever this holds, so a variable taken out is taken
           off the machine. No value may span lines.
+      java_service_domain:
+        type: str
+        default: ""
+        description: >-
+          Fully qualified domain name that caddy answers for in front of the
+          application, for example C(app.default.acme.blcks.de). Caddy is
+          installed, gets the site C(<domain> { reverse_proxy 127.0.0.1:<port> })
+          below C(java_service_caddy_sites_dir), and forwards to the application,
+          which keeps its own port. Empty installs no caddy, and takes the site of
+          this service away again if there was one.
+      java_service_port:
+        type: int
+        default: 8080
+        description: >-
+          Port the application listens on, which caddy forwards to. Read only
+          when C(java_service_domain) is set.
+      java_service_ssl:
+        type: bool
+        default: true
+        description: >-
+          Whether caddy gets a certificate for C(java_service_domain) from Let's
+          Encrypt and serves the site with TLS, which also makes caddy send a
+          redirect from http to https. False serves plain http on port 80, for an
+          environment whose names are not public and where no certificate can be
+          issued.
+      java_service_acme_email:
+        type: str
+        default: ""
+        description: >-
+          ACME account that the certificate is issued to, written as C(tls
+          <email>) in the site. Empty gets a certificate without a contact
+          address. Read only when C(java_service_ssl) is true.
+      java_service_caddy_config:
+        type: str
+        default: /etc/caddy/Caddyfile
+        description: >-
+          Caddy configuration file, which is the path the packaged systemd unit
+          reads. It holds no site of its own: it sets the global options and
+          imports each site file in C(java_service_caddy_sites_dir).
+      java_service_caddy_sites_dir:
+        type: str
+        default: /etc/caddy/conf.d
+        description: >-
+          Directory that holds one site file for each service on the machine,
+          named C(<java_service_id>.caddy). One file for each service, so two
+          java services on one machine do not write one file over each other.

@@ -63,6 +63,43 @@ object ModelConstants {
      */
     fun postgresInstanceId(entity: DeploymentEntity) = serviceResourceId(entity).replace('-', '_')
 
+    /**
+     * The name a service answers under in the environment it is deployed into, relative to the
+     * root domain: `<service>.<environment>.<tenant>`.
+     *
+     * This is the record a provider publishes, so it is written without the root domain - a dns
+     * record is named relative to the zone that holds it. [serviceDomain] is the same name as a
+     * client dials it.
+     *
+     * Names, not resource ids: this is what a person reads and types. A name is unique in its
+     * parent and does not change after the entity exists, so the domain of a service never moves.
+     * The names are lower-cased, which is the same name - dns does not tell case apart.
+     *
+     * Null when one of the three names is not a dns label. A name may hold more than a label may
+     * (see `EntityNames.VALID_NAME`), and a service whose name cannot be a domain is deployed
+     * without one rather than not deployed at all.
+     */
+    fun serviceDomainName(entity: DeploymentEntity): String? =
+        listOf(entity.service.name.name, entity.environment.name.name, entity.environment.tenant.name.name)
+            .map { it.lowercase() }
+            .takeIf { segments -> segments.all { it.matches(DNS_LABEL) } }
+            ?.joinToString(".")
+
+    /**
+     * [serviceDomainName] under [rootDomain], fully qualified: what a certificate is issued for,
+     * and what a client dials. Null when the result is not a domain name, [rootDomain] included.
+     */
+    fun serviceDomain(
+        entity: DeploymentEntity,
+        rootDomain: String,
+    ): String? =
+        serviceDomainName(entity)
+            ?.let { "$it.${rootDomain.lowercase()}" }
+            ?.takeIf { domain -> domain.split(".").let { it.size > 1 && it.all { label -> label.matches(DNS_LABEL) } } }
+
+    /** One label of a domain name, as dns allows it: letters, digits and inner hyphens. */
+    private val DNS_LABEL = Regex("[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
+
     fun serverName(
         tenant: TenantName,
         environment: EnvironmentName,

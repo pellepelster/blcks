@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.services.javaspring
 
+import com.fasterxml.jackson.databind.ObjectMapper
 import de.solidblocks.base.entities.ServiceResourceId
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.deployment.DeploymentService
@@ -10,15 +11,21 @@ import de.solidblocks.cloud.controller.testsupport.ApiClient
 import de.solidblocks.cloud.controller.testsupport.LogStoreClient
 import de.solidblocks.cloud.controller.testsupport.RealSecurityTestConfiguration
 import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
+import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.ansible.AnsibleEventsRepository
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.servers.BaseServerEntity
 import de.solidblocks.hetzner.cloud.HetznerApi
+import de.solidblocks.hetzner.cloud.resources.RRType
 import de.solidblocks.keycloak.KeycloakManager
 import de.solidblocks.victorialogs.LogsTenant
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldNotBeEmpty
+import io.kotest.matchers.longs.shouldBeGreaterThan
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import kotlinx.coroutines.runBlocking
 import org.awaitility.kotlin.atMost
@@ -37,6 +44,7 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import java.net.ServerSocket
+import java.security.cert.X509Certificate
 import java.time.Duration.ofMinutes
 import java.time.Duration.ofSeconds
 
@@ -48,7 +56,13 @@ import java.time.Duration.ofSeconds
  * `mise env:dev:logs:ui`. `mise dev:controller:test:integration:hetzner` sets all of it from the
  * dev stack's terraform outputs.
  *
- * Tagged `integration`: it bills a server, and it skips rather than fails without the variables.
+ * The same token holds the dns of [DNS_ZONE], which is the root domain of this run: the rollout
+ * publishes the service's own name in that zone, and the test dials the application under that
+ * name over https - so what it checks is the whole chain, from the record at hetzner through the
+ * certificate caddy was issued to the application behind it.
+ *
+ * Tagged `integration`: it bills a server, asks a public certificate authority for a certificate,
+ * and skips rather than fails without the variables.
  */
 @ActiveProfiles(TEST_PROFILE)
 @SpringBootTest(
@@ -93,6 +107,13 @@ class JavaSpringServiceHetznerIntegrationTest
             /** Where the test reads: the same store's unauthenticated loopback port, tunnelled here. */
             private val QUERY_URL: String = System.getenv("BLCKS_TEST_VICTORIALOGS_QUERY_URL") ?: "http://localhost:9429"
 
+            /**
+             * The zone the rollout publishes its names in, and the root domain of this run.
+             * `HCLOUD_TOKEN` has to hold it: the dns of a zone comes from the same api the
+             * machines do.
+             */
+            private val DNS_ZONE: String = System.getenv("BLCKS_TEST_DNS_ZONE") ?: "blcks-test.de"
+
             @JvmStatic
             @DynamicPropertySource
             fun ports(registry: DynamicPropertyRegistry) {
@@ -102,9 +123,15 @@ class JavaSpringServiceHetznerIntegrationTest
                 // context bootable when the test is going to be skipped anyway
                 registry.add("victorialogs.url") { INGEST_URL ?: "http://localhost:9428" }
                 registry.add("victorialogs.signing-key") { SIGNING_KEY ?: "" }
+                // the zone every name of this run is published under, which is what makes the
+                // record resolvable and the certificate issuable
+                registry.add("solidblocks.root-domain") { DNS_ZONE }
             }
 
             private const val PROVIDER = "hetzner-cloud-shared"
+
+            /** What caddy answers a plain request to a name it serves over tls with. */
+            private const val HTTP_PERMANENT_REDIRECT = 308
         }
 
         private val hetzner by lazy { HetznerApi(HCLOUD_TOKEN!!) }
@@ -145,6 +172,16 @@ class JavaSpringServiceHetznerIntegrationTest
         }
 
         /**
+         * The name the rollout published. It outlives the machine - a record is not deleted with
+         * the server it points at - so a run that left one behind would point a name in a real
+         * zone at an address that is handed to somebody else.
+         */
+        override fun destroyDeploymentResources(deployment: DeploymentEntity) {
+            val recordName = ModelConstants.serviceDomainName(deployment) ?: return
+            runBlocking { hetzner.dnsRrSets(DNS_ZONE).delete(recordName, RRType.A) }
+        }
+
+        /**
          * The vector_service role shipped the application's journal: spring logged its start-up to
          * the unit's journal, the shipper wrote it with the token the controller minted for this
          * machine, and the store filed it under the tenant that token names - not the root tenant
@@ -155,6 +192,8 @@ class JavaSpringServiceHetznerIntegrationTest
             deployment: DeploymentEntity,
             server: BaseServerEntity,
         ) {
+            verifyServedUnderItsOwnName(deployment, server)
+
             val serviceResourceId = deployment.service.resourceId
             val tenant = LogsTenant(deployment.service.resourceGroup.tenant.logsAccountId, deployment.environment.logsProjectId)
 
@@ -175,6 +214,56 @@ class JavaSpringServiceHetznerIntegrationTest
                 body shouldContain "\"environment_resource_id\":\"${deployment.environment.resourceId.id}\""
                 body shouldContain "\"tenant_resource_id\":\"${deployment.service.resourceGroup.tenant.resourceId.id}\""
             }
+        }
+
+        /**
+         * The service answers on the name it was given, over https, with a certificate a public
+         * certificate authority issued for exactly that name.
+         *
+         * Everything this checks had to happen in order: the deployment's group published an A
+         * record in the zone holding the machine's address, its roles waited for that record,
+         * caddy asked Let's Encrypt for a certificate and was answered on the name, and it
+         * forwards to the application on the port the service declared. The body is the example's
+         * own, so the answer came from the application and not from caddy.
+         */
+        private fun verifyServedUnderItsOwnName(
+            deployment: DeploymentEntity,
+            server: BaseServerEntity,
+        ) {
+            // the record is named relative to the zone, and holds the address of the machine the
+            // rollout landed on - not an address the group was told, one it resolved
+            val recordName = ModelConstants.serviceDomainName(deployment).shouldNotBeNull()
+            val record = runBlocking { hetzner.dnsRrSets(DNS_ZONE).get(recordName, RRType.A) }.shouldNotBeNull()
+            record.rrset.records.map { it.value } shouldBe listOf(server.ipAddressV4)
+
+            // Issuing a certificate takes a round trip to a public certificate authority, which
+            // has to see the record first - so this is a wait, not a single call.
+            val domain = ModelConstants.serviceDomain(deployment, DNS_ZONE).shouldNotBeNull()
+            await atMost ofMinutes(5) withPollInterval ofSeconds(10) until {
+                runCatching { httpGet("https://$domain/") }.getOrNull()?.statusCode() == 200
+            }
+
+            val response = httpGet("https://$domain/", accept = "application/json")
+            response.statusCode() shouldBe 200
+
+            // Trusted by the jvm's own store, which is what makes this a real certificate rather
+            // than the one caddy would have made for itself, and issued for this name alone.
+            val certificate =
+                response
+                    .sslSession()
+                    .get()
+                    .peerCertificates
+                    .first() as X509Certificate
+            certificate.subjectAlternativeNames.map { it[1] } shouldContainExactly listOf(domain)
+
+            // and what answers behind it is the application, not the web server
+            ObjectMapper().readTree(response.body())["visited"].asLong() shouldBeGreaterThan 0
+
+            // a name served over tls does not stay reachable without it: caddy sends the plain
+            // request to the same name over https instead of answering it
+            val plain = httpGet("http://$domain/")
+            plain.statusCode() shouldBe HTTP_PERMANENT_REDIRECT
+            plain.headers().firstValue("location").get() shouldBe "https://$domain/"
         }
 
         /** The records of the service in [tenant]; the loopback port skips vmauth, so the tenant is named here. */

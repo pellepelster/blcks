@@ -1,0 +1,15 @@
+# {{ ansible_managed }}
+{% if java_service_ssl | bool %}
+{{ java_service_domain }} {
+{% if java_service_acme_email | length > 0 %}
+	# the ACME account that the certificate is issued to
+	tls {{ java_service_acme_email }}
+{% endif %}
+{% else %}
+# no certificate: caddy answers on port 80 only, and sends no redirect to https
+http://{{ java_service_domain }} {
+{% endif %}
+	# the application keeps its own port and stays the only thing that serves;
+	# caddy adds the name, the certificate and nothing else
+	reverse_proxy 127.0.0.1:{{ java_service_port }}
+}

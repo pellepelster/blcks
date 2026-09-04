@@ -7,6 +7,8 @@ import de.solidblocks.cloud.controller.providers.ServerResourcesFactory
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.hetzner.cloud.model.HetznerLocation
 import de.solidblocks.hetzner.cloud.model.HetznerServerType
+import de.solidblocks.provisioner.hetzner.cloud.dnsrecord.HetznerDnsRecord
+import de.solidblocks.provisioner.hetzner.cloud.dnszone.HetznerDnsZoneLookup
 import de.solidblocks.provisioner.hetzner.cloud.network.HetznerNetwork
 import de.solidblocks.provisioner.hetzner.cloud.server.HetznerServer
 import de.solidblocks.provisioner.hetzner.cloud.server.HetznerServerLookup
@@ -67,6 +69,17 @@ class HetznerServerResourcesFactory(
     override fun lookup(name: String) = HetznerServerLookup(name)
 
     override fun networkResources(name: String) = listOf(HetznerNetwork(name, DEFAULT_NETWORK_IP_RANGE))
+
+    /**
+     * An A record in the zone, holding whatever public address the machine has. Hetzner serves the
+     * dns of a zone under the same token the machines come from, so nothing else has to be
+     * registered for a service to be reachable by name.
+     */
+    override fun dnsRecordResources(
+        zone: String,
+        recordName: String,
+        serverName: String,
+    ) = listOf(HetznerDnsRecord(recordName, HetznerDnsZoneLookup(zone), listOf(HetznerServerLookup(serverName)), emptyList()))
 
     companion object {
         val DEFAULT_LOCATION = HetznerLocation.nbg1

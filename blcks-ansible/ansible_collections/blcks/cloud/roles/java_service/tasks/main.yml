@@ -27,6 +27,22 @@
       java_service_zip needs java_service_zip_bin as a path relative to the
       zip root
 
+# A caddy site block takes the domain literally, so a value that is not a hostname
+# would be read as caddy syntax rather than refused; a port outside the range can
+# never be listened on.
+- name: Ensure the domain settings of {{ java_service_id }} are usable
+  when: java_service_domain | length > 0
+  ansible.builtin.assert:
+    that:
+      - java_service_domain is match('^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+\Z')
+      - java_service_port | int > 0
+      - java_service_port | int <= 65535
+      - java_service_acme_email | length == 0 or java_service_acme_email is match('^\S+@\S+\Z')
+    fail_msg: >-
+      java_service_domain must be a lowercase domain name, java_service_port must
+      be between 1 and 65535, and java_service_acme_email must be empty or an
+      email address
+
 # The Kotlin role wrapper can only pass string variables, so a caller from there
 # hands the map over as JSON; a playbook passes a plain map.
 - name: Normalize the environment
@@ -174,3 +190,82 @@
               or java_service_environment_file is changed
             else 'started'
           }}
+
+# --- the name the service answers under -------------------------------------
+#
+# The application keeps its own port and is not moved behind anything: caddy adds
+# the domain name and the certificate in front of it. A machine can run more than
+# one java service, so each service writes its own site file and the caddy
+# configuration only collects them - two services never write one file over each
+# other.
+- name: Serve {{ java_service_id }} on {{ java_service_domain }}
+  when: java_service_domain | length > 0
+  become: true
+  block:
+    # trixie has caddy in main, so there is no third-party apt repository to add
+    - name: Install caddy
+      ansible.builtin.apt:
+        name: caddy
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Ensure {{ java_service_caddy_sites_dir }} exists
+      ansible.builtin.file:
+        path: "{{ java_service_caddy_sites_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Write the caddy site of {{ java_service_id }}
+      ansible.builtin.template:
+        src: caddy-site.caddy.j2
+        dest: "{{ java_service_caddy_sites_dir }}/{{ java_service_id }}.caddy"
+        owner: root
+        group: root
+        mode: "0644"
+      register: java_service_caddy_site
+
+    - name: Write the caddy configuration
+      ansible.builtin.template:
+        src: Caddyfile.j2
+        dest: "{{ java_service_caddy_config }}"
+        owner: root
+        group: root
+        mode: "0644"
+      register: java_service_caddy_config_file
+
+    - name: Enable and start caddy
+      ansible.builtin.systemd:
+        name: caddy.service
+        enabled: true
+        state: started
+
+    # a reload, not a restart: caddy keeps the certificates it already has, and
+    # asks only for the ones the new configuration adds
+    - name: Reload caddy
+      when: java_service_caddy_site is changed or java_service_caddy_config_file is changed
+      ansible.builtin.systemd:
+        name: caddy.service
+        state: reloaded
+
+# The same rule the properties file and the environment file follow: a site is
+# taken away again when the service has no domain, instead of being left behind.
+- name: Stop serving {{ java_service_id }} on a domain
+  when: java_service_domain | length == 0
+  become: true
+  block:
+    - name: Remove the caddy site of {{ java_service_id }}
+      ansible.builtin.file:
+        path: "{{ java_service_caddy_sites_dir }}/{{ java_service_id }}.caddy"
+        state: absent
+      register: java_service_caddy_site_removed
+
+    # only when there was a site to remove: a machine that never served a domain
+    # has no caddy to reload
+    - name: Reload caddy without the site of {{ java_service_id }}
+      when: java_service_caddy_site_removed is changed
+      ansible.builtin.systemd:
+        name: caddy.service
+        state: reloaded

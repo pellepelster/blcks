@@ -2,7 +2,9 @@
 galaxy_info:
   role_name: java_service
   author: Solidblocks
-  description: Run a java application as a systemd service under its own user.
+  description: >-
+    Run a java application as a systemd service under its own user, and serve it
+    on a domain with caddy.
   license: MIT
   min_ansible_version: "2.15"
   platforms:
@@ -13,4 +15,5 @@ galaxy_info:
     - debian
     - java
     - systemd
+    - caddy
 dependencies: []

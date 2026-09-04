@@ -2,6 +2,7 @@ package de.solidblocks.cloud.controller.services.javaspring
 
 import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
+import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.StorageConstants
 import de.solidblocks.base.StorageType
 import de.solidblocks.base.entities.ArtifactId
@@ -68,6 +69,7 @@ class JavaSpringService(
     private val artifactService: ArtifactService,
     private val serverService: ServerService,
     private val serverResourcesFactoryRegistry: ServerResourcesFactoryRegistry,
+    private val baseConfiguration: SolidblocksBaseConfiguration,
     private val victoriaLogsProperties: VictoriaLogsProperties,
     private val logsTokenMinter: LogsTokenMinter,
     @Lazy private val serviceService: ServiceService,
@@ -241,10 +243,24 @@ class JavaSpringService(
             serverService.get(server.id, adminPermissions())
                 ?: throw IllegalStateException("deployment ${deployment.id.uuid} references unknown server ${server.id.uuid}")
 
-        val machine =
-            serverResourcesFactoryRegistry
-                .forProvider(view.serverType.provider)
-                .lookup(server.name.name)
+        val factory = serverResourcesFactoryRegistry.forProvider(view.serverType.provider)
+        val machine = factory.lookup(server.name.name)
+
+        // What the service is reached under, and what publishes it. Three things have to hold:
+        // the provider hosts dns (a libvirt deployment is left exactly as it was), the names
+        // make a domain, and the application declares an http port - a tcp port forwarded by a
+        // web server would be answered as http.
+        val httpPort = config(deployment)?.ports?.firstOrNull { it.protocol == DEFAULT_PROTOCOL }?.port
+        val recordName = ModelConstants.serviceDomainName(deployment)
+        val domain = ModelConstants.serviceDomain(deployment, baseConfiguration.rootDomain)
+        val dnsRecords =
+            if (httpPort == null || recordName == null || domain == null) {
+                emptyList()
+            } else {
+                // lower-cased like the name itself: a zone is named the same however it is written
+                factory.dnsRecordResources(baseConfiguration.rootDomain.lowercase(), recordName, server.name.name)
+            }
+        val servedDomain = domain.takeIf { dnsRecords.isNotEmpty() }
 
         val roles =
             AnsibleRoles(
@@ -252,6 +268,9 @@ class JavaSpringService(
                 SecretLookup(SecretType.ServerSshPrivateKey, server.id),
                 SecretLookup(SecretType.ServerSshHostPublicKey, server.id),
                 AnsibleRoles.DEPLOYMENT_SCOPE,
+                // the certificate is issued against a request to the name, so the record has to
+                // be there before caddy asks for one
+                dependsOn = dnsRecords.toSet(),
             ) {
                 val structuredLogging = structuredLogging(deployment)
 
@@ -262,12 +281,12 @@ class JavaSpringService(
                     // loops, so ordering only holds inside a group. Applying it twice costs
                     // nothing - the role never reformats a device, and its mount is idempotent.
                     StorageRole(it.ensureDataVolumeDevice(machine)),
-                    javaServiceRole(deployment, structuredLogging),
+                    javaServiceRole(deployment, structuredLogging, servedDomain, httpPort),
                     vectorServiceRole(deployment, server.resourceId, structuredLogging),
                 )
             }
 
-        return ResourceGroup(groupName, listOf(roles))
+        return ResourceGroup(groupName, dnsRecords + roles)
     }
 
     private fun vectorServiceRole(
@@ -304,9 +323,15 @@ class JavaSpringService(
         return serviceService.getConfiguration(service.id, permissions, deployment.version)?.let(JavaSpringServiceConfig::from)
     }
 
+    /**
+     * [domain] and [httpPort] are what the role serves the application under; both are null for a
+     * deployment with no name of its own, and then the role installs no web server.
+     */
     private fun javaServiceRole(
         deployment: DeploymentEntity,
         structuredLogging: Boolean,
+        domain: String?,
+        httpPort: Int?,
     ): JavaServiceRole? {
         val service = deployment.service
         val permissions = ResourcePermissions.tenantPermissions(service.resourceGroup.tenant.name)
@@ -335,6 +360,10 @@ class JavaSpringService(
                     jar = file,
                     structuredLogging = structuredLogging,
                     environment = environment,
+                    domain = domain,
+                    port = httpPort ?: DEFAULT_PORT,
+                    ssl = !baseConfiguration.sslDisable,
+                    acmeEmail = acmeEmail(),
                 )
             is JavaSpringFileType.Dist ->
                 JavaServiceRole(
@@ -343,12 +372,23 @@ class JavaSpringService(
                     zipBin = fileType.bin,
                     structuredLogging = structuredLogging,
                     environment = environment,
+                    domain = domain,
+                    port = httpPort ?: DEFAULT_PORT,
+                    ssl = !baseConfiguration.sslDisable,
+                    acmeEmail = acmeEmail(),
                 )
 
             is JavaSpringFileType.Error ->
                 throw IllegalStateException("'${artifact.filename}' of service '${service.name.name}' ${fileType.message}")
         }
     }
+
+    /**
+     * The ACME account the certificates of this installation are issued to - the same address the
+     * platform's own certificates use, so a certificate authority has one contact for blcks and
+     * not one for each tenant.
+     */
+    private fun acmeEmail() = "info@${baseConfiguration.rootDomain}"
 
     override fun defaultConfiguration(configuration: Map<String, Any>): Map<String, Any> {
         val withPorts =

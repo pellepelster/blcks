@@ -159,6 +159,17 @@ environment. A domain has one assignment or none. The environment does not have 
 have a deployment: you assign a domain before the first rollout, and the domain shows
 the maintenance page until the environment has a deployment.
 
+**service domain** - The name that blcks gives to a service of its own, with the
+shape `<service>.<environment>.<tenant>.<root domain>`. blcks makes the name when
+it rolls the service out, and the tenant does not own it and does not select it. A
+domain is a name that the tenant owns; a service domain is a name that blcks
+publishes. A rollout publishes a service domain only if the provider holds the dns
+of the root domain, and only for a service that has an http port.
+
+**root domain** - The domain that holds all the names of one blcks installation,
+for example `blcks.de`. The names of the platform (`api`, `console`, `idp`, `s3`)
+and each service domain are below it.
+
 ## Connect
 
 **connect** - The way a tenant reaches a service that listens only on its own

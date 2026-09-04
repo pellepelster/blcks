@@ -199,7 +199,10 @@ run = "./gradlew :blcks-controller:test --tests '*PostgresqlStandaloneLibVirtInt
 description = "Run the hetzner java-spring integration test against the dev stack's log store (needs `mise env:dev:logs:ui` tunnelled)"
 env = {
     TEST_INCLUDE_INTEGRATION = "1",
-    HCLOUD_TOKEN = "{{ exec(command='pass hetzner/blcks/dev/hcloud_api_token') }}" }
+    HCLOUD_TOKEN = "{{ exec(command='pass hetzner/blcks/dev/hcloud_api_token') }}",
+    # the root domain of the run: the rollout publishes the service's name in this zone,
+    # and the test dials the application under it. The same token holds the zone.
+    BLCKS_TEST_DNS_ZONE = "blcks-test.de" }
 run = '''
 # the machine ships to the log store over tls on its public name, the test reads back
 # through the tunnel to its loopback port
