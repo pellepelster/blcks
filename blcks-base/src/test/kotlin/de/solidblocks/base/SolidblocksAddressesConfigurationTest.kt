@@ -35,6 +35,27 @@ class SolidblocksAddressesConfigurationTest {
     }
 
     @Test
+    fun `the base address must be a host, without a scheme or a path`() {
+        shouldThrow<IllegalArgumentException> {
+            SolidblocksAddressesConfiguration(baseAddress = " ")
+        }.message shouldContain "solidblocks.addresses.base-address"
+
+        shouldThrow<IllegalArgumentException> {
+            SolidblocksAddressesConfiguration(baseAddress = "https://api.example.com")
+        }.message shouldContain "solidblocks.addresses.base-address"
+
+        shouldThrow<IllegalArgumentException> {
+            SolidblocksAddressesConfiguration(baseAddress = "api.example.com/api/v1")
+        }.message shouldContain "solidblocks.addresses.base-address"
+    }
+
+    @Test
+    fun `a host with a port is a base address`() {
+        SolidblocksAddressesConfiguration(baseAddress = "192.168.122.1:41234").baseAddress shouldBe
+            "192.168.122.1:41234"
+    }
+
+    @Test
     fun `the local address must be an absolute url`() {
         shouldThrow<IllegalArgumentException> {
             SolidblocksAddressesConfiguration(localAddress = " ")

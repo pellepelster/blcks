@@ -12,22 +12,16 @@ data class SolidblocksAddressesConfiguration(
     val ipAddressesV6: List<String> = emptyList(),
     /** Address other components (e.g. Caddy) use to reach this application. */
     val localAddress: String = "http://localhost:8080",
-    val ansibleEventsUrl: String = "http://localhost:8080/api/v1/ansible/events",
     /**
-     * Where a machine posts the SBOM of what it has installed, without the format at the end of it.
+     * The host the api is reached at from outside this controller, with a port when it is not the
+     * scheme's: `api.example.com`, or `192.168.122.1:41234` for a test. Host only - the scheme
+     * comes from [SolidblocksBaseConfiguration.scheme].
      *
-     * The machine reaches this itself, unlike [ansibleEventsUrl], which the control node of an
-     * ansible run posts to. In a deployed environment it therefore names the api as the machines
-     * reach it, and not a loopback of the controller.
+     * Null, the default, derives it from the root domain. [SolidblocksApiAddresses] resolves it
+     * and builds every url a machine or an ansible run is given from it.
      */
-    val syftReportsUrl: String = "http://localhost:8080/api/v1/syft/reports",
+    val baseAddress: String? = null,
 ) {
-    /** Where the CycloneDX pass of a machine goes. */
-    val cycloneDxReportUrl: String get() = "${syftReportsUrl.trimEnd('/')}/cyclonedx"
-
-    /** Where the SPDX pass of a machine goes. */
-    val spdxReportUrl: String get() = "${syftReportsUrl.trimEnd('/')}/spdx"
-
     val effectiveIpAddressesV4: List<String> by lazy {
         ipAddressesV4.cleaned().ifEmpty { listOf(primaryIpAddress()) }
     }
@@ -37,6 +31,14 @@ data class SolidblocksAddressesConfiguration(
     init {
         require(localAddress.isNotBlank()) { "solidblocks.addresses.local-address must not be blank" }
         require(!URI(localAddress).host.isNullOrBlank()) { "solidblocks.addresses.local-address must be an absolute url" }
+        if (baseAddress != null) {
+            require(baseAddress.isNotBlank()) { "solidblocks.addresses.base-address must not be blank" }
+            // a url pasted in here would otherwise be built into `http://http://...`, which fails
+            // only later on the machine that was given it
+            require(!baseAddress.contains("/")) {
+                "solidblocks.addresses.base-address must be a host and optional port, without a scheme or path"
+            }
+        }
     }
 }
 

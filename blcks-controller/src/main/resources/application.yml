@@ -40,7 +40,12 @@ solidblocks:
   admin:
     token: ${BLCKS_ADMIN_TOKEN:}
   addresses:
-    ansible-events-url: ${BLCKS_ANSIBLE_EVENTS_URL:http://localhost:8080/api/v1/ansible/events}
+    # The host a machine, and the control node of an ansible run, reach the api at - the
+    # scheme comes from `solidblocks.ssl-disable`, and every such url is built from this one
+    # setting (see SolidblocksApiAddresses). A deployed environment sets only the root domain,
+    # which this follows; the variable is named for the full prefix on purpose, the same way
+    # local-address below is.
+    base-address: ${BLCKS_CONTROLLER_BASE_ADDRESS:api.${solidblocks.root-domain}}
     ip-addresses-v4: ${BLCKS_CONTROLLER_IP_ADDRESSES_V4:}
     ip-addresses-v6: ${BLCKS_CONTROLLER_IP_ADDRESSES_V6:}
     # How caddy dials this application (see CaddyProxyManager.upstream). On a deployed

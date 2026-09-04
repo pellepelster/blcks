@@ -126,7 +126,7 @@ class JavaSpringServiceLibVirtIntegrationTest
             @JvmStatic
             @DynamicPropertySource
             fun ports(registry: DynamicPropertyRegistry) {
-                LibVirtStack.properties(registry, serverPort, ansibleEventsUrl(serverPort))
+                LibVirtStack.properties(registry, serverPort)
             }
         }
 

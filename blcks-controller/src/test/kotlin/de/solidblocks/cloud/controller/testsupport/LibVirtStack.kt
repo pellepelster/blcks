@@ -61,11 +61,15 @@ object LibVirtStack {
     }
 
     /**
-     * The properties the controller is started with for [serverPort]: where the machine posts its
-     * ansible events, and the two sides of the log store, set apart the way the properties are -
-     * the controller reads over the host's own loopback, the machine writes over the bridge.
-     * Pinned rather than left to resolve, so the test names the gateway libvirt reports instead of
-     * whichever address the host routes out of.
+     * The properties the controller is started with for [serverPort]: where the api is reached,
+     * and the two sides of the log store, set apart the way the properties are - the controller
+     * reads over the host's own loopback, the machine writes over the bridge. Pinned rather than
+     * left to resolve, so the test names the gateway libvirt reports instead of whichever address
+     * the host routes out of.
+     *
+     * The api is named by the gateway rather than the loopback because both sides have to reach
+     * it: the machine posts its sbom itself, over the bridge, and the control node posting the
+     * ansible events is this host, which answers on that address too.
      *
      * The signing key and password are the local stack's own, so the machine's token is one its
      * vmauth verifies and the records land in the deployment's tenant.
@@ -73,13 +77,9 @@ object LibVirtStack {
     fun properties(
         registry: DynamicPropertyRegistry,
         serverPort: Int,
-        ansibleEventsUrl: String,
     ) {
         registry.add("server.port") { serverPort }
-        registry.add("solidblocks.addresses.ansible-events-url") { ansibleEventsUrl }
-        // the machine posts its sbom itself, unlike its ansible events, which the control node
-        // posts - so this side is named by the gateway and not by the loopback
-        registry.add("solidblocks.addresses.syft-reports-url") { "http://${gateway()}:$serverPort/api/v1/syft/reports" }
+        registry.add("solidblocks.addresses.base-address") { "${gateway()}:$serverPort" }
         registry.add("victorialogs.url") { queryUrl }
         registry.add("victorialogs.ingest-url") { ingestUrl }
         registry.add("victorialogs.password") { LocalProfile["victorialogs.password"] }

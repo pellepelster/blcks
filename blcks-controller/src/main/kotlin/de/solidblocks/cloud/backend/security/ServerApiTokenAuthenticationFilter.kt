@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.security
 
+import de.solidblocks.base.SolidblocksApiAddresses
 import de.solidblocks.cloud.backend.server.ServerService
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.HttpMethod
@@ -41,9 +42,12 @@ class ServerApiTokenAuthenticationFilter(
 
     companion object {
         const val SCHEME = "Server"
-        const val EVENTS_PATH = "/api/v1/ansible/events"
-        const val CYCLONEDX_REPORT_PATH = "/api/v1/syft/reports/cyclonedx"
-        const val SPDX_REPORT_PATH = "/api/v1/syft/reports/spdx"
+
+        // the same constants the urls a machine is given are built from, so the path it posts to
+        // and the path this filter admits cannot drift apart
+        const val EVENTS_PATH = SolidblocksApiAddresses.EVENTS_PATH
+        const val CYCLONEDX_REPORT_PATH = SolidblocksApiAddresses.CYCLONEDX_REPORT_PATH
+        const val SPDX_REPORT_PATH = SolidblocksApiAddresses.SPDX_REPORT_PATH
 
         /**
          * Every path the api secret of a server opens, and the whole of what it opens.

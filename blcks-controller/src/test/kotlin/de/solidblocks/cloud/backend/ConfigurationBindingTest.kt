@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.backend
 
 import de.solidblocks.base.SolidblocksAddressesConfiguration
+import de.solidblocks.base.SolidblocksApiAddresses
 import de.solidblocks.base.SolidblocksTakeoutConfiguration
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
@@ -25,6 +26,7 @@ import org.springframework.test.context.ActiveProfiles
     classes = [BackendServiceTestConfiguration::class],
     properties = [
         "BLCKS_CONTROLLER_LOCAL_ADDRESS=http://bound.example.internal:9090",
+        "BLCKS_CONTROLLER_BASE_ADDRESS=api.bound.example.internal",
         "BLCKS_CONTROLLER_IP_ADDRESSES_V4=198.51.100.7",
         "solidblocks.takeout.interval=11",
         "solidblocks.takeout.retention-days=3",
@@ -36,12 +38,26 @@ class ConfigurationBindingTest
     @Autowired
     constructor(
         private val addresses: SolidblocksAddressesConfiguration,
+        private val apiAddresses: SolidblocksApiAddresses,
         private val takeout: SolidblocksTakeoutConfiguration,
     ) {
         @Test
         fun `the addresses bind from the variables a deployed environment sets`() {
             addresses.localAddress shouldBe "http://bound.example.internal:9090"
             addresses.effectiveIpAddressesV4 shouldBe listOf("198.51.100.7")
+            addresses.baseAddress shouldBe "api.bound.example.internal"
+        }
+
+        /**
+         * The whole chain the machines depend on, asserted on the urls themselves: a base address
+         * that bound to nothing would leave these naming a loopback, which is a machine posting to
+         * itself. The test profile serves plain http.
+         */
+        @Test
+        fun `the urls a machine reports to are built from the bound base address`() {
+            apiAddresses.ansibleEventsUrl shouldBe "http://api.bound.example.internal/api/v1/ansible/events"
+            apiAddresses.cycloneDxReportUrl shouldBe "http://api.bound.example.internal/api/v1/syft/reports/cyclonedx"
+            apiAddresses.spdxReportUrl shouldBe "http://api.bound.example.internal/api/v1/syft/reports/spdx"
         }
 
         @Test
