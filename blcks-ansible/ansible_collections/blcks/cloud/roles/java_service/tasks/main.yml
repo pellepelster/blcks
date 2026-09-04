@@ -19,13 +19,17 @@
       - java_service_id is match('^[a-z0-9][a-z0-9-]*\Z')
       - (java_service_jar_file | length > 0) != (java_service_zip | length > 0)
       - java_service_zip | length == 0 or java_service_zip_bin | length > 0
-      # relative to the zip root, so it stays below /opt/<id>
-      - java_service_zip_bin is not match('^/')
+      # ExecStart takes this path unchanged, so it must name one file below
+      # /opt/<id>: a leading slash or a '..' leaves the directory, and a space or
+      # a '%' becomes a further argument or a systemd specifier.
+      - java_service_zip_bin | length == 0 or
+        java_service_zip_bin is match('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*\Z')
+      - '".." not in java_service_zip_bin.split("/")'
     fail_msg: >-
       java_service_id must be a lowercase name ([a-z0-9-]), exactly one of
       java_service_jar_file and java_service_zip must be set, and
-      java_service_zip needs java_service_zip_bin as a path relative to the
-      zip root
+      java_service_zip needs java_service_zip_bin as a path of [A-Za-z0-9._-]
+      names below the zip root, without a leading slash and without '..'
 
 # A caddy site block takes the domain literally, so a value that is not a hostname
 # would be read as caddy syntax rather than refused; a port outside the range can
@@ -127,7 +131,23 @@
         dest: "/opt/{{ java_service_id }}"
         owner: root
         group: "{{ java_service_id }}"
+        # The archive must not set the permissions of this root-owned tree: a
+        # group-writable entry lets the service user replace the code it runs.
+        # Capital X adds the execute bit only where the archive has one, so the
+        # start script stays executable.
+        mode: "u=rwX,g=rX,o="
       register: java_service_zip_extract
+
+    # Without this a zip that lost the execute bit gives only systemd's bare
+    # "203/EXEC", and the script the service user runs can stay group-writable.
+    - name: Ensure the start script of {{ java_service_id }} is executable
+      when: java_service_zip | length > 0
+      ansible.builtin.file:
+        path: "/opt/{{ java_service_id }}/{{ java_service_zip_bin }}"
+        state: file
+        owner: root
+        group: "{{ java_service_id }}"
+        mode: "0750"
 
     # spring boot reads ./config/application.properties relative to its working
     # directory, which the unit sets to /opt/<id> - so one file serves the jar and

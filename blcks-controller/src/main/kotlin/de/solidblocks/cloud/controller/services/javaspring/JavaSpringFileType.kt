@@ -24,6 +24,24 @@ internal sealed interface JavaSpringFileType {
 private const val MANIFEST_ENTRY = "META-INF/MANIFEST.MF"
 private const val MAIN_CLASS = "Main-Class"
 
+/** A path segment the unit can carry: letters, digits, dot, underscore and dash. */
+private val SAFE_SEGMENT = Regex("[A-Za-z0-9._-]+")
+
+/**
+ * Whether [segments] name the start script of a distribution, `<root>/bin/<name>`.
+ *
+ * The archive comes from the tenant, and the path becomes the `ExecStart` of the service's
+ * systemd unit as it stands. So a segment that would leave `/opt/<id>` (`..`), or that systemd
+ * would read as a further argument (a space) or as a specifier (`%`), names no start script -
+ * the archive is then reported as unrunnable rather than deployed.
+ */
+private fun isUsableStartScript(segments: List<String>) =
+    segments.size == 3 &&
+        segments[1] == "bin" &&
+        !segments[2].contains('.') &&
+        ".." !in segments &&
+        segments.all { it.matches(SAFE_SEGMENT) }
+
 internal fun detectFileType(content: InputStream): JavaSpringFileType {
     var sawEntry = false
     var root: String? = null
@@ -48,7 +66,7 @@ internal fun detectFileType(content: InputStream): JavaSpringFileType {
                 if (root == null) root = segments.first()
                 if (segments.first() != root) oneRoot = false
 
-                if (segments.size == 3 && segments[1] == "bin" && !segments[2].contains('.')) {
+                if (isUsableStartScript(segments)) {
                     startScript = segments.joinToString("/")
                 }
                 if (segments.size >= 3 && segments[1] == "lib") libEntry = true

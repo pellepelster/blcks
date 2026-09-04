@@ -12,6 +12,8 @@ java_service_jar_file: ""
 # Controller-local path of an application zip extracted below /opt/<id>.
 java_service_zip: ""
 # Start script inside the zip, relative to the zip root (e.g. dist/bin/my-service).
+# ExecStart takes this path unchanged, so it must be names of [A-Za-z0-9._-]
+# separated by /, without a leading slash and without '..'.
 java_service_zip_bin: ""
 # Whether the application writes its console log as ECS json instead of plain text.
 # Rendered into /opt/<id>/config/application.properties, which the application reads
