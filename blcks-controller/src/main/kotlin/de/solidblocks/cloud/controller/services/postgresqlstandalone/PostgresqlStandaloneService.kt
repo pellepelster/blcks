@@ -727,7 +727,7 @@ class PostgresqlStandaloneService(
         val environment = deployment.environment
 
         val repository =
-            repositoryCredentials(environment)
+            environmentAwsCredentials(environment)
                 ?: throw IllegalStateException(
                     "${environment.logText()} has no encrypted object storage, so ${deployment.logText()} has nowhere to back up to",
                 )
@@ -756,15 +756,17 @@ class PostgresqlStandaloneService(
      * why the error is a manager's own refusal and names no field.
      */
     private fun requireRepository(environment: EnvironmentEntityReference) {
-        if (repositoryCredentials(environment) != null) return
+        if (environmentAwsCredentials(environment) != null) {
+            logger.error { "no environment Aws credentials found ${environment.logText()}" }
+            return
+        }
 
         throw ValidationErrorsException(
             listOf(
                 ErrorMessage(
                     ErrorCodes.REJECTED,
                     "",
-                    "environment '${environment.name.name}' has no object storage to back up to, so a " +
-                        "'$TYPE' service cannot be deployed into it",
+                    "environment '${environment.name.name}' has no backup storage yet, wait a few moments until the environment is settled and try again",
                 ),
             ),
         )
@@ -776,7 +778,7 @@ class PostgresqlStandaloneService(
      * neither; the passphrase is minted with the environment, because a repository is encrypted or
      * it is not written.
      */
-    private fun repositoryCredentials(environment: EnvironmentEntityReference): RepositoryCredentials? {
+    private fun environmentAwsCredentials(environment: EnvironmentEntityReference): RepositoryCredentials? {
         val key = secretService.get(SecretType.EnvironmentAwsAccessKeyId, environment.id) ?: return null
         val keySecret = secretService.get(SecretType.EnvironmentAwsSecretAccessKey, environment.id) ?: return null
         val cipherPass = secretService.get(SecretType.EnvironmentBackupEncryptionKey, environment.id) ?: return null

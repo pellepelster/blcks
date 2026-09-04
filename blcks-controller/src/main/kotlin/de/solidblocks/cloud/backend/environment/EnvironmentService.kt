@@ -271,7 +271,7 @@ class EnvironmentService(
         return ResourceGroup(
             ModelConstants.resourceGroupName(environment),
             providers.flatMap { serverResourcesFactoryRegistry.forProvider(it).networkResources(name) } +
-                objectStorageResources(environment),
+                backupStorageResources(environment),
         )
     }
 
@@ -281,7 +281,7 @@ class EnvironmentService(
      * the bucket it is given access to, and named after it: one writer per bucket, so the two
      * carry the same name.
      */
-    private fun objectStorageResources(environment: EnvironmentEntity): List<BaseInfrastructureResource<*>> {
+    private fun backupStorageResources(environment: EnvironmentEntity): List<BaseInfrastructureResource<*>> {
         awsProviderService.provider() ?: return emptyList()
 
         val name = ModelConstants.bucketName(environment)

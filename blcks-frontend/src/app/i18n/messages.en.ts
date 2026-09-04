@@ -407,7 +407,7 @@ export const en = {
     },
     backups: {
       description:
-        'What the instance has in its backup repository. A backup is taken when the service is first deployed, then every hour, and a full one every night.',
+        'What the instance has in its backup repository.',
       errorText: 'Could not read the backups.',
       /** No repository at all, which is not an empty repository. */
       notDeployed: 'This service is not deployed here, so there is no repository to read.',
