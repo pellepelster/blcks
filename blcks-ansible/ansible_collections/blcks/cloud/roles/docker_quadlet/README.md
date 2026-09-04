@@ -10,6 +10,12 @@ service. `WantedBy=multi-user.target` in the generated unit is what starts the
 container on boot - the service itself is generated at boot, so it is never
 `systemctl enable`d.
 
+The unit carries the container environment as `Environment=` lines, secrets
+included, so the role writes it with mode `0600`: the generator reads it as
+root, and no other account on the host can read it. The registry auth file
+(see below) has the same mode. The `.network` unit carries no secret and stays
+`0644`.
+
 **Requires podman 4.4 or later**, which in practice means Debian 13 or newer:
 Debian 12 ships podman 4.3, which has no quadlet generator, and the role fails
 with an explicit message rather than writing units nothing will ever read.
