@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.controller.services.javaspring
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServiceResourceId
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.deployment.DeploymentService
@@ -9,6 +10,7 @@ import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService.Companion.CONNECTION_GROUP
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.testsupport.ApiClient
+import de.solidblocks.cloud.controller.testsupport.BackupRepository
 import de.solidblocks.cloud.controller.testsupport.LibVirtStack
 import de.solidblocks.cloud.controller.testsupport.LogStoreClient
 import de.solidblocks.cloud.controller.testsupport.MetricsStoreClient
@@ -21,6 +23,7 @@ import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.servers.BaseServerEntity
+import de.solidblocks.core.secret.SecretService
 import de.solidblocks.infra.test.examples.JavaSpringExample
 import de.solidblocks.keycloak.KeycloakManager
 import de.solidblocks.provisioner.libvirt.LibvirtWrapper
@@ -36,6 +39,8 @@ import org.awaitility.kotlin.atMost
 import org.awaitility.kotlin.await
 import org.awaitility.kotlin.until
 import org.awaitility.kotlin.withPollInterval
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -52,6 +57,7 @@ import java.sql.DriverManager
 import java.time.Duration.ofMinutes
 import java.time.Duration.ofSeconds
 import java.util.Properties
+import java.util.UUID
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService.Companion.PORT as POSTGRES_PORT
 
 /**
@@ -84,6 +90,9 @@ class JavaSpringServiceLibVirtIntegrationTest
         entityHealthService: EntityHealthService,
         ansibleEventsRepository: AnsibleEventsRepository,
         keycloakManager: KeycloakManager,
+        // read directly, because the bucket writer's key an environment's apply stores is not on
+        // any api - see [BackupRepository.awaitOn]
+        private val secretService: SecretService,
     ) : JavaSpringServiceIntegrationTestBase(
             port,
             tenantService,
@@ -135,6 +144,31 @@ class JavaSpringServiceLibVirtIntegrationTest
         override fun destroyMachine(name: String) = libvirt.destroy(name)
 
         /**
+         * The tenant whose environment was given object storage, or null for a test that needed
+         * none - only the one deploying a database registers an aws provider.
+         */
+        private var tenantWithObjectStorage: String? = null
+
+        /**
+         * Runs after every test, passed or failed: an environment gets a bucket while an object
+         * storage provider is registered, and a bucket left behind is paid for.
+         *
+         * The tenant goes first and the bucket second: the environment's diff runs every few
+         * seconds under test and re-creates a bucket that is missing, so deleting one under a live
+         * environment deletes nothing for longer than a moment.
+         */
+        @AfterEach
+        fun deleteTenantAndItsObjectStorage() {
+            val tenant = tenantWithObjectStorage ?: return
+            tenantWithObjectStorage = null
+
+            runCatching { adminApi().delete("/api/v1/admin/tenants/$tenant") }
+
+            // only the default environment: this test adds none of its own
+            BackupRepository.deleteObjectStorage(tenant, listOf(ModelConstants.DEFAULT_ENVIRONMENT_NAME))
+        }
+
+        /**
          * The whole setup the example is written for: a postgres instance holding the database it
          * expects, an application linked to it, and the visit count it keeps in there.
          *
@@ -150,10 +184,18 @@ class JavaSpringServiceLibVirtIntegrationTest
          */
         @Test
         fun `an application linked to a database keeps its visits in it`() {
+            // the linked database is a postgresql-standalone instance, and one of those always
+            // backs up - so this test needs the object storage its repository lives in
+            assumeTrue(BackupRepository.CONFIGURED, BackupRepository.REQUIREMENT)
+
             val registered = registerTenant()
+            tenantWithObjectStorage = registered.tenant.name.name
             val api = tenantApi(registered)
 
             seedProvider(adminApi())
+            // not in seedProvider: the java-spring service the base deploys backs up to nothing,
+            // and an environment given a bucket it never writes to is one to pay for and clean up
+            BackupRepository.seedProvider(adminApi())
             seedServerTypes(adminApi())
 
             // the example reads BLCKS_DATABASE1_*, so the instance carries that name and the
@@ -179,7 +221,10 @@ class JavaSpringServiceLibVirtIntegrationTest
             stored["name"].asText() shouldBe DATABASE
             stored["adminUser"].asText() shouldBe "${DATABASE}_admin"
 
-            val deployedDatabase = deploy(api, registered.tenant, database)
+            val environment = defaultEnvironment(api)
+            BackupRepository.awaitOn(secretService, EnvironmentId(UUID.fromString(environment["id"].asText())))
+
+            val deployedDatabase = deploy(api, registered.tenant, database, environment)
             val databaseAddress = deployedDatabase.server.ipAddressV4.shouldNotBeNull()
 
             // The password belongs to the environment's own cluster rather than to the service, so

@@ -2,6 +2,7 @@ package de.solidblocks.cloud.controller.services.postgresqlstandalone
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
+import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServiceResourceId
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.deployment.DeploymentService
@@ -10,6 +11,7 @@ import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.testsupport.ApiClient
+import de.solidblocks.cloud.controller.testsupport.BackupRepository
 import de.solidblocks.cloud.controller.testsupport.LibVirtStack
 import de.solidblocks.cloud.controller.testsupport.LogStoreClient
 import de.solidblocks.cloud.controller.testsupport.MetricsStoreClient
@@ -23,7 +25,7 @@ import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.servers.BaseServerEntity
-import de.solidblocks.infra.test.aws.awsTestContext
+import de.solidblocks.core.secret.SecretService
 import de.solidblocks.keycloak.KeycloakManager
 import de.solidblocks.provisioner.libvirt.LibvirtWrapper
 import de.solidblocks.ssh.HostVerification
@@ -68,6 +70,7 @@ import java.sql.SQLException
 import java.time.Duration.ofMinutes
 import java.time.Duration.ofSeconds
 import java.util.Properties
+import java.util.UUID
 import java.util.zip.ZipInputStream
 import kotlin.time.Duration.Companion.minutes
 
@@ -79,7 +82,9 @@ import kotlin.time.Duration.Companion.minutes
  *
  * Tagged `integration` because it needs qemu and the local stack up
  * (`mise env:local:clean-start`), the latter because the deployment ships the instance's journal
- * to the stack's log store.
+ * to the stack's log store. It also needs an aws account: an instance of this type always backs
+ * up, and the local stack holds no object storage for the repository - so without credentials
+ * every test here is skipped.
  */
 @ActiveProfiles(TEST_PROFILE)
 @SpringBootTest(
@@ -101,6 +106,9 @@ class PostgresqlStandaloneLibVirtIntegrationTest
         entityHealthService: EntityHealthService,
         ansibleEventsRepository: AnsibleEventsRepository,
         keycloakManager: KeycloakManager,
+        // read directly, because the writer's key an environment's apply stores is not on any
+        // api - see [awaitBackupRepository]
+        private val secretService: SecretService,
     ) : ServiceDeploymentIntegrationTestBase(
             port,
             tenantService,
@@ -122,23 +130,6 @@ class PostgresqlStandaloneLibVirtIntegrationTest
 
             /** What every instance writes once it is up; the record this test waits for. */
             private const val READY_MESSAGE = "ready to accept connections"
-
-            /**
-             * The account the environment's bucket and its writer are created in. A backup
-             * repository is object storage, and there is none in the local stack - so the tests
-             * that are about backups need a real one, and are skipped without it.
-             *
-             * The bucket is the environment's own (`<tenant>-<environment>`), named after a
-             * tenant this test registers under a random name, so two runs never share one.
-             */
-            private val AWS_ACCESS_KEY_ID: String? = System.getenv("AWS_ACCESS_KEY_ID")
-
-            private val AWS_SECRET_ACCESS_KEY: String? = System.getenv("AWS_SECRET_ACCESS_KEY")
-
-            private val awsConfigured = !AWS_ACCESS_KEY_ID.isNullOrBlank() && !AWS_SECRET_ACCESS_KEY.isNullOrBlank()
-
-            /** The provider name the environment's object storage is provisioned under. */
-            private const val AWS_PROVIDER = "aws-test"
 
             /** What the restore test writes before the machine dies and reads after it is rebuilt. */
             private const val RESTORE_TABLE = "restore_marker"
@@ -179,14 +170,6 @@ class PostgresqlStandaloneLibVirtIntegrationTest
 
         private val libvirt = LibvirtWrapper()
 
-        /**
-         * What the environment's object storage left in the account, so a run does not pay for the
-         * bucket it filled. The bucket and its writer are the environment's, created by the
-         * environment's own apply, so the test deletes what it did not create - which is what
-         * [de.solidblocks.infra.test.aws.AwsTestContext] is for.
-         */
-        private val awsResources = if (awsConfigured) awsTestContext() else null
-
         private val logStore = LogStoreClient(LibVirtStack.storeUrl)
 
         private val metricsStore = MetricsStoreClient(LibVirtStack.metricsStoreUrl)
@@ -196,20 +179,10 @@ class PostgresqlStandaloneLibVirtIntegrationTest
         override fun seedProvider(admin: ApiClient) {
             admin.post("/api/v1/admin/providers/libvirt", mapOf("name" to LibVirtStack.PROVIDER)).successful()
 
-            // Registering it is what gives every environment a bucket and a writer of its own,
-            // which is what a deployed instance backs up to. Without an account the instances
-            // deploy without backups, exactly as an installation with no object storage does.
-            if (awsConfigured) {
-                admin
-                    .post(
-                        "/api/v1/admin/providers/aws",
-                        mapOf(
-                            "name" to AWS_PROVIDER,
-                            "accessKeyId" to AWS_ACCESS_KEY_ID,
-                            "secretAccessKey" to AWS_SECRET_ACCESS_KEY,
-                        ),
-                    ).successful()
-            }
+            // What gives every environment the bucket and the writer a deployed instance backs up
+            // to. An instance of this type always backs up, so without an account there is nothing
+            // to deploy into and every test here is skipped instead.
+            BackupRepository.seedProvider(admin)
         }
 
         override fun seedServerTypes(admin: ApiClient) {
@@ -246,6 +219,15 @@ class PostgresqlStandaloneLibVirtIntegrationTest
         ) = createEnvironment(api, name).also { environmentsUnderTest.add(it["name"].asText()) }
 
         /**
+         * Waits until [environment] holds the repository a deployment of this type needs, and
+         * returns it - so a deploy can be written as one call. See [BackupRepository.awaitOn].
+         */
+        private fun awaitBackupRepository(environment: JsonNode) =
+            environment.also {
+                BackupRepository.awaitOn(secretService, EnvironmentId(UUID.fromString(it["id"].asText())))
+            }
+
+        /**
          * Runs after every test, passed or failed: a bucket left behind is paid for, and every
          * environment gets one while an object storage provider is registered.
          *
@@ -264,15 +246,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
 
             runCatching { adminApi().delete("/api/v1/admin/tenants/$tenant") }
 
-            awsResources?.let { resources ->
-                environments.forEach { environment ->
-                    val bucket = "$tenant-$environment"
-                    resources.trackBucket(bucket)
-                    // one writer per bucket, and it carries the bucket's name
-                    resources.trackIamUser(bucket)
-                }
-                resources.afterAll()
-            }
+            BackupRepository.deleteObjectStorage(tenant, environments)
         }
 
         /**
@@ -284,6 +258,8 @@ class PostgresqlStandaloneLibVirtIntegrationTest
          */
         @Test
         fun `a postgresql-standalone service is created with a version and deployed into an added environment`() {
+            assumeTrue(BackupRepository.CONFIGURED, BackupRepository.REQUIREMENT)
+
             val registered = registerTrackedTenant()
             val api = tenantApi(registered)
 
@@ -315,7 +291,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             // password
             service["connections"].shouldBeEmpty()
 
-            val deployed = deploy(api, registered.tenant, service, environment)
+            val deployed = deploy(api, registered.tenant, service, awaitBackupRepository(environment))
 
             // the deployment landed in the added environment, and its machine is named after it
             deployed.deployment.environment.name.name shouldBe environmentName
@@ -353,13 +329,11 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             // The role does not only install the cluster, it makes it recoverable: it creates the
             // stanza in the environment's bucket and takes the first backup there and then,
             // rather than leaving the instance with nothing until the nightly timer fires.
-            if (awsConfigured) {
-                val backup = awaitFirstBackup(api, service, deployed).backups.first()
-                backup["type"].asText() shouldBe "full"
-                backup["error"].asBoolean() shouldBe false
-                // what it wrote is smaller than what it read: the repository is compressed
-                backup["repositorySizeBytes"].asLong() shouldBeLessThan backup["databaseSizeBytes"].asLong()
-            }
+            val backup = awaitFirstBackup(api, service, deployed).backups.first()
+            backup["type"].asText() shouldBe "full"
+            backup["error"].asBoolean() shouldBe false
+            // what it wrote is smaller than what it read: the repository is compressed
+            backup["repositorySizeBytes"].asLong() shouldBeLessThan backup["databaseSizeBytes"].asLong()
 
             verifyLogsShipped(deployed.deployment)
             verifyMetricsShipped(deployed.deployment, deployed.server)
@@ -377,7 +351,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
          */
         @Test
         fun `an instance whose machine is destroyed is rebuilt and restored from its backup`() {
-            assumeTrue(awsConfigured, "needs AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY for the backup repository")
+            assumeTrue(BackupRepository.CONFIGURED, BackupRepository.REQUIREMENT)
 
             val registered = registerTrackedTenant()
             val api = tenantApi(registered)
@@ -393,7 +367,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
                     ).successful()
                     .json()
 
-            val deployed = deploy(api, registered.tenant, service)
+            val deployed = deploy(api, registered.tenant, service, awaitBackupRepository(defaultEnvironment(api)))
             val address = deployed.server.ipAddressV4.shouldNotBeNull()
             val password = connection(api, service)["password"].asText()
 
@@ -467,6 +441,8 @@ class PostgresqlStandaloneLibVirtIntegrationTest
          */
         @Test
         fun `the databases and users a service is configured with are created inside the instance`() {
+            assumeTrue(BackupRepository.CONFIGURED, BackupRepository.REQUIREMENT)
+
             val registered = registerTrackedTenant()
             val api = tenantApi(registered)
 
@@ -502,7 +478,10 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             configured["databases"].map { it["name"].asText() }.toSet() shouldBe setOf(DATABASE, OTHER_DATABASE)
             configured["databases"].flatMap { it["users"] }.map { it["name"].asText() }.toSet() shouldBe setOf(READER)
 
-            val address = deploy(api, registered.tenant, service).server.ipAddressV4.shouldNotBeNull()
+            val address =
+                deploy(api, registered.tenant, service, awaitBackupRepository(defaultEnvironment(api)))
+                    .server.ipAddressV4
+                    .shouldNotBeNull()
 
             // and the passwords are this environment's cluster's, so they are read once there is
             // one - the deployment is what makes the pair that holds them
@@ -557,6 +536,8 @@ class PostgresqlStandaloneLibVirtIntegrationTest
          */
         @Test
         fun `a takeout of a deployed instance holds valid sql that restores into a working database`() {
+            assumeTrue(BackupRepository.CONFIGURED, BackupRepository.REQUIREMENT)
+
             val registered = registerTrackedTenant()
             val api = tenantApi(registered)
 
@@ -581,7 +562,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
 
             configured["databases"].single()["name"].asText() shouldBe DATABASE
 
-            val deployed = deploy(api, registered.tenant, service)
+            val deployed = deploy(api, registered.tenant, service, awaitBackupRepository(defaultEnvironment(api)))
             val address = deployed.server.ipAddressV4.shouldNotBeNull()
 
             // the credentials of the cluster this environment got, which the deployment made
