@@ -61,6 +61,9 @@ services:
       # the maintenance page served by the error routes the backend configures
       # (see CaddyProxyManager)
       - ../../blcks-theme/error-pages:/srv/error-pages:ro
+      # the platform's static files, served at static.<root domain>; the deployed
+      # environment installs the same directory with the blcks_static role
+      - ../../static:/srv/static:ro
       # the access log the backend configures caddy to write; writable, unlike the
       # mounts above (see CaddyProxyManager.accessLogFile)
       - ../../blcks-controller/build/caddy-logs:/var/log/caddy

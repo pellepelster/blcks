@@ -37,6 +37,7 @@ restic and the volume snapshot all live below `backup`.
 
 /storage/volume/data/caddy          e.g. the ingress caddy's certificates, config and logs
 /storage/volume/data/postgresql     e.g. the controller's own database
+/storage/volume/data/static         e.g. the files served at static.<root domain>
 ```
 
 Each owning entity contributes two segments: the plural of its kind (`tenants`,
