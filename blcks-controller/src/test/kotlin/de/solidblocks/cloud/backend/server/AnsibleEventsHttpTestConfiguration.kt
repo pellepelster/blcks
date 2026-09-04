@@ -42,7 +42,7 @@ class AnsibleEventsHttpTestConfiguration {
             .authorizeHttpRequests {
                 it
                     .requestMatchers(HttpMethod.POST, ServerApiTokenAuthenticationFilter.EVENTS_PATH)
-                    .hasRole("ANSIBLE")
+                    .hasRole("SERVER")
                     .anyRequest()
                     .permitAll()
             }.addFilterBefore(serverApiTokenAuthenticationFilter, AnonymousAuthenticationFilter::class.java)

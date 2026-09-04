@@ -82,7 +82,7 @@ class SecurityConfig(
                     .requestMatchers(
                         HttpMethod.POST,
                         *ServerApiTokenAuthenticationFilter.SERVER_PATHS.toTypedArray(),
-                    ).hasRole("ANSIBLE")
+                    ).hasRole("SERVER")
                     .anyRequest()
                     .authenticated()
             }.oauth2ResourceServer { resourceServer ->

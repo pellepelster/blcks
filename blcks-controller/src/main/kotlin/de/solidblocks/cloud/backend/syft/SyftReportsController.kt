@@ -1,6 +1,6 @@
 package de.solidblocks.cloud.backend.syft
 
-import de.solidblocks.cloud.backend.security.SolidblocksAnsiblePrincipal
+import de.solidblocks.cloud.backend.security.SolidblocksServerPrincipal
 import de.solidblocks.syft.Sbom
 import de.solidblocks.syft.SbomParseException
 import de.solidblocks.syft.SbomParser
@@ -17,7 +17,7 @@ import org.springframework.web.server.ResponseStatusException
 
 /**
  * Takes the SBOM documents a machine reports after it installed its updates, authenticated with
- * the api secret of the reporting server (see [SolidblocksAnsiblePrincipal]).
+ * the api secret of the reporting server (see [SolidblocksServerPrincipal]).
  *
  * One endpoint per format rather than one that reads whichever format arrived: the machine knows
  * which pass it ran, and a document that reaches the wrong endpoint is a fault of the reporter
@@ -35,7 +35,7 @@ class SyftReportsController(
     @PostMapping("/cyclonedx", consumes = [MediaType.APPLICATION_JSON_VALUE])
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun cycloneDx(
-        @AuthenticationPrincipal principal: SolidblocksAnsiblePrincipal,
+        @AuthenticationPrincipal principal: SolidblocksServerPrincipal,
         @RequestBody body: String,
     ) {
         val bom = parse("CycloneDX") { Sbom.CycloneDx(SbomParser.parseCycloneDx(body)) }
@@ -45,7 +45,7 @@ class SyftReportsController(
     @PostMapping("/spdx", consumes = [MediaType.APPLICATION_JSON_VALUE])
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun spdx(
-        @AuthenticationPrincipal principal: SolidblocksAnsiblePrincipal,
+        @AuthenticationPrincipal principal: SolidblocksServerPrincipal,
         @RequestBody body: String,
     ) {
         val document = parse("SPDX") { Sbom.Spdx(SbomParser.parseSpdx(body)) }

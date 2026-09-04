@@ -3,7 +3,7 @@ package de.solidblocks.cloud.backend.ansible
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerName
 import de.solidblocks.cloud.ansible.events.AnsibleEvent
-import de.solidblocks.cloud.backend.security.SolidblocksAnsiblePrincipal
+import de.solidblocks.cloud.backend.security.SolidblocksServerPrincipal
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -17,7 +17,7 @@ import java.util.UUID
 class AnsibleEventsControllerTest {
     private val ansibleEventsService = mock(AnsibleEventsService::class.java)
     private val controller = AnsibleEventsController(ansibleEventsService)
-    private val principal = SolidblocksAnsiblePrincipal(ServerId(UUID.randomUUID()), ServerName("web-1"))
+    private val principal = SolidblocksServerPrincipal(ServerId(UUID.randomUUID()), ServerName("web-1"))
 
     @Test
     fun `parses the event and hands it to the service attributed to the calling server`() {

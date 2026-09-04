@@ -439,7 +439,7 @@ object TestEntities {
 
     val LIBVIRT_VM_LOOKUP = LibvirtVmLookup("vm-1")
 
-    val ANSIBLE_ROLES = AnsibleRoles(HETZNER_SERVER_LOOKUP, SSH_PRIVATE_KEY, SSH_HOST_PUBLIC_KEY, "machine") { emptyList() }
+    val SERVER_ROLES = AnsibleRoles(HETZNER_SERVER_LOOKUP, SSH_PRIVATE_KEY, SSH_HOST_PUBLIC_KEY, "machine") { emptyList() }
 
-    val ANSIBLE_ROLES_LOOKUP = AnsibleRolesLookup("web-1-ansible-roles")
+    val SERVER_ROLES_LOOKUP = AnsibleRolesLookup("web-1-ansible-roles")
 }

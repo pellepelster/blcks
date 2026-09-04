@@ -1,7 +1,7 @@
 package de.solidblocks.cloud.backend.ansible
 
 import de.solidblocks.cloud.ansible.events.AnsibleEventParser
-import de.solidblocks.cloud.backend.security.SolidblocksAnsiblePrincipal
+import de.solidblocks.cloud.backend.security.SolidblocksServerPrincipal
 import io.swagger.v3.oas.annotations.Hidden
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
@@ -15,7 +15,7 @@ import org.springframework.web.server.ResponseStatusException
 
 /**
  * Receives event callbacks from the `http_notify` ansible plugin, authenticated
- * with the emitting server's api secret (see [SolidblocksAnsiblePrincipal]). The
+ * with the emitting server's api secret (see [SolidblocksServerPrincipal]). The
  * body is the plugin's own wire format, parsed by [AnsibleEventParser] instead of
  * a request DTO - the body is handed on as it arrived as well, because that is what
  * gets recorded. Hidden from the OpenAPI spec: this is a machine-to-machine endpoint
@@ -30,7 +30,7 @@ class AnsibleEventsController(
     @PostMapping("/ansible/events", consumes = [MediaType.APPLICATION_JSON_VALUE])
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun receive(
-        @AuthenticationPrincipal principal: SolidblocksAnsiblePrincipal,
+        @AuthenticationPrincipal principal: SolidblocksServerPrincipal,
         @RequestBody body: String,
     ) {
         val envelope =

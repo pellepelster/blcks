@@ -47,9 +47,9 @@ class ServerApiTokenAuthenticationFilterTest {
         val authentication = authenticate("Server s3cret")
 
         authentication.shouldNotBeNull()
-        val token = authentication.shouldBeInstanceOf<SolidblocksAnsibleAuthenticationToken>()
-        token.principal shouldBe SolidblocksAnsiblePrincipal(server.id, server.name)
-        token.authorities.map { it.authority } shouldBe listOf("ROLE_ANSIBLE")
+        val token = authentication.shouldBeInstanceOf<SolidblocksServerAuthenticationToken>()
+        token.principal shouldBe SolidblocksServerPrincipal(server.id, server.name)
+        token.authorities.map { it.authority } shouldBe listOf("ROLE_SERVER")
     }
 
     @Test

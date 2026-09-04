@@ -2,7 +2,7 @@ package de.solidblocks.cloud.backend.syft
 
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerName
-import de.solidblocks.cloud.backend.security.SolidblocksAnsiblePrincipal
+import de.solidblocks.cloud.backend.security.SolidblocksServerPrincipal
 import de.solidblocks.syft.Sbom
 import de.solidblocks.syft.SbomParser
 import io.kotest.assertions.throwables.shouldThrow
@@ -18,7 +18,7 @@ import java.util.UUID
 class SyftReportsControllerTest {
     private val syftReportsService = mock(SyftReportsService::class.java)
     private val controller = SyftReportsController(syftReportsService)
-    private val principal = SolidblocksAnsiblePrincipal(ServerId(UUID.randomUUID()), ServerName("web-1"))
+    private val principal = SolidblocksServerPrincipal(ServerId(UUID.randomUUID()), ServerName("web-1"))
 
     @Test
     fun `takes a cyclonedx report and attributes it to the calling server`() {

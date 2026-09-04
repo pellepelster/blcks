@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component
  * The filter authenticates a POST to one of [SERVER_PATHS] and nothing else. The secret of a
  * server must not reach the rest of the api, and since the authorization rules let any
  * authenticated request through, this list is what enforces that: a request to any other path
- * leaves the context unauthenticated even when the secret is valid. The `hasRole("ANSIBLE")` rule
+ * leaves the context unauthenticated even when the secret is valid. The `hasRole("SERVER")` rule
  * on each of these endpoints is the complementary layer that keeps other callers out.
  */
 @Component
@@ -32,7 +32,7 @@ class ServerApiTokenAuthenticationFilter(
         }
 
         return serverService.resolveApiSecret(token)?.let {
-            SolidblocksAnsibleAuthenticationToken(SolidblocksAnsiblePrincipal(it.id, it.name))
+            SolidblocksServerAuthenticationToken(SolidblocksServerPrincipal(it.id, it.name))
         }
     }
 
