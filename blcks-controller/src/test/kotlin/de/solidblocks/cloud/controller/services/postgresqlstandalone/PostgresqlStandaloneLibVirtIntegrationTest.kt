@@ -289,7 +289,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             service["superuser"].asText() shouldBe PostgresqlStandaloneService.SUPERUSER
             // nothing is deployed yet, so there is nowhere to reach it and no cluster to hold a
             // password
-            service["connections"].shouldBeEmpty()
+            service["endpoints"].shouldBeEmpty()
 
             val deployed = deploy(api, registered.tenant, service, awaitBackupRepository(environment))
 
@@ -300,12 +300,12 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             // the service now reports the machine its instance runs on, under the environment it
             // was deployed into - which is the machine the deployment created
             val address = deployed.server.ipAddressV4.shouldNotBeNull()
-            val connection = connection(api, service)
-            connection["host"].asText() shouldBe address
-            connection["environmentId"].asText() shouldBe
+            val endpoint = endpoint(api, service)
+            endpoint["host"].asText() shouldBe address
+            endpoint["environmentId"].asText() shouldBe
                 deployed.deployment.environment.id.uuid
                     .toString()
-            val password = connection["password"].asText()
+            val password = endpoint["password"].asText()
             password.shouldNotBeBlank()
 
             // The point of the whole path: the role did not just run, it left a database behind.
@@ -369,7 +369,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
 
             val deployed = deploy(api, registered.tenant, service, awaitBackupRepository(defaultEnvironment(api)))
             val address = deployed.server.ipAddressV4.shouldNotBeNull()
-            val password = connection(api, service)["password"].asText()
+            val password = endpoint(api, service)["password"].asText()
 
             await atMost ofMinutes(2) withPollInterval ofSeconds(5) until {
                 runCatching { connect(address, password).use { true } }.getOrDefault(false)
@@ -485,7 +485,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
 
             // and the passwords are this environment's cluster's, so they are read once there is
             // one - the deployment is what makes the pair that holds them
-            val credentials = connection(api, service)
+            val credentials = endpoint(api, service)
             val superuserPassword = credentials["password"].asText()
             val database = credentials["databases"].single { it["name"].asText() == DATABASE }
             val ownerPassword = database["password"].asText()
@@ -566,7 +566,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             val address = deployed.server.ipAddressV4.shouldNotBeNull()
 
             // the credentials of the cluster this environment got, which the deployment made
-            val credentials = connection(api, service)
+            val credentials = endpoint(api, service)
             val superuserPassword = credentials["password"].asText()
             val ownerPassword = credentials["databases"].single { it["name"].asText() == DATABASE }["password"].asText()
 
@@ -812,14 +812,14 @@ class PostgresqlStandaloneLibVirtIntegrationTest
          * each environment runs a cluster of its own - so they exist only once a deployment has
          * made that pair, and every caller reads them after it deployed.
          */
-        private fun connection(
+        private fun endpoint(
             api: ApiClient,
             service: JsonNode,
         ): JsonNode =
             api
                 .get("/api/v1/services/postgresql-standalone/${service["id"].asText()}")
                 .successful()
-                .json()["connections"]
+                .json()["endpoints"]
                 .single()
 
         /** What the api says is in the instance's repository, for the environment it runs in. */

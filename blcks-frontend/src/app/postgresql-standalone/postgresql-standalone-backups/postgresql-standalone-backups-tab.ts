@@ -8,7 +8,7 @@ import { PostgresqlStandaloneBackups } from './postgresql-standalone-backups';
 /**
  * The "Backups" tab of an instance's own view. The endpoint answers one entry per environment the
  * instance runs in - each is a server of its own with a repository of its own - and the reader
- * picks which of them to look at, the way the connection tab does.
+ * picks which of them to look at, the way the endpoints tab does.
  */
 @Component({
   selector: 'blcks-postgresql-standalone-backups-tab',

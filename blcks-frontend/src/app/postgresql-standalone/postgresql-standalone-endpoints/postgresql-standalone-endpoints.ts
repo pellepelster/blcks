@@ -1,7 +1,7 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 
 import {
-  PostgresqlConnectionResponse,
+  PostgresqlEndpointResponse,
   PostgresqlDatabaseCredentialsResponse,
   PostgresqlStandaloneResponse,
 } from '../../api';
@@ -17,17 +17,17 @@ const MAINTENANCE_DATABASE = 'postgres';
 const GENERAL = 'general';
 
 /**
- * One way of connecting, rendered as a local sub tab of the connection tab: the instance itself,
+ * One way of connecting, rendered as a local sub tab of the endpoints tab: the instance itself,
  * or one database on it. [database] is null for the first.
  */
-interface ConnectionWay {
+interface EndpointWay {
   readonly id: string;
   readonly label: string;
   readonly database: PostgresqlDatabaseCredentialsResponse | null;
 }
 
 /**
- * "Connection" tab: what a client needs to reach the instance. The port and the superuser's name
+ * "Endpoints" tab: what a client needs to reach the instance. The port and the superuser's name
  * are the same wherever it runs; the host and the password belong to one environment's machine and
  * its cluster.
  *
@@ -49,11 +49,11 @@ interface ConnectionWay {
  * that reaches nothing.
  */
 @Component({
-  selector: 'blcks-postgresql-standalone-connection',
+  selector: 'blcks-postgresql-standalone-endpoints',
   imports: [CopyButton, EnvironmentPicker, SecretValue],
-  templateUrl: './postgresql-standalone-connection.html',
+  templateUrl: './postgresql-standalone-endpoints.html',
 })
-export class PostgresqlStandaloneConnection {
+export class PostgresqlStandaloneEndpoints {
   private readonly translations = inject(Translations);
   protected readonly t = this.translations.messages;
 
@@ -72,22 +72,22 @@ export class PostgresqlStandaloneConnection {
   private readonly picked = signal<string | null>(null);
   private readonly selectedEnvironment = computed(
     () =>
-      this.picked() ?? this.environment() ?? this.service()?.connections[0]?.environmentId ?? null,
+      this.picked() ?? this.environment() ?? this.service()?.endpoints[0]?.environmentId ?? null,
   );
 
   /** The environments the instance runs in, as the shared picker takes them. */
   protected readonly choices = computed<ServiceEnvironment[]>(() =>
-    (this.service()?.connections ?? []).map((connection) => ({
-      deploymentId: connection.deployment,
-      environmentId: connection.environmentId,
-      environmentName: connection.environmentName,
+    (this.service()?.endpoints ?? []).map((endpoint) => ({
+      deploymentId: endpoint.deployment,
+      environmentId: endpoint.environmentId,
+      environmentName: endpoint.environmentName,
     })),
   );
 
-  protected readonly selected = computed<PostgresqlConnectionResponse | null>(
+  protected readonly selected = computed<PostgresqlEndpointResponse | null>(
     () =>
-      this.service()?.connections.find(
-        (connection) => connection.environmentId === this.selectedEnvironment(),
+      this.service()?.endpoints.find(
+        (endpoint) => endpoint.environmentId === this.selectedEnvironment(),
       ) ?? null,
   );
 
@@ -98,8 +98,8 @@ export class PostgresqlStandaloneConnection {
   protected readonly password = computed(() => this.selected()?.password || '-');
 
   /** The instance first, then a database per sub tab, in the order the environment lists them. */
-  protected readonly ways = computed<ConnectionWay[]>(() => [
-    { id: GENERAL, label: this.t().postgresql.connection.way.general, database: null },
+  protected readonly ways = computed<EndpointWay[]>(() => [
+    { id: GENERAL, label: this.t().postgresql.endpoints.way.general, database: null },
     ...(this.selected()?.databases ?? []).map((database) => ({
       id: `database:${database.name}`,
       label: database.name,
@@ -111,7 +111,7 @@ export class PostgresqlStandaloneConnection {
   private readonly opened = signal<string | null>(null);
 
   /** A database that was dropped while its sub tab was open falls back to the instance. */
-  protected readonly activeWay = computed<ConnectionWay>(() => {
+  protected readonly activeWay = computed<EndpointWay>(() => {
     const ways = this.ways();
     return ways.find((way) => way.id === this.opened()) ?? ways[0];
   });
@@ -119,13 +119,13 @@ export class PostgresqlStandaloneConnection {
   /** Who the open way connects as, and to which database; the two differ in both. */
   protected readonly description = computed(() => {
     const database = this.activeWay().database;
-    const messages = this.t().postgresql.connection;
+    const messages = this.t().postgresql.endpoints;
     return database
       ? this.translations.format(messages.describeDatabase, { database: database.name })
       : this.translations.format(messages.describeGeneral, { database: MAINTENANCE_DATABASE });
   });
 
-  protected openWay(way: ConnectionWay): void {
+  protected openWay(way: EndpointWay): void {
     this.opened.set(way.id);
   }
 

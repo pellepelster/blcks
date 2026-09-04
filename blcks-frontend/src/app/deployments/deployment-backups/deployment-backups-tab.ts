@@ -9,7 +9,7 @@ import { DeploymentStore } from '../deployment-store';
  * The "Backups" tab of a deployment's view: the repository of this one rollout's server.
  *
  * The endpoint answers every environment the instance runs in; this picks the one the deployment
- * is of and offers no choice, the way its log, metrics and connection tabs work. Which deployments
+ * is of and offers no choice, the way its log, metrics and endpoints tabs work. Which deployments
  * carry this tab is stated once, in the registration; see deployment-tabs.ts.
  */
 @Component({

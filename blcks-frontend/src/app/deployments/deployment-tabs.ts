@@ -44,11 +44,11 @@ export const DEPLOYMENT_TABS: readonly DeploymentTabRegistration[] = [
   },
   {
     // a host, a port and an account: what this type's clients need and no other type has
-    path: 'connection',
-    label: (messages) => messages.postgresql.view.tab.connection,
+    path: 'endpoints',
+    label: (messages) => messages.postgresql.view.tab.endpoints,
     component: () =>
-      import('./deployment-connection/deployment-connection-tab').then(
-        (m) => m.DeploymentConnectionTab,
+      import('./deployment-endpoints/deployment-endpoints-tab').then(
+        (m) => m.DeploymentEndpointsTab,
       ),
     appliesTo: (deployment) => deployment.service.type === POSTGRESQL_STANDALONE,
   },

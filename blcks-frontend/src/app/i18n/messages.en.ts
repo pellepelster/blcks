@@ -382,7 +382,7 @@ export const en = {
       errorText: 'Could not load the PostgreSQL service.',
       tab: {
         configuration: 'Configuration',
-        connection: 'Connection',
+        endpoints: 'Endpoints',
         connect: 'Connect',
         logs: 'Logs',
         metrics: 'Metrics',
@@ -417,8 +417,8 @@ export const en = {
         repository: 'Stored',
       },
     },
-    connection: {
-      errorText: 'Could not load the connection details.',
+    endpoints: {
+      errorText: 'Could not load the endpoints.',
       host: 'Host',
       port: 'Port',
       database: 'Database',

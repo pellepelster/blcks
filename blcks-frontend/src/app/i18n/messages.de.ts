@@ -351,7 +351,7 @@ export const de: Messages = {
       errorText: 'Der PostgreSQL-Service konnte nicht geladen werden.',
       tab: {
         configuration: 'Konfiguration',
-        connection: 'Verbindung',
+        endpoints: 'Endpunkte',
         connect: 'Verbinden',
         logs: 'Logs',
         metrics: 'Metriken',
@@ -384,8 +384,8 @@ export const de: Messages = {
         repository: 'Gespeichert',
       },
     },
-    connection: {
-      errorText: 'Die Verbindungsdaten konnten nicht geladen werden.',
+    endpoints: {
+      errorText: 'Die Endpunkte konnten nicht geladen werden.',
       host: 'Host',
       port: 'Port',
       database: 'Datenbank',

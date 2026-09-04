@@ -92,7 +92,7 @@ class PostgresqlStandaloneControllerTest
 
         /**
          * What a client needs to connect, apart from the passwords: those belong to one
-         * environment's cluster and come with its connection, once there is one.
+         * environment's cluster and come with its endpoint, once there is one.
          */
         @Test
         fun `a new service reports what it is reached as, and nowhere it is reached yet`() {
@@ -103,7 +103,7 @@ class PostgresqlStandaloneControllerTest
             response.superuser shouldBe PostgresqlStandaloneService.SUPERUSER
             response.port shouldBe PostgresqlStandaloneService.PORT
             // nothing deployed yet, so there is no machine to name and no password to report
-            response.connections.shouldBeEmpty()
+            response.endpoints.shouldBeEmpty()
         }
 
         @Test

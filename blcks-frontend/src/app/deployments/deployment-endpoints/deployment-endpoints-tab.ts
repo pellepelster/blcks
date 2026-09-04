@@ -1,12 +1,12 @@
 import { Component, computed, inject, signal } from '@angular/core';
 
 import { PostgresqlStandaloneControllerService, PostgresqlStandaloneResponse } from '../../api';
-import { PostgresqlStandaloneConnection } from '../../postgresql-standalone/postgresql-standalone-connection/postgresql-standalone-connection';
+import { PostgresqlStandaloneEndpoints } from '../../postgresql-standalone/postgresql-standalone-endpoints/postgresql-standalone-endpoints';
 import { loadOn } from '../../shared';
 import { DeploymentStore } from '../deployment-store';
 
 /**
- * The "Connection" tab of a deployment's view: what a client needs to reach this one rollout.
+ * The "Endpoints" tab of a deployment's view: what a client needs to reach this one rollout.
  *
  * The instance carries what is the same wherever it runs - the port, the superuser, its password -
  * and one host per environment it runs in, so the deployment's environment is what picks the host.
@@ -16,16 +16,16 @@ import { DeploymentStore } from '../deployment-store';
  * Which deployments carry this tab is stated once, in the registration; see deployment-tabs.ts.
  */
 @Component({
-  selector: 'blcks-deployment-connection-tab',
-  imports: [PostgresqlStandaloneConnection],
-  template: `<blcks-postgresql-standalone-connection
+  selector: 'blcks-deployment-endpoints-tab',
+  imports: [PostgresqlStandaloneEndpoints],
+  template: `<blcks-postgresql-standalone-endpoints
     [service]="service()"
     [loading]="loading()"
     [loadError]="loadError()"
     [environment]="environment()"
   />`,
 })
-export class DeploymentConnectionTab {
+export class DeploymentEndpointsTab {
   private readonly store = inject(DeploymentStore);
   private readonly services = inject(PostgresqlStandaloneControllerService);
 

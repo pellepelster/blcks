@@ -159,6 +159,14 @@ environment. A domain has one assignment or none. The environment does not have 
 have a deployment: you assign a domain before the first rollout, and the domain shows
 the maintenance page until the environment has a deployment.
 
+**endpoint** - One address at which a service is reached, in one environment. A
+service that runs in more than one environment has one endpoint for each. The
+console shows the endpoints of a service on its **Endpoints** tab: for `pages` the
+addresses that serve the site, and for `postgresql-standalone` the host, the port
+and the accounts of that environment's cluster. Do not write **connection** for
+this; a connection is what a client makes to an endpoint, and **connect** is the
+tunnel feature.
+
 **service domain** - The name that blcks gives to a service of its own, with the
 shape `<service>.<environment>.<tenant>.<root domain>`. blcks makes the name when
 it rolls the service out, and the tenant does not own it and does not select it. A
@@ -355,4 +363,5 @@ the admin API, where a person types names.
 | export, backup   | takeout     | A takeout is the archive that a tenant asks for.        |
 | slug, key        | resource id | The short id of an entity is a resource id.             |
 | credentials      | secret      | A stored, encrypted value is a secret.                  |
+| connection       | endpoint    | An address at which a service is reached is an endpoint.|
 | bucket path      | blob path   | A file in the binary storage has a blob path.           |
