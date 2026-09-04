@@ -1,17 +1,22 @@
 package de.solidblocks.cloud.controller.service
 
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.controller.jobs.DisableJobs
+import de.solidblocks.cloud.controller.service.model.DeploymentPlacement
 import de.solidblocks.cloud.controller.service.model.ServiceLinkConfiguration
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.model.extension.ModelTestbed
+import de.solidblocks.cloud.model.providers.ProviderEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
+import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.core.secret.SecretService
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.maps.shouldContainExactly
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -44,6 +49,7 @@ class ServiceLinkServiceTest
             fixture: ModelTestbed.ServiceFixture,
             name: String,
             databases: List<String> = emptyList(),
+            server: EnvironmentServerEntity? = fixture.server,
         ): ServiceEntity {
             val service =
                 modelTestbed.servicesRepository.create(
@@ -69,7 +75,7 @@ class ServiceLinkServiceTest
                     service.id,
                     fixture.environment.id,
                     adminPermissions(),
-                    fixture.server.id,
+                    server?.id,
                 )
 
             secretService.create(SecretType.ServicePostgresqlSuperuserPassword, serviceEnvironment.id, "super-secret")
@@ -183,5 +189,159 @@ class ServiceLinkServiceTest
             shouldThrow<IllegalStateException> {
                 serviceLinkService.variables(source, links, adminPermissions())
             }.message shouldContain "links to unknown service"
+        }
+
+        /** A machine of a provider of its own, so two of them are two `providers` rows. */
+        private fun machine(
+            modelTestbed: ModelTestbed,
+            fixture: ModelTestbed.ServiceFixture,
+            name: String,
+        ): Pair<ProviderEntity, EnvironmentServerEntity> {
+            val serverType = modelTestbed.serverTypeFixture()
+            return serverType.provider to
+                modelTestbed.environmentServersRepository.create(
+                    serverType.serverType.id,
+                    name,
+                    fixture.environment.id,
+                    adminPermissions(),
+                )
+        }
+
+        /** The target as a service that runs in the fixture's environment. */
+        private fun deploy(
+            modelTestbed: ModelTestbed,
+            fixture: ModelTestbed.ServiceFixture,
+            target: ServiceEntity,
+        ) = modelTestbed.deploymentsRepository.create(target.id, fixture.environment.id, adminPermissions(), version = 0)
+
+        private fun placement(
+            fixture: ModelTestbed.ServiceFixture,
+            provider: ProviderEntity?,
+        ) = DeploymentPlacement(fixture.environment, provider)
+
+        @Test
+        fun `a link to a target in the same environment on the same provider is allowed`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture(pinServer = false)
+            val target = postgres(modelTestbed, fixture, "database-1")
+            deploy(modelTestbed, fixture, target)
+
+            serviceLinkService
+                .validatePlacement(
+                    fixture.service,
+                    link(target, "connection"),
+                    placement(fixture, fixture.provider),
+                    "links",
+                    adminPermissions(),
+                ).shouldBeEmpty()
+        }
+
+        @Test
+        fun `a link to a target on a machine of another provider is refused`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture(pinServer = false)
+            val (other, server) = machine(modelTestbed, fixture, "other-provider-server")
+            val target = postgres(modelTestbed, fixture, "database-1", server = server)
+            deploy(modelTestbed, fixture, target)
+
+            val errors =
+                serviceLinkService.validatePlacement(
+                    fixture.service,
+                    link(target, "connection"),
+                    placement(fixture, fixture.provider),
+                    "links",
+                    adminPermissions(),
+                )
+
+            errors.single().code shouldBe ErrorCodes.LINK_PROVIDER_MISMATCH
+            errors.single().field shouldBe "links"
+            errors.single().message shouldContain "the same provider"
+            errors.single().message shouldContain other.name.name
+        }
+
+        @Test
+        fun `a link to a target that does not run in the environment is refused`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture(pinServer = false)
+            // the pair exists, which is the state an undeploy leaves behind - but nothing runs
+            val target = postgres(modelTestbed, fixture, "database-1")
+
+            val errors =
+                serviceLinkService.validatePlacement(
+                    fixture.service,
+                    link(target, "connection"),
+                    placement(fixture, fixture.provider),
+                    "links",
+                    adminPermissions(),
+                )
+
+            errors.single().code shouldBe ErrorCodes.LINK_NOT_IN_ENVIRONMENT
+            errors.single().message shouldContain "does not run in environment"
+        }
+
+        @Test
+        fun `a target that runs on no machine is not held to the provider rule`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture(pinServer = false)
+            val target = postgres(modelTestbed, fixture, "database-1", server = null)
+            deploy(modelTestbed, fixture, target)
+
+            serviceLinkService
+                .validatePlacement(
+                    fixture.service,
+                    link(target, "connection"),
+                    placement(fixture, fixture.provider),
+                    "links",
+                    adminPermissions(),
+                ).shouldBeEmpty()
+        }
+
+        @Test
+        fun `a service that runs on no machine of its own is not held to the provider rule`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture(pinServer = false)
+            val (_, server) = machine(modelTestbed, fixture, "other-provider-server")
+            val target = postgres(modelTestbed, fixture, "database-1", server = server)
+            deploy(modelTestbed, fixture, target)
+
+            serviceLinkService
+                .validatePlacement(
+                    fixture.service,
+                    link(target, "connection"),
+                    placement(fixture, null),
+                    "links",
+                    adminPermissions(),
+                ).shouldBeEmpty()
+        }
+
+        @Test
+        fun `every link that cannot be resolved is named`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture(pinServer = false)
+            val (_, server) = machine(modelTestbed, fixture, "other-provider-server")
+            val elsewhere = postgres(modelTestbed, fixture, "database-1", server = server)
+            deploy(modelTestbed, fixture, elsewhere)
+            val undeployed = postgres(modelTestbed, fixture, "database-2")
+
+            val errors =
+                serviceLinkService.validatePlacement(
+                    fixture.service,
+                    link(elsewhere, "connection") + link(undeployed, "connection"),
+                    placement(fixture, fixture.provider),
+                    "links",
+                    adminPermissions(),
+                )
+
+            errors.map { it.code } shouldContainExactly
+                listOf(ErrorCodes.LINK_PROVIDER_MISMATCH, ErrorCodes.LINK_NOT_IN_ENVIRONMENT)
+        }
+
+        @Test
+        fun `a link to a service that no longer exists is left to the configuration validation`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture(pinServer = false)
+            val links = listOf(ServiceLinkConfiguration(ServiceId(UUID.randomUUID()), setOf("connection")))
+
+            serviceLinkService
+                .validatePlacement(
+                    fixture.service,
+                    links,
+                    placement(fixture, fixture.provider),
+                    "links",
+                    adminPermissions(),
+                ).shouldBeEmpty()
         }
     }

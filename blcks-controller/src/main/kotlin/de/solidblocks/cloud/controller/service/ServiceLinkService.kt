@@ -1,12 +1,17 @@
 package de.solidblocks.cloud.controller.service
 
+import de.solidblocks.base.ErrorCodes
+import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.backend.deployment.DeploymentService
+import de.solidblocks.cloud.backend.server.ServerService
+import de.solidblocks.cloud.controller.service.model.DeploymentPlacement
 import de.solidblocks.cloud.controller.service.model.ServiceLinkConfiguration
 import de.solidblocks.cloud.controller.service.model.ServiceLinkVariable
 import de.solidblocks.cloud.controller.service.model.ServiceLinkVariableGroup
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
+import de.solidblocks.cloud.model.providers.ProviderEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
 import org.springframework.context.annotation.Lazy
@@ -17,6 +22,7 @@ class ServiceLinkService(
     @Lazy private val serviceService: ServiceService,
     @Lazy private val serviceManagerRegistry: ServiceManagerRegistry,
     @Lazy private val deploymentService: DeploymentService,
+    @Lazy private val serverService: ServerService,
 ) {
     data class RenderedGroup(
         val group: ServiceLinkVariableGroup,
@@ -99,4 +105,67 @@ class ServiceLinkService(
                 }
             }.toMap()
     }
+
+    /**
+     * The links of [service] that a rollout at [placement] could not resolve.
+     *
+     * A link publishes the address of the target's machine (see `linkVariableValues`), and that
+     * address only routes from a machine in the same environment at the same provider: a private
+     * network belongs to one provider, and an environment does not reach into another. A link
+     * across either boundary gives the linking service a host that it cannot open.
+     *
+     * Neither condition is a property of a service. A service reaches an environment only through a
+     * deployment, so this is answered when a rollout says where it goes, and not when the link is
+     * configured. Every link is read, so one refusal names each link that is wrong.
+     *
+     * [attribute] is the configuration attribute the links come from, which the errors name.
+     */
+    fun validatePlacement(
+        service: ServiceEntity,
+        links: List<ServiceLinkConfiguration>,
+        placement: DeploymentPlacement,
+        attribute: String,
+        permissions: ResourcePermissions,
+    ): List<ErrorMessage> =
+        links.mapNotNull { link ->
+            // A link to a service that is gone is refused when the link is saved, not here.
+            val target = serviceService.get(link.target, permissions) ?: return@mapNotNull null
+
+            val targetDeployment =
+                deploymentService
+                    .listActive(target.id, permissions)
+                    .singleOrNull { it.environment.id == placement.environment.id }
+                    // The same question [variables] asks at rollout, so the two cannot disagree. The
+                    // pair outlives an undeploy, so the pair alone would answer for a service that
+                    // no longer runs there.
+                    ?: return@mapNotNull ErrorMessage(
+                        ErrorCodes.LINK_NOT_IN_ENVIRONMENT,
+                        attribute,
+                        "${service.logText()} links to ${target.logText()}, which does not run in " +
+                            "${placement.environment.logText()}; deploy the linked service in that environment first",
+                    )
+
+            // The rule compares two machines. A side that runs on none has no provider, and it
+            // publishes no machine address either, so there is nothing that cannot be reached.
+            val provider = placement.provider ?: return@mapNotNull null
+            val targetProvider = providerOf(targetDeployment, permissions) ?: return@mapNotNull null
+
+            if (targetProvider.id == provider.id) {
+                null
+            } else {
+                ErrorMessage(
+                    ErrorCodes.LINK_PROVIDER_MISMATCH,
+                    attribute,
+                    "${service.logText()} runs at ${provider.logText()} and links to ${target.logText()}, which " +
+                        "runs at ${targetProvider.logText()}; two services can only link when they run at the " +
+                        "same provider",
+                )
+            }
+        }
+
+    /** The provider of the machine [deployment] reached, or null when it reached none. */
+    private fun providerOf(
+        deployment: DeploymentEntity,
+        permissions: ResourcePermissions,
+    ): ProviderEntity? = deployment.server?.let { serverService.get(it.id, permissions)?.serverType?.provider }
 }

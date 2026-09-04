@@ -10,6 +10,7 @@ import de.solidblocks.cloud.backend.log.ActivityLogMessage
 import de.solidblocks.cloud.backend.metrics.MetricsRange
 import de.solidblocks.cloud.backend.takeout.TakeoutZipSink
 import de.solidblocks.cloud.controller.service.model.DeploymentHealthContext
+import de.solidblocks.cloud.controller.service.model.DeploymentPlacement
 import de.solidblocks.cloud.controller.service.model.MetricChartDefinition
 import de.solidblocks.cloud.controller.service.model.ServiceConnectPort
 import de.solidblocks.cloud.controller.service.model.ServiceFrontendConfiguration
@@ -42,9 +43,16 @@ interface ServiceManager {
         configuration: Map<String, Any>,
     ): List<ErrorMessage> = emptyList()
 
+    /**
+     * What the version being rolled out has to satisfy before it is rolled out, given [placement] -
+     * the environment the rollout goes into and the provider of the machine it will use.
+     *
+     * Called before the pair and its machine are made, so a refusal here costs nothing.
+     */
     fun validateOnDeploy(
         service: ServiceEntity,
         configuration: Map<String, Any>,
+        placement: DeploymentPlacement,
     ): List<ErrorMessage> = emptyList()
 
     fun afterCreate(
