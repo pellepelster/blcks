@@ -96,11 +96,14 @@ abstract class ServiceDeploymentIntegrationTestBase(
         }
 
         /**
-         * Where the events go, for the port a subclass claimed. The callback plugin runs on the
+         * Where the api answers, for the port a subclass claimed. The callback plugin runs on the
          * control node - this machine, beside the test - not on the machine being provisioned, so
          * localhost is right; what the default gets wrong here is only the port.
+         *
+         * A test whose machine has to reach the api itself needs the address of a bridge instead
+         * (see `LibVirtStack.properties`), because localhost on that machine is that machine.
          */
-        fun ansibleEventsUrl(port: Int) = "http://localhost:$port/api/v1/ansible/events"
+        fun baseAddress(port: Int) = "localhost:$port"
 
         /** Issuer and audience the real decoder enforces, from the same properties it reads. */
         private const val ISSUER = "http://localhost:8081/realms/blcks"

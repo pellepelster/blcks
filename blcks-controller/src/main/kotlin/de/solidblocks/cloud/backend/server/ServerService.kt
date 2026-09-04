@@ -1,7 +1,7 @@
 package de.solidblocks.cloud.backend.server
 
 import de.solidblocks.base.RandomSecrets
-import de.solidblocks.base.SolidblocksAddressesConfiguration
+import de.solidblocks.base.SolidblocksApiAddresses
 import de.solidblocks.base.SolidblocksServersConfiguration
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServerId
@@ -87,7 +87,7 @@ class ServerService(
     private val jobManager: JobManager,
     private val serversConfiguration: SolidblocksServersConfiguration,
     // where a machine posts the sbom of what it has installed
-    private val addressesConfiguration: SolidblocksAddressesConfiguration,
+    private val apiAddresses: SolidblocksApiAddresses,
     // lazy: the factories report applied addresses back through this service
     @Lazy private val serverResourcesFactoryRegistry: ServerResourcesFactoryRegistry,
     // lazy: connect resolves a machine through this service, and this service builds the
@@ -340,8 +340,8 @@ class ServerService(
     private fun sbomReport(server: EnvironmentServerEntity) =
         apiSecret(server.id, adminPermissions())?.let {
             SbomReportConfig(
-                cycloneDxUrl = addressesConfiguration.cycloneDxReportUrl,
-                spdxUrl = addressesConfiguration.spdxReportUrl,
+                cycloneDxUrl = apiAddresses.cycloneDxReportUrl,
+                spdxUrl = apiAddresses.spdxReportUrl,
                 apiToken = it,
             )
         }
