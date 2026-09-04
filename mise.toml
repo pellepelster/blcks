@@ -267,7 +267,7 @@ description = "Production build of the Angular frontend"
 dir = "{{config_root}}/blcks-frontend"
 run = "npm run build -- --configuration production,dev"
 
-[tasks."dev:cli:build"]
+[tasks."dev:cli:build:host"]
 description = "Build the connect CLI for the host platform"
 dir = "{{config_root}}/blcks-cli"
 run = "go build -o build/blcks-cli ."
@@ -275,7 +275,7 @@ run = "go build -o build/blcks-cli ."
 # The release artifacts. One binary per platform, all of them from this host: the CLI is
 # pure go (the wireguard peer is a userspace stack, nothing links against libc), so CGO_ENABLED=0
 # cross builds without a toolchain for the target.
-[tasks."dev:cli:build:all"]
+[tasks."dev:cli:build"]
 description = "Build the connect CLI for linux, macOS and windows"
 dir = "{{config_root}}/blcks-cli"
 env = { CGO_ENABLED = "0" }
