@@ -17,7 +17,12 @@ function service(endpoints: JavaSpringEndpointResponse[]): JavaSpringResponse {
     structuredLogging: false,
     links: [],
     environmentStatus: [],
-    capabilities: { requiresServer: true, supportsTakeout: false, supportsHealthCheck: true },
+    capabilities: {
+      requiresServer: true,
+      supportsTakeout: false,
+      supportsHealthCheck: true,
+      supportsSecretRotation: false,
+    },
     endpoints,
   } as JavaSpringResponse;
 }

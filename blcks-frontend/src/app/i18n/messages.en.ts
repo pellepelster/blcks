@@ -727,6 +727,30 @@ export const en = {
       failed: 'Could not deploy.',
       allDeployments: 'Go to deployments',
     },
+    rotateSecrets: {
+      action: 'Rotate secrets…',
+      /** Header of the environment menu the button opens: where the secrets belong. */
+      inEnvironment: 'In environment',
+      title: 'Rotate the secrets of {service} in {environment}',
+      intro:
+        'This makes a new generation of every secret the service keeps in this environment, and a configuration version that carries them.',
+      /** What a type whose secrets live on its machine costs; the rotation reaches it on the next deployment. */
+      warningOnDeploy:
+        'Anything that connects with the current credentials keeps working until you deploy the new version, and stops working after that. Update your clients.',
+      /** What a page costs: its keys publish through blcks itself, so the old one stops at once. */
+      warningImmediate:
+        'The current publish key stops working immediately. Update the deployment target in your site configuration before you publish again.',
+      neverDeployed: 'never deployed here',
+      notRunning: 'not running',
+      errorText: 'Could not read the environments.',
+      emptyText: 'There are no environments to rotate secrets in.',
+      submit: 'Rotate secrets',
+      submitting: 'Rotating…',
+      rotated: 'The secrets of {environment} were rotated. Version {version} carries them.',
+      deployHint:
+        'What runs there still uses the secrets it was deployed with. Deploy the new version to put the new ones in place.',
+      failed: 'Could not rotate the secrets.',
+    },
     view: {
       notFound: 'Service not found.',
       artifact: {

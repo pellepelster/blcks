@@ -2,9 +2,13 @@ package de.solidblocks.cloud.controller.service
 
 import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
+import de.solidblocks.base.RandomSecrets
 import de.solidblocks.base.SolidblocksServicesConfiguration
+import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantId
+import de.solidblocks.cloud.backend.deployment.DeploymentService
+import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
 import de.solidblocks.cloud.controller.jobs.JobManager
@@ -20,8 +24,10 @@ import de.solidblocks.cloud.model.services.ServiceDeleteResult
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.services.ServiceLinksRepository
 import de.solidblocks.cloud.model.services.ServicesRepository
+import de.solidblocks.core.secret.SecretService
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
+import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -34,6 +40,10 @@ class ServiceService(
     private val serviceManagerRegistry: ServiceManagerRegistry,
     private val jobManager: JobManager,
     private val activityLogService: ActivityLogService,
+    private val environmentService: EnvironmentService,
+    private val secretService: SecretService,
+    // lazy: the deployment service owns the service/environment pair and depends on this one
+    @param:Lazy private val deploymentService: DeploymentService,
     private val servicesConfiguration: SolidblocksServicesConfiguration,
 ) {
     private val logger = KotlinLogging.logger {}
@@ -150,6 +160,95 @@ class ServiceService(
 
         return service
     }
+
+    /**
+     * Mints the next generation of every secret the type keeps for the service in [environment],
+     * and writes a configuration version that carries them.
+     *
+     * The version bump is the whole of what makes the rotation reachable. A deployment pins the
+     * generations it rolled out with (ADR 0005), so the running one keeps answering with the
+     * secrets its machine was given - which is what stops a rotation from reporting a healthy
+     * service broken. What rolls the new secrets out is the deployment of the version written
+     * here, and a redeploy of the version already running is refused, so without a version of its
+     * own a rotation would have no way to reach the machine at all.
+     *
+     * The document is the current one, written again: nothing about the configuration changed, and
+     * a version is what a deployment can be pinned to. The references of that version are recorded
+     * like any other version's, so a deployment of it finds the artifact and the links the one
+     * before it had.
+     *
+     * Rotating an environment the service has never run in is refused rather than quietly minting
+     * secrets for a pair that does not exist. Null when [permissions] cannot see the service.
+     */
+    @Transactional
+    fun rotateSecrets(
+        id: ServiceId,
+        environment: EnvironmentId,
+        permissions: ResourcePermissions,
+    ): SecretRotation? {
+        val service = servicesRepository.get(id, permissions) ?: return null
+        val manager = requireManager(service.type)
+
+        if (!manager.supportsSecretRotation) {
+            refuse(
+                ErrorCodes.SECRET_ROTATION_NOT_SUPPORTED,
+                "service type '${service.type}' keeps no secrets of its own, so there is nothing to rotate",
+            )
+        }
+
+        val environmentEntity =
+            environmentService.get(environment, permissions)
+                ?: refuse(ErrorCodes.UNKNOWN_ENVIRONMENT, "environment '${environment.uuid}' is not one of this account's")
+
+        val serviceEnvironment =
+            deploymentService.serviceEnvironment(id, environment, permissions)
+                ?: refuse(
+                    ErrorCodes.SERVICE_NOT_IN_ENVIRONMENT,
+                    "service '${service.name.name}' has never run in environment '${environmentEntity.name.name}', " +
+                        "so it holds no secrets there",
+                )
+
+        val configuration = servicesRepository.getConfiguration(id, permissions) ?: emptyMap()
+        val secrets = manager.secrets(serviceEnvironment, configuration)
+
+        secrets.forEach {
+            // A secret the pair never got - a role added to the configuration after the last
+            // deployment - is created rather than rotated: there is no generation to retire, and
+            // refusing the whole rotation over one of them helps nobody.
+            if (secretService.get(it, serviceEnvironment.id) == null) {
+                secretService.create(it, serviceEnvironment.id, RandomSecrets.urlSafeToken())
+            } else {
+                secretService.rotate(it, serviceEnvironment.id, RandomSecrets.urlSafeToken())
+            }
+        }
+
+        val updated =
+            servicesRepository.update(id, configuration, permissions)
+                ?: throw IllegalStateException("${service.logText()} could not be given a version for its rotated secrets")
+        val version =
+            updated.configurationVersion
+                ?: throw IllegalStateException("${service.logText()} was updated without a configuration version")
+
+        linkReferences(updated.service, version, manager, configuration)
+
+        // A rotation retires what the clients of the service hold, so it is a warning and not
+        // information. The secret names stay out of the line: the count says what happened, and a
+        // name of a parameterised password would put a role name into the log for nothing.
+        activityLogService.log(
+            updated.service,
+            ActivityLogSeverity.warning,
+            "${secrets.size} secret(s) of ${service.logText()} rotated in ${environmentEntity.logText()}; " +
+                "configuration version $version carries them, deploy it to roll them out",
+        )
+
+        return SecretRotation(version, secrets.size)
+    }
+
+    /** What a rotation did: the version that carries the new secrets, and how many it made. */
+    data class SecretRotation(
+        val version: Int,
+        val secrets: Int,
+    )
 
     /**
      * The repository settles what a soft delete implies - an active deployment or a link refuses

@@ -16,6 +16,7 @@ function deployment(
         requiresServer: true,
         supportsTakeout: false,
         supportsHealthCheck: true,
+        supportsSecretRotation: false,
         ...capabilities,
       },
     },

@@ -117,6 +117,18 @@ class DeploymentService(
         permissions: ResourcePermissions,
     ): DeploymentEntity? = deploymentsRepository.get(id, permissions)
 
+    /**
+     * The service/environment pair, or null while the service has never been deployed into the
+     * environment. The pair owns what outlives a rollout - the placement and the secrets - and this
+     * service owns the row, so a caller that needs the pair asks here rather than for the
+     * repository.
+     */
+    fun serviceEnvironment(
+        service: ServiceId,
+        environment: EnvironmentId,
+        permissions: ResourcePermissions,
+    ): ServiceEnvironmentEntity? = serviceEnvironmentsRepository.get(service, environment, permissions)
+
     /** The deployment by the id it is known by outside the database; null when [permissions] cannot see it. */
     fun get(
         id: DeploymentResourceId,

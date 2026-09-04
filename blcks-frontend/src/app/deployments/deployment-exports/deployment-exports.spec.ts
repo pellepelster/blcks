@@ -42,7 +42,12 @@ function deployment(id: string, environment: string, name: string): DeploymentRe
       id: SERVICE,
       name: 'blog',
       type: 'postgresql-standalone',
-      capabilities: { requiresServer: false, supportsTakeout: true, supportsHealthCheck: false },
+      capabilities: {
+        requiresServer: false,
+        supportsTakeout: true,
+        supportsHealthCheck: false,
+        supportsSecretRotation: false,
+      },
     },
     environment: { id: environment, name, tenant: 'acme' },
     version: 1,

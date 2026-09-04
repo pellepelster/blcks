@@ -44,7 +44,9 @@ class ServiceManagerRegistry(
      * do is here rather than at each of the callers reading a manager that might be null.
      */
     fun capabilities(type: String): ServiceCapabilities =
-        byType(type)?.let { ServiceCapabilities(it.requiresServer, it.supportsTakeout, it.supportsHealthCheck) }
+        byType(type)?.let {
+            ServiceCapabilities(it.requiresServer, it.supportsTakeout, it.supportsHealthCheck, it.supportsSecretRotation)
+        }
             ?: ServiceCapabilities.UNKNOWN_TYPE
 
     fun frontendConfigurations(): List<ServiceFrontendConfiguration> = managers.map { withStandardSections(it.frontendConfiguration) }

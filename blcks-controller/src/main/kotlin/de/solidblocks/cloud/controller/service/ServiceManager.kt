@@ -195,6 +195,16 @@ interface ServiceManager {
 
     val supportsTakeout: Boolean get() = false
 
+    /**
+     * Whether this type keeps secrets a tenant may rotate, which is what decides if the console
+     * offers the action.
+     *
+     * A type that says so has its whole [secrets] list rotated at once, by `ServiceService`: the
+     * rotation is the same work for every type - mint the next generation of each - and only the
+     * list differs. A type with nothing in that list has nothing to rotate and says false.
+     */
+    val supportsSecretRotation: Boolean get() = false
+
     fun createTakeout(
         deployment: DeploymentEntity,
         zip: TakeoutZipSink,
