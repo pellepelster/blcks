@@ -860,7 +860,10 @@ class PostgresqlStandaloneLibVirtIntegrationTest
                     .firstOrNull { it["environmentId"].asText() == environment }
 
             return BackupsView(
-                reachable = entry != null && entry["error"].let { it == null || it.isNull },
+                // the value of the flag, not whether it is there: `error` is a non-null Boolean on
+                // the response, so it is always present and reading it for presence made an
+                // instance that answered look unreachable
+                reachable = entry != null && !entry["error"].asBoolean(),
                 // code 0 is a repository pgBackRest read and found in order; see
                 // PostgresqlBackupStatusResponse for the rest
                 ok =
