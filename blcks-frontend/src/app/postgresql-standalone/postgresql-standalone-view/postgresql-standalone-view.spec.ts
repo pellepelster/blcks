@@ -70,7 +70,7 @@ describe('PostgresqlStandaloneView', () => {
     version: 17,
     port: 5432,
     superuser: 'rds',
-    connections: [
+    endpoints: [
       {
         environmentId: 'env-default',
         environmentName: 'default',
@@ -143,7 +143,7 @@ describe('PostgresqlStandaloneView', () => {
     );
     expect(tabs).toEqual([
       'Configuration',
-      'Connection',
+      'Endpoints',
       'Connect',
       'Logs',
       'Metrics',
@@ -202,14 +202,14 @@ describe('PostgresqlStandaloneView', () => {
   });
 
   /** A service runs in more than one environment at once, and those are different machines. */
-  it('offers the environments on the connection tab and shows the chosen one', async () => {
+  it('offers the environments on the endpoints tab and shows the chosen one', async () => {
     const harness = await RouterTestingHarness.create(
-      '/services/postgresql-standalone/1/connection',
+      '/services/postgresql-standalone/1/endpoints',
     );
 
     flushCommon({
       ...SERVICE,
-      connections: [
+      endpoints: [
         {
           environmentId: 'env-prod',
           environmentName: 'prod',
@@ -256,9 +256,9 @@ describe('PostgresqlStandaloneView', () => {
     expect(el.textContent).not.toContain('prod-secret');
   });
 
-  it('shows the connection details on the connection tab', async () => {
+  it('shows the endpoint details on the endpoints tab', async () => {
     const harness = await RouterTestingHarness.create(
-      '/services/postgresql-standalone/1/connection',
+      '/services/postgresql-standalone/1/endpoints',
     );
 
     flushCommon();
@@ -275,7 +275,7 @@ describe('PostgresqlStandaloneView', () => {
     // the instance first, then one sub tab per database it holds
     expect(ways(el)).toEqual(['General', 'orders']);
     expect(
-      el.querySelector('blcks-postgresql-standalone-connection button.nav-link.active')
+      el.querySelector('blcks-postgresql-standalone-endpoints button.nav-link.active')
         ?.textContent,
     ).toContain('General');
   });
@@ -289,7 +289,7 @@ describe('PostgresqlStandaloneView', () => {
 
     flushCommon({
       ...SERVICE,
-      connections: [
+      endpoints: [
         {
           environmentId: 'env-prod',
           environmentName: 'prod',
@@ -441,7 +441,7 @@ describe('PostgresqlStandaloneView', () => {
   /** A password on screen is read by whoever is behind the reader; see the shared secret value. */
   it('hides the superuser password until the reader asks for it', async () => {
     const harness = await RouterTestingHarness.create(
-      '/services/postgresql-standalone/1/connection',
+      '/services/postgresql-standalone/1/endpoints',
     );
 
     flushCommon();
@@ -459,14 +459,14 @@ describe('PostgresqlStandaloneView', () => {
   /** An application connects with the account blcks made with the database, not the superuser. */
   it('holds every database on a sub tab of its own', async () => {
     const harness = await RouterTestingHarness.create(
-      '/services/postgresql-standalone/1/connection',
+      '/services/postgresql-standalone/1/endpoints',
     );
 
     flushCommon();
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;
-    const tabs = el.querySelectorAll('blcks-postgresql-standalone-connection button.nav-link');
+    const tabs = el.querySelectorAll('blcks-postgresql-standalone-endpoints button.nav-link');
     (tabs[1] as HTMLButtonElement).click();
     harness.detectChanges();
 
@@ -485,7 +485,7 @@ describe('PostgresqlStandaloneView', () => {
   /** The ways of connecting this tab offers, in the order it offers them. */
   function ways(el: HTMLElement): (string | undefined)[] {
     return Array.from(
-      el.querySelectorAll('blcks-postgresql-standalone-connection button.nav-link'),
+      el.querySelectorAll('blcks-postgresql-standalone-endpoints button.nav-link'),
     ).map((way) => way.textContent?.trim());
   }
 
@@ -557,7 +557,7 @@ describe('PostgresqlStandaloneView', () => {
   it('says there is no log while the service was never deployed', async () => {
     const harness = await RouterTestingHarness.create('/services/postgresql-standalone/1/logs');
 
-    flushCommon({ ...SERVICE, connections: [] });
+    flushCommon({ ...SERVICE, endpoints: [] });
     flushDeployments([]);
     harness.detectChanges();
 
@@ -568,12 +568,12 @@ describe('PostgresqlStandaloneView', () => {
 
   it('says the instance has no address while nothing is deployed', async () => {
     const harness = await RouterTestingHarness.create(
-      '/services/postgresql-standalone/1/connection',
+      '/services/postgresql-standalone/1/endpoints',
     );
 
     flushCommon({
       ...SERVICE,
-      connections: [
+      endpoints: [
         {
           environmentId: 'env-default',
           environmentName: 'default',

@@ -12,13 +12,13 @@ import de.solidblocks.cloud.controller.service.model.ServiceEnvironmentStatusRes
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.CreatePostgresqlStandaloneRequest
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlBackupsResponse
-import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlConnectionResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseConfiguration
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseCredentialsResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseUserConfiguration
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseUserCredentialsResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseUserResponse
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlEndpointResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.UpdatePostgresqlStandaloneRequest
@@ -255,7 +255,7 @@ class PostgresqlStandaloneController(
             port = PostgresqlStandaloneService.PORT,
             superuser = PostgresqlStandaloneService.SUPERUSER,
             // what the service is configured to hold; the passwords go with each environment's
-            // own cluster and are read per connection below
+            // own cluster and are read per endpoint below
             databases =
                 config.databases.map { database ->
                     PostgresqlDatabaseResponse(
@@ -265,10 +265,10 @@ class PostgresqlStandaloneController(
                         database.users.map { PostgresqlDatabaseUserResponse(it.name, it.admin, it.read, it.write) },
                     )
                 },
-            connections =
+            endpoints =
                 deployments
                     .map { deployment ->
-                        PostgresqlConnectionResponse(
+                        PostgresqlEndpointResponse(
                             environmentId =
                                 deployment.environment.id.uuid
                                     .toString(),

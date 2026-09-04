@@ -3,7 +3,7 @@ import { Routes } from '@angular/router';
 import { SectionOutlet } from '../shared';
 import { PostgresqlStandaloneBackupsTab } from './postgresql-standalone-backups/postgresql-standalone-backups-tab';
 import { PostgresqlStandaloneConfiguration } from './postgresql-standalone-configuration/postgresql-standalone-configuration';
-import { PostgresqlStandaloneConnectionTab } from './postgresql-standalone-connection/postgresql-standalone-connection-tab';
+import { PostgresqlStandaloneEndpointsTab } from './postgresql-standalone-endpoints/postgresql-standalone-endpoints-tab';
 import { PostgresqlStandaloneEditor } from './postgresql-standalone-editor/postgresql-standalone-editor';
 import { PostgresqlStandaloneExports } from './postgresql-standalone-exports/postgresql-standalone-exports';
 import { PostgresqlStandaloneList } from './postgresql-standalone-list/postgresql-standalone-list';
@@ -15,7 +15,7 @@ import { ServiceConnect } from '../services/service-connect/service-connect';
 
 // Type-scoped section under /services/postgresql-standalone: the list, and the read-only view at
 // /services/postgresql-standalone/:id whose tabs are child routes rendered in the view shell's
-// outlet - `configuration` is what the instance is, `connection` is what a client needs to reach
+// outlet - `configuration` is what the instance is, `endpoints` is what a client needs to reach
 // it, `logs` is what it says while it runs, `backups` is what its repository holds, and
 // `exports` is a takeout of what it holds.
 //
@@ -38,7 +38,7 @@ export const postgresqlStandaloneRoutes: Routes = [
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'configuration' },
       { path: 'configuration', component: PostgresqlStandaloneConfiguration },
-      { path: 'connection', component: PostgresqlStandaloneConnectionTab },
+      { path: 'endpoints', component: PostgresqlStandaloneEndpointsTab },
       { path: 'connect', component: ServiceConnect },
       { path: 'logs', component: PostgresqlStandaloneLogs },
       { path: 'metrics', component: PostgresqlStandaloneMetrics },

@@ -22,12 +22,12 @@ data class PostgresqlStandaloneResponse(
     val version: Int,
     /** Where the instance listens on its machine. */
     val port: Int,
-    /** The superuser the role creates. Its password is per environment, in [connections]. */
+    /** The superuser the role creates. Its password is per environment, in [endpoints]. */
     val superuser: String,
     /**
      * The databases the instance holds, each owned by a role of the same name. What the service is
      * configured to hold, so it reads the same wherever it runs; the passwords that go with them
-     * belong to one environment's instance and are in [connections].
+     * belong to one environment's instance and are in [endpoints].
      */
     val databases: List<PostgresqlDatabaseResponse>,
     /**
@@ -36,7 +36,7 @@ data class PostgresqlStandaloneResponse(
      * is a list rather than the one address a reader would have to guess the origin of. Empty
      * while the service is deployed nowhere.
      */
-    val connections: List<PostgresqlConnectionResponse>,
+    val endpoints: List<PostgresqlEndpointResponse>,
     /**
      * What each environment this service runs in reports, by environment name; empty for a service
      * that runs nowhere. The service's own status and health are a constant - the jobs behind them
@@ -56,7 +56,7 @@ data class PostgresqlStandaloneResponse(
  * own: two machines, two superusers, two sets of roles. Reading them per environment is what keeps
  * a staging credential from opening the production instance.
  */
-data class PostgresqlConnectionResponse(
+data class PostgresqlEndpointResponse(
     val environmentId: String,
     val environmentName: String,
     val deployment: String,
@@ -109,7 +109,7 @@ data class PostgresqlDatabaseUserCredentialsResponse(
 )
 
 /**
- * The connections are read by the caller: they belong to whatever is deployed right now, and carry
+ * The endpoints are read by the caller: they belong to whatever is deployed right now, and carry
  * the passwords, which are secrets only the service manager decrypts.
  */
 fun ServiceEntity.toResponse(
@@ -117,7 +117,7 @@ fun ServiceEntity.toResponse(
     port: Int,
     superuser: String,
     databases: List<PostgresqlDatabaseResponse>,
-    connections: List<PostgresqlConnectionResponse>,
+    endpoints: List<PostgresqlEndpointResponse>,
     capabilities: ServiceCapabilitiesResponse,
     environmentStatus: List<ServiceEnvironmentStatusResponse>,
 ) = PostgresqlStandaloneResponse(
@@ -133,7 +133,7 @@ fun ServiceEntity.toResponse(
     port = port,
     superuser = superuser,
     databases = databases,
-    connections = connections,
+    endpoints = endpoints,
     capabilities = capabilities,
     environmentStatus = environmentStatus,
 )

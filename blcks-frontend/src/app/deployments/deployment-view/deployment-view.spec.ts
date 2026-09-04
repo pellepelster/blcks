@@ -126,7 +126,7 @@ describe('DeploymentView', () => {
   });
 
   /** A host, a port and an account are what this one type's clients need; see deployment-tabs.ts. */
-  it('offers the connection and the tunnel on a deployment of the type that has them', async () => {
+  it('offers the endpoints and the tunnel on a deployment of the type that has them', async () => {
     const harness = await RouterTestingHarness.create('/deployments/1');
 
     flushDeployment(
@@ -141,7 +141,7 @@ describe('DeploymentView', () => {
     const el = harness.fixture.nativeElement as HTMLElement;
     expect(
       Array.from(el.querySelectorAll('.tab-nav .nav-link')).map((tab) => tab.textContent?.trim()),
-    ).toEqual(['Logs', 'Metrics', 'Connection', 'Connect', 'Backups', 'Exports', 'Activity log']);
+    ).toEqual(['Logs', 'Metrics', 'Endpoints', 'Connect', 'Backups', 'Exports', 'Activity log']);
   });
 
   /**
@@ -150,7 +150,7 @@ describe('DeploymentView', () => {
    * went.
    */
   it('sends a reader who opened a tab this type has not to the first one it has', async () => {
-    const harness = await RouterTestingHarness.create('/deployments/1/connection');
+    const harness = await RouterTestingHarness.create('/deployments/1/endpoints');
 
     flushDeployment();
     harness.detectChanges();

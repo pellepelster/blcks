@@ -38,7 +38,7 @@ describe('the deployment tabs', () => {
     expect(DEPLOYMENT_TABS.map((tab) => tab.path)).toEqual([
       'logs',
       'metrics',
-      'connection',
+      'endpoints',
       'connect',
       'backups',
       'exports',
@@ -67,11 +67,11 @@ describe('the deployment tabs', () => {
   });
 
   /** A host, a port and an account are what this one type's clients need. */
-  it('offers the connection and the tunnel to the type whose clients need them', () => {
+  it('offers the endpoints and the tunnel to the type whose clients need them', () => {
     expect(paths(deployment('postgresql-standalone'))).toEqual([
       'logs',
       'metrics',
-      'connection',
+      'endpoints',
       'connect',
       'backups',
       'activity-log',
