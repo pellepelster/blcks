@@ -38,11 +38,22 @@ class BinaryApiResponse(
  * Calls the api the way a client does: over http, with an Authorization header the real filter
  * chain has to accept. Deliberately thin - no generated client, so a test states the wire format
  * it expects rather than inheriting it.
+ *
+ * [authorization] is asked for the header per request rather than once, because a bearer token
+ * expires: a deployment integration test polls the same client for as long as a machine takes to
+ * come up, which is longer than any sensible token lives. A real client refreshes in the same
+ * place, and one that did not would see the same 401 half way through.
  */
 class ApiClient(
     private val baseUrl: String,
-    private val authorization: String,
+    private val authorization: () -> String,
 ) {
+    /**
+     * For a header that never changes - the admin token, or a token a test minted itself to assert
+     * how the filter chain answers it.
+     */
+    constructor(baseUrl: String, authorization: String) : this(baseUrl, { authorization })
+
     private val client: HttpClient = HttpClient.newHttpClient()
 
     private val mapper = ObjectMapper()
@@ -94,7 +105,7 @@ class ApiClient(
     private fun request(path: String) =
         HttpRequest
             .newBuilder(URI.create("$baseUrl$path"))
-            .header("Authorization", authorization)
+            .header("Authorization", authorization())
 
     private fun json(body: Any): BodyPublisher = BodyPublishers.ofString(mapper.writeValueAsString(body))
 
