@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.services.javaspring
 
+import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServiceResourceId
@@ -35,6 +36,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotBeBlank
+import io.kotest.matchers.string.shouldNotContain
 import org.awaitility.kotlin.atMost
 import org.awaitility.kotlin.await
 import org.awaitility.kotlin.until
@@ -282,6 +284,18 @@ class JavaSpringServiceLibVirtIntegrationTest
                 runCatching { httpGet("http://$address:8080/") }.getOrNull()?.statusCode() == 200
             }
 
+            // the application reports the backend it got, and the database of the link is the one
+            // it names - the example works this out from the datasource it was configured with
+            val report = report(address)
+            report["storage"]["kind"].asText() shouldBe "database"
+            report["storage"]["details"]["database"].asText() shouldBe DATABASE
+
+            // the environment is part of that report, and the password the link handed over is
+            // masked in it: this page has no authentication
+            report["environment"]["link"].map { it["name"].asText() } shouldContain
+                "BLCKS_DATABASE1_HELLO_WORLD_PASSWORD"
+            report.toString() shouldNotContain adminPassword
+
             val first = visits(address)
             val second = visits(address)
             second shouldBe first + 1
@@ -294,10 +308,11 @@ class JavaSpringServiceLibVirtIntegrationTest
         }
 
         /** One visit, as the example reports it in the format this test asks for. */
-        private fun visits(address: String): Long =
-            ObjectMapper()
-                .readTree(httpGet("http://$address:8080/", accept = "application/json").body())["visited"]
-                .asLong()
+        private fun visits(address: String): Long = report(address)["visited"].asLong()
+
+        /** What the example answers a visit with: the count, its backend, and its environment. */
+        private fun report(address: String): JsonNode =
+            ObjectMapper().readTree(httpGet("http://$address:8080/", accept = "application/json").body())
 
         /** A connection to the linked database as its admin user, the way the example connects. */
         private fun connect(

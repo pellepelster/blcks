@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.services.javaspring
 
+import com.fasterxml.jackson.databind.ObjectMapper
 import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.server.ServerService
@@ -12,9 +13,9 @@ import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.servers.BaseServerEntity
 import de.solidblocks.infra.test.examples.JavaSpringExample
 import de.solidblocks.keycloak.KeycloakManager
+import io.kotest.matchers.longs.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.string.shouldContain
 import org.awaitility.kotlin.atMost
 import org.awaitility.kotlin.await
 import org.awaitility.kotlin.until
@@ -112,7 +113,10 @@ abstract class JavaSpringServiceIntegrationTestBase(
         await atMost ofMinutes(2) withPollInterval ofSeconds(5) until {
             runCatching { httpGet("http://$address:8080/") }.getOrNull()?.statusCode() == 200
         }
-        httpGet("http://$address:8080/").body() shouldContain "visited"
+        // Asked for as json: the page is what the example shows a person, and its wording is
+        // the example's business rather than this test's.
+        val visit = ObjectMapper().readTree(httpGet("http://$address:8080/", accept = "application/json").body())
+        visit["visited"].asLong() shouldBeGreaterThan 0
 
         // And the controller reaches the same application the way its own health check does -
         // over an ssh session to the machine and a forwarded port, not over the address this

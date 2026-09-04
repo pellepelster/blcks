@@ -7,6 +7,7 @@ import de.solidblocks.cloud.ansible.roles.JavaServiceRole
 import de.solidblocks.cloud.ansible.roles.RoleFile
 import de.solidblocks.infra.test.examples.JavaSpringExample
 import de.solidblocks.provisioner.libvirt.LibvirtWrapper
+import io.kotest.matchers.longs.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
@@ -35,22 +36,42 @@ class AnsibleJavaServiceTest {
         )
     }
 
-    // spring boots for a few seconds after the unit starts, so poll
-    private fun awaitVisitPage(ip: String): String {
+    /**
+     * The visit document the example answers with. Asked for as json, not as the page: the page is
+     * what the example shows a person, and its wording belongs to the example rather than to this
+     * test.
+     *
+     * Spring boots for a few seconds after the unit starts, so this polls.
+     */
+    private fun awaitVisitJson(ip: String): JsonNode {
         val client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()
-        val request = HttpRequest.newBuilder(URI("http://$ip:8080/")).timeout(Duration.ofSeconds(5)).build()
+        val request =
+            HttpRequest
+                .newBuilder(URI("http://$ip:8080/"))
+                .header("Accept", "application/json")
+                .timeout(Duration.ofSeconds(5))
+                .build()
         val deadline = System.nanoTime() + Duration.ofSeconds(60).toNanos()
         var lastFailure: Exception? = null
         while (System.nanoTime() < deadline) {
             try {
                 val response = client.send(request, HttpResponse.BodyHandlers.ofString())
-                if (response.statusCode() == 200) return response.body()
+                if (response.statusCode() == 200) return ObjectMapper().readTree(response.body())
             } catch (e: Exception) {
                 lastFailure = e
             }
             Thread.sleep(2000)
         }
         throw AssertionError("the service never answered on http://$ip:8080/", lastFailure)
+    }
+
+    /**
+     * The application answers, counts, and says where it keeps the count. This role links no
+     * database, so the count stays in the process.
+     */
+    private fun JsonNode.shouldBeAVisitCountedInMemory() {
+        this["visited"].asLong() shouldBeGreaterThan 0
+        this["storage"]["kind"].asText() shouldBe "memory"
     }
 
     /**
@@ -73,7 +94,7 @@ class AnsibleJavaServiceTest {
     fun `runs a standalone jar as a systemd service`(vm: LibvirtWrapper.LibVirtVm) {
         apply(vm, JavaServiceRole("visits", jar = RoleFile.of(example.jar)))
 
-        awaitVisitPage(vm.ip) shouldContain "visited"
+        awaitVisitJson(vm.ip).shouldBeAVisitCountedInMemory()
         ssh(vm, "ps -o user= -C java") shouldBe "visits"
     }
 
@@ -81,7 +102,7 @@ class AnsibleJavaServiceTest {
     fun `runs an application zip as a systemd service`(vm: LibvirtWrapper.LibVirtVm) {
         apply(vm, JavaServiceRole("visits", zip = RoleFile.of(example.distZip), zipBin = "dist/bin/java-spring-example"))
 
-        awaitVisitPage(vm.ip) shouldContain "visited"
+        awaitVisitJson(vm.ip).shouldBeAVisitCountedInMemory()
         ssh(vm, "ps -o user= -C java") shouldBe "visits"
     }
 
@@ -91,7 +112,7 @@ class AnsibleJavaServiceTest {
 
         apply(vm, JavaServiceRole("visits", jar = RoleFile.of(example.jar), structuredLogging = true))
 
-        awaitVisitPage(vm.ip) shouldContain "visited"
+        awaitVisitJson(vm.ip).shouldBeAVisitCountedInMemory()
         ssh(vm, "sudo cat $properties") shouldContain "logging.structured.format.console=ecs"
         // Read as a document rather than matched as a substring: what the shipper reads off
         // a record is these field *paths*, and spring boot spells them as nested objects
@@ -105,7 +126,7 @@ class AnsibleJavaServiceTest {
         // rather than leaving the application logging json nobody asked for any more
         apply(vm, JavaServiceRole("visits", jar = RoleFile.of(example.jar)))
 
-        awaitVisitPage(vm.ip) shouldContain "visited"
+        awaitVisitJson(vm.ip).shouldBeAVisitCountedInMemory()
         ssh(vm, "sudo cat $properties") shouldNotContain "logging.structured.format.console"
     }
 }
