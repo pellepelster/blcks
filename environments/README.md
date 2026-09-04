@@ -58,6 +58,7 @@ addresses along with the files naming them.
 mise env:dev:controller:ssh          # a shell on the controller
 mise env:dev:logs:ssh                # a shell on the logs server
 mise env:dev:logs:ui                 # tunnel the log store's ui to :9429
+mise env:dev:keycloak:tunnel         # tunnel keycloak's admin console to :18081
 ```
 
 The log store answers on `https://logs.<zone>:9428` through vmauth, which is
@@ -65,6 +66,20 @@ authenticated; `:9429` on the host is the same store without vmauth, which is wh
 is only ever reached through that tunnel. What the accounts may do is in the
 [`victorialogs`](../blcks-ansible/ansible_collections/blcks/cloud/roles/victorialogs/README.md)
 role.
+
+Keycloak's admin console and admin api are reached the same way, and for the same
+reason. `idp.<zone>` serves the realm the platform logs in through, and caddy answers
+`403` there for `/admin` and `/realms/master` - the console, the admin api and the
+realm the admin account lives in. Whoever holds that password would otherwise
+administer every realm from anywhere. The container publishes those paths on the
+controller's loopback only, so the tunnel is the way in: open it and the console is at
+`http://localhost:18081/admin/`.
+
+The config stack manages the realm through the same tunnel, which
+`mise env:<env>:tf:config:*` opens by itself for the length of the terraform run - so
+`mise env:dev:provision` needs no tunnel started by hand. Keycloak keeps issuing its
+tokens under the public hostname and accepts them on the loopback address, because the
+admin api is a backchannel caller.
 
 ## Static files
 

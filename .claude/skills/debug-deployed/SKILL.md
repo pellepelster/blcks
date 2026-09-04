@@ -69,6 +69,10 @@ for h in api idp s3 console; do printf "%-8s " "$h"; \
   curl -s -o /dev/null -w "%{http_code}\n" "https://$h.blcks-test.de/"; done
 ```
 
+A `403` on `idp` under `/admin` or `/realms/master` is not a fault: caddy refuses keycloak's
+admin console, admin api and master realm on the public host. Reach them with
+`mise env:dev:keycloak:tunnel` and `http://localhost:18081/admin/`.
+
 All of `api`/`s3`/`console` failing while `idp` answers points at the controller, or at the address
 caddy dials it on. The config caddy actually runs is the authority - the controller pushes it
 through the admin API, so it need not match the Caddyfile or the source:

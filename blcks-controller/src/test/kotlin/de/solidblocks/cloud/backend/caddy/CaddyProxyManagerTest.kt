@@ -23,6 +23,8 @@ import de.solidblocks.keycloak.KeycloakProperties
 import de.solidblocks.s3.S3Properties
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.collections.shouldNotBeEmpty
+import io.kotest.matchers.ints.shouldBeLessThan
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -70,6 +72,17 @@ class CaddyProxyManagerTest {
 
     private fun routes(pages: List<Page>) = server(manager.config(pages))
 
+    /** The idp route that proxies to keycloak; the one that refuses the admin paths matches on a path. */
+    private fun idpProxyRoute() =
+        routes(emptyList()).routes.single {
+            it.match?.single()?.host == listOf("idp.example.com") && it.match?.single()?.path == null
+        }
+
+    private fun idpAdminRoute() =
+        routes(emptyList()).routes.single {
+            it.match?.single()?.host == listOf("idp.example.com") && it.match?.single()?.path != null
+        }
+
     private fun page(
         tenantName: String,
         pageName: String,
@@ -105,6 +118,13 @@ class CaddyProxyManagerTest {
     /** The host routes, i.e. everything but the leading http to https redirect. */
     private fun hostRoutes(pages: List<Page>) = routes(pages).routes.drop(1)
 
+    /**
+     * The platform's own host routes, which the page routes come after: the api, the s3 host, the
+     * refusal of keycloak's admin surface, the idp proxy, the console, the static host and the
+     * root domain. A route added there moves the page routes, so the offset is written once here.
+     */
+    private val platformRouteCount = 7
+
     @Test
     fun `the api host is derived from the root domain`() {
         manager.apiHost shouldBe "api.example.com"
@@ -114,13 +134,48 @@ class CaddyProxyManagerTest {
     fun `the idp host proxies to the configured keycloak server`() {
         manager.idpHost shouldBe "idp.example.com"
 
-        val route =
-            routes(emptyList()).routes.single { route ->
-                route.match?.single()?.host == listOf("idp.example.com")
-            }
+        val route = idpProxyRoute()
 
         val proxy = route.handle.filterIsInstance<CaddyReverseProxy>().single()
         proxy.upstreams.single().dial shouldBe "keycloak.example.internal:8081"
+    }
+
+    /**
+     * The admin console and the master realm are refused rather than proxied: whoever holds the
+     * admin password would otherwise administer every realm from anywhere. The config stack
+     * reaches them through an ssh tunnel instead.
+     */
+    @Test
+    fun `the keycloak admin surface is refused on the idp host`() {
+        val route = idpAdminRoute()
+
+        route.match!!.single().path shouldBe
+            listOf("/admin", "/admin/*", "/realms/master", "/realms/master/*")
+
+        val response = route.handle.filterIsInstance<CaddyStaticResponse>().single()
+        response.statusCode shouldBe CaddyProxyManager.FORBIDDEN
+
+        // nothing may reach the proxy behind it
+        route.terminal shouldBe true
+    }
+
+    /** The refusal has to be matched before the route that would proxy the same request. */
+    @Test
+    fun `the admin refusal comes before the idp proxy route`() {
+        val routes = routes(emptyList()).routes
+
+        routes.indexOf(idpAdminRoute()) shouldBeLessThan routes.indexOf(idpProxyRoute())
+    }
+
+    /**
+     * Only the master realm is refused. The console and the cli log in through the blcks realm,
+     * and the api validates its bearer tokens against that realm's jwks.
+     */
+    @Test
+    fun `the realm the platform serves is not refused`() {
+        val paths = idpAdminRoute().match!!.single().path!!
+
+        paths.none { it.startsWith("/realms/blcks") } shouldBe true
     }
 
     @Test
@@ -237,9 +292,9 @@ class CaddyProxyManagerTest {
                 .healthChecks shouldBe null
         }
 
-        val idp = server.routes.single { it.match?.single()?.host == listOf("idp.example.com") }
         val check =
-            idp.handle
+            idpProxyRoute()
+                .handle
                 .filterIsInstance<CaddyReverseProxy>()
                 .single()
                 .healthChecks
@@ -389,10 +444,11 @@ class CaddyProxyManagerTest {
                 ),
             )
 
-        // the api, s3, idp, console, static and root domain routes plus one per page
-        routes shouldHaveSize 9
+        // the api, s3, idp admin refusal, idp, console, static and root domain routes
+        // plus one per page
+        routes shouldHaveSize 10
 
-        val pageRoutes = routes.drop(6)
+        val pageRoutes = routes.drop(platformRouteCount)
         pageRoutes.map {
             it.match!!
                 .single()
@@ -431,7 +487,7 @@ class CaddyProxyManagerTest {
             )
 
         // the page host and its domain for the default environment, the domain alone for staging
-        val pageRoutes = routes.drop(6)
+        val pageRoutes = routes.drop(platformRouteCount)
         pageRoutes.map {
             it.match!!
                 .single()
@@ -473,7 +529,7 @@ class CaddyProxyManagerTest {
                 ),
             )
 
-        val route = routes.drop(6).single()
+        val route = routes.drop(platformRouteCount).single()
         route.handle
             .filterIsInstance<CaddyRewrite>()
             .single()
@@ -581,14 +637,18 @@ class CaddyProxyManagerTest {
         listOf(
             "api.example.com",
             "s3.example.com",
+            // both of them: the refusal of the admin surface is platform traffic too
             "idp.example.com",
             "console.example.com",
             "static.example.com",
         ).forEach { host ->
-            val route = server.routes.single { it.match?.single()?.host == listOf(host) }
+            val hostRoutes = server.routes.filter { it.match?.single()?.host == listOf(host) }
+            hostRoutes.shouldNotBeEmpty()
 
-            route.handle.filterIsInstance<CaddyLogAppend>().single() shouldBe
-                CaddyLogAppend(CaddyProxyManager.SCOPE_FIELD, CaddyProxyManager.PLATFORM_SCOPE)
+            hostRoutes.forEach { route ->
+                route.handle.filterIsInstance<CaddyLogAppend>().single() shouldBe
+                    CaddyLogAppend(CaddyProxyManager.SCOPE_FIELD, CaddyProxyManager.PLATFORM_SCOPE)
+            }
         }
     }
 }
