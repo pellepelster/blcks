@@ -41,6 +41,9 @@ enum class ErrorCodes {
     /** A name that has to be unique is already in use. */
     NAME_TAKEN,
 
+    /** The name is kept for blcks itself, so no tenant can take it. */
+    NAME_RESERVED,
+
     /** The tenant already holds as many of these as it may hold. */
     LIMIT_REACHED,
 

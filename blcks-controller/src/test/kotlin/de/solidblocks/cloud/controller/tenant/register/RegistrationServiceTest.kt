@@ -6,15 +6,19 @@ import de.solidblocks.cloud.backend.user.UserService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
+import de.solidblocks.cloud.controller.testsupport.anyArg
 import de.solidblocks.cloud.controller.testsupport.capture
 import de.solidblocks.cloud.controller.testsupport.eqArg
 import de.solidblocks.cloud.controller.testsupport.stubRegistration
+import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.keycloak.KeycloakManager
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentCaptor
+import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.springframework.beans.factory.annotation.Autowired
 
@@ -85,5 +89,19 @@ class RegistrationServiceTest
                     BaseConstants.tenantNameLabel to name,
                     BaseConstants.tenantResourceIdLabel to tenant.resourceId.id,
                 )
+        }
+
+        @Test
+        fun `register refuses a name that starts with the reserved prefix before keycloak is touched`() {
+            val name = "${TenantService.RESERVED_NAME_PREFIX}-tenant"
+
+            shouldThrow<ValidationErrorsException> {
+                registrationService.register(name, "$name@example.com")
+            }
+
+            // nothing to compensate: the name is refused in the validation phase. The mock is
+            // shared by the tests of this class, so the name keeps the other registrations out.
+            verify(keycloakManager, never()).createUser(eqArg(name), anyArg(), anyArg())
+            tenantService.getByName(TenantName(name), adminPermissions()) shouldBe null
         }
     }
