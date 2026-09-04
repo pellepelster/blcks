@@ -17,7 +17,7 @@ abstract class BaseHealthCheckJob<T : Entity<ID>, ID : EntityId>(
     loggerName: KClass<*>,
     private val jobConfiguration: JobConfiguration,
 ) : BaseEntityJob<T, ID>(applicationContext, repository, loggerName) {
-    private val entityHealthService = applicationContext.getBean(EntityHealthService::class.java)
+    protected val entityHealthService = applicationContext.getBean(EntityHealthService::class.java)
 
     // Health checks only observe the entity; sharing the entity lock with the
     // diff/apply jobs starves them when the triggers fire on the same tick.

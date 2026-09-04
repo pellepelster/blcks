@@ -36,6 +36,7 @@ import de.solidblocks.provisioner.aws.utils.waitForAbsence
 import de.solidblocks.provisioner.aws.utils.waitForConsecutive
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlin.reflect.KClass
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * A bucket exists or it does not - everything else about it (the public access block below) is
@@ -48,15 +49,28 @@ class AwsS3BucketProvisioner(
     private val secretAccessKey: String,
     private val region: String,
     private val waitConfig: WaitConfig = DEFAULT_WAIT,
+    private val lookupWaitConfig: WaitConfig = LOOKUP_WAIT,
 ) : ResourceLookupProvider<AwsS3BucketLookup, AwsS3BucketRuntime>,
     ResourceProvisioner<AwsS3Bucket, AwsS3BucketRuntime, AwsS3BucketLookup>,
     DestroyableResourceProvisioner<AwsS3BucketLookup> {
     private val logger = KotlinLogging.logger {}
 
+    /**
+     * Answers on the first hit, and reports nothing only after a run of misses.
+     *
+     * [apply] and [destroy] already count answers before they believe one; this is the third
+     * reader and it was believing the first. A bucket the account has just made can still answer
+     * 404, so a single miss here reported an environment's backup bucket lost moments after its
+     * own apply created it - see [de.solidblocks.cloud.backend.environment.EnvironmentHealthCheckJob].
+     *
+     * Only a miss pays the wait: a bucket that is there is returned by the first answer.
+     */
     override suspend fun lookup(
         lookup: AwsS3BucketLookup,
         context: ProvisionerLookupContext,
-    ) = lookupInternal(lookup)
+    ) = lookupWaitConfig.waitForConsecutive(
+        logWaitCallback = { logger.info { "waiting to confirm ${lookup.logText()} is not there" } },
+    ) { lookupInternal(lookup) }
 
     suspend fun lookupInternal(lookup: AwsS3BucketLookup): AwsS3BucketRuntime? =
         s3Client().use { client ->
@@ -109,7 +123,7 @@ class AwsS3BucketProvisioner(
                     CONSECUTIVE_ANSWERS,
                     { logger.info { "waiting for creation of ${resource.logText()}" } },
                 ) {
-                    runCatching { lookup(resource.asLookup(), context) }.getOrNull()
+                    runCatching { lookupInternal(resource.asLookup()) }.getOrNull()
                 }
             }
 
@@ -138,7 +152,7 @@ class AwsS3BucketProvisioner(
                     CONSECUTIVE_ANSWERS,
                     { logger.info { "waiting for ${resource.logText()}" } },
                 ) {
-                    runCatching { lookup(resource.asLookup(), context) }.getOrNull()
+                    runCatching { lookupInternal(resource.asLookup()) }.getOrNull()
                 }?.let { Success(it) }
                 ?: Error("error applying ${resource.logText()}")
         }
@@ -245,5 +259,12 @@ class AwsS3BucketProvisioner(
          * are believed on the same evidence.
          */
         private const val CONSECUTIVE_ANSWERS = 5
+
+        /**
+         * What a lookup spends before it reports a bucket missing. Shorter than [DEFAULT_WAIT] on
+         * purpose: a diff of a bucket that is genuinely not there yet waits this out on every run
+         * until the apply makes it, and that is the ordinary path of a new environment.
+         */
+        private val LOOKUP_WAIT = WaitConfig(5, 2.seconds)
     }
 }

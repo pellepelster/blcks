@@ -30,6 +30,10 @@ import java.util.UUID
  * reasoning on status. An environment that has not been provisioned with its bucket yet is healthy
  * for the same reason - see [EnvironmentService.provisionedBackupBucket], which is what separates
  * that from the loss this check reports.
+ *
+ * A loss is reported on the second miss rather than the first. The bucket answers for itself, and
+ * S3 takes an answer back moments after giving it, so one miss is `unknown` - a warning a tenant
+ * is not asked to act on - and only a miss that survives the next check is `unhealthy`.
  */
 @Component
 class EnvironmentHealthCheckJob(
@@ -66,7 +70,17 @@ class EnvironmentHealthCheckJob(
                 HealthStatus.healthy
             } else {
                 logger.info { "${entity.logText()} has no ${bucket.logText()}" }
-                HealthStatus.unhealthy
+
+                // A bucket that really went missing stays missing, and this is the reading a
+                // tenant sees as an error - so the first miss says only that it could not be
+                // told, and the check runs again at the faster failed cadence a miss already
+                // schedules. A second one is the loss. The lookup itself confirms an absence
+                // before reporting one, so reaching here twice is not S3 flapping.
+                if (entityHealthService.latest(entity)?.status == HealthStatus.unknown) {
+                    HealthStatus.unhealthy
+                } else {
+                    HealthStatus.unknown
+                }
             }
         }
     }
