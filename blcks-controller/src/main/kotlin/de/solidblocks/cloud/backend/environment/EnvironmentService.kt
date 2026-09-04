@@ -293,13 +293,35 @@ class EnvironmentService(
     }
 
     /**
-     * The bucket [environment] is provisioned with, or null when no AWS account is registered -
-     * the installation then makes no bucket for any environment, so there is none to look up
-     * either. What a reader does with it depends: the environment's own health check asks the
-     * account whether it is really there, a deployment resolves it to back up into.
+     * The bucket [environment] is named, or null when no AWS account is registered - the
+     * installation then makes no bucket for any environment, so there is none to look up either.
+     *
+     * Named is not yet made: this answers from the account alone, so it names a bucket for every
+     * environment from the moment one is registered. A deployment reads it to back up into and
+     * fails while the bucket is not there, which is what the next reconcile cycle recovers from.
+     * The health check reads [provisionedBackupBucket] instead, which does not report that window
+     * as a loss.
      */
     fun backupBucket(environment: EnvironmentEntity): AwsS3BucketLookup? =
         awsProviderService.provider()?.let { AwsS3BucketLookup(ModelConstants.bucketName(environment)) }
+
+    /**
+     * The bucket [environment] was provisioned with, or null while it has none to lose.
+     *
+     * [backupBucket] names the bucket an environment should have from the moment an account is
+     * registered, which is one apply before it has one - every environment of an installation that
+     * registers its first account is in that state until its own apply has run. The writer's key is
+     * written by that apply, after the bucket the writer is given access to, and it outlives the
+     * bucket: its presence is the mark of an environment that was provisioned with one, and its
+     * absence an environment that has not been yet rather than one whose bucket went missing.
+     *
+     * For the health check, which reports the loss. A deployment keeps reading [backupBucket] - it
+     * needs the bucket to exist now, and the reason it does not is the environment's own to report.
+     */
+    fun provisionedBackupBucket(environment: EnvironmentEntity): AwsS3BucketLookup? =
+        backupBucket(environment)?.takeIf {
+            secretService.get(SecretType.EnvironmentAwsAccessKeyId, environment.id) != null
+        }
 
     /**
      * Diffs the environment now rather than at the next tick: a server just created may be the

@@ -27,7 +27,9 @@ import java.util.UUID
  *
  * An installation with no AWS account registered provisions no bucket for any environment, so
  * there is nothing to miss and the environment is healthy. See [EnvironmentDiffJob] for the same
- * reasoning on status.
+ * reasoning on status. An environment that has not been provisioned with its bucket yet is healthy
+ * for the same reason - see [EnvironmentService.provisionedBackupBucket], which is what separates
+ * that from the loss this check reports.
  */
 @Component
 class EnvironmentHealthCheckJob(
@@ -45,7 +47,7 @@ class EnvironmentHealthCheckJob(
         entity: EnvironmentEntity,
         jobData: JobDataMap,
     ): HealthStatus {
-        val bucket = service.backupBucket(entity) ?: return HealthStatus.healthy
+        val bucket = service.provisionedBackupBucket(entity) ?: return HealthStatus.healthy
 
         val credentials = applicationContext.getBean(ProviderCredentialsService::class.java).forEnvironment(entity.id)
 

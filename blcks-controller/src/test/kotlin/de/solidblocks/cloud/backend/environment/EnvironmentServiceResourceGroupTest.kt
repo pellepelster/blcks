@@ -5,6 +5,8 @@ import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.secrets.SecretType
+import de.solidblocks.core.secret.SecretService
 import de.solidblocks.provisioner.aws.iam.AwsIamPolicies
 import de.solidblocks.provisioner.aws.iam.AwsIamUser
 import de.solidblocks.provisioner.aws.s3.AwsS3Bucket
@@ -12,6 +14,7 @@ import de.solidblocks.provisioner.hetzner.cloud.network.HetznerNetwork
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -27,6 +30,7 @@ class EnvironmentServiceResourceGroupTest
     @Autowired
     constructor(
         private val environmentService: EnvironmentService,
+        private val secretService: SecretService,
     ) {
         @Test
         fun `an environment without servers provisions nothing`(modelTestbed: ModelTestbed) {
@@ -111,6 +115,36 @@ class EnvironmentServiceResourceGroupTest
             val fixture = modelTestbed.tenantFixture()
 
             environmentService.backupBucket(fixture.environment).shouldBeNull()
+        }
+
+        /**
+         * Registering the account is what names the bucket, and every environment of the
+         * installation is named one before any apply has made it. The health check reads the
+         * provisioned one so that window reports nothing: an environment on its way to a bucket is
+         * not an environment that lost one.
+         */
+        @Test
+        fun `an environment whose bucket is not provisioned yet has none to lose`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.tenantFixture()
+            modelTestbed.providersRepository.create("aws-account", "aws", adminPermissions())
+
+            environmentService.backupBucket(fixture.environment).shouldNotBeNull()
+            environmentService.provisionedBackupBucket(fixture.environment).shouldBeNull()
+        }
+
+        /**
+         * The writer's key is what the apply leaves behind with the bucket, and it outlives a
+         * bucket deleted from the account - which is what makes its absence the one signal that
+         * separates an environment that never had a bucket from one whose bucket went missing.
+         */
+        @Test
+        fun `an environment that was provisioned with a bucket keeps reporting it`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.tenantFixture()
+            modelTestbed.providersRepository.create("aws-account", "aws", adminPermissions())
+            secretService.create(SecretType.EnvironmentAwsAccessKeyId, fixture.environment.id, "AKIAEXAMPLE")
+
+            environmentService.provisionedBackupBucket(fixture.environment)?.name shouldBe
+                ModelConstants.bucketName(fixture.environment)
         }
 
         @Test
