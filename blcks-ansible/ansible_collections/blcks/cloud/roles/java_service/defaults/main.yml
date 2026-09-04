@@ -23,5 +23,23 @@ java_service_structured_logging: false
 # file is written either way, so a variable taken out here is taken off the machine.
 # A caller from the Kotlin role wrapper hands the map over JSON encoded.
 java_service_environment: {}
+# Fully qualified domain name that caddy answers for in front of the application,
+# for example app.default.acme.blcks.de. Empty installs no caddy, and takes the
+# site of this service away again if there was one.
+java_service_domain: ""
+# Port the application listens on, which caddy forwards to. Read only when
+# java_service_domain is set.
+java_service_port: 8080
+# Whether caddy gets a certificate for java_service_domain and serves it with TLS.
+# False serves plain http, for an environment whose names are not public and where
+# no certificate can be issued.
+java_service_ssl: true
+# ACME account that the certificate is issued to. Empty gets a certificate without
+# a contact address.
+java_service_acme_email: ""
+# Caddy configuration file that collects the site of each service on the machine.
+java_service_caddy_config: /etc/caddy/Caddyfile
+# Directory that holds one site file for each service on the machine.
+java_service_caddy_sites_dir: /etc/caddy/conf.d
 # Required, no default (see meta/argument_specs.yml):
 #   java_service_id   name of the service, its user/group and its /opt directory

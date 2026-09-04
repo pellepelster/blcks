@@ -24,6 +24,23 @@ jar and a zip start script, and the unit itself knows nothing about it. The file
 is written whatever the switch is set to, so turning it off takes the property
 away again instead of leaving it behind.
 
+`java_service_domain` puts caddy in front of the application: caddy is installed,
+gets one site file of its own below `java_service_caddy_sites_dir`
+(`/etc/caddy/conf.d/<id>.caddy`) and forwards the domain to
+`127.0.0.1:<java_service_port>`. The application keeps its own port and is not
+moved: caddy adds the name and the certificate, and nothing else. With
+`java_service_ssl` (the default) caddy gets a certificate for the domain from
+Let's Encrypt, issued to `java_service_acme_email`, and redirects http to https;
+with it off caddy answers on port 80 only, for an environment whose names are not
+public. The domain must already resolve to the machine, because the certificate
+is issued against an http request to that name.
+
+`java_service_caddy_config` (`/etc/caddy/Caddyfile`) holds no site of its own. It
+sets the global options and imports each site file, so a machine that runs two
+java services has two site files instead of one file that two roles write over
+each other. An empty `java_service_domain` takes the site of this service away
+again and reloads caddy, the same rule the properties file follows.
+
 Key behaviours:
 
 - The application is root-owned and group-readable: the service user runs it
@@ -32,6 +49,8 @@ Key behaviours:
   unchanged re-run changes nothing.
 - Both paths are controller-local: the files are uploaded from the machine
   running ansible.
+- A changed site file reloads caddy rather than restarting it, so the
+  certificates it already holds are kept.
 - The id names everything a machine keys off - the unit file, the account the
   service runs as, the `/opt` directory - so it has to be short (a linux account
   name is capped at 32 characters) and unique. `java_service_name` is what a

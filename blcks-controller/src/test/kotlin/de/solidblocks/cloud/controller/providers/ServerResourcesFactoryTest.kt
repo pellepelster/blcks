@@ -14,6 +14,7 @@ import de.solidblocks.cloud.model.servertypes.DiskType
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
 import de.solidblocks.core.lookup.SecretLookup
 import de.solidblocks.hetzner.cloud.model.HetznerServerType
+import de.solidblocks.provisioner.hetzner.cloud.dnsrecord.HetznerDnsRecord
 import de.solidblocks.provisioner.hetzner.cloud.network.HetznerNetwork
 import de.solidblocks.provisioner.hetzner.cloud.server.HetznerServer
 import de.solidblocks.provisioner.hetzner.cloud.ssh.HetznerSSHKey
@@ -144,6 +145,36 @@ class ServerResourcesFactoryTest {
     @Test
     fun `libvirt contributes nothing for an environment's network`() {
         LibvirtServerResourcesFactory(mock()).networkResources("tenant-default").shouldBeEmpty()
+    }
+
+    @Test
+    fun `hetzner publishes a name for a machine in its own zone`() {
+        val factory = HetznerServerResourcesFactory(mock())
+        val record =
+            factory
+                .dnsRecordResources("blcks.de", "app.default.acme", "machine")
+                .filterIsInstance<HetznerDnsRecord>()
+                .single()
+
+        // named relative to the zone that holds it, which is what the record itself is
+        record.name shouldBe "app.default.acme"
+        record.zone.name shouldBe "blcks.de"
+
+        // the address is not in the record: it is resolved from the machine when the record is
+        // applied, so a rebuilt machine's address is the one that gets published
+        val machine = record.servers.single()
+        machine.isLookupFor(
+            factory
+                .create(request("machine", "CX23", "hetzner-cloud"))
+                .resources
+                .filterIsInstance<HetznerServer>()
+                .single(),
+        ) shouldBe true
+    }
+
+    @Test
+    fun `libvirt publishes no name for a machine that has no public address`() {
+        LibvirtServerResourcesFactory(mock()).dnsRecordResources("blcks.de", "app.default.acme", "machine").shouldBeEmpty()
     }
 
     @Test

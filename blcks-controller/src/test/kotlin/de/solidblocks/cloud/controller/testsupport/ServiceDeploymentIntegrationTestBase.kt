@@ -113,10 +113,21 @@ abstract class ServiceDeploymentIntegrationTestBase(
     protected abstract fun destroyMachine(name: String)
 
     /**
+     * Removes what a rollout left at the provider besides its machine - a published name, say.
+     * Called for every deployment the test made, whether or not it came up, so a provider that
+     * has nothing of the kind can leave this alone.
+     */
+    protected open fun destroyDeploymentResources(deployment: DeploymentEntity) {
+    }
+
+    /**
      * Set as soon as a name is known, so cleanup runs even if the wait times out. A set rather
      * than one name: a test that links two services deploys two machines, and both have to go.
      */
     private val createdServers = linkedSetOf<String>()
+
+    /** The deployments the test made, for the same reason and at the same moment as the machines. */
+    private val createdDeployments = mutableListOf<DeploymentEntity>()
 
     /** Every line the ansible provisioner logged, the playbook's own output included. */
     private val ansibleLog = ListAppender<ILoggingEvent>()
@@ -261,6 +272,7 @@ abstract class ServiceDeploymentIntegrationTestBase(
         val machineName =
             serverName(deploymentEntity.environment.tenant.name, deploymentEntity.environment.name, deploymentEntity.service.name)
         createdServers.add(machineName)
+        createdDeployments.add(deploymentEntity)
 
         await atMost ofMinutes(5) withPollInterval ofSeconds(5) until {
             machineExists(machineName)
@@ -388,6 +400,10 @@ abstract class ServiceDeploymentIntegrationTestBase(
     fun destroyCreatedServers() {
         val names = createdServers.toList()
         createdServers.clear()
+        val deployments = createdDeployments.toList()
+        createdDeployments.clear()
+
+        deployments.forEach { destroyDeploymentResources(it) }
 
         names.forEach { name ->
             if (machineExists(name)) {

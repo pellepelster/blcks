@@ -16,6 +16,17 @@ data class JavaServiceRole(
     val structuredLogging: Boolean = false,
     /** Environment variables the application starts with; what a link to another service hands over. */
     val environment: Map<String, String> = emptyMap(),
+    /**
+     * The domain caddy answers for in front of the application, fully qualified; null serves no
+     * domain, and takes a site the machine still carries away again.
+     */
+    val domain: String? = null,
+    /** The port the application listens on, which caddy forwards to. */
+    val port: Int = DEFAULT_PORT,
+    /** Get a certificate for [domain] and serve it with TLS; false serves plain http. */
+    val ssl: Boolean = true,
+    /** The ACME account the certificate is issued to; null gets one without a contact address. */
+    val acmeEmail: String? = null,
 ) : TypedRole {
     init {
         require((jar == null) != (zip == null)) { "exactly one of jar and zip must be set" }
@@ -26,6 +37,14 @@ data class JavaServiceRole(
             require(key.matches(Regex("[A-Za-z_][A-Za-z0-9_]*"))) { "'$key' is not a valid environment variable name" }
             require(!value.contains('\n')) { "the value of '$key' spans lines" }
         }
+        // a caddy site block takes the domain literally, so a value that is not a hostname would
+        // be read as caddy syntax; the role checks this too, but failing here is failing before a
+        // machine was touched
+        domain?.let {
+            require(it.matches(DOMAIN)) { "'$it' is not a domain name" }
+            require(port in 1..MAX_PORT) { "port $port is outside 1..$MAX_PORT" }
+        }
+        acmeEmail?.let { require(it.matches(EMAIL)) { "'$it' is not an email address" } }
     }
 
     override val name = "blcks.cloud.java_service"
@@ -41,6 +60,12 @@ data class JavaServiceRole(
             // same rule: stated empty rather than left out, so a variable taken out of a link
             // is taken off the machine. Role variables are strings, so the map crosses as JSON.
             put("java_service_environment", Json.encodeToString(environment))
+            // same rule again: stated empty rather than left out, so a service that loses its
+            // domain loses the site on the machine with it
+            put("java_service_domain", domain.orEmpty())
+            put("java_service_port", "$port")
+            put("java_service_ssl", ssl.toString())
+            put("java_service_acme_email", acmeEmail.orEmpty())
         }
 
     override val files: Map<String, RoleFile> =
@@ -48,4 +73,15 @@ data class JavaServiceRole(
             jar?.let { put("java_service_jar_file", it) }
             zip?.let { put("java_service_zip", it) }
         }
+
+    companion object {
+        /** What a spring boot application listens on unless it was told otherwise. */
+        const val DEFAULT_PORT = 8080
+
+        const val MAX_PORT = 65535
+
+        private val DOMAIN = Regex("[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+")
+
+        private val EMAIL = Regex("\\S+@\\S+")
+    }
 }

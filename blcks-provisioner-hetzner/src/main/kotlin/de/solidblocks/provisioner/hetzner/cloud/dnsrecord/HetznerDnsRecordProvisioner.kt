@@ -1,8 +1,10 @@
 package de.solidblocks.provisioner.hetzner.cloud.dnsrecord
 
 import de.solidblocks.cloud.api.*
+import de.solidblocks.cloud.api.DestroyableResourceProvisioner
 import de.solidblocks.cloud.api.Error
 import de.solidblocks.cloud.api.ProvisionerApplyContext
+import de.solidblocks.cloud.api.ProvisionerDestroyContext
 import de.solidblocks.cloud.api.ProvisionerDiffContext
 import de.solidblocks.cloud.api.ProvisionerLookupContext
 import de.solidblocks.cloud.api.Result
@@ -22,7 +24,8 @@ class HetznerDnsRecordProvisioner(
     api: HetznerApi,
 ) : BaseHetznerProvisioner(api),
     ResourceLookupProvider<HetznerDnsRecordLookup, HetznerDnsRecordRuntime>,
-    ResourceProvisioner<HetznerDnsRecord, HetznerDnsRecordRuntime, HetznerDnsRecordLookup> {
+    ResourceProvisioner<HetznerDnsRecord, HetznerDnsRecordRuntime, HetznerDnsRecordLookup>,
+    DestroyableResourceProvisioner<HetznerDnsRecordLookup> {
     constructor(hcloudToken: String) : this(HetznerApi(hcloudToken))
 
     private val logger = KotlinLogging.logger {}
@@ -188,6 +191,18 @@ class HetznerDnsRecordProvisioner(
                 labels = resource.labels,
             ),
         )
+
+    /**
+     * Takes the whole record set away, which is what this resource stands for: one name of one
+     * type, whatever addresses it holds. A record set that is gone already counts as destroyed.
+     */
+    override suspend fun destroy(
+        lookup: HetznerDnsRecordLookup,
+        context: ProvisionerDestroyContext,
+    ): Boolean {
+        val zone = context.lookup(lookup.zone) ?: return false
+        return api.dnsRrSets(zone.name).delete(lookup.name, RRType.A)
+    }
 
     override val supportedLookupType = HetznerDnsRecordLookup::class
 

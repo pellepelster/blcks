@@ -10,6 +10,8 @@ The `blcks.cloud` Ansible collection for configuring blcks-managed hosts.
   storage volume; never overwrites an existing filesystem.
 - [`docker_quadlet`](roles/docker_quadlet/README.md) - deploys container images
   as systemd services using podman quadlets.
+- [`java_service`](roles/java_service/README.md) - runs a java application as a
+  systemd service under its own user, and serves it on a domain with caddy.
 - [`postgres_standalone`](roles/postgres_standalone/README.md) - standalone
   PostgreSQL instance from the PGDG apt repository, with optional encrypted
   pgBackRest backups to S3.

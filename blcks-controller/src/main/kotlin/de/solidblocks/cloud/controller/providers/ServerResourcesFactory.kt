@@ -46,4 +46,19 @@ interface ServerResourcesFactory {
 
     /** What the provider contributes for an environment's network; empty when it has no such thing. */
     fun networkResources(name: String): List<BaseInfrastructureResource<*>>
+
+    /**
+     * What the provider contributes to publish [recordName], relative to the dns zone [zone], as
+     * the address of the machine [serverName]. Empty when the provider hosts no dns of its own,
+     * and then a service on it has no name to be reached under.
+     *
+     * The address is not passed in: it belongs to the machine, and the machine is provisioned by
+     * the server's own group. The record resolves it through a lookup when it is applied, so the
+     * name follows a machine that was rebuilt with another address.
+     */
+    fun dnsRecordResources(
+        zone: String,
+        recordName: String,
+        serverName: String,
+    ): List<BaseInfrastructureResource<*>>
 }
