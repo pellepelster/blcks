@@ -128,11 +128,20 @@ abstract class ServiceDeploymentIntegrationTestBase(
     /**
      * The converter resolves the user by the token's subject and checks that it belongs to the
      * tenant the groups name, so the token carries the very sub the tenant was registered with.
+     *
+     * Signed per request rather than once for the client: a deploy polls this client for as long
+     * as a machine takes to come up, which outlasts the token by a wide margin - one minted up
+     * front expires half way through the wait and turns the next poll into a 401.
      */
-    protected fun tenantApi(registered: RegisteredTenant): ApiClient {
-        val token = IntegrationAuth.tenantToken(registered.subject, registered.tenant.name.name, ISSUER, CLIENT_ID)
-        return ApiClient(baseUrl(), "Bearer $token")
-    }
+    protected fun tenantApi(registered: RegisteredTenant): ApiClient =
+        ApiClient(baseUrl()) {
+            "Bearer ${IntegrationAuth.tenantToken(
+                registered.subject,
+                registered.tenant.name.name,
+                ISSUER,
+                CLIENT_ID,
+            )}"
+        }
 
     protected data class RegisteredTenant(
         val tenant: TenantEntity,
