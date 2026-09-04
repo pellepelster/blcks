@@ -236,7 +236,7 @@ class JavaSpringServiceLibVirtIntegrationTest
                 api
                     .get("/api/v1/services/postgresql-standalone/${database["id"].asText()}")
                     .successful()
-                    .json()["connections"]
+                    .json()["endpoints"]
                     .single()["databases"]
                     .single()["adminPassword"]
                     .asText()
