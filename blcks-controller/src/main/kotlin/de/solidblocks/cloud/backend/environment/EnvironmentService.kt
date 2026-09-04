@@ -28,6 +28,7 @@ import de.solidblocks.pki.CaUtils
 import de.solidblocks.provisioner.aws.iam.AwsIamPolicies
 import de.solidblocks.provisioner.aws.iam.AwsIamUser
 import de.solidblocks.provisioner.aws.s3.AwsS3Bucket
+import de.solidblocks.provisioner.aws.s3.AwsS3BucketLookup
 import de.solidblocks.ssh.SSHKeyUtils
 import de.solidblocks.ssh.toPem
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -271,7 +272,7 @@ class EnvironmentService(
         return ResourceGroup(
             ModelConstants.resourceGroupName(environment),
             providers.flatMap { serverResourcesFactoryRegistry.forProvider(it).networkResources(name) } +
-                objectStorageResources(environment),
+                backupStorageResources(environment),
         )
     }
 
@@ -281,17 +282,24 @@ class EnvironmentService(
      * the bucket it is given access to, and named after it: one writer per bucket, so the two
      * carry the same name.
      */
-    private fun objectStorageResources(environment: EnvironmentEntity): List<BaseInfrastructureResource<*>> {
-        awsProviderService.provider() ?: return emptyList()
-
-        val name = ModelConstants.bucketName(environment)
-        val bucket = AwsS3Bucket(name, awsConfiguration.region)
+    private fun backupStorageResources(environment: EnvironmentEntity): List<BaseInfrastructureResource<*>> {
+        val bucket = backupBucket(environment)?.let { AwsS3Bucket(it.name, awsConfiguration.region) } ?: return emptyList()
+        val name = bucket.name
 
         return listOf(
             bucket,
             AwsIamUser(name, AwsIamPolicies.bucketWritePolicy(bucket.arn), dependsOn = setOf(bucket.asLookup())),
         )
     }
+
+    /**
+     * The bucket [environment] is provisioned with, or null when no AWS account is registered -
+     * the installation then makes no bucket for any environment, so there is none to look up
+     * either. What a reader does with it depends: the environment's own health check asks the
+     * account whether it is really there, a deployment resolves it to back up into.
+     */
+    fun backupBucket(environment: EnvironmentEntity): AwsS3BucketLookup? =
+        awsProviderService.provider()?.let { AwsS3BucketLookup(ModelConstants.bucketName(environment)) }
 
     /**
      * Diffs the environment now rather than at the next tick: a server just created may be the

@@ -374,7 +374,7 @@ export const de: Messages = {
     },
     backups: {
       description:
-        'Was die Instanz in ihrem Backup-Repository hat. Ein Backup wird beim ersten Deployment erstellt, danach stündlich und einmal pro Nacht vollständig.',
+        'Was die Instanz in ihrem Backup-Repository hat.',
       errorText: 'Die Backups konnten nicht gelesen werden.',
       notDeployed: 'Dieser Service ist hier nicht deployt, es gibt also kein Repository zu lesen.',
       emptyText: 'Noch kein Backup. Das erste wird kurz nach dem Deployment der Instanz erstellt.',

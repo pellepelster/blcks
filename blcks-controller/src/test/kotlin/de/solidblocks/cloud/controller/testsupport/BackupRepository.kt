@@ -16,9 +16,10 @@ import java.time.Duration.ofSeconds
  *
  * A `postgresql-standalone` instance always backs up, and its repository is object storage the
  * local stack does not hold - so a test that deploys one, on its own or as the database another
- * service links to, needs a real aws account. Without one the deploy is refused rather than made
- * without backups (`PostgresqlStandaloneService.requireRepository`), which is why [CONFIGURED] is
- * a reason to skip such a test rather than something to work around.
+ * service links to, needs a real aws account. Without one the rollout fails on the repository it
+ * cannot resolve rather than coming up without backups
+ * (`PostgresqlStandaloneService.pgbackrestConfig`), which is why [CONFIGURED] is a reason to skip
+ * such a test rather than something to work around.
  *
  * Shared rather than per test class: the account, the wait and the cleanup are the same wherever
  * an instance of that type is deployed, and a bucket left behind is paid for either way.
@@ -63,7 +64,8 @@ object BackupRepository {
      * The bucket and its writer are provisioned by the environment's own apply, which runs on the
      * diff's timer rather than with the request that created the environment. The environment a
      * registration makes is older than the provider a test registers after it, so the first apply
-     * with a bucket in it is a later one still - and until it has run, a deploy is refused.
+     * with a bucket in it is a later one still - and until it has run, a rollout fails on the
+     * repository it cannot resolve.
      *
      * Read from the secrets directly because that is where the apply puts them; no api reports a
      * bucket writer's key, and none should.

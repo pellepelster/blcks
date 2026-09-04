@@ -1,6 +1,5 @@
 package de.solidblocks.cloud.controller.services.postgresqlstandalone
 
-import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.StorageConstants
 import de.solidblocks.base.StorageType
 import de.solidblocks.base.entities.ServerResourceId
@@ -10,6 +9,7 @@ import de.solidblocks.cloud.ansible.roles.RoleMarkers
 import de.solidblocks.cloud.ansible.roles.StorageRole
 import de.solidblocks.cloud.ansible.roles.VectorFileFormat
 import de.solidblocks.cloud.ansible.roles.VectorServiceRole
+import de.solidblocks.cloud.api.ProvisionerLookupContext
 import de.solidblocks.cloud.api.TestRuntimeContext
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.api.resources.ServerResourceRuntime
@@ -20,7 +20,6 @@ import de.solidblocks.cloud.controller.service.model.MetricsQueryContext
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.controller.testsupport.seedBackupRepository
-import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.extension.ModelTestbed
@@ -28,6 +27,8 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminP
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.core.secret.SecretService
 import de.solidblocks.provisioner.ansible.AnsibleRoles
+import de.solidblocks.provisioner.aws.s3.AwsS3BucketLookup
+import de.solidblocks.provisioner.aws.s3.AwsS3BucketRuntime
 import de.solidblocks.provisioner.libvirt.LibvirtVmLookup
 import de.solidblocks.provisioner.postgresql.database.PostgresqlDatabase
 import de.solidblocks.provisioner.postgresql.grant.PostgresqlDatabaseGrant
@@ -65,6 +66,18 @@ class PostgresqlStandaloneServiceResourceGroupTest
                 override val sshUser = "debian"
                 override val dataVolumeDevice = device
             }
+
+        /**
+         * What the roles block resolves: the machine it applies to, and the bucket the instance
+         * backs up into. A null [bucket] is an environment whose bucket is gone from the account.
+         */
+        private fun rolesContext(
+            bucket: String?,
+            device: String? = "/dev/vdb",
+        ) = TestRuntimeContext(
+            machineRuntime(device),
+            mapOf(AwsS3BucketLookup::class to bucket?.let { AwsS3BucketRuntime(it, awsConfiguration.region) }),
+        )
 
         @Test
         fun `a deployment without a server provisions nothing`(modelTestbed: ModelTestbed) {
@@ -104,7 +117,7 @@ class PostgresqlStandaloneServiceResourceGroupTest
                         .resources
                         .filterIsInstance<AnsibleRoles>()
                         .single()
-                        .roles(TestRuntimeContext(machineRuntime("/dev/vdb"))),
+                        .roles(rolesContext(ModelConstants.bucketName(fixture.environment))),
                 )
 
             markers() shouldBe markers()
@@ -132,7 +145,7 @@ class PostgresqlStandaloneServiceResourceGroupTest
                     .resources
                     .single()
                     .shouldBeInstanceOf<AnsibleRoles>()
-            val applied = roles.roles(TestRuntimeContext(machineRuntime("/dev/vdb")))
+            val applied = roles.roles(rolesContext(ModelConstants.bucketName(fixture.environment)))
 
             // the machine's base packages belong to the server's own group, not to a deployment:
             // a service rollout does not upgrade the machine
@@ -175,13 +188,16 @@ class PostgresqlStandaloneServiceResourceGroupTest
          * manager mints on create has to be there already: the fixture's service was written by
          * the repository, which knows nothing about service types.
          */
-        private fun postgresRole(deployment: DeploymentEntity): PostgresStandaloneRole =
+        private fun postgresRole(
+            deployment: DeploymentEntity,
+            context: ProvisionerLookupContext = rolesContext(ModelConstants.bucketName(deployment.environment)),
+        ): PostgresStandaloneRole =
             postgresqlStandaloneService
                 .createResourceGroup(deployment)
                 .resources
                 .single()
                 .shouldBeInstanceOf<AnsibleRoles>()
-                .roles(TestRuntimeContext(machineRuntime("/dev/vdb")))
+                .roles(context)
                 .filterIsInstance<PostgresStandaloneRole>()
                 .single()
 
@@ -220,47 +236,11 @@ class PostgresqlStandaloneServiceResourceGroupTest
         }
 
         /**
-         * An installation with no aws account registered provisions no bucket, so the environment
-         * has no writer for one. An instance of this type always backs up, so such a deployment is
-         * refused: it would hold the only copy of its data, and the machine would carry no
-         * pgBackRest to say so with.
-         */
-        @Test
-        fun `a deployment into an environment without object storage is refused`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.serviceFixture()
-
-            val exception =
-                shouldThrow<ValidationErrorsException> {
-                    postgresqlStandaloneService.beforeDeploy(fixture.serviceEnvironment, deployConfiguration, adminPermissions())
-                }
-
-            exception.errors.single().code shouldBe ErrorCodes.REJECTED
-            exception.errors.single().message shouldContain "no object storage"
-            // refused before anything was minted, so a retry after the bucket is there is a
-            // deployment that mints its secrets for the first time
-            secretService.get(SecretType.ServicePostgresqlSuperuserPassword, fixture.serviceEnvironment.id) shouldBe null
-        }
-
-        /** Backups are encrypted or they are not taken; the passphrase is not optional either. */
-        @Test
-        fun `a deployment into an environment without a passphrase is refused`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.serviceFixture()
-            secretService.create(SecretType.EnvironmentAwsAccessKeyId, fixture.environment.id, "AKIAEXAMPLE")
-            secretService.create(SecretType.EnvironmentAwsSecretAccessKey, fixture.environment.id, "bucket-writer-secret")
-
-            // the passphrase the environment mints on create is not there either: this fixture's
-            // environment was written by the repository, which mints nothing
-            shouldThrow<ValidationErrorsException> {
-                postgresqlStandaloneService.beforeDeploy(fixture.serviceEnvironment, deployConfiguration, adminPermissions())
-            }.errors
-                .single()
-                .code shouldBe ErrorCodes.REJECTED
-        }
-
-        /**
-         * The refusal above is the early one, on the deploy request. A repository the environment
-         * loses afterwards fails the apply of the deployment it already has, rather than quietly
-         * rolling out an instance that does not back up.
+         * An environment that cannot back up is caught by the rollout, not by the deploy request:
+         * the run fails, the instance keeps the configuration it has, and the next reconcile cycle
+         * tries again - by which time the environment's own apply may have put the repository
+         * back. An installation with no aws account registered has no writer for a bucket at all,
+         * which is the same missing repository.
          */
         @Test
         fun `building the roles fails when the environment lost its repository`(modelTestbed: ModelTestbed) {
@@ -272,7 +252,23 @@ class PostgresqlStandaloneServiceResourceGroupTest
             }.message shouldContain "nowhere to back up to"
         }
 
-        /** Nothing is refused when the environment has its repository. */
+        /**
+         * The writer key stays on the environment after the bucket it was made for is deleted from
+         * the account, so the roles resolve the bucket rather than name it: one that is not there
+         * resolves to nothing and fails the run, instead of rolling out an instance that writes
+         * its backups nowhere.
+         */
+        @Test
+        fun `building the roles fails when the bucket is gone from the account`(modelTestbed: ModelTestbed) {
+            val fixture = postgresFixture(modelTestbed)
+            val deployment = deployment(modelTestbed, fixture)
+
+            shouldThrow<RuntimeException> {
+                postgresRole(deployment, rolesContext(bucket = null))
+            }.message shouldContain ModelConstants.bucketName(fixture.environment)
+        }
+
+        /** The pair's secrets are minted by the deploy, whatever the environment backs up to. */
         @Test
         fun `a deployment into an environment with object storage mints the instance secrets`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -330,7 +326,7 @@ class PostgresqlStandaloneServiceResourceGroupTest
                     .resources
                     .single()
                     .shouldBeInstanceOf<AnsibleRoles>()
-                    .roles(TestRuntimeContext(machineRuntime("/dev/vdb")))
+                    .roles(rolesContext(ModelConstants.bucketName(fixture.environment)))
                     .filterIsInstance<VectorServiceRole>()
                     .single()
 
@@ -345,7 +341,7 @@ class PostgresqlStandaloneServiceResourceGroupTest
                     .resources
                     .single()
                     .shouldBeInstanceOf<AnsibleRoles>()
-                    .roles(TestRuntimeContext(machineRuntime("/dev/vdb")))
+                    .roles(rolesContext(ModelConstants.bucketName(fixture.environment)))
                     .filterIsInstance<PostgresStandaloneRole>()
                     .single()
             vector.logFiles shouldBe listOf("${postgres.logDir}/*.json")
