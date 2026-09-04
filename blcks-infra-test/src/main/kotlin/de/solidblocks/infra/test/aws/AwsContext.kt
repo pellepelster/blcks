@@ -1,5 +1,6 @@
 package de.solidblocks.infra.test.aws
 
+import com.amazonaws.SdkClientException
 import com.amazonaws.services.identitymanagement.AmazonIdentityManagementClientBuilder
 import com.amazonaws.services.identitymanagement.model.DeleteAccessKeyRequest
 import com.amazonaws.services.identitymanagement.model.DeleteUserPolicyRequest
@@ -16,6 +17,7 @@ import de.solidblocks.infra.test.TestContext
 import de.solidblocks.infra.test.output.logInfo
 import de.solidblocks.infra.test.output.logWarning
 import de.solidblocks.infra.test.testLabels
+import java.net.UnknownHostException
 
 fun awsTestContext(testId: String? = null) = AwsTestContext(testId)
 
@@ -103,10 +105,28 @@ class AwsTestContext(
         }
     }
 
+    /**
+     * Deletes [bucket] with whatever is still in it, or reports it gone.
+     *
+     * Best effort, like [cleanIamUser]: this runs after a test that may have deleted the bucket
+     * itself, or whose subject deleted it - blcks removes an environment's bucket along with the
+     * tenant that owned it. A bucket that is not there any more has no virtual host either, and
+     * the sdk answers the existence check with an [UnknownHostException] rather than a 404, so
+     * that is read as the same answer instead of failing a test that had already passed.
+     */
     fun clean(bucket: String) {
         logInfo("deleting S3 bucket '$bucket'")
 
-        if (s3.doesBucketExistV2(bucket)) {
+        val exists =
+            try {
+                s3.doesBucketExistV2(bucket)
+            } catch (e: SdkClientException) {
+                if (e.cause !is UnknownHostException) throw e
+                logInfo("S3 bucket '$bucket' is already gone")
+                false
+            }
+
+        if (exists) {
             emptyBucket(bucket)
 
             try {
