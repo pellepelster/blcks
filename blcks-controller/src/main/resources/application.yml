@@ -62,6 +62,14 @@ management:
   server:
     port: ${BLCKS_MANAGEMENT_PORT:8090}
 
+# MINA sshd writes an INFO line for each connection. It gives the key exchange
+# extensions that the server announced, and the io service factory that sshd selected.
+# The server health check makes one connection for each server every 30 seconds, so
+# these lines repeat without an end. They tell you nothing about what blcks does.
+logging:
+  level:
+    org.apache.sshd: WARN
+
 # Caddy admin API used to configure the local page server (see
 # environments/local/docker-compose.core.yml).
 caddy:
