@@ -57,12 +57,12 @@ in git, so generate it before the first build:
 
 ```
 mise run dev:generate
-mise run dev:cli:build
+mise run dev:cli:build:host
 mise run dev:cli:test
 ```
 
-`mise run dev:cli:build` makes `build/blcks-cli` for this host.
-`mise run dev:cli:build:all` makes a binary for each released platform, from this host:
+`mise run dev:cli:build:host` makes `build/blcks-cli` for this host.
+`mise run dev:cli:build` makes a binary for each released platform, from this host:
 `build/blcks-cli-<os>-<architecture>` for linux, macOS and windows, the windows ones with
 a `.exe` extension.
 

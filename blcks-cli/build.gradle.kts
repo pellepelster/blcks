@@ -1,7 +1,7 @@
 // The connect CLI is a go program; this project exists only to generate its API client
 // from the backend's OpenAPI spec, the same way blcks-frontend and blcks-admin-cli
 // generate theirs. No kotlin plugin, so nothing here joins the compile or check chain -
-// the go build itself is a mise task (`mise cli:build`).
+// the go build itself is a mise task (`mise run dev:cli:build`).
 plugins {
     id("org.openapi.generator")
 }
@@ -11,7 +11,7 @@ val openApiSpec = project(":blcks-controller").layout.buildDirectory.file("opena
 // Generated straight into the go module rather than into build/: go resolves imports by
 // module path, so the client has to sit where the package it is imported as lives. It is
 // gitignored the way blcks-frontend's client is, so `mise run dev:generate` comes before
-// the first `mise run dev:cli:build` on a fresh checkout.
+// the first `mise run dev:cli:build:host` on a fresh checkout.
 val generatedDir = layout.projectDirectory.dir("internal/api")
 
 openApiGenerate {
