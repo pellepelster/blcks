@@ -2,6 +2,7 @@ package de.solidblocks.example.javaspring;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
 
 @SpringBootApplication
 public class ExampleApplication {
@@ -25,5 +26,17 @@ public class ExampleApplication {
 
     static String profile(String host) {
         return host == null || host.isBlank() ? MEMORY_PROFILE : DATABASE_PROFILE;
+    }
+
+    /**
+     * The environment of the process, read once at start-up.
+     *
+     * <p>The map is given to the constructor here rather than read in it. A {@code Map<String,
+     * String>} parameter of a bean is a parameter that spring fills with all beans of type {@code
+     * String} by their name, and the environment would then be empty without an error.
+     */
+    @Bean
+    ProcessEnvironment processEnvironment() {
+        return new ProcessEnvironment(System.getenv());
     }
 }

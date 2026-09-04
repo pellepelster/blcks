@@ -27,10 +27,17 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.liquibase:liquibase-core")
     runtimeOnly("org.postgresql:postgresql")
+    // the masking of secrets and the two representations of a visit are unit tested; the
+    // blcks integration tests that deploy this example need a machine and take minutes
+    testImplementation("org.springframework.boot:spring-boot-starter-test")
 }
 
 application {
     mainClass = "de.solidblocks.example.javaspring.ExampleApplication"
+}
+
+tasks.withType<Test> {
+    useJUnitPlatform()
 }
 
 // The deliverable is always `dist.zip`, whatever the project is called or versioned.
