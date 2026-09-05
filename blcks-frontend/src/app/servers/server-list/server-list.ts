@@ -43,13 +43,16 @@ export class ServerList {
 
   protected readonly servers = computed(() => this.data.value().servers);
 
-  // Deployments own the server link, so the column is derived from the active
-  // deployment pointing at each server.
+  // Deployments own the server link, so the column is derived from the active deployments
+  // pointing at each server. A list rather than one: a server is meant to carry one rollout,
+  // and a second one naming it is exactly what a reader of this column has to see.
   protected readonly deploymentsByServer = computed(() => {
-    const byServer = new Map<string, DeploymentResponse>();
+    const byServer = new Map<string, DeploymentResponse[]>();
     for (const deployment of this.data.value().deployments) {
       if (!deployment.supersededBy && !deployment.deleted && deployment.server) {
-        byServer.set(deployment.server.id, deployment);
+        const named = byServer.get(deployment.server.id) ?? [];
+        named.push(deployment);
+        byServer.set(deployment.server.id, named);
       }
     }
     return byServer;
@@ -59,7 +62,11 @@ export class ServerList {
   protected readonly formatDisk = formatDisk;
 
   protected deploymentLabel(server: ServerResponse): string {
-    const deployment = this.deploymentsByServer().get(server.id);
-    return deployment ? `${deployment.service.name} v${deployment.version}` : '-';
+    const deployments = this.deploymentsByServer().get(server.id) ?? [];
+    return deployments.length === 0
+      ? '-'
+      : deployments
+          .map((deployment) => `${deployment.service.name} v${deployment.version}`)
+          .join(', ');
   }
 }

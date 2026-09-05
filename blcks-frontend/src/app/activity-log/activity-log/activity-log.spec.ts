@@ -95,6 +95,30 @@ describe('ActivityLog', () => {
     expect(el.querySelector('.badge')?.textContent).toContain('info');
   });
 
+  it('translates the severity badge', () => {
+    configure(() =>
+      of(
+        page([
+          {
+            id: 'log-1',
+            line: 'apply failed',
+            severity: 'error',
+            timestamp: '2026-06-21T10:00:00Z',
+            server: { id: 'srv-1', resourceId: 'abc123', name: undefined },
+          },
+        ]),
+      ),
+    );
+    const fixture = create();
+    TestBed.inject(Translations).setLocale('de');
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.badge')?.textContent).toContain(
+      'Fehler',
+    );
+    TestBed.inject(Translations).setLocale('en');
+  });
+
   it('names a domain entry by its domain rather than its tenant', () => {
     configure(() =>
       of(

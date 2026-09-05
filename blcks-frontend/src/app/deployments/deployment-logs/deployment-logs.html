@@ -61,10 +61,14 @@
       <div class="alert alert-danger" role="alert">{{ t().deployments.view.logs.errorText }}</div>
     }
 
+    <!-- The alert above stands on its own when nothing was read; with lines on screen it sits
+         over them, because a live tick that failed does not take the page it failed to extend. -->
     @if (loading()) {
       <p class="text-muted">{{ t().common.loading }}</p>
     } @else if (lines().length === 0) {
-      <p class="text-muted">{{ t().deployments.view.logs.emptyText }}</p>
+      @if (!loadError()) {
+        <p class="text-muted">{{ t().deployments.view.logs.emptyText }}</p>
+      }
     } @else {
       <div class="card">
         <div class="table-responsive">

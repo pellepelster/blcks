@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
@@ -109,15 +109,20 @@ export class JavaSpringVersion {
       next: (versions) => {
         this.versions.set([...versions].sort((a, b) => a.version - b.version));
         this.versionsLoaded.set(true);
-        // the newest version is the live view's business
-        if (this.version() >= this.newest()) {
-          this.router.navigate(['/services/java-spring', this.id]);
-        }
       },
       error: () => {
         this.loadError.set(true);
         this.versionsLoaded.set(true);
       },
+    });
+
+    // The newest version is the live view's business. An effect rather than a check when the
+    // history lands: browser forward can bring this component to the newest version later,
+    // through the parameter stream, and that reader belongs on the live view too.
+    effect(() => {
+      if (this.versionsLoaded() && !this.loadError() && this.version() >= this.newest()) {
+        this.router.navigate(['/services/java-spring', this.id]);
+      }
     });
   }
 

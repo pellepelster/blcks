@@ -97,6 +97,8 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
 
   protected readonly loading = signal(true);
   protected readonly notFound = signal(false);
+  /** The service or the configurations could not be read; not the same as a service that is not there. */
+  protected readonly loadError = signal(false);
   protected readonly submitting = signal(false);
   protected readonly errors = signal<ErrorMessageResponse[]>([]);
 
@@ -130,8 +132,8 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
     const expectedType = this.expectedType();
     resolveService(this.load(), this.id, this.serviceService, expectedType).subscribe(
       (resolved) => {
-        if (!resolved) {
-          this.notFound.set(true);
+        if (resolved.kind !== 'found') {
+          (resolved.kind === 'error' ? this.loadError : this.notFound).set(true);
           this.loading.set(false);
           return;
         }

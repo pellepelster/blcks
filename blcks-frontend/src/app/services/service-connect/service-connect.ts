@@ -1,9 +1,9 @@
-import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
 import { ConnectControllerService, ConnectDeviceResponse, ConnectInfoResponse } from '../../api';
 import { Translations } from '../../i18n';
-import { CopyButton, load, LocalDateTimePipe } from '../../shared';
+import { CopyButton, load, loadOn, LocalDateTimePipe } from '../../shared';
 import { EnvironmentPicker, PickableEnvironment } from '../environment-picker/environment-picker';
 
 /**
@@ -27,7 +27,7 @@ import { EnvironmentPicker, PickableEnvironment } from '../environment-picker/en
   imports: [CopyButton, LocalDateTimePipe, EnvironmentPicker],
   templateUrl: './service-connect.html',
 })
-export class ServiceConnect implements OnInit {
+export class ServiceConnect {
   protected readonly t = inject(Translations).messages;
 
   private readonly connectService = inject(ConnectControllerService);
@@ -44,8 +44,17 @@ export class ServiceConnect implements OnInit {
   readonly environment = input<string | null>(null);
 
   protected readonly info = signal<ConnectInfoResponse | null>(null);
-  protected readonly infoLoading = signal(false);
+  protected readonly infoLoading = signal(true);
   protected readonly infoError = signal(false);
+
+  /**
+   * Whose connect info is read: the host's service, else the one the route names. A signal
+   * rather than a value read once, so a host that hands the service over after its own read
+   * lands - a deployment's tab - is followed rather than missed.
+   */
+  private readonly serviceId = computed(
+    () => this.service() ?? this.route.snapshot.paramMap.get('id')!,
+  );
 
   protected readonly devices = signal<ConnectDeviceResponse[]>([]);
   protected readonly devicesLoading = signal(false);
@@ -99,11 +108,10 @@ export class ServiceConnect implements OnInit {
     this.picked.set(environmentId);
   }
 
-  /** Not the constructor: an input is only set once the component is initialised. */
-  ngOnInit(): void {
-    const service = this.service() ?? this.route.snapshot.paramMap.get('id')!;
-
-    load(this.connectService.getServiceConnectInfo(service), {
+  constructor() {
+    // loadOn drops the read before it: a service handed over late replaces whatever the route's
+    // id was read for, and the later answer is the one on screen
+    loadOn(this.serviceId, (id) => this.connectService.getServiceConnectInfo(id), {
       loading: this.infoLoading,
       error: this.infoError,
       value: this.info,

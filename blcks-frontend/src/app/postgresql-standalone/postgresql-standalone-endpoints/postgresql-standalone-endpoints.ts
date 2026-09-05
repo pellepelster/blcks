@@ -91,11 +91,18 @@ export class PostgresqlStandaloneEndpoints {
       ) ?? null,
   );
 
-  /** Empty values render as `-`, the way they do everywhere else in the console. */
-  protected readonly host = computed(() => this.selected()?.host ?? '-');
+  /**
+   * An empty host renders as `-`, the way an absent value does everywhere else in the console.
+   * `||` rather than `??`: an environment with no machine yet answers the empty string, not null.
+   */
+  protected readonly host = computed(() => this.selected()?.host || '-');
 
-  /** The superuser password of the picked environment's cluster; every environment has its own. */
-  protected readonly password = computed(() => this.selected()?.password || '-');
+  /**
+   * The superuser password of the picked environment's cluster; every environment has its own.
+   * Empty while there is no cluster, and the template shows a dash rather than a secret that
+   * would copy as nothing.
+   */
+  protected readonly password = computed(() => this.selected()?.password || '');
 
   /** The instance first, then a database per sub tab, in the order the environment lists them. */
   protected readonly ways = computed<EndpointWay[]>(() => [

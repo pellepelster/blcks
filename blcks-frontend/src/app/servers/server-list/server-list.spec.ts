@@ -101,6 +101,36 @@ describe('ServerList', () => {
 
   // Painted by the tone the backend classified the status as, not by the value: `idle` means the
   // diff found nothing to do, which is quiet rather than green - only the health beside it is.
+  it('lists every active deployment that names a server, so a second one is seen', () => {
+    const el = boot(
+      [server()],
+      [
+        deployment({ server: { id: 'srv1', resourceId: 'abc123', name: 'web-1' } }),
+        deployment({
+          id: 'dep3',
+          resourceId: 'depres3',
+          service: {
+            id: 'svc2',
+            name: 'beta',
+            type: 'java-spring',
+            capabilities: {
+              requiresServer: true,
+              supportsTakeout: false,
+              supportsHealthCheck: true,
+              supportsSecretRotation: false,
+            },
+          },
+          version: 1,
+          server: { id: 'srv1', resourceId: 'abc123', name: 'web-1' },
+        }),
+      ],
+    ).nativeElement as HTMLElement;
+
+    expect(el.querySelector('tbody tr')?.querySelectorAll('td')[6].textContent?.trim()).toBe(
+      'alpha v2, beta v1',
+    );
+  });
+
   it('paints the status and the health of each server', () => {
     const el = boot(
       [

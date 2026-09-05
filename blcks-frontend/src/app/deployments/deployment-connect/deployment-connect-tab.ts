@@ -8,11 +8,18 @@ import { DeploymentStore } from '../deployment-store';
  * one environment it runs in. The shell already read the deployment, so the service and the
  * environment are named from it and the reader picks nothing - the way its log and metrics tabs
  * work.
+ *
+ * Rendered only once the shell's read has landed: {@link ServiceConnect} falls back to the
+ * route's `id` for a host that names no service, and on this route that id is the deployment's.
  */
 @Component({
   selector: 'blcks-deployment-connect-tab',
   imports: [ServiceConnect],
-  template: `<blcks-service-connect [service]="service()" [environment]="environment()" />`,
+  template: `
+    @if (service(); as service) {
+      <blcks-service-connect [service]="service" [environment]="environment()" />
+    }
+  `,
 })
 export class DeploymentConnectTab {
   private readonly store = inject(DeploymentStore);

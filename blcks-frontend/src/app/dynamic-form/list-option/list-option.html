@@ -20,7 +20,13 @@
     @for (item of itemGroups(); track $index) {
       <div class="card">
         <div class="card-body d-flex align-items-center justify-content-between py-2">
-          <span class="small">{{ summary(item) }}</span>
+          <span class="small">
+            {{ summary(item) }}
+            <!-- a stored item a newer rule refuses; the dialog does not let a new one in -->
+            @if (item.invalid) {
+              <span class="text-danger ms-2">{{ t().dynamicForm.invalidItem }}</span>
+            }
+          </span>
           <button
             type="button"
             class="btn btn-sm btn-outline-danger"

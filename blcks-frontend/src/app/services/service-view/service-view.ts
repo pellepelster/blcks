@@ -70,6 +70,8 @@ export class ServiceView {
 
   protected readonly loading = signal(true);
   protected readonly notFound = signal(false);
+  /** The service or the configurations could not be read; not the same as a service that is not there. */
+  protected readonly loadError = signal(false);
 
   private readonly selected = signal<ServiceFrontendConfiguration | null>(null);
   private readonly service = signal<EditableService | null>(null);
@@ -128,6 +130,7 @@ export class ServiceView {
       const expectedType = this.expectedType();
       this.loading.set(true);
       this.notFound.set(false);
+      this.loadError.set(false);
 
       const subscription = resolveService(
         loader,
@@ -135,8 +138,8 @@ export class ServiceView {
         this.serviceService,
         expectedType,
       ).subscribe((resolved) => {
-        if (!resolved) {
-          this.notFound.set(true);
+        if (resolved.kind !== 'found') {
+          (resolved.kind === 'error' ? this.loadError : this.notFound).set(true);
           this.loading.set(false);
           return;
         }

@@ -139,6 +139,11 @@ export const de: Messages = {
         message: 'Log',
       },
     },
+    severity: {
+      info: 'Info',
+      warning: 'Warnung',
+      error: 'Fehler',
+    },
     service: {
       subtitle:
         'Was sich an diesem Service und an jedem seiner Deployments geändert hat, neueste zuerst.',
@@ -533,14 +538,14 @@ export const de: Messages = {
       subtitle: 'Maschinen, auf denen deine Deployments laufen',
       count: plural({ one: '{count} Server', other: '{count} Server' }),
       errorText: 'Server konnten nicht geladen werden.',
-      emptyText: 'Noch keine Server. Füge deinen ersten hinzu.',
+      emptyText: 'Noch keine Server. Das erste Deployment eines Services legt einen an.',
     },
     list: {
       title: 'Server',
       subtitle:
-        'Füge Server hinzu, um deine Deployments auf Maschinen bei einem Cloud-Anbieter auszuführen.',
+        'Die Maschinen, auf denen deine Deployments laufen, angelegt mit dem ersten Deployment in eine Umgebung.',
       errorText: 'Server konnten nicht geladen werden.',
-      emptyText: 'Noch keine Server. Füge deinen ersten hinzu.',
+      emptyText: 'Noch keine Server. Das erste Deployment eines Services legt einen an.',
       column: {
         providerType: 'Anbietertyp',
         serverType: 'Servertyp',
@@ -549,23 +554,6 @@ export const de: Messages = {
         disk: 'Speicher',
         deployment: 'Deployment',
       },
-    },
-    add: {
-      title: 'Server hinzufügen',
-      subtitle: 'Servertyp zum Bereitstellen wählen',
-      errorText: 'Servertypen konnten nicht geladen werden.',
-      emptyText: 'Keine Servertypen verfügbar.',
-      modal: {
-        title: 'Server erstellen',
-        intro: 'Aus diesem Servertyp wird ein neuer Server erstellt:',
-        name: 'Name',
-        serverType: 'Servertyp',
-        provider: 'Anbieter',
-        cpu: 'CPU',
-        memory: 'Arbeitsspeicher',
-        disk: 'Speicher',
-      },
-      failed: 'Der Server konnte nicht erstellt werden.',
     },
     view: {
       subtitle: 'Server',
@@ -653,6 +641,7 @@ export const de: Messages = {
       failed: 'Der Service konnte nicht erstellt werden.',
     },
     editor: {
+      errorText: 'Der Service konnte nicht geladen werden.',
       notFound: 'Service nicht gefunden.',
       back: 'Zurück zur Übersicht',
       failed: 'Der Service konnte nicht aktualisiert werden.',
@@ -744,6 +733,7 @@ export const de: Messages = {
       failed: 'Die Secrets konnten nicht rotiert werden.',
     },
     view: {
+      errorText: 'Der Service konnte nicht geladen werden.',
       notFound: 'Service nicht gefunden.',
       artifact: {
         sha256: 'SHA-256',
@@ -758,6 +748,7 @@ export const de: Messages = {
     noEntries: 'Noch keine Einträge.',
     noCustomControl: 'Für "{type}" ist kein Bedienelement registriert.',
     noItems: 'Noch keine Elemente.',
+    invalidItem: 'Unvollständig - entfernen oder erneut hinzufügen.',
     removeEntry: 'Eintrag entfernen',
     removeItem: 'Element entfernen',
     artifact: {

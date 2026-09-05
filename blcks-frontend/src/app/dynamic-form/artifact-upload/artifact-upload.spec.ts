@@ -143,6 +143,33 @@ describe('ArtifactUpload', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('larger than');
   });
 
+  it('accepts a file whose suffix differs only in case', () => {
+    const fixture = render([]);
+
+    const input = (fixture.nativeElement as HTMLElement).querySelector(
+      'input[type=file]',
+    ) as HTMLInputElement;
+    Object.defineProperty(input, 'files', { value: [new File(['x'], 'app.JAR')] });
+    input.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    httpTesting
+      .expectOne((req) => req.method === 'POST')
+      .flush({
+        id: 'a-2',
+        resourceId: 'art-2',
+        service: '1',
+        name: 'application-jar',
+        generation: 2,
+        filename: 'app.JAR',
+        contentType: 'application/java-archive',
+        sizeBytes: 1,
+        sha256: 'ff',
+        created: '2026-08-09T10:00:00Z',
+        referenced: false,
+      });
+  });
+
   it('refuses a file whose type the option does not accept', () => {
     const fixture = render([]);
 

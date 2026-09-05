@@ -167,6 +167,12 @@ export class ActivityLog {
     this.reload.next();
   }
 
+  /** The severity in the reader's language; one the catalog has not learned yet reads as it is. */
+  protected severityLabel(severity: string): string {
+    const labels: Record<string, string | undefined> = this.t().activityLog.severity;
+    return labels[severity] ?? severity;
+  }
+
   protected severityClass(severity: string): string {
     switch (severity) {
       case 'error':

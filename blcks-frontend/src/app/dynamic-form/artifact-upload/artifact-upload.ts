@@ -124,8 +124,10 @@ export class ArtifactUpload implements OnInit {
         size: formatSize(max),
       });
     }
+    // without case: a build tool that writes `app.JAR` still made a jar
     const accept = this.option().accept;
-    if (accept && !accept.split(',').some((suffix) => file.name.endsWith(suffix.trim()))) {
+    const name = file.name.toLowerCase();
+    if (accept && !accept.split(',').some((suffix) => name.endsWith(suffix.trim().toLowerCase()))) {
       return this.translations.format(this.t().dynamicForm.artifact.wrongType, { accept });
     }
     return '';

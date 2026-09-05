@@ -1,6 +1,8 @@
 <div class="page">
   @if (loading()) {
     <p class="text-muted">{{ t().common.loading }}</p>
+  } @else if (loadError()) {
+    <div class="alert alert-danger" role="alert">{{ t().services.view.errorText }}</div>
   } @else if (notFound()) {
     <div class="alert alert-danger" role="alert">{{ t().services.view.notFound }}</div>
   } @else {

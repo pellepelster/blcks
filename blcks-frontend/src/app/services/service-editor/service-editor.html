@@ -1,6 +1,9 @@
 <div class="page page-full">
   @if (loading()) {
     <p class="text-muted">{{ t().common.loading }}</p>
+  } @else if (loadError()) {
+    <div class="alert alert-danger" role="alert">{{ t().services.editor.errorText }}</div>
+    <a [routerLink]="serviceRoute()" class="btn btn-link px-0">{{ t().services.editor.back }}</a>
   } @else if (notFound()) {
     <div class="alert alert-danger" role="alert">{{ t().services.editor.notFound }}</div>
     <a [routerLink]="serviceRoute()" class="btn btn-link px-0">{{ t().services.editor.back }}</a>

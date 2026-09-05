@@ -74,6 +74,12 @@ export class ListOption {
     if (!draft) {
       return;
     }
+    // Refused here, where each control can say what is missing. Pushed anyway, the card would
+    // show only a summary and the form's Save would go grey without a word.
+    if (draft.invalid) {
+      draft.markAllAsTouched();
+      return;
+    }
     this.array().push(draft);
     this.closeModal();
   }

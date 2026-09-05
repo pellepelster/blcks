@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router, UrlTree } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { ServiceEditor } from './service-editor';
 
@@ -135,6 +135,19 @@ describe('ServiceEditor', () => {
     const el = render({ id: '1', name: 'my-site', type: 'pages' });
 
     expect(el.textContent).not.toContain('status:');
+  });
+
+  it('says the service could not be read rather than that it is not there', () => {
+    configure({ serviceType: 'pages' });
+    const fixture = TestBed.createComponent(ServiceEditor);
+    fixture.componentRef.setInput('load', () => throwError(() => new Error('down')));
+    fixture.componentRef.setInput('save', () => of({}));
+    // a loader that fails ends the joined read at once, so the configurations are never asked for
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.alert-danger')?.textContent).toContain('Could not load the service');
+    expect(el.textContent).not.toContain('Service not found');
   });
 
   it('shows not found when the service type does not match the route scope', () => {

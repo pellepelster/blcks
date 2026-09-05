@@ -171,6 +171,12 @@ export const en = {
         message: 'Message',
       },
     },
+    /** The three severities the backend records, see `ActivityLogSeverity`. */
+    severity: {
+      info: 'info',
+      warning: 'warning',
+      error: 'error',
+    },
     /** Head of the tab a service hosts; a rollout's entries are the service's too. */
     service: {
       subtitle: 'What changed on this service and on each of its deployments, newest first.',
@@ -571,13 +577,14 @@ export const en = {
       subtitle: 'machines your deployments run on',
       count: plural({ one: '{count} server', other: '{count} servers' }),
       errorText: 'Could not load servers.',
-      emptyText: 'No servers yet. Add your first one.',
+      emptyText: 'No servers yet. The first deployment of a service creates one.',
     },
     list: {
       title: 'Servers',
-      subtitle: 'Add servers to run your deployments on machines at a cloud provider.',
+      subtitle:
+        'The machines your deployments run on, created with the first deployment into an environment.',
       errorText: 'Could not load servers.',
-      emptyText: 'No servers yet. Add your first one.',
+      emptyText: 'No servers yet. The first deployment of a service creates one.',
       column: {
         providerType: 'Provider type',
         serverType: 'Server type',
@@ -586,23 +593,6 @@ export const en = {
         disk: 'Disk',
         deployment: 'Deployment',
       },
-    },
-    add: {
-      title: 'Add server',
-      subtitle: 'choose a server type to provision',
-      errorText: 'Could not load server types.',
-      emptyText: 'No server types available.',
-      modal: {
-        title: 'Create server',
-        intro: 'A new server will be created from this server type:',
-        name: 'Name',
-        serverType: 'Server type',
-        provider: 'Provider',
-        cpu: 'CPU',
-        memory: 'Memory',
-        disk: 'Disk',
-      },
-      failed: 'Could not create server.',
     },
     view: {
       subtitle: 'server',
@@ -690,6 +680,7 @@ export const en = {
       failed: 'Could not create service.',
     },
     editor: {
+      errorText: 'Could not load the service.',
       notFound: 'Service not found.',
       back: 'Back to overview',
       failed: 'Could not update service.',
@@ -787,6 +778,7 @@ export const en = {
       failed: 'Could not rotate the secrets.',
     },
     view: {
+      errorText: 'Could not load the service.',
       notFound: 'Service not found.',
       artifact: {
         sha256: 'SHA-256',
@@ -803,6 +795,8 @@ export const en = {
     noEntries: 'No entries yet.',
     noCustomControl: 'No control registered for "{type}".',
     noItems: 'No items yet.',
+    /** On an item card whose fields do not pass; the form cannot be saved while it stands. */
+    invalidItem: 'Incomplete - remove it or add it again.',
     removeEntry: 'Remove entry',
     removeItem: 'Remove item',
     artifact: {

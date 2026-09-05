@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { ServiceView } from './service-view';
 
@@ -134,6 +134,20 @@ describe('ServiceView', () => {
 
     expect(el.textContent).toContain('Domains');
     expect(el.textContent).toContain('-');
+  });
+
+  // a 500 or a lost connection says nothing about whether the service exists; "not found"
+  // would send the reader looking for a service that is very likely still there
+  it('says the service could not be read rather than that it is not there', () => {
+    const fixture = TestBed.createComponent(ServiceView);
+    fixture.componentRef.setInput('expectedType', 'pages');
+    fixture.componentRef.setInput('load', () => throwError(() => new Error('down')));
+    // a loader that fails ends the joined read at once, so the configurations are never asked for
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.alert-danger')?.textContent).toContain('Could not load the service');
+    expect(el.textContent).not.toContain('Service not found');
   });
 
   it('shows not found for a service of a different type', () => {

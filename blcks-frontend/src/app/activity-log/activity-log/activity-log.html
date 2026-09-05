@@ -40,7 +40,9 @@
           {{ entry.timestamp | localDateTime }}
         </td>
         <td>
-          <span class="badge {{ severityClass(entry.severity) }}">{{ entry.severity }}</span>
+          <span class="badge {{ severityClass(entry.severity) }}">{{
+            severityLabel(entry.severity)
+          }}</span>
         </td>
         <td class="font-mono text-secondary">{{ scope(entry) }}</td>
         <td>

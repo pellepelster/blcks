@@ -218,7 +218,9 @@ export class ServiceWizard implements DynamicFormModel {
     const wizard = this.wizard();
     const config = this.selected();
     const form = this.form();
-    if (!wizard || !config || !form) {
+    // guarded by the chooser, which only offers types a creator is registered for
+    const creator = config ? this.creators.resolve(config.type) : undefined;
+    if (!wizard || !config || !form || !creator) {
       return;
     }
 
@@ -227,12 +229,6 @@ export class ServiceWizard implements DynamicFormModel {
 
     const configuration = formToJson(wizardSections(wizard), form);
     const name = takeServiceName(configuration);
-
-    // guarded by the chooser, which only offers types a creator is registered for
-    const creator = this.creators.resolve(config.type);
-    if (!creator) {
-      return;
-    }
 
     creator.create(name, configuration).subscribe({
       next: () => this.router.navigate(['/home']),
