@@ -31,6 +31,9 @@ describe('ServerList', () => {
       diskType: 'ssd',
       environment: 'default',
       environmentId: 'env1',
+      status: 'idle',
+      statusTone: 'ok',
+      health: 'healthy',
       ...overrides,
     };
   }
@@ -94,6 +97,39 @@ describe('ServerList', () => {
       row.querySelectorAll('td')[6].textContent?.trim(),
     );
     expect(cells).toEqual(['alpha v2', '-']);
+  });
+
+  // Painted by the tone the backend classified the status as, not by the value: `idle` means the
+  // diff found nothing to do, which is quiet rather than green - only the health beside it is.
+  it('paints the status and the health of each server', () => {
+    const el = boot(
+      [
+        server(),
+        server({
+          id: 'srv2',
+          resourceId: 'def456',
+          name: 'web-2',
+          status: 'error',
+          statusTone: 'error',
+          health: 'unhealthy',
+        }),
+      ],
+      [],
+    ).nativeElement as HTMLElement;
+
+    const cells = [...el.querySelectorAll('tbody tr')].map((row) =>
+      [...row.querySelectorAll('td')].slice(7),
+    );
+
+    expect(cells[0][0].textContent?.trim()).toBe('idle');
+    expect(cells[0][0].className).toContain('status-text-stopped');
+    expect(cells[0][1].textContent?.trim()).toBe('healthy');
+    expect(cells[0][1].className).toContain('status-text-running');
+
+    expect(cells[1][0].textContent?.trim()).toBe('error');
+    expect(cells[1][0].className).toContain('status-text-failed');
+    expect(cells[1][1].textContent?.trim()).toBe('unhealthy');
+    expect(cells[1][1].className).toContain('status-text-failed');
   });
 
   // the last column is read off the deployments, so a table rendered without them would

@@ -1,0 +1,18 @@
+<div class="page pb-0">
+  @if (environment.loading()) {
+    <p class="text-muted">{{ t().common.loading }}</p>
+  } @else if (environment.error()) {
+    <div class="alert alert-danger" role="alert">{{ t().environments.view.errorText }}</div>
+  } @else if (environment.value(); as e) {
+    <blcks-page-header [title]="e.name" [subtitle]="t().environments.view.subtitle" />
+
+    <blcks-entity-overview-panel
+      [name]="e.name"
+      [created]="e.created"
+      [showUpdated]="false"
+      [status]="e.status"
+      [statusTone]="e.statusTone"
+      [health]="e.health"
+    />
+  }
+</div>

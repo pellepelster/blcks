@@ -3,11 +3,14 @@ package de.solidblocks.cloud.backend.server
 import de.solidblocks.base.entities.ServerName
 import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.ServerTypeName
+import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.environment.EnvironmentDiffJob
 import de.solidblocks.cloud.backend.environment.EnvironmentService
+import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
+import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
 import de.solidblocks.cloud.controller.testsupport.permissions
@@ -22,6 +25,7 @@ import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
+import de.solidblocks.cloud.model.servers.ServerStatus
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
@@ -62,6 +66,8 @@ class ServerServiceTest
         private val serverTypeService: ServerTypeService,
         private val providerService: ProviderService,
         private val environmentService: EnvironmentService,
+        private val entityStatusService: EntityStatusService,
+        private val entityHealthService: EntityHealthService,
     ) {
         @MockitoBean
         val jobManager: JobManager = mock()
@@ -251,6 +257,42 @@ class ServerServiceTest
             modelTestbed.secretsRepository
                 .get(SecretType.ServerWireguardPrivateKey, slot.id)
                 .shouldNotBeNull()
+        }
+
+        /**
+         * The console paints both, so the read model has to carry them. They are recorded against
+         * the server's id by the jobs rather than held on the entity, which is why the view looks
+         * them up instead of reading them off it - see [ServerView.status].
+         */
+        @Test
+        fun `the view carries what the jobs recorded for the server`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.tenantFixture()
+            val serverType = seedServerType(providerService, serverTypeService, "cx21")
+            val created = serverService.create(fixture.tenant.id, "web-a", serverType.id, fixture.tenant.permissions)
+
+            // the status is bound to the entity that declares it, so it is written through the
+            // environment server rather than through the id
+            entityStatusService.updateStatus(
+                created.server.shouldBeInstanceOf<EnvironmentServerEntity>(),
+                ServerStatus.error,
+            )
+            entityHealthService.updateStatus(created.server.id, HealthStatus.unhealthy)
+
+            val view = serverService.get(created.server.id, fixture.tenant.permissions).shouldNotBeNull()
+            view.status shouldBe ServerStatus.error
+            view.health shouldBe HealthStatus.unhealthy
+        }
+
+        /** Nothing has run against a server that was just created, so it reads as unknown. */
+        @Test
+        fun `the view of a server nothing has run against reads as unknown`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.tenantFixture()
+            val serverType = seedServerType(providerService, serverTypeService, "cx21")
+            val created = serverService.create(fixture.tenant.id, "web-a", serverType.id, fixture.tenant.permissions)
+
+            val view = serverService.get(created.server.id, fixture.tenant.permissions).shouldNotBeNull()
+            view.status shouldBe ServerStatus.unknown
+            view.health shouldBe HealthStatus.unknown
         }
 
         @Test

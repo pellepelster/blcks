@@ -9,6 +9,7 @@ import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.ServerTypeName
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.base.entities.TenantName
+import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.backend.syft.SbomPackagePage
@@ -16,6 +17,7 @@ import de.solidblocks.cloud.backend.syft.ServerSbomService
 import de.solidblocks.cloud.model.providers.ProviderEntity
 import de.solidblocks.cloud.model.references.ServerTypeEntityReference
 import de.solidblocks.cloud.model.servers.ServerEntity
+import de.solidblocks.cloud.model.servers.ServerStatus
 import de.solidblocks.cloud.model.servertypes.DiskType
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
 import io.kotest.assertions.throwables.shouldThrow
@@ -122,7 +124,15 @@ class ServersControllerTest {
         response.serverType shouldBe "cx22"
     }
 
-    private fun view(server: ServerEntity) = ServerView(server = server, serverType = SERVER_TYPE, environment = null)
+    private fun view(server: ServerEntity) =
+        ServerView(
+            server = server,
+            serverType = SERVER_TYPE,
+            environment = null,
+            // a server in no environment: the jobs that record either run per environment server
+            status = ServerStatus.unknown,
+            health = HealthStatus.unknown,
+        )
 
     private fun server(name: String) =
         ServerEntity(

@@ -21,16 +21,22 @@
       <th scope="col" class="label-mono">{{ t().common.column.name }}</th>
       <th scope="col" class="label-mono">{{ t().environments.list.column.resourceId }}</th>
       <th scope="col" class="label-mono">{{ t().environments.list.column.default }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.provisionerStatus }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.health }}</th>
     </tr>
   </thead>
   <tbody>
     @for (environment of environments.value(); track environment.id) {
       <tr>
-        <td class="fw-semibold">{{ environment.name }}</td>
+        <td class="fw-semibold">
+          <a [routerLink]="[environment.id]">{{ environment.name }}</a>
+        </td>
         <td class="font-mono text-secondary">{{ environment.resourceId }}</td>
         <td class="font-mono text-secondary">
           {{ environment.publicDefault ? t().common.yes : t().common.no }}
         </td>
+        <td blcksStatusCell [status]="environment.status" [tone]="environment.statusTone"></td>
+        <td blcksHealthCell [health]="environment.health"></td>
       </tr>
     }
   </tbody>

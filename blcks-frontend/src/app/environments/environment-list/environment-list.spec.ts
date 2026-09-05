@@ -23,6 +23,10 @@ describe('EnvironmentList', () => {
       resourceId: 'default',
       name: 'default',
       publicDefault: false,
+      status: 'ok',
+      statusTone: 'ok',
+      health: 'healthy',
+      created: '2026-06-21T10:00:00Z',
       ...overrides,
     };
   }
@@ -46,9 +50,32 @@ describe('EnvironmentList', () => {
     expect(el.textContent).toContain('stg1');
   });
 
+  // the row is the way into the environment's own page
+  it('links each environment to its view', () => {
+    const el = render(() => flushList([environment({ id: 'env-7', name: 'staging' })]));
+
+    const link = el.querySelector('tbody tr td a') as HTMLAnchorElement | null;
+    expect(link?.textContent?.trim()).toBe('staging');
+    expect(link?.getAttribute('href')).toBe('/env-7');
+  });
+
   it('marks the public default environment', () => {
     const el = render(() => flushList([environment({ publicDefault: true })]));
     expect(el.textContent).toContain('Yes');
+  });
+
+  // `ok` here means the diff found nothing to do, which the console paints quiet - green is
+  // reserved for the health beside it, which is the one that says the environment answers.
+  it('paints the status and the health of each environment', () => {
+    const el = render(() =>
+      flushList([environment({ status: 'error', statusTone: 'error', health: 'unhealthy' })]),
+    );
+
+    const cells = [...el.querySelectorAll('tbody tr td')].slice(3);
+    expect(cells[0].textContent?.trim()).toBe('error');
+    expect(cells[0].className).toContain('status-text-failed');
+    expect(cells[1].textContent?.trim()).toBe('unhealthy');
+    expect(cells[1].className).toContain('status-text-failed');
   });
 
   it('shows the empty state when there are no environments', () => {

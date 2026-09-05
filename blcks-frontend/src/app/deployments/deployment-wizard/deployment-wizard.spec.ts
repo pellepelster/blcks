@@ -48,6 +48,10 @@ describe('DeploymentWizard', () => {
     resourceId: 'envres',
     name: 'default',
     publicDefault: true,
+    status: 'ok',
+    statusTone: 'ok',
+    health: 'healthy',
+    created: '2026-08-09T10:00:00Z',
   };
 
   const serverType: ServerTypeResponse = {

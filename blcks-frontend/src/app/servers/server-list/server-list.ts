@@ -9,11 +9,18 @@ import {
   ServersControllerService,
 } from '../../api';
 import { Translations } from '../../i18n';
-import { formatDisk, formatMemory, loaded, ResourceListPage } from '../../shared';
+import {
+  formatDisk,
+  formatMemory,
+  HealthCell,
+  loaded,
+  ResourceListPage,
+  StatusCell,
+} from '../../shared';
 
 @Component({
   selector: 'blcks-server-list',
-  imports: [RouterLink, ResourceListPage],
+  imports: [RouterLink, ResourceListPage, StatusCell, HealthCell],
   templateUrl: './server-list.html',
 })
 export class ServerList {
