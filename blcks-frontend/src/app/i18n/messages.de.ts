@@ -528,13 +528,19 @@ export const de: Messages = {
     },
   },
   servers: {
+    listOverview: {
+      title: 'Server',
+      subtitle: 'Maschinen, auf denen deine Deployments laufen',
+      count: plural({ one: '{count} Server', other: '{count} Server' }),
+      errorText: 'Server konnten nicht geladen werden.',
+      emptyText: 'Noch keine Server. Füge deinen ersten hinzu.',
+    },
     list: {
       title: 'Server',
       subtitle:
         'Füge Server hinzu, um deine Deployments auf Maschinen bei einem Cloud-Anbieter auszuführen.',
       errorText: 'Server konnten nicht geladen werden.',
       emptyText: 'Noch keine Server. Füge deinen ersten hinzu.',
-      action: 'Server hinzufügen',
       column: {
         providerType: 'Anbietertyp',
         serverType: 'Servertyp',

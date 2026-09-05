@@ -566,12 +566,18 @@ export const en = {
     },
   },
   servers: {
+    listOverview: {
+      title: 'Servers',
+      subtitle: 'machines your deployments run on',
+      count: plural({ one: '{count} server', other: '{count} servers' }),
+      errorText: 'Could not load servers.',
+      emptyText: 'No servers yet. Add your first one.',
+    },
     list: {
       title: 'Servers',
       subtitle: 'Add servers to run your deployments on machines at a cloud provider.',
       errorText: 'Could not load servers.',
       emptyText: 'No servers yet. Add your first one.',
-      action: 'Add server',
       column: {
         providerType: 'Provider type',
         serverType: 'Server type',
