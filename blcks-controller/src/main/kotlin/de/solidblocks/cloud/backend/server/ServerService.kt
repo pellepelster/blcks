@@ -13,11 +13,14 @@ import de.solidblocks.cloud.ansible.roles.SbomReportConfig
 import de.solidblocks.cloud.ansible.roles.StorageRole
 import de.solidblocks.cloud.ansible.roles.WireguardRole
 import de.solidblocks.cloud.api.ensureDataVolumeDevice
+import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.connect.ConnectService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
+import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
+import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.controller.providers.ServerRequest
 import de.solidblocks.cloud.controller.providers.ServerResources
@@ -34,6 +37,7 @@ import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.servers.BaseServerEntity
 import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import de.solidblocks.cloud.model.servers.EnvironmentServersRepository
+import de.solidblocks.cloud.model.servers.ServerStatus
 import de.solidblocks.cloud.model.servers.ServersRepository
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
 import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentEntity
@@ -59,6 +63,16 @@ data class ServerView(
     val server: BaseServerEntity,
     val serverType: ServerTypeEntity,
     val environment: EnvironmentEntity?,
+    /**
+     * What the diff and apply jobs last recorded for this server, and whether it answered its last
+     * health check.
+     *
+     * Read here rather than off the entity: those jobs run for a server in an environment and
+     * write both against its id (see the note in [EnvironmentServerEntity]), so a server that is
+     * not in one has neither and reads as unknown.
+     */
+    val status: ServerStatus,
+    val health: HealthStatus,
 )
 
 /** What opens an ssh session to a server: where it listens, who logs in, and with which key. */
@@ -81,6 +95,10 @@ class ServerService(
     private val serverTypeService: ServerTypeService,
     private val environmentService: EnvironmentService,
     private val activityLogService: ActivityLogService,
+    // a server's status and health are recorded against its id by the jobs, not held on the
+    // entity, so the read model asks for them here - see [ServerView.status]
+    private val entityStatusService: EntityStatusService,
+    private val entityHealthService: EntityHealthService,
     private val serviceEnvironmentsRepository: ServiceEnvironmentsRepository,
     private val serviceEnvironmentServersRepository: ServiceEnvironmentServersRepository,
     private val secretService: SecretService,
@@ -127,7 +145,15 @@ class ServerService(
                 ?: throw IllegalStateException("server ${id.uuid} references unknown server type")
         val environment =
             (this as? EnvironmentServerEntity)?.let { environmentService.get(it.environment.id, permissions) }
-        return ServerView(this, serverType, environment)
+        val status =
+            (this as? EnvironmentServerEntity)?.let { entityStatusService.latest(it)?.status } ?: ServerStatus.unknown
+        return ServerView(
+            this,
+            serverType,
+            environment,
+            status,
+            entityHealthService.latest(id)?.status ?: HealthStatus.unknown,
+        )
     }
 
     /**
@@ -259,7 +285,8 @@ class ServerService(
         createJobs(server)
         environmentService.scheduleDiff(resolvedEnvironment)
 
-        return ServerView(server, resolvedServerType, resolvedEnvironment)
+        // nothing has run against it yet, so it carries neither a status nor a health reading
+        return ServerView(server, resolvedServerType, resolvedEnvironment, ServerStatus.unknown, HealthStatus.unknown)
     }
 
     @PostConstruct

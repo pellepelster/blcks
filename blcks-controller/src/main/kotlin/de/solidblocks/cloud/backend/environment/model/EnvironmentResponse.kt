@@ -1,12 +1,19 @@
 package de.solidblocks.cloud.backend.environment.model
 
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
+import de.solidblocks.cloud.model.environments.EnvironmentStatus
+import de.solidblocks.cloud.model.status.StatusTone
 
 data class EnvironmentResponse(
     val id: String,
     val resourceId: String,
     val name: String,
     val publicDefault: Boolean,
+    val status: EnvironmentStatus,
+    /** The color the console paints [status] in - see [StatusTone]. */
+    val statusTone: StatusTone,
+    /** `healthy`, `unhealthy` or `unknown`. */
+    val health: String,
 )
 
 fun EnvironmentEntity.toResponse() =
@@ -15,4 +22,7 @@ fun EnvironmentEntity.toResponse() =
         resourceId = resourceId.id,
         name = name.name,
         publicDefault = publicDefault,
+        status = status.status,
+        statusTone = status.status.tone,
+        health = health.status.name,
     )

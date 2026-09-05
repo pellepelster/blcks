@@ -17,6 +17,8 @@
       <th scope="col" class="label-mono text-end">{{ t().servers.list.column.memory }}</th>
       <th scope="col" class="label-mono text-end">{{ t().servers.list.column.disk }}</th>
       <th scope="col" class="label-mono">{{ t().servers.list.column.deployment }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.provisionerStatus }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.health }}</th>
     </tr>
   </thead>
   <tbody>
@@ -31,6 +33,8 @@
         <td class="font-mono text-end">{{ formatMemory(server.memory) }}</td>
         <td class="font-mono text-end">{{ formatDisk(server) }}</td>
         <td class="font-mono text-secondary">{{ deploymentLabel(server) }}</td>
+        <td blcksStatusCell [status]="server.status" [tone]="server.statusTone"></td>
+        <td blcksHealthCell [health]="server.health"></td>
       </tr>
     }
   </tbody>

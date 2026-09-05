@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 
 import { EnvironmentResponse, EnvironmentsControllerService } from '../../api';
 import { Translations } from '../../i18n';
-import { loaded, ResourceListPage } from '../../shared';
+import { HealthCell, loaded, ResourceListPage, StatusCell } from '../../shared';
 
 /**
  * How many environments one tenant may hold, the default one counted. The backend enforces this
@@ -14,7 +14,7 @@ export const MAX_ENVIRONMENTS = 3;
 
 @Component({
   selector: 'blcks-environment-list',
-  imports: [ResourceListPage, RouterLink],
+  imports: [ResourceListPage, RouterLink, StatusCell, HealthCell],
   templateUrl: './environment-list.html',
 })
 export class EnvironmentList {

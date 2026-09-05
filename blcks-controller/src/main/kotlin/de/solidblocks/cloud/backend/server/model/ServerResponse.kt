@@ -1,6 +1,8 @@
 package de.solidblocks.cloud.backend.server.model
 
 import de.solidblocks.cloud.backend.server.ServerView
+import de.solidblocks.cloud.model.servers.ServerStatus
+import de.solidblocks.cloud.model.status.StatusTone
 
 data class ServerResponse(
     val id: String,
@@ -15,6 +17,12 @@ data class ServerResponse(
     val diskType: String,
     val environment: String?,
     val environmentId: String?,
+    /** What the diff and apply jobs last recorded; `unknown` for a server in no environment. */
+    val status: ServerStatus,
+    /** The color the console paints [status] in - see [StatusTone]. */
+    val statusTone: StatusTone,
+    /** `healthy`, `unhealthy` or `unknown`. */
+    val health: String,
 )
 
 fun ServerView.toResponse() =
@@ -31,4 +39,7 @@ fun ServerView.toResponse() =
         diskType = serverType.diskType.literal,
         environment = environment?.name?.name,
         environmentId = environment?.id?.uuid?.toString(),
+        status = status,
+        statusTone = status.tone,
+        health = health.name,
     )

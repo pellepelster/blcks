@@ -23,6 +23,9 @@ describe('EnvironmentList', () => {
       resourceId: 'default',
       name: 'default',
       publicDefault: false,
+      status: 'ok',
+      statusTone: 'ok',
+      health: 'healthy',
       ...overrides,
     };
   }
@@ -49,6 +52,20 @@ describe('EnvironmentList', () => {
   it('marks the public default environment', () => {
     const el = render(() => flushList([environment({ publicDefault: true })]));
     expect(el.textContent).toContain('Yes');
+  });
+
+  // `ok` here means the diff found nothing to do, which the console paints quiet - green is
+  // reserved for the health beside it, which is the one that says the environment answers.
+  it('paints the status and the health of each environment', () => {
+    const el = render(() =>
+      flushList([environment({ status: 'error', statusTone: 'error', health: 'unhealthy' })]),
+    );
+
+    const cells = [...el.querySelectorAll('tbody tr td')].slice(3);
+    expect(cells[0].textContent?.trim()).toBe('error');
+    expect(cells[0].className).toContain('status-text-failed');
+    expect(cells[1].textContent?.trim()).toBe('unhealthy');
+    expect(cells[1].className).toContain('status-text-failed');
   });
 
   it('shows the empty state when there are no environments', () => {

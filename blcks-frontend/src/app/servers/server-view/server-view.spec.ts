@@ -38,6 +38,9 @@ describe('ServerView', () => {
     diskType: 'ssd',
     environment: 'default',
     environmentId: 'env1',
+    status: 'idle',
+    statusTone: 'ok',
+    health: 'healthy',
   };
 
   function flushServer(): void {

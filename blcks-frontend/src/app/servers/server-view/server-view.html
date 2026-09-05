@@ -21,6 +21,13 @@
       "
     />
 
+    <blcks-entity-overview-panel
+      [name]="s.name"
+      [status]="s.status"
+      [statusTone]="s.statusTone"
+      [health]="s.health"
+    />
+
     <nav class="nav nav-underline tab-nav">
       <a class="nav-link" routerLink="sbom" routerLinkActive="active">{{
         t().servers.view.tab.sbom
