@@ -5,6 +5,7 @@ bypass-alias-check-accounts:
   - "182309360102"
 
 regions:
+  - global
   - eu-central-1
 
 resource-types:
@@ -49,18 +50,38 @@ accounts:
         - "Repository: blcks-dev/keycloak"
       IAMUser:
         - "admin"
+        - type: glob
+          value: "blcks-*"
       IAMUserAccessKey:
         - type: glob
           value: "admin -> *"
+        - type: glob
+          value: "blcks-* -> *"
         - property: UserName
           type: exact
           value: admin
+        - property: UserName
+          type: glob
+          value: "blcks-*"
       IAMUserPolicy:
         - type: glob
           value: "admin -> *"
-      IAMUserPolicyAttachment:
         - type: glob
-          value: "admin -> *"
+          value: "blcks-* -> *"
         - property: UserName
           type: exact
           value: admin
+        - property: UserName
+          type: glob
+          value: "blcks-*"
+      IAMUserPolicyAttachment:
+        - type: glob
+          value: "admin -> *"
+        - type: glob
+          value: "blcks-* -> *"
+        - property: UserName
+          type: exact
+          value: admin
+        - property: UserName
+          type: glob
+          value: "blcks-*"
