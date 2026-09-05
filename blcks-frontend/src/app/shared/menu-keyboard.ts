@@ -1,4 +1,4 @@
-import { Directive, effect, ElementRef, inject, input } from '@angular/core';
+import { DestroyRef, Directive, effect, ElementRef, inject, input } from '@angular/core';
 
 /**
  * Keyboard access for a menu the console opens itself - the environment menus of the action
@@ -21,13 +21,33 @@ export class MenuKeyboard {
   /** What an entry is; the buttons of a dropdown by default, the checkboxes of a tag list. */
   readonly items = input('.dropdown-item');
 
+  /** Watches the entries while the menu is open; the menus of the action bar read theirs on opening. */
+  private observer: MutationObserver | null = null;
+
   constructor() {
     effect(() => {
-      if (this.open()) {
-        // after the entries rendered, which they have not on the tick the signal flips
-        queueMicrotask(() => this.entries()[0]?.focus());
+      this.observer?.disconnect();
+      this.observer = null;
+      if (!this.open()) {
+        return;
       }
+      // after the entries rendered, which they have not on the tick the signal flips - and
+      // again when they arrive, for a menu that reads its entries on opening and shows a
+      // "Loading…" line until they do
+      queueMicrotask(() => this.focusFirst());
+      this.observer = new MutationObserver(() => this.focusFirst());
+      this.observer.observe(this.host.nativeElement, { childList: true, subtree: true });
     });
+    inject(DestroyRef).onDestroy(() => this.observer?.disconnect());
+  }
+
+  /** The first entry takes the focus unless the reader already moved it into the menu. */
+  private focusFirst(): void {
+    const entries = this.entries();
+    if (entries.length === 0 || this.host.nativeElement.contains(document.activeElement)) {
+      return;
+    }
+    entries[0].focus();
   }
 
   protected onKeydown(event: KeyboardEvent): void {

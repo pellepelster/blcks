@@ -77,6 +77,10 @@ export abstract class EnvironmentActionMenu<C extends { environmentId: string }>
    */
   protected choose(choice: C): void {
     this.closeMenu();
+    // The dialog hands the focus back to whatever had it when it opened. That is the menu
+    // entry, which is hidden with the menu by then and cannot take it - so the toggle takes it
+    // first, and is what the reader lands on afterwards.
+    this.host.nativeElement.querySelector<HTMLElement>('.dropdown-toggle')?.focus();
     this.errors.set([]);
     this.finished.set(false);
     this.chosen.set(choice);

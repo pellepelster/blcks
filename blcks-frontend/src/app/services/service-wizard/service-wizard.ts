@@ -229,6 +229,12 @@ export class ServiceWizard implements DynamicFormModel {
     if (!wizard || !config || !form || !creator) {
       return;
     }
+    // A form that does not pass says so on its fields rather than greying the button - the
+    // same rule Continue follows, for the step that has no Continue.
+    if (form.invalid) {
+      form.markAllAsTouched();
+      return;
+    }
 
     this.submitting.set(true);
     this.errors.set([]);

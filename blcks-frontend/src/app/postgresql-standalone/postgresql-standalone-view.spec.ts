@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, withRouterConfig } from '@angular/router';
+import { provideRouter, Router, withRouterConfig } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -157,6 +157,24 @@ describe('postgresql-standalone service view', () => {
       'Activity log',
     ]);
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Configuration');
+  });
+
+  // a tab gated on a capability is not in the list until the service says it has the
+  // capability; the shell must not send a reader who opened its address away before that
+  it('keeps a reader on a capability-gated tab opened at its own address', async () => {
+    const harness = await RouterTestingHarness.create('/services/postgresql-standalone/1/exports');
+
+    flushCommon();
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    // whatever the exports tab itself asked for
+    httpTesting.match(() => true).forEach((req) => req.flush([]));
+
+    expect(TestBed.inject(Router).url).toBe('/services/postgresql-standalone/1/exports');
+    expect(
+      harness.fixture.nativeElement.querySelector('.tab-nav .nav-link.active')?.textContent,
+    ).toContain('Exports');
   });
 
   // the databases and users the instance holds can be changed; the name and version cannot

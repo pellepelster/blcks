@@ -86,6 +86,12 @@ export class ServiceViewShell {
     // tab this type does not carry - an empty page that exists is worse than a page that says
     // where it went, so the shell sends them to the first tab it does carry.
     effect(() => {
+      // not before the read lands: a tab gated on a capability is not in the list until the
+      // service says whether it has that capability, and a reader who opened its address
+      // would be sent away from a tab the service does carry
+      if (this.store.view.loading()) {
+        return;
+      }
       const tabs = this.tabs();
       const opened = this.route.snapshot.firstChild?.routeConfig?.path;
       if (!tabs.length || !opened || tabs.some((tab) => tab.path === opened)) {

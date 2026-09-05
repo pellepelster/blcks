@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -62,8 +62,10 @@ describe('ServiceWizard', () => {
     httpTesting = TestBed.inject(HttpTestingController);
   }
 
+  let fixture: ComponentFixture<ServiceWizard>;
+
   function render(configs: unknown[] = [PAGES_CONFIG]): HTMLElement {
-    const fixture = TestBed.createComponent(ServiceWizard);
+    fixture = TestBed.createComponent(ServiceWizard);
     fixture.detectChanges();
     httpTesting
       .expectOne(
@@ -107,6 +109,41 @@ describe('ServiceWizard', () => {
     const types = Array.from(el.querySelectorAll('.type-card')).map((card) => card.textContent);
     expect(types.join()).toContain('Pages');
     expect(types.join()).not.toContain('surprise');
+  });
+
+  // the final step has no Continue, so it is the submit that has to say what is missing
+  it('marks the fields on Create rather than greying the button', () => {
+    configure({ type: 'pages' });
+    const el = render([
+      {
+        ...PAGES_CONFIG,
+        create: {
+          title: 'Create page',
+          steps: [
+            {
+              id: 'general',
+              children: [
+                {
+                  id: 'main',
+                  type: 'vertical',
+                  options: [{ type: 'text', attribute: 'name', required: true }],
+                },
+              ],
+            },
+          ],
+        },
+      },
+    ]);
+    const submit = Array.from(el.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Create service'),
+    )!;
+
+    expect(submit.disabled).toBe(false);
+    submit.click();
+    fixture.detectChanges();
+
+    expect(el.querySelector('.invalid-feedback')?.textContent).toContain('This field is required');
+    expect(StubPagesCreator.created).toEqual([]);
   });
 
   it("creates through the selected type's creator", () => {

@@ -63,7 +63,7 @@
         submit
         type="button"
         class="btn btn-primary"
-        [disabled]="submitting() || formInvalid()"
+        [disabled]="submitting()"
         (click)="submit()"
       >
         {{ submitting() ? t().common.creating : t().services.wizard.submit }}
