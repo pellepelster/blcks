@@ -18,6 +18,11 @@ keycloak:
     password: test
 
 solidblocks:
+  # Without a token the controller generates one and writes it to the home directory of the
+  # process user. A test must not touch the developer's files, and the tests that make admin
+  # calls set their own token, which has a higher precedence than this one.
+  admin:
+    token: test-admin-token
   # every entity type's jobs run at the same fast cadence under test
   tenants:
     diff-check-interval: 5

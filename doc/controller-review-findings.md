@@ -7,12 +7,13 @@ range validator (PR #54). Remove an item when it is fixed.
 
 ## Bugs
 
-- **The controller writes secrets to the log.** `AdminApiConfig` logs the
-  generated admin token when the configuration holds none. `AnsibleEventsService
-  .handle` logs the parsed event, and the `msg` of a failed task holds free-form
-  ansible output. Both are against the "never log PII" rule in CLAUDE.md. Fix:
-  log that the controller generated a token, but not the token. Log the type of
-  the event and the keys of its metadata, but not the event.
+- **The controller writes secrets to the log.** `AnsibleEventsService.handle`
+  logs the parsed event, and the `msg` of a failed task holds free-form ansible
+  output. This is against the "never log PII" rule in CLAUDE.md. Fix: log the
+  type of the event and the keys of its metadata, but not the event.
+  (`AdminApiConfig` no longer logs the generated admin token; it writes the
+  token to a file in the home directory of the process user and logs only that
+  location.)
 - **A long apply loses its lock.** `Constants.defaultLockConfig` gives every job
   a `lockAtMostFor` of 7 minutes, and an ansible apply can take longer. The lock
   then expires while the run continues. The diff job of the same entity takes
