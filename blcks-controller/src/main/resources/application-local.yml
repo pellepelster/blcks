@@ -7,6 +7,12 @@ spring:
 solidblocks:
   addresses:
     local-address: http://host.docker.internal:8080
+    # The controller as it runs here, rather than the `api.blcks.local` of the root domain,
+    # which no resolver on this machine or in a libvirt vm answers for. SolidblocksApiAddresses
+    # turns the loopback host into the address a vm reaches this machine at, the same way the
+    # log shipper's ingest url is resolved. Set BLCKS_CONTROLLER_BASE_ADDRESS when neither
+    # address is the right one - a host with more than one route, or a controller behind a proxy.
+    base-address: ${BLCKS_CONTROLLER_BASE_ADDRESS:localhost:8080}
   ssl-disable: true
   admin:
     token: aaaa-bbbb-cccc

@@ -113,11 +113,14 @@ class ServerSyftReportsRepository(
             .map { it.toServerSyftReportEntity() }
 
     /**
-     * The report the server made last, whichever format it has, or null where it never made one.
+     * The report of the newest scan the server made, or null where it never made one.
      *
      * A scan writes both formats, so two rows usually share a [ServerSyftReportEntity.reportCreated]
-     * and the row that was stored last wins. Which of the two that is does not matter to a reader
-     * of the packages: `SbomSnapshot` reads the same normalized packages out of either format.
+     * and one of them has to be picked. That is the CycloneDX row: both name the same packages,
+     * but only CycloneDX says what kind of thing each package is - syft writes an SPDX
+     * `primaryPackagePurpose` for almost none of them - so the SPDX row would leave a reader of
+     * the packages with an empty column. The rest of the order stands for the case where a machine
+     * reported one format and not the other.
      */
     fun latest(server: ServerId): ServerSyftReportEntity? =
         dsl
@@ -125,6 +128,8 @@ class ServerSyftReportsRepository(
             .where(SERVER_SYFT_REPORTS.SERVER.eq(server.uuid))
             .orderBy(
                 SERVER_SYFT_REPORTS.REPORT_CREATED.desc(),
+                // true sorts after false in postgres, so descending puts the CycloneDX row first
+                SERVER_SYFT_REPORTS.TYPE.eq(SyftReportType.CYCLONEDX.wireName).desc(),
                 SERVER_SYFT_REPORTS.CREATED.desc(),
                 // a tiebreak, so two rows written in the same instant still order the same way twice
                 SERVER_SYFT_REPORTS.ID.desc(),

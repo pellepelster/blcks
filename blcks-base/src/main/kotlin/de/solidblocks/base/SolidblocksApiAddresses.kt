@@ -5,8 +5,8 @@ package de.solidblocks.base
  *
  * Every such url is built here from one setting, `solidblocks.addresses.base-address`, so a
  * deployed environment names the api once (or not at all - the root domain answers for it) rather
- * than carrying a full url per endpoint. A url that names a loopback is the failure this replaces:
- * a machine posting to `localhost` posts to itself.
+ * than carrying a full url per endpoint, and a local one names the controller as it runs on the
+ * developer's machine and has that turned into an address a vm can reach (see [baseAddress]).
  *
  * It reads both configurations because neither holds the whole answer: the address comes from
  * [SolidblocksAddressesConfiguration], the scheme and the root domain it falls back to from
@@ -16,9 +16,21 @@ class SolidblocksApiAddresses(
     private val baseConfiguration: SolidblocksBaseConfiguration,
     private val addressesConfiguration: SolidblocksAddressesConfiguration,
 ) {
-    /** The configured address, or the api of the root domain when none is set. */
-    val baseAddress: String
-        get() = addressesConfiguration.baseAddress ?: "api.${baseConfiguration.rootDomain}"
+    /**
+     * The configured address, or the api of the root domain when none is set, with a loopback
+     * host replaced by the address another machine reaches this one at.
+     *
+     * The replacement is the local stack's case, the same one the log shipper has (see
+     * `VictoriaLogsProperties.effectiveIngestUrl`): the controller runs on the developer's
+     * machine, so `localhost:8080` names that machine, and a libvirt vm handed it would post to
+     * itself. A deployed environment names a routable host, which is passed on untouched.
+     *
+     * Computed once: [primaryIpAddress] opens a socket to read the route, and the address of the
+     * controller does not change while it runs.
+     */
+    val baseAddress: String by lazy {
+        (addressesConfiguration.baseAddress ?: "api.${baseConfiguration.rootDomain}").replaceLoopbackAuthority()
+    }
 
     /** [baseAddress] with the scheme the environment serves, which is plain http only when told so. */
     val apiUrl: String get() = "${baseConfiguration.scheme()}://$baseAddress"

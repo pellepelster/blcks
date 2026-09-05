@@ -32,11 +32,24 @@ class SolidblocksApiAddressesTest {
 
     @Test
     fun `every url a machine is given hangs off the base address`() {
-        val addresses = apiAddresses(rootDomain = "example.com", sslDisable = true, baseAddress = "localhost:8080")
+        val addresses =
+            apiAddresses(rootDomain = "example.com", sslDisable = true, baseAddress = "api.example.com:8080")
 
-        addresses.ansibleEventsUrl shouldBe "http://localhost:8080/api/v1/ansible/events"
-        addresses.cycloneDxReportUrl shouldBe "http://localhost:8080/api/v1/syft/reports/cyclonedx"
-        addresses.spdxReportUrl shouldBe "http://localhost:8080/api/v1/syft/reports/spdx"
+        addresses.ansibleEventsUrl shouldBe "http://api.example.com:8080/api/v1/ansible/events"
+        addresses.cycloneDxReportUrl shouldBe "http://api.example.com:8080/api/v1/syft/reports/cyclonedx"
+        addresses.spdxReportUrl shouldBe "http://api.example.com:8080/api/v1/syft/reports/spdx"
+    }
+
+    /**
+     * The local stack: the controller runs on the developer's machine, so the address it is
+     * configured with names that machine and a libvirt vm handed it would post to itself.
+     */
+    @Test
+    fun `a loopback base address becomes the address another machine reaches this one at`() {
+        val addresses = apiAddresses(sslDisable = true, baseAddress = "localhost:8080")
+
+        addresses.baseAddress shouldBe "${primaryIpAddress()}:8080"
+        addresses.cycloneDxReportUrl shouldBe "http://${primaryIpAddress()}:8080/api/v1/syft/reports/cyclonedx"
     }
 
     /**

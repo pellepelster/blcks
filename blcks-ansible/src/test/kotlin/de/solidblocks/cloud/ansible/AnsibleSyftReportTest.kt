@@ -13,9 +13,13 @@ import de.solidblocks.cloud.ansible.roles.SbomReportConfig
 import de.solidblocks.provisioner.libvirt.LibvirtWrapper
 import de.solidblocks.syft.Sbom
 import de.solidblocks.syft.SbomParser
+import de.solidblocks.syft.cyclonedx.CycloneDxComponentType
 import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.ints.shouldBeGreaterThan
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldStartWith
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -88,6 +92,20 @@ class AnsibleSyftReportTest {
 
         val document = SbomParser.parse(spdx.bodyAsString).shouldBeInstanceOf<Sbom.Spdx>()
         document.document.packages.map { it.name } shouldContain "bash"
+
+        // The scan reads the whole machine, not its package database alone, so a package says
+        // more than its name and version: the package URL names the distribution, which is read
+        // from /etc/os-release, and the license comes from the copyright file under
+        // /usr/share/doc. Neither is below /var/lib/dpkg, and a scan of that alone reported both
+        // of these empty.
+        val component = bom.bom.allComponents.first { it.name == "bash" }
+        component.purl.shouldNotBeNull().value shouldStartWith "pkg:deb/debian/bash@"
+        component.licenses.shouldNotBeEmpty()
+        // and CycloneDX says what kind of thing it is, which is the format the package list reads
+        component.type shouldBe CycloneDxComponentType.LIBRARY
+
+        val spdxPackage = document.document.packages.first { it.name == "bash" }
+        spdxPackage.purl.shouldNotBeNull().value shouldStartWith "pkg:deb/debian/bash@"
 
         // each says when it was scanned, which is what dates the report on the controller
         listOf(bom.timestamp, document.timestamp).forEach {

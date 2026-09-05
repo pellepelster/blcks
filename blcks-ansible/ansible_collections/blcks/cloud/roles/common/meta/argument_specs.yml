@@ -60,11 +60,12 @@ argument_specs:
           rather than installing something unverified.
       common_syft_scan_target:
         type: str
-        default: "dir:/var/lib/dpkg"
+        default: "dir:/"
         description: >-
-          What syft reads, in the source syntax of syft. The package database by
-          default; C(dir:/) reads the whole disk and takes minutes rather than
-          seconds.
+          What syft reads, in the source syntax of syft. The whole disk by default,
+          which is what gives a package its package URL and its license;
+          C(dir:/var/lib/dpkg) reads the package database alone and reports names
+          and versions only.
       common_syft_cyclonedx_report_endpoint_url:
         type: str
         description: >-
