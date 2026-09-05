@@ -206,6 +206,29 @@ navigation does: `java-spring` as "Java Spring", `postgresql-standalone` as "Pos
 | the heading says everything  | a service view is titled `serviceTitle(...)` - "PostgreSQL service orders version 3" - and carries no subtitle beside it   |
 | the version is the service's | the configuration version, never something the type happens to number, and the title falls back to the name until it lands |
 
+## A dialog is the shared modal, a menu takes the keyboard
+
+Every confirmation and every add-item form renders through `blcks-modal` in `shared/modal`,
+and every menu the console opens itself carries `blcksMenuKeyboard` on the element that holds
+its entries. Bootstrap's scripts are not loaded, so what those two do is what the reader gets.
+
+| Rule                        | Detail                                                                                                                                        |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| one dialog                  | `blcks-modal` takes the title, projects the body and the `[footer]` buttons, and names itself with `aria-modal` and `aria-labelledby`         |
+| the host decides on closing | the dialog emits `closed`; the host sets `[dismissible]` false while a request is on its way, and Escape and the close button then do nothing |
+| the focus is kept           | the dialog takes the focus when it opens, keeps Tab inside itself, and hands the focus back when it closes                                    |
+| a menu answers to the keys  | `blcksMenuKeyboard [open]` focuses the first entry when the menu opens; the arrow keys, Home and End walk the entries, disabled ones skipped  |
+| a withdrawn entry says why  | the reason stands in the entry as text (`neverDeployed`, `pendingHint`), never in a `title` alone - a title reaches no touch screen           |
+| a step says what is missing | a wizard step that does not pass marks its controls touched on Continue; the button is not disabled without a word                            |
+
+## A page names its rows and its exits the same way
+
+| Rule                          | Detail                                                                                                                              |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| a row's name is one link      | `<a class="font-mono fw-semibold text-decoration-none">` in a plain `<td>`, in every list and every overview section                |
+| a create page has one cancel  | `× Cancel` as a `btn-link px-0` in the page header, the way the wizards and the editor have it; nothing beside the submit button    |
+| creating lands on the created | the domain, the environment, the service and the deployment each open the entity they made - the rule the editor's save follows too |
+
 ## Editing returns to what was edited
 
 Leaving an editor puts the reader back on the entity they were editing, saved or

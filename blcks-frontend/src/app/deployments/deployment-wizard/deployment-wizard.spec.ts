@@ -260,7 +260,7 @@ describe('DeploymentWizard', () => {
       version: 1,
       serverType: 'st1',
     });
-    post.flush({});
+    post.flush({ id: 'dep-new' });
   });
 
   it('shows the current server instead of the chooser when the pair already has an active deployment', () => {
@@ -276,7 +276,7 @@ describe('DeploymentWizard', () => {
       (req) => req.method === 'POST' && req.url.endsWith('/deployments'),
     );
     expect(post.request.body).toEqual({ service: 'svc1', environment: 'env1', version: 1 });
-    post.flush({});
+    post.flush({ id: 'dep-new' });
   });
 
   it('shows every error of a rejected deployment, field-bound ones included', () => {

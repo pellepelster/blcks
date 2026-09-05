@@ -1,6 +1,10 @@
 <div class="page page-narrow">
   <form [formGroup]="form" (ngSubmit)="submit()" class="mb-3" novalidate>
-    <h1 class="mb-3">{{ t().environments.add.title }}</h1>
+    <blcks-page-header [title]="t().environments.add.title">
+      <button type="button" routerLink="/environments" class="btn btn-link px-0">
+        × {{ t().common.cancel }}
+      </button>
+    </blcks-page-header>
 
     <blcks-form-errors [errors]="errors()" />
 
@@ -17,6 +21,5 @@
     <button type="submit" class="btn btn-primary" [disabled]="submitting()">
       {{ submitting() ? t().environments.add.submitting : t().environments.add.submit }}
     </button>
-    <a routerLink="/environments" class="btn btn-link">{{ t().common.cancel }}</a>
   </form>
 </div>

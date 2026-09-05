@@ -13,9 +13,9 @@ import { ServiceWizard } from './service-wizard';
 class StubPagesCreator implements ServiceCreator {
   static created: { name: string; configuration: Record<string, unknown> }[] = [];
 
-  create(name: string, configuration: Record<string, unknown>): Observable<unknown> {
+  create(name: string, configuration: Record<string, unknown>): Observable<{ id: string }> {
     StubPagesCreator.created.push({ name, configuration });
-    return of({});
+    return of({ id: 'svc-new' });
   }
 }
 

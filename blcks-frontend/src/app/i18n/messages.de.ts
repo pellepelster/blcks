@@ -55,6 +55,23 @@ export const de: Messages = {
     validation: {
       required: 'Dieses Feld ist erforderlich.',
       invalid: 'Ungültiger Wert.',
+      tooShort: 'Mindestens {min} Zeichen.',
+      tooLong: 'Höchstens {max} Zeichen.',
+      tooSmall: 'Mindestens {min}.',
+      tooLarge: 'Höchstens {max}.',
+    },
+    copyButton: {
+      copy: 'Kopieren',
+      copied: 'Kopiert',
+      select: 'Auswählen',
+      copyLabel: '{label} kopieren',
+      selectLabel: '{label} auswählen',
+    },
+    secret: {
+      show: 'Anzeigen',
+      hide: 'Verbergen',
+      showLabel: '{label} anzeigen',
+      hideLabel: '{label} verbergen',
     },
     statusValue: {
       ok: 'ok',

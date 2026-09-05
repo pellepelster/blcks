@@ -192,7 +192,13 @@ export class ServiceWizard implements DynamicFormModel {
     const config = this.selected();
     const step = this.currentStep();
     const group = this.stepGroup();
-    if (!config || !step || !group || this.validating() || this.stepInvalid()) {
+    if (!config || !step || !group || this.validating()) {
+      return;
+    }
+    // A step that does not pass says so on its fields rather than greying the button: touched,
+    // every control shows its own message, which a disabled Continue never could.
+    if (group.invalid) {
+      group.markAllAsTouched();
       return;
     }
 
@@ -231,7 +237,9 @@ export class ServiceWizard implements DynamicFormModel {
     const name = takeServiceName(configuration);
 
     creator.create(name, configuration).subscribe({
-      next: () => this.router.navigate(['/home']),
+      // the service that was just made, not a list to find it in - the same rule an editor's
+      // save follows; see FRONTEND.md, "Editing returns to what was edited"
+      next: (created) => this.router.navigate(['/services', config.type, created.id]),
       error: (error: HttpErrorResponse) => {
         this.errors.set(toErrorMessages(error, this.t().services.wizard.failed));
         this.submitting.set(false);

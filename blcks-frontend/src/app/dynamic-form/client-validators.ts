@@ -8,10 +8,23 @@ import {
 } from '../api';
 
 /**
+ * What a failed rule reports. A rule the catalog has words for names its `key` under
+ * `common.validation` and the numbers to fill in; a rule that carries its own words - the regex
+ * validator's message, written by the service type - passes them on as `message`. The control
+ * renders either through {@link errorMessages}, so the text is the reader's language and not
+ * whatever language this file happens to be written in.
+ */
+export interface ValidationMessage {
+  key?: 'tooShort' | 'tooLong' | 'tooSmall' | 'tooLarge';
+  params?: Record<string, string | number>;
+  message?: string;
+}
+
+/**
  * Maps a backend {@link Validator} to the equivalent Angular {@link ValidatorFn}, so the rules a
  * service declares on an option run client-side for early feedback (the backend runs the same rules
- * on submit). Each produced error carries a `message`, surfaced by the field controls. Returns `null`
- * for an unknown validator type.
+ * on submit). Each produced error is a {@link ValidationMessage}, surfaced by the field controls.
+ * Returns `null` for an unknown validator type.
  */
 export function clientValidator(validator: ConfigurationOptionValidatorsInner): ValidatorFn | null {
   switch (validator.type) {
@@ -40,10 +53,10 @@ function lengthValidator(min?: number, max?: number): ValidatorFn {
       return null;
     }
     if (min != null && value.length < min) {
-      return { length: { message: `Must be at least ${min} characters.` } };
+      return { length: { key: 'tooShort', params: { min } } satisfies ValidationMessage };
     }
     if (max != null && value.length > max) {
-      return { length: { message: `Must be at most ${max} characters.` } };
+      return { length: { key: 'tooLong', params: { max } } satisfies ValidationMessage };
     }
     return null;
   };
@@ -57,7 +70,7 @@ function regexValidator(pattern: string, message: string): ValidatorFn {
     if (typeof value !== 'string' || value === '') {
       return null;
     }
-    return regex.test(value) ? null : { regex: { message } };
+    return regex.test(value) ? null : { regex: { message } satisfies ValidationMessage };
   };
 }
 
@@ -72,10 +85,10 @@ function rangeValidator(min?: number, max?: number): ValidatorFn {
       return null;
     }
     if (min != null && numeric < min) {
-      return { range: { message: `Must be at least ${min}.` } };
+      return { range: { key: 'tooSmall', params: { min } } satisfies ValidationMessage };
     }
     if (max != null && numeric > max) {
-      return { range: { message: `Must be at most ${max}.` } };
+      return { range: { key: 'tooLarge', params: { max } } satisfies ValidationMessage };
     }
     return null;
   };

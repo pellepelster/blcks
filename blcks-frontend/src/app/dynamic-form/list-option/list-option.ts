@@ -3,6 +3,7 @@ import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule } from '@angular
 
 import { ErrorMessageResponse, ListConfigurationOption } from '../../api';
 import { Translations } from '../../i18n';
+import { Modal } from '../../shared/modal/modal';
 import { ConfigOption } from '../config-option/config-option';
 import { buildListItemGroup, optionId, optionTitle } from '../wizard-form';
 import { listItemSummary } from './list-summary';
@@ -20,7 +21,7 @@ import { listItemSummary } from './list-summary';
 @Component({
   selector: 'blcks-list-option',
   // forwardRef: ConfigOption renders list options, so the two reference each other
-  imports: [ReactiveFormsModule, forwardRef(() => ConfigOption)],
+  imports: [ReactiveFormsModule, Modal, forwardRef(() => ConfigOption)],
   templateUrl: './list-option.html',
 })
 export class ListOption {

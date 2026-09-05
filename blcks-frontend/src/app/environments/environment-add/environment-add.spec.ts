@@ -45,7 +45,7 @@ describe('EnvironmentAdd', () => {
     expect(fixture.nativeElement.textContent).toContain('Must start with a letter');
   });
 
-  it('posts the canonical lowercase name and returns to the list', () => {
+  it('posts the canonical lowercase name and opens the environment it made', () => {
     const fixture = render();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
@@ -57,7 +57,7 @@ describe('EnvironmentAdd', () => {
     );
     expect(request.request.body).toEqual({ name: 'staging' });
     request.flush({ id: '1', resourceId: 'r1', name: 'staging', publicDefault: false });
-    expect(navigate).toHaveBeenCalledWith(['/environments']);
+    expect(navigate).toHaveBeenCalledWith(['/environments', '1']);
   });
 
   it('shows the server validation error when the limit is reached', () => {

@@ -13,6 +13,7 @@ import { EnvironmentsControllerService, ErrorMessageResponse } from '../../api';
 import { Input } from '../../dynamic-form';
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
+import { PageHeader } from '../../page-header/page-header';
 
 // Mirrors nameValidators on the backend: 3 to 64 characters, starting with a letter,
 // lowercase letters, digits and hyphens only.
@@ -39,7 +40,7 @@ function environmentNameValidator(message: () => string) {
  */
 @Component({
   selector: 'blcks-environment-add',
-  imports: [ReactiveFormsModule, Input, RouterLink, FormErrors],
+  imports: [ReactiveFormsModule, Input, RouterLink, FormErrors, PageHeader],
   templateUrl: './environment-add.html',
 })
 export class EnvironmentAdd {
@@ -73,7 +74,7 @@ export class EnvironmentAdd {
 
     const name = this.form.getRawValue().name.trim().toLowerCase();
     this.environmentsService.createEnvironment({ name }).subscribe({
-      next: () => this.router.navigate(['/environments']),
+      next: (environment) => this.router.navigate(['/environments', environment.id]),
       error: (error: HttpErrorResponse) => {
         this.errors.set(toErrorMessages(error, this.t().environments.add.failed));
         this.submitting.set(false);

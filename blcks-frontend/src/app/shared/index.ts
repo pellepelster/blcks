@@ -10,6 +10,8 @@ export { EntityOverviewPanel } from './entity-overview-panel/entity-overview-pan
 export { CopyButton } from './copy-button/copy-button';
 export { SecretValue } from './secret-value/secret-value';
 export { WizardShell } from './wizard-shell/wizard-shell';
+export { Modal } from './modal/modal';
+export { MenuKeyboard } from './menu-keyboard';
 export { HealthCell, StatusCell } from './entity-status/status-cells';
 export { ServiceEnvironmentsCell } from './entity-status/service-environments-cell';
 export { HealthColorPipe, StatusColorPipe } from './entity-status/status-color.pipe';

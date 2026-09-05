@@ -12,6 +12,7 @@ import {
 } from '../../api';
 import { toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
+import { MenuKeyboard, Modal } from '../../shared';
 
 /** The service type whose secrets are its publish credentials, not something on a machine. */
 const PAGES = 'pages';
@@ -49,6 +50,7 @@ export interface RotateChoice {
  */
 @Component({
   selector: 'blcks-service-rotate-secrets',
+  imports: [MenuKeyboard, Modal],
   templateUrl: './service-rotate-secrets.html',
   // A nested `btn-group`, so bootstrap joins this button's borders with its neighbours in the
   // view's action bar. The dialog is `position: fixed` and leaves the group's flex box.

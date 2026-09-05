@@ -77,7 +77,7 @@ describe('ArtifactUpload', () => {
 
     expect(el.textContent).toContain('Version 2');
     expect(el.textContent).toContain('app.jar');
-    expect(el.textContent).toContain('2.0 KiB');
+    expect(el.textContent).toContain('2.0 kB');
   });
 
   /** Rolling back is deploying an earlier service version, not re-picking a file here. */

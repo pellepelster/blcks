@@ -46,7 +46,7 @@
       [stepIndex]="stepIndex()"
       [isFirst]="isFirst()"
       [isLast]="isLast()"
-      [canContinue]="!stepInvalid() && !validating()"
+      [canContinue]="!validating()"
       [busy]="validating()"
       [continueLabel]="validating() ? t().common.checking : t().common.continue + ' →'"
       (stepSelected)="goTo($event)"

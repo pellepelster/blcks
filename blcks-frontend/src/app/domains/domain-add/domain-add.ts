@@ -13,6 +13,7 @@ import { DomainsControllerService, ErrorMessageResponse } from '../../api';
 import { Input } from '../../dynamic-form';
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
+import { PageHeader } from '../../page-header/page-header';
 
 // Mirrors DomainName.VALID_DOMAIN on the backend: labels of 1-63 lowercase letters,
 // digits and hyphens, at least two labels, 253 chars total.
@@ -37,7 +38,7 @@ function domainNameValidator(message: () => string) {
 
 @Component({
   selector: 'blcks-domain-add',
-  imports: [ReactiveFormsModule, Input, RouterLink, FormErrors],
+  imports: [ReactiveFormsModule, Input, RouterLink, FormErrors, PageHeader],
   templateUrl: './domain-add.html',
 })
 export class DomainAdd {

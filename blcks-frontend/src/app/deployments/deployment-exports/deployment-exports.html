@@ -11,26 +11,38 @@
             <button
               type="button"
               class="btn btn-primary dropdown-toggle"
+              aria-haspopup="true"
               [disabled]="submitting()"
               [attr.aria-expanded]="menuOpen()"
               (click)="toggleMenu()"
             >
               + {{ t().services.exports.action }}
             </button>
-            <ul class="dropdown-menu dropdown-menu-end" [class.show]="menuOpen()">
+            <ul
+              class="dropdown-menu dropdown-menu-end"
+              [class.show]="menuOpen()"
+              blcksMenuKeyboard
+              [open]="menuOpen()"
+            >
               <li>
                 <h6 class="dropdown-header">{{ t().services.exports.fromEnvironment }}</h6>
               </li>
               @for (environment of environments(); track environment.environmentId) {
                 <li>
+                  <!-- withdrawn with the reason beside it: a title alone is read by nobody
+                       on a touch screen or a screen reader -->
                   <button
                     type="button"
-                    class="dropdown-item"
+                    class="dropdown-item d-flex align-items-center justify-content-between gap-3"
                     [disabled]="isPending(environment)"
-                    [title]="isPending(environment) ? t().services.exports.pendingHint : ''"
                     (click)="createFor(environment)"
                   >
-                    {{ environment.environmentName }}
+                    <span>{{ environment.environmentName }}</span>
+                    @if (isPending(environment)) {
+                      <span class="font-mono text-secondary">{{
+                        t().services.exports.pendingHint
+                      }}</span>
+                    }
                   </button>
                 </li>
               }

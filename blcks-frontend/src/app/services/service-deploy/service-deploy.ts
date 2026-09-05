@@ -14,7 +14,7 @@ import {
 } from '../../api';
 import { toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
-import { formatMemory } from '../../shared';
+import { formatMemory, MenuKeyboard, Modal } from '../../shared';
 
 /** What deploying the service would do in one environment. */
 export type DeployAction = 'up-to-date' | 'redeploy' | 'first';
@@ -49,7 +49,7 @@ export interface DeployChoice {
  */
 @Component({
   selector: 'blcks-service-deploy',
-  imports: [RouterLink],
+  imports: [RouterLink, MenuKeyboard, Modal],
   templateUrl: './service-deploy.html',
   // A nested `btn-group`: the view puts this element into its action bar, and bootstrap joins
   // the borders of a nested group with its neighbours. The dialog is `position: fixed` and

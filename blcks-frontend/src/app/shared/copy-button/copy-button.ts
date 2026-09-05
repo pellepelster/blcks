@@ -1,4 +1,6 @@
-import { Component, DestroyRef, inject, input, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
+
+import { Translations } from '../../i18n';
 
 /** How long the button says "Copied" before it goes back to offering the copy. */
 const COPIED_MS = 2000;
@@ -15,6 +17,9 @@ const COPIED_MS = 2000;
   styleUrl: './copy-button.css',
 })
 export class CopyButton {
+  private readonly translations = inject(Translations);
+  protected readonly t = this.translations.messages;
+
   /** The one pending reset, so a second click re-arms it rather than stacking another. */
   private resetTimer?: ReturnType<typeof setTimeout>;
 
@@ -30,6 +35,14 @@ export class CopyButton {
 
   protected readonly canCopy = typeof navigator !== 'undefined' && !!navigator.clipboard;
   protected readonly copied = signal(false);
+
+  /** "Copy the password", or "Select the password" where selecting is all the button can do. */
+  protected readonly ariaLabel = computed(() => {
+    const messages = this.t().common.copyButton;
+    return this.translations.format(this.canCopy ? messages.copyLabel : messages.selectLabel, {
+      label: this.label(),
+    });
+  });
 
   protected copy(): void {
     if (!this.canCopy) {

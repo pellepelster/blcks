@@ -233,7 +233,7 @@ export class DeploymentWizard {
             : undefined,
       })
       .subscribe({
-        next: () => this.router.navigate(['/deployments']),
+        next: (deployment) => this.router.navigate(['/deployments', deployment.id]),
         error: (error: HttpErrorResponse) => {
           this.errors.set(toErrorMessages(error, this.t().deployments.wizard.failed));
           this.submitting.set(false);

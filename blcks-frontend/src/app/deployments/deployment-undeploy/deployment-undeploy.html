@@ -3,44 +3,22 @@
 </button>
 
 @if (open()) {
-  <div class="modal d-block" tabindex="-1" role="dialog">
-    <div class="modal-dialog" role="document">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h5 class="modal-title">{{ title() }}</h5>
-          <button
-            type="button"
-            class="btn-close"
-            (click)="close()"
-            [attr.aria-label]="t().common.close"
-          ></button>
-        </div>
-        <div class="modal-body">
-          <p>{{ t().deployments.undeploy.intro }}</p>
-          <!-- the data is the one thing that does not come back, so it is said on its own -->
-          <p class="mb-0">{{ t().deployments.undeploy.data }}</p>
+  <blcks-modal [title]="title()" [dismissible]="!submitting()" (closed)="close()">
+    <p>{{ t().deployments.undeploy.intro }}</p>
+    <!-- the data is the one thing that does not come back, so it is said on its own -->
+    <p class="mb-0">{{ t().deployments.undeploy.data }}</p>
 
-          @for (error of errors(); track $index) {
-            <div class="alert alert-danger mt-3 mb-0" role="alert">{{ error.message }}</div>
-          }
-        </div>
-        <div class="modal-footer">
-          <button
-            type="button"
-            class="btn btn-secondary"
-            [disabled]="submitting()"
-            (click)="close()"
-          >
-            {{ t().common.cancel }}
-          </button>
-          <button type="button" class="btn btn-danger" [disabled]="submitting()" (click)="submit()">
-            {{
-              submitting() ? t().deployments.undeploy.submitting : t().deployments.undeploy.submit
-            }}
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div class="modal-backdrop fade show"></div>
+    @for (error of errors(); track $index) {
+      <div class="alert alert-danger mt-3 mb-0" role="alert">{{ error.message }}</div>
+    }
+
+    <ng-container ngProjectAs="[footer]">
+      <button type="button" class="btn btn-secondary" [disabled]="submitting()" (click)="close()">
+        {{ t().common.cancel }}
+      </button>
+      <button type="button" class="btn btn-danger" [disabled]="submitting()" (click)="submit()">
+        {{ submitting() ? t().deployments.undeploy.submitting : t().deployments.undeploy.submit }}
+      </button>
+    </ng-container>
+  </blcks-modal>
 }

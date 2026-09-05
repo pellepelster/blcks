@@ -1,16 +1,11 @@
-<button
-  type="button"
-  class="copy-button"
-  [attr.aria-label]="(canCopy ? 'Copy ' : 'Select ') + label()"
-  (click)="copy()"
->
+<button type="button" class="copy-button" [attr.aria-label]="ariaLabel()" (click)="copy()">
   <span aria-live="polite">
     @if (!canCopy) {
-      ⧉ Select
+      ⧉ {{ t().common.copyButton.select }}
     } @else if (copied()) {
-      ✓ Copied
+      ✓ {{ t().common.copyButton.copied }}
     } @else {
-      ⧉ Copy
+      ⧉ {{ t().common.copyButton.copy }}
     }
   </span>
 </button>

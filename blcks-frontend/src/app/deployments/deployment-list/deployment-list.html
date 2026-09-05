@@ -21,8 +21,10 @@
   <tbody>
     @for (deployment of active(); track deployment.id) {
       <tr>
-        <td class="fw-semibold">
-          <a [routerLink]="[deployment.id]">{{ deployment.service.name }}</a>
+        <td>
+          <a class="font-mono fw-semibold text-decoration-none" [routerLink]="[deployment.id]">
+            {{ deployment.service.name }}
+          </a>
         </td>
         <td class="text-secondary">{{ deployment.service.type | serviceTypeLabel }}</td>
         <td class="font-mono">v{{ deployment.version }}</td>

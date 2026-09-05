@@ -50,35 +50,21 @@
 }
 
 @if (modalOpen() && draft(); as draftGroup) {
-  <div class="modal d-block" tabindex="-1" role="dialog">
-    <div class="modal-dialog" role="document">
-      <div class="modal-content" [formGroup]="draftGroup">
-        <div class="modal-header">
-          <h5 class="modal-title">{{ addTitle() }}</h5>
-          <button
-            type="button"
-            class="btn-close"
-            (click)="closeModal()"
-            [attr.aria-label]="t().common.close"
-          ></button>
+  <blcks-modal [title]="addTitle()" (closed)="closeModal()">
+    <div [formGroup]="draftGroup">
+      @for (sub of option().options; track sub.attribute) {
+        <div class="mb-3">
+          <blcks-config-option [option]="sub" [group]="draftGroup" [errors]="errors()" />
         </div>
-        <div class="modal-body">
-          @for (sub of option().options; track sub.attribute) {
-            <div class="mb-3">
-              <blcks-config-option [option]="sub" [group]="draftGroup" [errors]="errors()" />
-            </div>
-          }
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" (click)="closeModal()">
-            {{ t().common.cancel }}
-          </button>
-          <button type="button" class="btn btn-primary" (click)="add()">
-            {{ t().common.add }}
-          </button>
-        </div>
-      </div>
+      }
     </div>
-  </div>
-  <div class="modal-backdrop fade show"></div>
+    <ng-container ngProjectAs="[footer]">
+      <button type="button" class="btn btn-secondary" (click)="closeModal()">
+        {{ t().common.cancel }}
+      </button>
+      <button type="button" class="btn btn-primary" (click)="add()">
+        {{ t().common.add }}
+      </button>
+    </ng-container>
+  </blcks-modal>
 }

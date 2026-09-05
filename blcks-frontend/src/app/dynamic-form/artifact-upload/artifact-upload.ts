@@ -8,6 +8,7 @@ import {
 } from '../../api';
 import { ErrorMessageResponse } from '../../api';
 import { Translations } from '../../i18n';
+import { formatBytes } from '../../shared/format';
 import { DynamicFormModel } from '../dynamic-form-model';
 import { FieldShell } from '../field-shell/field-shell';
 import { optionTitle } from '../wizard-form';
@@ -121,7 +122,7 @@ export class ArtifactUpload implements OnInit {
     const max = this.option().maxSizeBytes;
     if (max !== undefined && file.size > max) {
       return this.translations.format(this.t().dynamicForm.artifact.tooLarge, {
-        size: formatSize(max),
+        size: formatBytes(max),
       });
     }
     // without case: a build tool that writes `app.JAR` still made a jar
@@ -139,8 +140,9 @@ export class ArtifactUpload implements OnInit {
     });
   }
 
+  /** The shared formatter: a jar's size reads the way every other size in the console does. */
   protected size(artifact: ArtifactResponse): string {
-    return formatSize(artifact.sizeBytes);
+    return formatBytes(artifact.sizeBytes);
   }
 
   private load(): void {
@@ -163,15 +165,3 @@ export class ArtifactUpload implements OnInit {
 }
 
 let nextId = 0;
-
-/** Sizes are jars, so binary units with one decimal read better than raw bytes. */
-function formatSize(bytes: number): string {
-  const units = ['B', 'KiB', 'MiB', 'GiB'];
-  let size = bytes;
-  let unit = 0;
-  while (size >= 1024 && unit < units.length - 1) {
-    size /= 1024;
-    unit++;
-  }
-  return `${unit === 0 ? size : size.toFixed(1)} ${units[unit]}`;
-}

@@ -9,7 +9,8 @@ import { Observable } from 'rxjs';
  * Implemented as an injectable class so a creator can use the API services.
  */
 export interface ServiceCreator {
-  create(name: string, configuration: Record<string, unknown>): Observable<unknown>;
+  /** Answers the created service, whose id is where the wizard takes the reader next. */
+  create(name: string, configuration: Record<string, unknown>): Observable<{ id: string }>;
 }
 
 /** Maps a service `type` to the creator posting it to that type's endpoint. */

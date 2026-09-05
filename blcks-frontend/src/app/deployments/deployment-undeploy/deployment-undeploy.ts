@@ -4,6 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { DeploymentResponse, DeploymentsControllerService, ErrorMessageResponse } from '../../api';
 import { toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
+import { Modal } from '../../shared';
 
 /**
  * The "Undeploy…" action of a deployment view, one button of the view's action bar. The ellipsis
@@ -17,12 +18,10 @@ import { Translations } from '../../i18n';
  */
 @Component({
   selector: 'blcks-deployment-undeploy',
+  imports: [Modal],
   templateUrl: './deployment-undeploy.html',
   // the dialog is `position: fixed` and leaves the action bar's flex box
-  host: {
-    class: 'btn-group',
-    '(document:keydown.escape)': 'close()',
-  },
+  host: { class: 'btn-group' },
 })
 export class DeploymentUndeploy {
   protected readonly translations = inject(Translations);

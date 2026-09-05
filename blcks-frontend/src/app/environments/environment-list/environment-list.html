@@ -28,8 +28,10 @@
   <tbody>
     @for (environment of environments.value(); track environment.id) {
       <tr>
-        <td class="fw-semibold">
-          <a [routerLink]="[environment.id]">{{ environment.name }}</a>
+        <td>
+          <a class="font-mono fw-semibold text-decoration-none" [routerLink]="[environment.id]">
+            {{ environment.name }}
+          </a>
         </td>
         <td class="font-mono text-secondary">{{ environment.resourceId }}</td>
         <td class="font-mono text-secondary">

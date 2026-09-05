@@ -1,5 +1,6 @@
-import { Component, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 
+import { Translations } from '../../i18n';
 import { CopyButton } from '../copy-button/copy-button';
 
 /** What a hidden secret reads as. A fixed width, so the mask says nothing about the length. */
@@ -22,6 +23,9 @@ const MASK = '••••••••••••';
   styleUrl: './secret-value.css',
 })
 export class SecretValue {
+  private readonly translations = inject(Translations);
+  protected readonly t = this.translations.messages;
+
   /** The secret itself; always the value that is copied, whether it is shown or not. */
   readonly value = input.required<string>();
   /** What the secret is, for the labels of the two actions ("the password"). */
@@ -29,6 +33,14 @@ export class SecretValue {
 
   protected readonly mask = MASK;
   protected readonly shown = signal(false);
+
+  /** "Show the password" until it is shown, "Hide the password" after. */
+  protected readonly ariaLabel = computed(() => {
+    const messages = this.t().common.secret;
+    return this.translations.format(this.shown() ? messages.hideLabel : messages.showLabel, {
+      label: this.label(),
+    });
+  });
 
   protected toggle(): void {
     this.shown.update((shown) => !shown);

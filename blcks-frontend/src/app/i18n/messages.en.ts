@@ -76,6 +76,26 @@ export const en = {
     validation: {
       required: 'This field is required.',
       invalid: 'Invalid value.',
+      tooShort: 'Must be at least {min} characters.',
+      tooLong: 'Must be at most {max} characters.',
+      tooSmall: 'Must be at least {min}.',
+      tooLarge: 'Must be at most {max}.',
+    },
+    /** The copy action beside a value; {label} names the value ("the password"). */
+    copyButton: {
+      copy: 'Copy',
+      copied: 'Copied',
+      /** Where the clipboard api is unavailable, the button selects the text instead. */
+      select: 'Select',
+      copyLabel: 'Copy {label}',
+      selectLabel: 'Select {label}',
+    },
+    /** The reveal action beside a secret; {label} names the secret ("the password"). */
+    secret: {
+      show: 'Show',
+      hide: 'Hide',
+      showLabel: 'Show {label}',
+      hideLabel: 'Hide {label}',
     },
     // Server-sent status and health values, rendered through the status/health label
     // pipes. English is deliberately identity - the wire values already read as

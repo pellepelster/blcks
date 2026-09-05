@@ -40,7 +40,8 @@ interface ChoicesState {
   templateUrl: './environment-entity-list-select.html',
 })
 export class EnvironmentEntityListSelect {
-  protected readonly t = inject(Translations).messages;
+  private readonly translations = inject(Translations);
+  protected readonly t = this.translations.messages;
 
   private readonly registry = inject(EntitySourceRegistry);
 
@@ -53,6 +54,13 @@ export class EnvironmentEntityListSelect {
   private readonly revision = signal(0);
 
   protected readonly title = computed(() => optionTitle(this.option()));
+
+  /** A registration the frontend forgot, named the way the entity list names its own. */
+  protected readonly noSource = computed(() =>
+    this.translations.format(this.t().dynamicForm.entityList.noSource, {
+      entity: this.option().entity,
+    }),
+  );
 
   protected readonly fieldErrors = computed(() =>
     this.errors().filter((error) => error.field.startsWith(this.option().attribute)),

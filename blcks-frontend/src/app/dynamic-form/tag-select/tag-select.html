@@ -8,10 +8,19 @@
   [blockFeedback]="true"
 >
   <div class="tag-select" [class.is-invalid]="fieldErrors().length > 0 || controlError()">
+    <!-- a div and not a button: the tags inside it carry buttons of their own, and a button
+         holds no button. Made a tab stop and given the keys a button would answer to instead. -->
     <div
       class="tag-control form-control d-flex flex-wrap align-items-center gap-1"
       [class.is-invalid]="fieldErrors().length > 0 || controlError()"
+      role="button"
+      [id]="id"
+      [attr.tabindex]="disabled() ? null : 0"
+      aria-haspopup="true"
+      [attr.aria-expanded]="open()"
       (click)="toggleOpen()"
+      (keydown.enter)="toggleOpen()"
+      (keydown.space)="toggleOpen(); $event.preventDefault()"
     >
       @for (choice of selectedChoices(); track choice.name) {
         <span class="badge text-bg-secondary d-inline-flex align-items-center gap-1">
@@ -30,7 +39,7 @@
     </div>
 
     @if (open()) {
-      <div class="tag-menu">
+      <div class="tag-menu" blcksMenuKeyboard [open]="open()" items=".form-check-input">
         @for (choice of choices(); track choice.name) {
           <div class="form-check">
             <input
