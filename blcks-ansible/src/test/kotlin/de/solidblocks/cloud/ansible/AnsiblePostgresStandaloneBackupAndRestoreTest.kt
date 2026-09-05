@@ -7,6 +7,7 @@ import com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import com.github.tomakehurst.wiremock.client.WireMock.post
 import com.github.tomakehurst.wiremock.client.WireMock.urlMatching
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration.options
+import de.solidblocks.base.schedule.Schedule
 import de.solidblocks.cloud.ansible.extension.LibVirtVmExtension
 import de.solidblocks.cloud.ansible.extension.LibVirtVmTestbed
 import de.solidblocks.cloud.ansible.kotest.acceptSuperuserLogin
@@ -42,6 +43,8 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import java.security.MessageDigest
+import java.time.DayOfWeek
+import java.time.LocalTime
 import kotlin.time.Duration.Companion.minutes
 
 @ExtendWith(SolidblocksTest::class)
@@ -66,6 +69,14 @@ public class AnsiblePostgresStandaloneBackupAndRestoreTest {
         keySecret = System.getenv("AWS_SECRET_ACCESS_KEY"),
         cipherPass = cipherPass,
         region = System.getenv("AWS_REGION"),
+        // The tests here take their backups themselves and assert the exact set the repository
+        // holds, so the timers the role installs must not take one of their own while a test runs.
+        // Under the defaults the incremental one fires at *:30:00 UTC, which both adds a backup no
+        // assertion here expects and holds the stanza lock a manual backup then fails to acquire
+        // (pgBackRest exit code 50). A weekly moment keeps both timers out of the way. The default
+        // schedules stay covered by ScheduledRoleVarsTest.
+        fullSchedule = Schedule.Weekly(DayOfWeek.SUNDAY, LocalTime.of(3, 0)),
+        incrSchedule = Schedule.Weekly(DayOfWeek.SUNDAY, LocalTime.of(4, 0)),
     )
 
     private fun ssh(
