@@ -118,6 +118,9 @@ enum class ErrorCodes {
     /** The service has never run in the named environment, so it holds no secrets there. */
     SERVICE_NOT_IN_ENVIRONMENT,
 
+    /** The service runs in more than one environment, and the request did not say which one. */
+    ENVIRONMENT_AMBIGUOUS,
+
     /** The value is chosen on create and cannot be changed afterwards. */
     IMMUTABLE,
 

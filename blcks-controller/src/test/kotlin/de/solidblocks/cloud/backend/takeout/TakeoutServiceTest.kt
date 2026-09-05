@@ -99,6 +99,17 @@ class TakeoutServiceTest
             return deploymentService.create(page.id, environment.id, null, permissions)
         }
 
+        /** The same page rolled out into a new environment of its tenant as well. */
+        private fun deployAlsoInto(
+            deployment: DeploymentEntity,
+            environmentName: String,
+        ): DeploymentEntity {
+            val tenant = deployment.environment.tenant
+            val permissions = ResourcePermissions.tenantPermissions(tenant.name)
+            val environment = environmentService.create(tenant.id, environmentName, false, permissions)
+            return deploymentService.create(deployment.service.id, environment.id, null, permissions)
+        }
+
         @Test
         fun `requesting twice hands back the takeout already in flight`() {
             val deployment = pagesDeployment()
@@ -115,12 +126,47 @@ class TakeoutServiceTest
             val deployment = pagesDeployment()
             val service = deployment.service.id
 
-            val takeout = takeoutService.request(service, adminPermissions())
+            val takeout = takeoutService.request(service, null, adminPermissions())
 
             takeout.deployment.id shouldBe deployment.id
             // the same dedupe as the deployment-scoped path, reached from either side
             takeoutService.request(deployment.id, adminPermissions()).id shouldBe takeout.id
             takeoutService.list(service, adminPermissions()).map { it.id } shouldBe listOf(takeout.id)
+        }
+
+        /** Each environment holds data of its own, so which one to export is not guessed (#142). */
+        @Test
+        fun `requesting by service names the environments when it runs in more than one`() {
+            val deployment = pagesDeployment()
+            val staging = deployAlsoInto(deployment, "staging")
+
+            val error =
+                shouldThrow<ValidationErrorsException> {
+                    takeoutService.request(deployment.service.id, null, adminPermissions())
+                }.errors.single()
+
+            error.code shouldBe ErrorCodes.ENVIRONMENT_AMBIGUOUS
+            error.message shouldContain "staging"
+            takeoutService.list(deployment.service.id, adminPermissions()).shouldBeEmpty()
+
+            takeoutService.request(deployment.service.id, "staging", adminPermissions()).deployment.id shouldBe staging.id
+            takeoutService
+                .request(deployment.service.id, deployment.environment.name.name, adminPermissions())
+                .deployment.id shouldBe deployment.id
+        }
+
+        @Test
+        fun `requesting by service refuses an environment it does not run in`() {
+            val deployment = pagesDeployment()
+
+            val error =
+                shouldThrow<ValidationErrorsException> {
+                    takeoutService.request(deployment.service.id, "staging", adminPermissions())
+                }.errors.single()
+
+            error.code shouldBe ErrorCodes.SERVICE_NOT_IN_ENVIRONMENT
+            error.message shouldContain deployment.environment.name.name
+            takeoutService.list(deployment.service.id, adminPermissions()).shouldBeEmpty()
         }
 
         @Test
@@ -130,8 +176,8 @@ class TakeoutServiceTest
 
             // an invisible service looks the same as one that was never deployed, which is
             // what keeps a stranger from learning that it exists
-            shouldThrow<ValidationErrorsException> { takeoutService.request(deployment.service.id, stranger) }
-            shouldThrow<ValidationErrorsException> { takeoutService.request(ServiceId(UUID.randomUUID()), adminPermissions()) }
+            shouldThrow<ValidationErrorsException> { takeoutService.request(deployment.service.id, null, stranger) }
+            shouldThrow<ValidationErrorsException> { takeoutService.request(ServiceId(UUID.randomUUID()), null, adminPermissions()) }
         }
 
         @Test
@@ -156,7 +202,7 @@ class TakeoutServiceTest
             }.errors.single().code shouldBe ErrorCodes.DEPLOYMENT_UNDEPLOYING
             // by service too: what it has deployed is the deployment being undeployed
             shouldThrow<ValidationErrorsException> {
-                takeoutService.request(deployment.service.id, adminPermissions())
+                takeoutService.request(deployment.service.id, null, adminPermissions())
             }.errors.single().code shouldBe ErrorCodes.DEPLOYMENT_UNDEPLOYING
         }
 
