@@ -25,8 +25,10 @@ class SbomSnapshotCache {
     /**
      * The normalized packages of [report].
      *
-     * Either format gives the same packages, so nothing here needs to know which one the machine
-     * happened to post last.
+     * Either format gives the same packages, so nothing here needs to know which format the
+     * document has. Which of a scan's two documents is read is decided where the report is picked
+     * (see `ServerSyftReportsRepository.latest`), because the two do not describe those packages
+     * equally well.
      *
      * @throws de.solidblocks.syft.SbomParseException where the stored document does not parse.
      */

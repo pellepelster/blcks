@@ -52,6 +52,13 @@ formats out of that one scan, and posts each document to its endpoint:
 Scanning once rather than once per format halves the work, and makes the two
 documents say the same moment - which is what dates the report on the controller.
 
+The scan reads `common_syft_scan_target`, the whole disk by default. The package
+database alone names the packages, but the distribution that a package URL is
+built from is in `/etc/os-release` and the license of a package is in
+`/usr/share/doc`, so a scan of `/var/lib/dpkg` reports names and versions and
+nothing else. The pseudo filesystems and the file catalogers are left out, which
+keeps the scan at seconds and the document at what the packages need.
+
 Each POST carries `Authorization: Server <common_syft_api_token>`, the api secret
 of the server. The controller resolves the server from that secret, so the report
 says nothing about which host it belongs to. The secret is kept in

@@ -10,7 +10,7 @@ set -euo pipefail
 : "${SPDX_REPORT_ENDPOINT_URL:?no spdx endpoint}"
 : "${API_TOKEN:?no api token}"
 
-scan_target="${SCAN_TARGET:-dir:/var/lib/dpkg}"
+scan_target="${SCAN_TARGET:-dir:/}"
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -27,11 +27,21 @@ spdx="$work/sbom-spdx.json"
 # second scan would read the same machine again for the same packages. The two
 # reports then also say the same moment, because one scan made both.
 #
+# The whole disk rather than the package database alone: the distribution of the
+# machine is read from /etc/os-release and the license of a package from its file
+# under /usr/share/doc, and neither is below /var/lib/dpkg. A scan that reads only
+# the package database therefore reports packages with no package URL and no
+# license at all.
+#
+# The file catalogers are off: they write one component for every file they hashed,
+# which is ten times the document for packages that are already named by the
+# catalogers that read them.
+#
 # The pseudo filesystems hold no packages and /proc alone is bigger than the rest of
-# the machine, so they are left out rather than walked. They are below the default
-# scan target only when the whole disk is read.
+# the machine, so they are left out rather than walked.
 syft scan "$scan_target" \
   --quiet \
+  --select-catalogers "-file" \
   --output "cyclonedx-json=$cyclonedx" \
   --output "spdx-json=$spdx" \
   --exclude './proc/**' \

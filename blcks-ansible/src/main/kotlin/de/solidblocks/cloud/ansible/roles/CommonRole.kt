@@ -14,16 +14,18 @@ import java.time.LocalTime
  * @param cycloneDxUrl where the CycloneDX document is posted.
  * @param spdxUrl where the SPDX document is posted.
  * @param apiToken the api secret of the server, sent as `Authorization: Server <token>`.
- * @param scanTarget what syft reads, in the source syntax of syft. The package database of the
- *   machine by default, which is what says which packages a Debian machine has. Reading the whole
- *   disk instead finds the same packages and everything vendored beside them, and takes minutes
- *   rather than seconds.
+ * @param scanTarget what syft reads, in the source syntax of syft. The whole disk by default: the
+ *   package database alone names the packages, but the distribution the package URL is built from
+ *   is in `/etc/os-release` and the license of a package is in `/usr/share/doc`, so a machine
+ *   scanned that way reports packages with neither. The report script leaves the pseudo
+ *   filesystems and the file catalogers out, which keeps this at seconds. `dir:/var/lib/dpkg`
+ *   reads the package database alone, for a machine where even that walk is too much.
  */
 data class SbomReportConfig(
     val cycloneDxUrl: String,
     val spdxUrl: String,
     val apiToken: String,
-    val scanTarget: String = "dir:/var/lib/dpkg",
+    val scanTarget: String = "dir:/",
 )
 
 /**

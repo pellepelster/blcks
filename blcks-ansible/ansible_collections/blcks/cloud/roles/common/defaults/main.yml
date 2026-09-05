@@ -23,10 +23,14 @@ common_syft_version: "1.51.1"
 common_syft_checksums:
   amd64: "sha256:8fcb33017a0dc1058298c923c436d19dfa68ae93968e0b423248542e3afb9fc3"
   arm64: "sha256:a7fd2b784e6664acd44719270574f6cd8c6864fc2b1700bf9099bd1cccda7d7f"
-# What syft reads, in the source syntax of syft. The package database, which is what
-# says which packages a Debian machine has. Reading the whole disk (dir:/) finds the
-# same packages and everything vendored beside them, and takes minutes not seconds.
-common_syft_scan_target: "dir:/var/lib/dpkg"
+# What syft reads, in the source syntax of syft. The whole disk, because the package
+# database alone says neither the distribution of the machine (/etc/os-release, which
+# the package URL of a package is built from) nor the license of a package
+# (/usr/share/doc), and it finds what is vendored beside the packages as well. The
+# report script leaves out the pseudo filesystems and the file catalogers, so this
+# takes seconds rather than minutes. dir:/var/lib/dpkg reads the package database
+# alone, which is faster and reports names and versions and nothing else.
+common_syft_scan_target: "dir:/"
 # Required when common_syft_enabled (see argument_specs.yml):
 #   common_syft_cyclonedx_report_endpoint_url  where the CycloneDX pass is posted
 #   common_syft_spdx_report_endpoint_url       where the SPDX pass is posted

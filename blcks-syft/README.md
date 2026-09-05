@@ -168,3 +168,9 @@ are dropped.
 Every document was written with `syft scan dir:/var/lib/dpkg -o spdx-json=... -o cyclonedx-json=...`
 by Syft 1.51.1, thus the SPDX document and the CycloneDX document of one scan can be compared with
 each other.
+
+A scan of the package database alone gives no package URL and no license: Syft reads the
+distribution of the machine from `/etc/os-release` and the license of a package from its file under
+`/usr/share/doc`, and neither is below `/var/lib/dpkg`. The machines scan `dir:/` for that reason
+(see the `common` role), thus these documents hold fewer fields than the documents that a machine
+reports.
