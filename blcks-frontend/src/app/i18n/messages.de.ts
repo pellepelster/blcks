@@ -178,7 +178,6 @@ export const de: Messages = {
       title: 'Umgebungen',
       subtitle: 'Die Umgebungen, in die deine Services ausgerollt werden.',
       action: 'Umgebung anlegen',
-      limitReached: 'Eine Organisation kann höchstens {max} Umgebungen haben.',
       errorText: 'Umgebungen konnten nicht geladen werden.',
       emptyText: 'Noch keine Umgebungen.',
       column: {

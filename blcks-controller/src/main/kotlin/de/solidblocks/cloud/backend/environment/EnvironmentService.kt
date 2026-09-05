@@ -65,9 +65,15 @@ class EnvironmentService(
     private val logger = KotlinLogging.logger {}
 
     /**
-     * Whether the tenant may take one more environment called [name]: the name has to be a name,
-     * it has to be free among the tenant's own, and the tenant has to be below
-     * [MAX_ENVIRONMENTS_PER_TENANT].
+     * Whether the tenant may take one more environment called [name]: the tenant has to be below
+     * [MAX_ENVIRONMENTS_PER_TENANT], the name has to be a name, and it has to be free among the
+     * tenant's own.
+     *
+     * The limit is read first and reported alone: a full tenant takes no environment whatever it
+     * is called, so a name error beside it only sends the reader back to the input for nothing.
+     * It names no field for the same reason - the limit is not a property of the name, and the
+     * console renders an unbound error above the form instead of under the input. This is the
+     * only place the limit is enforced; the console offers the action and reports what comes back.
      *
      * The two tenant-wide checks read the rows with admin permissions on purpose - a name is taken
      * by an environment the caller cannot see just as much as by one it can, and so is a slot.
@@ -76,27 +82,28 @@ class EnvironmentService(
         tenant: TenantId,
         name: String,
     ): List<ErrorMessage> {
+        val existing = repository.list(tenant, adminPermissions())
+
+        if (existing.size >= MAX_ENVIRONMENTS_PER_TENANT) {
+            return listOf(
+                ErrorMessage(
+                    ErrorCodes.LIMIT_REACHED,
+                    "",
+                    "an organization can have at most $MAX_ENVIRONMENTS_PER_TENANT environments, " +
+                        "delete one before you add another",
+                ),
+            )
+        }
+
         val errors = validateName(name)
         if (errors.isNotEmpty()) {
             return errors
         }
 
-        val existing = repository.list(tenant, adminPermissions())
-
-        return when {
-            existing.any { it.name.name == name } ->
-                listOf(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "an environment with this name already exists"))
-
-            existing.size >= MAX_ENVIRONMENTS_PER_TENANT ->
-                listOf(
-                    ErrorMessage(
-                        ErrorCodes.LIMIT_REACHED,
-                        "name",
-                        "an organization can have at most $MAX_ENVIRONMENTS_PER_TENANT environments",
-                    ),
-                )
-
-            else -> emptyList()
+        return if (existing.any { it.name.name == name }) {
+            listOf(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "an environment with this name already exists"))
+        } else {
+            emptyList()
         }
     }
 
