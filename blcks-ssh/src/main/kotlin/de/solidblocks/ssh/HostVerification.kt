@@ -28,3 +28,17 @@ sealed interface HostVerification {
      */
     data object Unverified : HostVerification
 }
+
+/**
+ * A machine answered, but with a host key other than the pinned one.
+ *
+ * Its own type rather than the generic failure the ssh library raises, because the two mean
+ * different things to a caller that probes machines on a timer: a machine that does not answer is
+ * one that may still be booting and says nothing either way, while a machine that answers with the
+ * wrong identity is not the machine blcks provisioned and will never become it. Only the second
+ * one is a state that no amount of waiting resolves, so only the second one may be reported.
+ */
+class HostKeyMismatchException(
+    val host: String,
+    val presentedKey: PublicKey,
+) : RuntimeException("the machine at $host presents a host key that is not the pinned one")

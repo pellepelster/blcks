@@ -4,7 +4,6 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import org.apache.sshd.client.SshClient
 import org.apache.sshd.client.channel.ClientChannelEvent
 import org.apache.sshd.client.keyverifier.AcceptAllServerKeyVerifier
-import org.apache.sshd.client.keyverifier.RequiredServerKeyVerifier
 import org.apache.sshd.common.keyprovider.KeyIdentityProvider
 import org.apache.sshd.common.signature.BuiltinSignatures
 import org.apache.sshd.common.util.net.SshdSocketAddress
@@ -99,15 +98,22 @@ class SSHClient(
         logger.info { "creating SSH client for $host:$port" }
     }
 
+    /**
+     * The verifier of a pinned session, which keeps the key it turned down so that the failure can
+     * be reported as [HostKeyMismatchException] rather than the library's generic one. Null when
+     * there is no identity to pin, which is the one case that verifies nothing.
+     */
+    private val pinnedVerifier =
+        when (hostVerification) {
+            is HostVerification.Pinned -> RecordingPinnedKeyVerifier(hostVerification.hostKey)
+            // The one place the check is skipped, and only for a machine blcks did not
+            // provision - see [HostVerification.Unverified].
+            HostVerification.Unverified -> null
+        }
+
     val client =
         SshClient.setUpDefaultClient().also {
-            it.serverKeyVerifier =
-                when (hostVerification) {
-                    is HostVerification.Pinned -> RequiredServerKeyVerifier(hostVerification.hostKey)
-                    // The one place the check is skipped, and only for a machine blcks did not
-                    // provision - see [HostVerification.Unverified].
-                    HostVerification.Unverified -> AcceptAllServerKeyVerifier.INSTANCE
-                }
+            it.serverKeyVerifier = pinnedVerifier ?: AcceptAllServerKeyVerifier.INSTANCE
 
             when (keyPair.keyType()) {
                 KeyType.rsa -> {
@@ -141,9 +147,16 @@ class SSHClient(
     private val closeTimeout = Duration.ofSeconds(10)
 
     var session =
-        client.connect(username, host, port).verify(verifyTimeout).session.also {
-            it.addPublicKeyIdentity(keyPair)
-            it.auth().verify(verifyTimeout)
+        try {
+            client.connect(username, host, port).verify(verifyTimeout).session.also {
+                it.addPublicKeyIdentity(keyPair)
+                it.auth().verify(verifyTimeout)
+            }
+        } catch (e: Exception) {
+            // The verifier ran and turned the key down, so whatever the library raised on the way
+            // out, the reason is the identity - say so in the type. See [HostKeyMismatchException].
+            pinnedVerifier?.presentedKey?.let { throw HostKeyMismatchException(host, it) }
+            throw e
         }
 
     fun download(file: String): ByteArray? {
