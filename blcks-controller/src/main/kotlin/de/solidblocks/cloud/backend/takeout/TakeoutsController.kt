@@ -38,9 +38,11 @@ class TakeoutsController(
     private val takeoutService: TakeoutService,
 ) {
     /**
-     * Exports either a whole service - its newest deployment - or the one deployment named,
-     * which is what a deployment page asks for. Exactly one of the two: naming both would
-     * leave which one wins to the reader of this code rather than to the caller.
+     * Exports either a whole service - the deployment it runs in the named environment, or
+     * in its only one - or the one deployment named, which is what a deployment page asks
+     * for. Exactly one of the two: naming both would leave which one wins to the reader of
+     * this code rather than to the caller. An environment next to a deployment is refused
+     * for the same reason, the deployment already fixes it.
      */
     @Operation(operationId = "createTakeout")
     @PostMapping(value = ["/takeouts"], consumes = [MediaType.APPLICATION_JSON_VALUE])
@@ -53,11 +55,17 @@ class TakeoutsController(
                 request.service != null && request.deployment != null ->
                     throw ResponseStatusException(HttpStatus.BAD_REQUEST, "name either a service or a deployment, not both")
 
+                request.deployment != null && request.environment != null ->
+                    throw ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "a deployment already has its environment, name only the deployment",
+                    )
+
                 request.deployment != null ->
                     takeoutService.request(DeploymentId(uuid(request.deployment)), principal.permissions())
 
                 request.service != null ->
-                    takeoutService.request(ServiceId(uuid(request.service)), principal.permissions())
+                    takeoutService.request(ServiceId(uuid(request.service)), request.environment, principal.permissions())
 
                 else -> throw ResponseStatusException(HttpStatus.BAD_REQUEST, "name the service or the deployment to export")
             }

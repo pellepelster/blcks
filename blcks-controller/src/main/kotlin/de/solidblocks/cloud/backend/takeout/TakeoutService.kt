@@ -53,16 +53,41 @@ class TakeoutService(
      * Requests a takeout of what [service] currently has deployed, or hands back the one
      * already in flight for it. A service that was never deployed has no data to export,
      * and a service the caller cannot see is indistinguishable from that.
+     *
+     * [environmentName] may be left out when the service runs in exactly one environment;
+     * where it runs in several, each holds data of its own, so naming one is required
+     * rather than guessed at, as `ConnectService.connect` does.
      */
     fun request(
         service: ServiceId,
+        environmentName: String?,
         permissions: ResourcePermissions,
     ): TakeoutEntity {
+        val deployments = deploymentService.listActive(service, permissions)
+        if (deployments.isEmpty()) {
+            refuse(ErrorCodes.NO_ACTIVE_DEPLOYMENT, "service", "service has no active deployment")
+        }
+
+        val environments = deployments.joinToString(", ") { "'${it.environment.name.name}'" }
         val deployment =
-            deploymentService.listActive(service, permissions).maxByOrNull { it.created }
-                ?: throw ValidationErrorsException(
-                    listOf(ErrorMessage(ErrorCodes.NO_ACTIVE_DEPLOYMENT, "service", "service has no active deployment")),
-                )
+            when {
+                environmentName != null ->
+                    deployments.firstOrNull { it.environment.name.name == environmentName }
+                        ?: refuse(
+                            ErrorCodes.SERVICE_NOT_IN_ENVIRONMENT,
+                            "environment",
+                            "service is not deployed in environment '$environmentName', only in $environments",
+                        )
+
+                deployments.size == 1 -> deployments.single()
+
+                else ->
+                    refuse(
+                        ErrorCodes.ENVIRONMENT_AMBIGUOUS,
+                        "environment",
+                        "service is deployed in more than one environment, name one of $environments",
+                    )
+            }
 
         return request(deployment.id, permissions)
     }
@@ -276,6 +301,12 @@ class TakeoutService(
             { repository.list(adminPermissions()).filter { it.isPending } },
             ::scheduleJob,
         )
+
+    private fun refuse(
+        code: ErrorCodes,
+        field: String,
+        message: String,
+    ): Nothing = throw ValidationErrorsException(listOf(ErrorMessage(code, field, message)))
 
     private fun scheduleJob(takeout: TakeoutEntity) {
         jobManager.createAndScheduleJob(takeout, TakeoutJob::class.java, takeoutConfiguration.interval)
