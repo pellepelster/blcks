@@ -35,6 +35,15 @@ export class PageHugoDeploymentHint {
 
   protected readonly bucket = computed(() => this.environment()?.['bucket'] ?? '');
 
+  /**
+   * What the target is called in hugo.toml and on the deploy command line.
+   *
+   * The bucket name, which is `<tenant>-<environment>-<page>`: a hugo.toml holds every target a
+   * site publishes to, so one shared name would collide the moment a second blcks page - or the
+   * same page in a second environment - was added to it.
+   */
+  protected readonly target = computed(() => this.bucket());
+
   protected readonly snippet = computed(() => {
     const page = this.page();
     if (!page) {
@@ -43,7 +52,7 @@ export class PageHugoDeploymentHint {
     return [
       '[deployment]',
       '[[deployment.targets]]',
-      'name = "blcks"',
+      `name = "${this.target()}"`,
       `URL = "s3://${this.bucket()}?endpoint=${page.s3Endpoint}&region=blcks&use_path_style=true"`,
     ].join('\n');
   });
@@ -58,7 +67,7 @@ export class PageHugoDeploymentHint {
       `AWS_ACCESS_KEY_ID=${environment['accessKey']} \\`,
       `AWS_SECRET_ACCESS_KEY=${environment['secretKey']} \\`,
       'AWS_REGION=blcks \\',
-      'hugo deploy --target blcks',
+      `hugo deploy --target ${this.target()}`,
     ].join('\n');
   });
 }
