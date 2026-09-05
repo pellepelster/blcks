@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 
-import { EnvironmentList, MAX_ENVIRONMENTS } from './environment-list';
+import { EnvironmentList } from './environment-list';
 import { EnvironmentResponse } from '../../api';
 
 describe('EnvironmentList', () => {
@@ -83,22 +83,23 @@ describe('EnvironmentList', () => {
     expect(el.textContent).toContain('No environments yet');
   });
 
-  it('offers the add action while the tenant is below the limit', () => {
+  it('offers the add action', () => {
     const el = render(() => flushList([environment()]));
     expect(el.querySelector('a.btn-primary')).not.toBeNull();
     expect(el.textContent).toContain('Add environment');
   });
 
-  it('replaces the add action with the limit once the tenant holds the maximum', () => {
+  // the limit lives on the backend alone: the console cannot know it without mirroring a number
+  // that drifts, so it offers the action and lets the refused create say the tenant is full
+  it('keeps offering the add action however many environments the tenant holds', () => {
     const el = render(() =>
       flushList(
-        Array.from({ length: MAX_ENVIRONMENTS }, (_, index) =>
+        Array.from({ length: 9 }, (_, index) =>
           environment({ id: `env-${index}`, name: `env-${index}` }),
         ),
       ),
     );
-    expect(el.querySelector('a.btn-primary')).toBeNull();
-    expect(el.textContent).toContain(`at most ${MAX_ENVIRONMENTS} environments`);
+    expect(el.querySelector('a.btn-primary')).not.toBeNull();
   });
 
   it('shows an error state when the request fails', () => {

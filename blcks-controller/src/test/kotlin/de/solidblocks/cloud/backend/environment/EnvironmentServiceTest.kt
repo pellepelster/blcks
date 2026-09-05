@@ -172,8 +172,24 @@ class EnvironmentServiceTest
                     )
                 }
 
+            // no field: the limit is not a property of the name, so the console renders it above
+            // the form rather than under the input
             exception.errors.single().code shouldBe ErrorCodes.LIMIT_REACHED
+            exception.errors.single().field shouldBe ""
             environmentService.list(tenant.id, adminPermissions()) shouldHaveSize MAX_ENVIRONMENTS_PER_TENANT
+
+            // a full tenant takes no environment whatever it is called, so the limit is reported
+            // alone - a name error beside it would send the reader back to the input for nothing
+            val invalidName =
+                shouldThrow<ValidationErrorsException> {
+                    environmentService.create(
+                        tenant = tenant.id,
+                        name = "Not_A_Name",
+                        publicDefault = false,
+                        permissions = adminPermissions(),
+                    )
+                }
+            invalidName.errors.single().code shouldBe ErrorCodes.LIMIT_REACHED
         }
 
         @Test

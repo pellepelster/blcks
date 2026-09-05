@@ -60,7 +60,9 @@ describe('EnvironmentAdd', () => {
     expect(navigate).toHaveBeenCalledWith(['/environments', '1']);
   });
 
-  it('shows the server validation error when the limit is reached', () => {
+  // the tenant's limit is only known to the backend, so a full tenant walks into the form and
+  // learns it here; the error names no field, so it belongs above the form, not under the name
+  it('shows the refused create above the form when the limit is reached', () => {
     const fixture = render();
     setName(fixture, 'staging');
     submit(fixture);
@@ -72,8 +74,9 @@ describe('EnvironmentAdd', () => {
           errors: [
             {
               code: 'LIMIT_REACHED',
-              field: 'name',
-              message: 'an organization can have at most 3 environments',
+              field: '',
+              message:
+                'an organization can have at most 3 environments, delete one before you add another',
             },
           ],
         },
@@ -81,8 +84,9 @@ describe('EnvironmentAdd', () => {
       );
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain(
-      'an organization can have at most 3 environments',
+    const alert = fixture.nativeElement.querySelector('.alert-danger') as HTMLElement | null;
+    expect(alert?.textContent).toContain(
+      'an organization can have at most 3 environments, delete one before you add another',
     );
   });
 });

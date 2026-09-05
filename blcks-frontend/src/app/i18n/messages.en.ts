@@ -215,7 +215,6 @@ export const en = {
       title: 'Environments',
       subtitle: 'The environments your services are deployed into.',
       action: 'Add environment',
-      limitReached: 'An organization can have at most {max} environments.',
       errorText: 'Could not load environments.',
       emptyText: 'No environments yet.',
       column: {

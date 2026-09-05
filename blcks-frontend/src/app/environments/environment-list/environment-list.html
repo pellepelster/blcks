@@ -7,15 +7,7 @@
   [errorText]="t().environments.list.errorText"
   [emptyText]="t().environments.list.emptyText"
 >
-  <!-- one projected node, the condition inside it: content projection selects on the direct
-       children of the component tag, so a node inside an @if is not projected at all -->
-  <div pageAction>
-    @if (canAdd()) {
-      <a routerLink="add" class="btn btn-primary">+ {{ t().environments.list.action }}</a>
-    } @else {
-      <span class="text-secondary">{{ limitReached() }}</span>
-    }
-  </div>
+  <a pageAction routerLink="add" class="btn btn-primary">+ {{ t().environments.list.action }}</a>
   <thead>
     <tr>
       <th scope="col" class="label-mono">{{ t().common.column.name }}</th>
