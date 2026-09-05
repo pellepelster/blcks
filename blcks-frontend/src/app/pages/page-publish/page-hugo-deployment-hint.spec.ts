@@ -70,6 +70,8 @@ describe('PageHugoDeploymentHint', () => {
     // the first environment is offered until the reader picks another
     expect(snippet).toContain('s3://tenant1-default-my-site');
     expect(snippet).toContain('endpoint=http://s3.blcks.local');
+    // one hugo.toml can hold several targets, so the name is the bucket's, not a shared one
+    expect(snippet).toContain('name = "tenant1-default-my-site"');
     // the served-at address lives on the endpoints tab, not in the publish hint
     expect(element().textContent).not.toContain('Served at');
   });
@@ -82,6 +84,8 @@ describe('PageHugoDeploymentHint', () => {
 
     const snippet = element().querySelector('.terminal__body pre')!.textContent!;
     expect(snippet).toContain('s3://tenant1-staging-my-site');
+    // the target is named after the bucket, so it follows the environment too
+    expect(snippet).toContain('name = "tenant1-staging-my-site"');
   });
 
   it('renders no control of its own; the tab carries it', () => {
@@ -94,7 +98,7 @@ describe('PageHugoDeploymentHint', () => {
 
     expect(deploySnippet).toContain('AWS_ACCESS_KEY_ID=the-access-key');
     expect(deploySnippet).toContain('AWS_SECRET_ACCESS_KEY=the-secret-key');
-    expect(deploySnippet).toContain('hugo deploy --target blcks');
+    expect(deploySnippet).toContain('hugo deploy --target tenant1-default-my-site');
   });
 
   it('copies the rendered snippet to the clipboard', async () => {
