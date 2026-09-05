@@ -27,7 +27,7 @@
               <li>
                 <h6 class="dropdown-header">{{ t().services.exports.fromEnvironment }}</h6>
               </li>
-              @for (environment of environments(); track environment.environmentId) {
+              @for (environment of choice.environments(); track environment.environmentId) {
                 <li>
                   <!-- withdrawn with the reason beside it: a title alone is read by nobody
                        on a touch screen or a screen reader -->

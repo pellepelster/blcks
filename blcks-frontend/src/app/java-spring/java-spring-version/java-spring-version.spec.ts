@@ -48,16 +48,18 @@ describe('JavaSpringVersion', () => {
   });
 
   /**
-   * Answers the page's three loads: the service (once for the title, once through the
-   * version-scoped view), the versions list, and the type's editor definition.
+   * Answers the page's three loads: the service at the version the route names - one read,
+   * which titles the page and feeds the view - the versions list, and the type's editor
+   * definition, which the view asks for only once the service is in.
    */
-  function flushCommon(port: number, versions = VERSIONS): void {
+  function flushCommon(harness: RouterTestingHarness, port: number, versions = VERSIONS): void {
     httpTesting
-      .match((req) => req.method === 'GET' && req.url.endsWith('/java-spring/1'))
-      .forEach((req) => req.flush({ id: '1', name: 'my-api', type: 'java-spring', port }));
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/java-spring/1'))
+      .flush({ id: '1', name: 'my-api', type: 'java-spring', port });
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1/versions'))
       .flush(versions);
+    harness.detectChanges();
     httpTesting
       .expectOne(
         (req) => req.method === 'GET' && req.url.endsWith('/services/wizard/configuration'),
@@ -72,7 +74,7 @@ describe('JavaSpringVersion', () => {
   it('renders the stored configuration without the tab bar', async () => {
     const harness = await RouterTestingHarness.create('/services/java-spring/1/versions/1');
 
-    flushCommon(9090);
+    flushCommon(harness, 9090);
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;
@@ -84,7 +86,7 @@ describe('JavaSpringVersion', () => {
   it('summarises the version and when it was saved in the top panel', async () => {
     const harness = await RouterTestingHarness.create('/services/java-spring/1/versions/1');
 
-    flushCommon(9090);
+    flushCommon(harness, 9090);
     harness.detectChanges();
 
     const panel = (harness.fixture.nativeElement as HTMLElement).querySelector(
@@ -111,7 +113,7 @@ describe('JavaSpringVersion', () => {
   it('walks back to the older version and forward to the service itself', async () => {
     const harness = await RouterTestingHarness.create('/services/java-spring/1/versions/1');
 
-    flushCommon(9090);
+    flushCommon(harness, 9090);
     harness.detectChanges();
 
     // version 2 is the newest, which the service's own view renders
@@ -125,7 +127,7 @@ describe('JavaSpringVersion', () => {
   it('keeps the navigation and the current-version action in one button group', async () => {
     const harness = await RouterTestingHarness.create('/services/java-spring/1/versions/1');
 
-    flushCommon(9090);
+    flushCommon(harness, 9090);
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;
@@ -137,7 +139,7 @@ describe('JavaSpringVersion', () => {
   it('offers no way further back at the oldest version', async () => {
     const harness = await RouterTestingHarness.create('/services/java-spring/1/versions/0');
 
-    flushCommon(8080);
+    flushCommon(harness, 8080);
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;

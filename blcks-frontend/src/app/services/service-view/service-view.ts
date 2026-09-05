@@ -307,7 +307,7 @@ export class ServiceView {
         })
         .join(', ');
     }
-    if (type === 'choice') {
+    if (type === OPTION_TYPE.choice) {
       const choices = (option as ChoiceConfigurationOption).choices ?? [];
       const labelOf = (name: unknown) =>
         choices.find((choice) => choice.name === name)?.label ?? String(name);

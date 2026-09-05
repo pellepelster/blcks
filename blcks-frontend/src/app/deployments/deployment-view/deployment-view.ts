@@ -9,7 +9,7 @@ import {
 
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
-import { EntityOverviewPanel } from '../../shared';
+import { EntityOverviewPanel, RequestState } from '../../shared';
 import { DeploymentStore } from '../deployment-store';
 import { DeploymentUndeploy } from '../deployment-undeploy/deployment-undeploy';
 import { deploymentTabsFor } from '../deployment-tabs';
@@ -31,6 +31,7 @@ import { deploymentTabsFor } from '../deployment-tabs';
     PageHeader,
     EntityOverviewPanel,
     DeploymentUndeploy,
+    RequestState,
   ],
   templateUrl: './deployment-view.html',
   // the tabs render in this component's outlet, so they read the deployment it loaded

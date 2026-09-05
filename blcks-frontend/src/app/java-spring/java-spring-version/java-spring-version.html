@@ -51,6 +51,6 @@
   <div class="page">
     <div class="alert alert-danger" role="alert">{{ t().javaSpring.version.notFound }}</div>
   </div>
-} @else {
-  <blcks-service-view expectedType="java-spring" [load]="loadVersion()" />
+} @else if (loadVersion(); as load) {
+  <blcks-service-view expectedType="java-spring" [load]="load" />
 }

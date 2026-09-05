@@ -4,6 +4,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
 import { ServiceDeploy } from '../../services/service-deploy/service-deploy';
+import { newestVersion, sortedVersions } from '../../services/service-versions';
 import { EntityOverviewPanel, serviceTitle } from '../../shared';
 import { JavaSpringStore } from '../java-spring-store';
 
@@ -41,9 +42,7 @@ export class JavaSpringView {
   protected readonly status = computed(() => this.store.view.value().status);
 
   /** The stored configuration versions, oldest first. */
-  private readonly versions = computed(() =>
-    [...this.store.view.value().versions].sort((a, b) => a.version - b.version),
-  );
+  private readonly versions = computed(() => sortedVersions(this.store.view.value().versions));
 
   /**
    * The newest version this page does not already show, which is where the history button
@@ -70,8 +69,5 @@ export class JavaSpringView {
     ),
   );
 
-  protected readonly currentVersion = computed(() => {
-    const stored = this.versions();
-    return stored.length > 0 ? stored[stored.length - 1].version : null;
-  });
+  protected readonly currentVersion = computed(() => newestVersion(this.versions()));
 }

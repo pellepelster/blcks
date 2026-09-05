@@ -18,6 +18,8 @@ import {
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
+import { isActiveDeployment } from '../../services/service-environments';
+import { newestVersion } from '../../services/service-versions';
 import {
   LocalDateTimePipe,
   ServerTypePicker,
@@ -105,8 +107,7 @@ export class DeploymentWizard {
         .value()
         .deployments.find(
           (deployment) =>
-            !deployment.supersededBy &&
-            !deployment.deleted &&
+            isActiveDeployment(deployment) &&
             deployment.service.id === this.selectedService()?.id &&
             deployment.environment.id === this.selectedEnvironment()?.id,
         ) ?? null,
@@ -161,11 +162,7 @@ export class DeploymentWizard {
         }
         this.versions.set(versions);
         // Default to the newest stored version (the current configuration).
-        const latest = versions.reduce<number | null>(
-          (max, v) => (max === null || v.version > max ? v.version : max),
-          null,
-        );
-        this.selectedVersion.set(latest);
+        this.selectedVersion.set(newestVersion(versions));
         this.versionsLoading.set(false);
       },
       error: () => {

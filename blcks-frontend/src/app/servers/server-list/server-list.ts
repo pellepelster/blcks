@@ -9,6 +9,7 @@ import {
   ServersControllerService,
 } from '../../api';
 import { Translations } from '../../i18n';
+import { isActiveDeployment } from '../../services/service-environments';
 import {
   formatDisk,
   formatMemory,
@@ -49,7 +50,7 @@ export class ServerList {
   protected readonly deploymentsByServer = computed(() => {
     const byServer = new Map<string, DeploymentResponse[]>();
     for (const deployment of this.data.value().deployments) {
-      if (!deployment.supersededBy && !deployment.deleted && deployment.server) {
+      if (isActiveDeployment(deployment) && deployment.server) {
         const named = byServer.get(deployment.server.id) ?? [];
         named.push(deployment);
         byServer.set(deployment.server.id, named);

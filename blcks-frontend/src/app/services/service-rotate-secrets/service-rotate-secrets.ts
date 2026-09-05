@@ -1,18 +1,12 @@
-import { Component, ElementRef, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { forkJoin } from 'rxjs';
 
-import {
-  DeploymentResponse,
-  DeploymentsControllerService,
-  EnvironmentResponse,
-  EnvironmentsControllerService,
-  ErrorMessageResponse,
-  ServicesControllerService,
-} from '../../api';
+import { DeploymentResponse, EnvironmentResponse, ServicesControllerService } from '../../api';
 import { toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
 import { MenuKeyboard, Modal } from '../../shared';
+import { EnvironmentActionMenu } from '../environment-action-menu';
+import { isActiveDeployment } from '../service-environments';
 
 /** The service type whose secrets are its publish credentials, not something on a machine. */
 const PAGES = 'pages';
@@ -39,14 +33,11 @@ export interface RotateChoice {
  * staging. An environment the service has never run in is shown and withdrawn, with the reason -
  * hiding it would leave the reader looking for it.
  *
- * The ellipsis is meant: choosing an environment says what rotating would do and rotates nothing
- * until the reader confirms it. What is being confirmed is that the credentials the tenant's own
- * clients hold stop being the current ones.
- *
  * Rotating rolls nothing out. A deployment keeps the secrets it was deployed with (ADR 0005), so
  * the service goes on running and answering as before, and the version the rotation writes is what
  * has to be deployed to put the new secrets in place. The dialog says so, because a reader who
- * stops after this button would otherwise believe the rotation is complete.
+ * stops after this button would otherwise believe the rotation is complete. The menu, the read
+ * behind it and the dialog are {@link EnvironmentActionMenu}'s.
  */
 @Component({
   selector: 'blcks-service-rotate-secrets',
@@ -60,7 +51,7 @@ export interface RotateChoice {
     '(document:keydown.escape)': 'closeMenu()',
   },
 })
-export class ServiceRotateSecrets {
+export class ServiceRotateSecrets extends EnvironmentActionMenu<RotateChoice> {
   protected readonly translations = inject(Translations);
   protected readonly t = this.translations.messages;
 
@@ -74,33 +65,11 @@ export class ServiceRotateSecrets {
   readonly serviceType = input.required<string>();
 
   private readonly services = inject(ServicesControllerService);
-  private readonly deployments = inject(DeploymentsControllerService);
-  private readonly environments = inject(EnvironmentsControllerService);
 
-  protected readonly menuOpen = signal(false);
-  protected readonly loading = signal(false);
-  protected readonly loadError = signal(false);
-  protected readonly submitting = signal(false);
-  /** Set once the rotation was accepted; the dialog then reads as a result. */
-  protected readonly finished = signal(false);
-  protected readonly errors = signal<ErrorMessageResponse[]>([]);
-
-  protected readonly choices = signal<RotateChoice[]>([]);
-  /** The environment being confirmed; null while no dialog is open. */
-  protected readonly chosen = signal<RotateChoice | null>(null);
   /** The version the rotation wrote, once it ran. */
   protected readonly version = signal<number | null>(null);
 
-  /**
-   * The button group this component is, holding the toggle and the menu it opens. A click inside
-   * it is the menu's own business - the toggle included, which would otherwise close the menu in
-   * the same click that opened it.
-   */
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-
   protected readonly publishesDirectly = computed(() => this.serviceType() === PAGES);
-
-  protected readonly canSubmit = computed(() => this.chosen() !== null && !this.submitting());
 
   protected readonly title = computed(() =>
     this.translations.format(this.t().services.rotateSecrets.title, {
@@ -116,26 +85,6 @@ export class ServiceRotateSecrets {
     }),
   );
 
-  protected toggleMenu(): void {
-    if (this.menuOpen()) {
-      this.closeMenu();
-      return;
-    }
-    this.menuOpen.set(true);
-    this.read();
-  }
-
-  protected closeMenu(): void {
-    this.menuOpen.set(false);
-  }
-
-  /** A click outside the button group closes the menu. */
-  protected onDocumentClick(event: Event): void {
-    if (this.menuOpen() && !this.host.nativeElement.contains(event.target as Node)) {
-      this.closeMenu();
-    }
-  }
-
   /** What the entry says about the environment: the version it runs, or that it runs nothing. */
   protected hint(choice: RotateChoice): string {
     const messages = this.t().services.rotateSecrets;
@@ -145,24 +94,9 @@ export class ServiceRotateSecrets {
     return choice.runningVersion === null ? messages.notRunning : `v${choice.runningVersion}`;
   }
 
-  /**
-   * Choosing an environment opens the confirmation rather than rotating: what the rotation costs
-   * differs by environment - production's credentials are not staging's - and that is what the
-   * reader is confirming.
-   */
-  protected choose(choice: RotateChoice): void {
-    this.closeMenu();
-    this.errors.set([]);
-    this.finished.set(false);
+  protected override choose(choice: RotateChoice): void {
     this.version.set(null);
-    this.chosen.set(choice);
-  }
-
-  protected close(): void {
-    if (this.submitting()) {
-      return;
-    }
-    this.chosen.set(null);
+    super.choose(choice);
   }
 
   protected submit(): void {
@@ -187,52 +121,30 @@ export class ServiceRotateSecrets {
     });
   }
 
-  /**
-   * The environments the tenant has, each with whether the service holds secrets there. Read when
-   * the menu opens rather than with the page: every reader of a service view would otherwise pay
-   * two requests for a button most of them never press.
-   */
-  private read(): void {
-    this.loading.set(true);
-    this.loadError.set(false);
-
-    forkJoin({
-      environments: this.environments.listEnvironments(),
-      deployments: this.deployments.listDeployments(),
-    }).subscribe({
-      next: ({ environments, deployments }) => {
-        this.choices.set(this.plan(environments, deployments));
-        this.loading.set(false);
-      },
-      error: () => {
-        this.loadError.set(true);
-        this.loading.set(false);
-      },
-    });
-  }
-
-  private plan(
+  protected plan(
     environments: EnvironmentResponse[],
     deployments: DeploymentResponse[],
   ): RotateChoice[] {
-    return environments
-      .map((environment) => {
-        const own = deployments.filter(
-          (deployment) =>
-            deployment.service.id === this.serviceId() &&
-            deployment.environment.id === environment.id,
-        );
-        // Any deployment at all, superseded and deleted ones included: the pair the secrets hang
-        // off is made by the first deployment and outlives every one of them, so a service that
-        // was taken down still holds its secrets here.
-        const active = own.find((deployment) => !deployment.supersededBy && !deployment.deleted);
-        return {
-          environmentId: environment.id,
-          environmentName: environment.name,
-          runningVersion: active?.version ?? null,
-          hasSecrets: own.length > 0,
-        };
-      })
-      .sort((a, b) => a.environmentName.localeCompare(b.environmentName));
+    return environments.map((environment) => {
+      const own = deployments.filter(
+        (deployment) =>
+          deployment.service.id === this.serviceId() &&
+          deployment.environment.id === environment.id,
+      );
+      // Any deployment at all, superseded and deleted ones included: the pair the secrets hang
+      // off is made by the first deployment and outlives every one of them, so a service that
+      // was taken down still holds its secrets here.
+      const active = own.find(isActiveDeployment);
+      return {
+        environmentId: environment.id,
+        environmentName: environment.name,
+        runningVersion: active?.version ?? null,
+        hasSecrets: own.length > 0,
+      };
+    });
+  }
+
+  protected nameOf(choice: RotateChoice): string {
+    return choice.environmentName;
   }
 }

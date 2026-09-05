@@ -4,7 +4,7 @@ import { ActivatedRoute } from '@angular/router';
 import { EnvironmentResponse, EnvironmentsControllerService } from '../../api';
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
-import { EntityOverviewPanel, loaded } from '../../shared';
+import { EntityOverviewPanel, loaded, RequestState } from '../../shared';
 
 /**
  * Read-only view of one environment, like the domain view: the title and the shared
@@ -20,7 +20,7 @@ import { EntityOverviewPanel, loaded } from '../../shared';
  */
 @Component({
   selector: 'blcks-environment-view',
-  imports: [PageHeader, EntityOverviewPanel],
+  imports: [PageHeader, EntityOverviewPanel, RequestState],
   templateUrl: './environment-view.html',
 })
 export class EnvironmentView {

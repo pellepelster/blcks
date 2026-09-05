@@ -22,7 +22,7 @@ import {
 } from '../../api';
 import { Translations } from '../../i18n';
 import { EnvironmentPicker } from '../../services/environment-picker/environment-picker';
-import { ServiceEnvironment, serviceEnvironments } from '../../services/service-environments';
+import { ServiceEnvironmentChoice } from '../../services/service-environments';
 import { LocalDateTimePipe, Paginator } from '../../shared';
 
 /** One answered read: which of the two asked, and what came back. */
@@ -72,11 +72,8 @@ export class DeploymentLogs implements OnInit {
 
   private readonly deploymentsService = inject(DeploymentsControllerService);
 
-  /** The environments a service source runs in; a deployment source leaves it empty. */
-  protected readonly environments = signal<ServiceEnvironment[]>([]);
-  protected readonly selectedEnvironment = signal<string | null>(null);
-  /** Set once a service source answered either way, so the empty state waits for it. */
-  private readonly environmentsLoaded = signal(false);
+  /** The environments a service source runs in and the one picked; a deployment source leaves it alone. */
+  protected readonly choice = new ServiceEnvironmentChoice();
 
   protected readonly page = signal(0);
   protected readonly loading = signal(true);
@@ -93,17 +90,11 @@ export class DeploymentLogs implements OnInit {
   protected readonly total = computed(() => this.pageData().total);
 
   /** A service that was never deployed has no machine and therefore no log. */
-  protected readonly notDeployed = computed(
-    () => this.environmentsLoaded() && this.environments().length === 0 && !this.loadError(),
-  );
+  protected readonly notDeployed = computed(() => this.choice.none() && !this.loadError());
 
   private readonly deploymentId = computed(() => {
     const source = this.source();
-    return source.kind === 'deployment'
-      ? source.deploymentId
-      : (this.environments().find(
-          (environment) => environment.environmentId === this.selectedEnvironment(),
-        )?.deploymentId ?? null);
+    return source.kind === 'deployment' ? source.deploymentId : this.choice.selectedDeployment();
   });
 
   /** What is typed, and what the shown page was asked for; they differ while the debounce runs. */
@@ -240,15 +231,9 @@ export class DeploymentLogs implements OnInit {
       this.load();
       return;
     }
-    serviceEnvironments(this.deploymentsService, source.serviceId).subscribe({
-      next: (environments) => {
-        this.environments.set(environments);
-        this.selectedEnvironment.set(environments[0]?.environmentId ?? null);
-        this.environmentsLoaded.set(true);
-        this.load();
-      },
+    this.choice.read(this.deploymentsService, source.serviceId).subscribe({
+      next: () => this.load(),
       error: () => {
-        this.environmentsLoaded.set(true);
         this.loadError.set(true);
         this.loading.set(false);
       },
@@ -260,7 +245,7 @@ export class DeploymentLogs implements OnInit {
    * the search and the switches stay, while the frozen window and the page numbers start over.
    */
   protected onEnvironmentChange(environmentId: string): void {
-    this.selectedEnvironment.set(environmentId);
+    this.choice.picked.set(environmentId);
     this.refresh();
   }
 

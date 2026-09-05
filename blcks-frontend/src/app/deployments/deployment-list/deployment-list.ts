@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 
 import { DeploymentResponse, DeploymentsControllerService } from '../../api';
 import { Translations } from '../../i18n';
+import { isActiveDeployment } from '../../services/service-environments';
 import {
   HealthCell,
   ResourceListPage,
@@ -24,12 +25,11 @@ export class DeploymentList {
     [],
   );
 
-  // Only the current deployment of each service, newest first: not superseded and not deleted.
-  // One that is only requested for deletion still runs, and is listed with its status.
+  /** Only the current deployment of each service, newest first. */
   protected readonly active = computed(() =>
     this.deployments
       .value()
-      .filter((deployment) => !deployment.supersededBy && !deployment.deleted)
+      .filter(isActiveDeployment)
       .sort((a, b) => b.created.localeCompare(a.created)),
   );
 }

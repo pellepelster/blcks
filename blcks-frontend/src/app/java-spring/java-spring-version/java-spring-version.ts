@@ -1,10 +1,11 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { map } from 'rxjs';
+import { map, of } from 'rxjs';
 
 import {
   JavaSpringControllerService,
+  JavaSpringResponse,
   ServicesControllerService,
   ServiceVersionResponse,
 } from '../../api';
@@ -12,7 +13,8 @@ import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
 import { ServiceLoader } from '../../services/editable-service';
 import { ServiceView } from '../../services/service-view/service-view';
-import { EntityOverviewPanel, serviceTitle } from '../../shared';
+import { newestVersion, sortedVersions } from '../../services/service-versions';
+import { EntityOverviewPanel, loadOn, serviceTitle } from '../../shared';
 
 /**
  * One stored configuration version of a java-spring service, read-only. The newest version
@@ -22,6 +24,9 @@ import { EntityOverviewPanel, serviceTitle } from '../../shared';
  * it is now, not as this version left it, and the configuration is all there is to show.
  *
  * Back and forward walk the history, ending at the live view on the newest side.
+ *
+ * The service is read once, at the version the route names: its name titles the page, and the
+ * read-only view renders it from that answer rather than asking again.
  */
 @Component({
   selector: 'blcks-java-spring-version',
@@ -48,7 +53,12 @@ export class JavaSpringVersion {
     { initialValue: Number(this.route.snapshot.paramMap.get('version')) },
   );
 
-  protected readonly serviceName = signal('');
+  /** The service as this version left it; read again for every version the route reaches. */
+  private readonly versioned = signal<JavaSpringResponse | null>(null);
+  private readonly versionedLoading = signal(true);
+  private readonly versionedError = signal(false);
+
+  protected readonly serviceName = computed(() => this.versioned()?.name ?? '');
 
   /** The version this page is of, named the way every other service view names itself. */
   protected readonly title = computed(() =>
@@ -57,12 +67,11 @@ export class JavaSpringVersion {
   protected readonly versions = signal<ServiceVersionResponse[]>([]);
   protected readonly versionsLoaded = signal(false);
   /** The history could not be read, which is not the same as the version not being in it. */
-  protected readonly loadError = signal(false);
+  protected readonly loadError = computed(() => this.historyError() || this.versionedError());
+  private readonly historyError = signal(false);
 
   /** The newest stored version, which the service's own view renders. */
-  private readonly newest = computed(() =>
-    this.versions().reduce((max, entry) => Math.max(max, entry.version), 0),
-  );
+  private readonly newest = computed(() => newestVersion(this.versions()) ?? 0);
 
   protected readonly notFound = computed(
     () =>
@@ -96,22 +105,33 @@ export class JavaSpringVersion {
     return this.neighbour(1) === null ? null : ['/services/java-spring', this.id];
   });
 
-  protected readonly loadVersion = computed<ServiceLoader>(
-    () => (id) => this.javaSpringService.getJavaSpringService(id, this.version()),
-  );
+  /**
+   * What the read-only view renders: the answer already in, handed over as a loader. Null until
+   * it is, so the view is not given nothing to show; a new function per answer, which is what
+   * makes the view read again when the route moves to another version.
+   */
+  protected readonly loadVersion = computed<ServiceLoader | null>(() => {
+    const service = this.versioned();
+    return service ? () => of(service) : null;
+  });
 
   constructor() {
-    this.javaSpringService.getJavaSpringService(this.id).subscribe({
-      next: (service) => this.serviceName.set(service.name),
-      error: () => this.loadError.set(true),
-    });
+    loadOn(
+      this.version,
+      (version) => this.javaSpringService.getJavaSpringService(this.id, version),
+      {
+        loading: this.versionedLoading,
+        error: this.versionedError,
+        value: this.versioned,
+      },
+    );
     this.serviceService.getServiceVersions(this.id).subscribe({
       next: (versions) => {
-        this.versions.set([...versions].sort((a, b) => a.version - b.version));
+        this.versions.set(sortedVersions(versions));
         this.versionsLoaded.set(true);
       },
       error: () => {
-        this.loadError.set(true);
+        this.historyError.set(true);
         this.versionsLoaded.set(true);
       },
     });
@@ -120,7 +140,7 @@ export class JavaSpringVersion {
     // history lands: browser forward can bring this component to the newest version later,
     // through the parameter stream, and that reader belongs on the live view too.
     effect(() => {
-      if (this.versionsLoaded() && !this.loadError() && this.version() >= this.newest()) {
+      if (this.versionsLoaded() && !this.historyError() && this.version() >= this.newest()) {
         this.router.navigate(['/services/java-spring', this.id]);
       }
     });

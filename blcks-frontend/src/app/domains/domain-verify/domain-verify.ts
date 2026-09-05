@@ -3,7 +3,7 @@ import { ActivatedRoute } from '@angular/router';
 
 import { DomainsControllerService, DomainVerifyResponse } from '../../api';
 import { Translations } from '../../i18n';
-import { CopyButton, HealthColorPipe, HealthLabelPipe, loaded } from '../../shared';
+import { CopyButton, HealthColorPipe, HealthLabelPipe, loaded, RequestState } from '../../shared';
 
 /**
  * "Verify" tab of the domain view: the DNS records the domain must point to
@@ -12,56 +12,58 @@ import { CopyButton, HealthColorPipe, HealthLabelPipe, loaded } from '../../shar
  */
 @Component({
   selector: 'blcks-domain-verify',
-  imports: [CopyButton, HealthColorPipe, HealthLabelPipe],
+  imports: [CopyButton, HealthColorPipe, HealthLabelPipe, RequestState],
   template: `
     <div class="page">
-      @if (verification.loading()) {
-        <p class="text-muted">{{ t().common.loading }}</p>
-      } @else if (verification.error()) {
-        <div class="alert alert-danger" role="alert">{{ t().domains.verify.errorText }}</div>
-      } @else if (verification.value(); as v) {
-        <div class="card">
-          <div class="card-body">
-            <div class="label-mono">{{ t().domains.verify.title }}</div>
+      <blcks-request-state
+        [loading]="verification.loading()"
+        [error]="verification.error()"
+        [errorText]="t().domains.verify.errorText"
+      >
+        @if (verification.value(); as v) {
+          <div class="card">
+            <div class="card-body">
+              <div class="label-mono">{{ t().domains.verify.title }}</div>
 
-            <p class="text-muted small mt-3 mb-2">{{ t().domains.verify.hint }}</p>
-            <table class="table align-middle mb-0">
-              <thead>
-                <tr>
-                  <th>{{ t().common.column.type }}</th>
-                  <th>{{ t().common.column.value }}</th>
-                  <th>{{ t().domains.verify.found }}</th>
-                  <th>{{ t().common.column.status }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (entry of v.entries; track entry.type + entry.expectedValue) {
+              <p class="text-muted small mt-3 mb-2">{{ t().domains.verify.hint }}</p>
+              <table class="table align-middle mb-0">
+                <thead>
                   <tr>
-                    <td class="font-mono">{{ entry.type }}</td>
-                    <td>
-                      <span class="font-mono fw-semibold" #value>{{ entry.expectedValue }}</span>
-                      <blcks-copy-button
-                        class="ms-2"
-                        [text]="entry.expectedValue"
-                        [selectTarget]="value"
-                        [label]="copyLabel(entry.type)"
-                      />
-                    </td>
-                    <td class="font-mono">
-                      {{ entry.actualValues.length ? entry.actualValues.join(', ') : '-' }}
-                    </td>
-                    <td>
-                      <span class="font-mono fw-semibold" [class]="entry.health | healthColor">{{
-                        entry.health | healthLabel
-                      }}</span>
-                    </td>
+                    <th>{{ t().common.column.type }}</th>
+                    <th>{{ t().common.column.value }}</th>
+                    <th>{{ t().domains.verify.found }}</th>
+                    <th>{{ t().common.column.status }}</th>
                   </tr>
-                }
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  @for (entry of v.entries; track entry.type + entry.expectedValue) {
+                    <tr>
+                      <td class="font-mono">{{ entry.type }}</td>
+                      <td>
+                        <span class="font-mono fw-semibold" #value>{{ entry.expectedValue }}</span>
+                        <blcks-copy-button
+                          class="ms-2"
+                          [text]="entry.expectedValue"
+                          [selectTarget]="value"
+                          [label]="copyLabel(entry.type)"
+                        />
+                      </td>
+                      <td class="font-mono">
+                        {{ entry.actualValues.length ? entry.actualValues.join(', ') : '-' }}
+                      </td>
+                      <td>
+                        <span class="font-mono fw-semibold" [class]="entry.health | healthColor">{{
+                          entry.health | healthLabel
+                        }}</span>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
-      }
+        }
+      </blcks-request-state>
     </div>
   `,
 })

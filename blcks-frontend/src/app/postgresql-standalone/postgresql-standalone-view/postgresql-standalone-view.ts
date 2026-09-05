@@ -5,6 +5,7 @@ import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
 import { ServiceDeploy } from '../../services/service-deploy/service-deploy';
 import { ServiceRotateSecrets } from '../../services/service-rotate-secrets/service-rotate-secrets';
+import { newestVersion } from '../../services/service-versions';
 import { EntityOverviewPanel, serviceTitle } from '../../shared';
 import { PostgresqlStandaloneStore } from '../postgresql-standalone-store';
 
@@ -60,8 +61,7 @@ export class PostgresqlStandaloneView {
     ),
   );
 
-  protected readonly currentVersion = computed(() => {
-    const stored = [...this.store.view.value().versions].sort((a, b) => a.version - b.version);
-    return stored.length > 0 ? stored[stored.length - 1].version : null;
-  });
+  protected readonly currentVersion = computed(() =>
+    newestVersion(this.store.view.value().versions),
+  );
 }

@@ -3,7 +3,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
-import { EntityOverviewPanel, formatDisk, formatMemory } from '../../shared';
+import { EntityOverviewPanel, formatDisk, formatMemory, RequestState } from '../../shared';
 import { ServerStore } from '../server-store';
 
 /**
@@ -21,7 +21,14 @@ import { ServerStore } from '../server-store';
  */
 @Component({
   selector: 'blcks-server-view',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, PageHeader, EntityOverviewPanel],
+  imports: [
+    RouterLink,
+    RouterLinkActive,
+    RouterOutlet,
+    PageHeader,
+    EntityOverviewPanel,
+    RequestState,
+  ],
   templateUrl: './server-view.html',
   providers: [ServerStore],
 })

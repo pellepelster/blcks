@@ -20,7 +20,7 @@ import {
 } from '../../api';
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
-import { ServiceEnvironment, serviceEnvironments } from '../../services/service-environments';
+import { ServiceEnvironment, ServiceEnvironmentChoice } from '../../services/service-environments';
 import {
   formatBytes,
   LocalDateTimePipe,
@@ -82,17 +82,14 @@ export class DeploymentExports implements OnInit {
   private readonly takeoutsService = inject(TakeoutsControllerService);
   private readonly deploymentsService = inject(DeploymentsControllerService);
 
-  /** The environments a service source runs in; a deployment source leaves it empty. */
-  protected readonly environments = signal<ServiceEnvironment[]>([]);
-  protected readonly selectedEnvironment = signal<string | null>(null);
+  /** The environments a service source runs in and the one picked; a deployment source leaves it alone. */
+  protected readonly choice = new ServiceEnvironmentChoice();
 
   /** Whether the button's environment menu is open. */
   protected readonly menuOpen = signal(false);
 
   /** The menu's own element, so a click anywhere else closes it. */
   private readonly menu = viewChild<ElementRef<HTMLElement>>('exportMenu');
-  /** Set once a service source answered either way, so the notice waits for it. */
-  private readonly environmentsLoaded = signal(false);
 
   protected readonly takeouts = signal<TakeoutResponse[]>([]);
   protected readonly loading = signal(true);
@@ -109,18 +106,12 @@ export class DeploymentExports implements OnInit {
    * A service with nothing running has nothing to take an export of. Its older archives are
    * still listed and still downloadable, so this only withdraws the button.
    */
-  protected readonly notDeployed = computed(
-    () => this.environmentsLoaded() && this.environments().length === 0,
-  );
+  protected readonly notDeployed = this.choice.none;
 
   /** The deployment a new export is taken of: the one named, or the one running in the choice. */
   private readonly targetDeployment = computed(() => {
     const source = this.source();
-    return source.kind === 'deployment'
-      ? source.deploymentId
-      : (this.environments().find(
-          (environment) => environment.environmentId === this.selectedEnvironment(),
-        )?.deploymentId ?? null);
+    return source.kind === 'deployment' ? source.deploymentId : this.choice.selectedDeployment();
   });
 
   /**
@@ -175,16 +166,8 @@ export class DeploymentExports implements OnInit {
     if (source.kind === 'service') {
       // read alongside the list rather than before it: the archives are the tab's subject
       // and do not depend on the answer, only the picker and the button do
-      serviceEnvironments(this.deploymentsService, source.serviceId).subscribe({
-        next: (environments) => {
-          this.environments.set(environments);
-          this.selectedEnvironment.set(environments[0]?.environmentId ?? null);
-          this.environmentsLoaded.set(true);
-        },
-        error: () => {
-          this.environmentsLoaded.set(true);
-          this.loadError.set(true);
-        },
+      this.choice.read(this.deploymentsService, source.serviceId).subscribe({
+        error: () => this.loadError.set(true),
       });
     }
     this.reload();
@@ -223,7 +206,7 @@ export class DeploymentExports implements OnInit {
    * data, and so another export slot. The list below stays the service's whole history.
    */
   protected createFor(environment: ServiceEnvironment): void {
-    this.selectedEnvironment.set(environment.environmentId);
+    this.choice.picked.set(environment.environmentId);
     this.closeMenu();
     this.create();
   }

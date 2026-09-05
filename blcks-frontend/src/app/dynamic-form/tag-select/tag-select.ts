@@ -1,4 +1,4 @@
-import { Component, ElementRef, HostListener, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, computed, inject, signal } from '@angular/core';
 
 import { Translations } from '../../i18n';
 import { MenuKeyboard } from '../../shared/menu-keyboard';
@@ -16,6 +16,7 @@ import { MultiChoiceControl } from '../multi-choice-control';
   selector: 'blcks-tag-select',
   templateUrl: './tag-select.html',
   styleUrl: './tag-select.css',
+  host: { '(document:click)': 'onDocumentClick($event)' },
 })
 export class TagSelect extends MultiChoiceControl {
   protected readonly t = inject(Translations).messages;
@@ -53,7 +54,6 @@ export class TagSelect extends MultiChoiceControl {
     this.toggle(name);
   }
 
-  @HostListener('document:click', ['$event'])
   protected onDocumentClick(event: MouseEvent): void {
     if (this.open() && !this.host.nativeElement.contains(event.target as Node)) {
       this.open.set(false);

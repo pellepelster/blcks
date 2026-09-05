@@ -3,7 +3,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
-import { EntityOverviewPanel } from '../../shared';
+import { EntityOverviewPanel, RequestState } from '../../shared';
 import { DomainStore } from '../domain-store';
 
 /**
@@ -17,7 +17,14 @@ import { DomainStore } from '../domain-store';
  */
 @Component({
   selector: 'blcks-domain-view',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, PageHeader, EntityOverviewPanel],
+  imports: [
+    RouterLink,
+    RouterLinkActive,
+    RouterOutlet,
+    PageHeader,
+    EntityOverviewPanel,
+    RequestState,
+  ],
   templateUrl: './domain-view.html',
   providers: [DomainStore],
 })

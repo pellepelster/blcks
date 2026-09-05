@@ -6,9 +6,9 @@
   <div class="page page-full">
     <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
       <!-- Only a service source has an environment to choose; a deployment runs in exactly one. -->
-      @if (selectedEnvironment(); as environmentId) {
+      @if (choice.picked(); as environmentId) {
         <blcks-environment-picker
-          [choices]="environments()"
+          [choices]="choice.environments()"
           [selected]="environmentId"
           (selectedChange)="onEnvironmentChange($event)"
         />

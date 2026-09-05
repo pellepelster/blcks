@@ -1,4 +1,3 @@
-import { ServiceTypeLabelPipe } from '../../shared';
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 
@@ -10,6 +9,7 @@ import {
   ServicesControllerService,
 } from '../../api';
 import { Translations } from '../../i18n';
+import { ServiceTypeLabelPipe } from '../../shared';
 import { DynamicFormModel } from '../dynamic-form-model';
 import { FieldShell } from '../field-shell/field-shell';
 import { optionTitle } from '../wizard-form';
