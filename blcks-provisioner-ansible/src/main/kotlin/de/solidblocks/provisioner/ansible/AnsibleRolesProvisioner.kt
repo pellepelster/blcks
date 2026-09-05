@@ -69,6 +69,11 @@ class AnsibleRolesProvisioner(
      * is up to date, a failed one has changes so it is retried rather than papered over, no run at
      * all means the roles are missing outright. A failed run has changes whatever the markers say,
      * because the markers a failed run left are the ones of the run before it.
+     *
+     * A machine that answers as somebody else is the one case that is neither: falling back to the
+     * recorded run would report the roles up to date on the strength of a run against a machine
+     * that is gone, and nothing downstream would ever say why the deployment stopped moving. That
+     * is an error, and it names the machine standing in the way.
      */
     override suspend fun diff(
         resource: AnsibleRoles,
@@ -80,10 +85,36 @@ class AnsibleRolesProvisioner(
             when {
                 context.hasPendingChange(resource.server) -> has_changes
                 previousRun == PreviousRun.FAILED -> has_changes
-                else -> markerStatus(resource, context) ?: previousRun.status()
+                else ->
+                    when (val outcome = markerOutcome(resource, context)) {
+                        is MarkerOutcome.Known -> outcome.status
+                        MarkerOutcome.CannotAsk -> previousRun.status()
+                        is MarkerOutcome.WrongHostIdentity ->
+                            return Error(
+                                "the machine answering for ${resource.server.logText()} at ${outcome.host} presents a " +
+                                    "host key that is not the one pinned for it, so it is not the machine this server " +
+                                    "was provisioned as and no run against it can succeed. A machine of that name that " +
+                                    "blcks did not create has to be removed before the server can converge.",
+                            )
+                    }
             }
 
         return Success(ResourceDiff(resource, status))
+    }
+
+    /** What the markers say about [resource], or why they could not settle it. */
+    private sealed interface MarkerOutcome {
+        data class Known(
+            val status: ResourceDiffStatus,
+        ) : MarkerOutcome
+
+        /** Nothing was learned; the recorded run decides. */
+        data object CannotAsk : MarkerOutcome
+
+        /** The machine on the address is not this server's; see [RoleMarkerReadResult.WrongHostIdentity]. */
+        data class WrongHostIdentity(
+            val host: String,
+        ) : MarkerOutcome
     }
 
     private fun PreviousRun.status() =
@@ -95,36 +126,48 @@ class AnsibleRolesProvisioner(
         }
 
     /**
-     * What the machine says about the roles applied to it, or null when it could not be asked -
+     * What the machine says about the roles applied to it, or why that could not be settled -
      * which is not the same as a machine that answered with nothing.
      */
-    private suspend fun markerStatus(
+    private suspend fun markerOutcome(
         resource: AnsibleRoles,
         context: ProvisionerDiffContext,
-    ): ResourceDiffStatus? {
+    ): MarkerOutcome {
         // a machine that is not there took the roles a previous run applied with it, whatever
         // that run said - and there is nothing to read markers off
-        val machine = runCatching { context.lookup(resource.server) }.getOrElse { return null } ?: return has_changes
+        val machine =
+            runCatching { context.lookup(resource.server) }.getOrElse { return MarkerOutcome.CannotAsk }
+                ?: return MarkerOutcome.Known(has_changes)
 
         // roles that cannot even be assembled cannot be compared; the apply says why
-        val roles = runCatching { resource.roles(context) }.getOrElse { return has_changes }
-        val privateKey = runCatching { context.lookup(resource.sshPrivateKey) }.getOrNull() ?: return null
-        val hostPublicKey = runCatching { context.lookup(resource.sshHostPublicKey) }.getOrNull() ?: return null
+        val roles = runCatching { resource.roles(context) }.getOrElse { return MarkerOutcome.Known(has_changes) }
+        val privateKey = runCatching { context.lookup(resource.sshPrivateKey) }.getOrNull() ?: return MarkerOutcome.CannotAsk
+        val hostPublicKey =
+            runCatching { context.lookup(resource.sshHostPublicKey) }.getOrNull() ?: return MarkerOutcome.CannotAsk
 
         val markers =
-            markerReader.read(
-                machine,
-                resource.user ?: machine.sshUser,
-                privateKey.value,
-                hostPublicKey.value,
-                markerScope(resource, context),
-            ) ?: return null
+            when (
+                val read =
+                    markerReader.read(
+                        machine,
+                        resource.user ?: machine.sshUser,
+                        privateKey.value,
+                        hostPublicKey.value,
+                        markerScope(resource, context),
+                    )
+            ) {
+                is RoleMarkerReadResult.Markers -> read.markers
+                RoleMarkerReadResult.Unreachable -> return MarkerOutcome.CannotAsk
+                is RoleMarkerReadResult.WrongHostIdentity -> return MarkerOutcome.WrongHostIdentity(read.host)
+            }
 
-        return when {
-            markers.isEmpty() -> missing
-            markers != RoleMarkers.of(roles) -> has_changes
-            else -> up_to_date
-        }
+        return MarkerOutcome.Known(
+            when {
+                markers.isEmpty() -> missing
+                markers != RoleMarkers.of(roles) -> has_changes
+                else -> up_to_date
+            },
+        )
     }
 
     /**

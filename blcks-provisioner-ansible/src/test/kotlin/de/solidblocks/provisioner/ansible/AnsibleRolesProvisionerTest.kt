@@ -27,6 +27,7 @@ import de.solidblocks.provisioner.libvirt.LibvirtVmRuntime
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
@@ -87,6 +88,7 @@ class AnsibleRolesProvisionerTest {
     /** Stands in for the machine's answer, and records what it was asked for. */
     private class Markers(
         private val markers: Map<String, String>?,
+        private val result: RoleMarkerReadResult? = null,
     ) : RoleMarkerReader {
         var readScope: String? = null
 
@@ -98,10 +100,12 @@ class AnsibleRolesProvisionerTest {
             privateKey: String,
             hostPublicKey: String,
             scope: String,
-        ): Map<String, String>? {
+        ): RoleMarkerReadResult {
             readScope = scope
             readHostPublicKey = hostPublicKey
-            return markers
+            return result
+                ?: markers?.let { RoleMarkerReadResult.Markers(it) }
+                ?: RoleMarkerReadResult.Unreachable
         }
     }
 
@@ -115,6 +119,9 @@ class AnsibleRolesProvisionerTest {
 
     /** A machine that cannot be asked - down, still booting, no address yet. */
     private val unreachable = Markers(null)
+
+    /** A machine that answers on the address but is not the one the server was provisioned as. */
+    private val foreignMachine = Markers(null, RoleMarkerReadResult.WrongHostIdentity("10.0.0.1"))
 
     private fun diffFor(
         previousRun: PreviousRun? = null,
@@ -197,6 +204,30 @@ class AnsibleRolesProvisionerTest {
         diffFor(PreviousRun.UNKNOWN).status shouldBe ResourceDiffStatus.up_to_date
         // an absent attribute means the same, so a run without tracking keeps the old behaviour
         diffFor().status shouldBe ResourceDiffStatus.up_to_date
+    }
+
+    /**
+     * The case a leftover machine reads as: a server whose name a foreign machine already answers
+     * on. Every probe reaches it, none of them can authenticate it, and the run recorded against
+     * the machine it replaced succeeded - so falling back to that run would report the roles up to
+     * date forever and the deployment would stop moving with nothing anywhere saying why.
+     */
+    @Test
+    fun `a machine that answers with another identity is an error, not the previous run`() {
+        runBlocking {
+            val resource = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, vm.sshHostPublicKey, "machine") { applied }
+            val context =
+                TestProvisionerContext(
+                    listOf(VmLookup(LibvirtVmRuntime("server1", true, "10.0.0.1", 1, 1, 4)), Secrets),
+                    listOf(PreviousRun.SUCCEEDED),
+                )
+
+            val diff = AnsibleRolesProvisioner(Ansible(), foreignMachine).diff(resource, context)
+
+            diff
+                .shouldBeInstanceOf<Error<ResourceDiff>>()
+                .error shouldContain "presents a host key that is not the one pinned for it"
+        }
     }
 
     /**

@@ -2,6 +2,7 @@ package de.solidblocks.provisioner.ansible
 
 import de.solidblocks.cloud.ansible.roles.RoleMarkers
 import de.solidblocks.cloud.api.resources.ServerResourceRuntime
+import de.solidblocks.ssh.HostKeyMismatchException
 import de.solidblocks.ssh.HostVerification
 import de.solidblocks.ssh.SSHClient
 import de.solidblocks.ssh.SSHKeyUtils
@@ -11,6 +12,35 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import kotlin.time.Duration.Companion.seconds
 
+sealed interface RoleMarkerReadResult {
+    /**
+     * What the machine reports, by role name. An empty map is an answer: the roles were never
+     * applied to it.
+     */
+    data class Markers(
+        val markers: Map<String, String>,
+    ) : RoleMarkerReadResult
+
+    /**
+     * The machine could not be asked - no address yet, ssh not answering, the read itself failed.
+     * Says nothing about the roles either way, and may well resolve on the next pass.
+     */
+    data object Unreachable : RoleMarkerReadResult
+
+    /**
+     * A machine answered on the address, with a host key other than the one pinned for this
+     * server: it is not the machine this server was provisioned as.
+     *
+     * Kept apart from [Unreachable] because waiting does not fix it. A machine of that name that
+     * blcks did not create - one left behind by a server that was deleted, one made by hand -
+     * answers every probe and passes no check, and folding that into "could not ask" leaves the
+     * server to be judged by the run before it, which succeeded against a machine that is gone.
+     */
+    data class WrongHostIdentity(
+        val host: String,
+    ) : RoleMarkerReadResult
+}
+
 /**
  * Reads back what a machine says was applied to it - the markers of [RoleMarkers].
  *
@@ -18,18 +48,14 @@ import kotlin.time.Duration.Companion.seconds
  * machine over ssh, and a test of what the diff decides has no machine to reach.
  */
 interface RoleMarkerReader {
-    /**
-     * The markers of [scope] on [machine], by role name. Null when the machine could not be asked -
-     * no address yet, ssh not answering, the key rejected - which says nothing about the roles and
-     * is not an empty set of markers, which says they were never applied.
-     */
+    /** The markers of [scope] on [machine], or why they could not be read. */
     fun read(
         machine: ServerResourceRuntime,
         user: String,
         privateKey: String,
         hostPublicKey: String,
         scope: String,
-    ): Map<String, String>?
+    ): RoleMarkerReadResult
 }
 
 @Component
@@ -42,15 +68,15 @@ class SshRoleMarkerReader : RoleMarkerReader {
         privateKey: String,
         hostPublicKey: String,
         scope: String,
-    ): Map<String, String>? {
-        val host = machine.ipAddress ?: return null
+    ): RoleMarkerReadResult {
+        val host = machine.ipAddress ?: return RoleMarkerReadResult.Unreachable
 
         // A diff runs on a timer, against machines that are legitimately down or still booting.
         // Probing the port first keeps that from costing an ssh handshake's worth of waiting each
         // time; the apply is where waiting for a machine to come up belongs.
         if (!portOpen(host, machine.sshPort)) {
             logger.debug { "$host:${machine.sshPort} is not accepting ssh, cannot read role markers" }
-            return null
+            return RoleMarkerReadResult.Unreachable
         }
 
         return try {
@@ -64,14 +90,19 @@ class SshRoleMarkerReader : RoleMarkerReader {
                 val result = ssh.command(RoleMarkers.readCommand(scope), READ_TIMEOUT)
                 if (result.exitCode != 0) {
                     logger.warn { "reading role markers of '$scope' from $host failed: ${result.stdErr}" }
-                    null
+                    RoleMarkerReadResult.Unreachable
                 } else {
-                    RoleMarkers.parse(result.stdOut)
+                    RoleMarkerReadResult.Markers(RoleMarkers.parse(result.stdOut))
                 }
             }
+        } catch (e: HostKeyMismatchException) {
+            // Not a machine on its way up: a machine that is somebody else. Reported rather than
+            // waited out - see [RoleMarkerReadResult.WrongHostIdentity].
+            logger.warn { "the machine at $host is not the one '$scope' belongs to: it presents a different host key" }
+            RoleMarkerReadResult.WrongHostIdentity(host)
         } catch (e: Exception) {
             logger.info { "could not read the role markers of '$scope' from $host: ${e.message}" }
-            null
+            RoleMarkerReadResult.Unreachable
         }
     }
 

@@ -21,6 +21,7 @@ import de.solidblocks.provisioner.ansible.AnsibleRolesLookup
 import de.solidblocks.provisioner.ansible.AnsibleRolesProvisioner
 import de.solidblocks.provisioner.ansible.AnsibleRolesRuntime
 import de.solidblocks.provisioner.ansible.AnsibleRun
+import de.solidblocks.provisioner.ansible.RoleMarkerReadResult
 import de.solidblocks.provisioner.ansible.RoleMarkerReader
 import de.solidblocks.provisioner.hetzner.cloud.server.HetznerServer
 import de.solidblocks.provisioner.hetzner.cloud.server.HetznerServerProvisioner
@@ -90,7 +91,7 @@ class ProvisionerFactoryTest {
                 privateKey: String,
                 hostPublicKey: String,
                 scope: String,
-            ): Map<String, String>? = null
+            ): RoleMarkerReadResult = RoleMarkerReadResult.Unreachable
         }
 
     /** What a diff of a lone roles resource reports, through the whole scoped provisioner. */
