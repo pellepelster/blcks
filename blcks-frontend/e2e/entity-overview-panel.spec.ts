@@ -20,7 +20,7 @@ test.describe('Entity overview panel story', () => {
     await expect(story.getByText('healthy', { exact: true })).toHaveClass(/status-text-running/);
     const lines = story.locator('.card-body > div');
     await expect(lines).toHaveCount(2);
-    await expect(lines.nth(0)).toContainText('Status');
+    await expect(lines.nth(0)).toContainText('Provisioner status');
     await expect(lines.nth(1)).toContainText('Created');
     await expect(lines.nth(1)).toContainText('Updated');
 
