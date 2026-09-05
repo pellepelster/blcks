@@ -617,9 +617,6 @@ export const en = {
         column: {
           name: 'Package',
           version: 'Version',
-          kind: 'Type',
-          licenses: 'Licenses',
-          purl: 'Package URL',
         },
       },
     },

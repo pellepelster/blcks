@@ -580,9 +580,6 @@ export const de: Messages = {
         column: {
           name: 'Paket',
           version: 'Version',
-          kind: 'Typ',
-          licenses: 'Lizenzen',
-          purl: 'Package-URL',
         },
       },
     },

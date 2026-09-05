@@ -35,9 +35,6 @@
       <tr>
         <th scope="col" class="label-mono">{{ t().servers.view.sbom.column.name }}</th>
         <th scope="col" class="label-mono">{{ t().servers.view.sbom.column.version }}</th>
-        <th scope="col" class="label-mono">{{ t().servers.view.sbom.column.kind }}</th>
-        <th scope="col" class="label-mono">{{ t().servers.view.sbom.column.licenses }}</th>
-        <th scope="col" class="label-mono">{{ t().servers.view.sbom.column.purl }}</th>
       </tr>
     </thead>
     <tbody>
@@ -45,9 +42,6 @@
         <tr>
           <td class="font-mono fw-semibold">{{ entry.name }}</td>
           <td class="font-mono text-nowrap">{{ entry.version ?? '-' }}</td>
-          <td class="font-mono text-secondary text-nowrap">{{ entry.kind ?? '-' }}</td>
-          <td class="font-mono text-secondary">{{ entry.licenses.join(', ') || '-' }}</td>
-          <td class="font-mono text-secondary">{{ entry.purl ?? '-' }}</td>
         </tr>
       }
     </tbody>

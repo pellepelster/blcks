@@ -76,8 +76,9 @@ describe('ServerSbomTab', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('openssl');
     expect(el.textContent).toContain('3.5.4-1');
-    expect(el.textContent).toContain('pkg:deb/debian/openssl@3.5.4-1');
-    expect(el.textContent).toContain('Apache-2.0');
+    // the table shows the package and its version; what else the endpoint answers is not a column
+    expect(el.textContent).not.toContain('pkg:deb/debian/openssl@3.5.4-1');
+    expect(el.textContent).not.toContain('Apache-2.0');
   });
 
   it('sends what was typed once the typing settles, and asks for the first page again', () => {
@@ -167,6 +168,6 @@ describe('ServerSbomTab', () => {
     expect(el.querySelector('input[type="search"]')?.getAttribute('placeholder')).toBe(
       'Pakete durchsuchen',
     );
-    expect(el.textContent).toContain('Lizenzen');
+    expect(el.textContent).toContain('Paket');
   });
 });
