@@ -175,6 +175,10 @@ export const de: Messages = {
         'Muss mit einem Buchstaben beginnen und darf nur Kleinbuchstaben, Ziffern und Bindestriche enthalten.',
       failed: 'Die Umgebung konnte nicht angelegt werden.',
     },
+    view: {
+      subtitle: 'Umgebung',
+      errorText: 'Die Umgebung konnte nicht geladen werden.',
+    },
   },
   deployments: {
     undeploy: {

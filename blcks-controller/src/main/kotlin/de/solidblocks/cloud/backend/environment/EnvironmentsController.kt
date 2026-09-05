@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.environment
 
+import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.cloud.backend.environment.model.CreateEnvironmentRequest
 import de.solidblocks.cloud.backend.environment.model.EnvironmentResponse
 import de.solidblocks.cloud.backend.environment.model.toResponse
@@ -14,11 +15,14 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.server.ResponseStatusException
+import java.util.UUID
 
 @RestController
 @RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
@@ -30,6 +34,15 @@ class EnvironmentsController(
     fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
     ): List<EnvironmentResponse> = environmentService.list(principal.tenant, principal.permissions()).map { it.toResponse() }
+
+    @Operation(operationId = "getEnvironment")
+    @GetMapping(value = ["/environments/{id}"])
+    fun get(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+    ): EnvironmentResponse =
+        environmentService.get(EnvironmentId(id), principal.permissions())?.toResponse()
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
     /**
      * Adds an environment to the tenant of the caller. It is never the default one: the tenant's

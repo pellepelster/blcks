@@ -208,6 +208,10 @@ export const en = {
         'Must start with a letter and contain only lowercase letters, digits and hyphens.',
       failed: 'Could not add the environment.',
     },
+    view: {
+      subtitle: 'environment',
+      errorText: 'Could not load the environment.',
+    },
   },
   deployments: {
     undeploy: {

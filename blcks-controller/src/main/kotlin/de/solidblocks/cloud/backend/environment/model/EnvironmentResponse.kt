@@ -3,6 +3,7 @@ package de.solidblocks.cloud.backend.environment.model
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentStatus
 import de.solidblocks.cloud.model.status.StatusTone
+import java.time.Instant
 
 data class EnvironmentResponse(
     val id: String,
@@ -14,6 +15,7 @@ data class EnvironmentResponse(
     val statusTone: StatusTone,
     /** `healthy`, `unhealthy` or `unknown`. */
     val health: String,
+    val created: Instant,
 )
 
 fun EnvironmentEntity.toResponse() =
@@ -25,4 +27,5 @@ fun EnvironmentEntity.toResponse() =
         status = status.status,
         statusTone = status.status.tone,
         health = health.status.name,
+        created = created,
     )

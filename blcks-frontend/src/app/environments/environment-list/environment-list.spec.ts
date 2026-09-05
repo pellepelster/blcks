@@ -26,6 +26,7 @@ describe('EnvironmentList', () => {
       status: 'ok',
       statusTone: 'ok',
       health: 'healthy',
+      created: '2026-06-21T10:00:00Z',
       ...overrides,
     };
   }
@@ -47,6 +48,15 @@ describe('EnvironmentList', () => {
     const el = render(() => flushList([environment({ name: 'staging', resourceId: 'stg1' })]));
     expect(el.textContent).toContain('staging');
     expect(el.textContent).toContain('stg1');
+  });
+
+  // the row is the way into the environment's own page
+  it('links each environment to its view', () => {
+    const el = render(() => flushList([environment({ id: 'env-7', name: 'staging' })]));
+
+    const link = el.querySelector('tbody tr td a') as HTMLAnchorElement | null;
+    expect(link?.textContent?.trim()).toBe('staging');
+    expect(link?.getAttribute('href')).toBe('/env-7');
   });
 
   it('marks the public default environment', () => {
