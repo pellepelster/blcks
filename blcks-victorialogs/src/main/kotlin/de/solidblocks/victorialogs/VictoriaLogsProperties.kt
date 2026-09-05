@@ -1,9 +1,7 @@
 package de.solidblocks.victorialogs
 
-import de.solidblocks.base.primaryIpAddress
+import de.solidblocks.base.replaceLoopbackUrlHost
 import org.springframework.boot.context.properties.ConfigurationProperties
-import java.net.InetAddress
-import java.net.URI
 
 /**
  * VictoriaLogs has no authentication of its own, so it is reached through vmauth. The controller
@@ -48,7 +46,7 @@ data class VictoriaLogsProperties(
      * neither of the two - a separate ingest endpoint, or a host with more than one route.
      */
     val effectiveIngestUrl: String by lazy {
-        ingestUrl.trim().ifEmpty { url.replaceLoopbackHost() }
+        ingestUrl.trim().ifEmpty { url.replaceLoopbackUrlHost() }
     }
 
     /**
@@ -56,42 +54,10 @@ data class VictoriaLogsProperties(
      * told no address ships no metrics, rather than being pointed at something that is not there.
      */
     val effectiveMetricsIngestUrl: String? by lazy {
-        metricsIngestUrl.trim().ifEmpty { metricsUrl.trim().ifEmpty { null }?.replaceLoopbackHost() }
+        metricsIngestUrl.trim().ifEmpty { metricsUrl.trim().ifEmpty { null }?.replaceLoopbackUrlHost() }
     }
 
     init {
         require(url.isNotBlank()) { "victorialogs.url must not be blank" }
     }
-}
-
-/**
- * The url with its host swapped for [primaryIpAddress] when it points at loopback, unchanged
- * otherwise. An unparseable or hostless url is returned as it is: it is not this property's job
- * to reject one, and the shipper's own configuration is where a bad address shows up.
- */
-private fun String.replaceLoopbackHost(): String =
-    runCatching {
-        val uri = URI(this)
-        val host = uri.host ?: return this
-        if (!host.isLoopbackHost()) return this
-
-        URI(uri.scheme, uri.userInfo, primaryIpAddress(), uri.port, uri.path, uri.query, uri.fragment).toString()
-    }.getOrDefault(this)
-
-/** An ip literal, which resolves without asking a name server: dotted quad or ipv6. */
-private val IP_LITERAL = Regex("^[0-9.]+$|^[0-9a-fA-F:]+$")
-
-/**
- * Whether the host names this machine. `localhost` by name, or an address literal in 127.0.0.0/8
- * or ::1 - a literal is decided without a lookup, and any other hostname is left alone rather
- * than resolved: this runs while the application starts, and a deployed store's hostname must
- * not turn that into a dns query.
- */
-private fun String.isLoopbackHost(): Boolean {
-    if (equals("localhost", ignoreCase = true)) return true
-
-    val literal = removeSurrounding("[", "]")
-    if (!literal.matches(IP_LITERAL)) return false
-
-    return runCatching { InetAddress.getByName(literal).isLoopbackAddress }.getOrDefault(false)
 }
