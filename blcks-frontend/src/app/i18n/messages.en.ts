@@ -373,20 +373,7 @@ export const en = {
       action: 'Add service',
     },
     view: {
-      subtitle: 'java-spring',
       errorText: 'Could not load the Java Spring service.',
-      edit: 'Edit',
-      history: 'Older version',
-      actions: 'Service actions',
-      tab: {
-        configuration: 'Configuration',
-        endpoints: 'Endpoints',
-        connect: 'Connect',
-        logs: 'Logs',
-        metrics: 'Metrics',
-        exports: 'Exports',
-        activityLog: 'Activity log',
-      },
     },
     endpoints: {
       errorText: 'Could not load the endpoints.',
@@ -420,20 +407,7 @@ export const en = {
       },
     },
     view: {
-      subtitle: 'postgresql-standalone',
-      edit: 'Edit',
-      actions: 'Service actions',
       errorText: 'Could not load the PostgreSQL service.',
-      tab: {
-        configuration: 'Configuration',
-        endpoints: 'Endpoints',
-        connect: 'Connect',
-        logs: 'Logs',
-        metrics: 'Metrics',
-        backups: 'Backups',
-        exports: 'Exports',
-        activityLog: 'Activity log',
-      },
     },
     exports: {
       description:
@@ -485,18 +459,7 @@ export const en = {
       action: 'Add page',
     },
     view: {
-      subtitle: 'pages',
-      edit: 'Edit',
-      actions: 'Service actions',
       errorText: 'Could not load the page.',
-      tab: {
-        configuration: 'Configuration',
-        publish: 'Publish',
-        endpoints: 'Endpoints',
-        metrics: 'Metrics',
-        exports: 'Exports',
-        activityLog: 'Activity log',
-      },
     },
     endpoints: {
       errorText: 'Could not load the page.',
@@ -800,6 +763,21 @@ export const en = {
     view: {
       errorText: 'Could not load the service.',
       notFound: 'Service not found.',
+      edit: 'Edit',
+      history: 'Older version',
+      actions: 'Service actions',
+      /** The tabs of every type's view; which of them a type carries is stated in service-tabs.ts. */
+      tab: {
+        configuration: 'Configuration',
+        publish: 'Publish',
+        endpoints: 'Endpoints',
+        connect: 'Connect',
+        logs: 'Logs',
+        metrics: 'Metrics',
+        backups: 'Backups',
+        exports: 'Exports',
+        activityLog: 'Activity log',
+      },
       artifact: {
         sha256: 'SHA-256',
       },

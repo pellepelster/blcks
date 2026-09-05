@@ -63,6 +63,13 @@ export class DomainStore {
 | the chrome always renders            | only the summary carries the three states, so a reader whose entity failed can still leave through the tabs            |
 | what is read together fails together | the entity, its status and its versions are one `forkJoin`; two of the three draw a summary that is quietly incomplete |
 
+A service of any type is shown by one shell, `ServiceViewShell`, with one store,
+`ServiceStore`. What the type adds - where its service is read, how the configuration tab
+sees it, whether older versions have a page, what a failed read says - is a `ServiceTypeView`
+the type's `:id` route provides (`serviceViewRoute(PagesTypeView)`); the shell, the store and
+every tab under the route inject it and know no type. A tab that needs the type's response
+reads the store through `injectServiceStore<PageResponse>()`.
+
 ## A view's actions sit in one button bar
 
 An entity view has one place for its actions: a `btn-group btn-group-sm` in the upper
@@ -135,9 +142,10 @@ its row.
 
 ## A view's tabs are registered, not written into its template
 
-Which tabs a deployment's view carries depends on the type it rolled out. They are registered in
-one list, `deployment-tabs.ts`, and both the tab bar and the child routes are built from it, so a
-tab cannot exist in the bar without a route or the other way round.
+Which tabs a deployment's view carries depends on the type it rolled out, and which tabs a
+service's view carries depends on its type and on what it can do. They are registered in one list
+each, `deployment-tabs.ts` and `service-tabs.ts`, and both the tab bar and the child routes are
+built from it, so a tab cannot exist in the bar without a route or the other way round.
 
 ```ts
 {
@@ -149,13 +157,15 @@ tab cannot exist in the bar without a route or the other way round.
 }
 ```
 
-| Rule                             | Detail                                                                                                                  |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| one list                         | the bar loops over it, the routes map over it; a condition in the shared template is the thing this replaces            |
-| `appliesTo` asks once            | a capability for a tab that depends on what the backend can do, the service type for a tab that renders that type's own |
-| lazily loaded                    | a type's tab costs the deployments that do not carry it nothing                                                         |
-| the label comes from the catalog | a registration names a message, never a literal                                                                         |
-| an address that does not apply   | every tab has a route, matched before the deployment is read; the shell sends that reader to the first tab it carries   |
+| Rule                             | Detail                                                                                                                                                                    |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| one list                         | the bar loops over it, the routes map over it; a condition in the shared template is the thing this replaces                                                              |
+| `appliesTo` asks once            | a capability for a tab that depends on what the backend can do, the service type for a tab that renders that type's own                                                   |
+| lazily loaded                    | a type's tab costs the deployments that do not carry it nothing                                                                                                           |
+| the label comes from the catalog | a registration names a message, never a literal                                                                                                                           |
+| an address that does not apply   | every tab has a route, matched before the deployment is read; the shell sends that reader to the first tab it carries                                                     |
+| two gates, two moments           | a service tab gated on `types` is in the bar before the read lands, so a failed read can be left through it; one gated on `requires` (a capability) waits for the service |
+| one component per tab            | a tab two types render differently (endpoints, metrics) is one registration whose component switches on the type, because a route is built per entry                      |
 
 ## A secret is hidden until the reader asks for it
 

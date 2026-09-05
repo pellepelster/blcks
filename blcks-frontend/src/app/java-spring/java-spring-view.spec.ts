@@ -4,7 +4,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
-import { javaSpringRoutes } from '../java-spring.routes';
+import { javaSpringRoutes } from './java-spring.routes';
 
 const JAVA_SPRING_CONFIG = {
   type: 'java-spring',
@@ -21,7 +21,7 @@ const JAVA_SPRING_CONFIG = {
   },
 };
 
-describe('JavaSpringView', () => {
+describe('java-spring service view', () => {
   let httpTesting: HttpTestingController;
 
   beforeEach(async () => {
@@ -60,11 +60,11 @@ describe('JavaSpringView', () => {
 
   const ONE_VERSION = [{ version: 0, timestamp: '2026-08-09T10:00:00Z' }];
 
-  function flushCommon(versions = ONE_VERSION): void {
-    // the shell and the active tab child each load the service
+  function flushCommon(harness: RouterTestingHarness, versions = ONE_VERSION): void {
+    // the shell reads the service once; the configuration tab renders that answer
     httpTesting
-      .match((req) => req.method === 'GET' && req.url.endsWith('/java-spring/1'))
-      .forEach((req) => req.flush(SERVICE));
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/java-spring/1'))
+      .flush(SERVICE);
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1/status'))
       .flush({
@@ -84,6 +84,8 @@ describe('JavaSpringView', () => {
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1/versions'))
       .flush(versions);
+    // only then does the configuration tab ask for the editor definition it renders through
+    harness.detectChanges();
     httpTesting
       .expectOne(
         (req) => req.method === 'GET' && req.url.endsWith('/services/wizard/configuration'),
@@ -94,7 +96,7 @@ describe('JavaSpringView', () => {
   it('shows title, summary and its tabs', async () => {
     const harness = await RouterTestingHarness.create('/services/java-spring/1');
 
-    flushCommon();
+    flushCommon(harness);
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;
@@ -127,7 +129,7 @@ describe('JavaSpringView', () => {
   it('renders the edit action in the header button bar, not in the tab navigation', async () => {
     const harness = await RouterTestingHarness.create('/services/java-spring/1');
 
-    flushCommon();
+    flushCommon(harness);
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;
@@ -142,7 +144,7 @@ describe('JavaSpringView', () => {
   it('offers the deploy action beside the edit button', async () => {
     const harness = await RouterTestingHarness.create('/services/java-spring/1');
 
-    flushCommon();
+    flushCommon(harness);
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;
@@ -155,7 +157,7 @@ describe('JavaSpringView', () => {
   it('offers no history button while there is only the version a service is born with', async () => {
     const harness = await RouterTestingHarness.create('/services/java-spring/1');
 
-    flushCommon();
+    flushCommon(harness);
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;
@@ -167,7 +169,7 @@ describe('JavaSpringView', () => {
   it('holds every action in the one header group', async () => {
     const harness = await RouterTestingHarness.create('/services/java-spring/1');
 
-    flushCommon([
+    flushCommon(harness, [
       { version: 0, timestamp: '2026-08-09T10:00:00Z' },
       { version: 1, timestamp: '2026-08-09T11:00:00Z' },
     ]);
@@ -185,7 +187,7 @@ describe('JavaSpringView', () => {
   it('links the history button at the newest version it does not already show', async () => {
     const harness = await RouterTestingHarness.create('/services/java-spring/1');
 
-    flushCommon([
+    flushCommon(harness, [
       { version: 0, timestamp: '2026-08-09T10:00:00Z' },
       { version: 1, timestamp: '2026-08-09T11:00:00Z' },
       { version: 2, timestamp: '2026-08-09T12:00:00Z' },

@@ -4,7 +4,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
-import { postgresqlStandaloneRoutes } from '../postgresql-standalone.routes';
+import { postgresqlStandaloneRoutes } from './postgresql-standalone.routes';
 
 const POSTGRESQL_CONFIG = {
   type: 'postgresql-standalone',
@@ -39,7 +39,7 @@ const EMPTY_PAGE = {
   windowEnd: '2026-08-09T11:00:00Z',
 };
 
-describe('PostgresqlStandaloneView', () => {
+describe('postgresql-standalone service view', () => {
   let httpTesting: HttpTestingController;
 
   beforeEach(async () => {
@@ -302,8 +302,7 @@ describe('PostgresqlStandaloneView', () => {
     // the instance first, then one sub tab per database it holds
     expect(ways(el)).toEqual(['General', 'orders']);
     expect(
-      el.querySelector('blcks-postgresql-standalone-endpoints button.nav-link.active')
-        ?.textContent,
+      el.querySelector('blcks-postgresql-standalone-endpoints button.nav-link.active')?.textContent,
     ).toContain('General');
   });
 

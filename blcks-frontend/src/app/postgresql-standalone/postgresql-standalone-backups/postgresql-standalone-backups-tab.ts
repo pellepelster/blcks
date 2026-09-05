@@ -1,8 +1,8 @@
 import { Component, computed, inject, signal } from '@angular/core';
 
 import { PostgresqlBackupsResponse, PostgresqlStandaloneControllerService } from '../../api';
+import { ServiceStore } from '../../services/service-store';
 import { loadOn } from '../../shared';
-import { PostgresqlStandaloneStore } from '../postgresql-standalone-store';
 import { PostgresqlStandaloneBackups } from './postgresql-standalone-backups';
 
 /**
@@ -23,14 +23,14 @@ import { PostgresqlStandaloneBackups } from './postgresql-standalone-backups';
   />`,
 })
 export class PostgresqlStandaloneBackupsTab {
-  private readonly store = inject(PostgresqlStandaloneStore);
+  private readonly store = inject(ServiceStore);
   private readonly services = inject(PostgresqlStandaloneControllerService);
 
   protected readonly backups = signal<PostgresqlBackupsResponse[]>([]);
   protected readonly loading = signal(true);
   protected readonly loadError = signal(false);
 
-  private readonly serviceId = computed(() => this.store.view.value().service?.id ?? null);
+  private readonly serviceId = computed(() => this.store.service()?.id ?? null);
 
   /** The environments that answered, as the shared picker takes them. */
   protected readonly choices = computed(() =>

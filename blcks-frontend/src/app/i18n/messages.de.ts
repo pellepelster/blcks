@@ -337,20 +337,7 @@ export const de: Messages = {
       action: 'Service hinzufügen',
     },
     view: {
-      subtitle: 'java-spring',
       errorText: 'Der Java-Spring-Service konnte nicht geladen werden.',
-      edit: 'Bearbeiten',
-      history: 'Ältere Version',
-      actions: 'Service-Aktionen',
-      tab: {
-        configuration: 'Konfiguration',
-        endpoints: 'Endpunkte',
-        connect: 'Verbinden',
-        logs: 'Protokoll',
-        metrics: 'Metriken',
-        exports: 'Exports',
-        activityLog: 'Aktivitätsprotokoll',
-      },
     },
     endpoints: {
       errorText: 'Die Endpunkte konnten nicht geladen werden.',
@@ -383,20 +370,7 @@ export const de: Messages = {
       },
     },
     view: {
-      subtitle: 'postgresql-standalone',
-      edit: 'Bearbeiten',
-      actions: 'Service-Aktionen',
       errorText: 'Der PostgreSQL-Service konnte nicht geladen werden.',
-      tab: {
-        configuration: 'Konfiguration',
-        endpoints: 'Endpunkte',
-        connect: 'Verbinden',
-        logs: 'Logs',
-        metrics: 'Metriken',
-        backups: 'Backups',
-        exports: 'Exporte',
-        activityLog: 'Aktivitätsprotokoll',
-      },
     },
     exports: {
       description:
@@ -447,18 +421,7 @@ export const de: Messages = {
       action: 'Page hinzufügen',
     },
     view: {
-      subtitle: 'Pages',
-      edit: 'Bearbeiten',
-      actions: 'Service-Aktionen',
       errorText: 'Die Page konnte nicht geladen werden.',
-      tab: {
-        configuration: 'Konfiguration',
-        publish: 'Veröffentlichen',
-        endpoints: 'Endpunkte',
-        metrics: 'Metriken',
-        exports: 'Exporte',
-        activityLog: 'Aktivitätsprotokoll',
-      },
     },
     endpoints: {
       errorText: 'Die Page konnte nicht geladen werden.',
@@ -752,6 +715,20 @@ export const de: Messages = {
     view: {
       errorText: 'Der Service konnte nicht geladen werden.',
       notFound: 'Service nicht gefunden.',
+      edit: 'Bearbeiten',
+      history: 'Ältere Version',
+      actions: 'Service-Aktionen',
+      tab: {
+        configuration: 'Konfiguration',
+        publish: 'Veröffentlichen',
+        endpoints: 'Endpunkte',
+        connect: 'Verbinden',
+        logs: 'Logs',
+        metrics: 'Metriken',
+        backups: 'Backups',
+        exports: 'Exporte',
+        activityLog: 'Protokoll',
+      },
       artifact: {
         sha256: 'SHA-256',
       },

@@ -1,27 +1,18 @@
 import { Routes } from '@angular/router';
 
+import { serviceViewRoute } from '../services/service-view-route';
 import { SectionOutlet } from '../shared';
-import { PostgresqlStandaloneBackupsTab } from './postgresql-standalone-backups/postgresql-standalone-backups-tab';
-import { PostgresqlStandaloneConfiguration } from './postgresql-standalone-configuration/postgresql-standalone-configuration';
-import { PostgresqlStandaloneEndpointsTab } from './postgresql-standalone-endpoints/postgresql-standalone-endpoints-tab';
 import { PostgresqlStandaloneEditor } from './postgresql-standalone-editor/postgresql-standalone-editor';
-import { PostgresqlStandaloneExports } from './postgresql-standalone-exports/postgresql-standalone-exports';
 import { PostgresqlStandaloneList } from './postgresql-standalone-list/postgresql-standalone-list';
-import { PostgresqlStandaloneLogs } from './postgresql-standalone-logs/postgresql-standalone-logs';
-import { PostgresqlStandaloneMetrics } from './postgresql-standalone-metrics/postgresql-standalone-metrics';
-import { PostgresqlStandaloneView } from './postgresql-standalone-view/postgresql-standalone-view';
-import { ServiceActivityLog } from '../services/service-activity-log/service-activity-log';
-import { ServiceConnect } from '../services/service-connect/service-connect';
+import { PostgresqlStandaloneTypeView } from './postgresql-standalone-type-view';
 
-// Type-scoped section under /services/postgresql-standalone: the list, and the read-only view at
-// /services/postgresql-standalone/:id whose tabs are child routes rendered in the view shell's
-// outlet - `configuration` is what the instance is, `endpoints` is what a client needs to reach
-// it, `logs` is what it says while it runs, `backups` is what its repository holds, and
-// `exports` is a takeout of what it holds.
+// Type-scoped section under /services/postgresql-standalone: the list, and the shared service
+// view at /services/postgresql-standalone/:id, whose tabs are registered in service-tabs.ts - an
+// instance carries the backups tab, which no other type has.
 //
 // The single instance sits outside the SectionOutlet, whose container centres a page inside a
 // fixed width: one of its tabs is the instance's log, which reads far better when the lines have
-// the whole window and stop wrapping. The same reason deployments.routes.ts does it.
+// the whole window and stop wrapping.
 //
 // The editor is its own page rather than a tab, as it is for every other type: the summary panel
 // above the tabs describes the service, and editing is a form that replaces it. What it changes is
@@ -32,20 +23,6 @@ export const postgresqlStandaloneRoutes: Routes = [
     component: SectionOutlet,
     children: [{ path: '', component: PostgresqlStandaloneList }],
   },
-  {
-    path: ':id',
-    component: PostgresqlStandaloneView,
-    children: [
-      { path: '', pathMatch: 'full', redirectTo: 'configuration' },
-      { path: 'configuration', component: PostgresqlStandaloneConfiguration },
-      { path: 'endpoints', component: PostgresqlStandaloneEndpointsTab },
-      { path: 'connect', component: ServiceConnect },
-      { path: 'logs', component: PostgresqlStandaloneLogs },
-      { path: 'metrics', component: PostgresqlStandaloneMetrics },
-      { path: 'backups', component: PostgresqlStandaloneBackupsTab },
-      { path: 'exports', component: PostgresqlStandaloneExports },
-      { path: 'activity-log', component: ServiceActivityLog },
-    ],
-  },
+  serviceViewRoute(PostgresqlStandaloneTypeView),
   { path: ':id/edit', component: PostgresqlStandaloneEditor },
 ];

@@ -3,6 +3,7 @@ import { ActivatedRoute } from '@angular/router';
 
 import {
   PageMetricsResponse,
+  PageResponse,
   PagesControllerService,
   ServiceMetricsConfigResponse,
   ServicesControllerService,
@@ -22,7 +23,7 @@ import {
   EnvironmentPicker,
   PickableEnvironment,
 } from '../../services/environment-picker/environment-picker';
-import { PageStore } from '../page-store';
+import { injectServiceStore } from '../../services/service-store';
 import {
   BYTES_COLOR,
   CLIENT_FAMILY_COLORS,
@@ -75,7 +76,7 @@ export class PageMetrics {
   private readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
 
   // the shell already read the page, and its environments are what there is to choose between
-  private readonly store = inject(PageStore);
+  private readonly store = injectServiceStore<PageResponse>();
 
   /**
    * The windows the backend offers for this type, which is what the tab shows. Named there and
@@ -111,7 +112,7 @@ export class PageMetrics {
    * Only a page whose store answer carries no environment at all has nothing to choose between.
    */
   protected readonly environments = computed<PickableEnvironment[]>(() => {
-    const served = this.store.view.value().page?.environments ?? [];
+    const served = this.store.service()?.environments ?? [];
     if (served.length === 0) {
       return [];
     }

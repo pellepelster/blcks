@@ -62,7 +62,7 @@ export const DEPLOYMENT_TABS: readonly DeploymentTabRegistration[] = [
   {
     // the tunnel reaches something that listens on its machine alone, which is this type
     path: 'connect',
-    label: (messages) => messages.postgresql.view.tab.connect,
+    label: (messages) => messages.services.view.tab.connect,
     component: () =>
       import('./deployment-connect/deployment-connect-tab').then((m) => m.DeploymentConnectTab),
     appliesTo: (deployment) => deployment.service.type === POSTGRESQL_STANDALONE,
@@ -70,7 +70,7 @@ export const DEPLOYMENT_TABS: readonly DeploymentTabRegistration[] = [
   {
     // the repository is written by the machine of this one type, and read back off it
     path: 'backups',
-    label: (messages) => messages.postgresql.view.tab.backups,
+    label: (messages) => messages.services.view.tab.backups,
     component: () =>
       import('./deployment-backups/deployment-backups-tab').then((m) => m.DeploymentBackupsTab),
     appliesTo: (deployment) => deployment.service.type === POSTGRESQL_STANDALONE,

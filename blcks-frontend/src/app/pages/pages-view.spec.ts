@@ -4,7 +4,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
-import { pagesRoutes } from '../pages.routes';
+import { pagesRoutes } from './pages.routes';
 
 const PAGES_CONFIG = {
   type: 'pages',
@@ -29,7 +29,7 @@ const PAGES_CONFIG = {
   },
 };
 
-describe('PageView', () => {
+describe('pages service view', () => {
   let httpTesting: HttpTestingController;
 
   beforeEach(async () => {
@@ -125,6 +125,9 @@ describe('PageView', () => {
     const harness = await RouterTestingHarness.create('/services/pages/1');
 
     flushCommon();
+    // the configuration tab renders the page the shell read; only then does it ask for the
+    // editor definition it renders that page through
+    harness.detectChanges();
     httpTesting
       .expectOne(
         (req) => req.method === 'GET' && req.url.endsWith('/services/wizard/configuration'),

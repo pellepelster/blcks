@@ -1,8 +1,8 @@
 import { Component, computed, inject } from '@angular/core';
 
-import { PageEnvironmentResponse } from '../../api';
+import { PageEnvironmentResponse, PageResponse } from '../../api';
 import { Translations } from '../../i18n';
-import { PageStore } from '../page-store';
+import { injectServiceStore } from '../../services/service-store';
 
 /**
  * Where the page is reachable, one group per environment.
@@ -66,10 +66,10 @@ export class PageEndpoints {
   protected readonly t = inject(Translations).messages;
 
   /** The page the view shell already read; this tab asks for nothing of its own. */
-  protected readonly store = inject(PageStore);
+  protected readonly store = injectServiceStore<PageResponse>();
 
   /** Every environment of the tenant, each with the addresses it answers at. */
   protected readonly environments = computed<PageEnvironmentResponse[]>(
-    () => this.store.view.value().page?.environments ?? [],
+    () => this.store.service()?.environments ?? [],
   );
 }
