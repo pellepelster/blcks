@@ -117,7 +117,7 @@ class PostgresqlStandaloneServiceResourceGroupTest
                         .resources
                         .filterIsInstance<AnsibleRoles>()
                         .single()
-                        .roles(rolesContext(ModelConstants.bucketName(fixture.environment))),
+                        .roles(rolesContext(ModelConstants.environmentResourceName(fixture.environment))),
                 )
 
             markers() shouldBe markers()
@@ -145,7 +145,7 @@ class PostgresqlStandaloneServiceResourceGroupTest
                     .resources
                     .single()
                     .shouldBeInstanceOf<AnsibleRoles>()
-            val applied = roles.roles(rolesContext(ModelConstants.bucketName(fixture.environment)))
+            val applied = roles.roles(rolesContext(ModelConstants.environmentResourceName(fixture.environment)))
 
             // the machine's base packages belong to the server's own group, not to a deployment:
             // a service rollout does not upgrade the machine
@@ -163,7 +163,7 @@ class PostgresqlStandaloneServiceResourceGroupTest
             // the machine. Qualified by the environment, because the unit, the directory and the
             // pgBackRest stanza it names are shared per machine; joined by "_", because systemd
             // reads a "-" in a template unit's instance name as "/"
-            postgres.id shouldBe ModelConstants.postgresInstanceId(deployment)
+            postgres.id shouldBe ModelConstants.postgresInstanceResourceName(deployment)
             postgres.id shouldBe "${fixture.environment.resourceId}_${fixture.service.resourceId}"
             postgres.baseDataDir shouldBe
                 ModelConstants.deploymentDataDir(StorageType.VOLUME, deployment, StorageConstants.POSTGRESQL_DIRECTORY)
@@ -175,9 +175,11 @@ class PostgresqlStandaloneServiceResourceGroupTest
             // the version the deployment pinned, not the role's own default
             postgres.version shouldBe 17
 
+            // the machine is looked up by the name the provider knows it under, which is made of
+            // resource ids - the same name the server's own group provisioned it with
             roles.server
                 .shouldBeInstanceOf<LibvirtVmLookup>()
-                .name shouldBe fixture.server.name.name
+                .name shouldBe ModelConstants.serverResourceName(fixture.server)
             // resolved when the roles run, not read while the group is built
             roles.sshPrivateKey.type shouldBe SecretType.ServerSshPrivateKey
             roles.sshPrivateKey.scope shouldBe fixture.server.id
@@ -190,7 +192,7 @@ class PostgresqlStandaloneServiceResourceGroupTest
          */
         private fun postgresRole(
             deployment: DeploymentEntity,
-            context: ProvisionerLookupContext = rolesContext(ModelConstants.bucketName(deployment.environment)),
+            context: ProvisionerLookupContext = rolesContext(ModelConstants.environmentResourceName(deployment.environment)),
         ): PostgresStandaloneRole =
             postgresqlStandaloneService
                 .createResourceGroup(deployment)
@@ -265,7 +267,7 @@ class PostgresqlStandaloneServiceResourceGroupTest
 
             shouldThrow<RuntimeException> {
                 postgresRole(deployment, rolesContext(bucket = null))
-            }.message shouldContain ModelConstants.bucketName(fixture.environment)
+            }.message shouldContain ModelConstants.environmentResourceName(fixture.environment)
         }
 
         /** The pair's secrets are minted by the deploy, whatever the environment backs up to. */
@@ -289,7 +291,7 @@ class PostgresqlStandaloneServiceResourceGroupTest
 
             val pgbackrest = postgresRole(deployment(modelTestbed, fixture)).pgbackrest.shouldNotBeNull()
 
-            pgbackrest.bucket shouldBe ModelConstants.bucketName(fixture.environment)
+            pgbackrest.bucket shouldBe ModelConstants.environmentResourceName(fixture.environment)
             pgbackrest.key shouldBe "AKIAEXAMPLE"
             pgbackrest.keySecret shouldBe "bucket-writer-secret"
             pgbackrest.cipherPass shouldBe "repository-passphrase"
@@ -326,13 +328,13 @@ class PostgresqlStandaloneServiceResourceGroupTest
                     .resources
                     .single()
                     .shouldBeInstanceOf<AnsibleRoles>()
-                    .roles(rolesContext(ModelConstants.bucketName(fixture.environment)))
+                    .roles(rolesContext(ModelConstants.environmentResourceName(fixture.environment)))
                     .filterIsInstance<VectorServiceRole>()
                     .single()
 
             // the instance is named for its tenant and environment as well as its service, and
             // joined by "_" - systemd would read a "-" in a template unit's instance name as "/"
-            vector.units shouldBe listOf("postgresql@16-${ModelConstants.postgresInstanceId(deployment)}.service")
+            vector.units shouldBe listOf("postgresql@16-${ModelConstants.postgresInstanceResourceName(deployment)}.service")
             // the journal holds what systemd says around a start; everything the server itself
             // says goes to its own log, which is the file the shipper is given
             val postgres =
@@ -341,7 +343,7 @@ class PostgresqlStandaloneServiceResourceGroupTest
                     .resources
                     .single()
                     .shouldBeInstanceOf<AnsibleRoles>()
-                    .roles(rolesContext(ModelConstants.bucketName(fixture.environment)))
+                    .roles(rolesContext(ModelConstants.environmentResourceName(fixture.environment)))
                     .filterIsInstance<PostgresStandaloneRole>()
                     .single()
             vector.logFiles shouldBe listOf("${postgres.logDir}/*.json")

@@ -28,6 +28,7 @@ import de.solidblocks.cloud.controller.providers.ServerResourcesFactoryRegistry
 import de.solidblocks.cloud.controller.utils.throwIfInvalid
 import de.solidblocks.cloud.controller.utils.validateName
 import de.solidblocks.cloud.model.ModelConstants
+import de.solidblocks.cloud.model.ResourceLabels
 import de.solidblocks.cloud.model.connect.ConnectNetwork
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
@@ -308,12 +309,27 @@ class ServerService(
     }
 
     /**
+     * What the machine and everything made beside it is labeled with at the provider.
+     *
+     * The service comes from the slot the machine fills. A machine that fills none - one a tenant
+     * made outside a deployment - carries the labels of its environment alone.
+     */
+    private fun serverLabels(server: EnvironmentServerEntity) =
+        ResourceLabels.service(
+            server.environment,
+            serviceEnvironmentsRepository.getByServer(server.id, adminPermissions())?.service,
+        )
+
+    /**
      * The machine this server is at its provider - the group the server's own diff and apply jobs
      * reconcile. A deployment landing on the server references the machine only through a lookup.
      *
      * The key pair was minted when the server was created: the public half goes to the provider so
      * the machine comes up with it installed, the private half stays a lookup that is resolved by
      * whatever connects later.
+     *
+     * What the provider is told the machine is called is [ModelConstants.serverResourceName], made
+     * of resource ids. The readable name goes with it as a label, not as the name.
      */
     fun createResourceGroup(server: EnvironmentServerEntity): ResourceGroup {
         val serverType =
@@ -337,7 +353,8 @@ class ServerService(
                 .forProvider(serverType.provider)
                 .create(
                     ServerRequest(
-                        server.name.name,
+                        ModelConstants.serverResourceName(server),
+                        serverLabels(server),
                         server.id,
                         serverType,
                         sshPublicKey = publicKey,

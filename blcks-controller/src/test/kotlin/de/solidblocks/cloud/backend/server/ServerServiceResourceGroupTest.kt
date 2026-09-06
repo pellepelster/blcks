@@ -8,6 +8,7 @@ import de.solidblocks.cloud.api.TestRuntimeContext
 import de.solidblocks.cloud.api.resources.ServerResourceRuntime
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
+import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
@@ -18,6 +19,7 @@ import de.solidblocks.provisioner.libvirt.LibvirtVmRuntime
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -91,7 +93,7 @@ class ServerServiceResourceGroupTest
         }
 
         @Test
-        fun `a server provisions its machine under its own name`(modelTestbed: ModelTestbed) {
+        fun `a server provisions its machine under its resource name`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
             serverSecrets(fixture.server.id)
 
@@ -100,8 +102,10 @@ class ServerServiceResourceGroupTest
             group.name shouldBe "server-${fixture.server.resourceId}"
 
             val vm = group.resources.filterIsInstance<LibvirtVm>().single()
-            // the machine is called what the server entity is called, nothing re-derived
-            vm.name shouldBe fixture.server.name.name
+            // resource ids, not the readable name of the server: what a provider is told carries
+            // no name a tenant chose
+            vm.name shouldBe ModelConstants.serverResourceName(fixture.server)
+            vm.name shouldNotBe fixture.server.name.name
             // sized from the server type the server was created with
             vm.cpu shouldBe 2
             // 4096 MiB on the server type, GiB on the domain

@@ -50,7 +50,10 @@ class LibvirtServerResourcesFactory(
     override fun lookup(name: String) = LibvirtVmLookup(name)
 
     /** Domains share the host's default network; there is nothing to provision for it. */
-    override fun networkResources(name: String) = emptyList<BaseInfrastructureResource<*>>()
+    override fun networkResources(
+        name: String,
+        labels: Map<String, String>,
+    ) = emptyList<BaseInfrastructureResource<*>>()
 
     /** A domain has an address on the host's network only, and libvirt hosts no dns. */
     override val hostsDns = false
@@ -63,6 +66,7 @@ class LibvirtServerResourcesFactory(
         zone: String,
         recordName: String,
         serverName: String,
+        labels: Map<String, String>,
     ) = emptyList<BaseInfrastructureResource<*>>()
 
     companion object {

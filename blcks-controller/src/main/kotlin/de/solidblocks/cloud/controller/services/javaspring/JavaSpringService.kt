@@ -49,6 +49,7 @@ import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServi
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService
 import de.solidblocks.cloud.controller.utils.HttpCheck
 import de.solidblocks.cloud.model.ModelConstants
+import de.solidblocks.cloud.model.ResourceLabels
 import de.solidblocks.cloud.model.artifacts.ArtifactType
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -252,7 +253,8 @@ class JavaSpringService(
                 ?: throw IllegalStateException("deployment ${deployment.id.uuid} references unknown server ${server.id.uuid}")
 
         val factory = serverResourcesFactoryRegistry.forProvider(view.serverType.provider)
-        val machine = factory.lookup(server.name.name)
+        val machineName = ModelConstants.serverResourceName(deployment.environment, server)
+        val machine = factory.lookup(machineName)
 
         // What the service is reached under, and what publishes it. Three things have to hold:
         // the provider hosts dns (a libvirt deployment is left exactly as it was), the names
@@ -265,7 +267,12 @@ class JavaSpringService(
                 emptyList()
             } else {
                 // lower-cased like the name itself: a zone is named the same however it is written
-                factory.dnsRecordResources(baseConfiguration.rootDomain.lowercase(), recordName, server.name.name)
+                factory.dnsRecordResources(
+                    baseConfiguration.rootDomain.lowercase(),
+                    recordName,
+                    machineName,
+                    ResourceLabels.deployment(deployment),
+                )
             }
         val servedDomain = domain.takeIf { dnsRecords.isNotEmpty() }
 
@@ -307,7 +314,7 @@ class JavaSpringService(
         return VectorServiceRole(
             // the same id the java_service role names its unit after, so the unit the shipper
             // reads and the unit the role installs cannot drift
-            units = listOf("${ModelConstants.serviceResourceId(deployment)}.service"),
+            units = listOf("${ModelConstants.serviceResourceName(deployment)}.service"),
             tenantResourceId = service.resourceGroup.tenant.resourceId,
             environmentResourceId = deployment.environment.resourceId,
             serviceResourceId = service.resourceId,
@@ -363,7 +370,7 @@ class JavaSpringService(
         return when (fileType) {
             is JavaSpringFileType.Jar ->
                 JavaServiceRole(
-                    ModelConstants.serviceResourceId(deployment),
+                    ModelConstants.serviceResourceName(deployment),
                     jar = file,
                     structuredLogging = structuredLogging,
                     environment = environment,
@@ -374,7 +381,7 @@ class JavaSpringService(
                 )
             is JavaSpringFileType.Dist ->
                 JavaServiceRole(
-                    ModelConstants.serviceResourceId(deployment),
+                    ModelConstants.serviceResourceName(deployment),
                     zip = file,
                     zipBin = fileType.bin,
                     structuredLogging = structuredLogging,

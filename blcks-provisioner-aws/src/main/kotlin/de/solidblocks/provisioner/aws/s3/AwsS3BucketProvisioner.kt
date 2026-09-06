@@ -9,14 +9,18 @@ import aws.sdk.kotlin.services.s3.model.CreateBucketRequest
 import aws.sdk.kotlin.services.s3.model.Delete
 import aws.sdk.kotlin.services.s3.model.DeleteBucketRequest
 import aws.sdk.kotlin.services.s3.model.DeleteObjectsRequest
+import aws.sdk.kotlin.services.s3.model.GetBucketTaggingRequest
 import aws.sdk.kotlin.services.s3.model.HeadBucketRequest
 import aws.sdk.kotlin.services.s3.model.ListObjectVersionsRequest
 import aws.sdk.kotlin.services.s3.model.NoSuchBucket
 import aws.sdk.kotlin.services.s3.model.NotFound
 import aws.sdk.kotlin.services.s3.model.ObjectIdentifier
 import aws.sdk.kotlin.services.s3.model.PublicAccessBlockConfiguration
+import aws.sdk.kotlin.services.s3.model.PutBucketTaggingRequest
 import aws.sdk.kotlin.services.s3.model.PutPublicAccessBlockRequest
 import aws.sdk.kotlin.services.s3.model.S3Exception
+import aws.sdk.kotlin.services.s3.model.Tag
+import aws.sdk.kotlin.services.s3.model.Tagging
 import de.solidblocks.cloud.api.DestroyableResourceProvisioner
 import de.solidblocks.cloud.api.Error
 import de.solidblocks.cloud.api.ProvisionerApplyContext
@@ -28,8 +32,10 @@ import de.solidblocks.cloud.api.ResourceProvisioner
 import de.solidblocks.cloud.api.Result
 import de.solidblocks.cloud.api.Success
 import de.solidblocks.cloud.api.diff.ResourceDiff
+import de.solidblocks.cloud.api.diff.ResourceDiffStatus.has_changes
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.missing
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.up_to_date
+import de.solidblocks.cloud.api.diff.createLabelDiff
 import de.solidblocks.provisioner.aws.utils.DEFAULT_WAIT
 import de.solidblocks.provisioner.aws.utils.WaitConfig
 import de.solidblocks.provisioner.aws.utils.waitForAbsence
@@ -39,10 +45,10 @@ import kotlin.reflect.KClass
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * A bucket exists or it does not - everything else about it (the public access block below) is
- * applied on every run rather than compared, so the diff only ever reports a missing bucket. A
- * bucket's name is its identity in AWS and cannot be changed, so there is nothing an existing
- * bucket could drift into that re-applying would not put back.
+ * A bucket exists or it does not, and its tags are the one part of it the diff compares. The
+ * public access block below is applied on every run rather than compared, and a bucket's name is
+ * its identity in AWS and cannot be changed, so there is nothing else an existing bucket could
+ * drift into that re-applying would not put back.
  */
 class AwsS3BucketProvisioner(
     private val accessKeyId: String,
@@ -78,16 +84,31 @@ class AwsS3BucketProvisioner(
                 return null
             }
 
-            AwsS3BucketRuntime(lookup.name, region)
+            AwsS3BucketRuntime(lookup.name, region, client.bucketTags(lookup.name))
         }
 
+    /**
+     * A bucket exists or it does not, and its tags are the one thing about it that can drift: the
+     * name is the identity and cannot change, and the public access block is applied on every run
+     * rather than compared.
+     */
     override suspend fun diff(
         resource: AwsS3Bucket,
         context: ProvisionerDiffContext,
     ): Result<ResourceDiff> {
-        lookup(resource.asLookup(), context) ?: return Success(ResourceDiff(resource, missing))
+        val runtime = lookup(resource.asLookup(), context) ?: return Success(ResourceDiff(resource, missing))
 
-        return Success(ResourceDiff(resource, up_to_date))
+        // A resource that declares no tags manages none, so the tags the bucket carries are
+        // somebody else's and are not drift. The apply leaves them alone for the same reason.
+        val changes = if (resource.labels.isEmpty()) emptyList() else createLabelDiff(resource, runtime)
+
+        return Success(
+            if (changes.isEmpty()) {
+                ResourceDiff(resource, up_to_date)
+            } else {
+                ResourceDiff(resource, has_changes, changes = changes)
+            },
+        )
     }
 
     override suspend fun apply(
@@ -125,6 +146,28 @@ class AwsS3BucketProvisioner(
                 ) {
                     runCatching { lookupInternal(resource.asLookup()) }.getOrNull()
                 }
+            }
+
+            // Applied on every run like the access block below, so a tag somebody removed by hand
+            // comes back. This call replaces the bucket's whole tag set, so a resource that
+            // declares tags declares all of them - and one that declares none leaves the bucket's
+            // tags alone rather than clearing what somebody else put there.
+            if (resource.labels.isNotEmpty()) {
+                client.putBucketTagging(
+                    PutBucketTaggingRequest {
+                        bucket = resource.name
+                        tagging =
+                            Tagging {
+                                tagSet =
+                                    resource.labels.map {
+                                        Tag {
+                                            key = it.key
+                                            value = it.value
+                                        }
+                                    }
+                            }
+                    },
+                )
             }
 
             // Nothing this platform puts in a bucket is meant to be world readable, and a bucket
@@ -223,6 +266,23 @@ class AwsS3BucketProvisioner(
         }
     }
 
+    /**
+     * The bucket's tags, or an empty map when it carries none. A bucket without a tag set answers
+     * `NoSuchTagSet` rather than an empty list, which is the same thing said as an error.
+     */
+    private suspend fun S3Client.bucketTags(name: String) =
+        try {
+            getBucketTagging(GetBucketTaggingRequest { bucket = name })
+                .tagSet
+                .mapNotNull { tag -> tag.key?.let { key -> tag.value?.let { key to it } } }
+                .toMap()
+        } catch (e: S3Exception) {
+            if (e.sdkErrorMetadata.errorCode != NO_SUCH_TAG_SET) {
+                throw e
+            }
+            emptyMap()
+        }
+
     private suspend fun S3Client.bucketExists(name: String) =
         try {
             headBucket(HeadBucketRequest { bucket = name })
@@ -252,6 +312,9 @@ class AwsS3BucketProvisioner(
 
         /** The error code S3 reports for a bucket that is not there. */
         private const val NO_SUCH_BUCKET = "NoSuchBucket"
+
+        /** The error code S3 reports for a bucket that carries no tags at all. */
+        private const val NO_SUCH_TAG_SET = "NoSuchTagSet"
 
         /**
          * S3 answers for a bucket it has just created or deleted inconsistently, so neither a

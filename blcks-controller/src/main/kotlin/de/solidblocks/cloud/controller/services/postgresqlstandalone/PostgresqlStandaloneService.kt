@@ -569,7 +569,7 @@ class PostgresqlStandaloneService(
         val machine =
             serverResourcesFactoryRegistry
                 .forProvider(view.serverType.provider)
-                .lookup(server.name.name)
+                .lookup(ModelConstants.serverResourceName(deployment.environment, server))
 
         val roles =
             AnsibleRoles(
@@ -674,7 +674,7 @@ class PostgresqlStandaloneService(
                 ?: throw IllegalStateException("${deployment.logText()} has no superuser password")
 
         return PostgresStandaloneRole(
-            id = ModelConstants.postgresInstanceId(deployment),
+            id = ModelConstants.postgresInstanceResourceName(deployment),
             baseDataDir = ModelConstants.deploymentDataDir(StorageType.VOLUME, deployment, StorageConstants.POSTGRESQL_DIRECTORY),
             password = password,
             port = PORT,
@@ -733,7 +733,7 @@ class PostgresqlStandaloneService(
         // to nothing, which fails this run and leaves the instance the configuration it has - the
         // next reconcile cycle tries again, by which time the environment's own apply has put the
         // bucket back
-        val bucket = context.ensureLookup(AwsS3BucketLookup(ModelConstants.bucketName(environment)))
+        val bucket = context.ensureLookup(AwsS3BucketLookup(ModelConstants.environmentResourceName(environment)))
 
         return PgbackrestS3Config(
             bucket = bucket.name,

@@ -56,8 +56,8 @@ class AwsIamUserProvisionerTest {
         // registered with the harness before it exists, so a failing assertion below still
         // leaves the user - and the live key on it - to be cleaned up
         val name = context.aws().trackIamUser(testResourceName())
-        val readOnly = AwsIamUser(name, readOnlyPolicy())
-        val readWrite = AwsIamUser(name, AwsIamPolicies.bucketWritePolicy(bucketArn))
+        val readOnly = AwsIamUser(name, readOnlyPolicy(), labels = LABELS)
+        val readWrite = AwsIamUser(name, AwsIamPolicies.bucketWritePolicy(bucketArn), labels = LABELS)
 
         runBlocking {
             // before create
@@ -108,9 +108,25 @@ class AwsIamUserProvisionerTest {
             // the user already existed, so the apply minted no second key
             sink.keys shouldHaveSize 1
 
+            // the tags the user was applied with are read back as they were written
+            provisioner.lookup(readWrite.asLookup(), TEST_PROVISIONER_CONTEXT)?.labels shouldBe LABELS
+
+            // a tag taken out of the declaration is a change, and the apply takes it off the user
+            val fewerLabels =
+                AwsIamUser(name, AwsIamPolicies.bucketWritePolicy(bucketArn), labels = LABELS - EXTRA_LABEL_KEY)
+            assertSoftly(provisioner.diff(fewerLabels, TEST_PROVISIONER_CONTEXT).diffData()) {
+                it.status shouldBe ResourceDiffStatus.has_changes
+                it.changes.map { change -> change.name } shouldBe listOf("label '$EXTRA_LABEL_KEY'")
+            }
+
+            provisioner.apply(fewerLabels, applyContext).shouldBeTypeOf<Success<AwsIamUserRuntime>>()
+            provisioner.lookup(fewerLabels.asLookup(), TEST_PROVISIONER_CONTEXT)?.labels shouldBe fewerLabels.labels
+            provisioner.diff(fewerLabels, TEST_PROVISIONER_CONTEXT).diffData().status shouldBe ResourceDiffStatus.up_to_date
+
             // whitespace in a policy is not a change
             val policyWithExtraWhitespace = readWrite.inlinePolicy.replace("\"s3:GetObject\"", "\"s3:GetObject\"   ")
-            assertSoftly(provisioner.diff(AwsIamUser(name, policyWithExtraWhitespace), TEST_PROVISIONER_CONTEXT).diffData()) {
+            val whitespaceUser = AwsIamUser(name, policyWithExtraWhitespace, labels = fewerLabels.labels)
+            assertSoftly(provisioner.diff(whitespaceUser, TEST_PROVISIONER_CONTEXT).diffData()) {
                 it.status shouldBe ResourceDiffStatus.up_to_date
                 it.changes.shouldBeEmpty()
             }
@@ -122,5 +138,16 @@ class AwsIamUserProvisionerTest {
             // destroying a user that is already gone reports that it had nothing to do
             provisioner.destroy(readWrite.asLookup(), TEST_PROVISIONER_CONTEXT) shouldBe false
         }
+    }
+
+    companion object {
+        /** The key the test takes back out of the declaration to see the tag removed again. */
+        private const val EXTRA_LABEL_KEY = "blcks.de/environment-name"
+
+        private val LABELS =
+            mapOf(
+                "blcks.de/tenant-name" to "acme",
+                EXTRA_LABEL_KEY to "default",
+            )
     }
 }

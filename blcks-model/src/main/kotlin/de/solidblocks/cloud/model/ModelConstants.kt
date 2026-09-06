@@ -5,6 +5,7 @@ import de.solidblocks.base.StorageConstants
 import de.solidblocks.base.StorageType
 import de.solidblocks.base.entities.EnvironmentName
 import de.solidblocks.base.entities.EnvironmentResourceId
+import de.solidblocks.base.entities.ServerResourceId
 import de.solidblocks.base.entities.ServiceName
 import de.solidblocks.base.entities.ServiceResourceId
 import de.solidblocks.base.entities.TenantName
@@ -12,8 +13,9 @@ import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.references.EnvironmentEntityReference
-import de.solidblocks.cloud.model.references.TenantEntityReference
+import de.solidblocks.cloud.model.references.ServerEntityReference
 import de.solidblocks.cloud.model.servers.BaseServerEntity
+import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
@@ -35,14 +37,63 @@ object ModelConstants {
 
     const val DEFAULT_RESOURCE_GROUP_NAME = "default"
 
-    fun tenantResourceId(entity: TenantEntityReference) = entity.resourceId
-
-    fun environmentResourceId(entity: EnvironmentEntityReference) = "${tenantResourceId(entity.tenant)}-${entity.resourceId}"
-
-    fun deploymentResourceId(entity: DeploymentEntity) = "deployment-${environmentResourceId(entity.environment)}-${entity.resourceId}"
+    // --- resource names --------------------------------------------------------------------
+    //
+    // Two families of name live in this file, and the suffix says which one a function belongs
+    // to. A `<type>Name` is read by a person: the console, the API and a log line show it, and it
+    // is made of the names a tenant chose. A `<type>ResourceName` is what something outside blcks
+    // is named - a bucket at AWS, a server at hetzner, a linux account on a machine - and it is
+    // made of resource ids only, so it never carries a name and never has to change.
+    //
+    // A resource id is a different thing again, and it is not made here: `ResourceIds.kt` gives
+    // each entity one, and this file only joins them.
+    //
+    // The two families use different prefixes on purpose. A name at a provider starts with the
+    // tenant, because a bucket name is unique in all of AWS rather than in one account. A name on
+    // a machine starts with the environment, because it must stay short - see
+    // [serviceResourceName].
 
     /**
-     * A service's resource id, qualified by the environment it is deployed into.
+     * What an environment is named at a provider: `<tenant rid>-<env rid>`.
+     *
+     * One name for the whole environment, not one per resource type. The bucket of an environment,
+     * the IAM user that writes to it and the network its servers share are all the environment's
+     * own resource, and there is one of each, so they carry one name and cannot drift apart.
+     */
+    fun environmentResourceName(entity: EnvironmentEntity) = environmentResourceName(entity.toReference())
+
+    /** The same name from a reference, which is all a deployment carries of its environment. */
+    fun environmentResourceName(entity: EnvironmentEntityReference) = "${entity.tenant.resourceId}-${entity.resourceId}"
+
+    /**
+     * What a machine is named at a provider: `<environment resource name>-<server rid>`, for a
+     * hetzner server and the ssh key and volume beside it, and for a libvirt domain.
+     *
+     * The machine also carries a readable name ([serverName]), which is what the console shows.
+     * That name holds the service and the slot, and it is not what a provider is told - a provider
+     * gets resource ids only.
+     *
+     * 38 characters and a valid dns label, because a provider makes this the host name of the
+     * machine.
+     */
+    fun serverResourceName(server: EnvironmentServerEntity) = serverResourceName(server.environment, server.resourceId)
+
+    /**
+     * The same name from what a deployment carries: its environment and a reference to the machine
+     * it landed on. A deployment looks the machine up by this name to hang its roles off.
+     */
+    fun serverResourceName(
+        environment: EnvironmentEntityReference,
+        server: ServerEntityReference,
+    ) = serverResourceName(environment, server.resourceId)
+
+    private fun serverResourceName(
+        environment: EnvironmentEntityReference,
+        server: ServerResourceId,
+    ) = "${environmentResourceName(environment)}-$server"
+
+    /**
+     * What a service is named on the machine it is deployed to: `<env rid>-<svc rid>`.
      *
      * What a role installs on a machine shares one namespace with everything else on it: a
      * systemd unit, a linux user, a directory under /opt, a pgBackRest stanza. A bare service
@@ -50,18 +101,19 @@ object ModelConstants {
      * qualifying it keeps them apart.
      *
      * Two segments of 12, so the name stays within the 32 characters a linux account name may
-     * have - the java_service role names the account it runs as after this.
+     * have - the java_service role names the account it runs as after this. That is why this one
+     * starts with the environment and not, like [environmentResourceName], with the tenant.
      */
-    fun serviceResourceId(entity: DeploymentEntity) = "${entity.environment.resourceId}-${entity.service.resourceId}"
+    fun serviceResourceName(entity: DeploymentEntity) = "${entity.environment.resourceId}-${entity.service.resourceId}"
 
     /**
-     * The same id for a PostgreSQL instance, joined by "_" instead of "-".
+     * The same name for a PostgreSQL instance, joined by "_" instead of "-".
      *
      * systemd unescapes "-" to "/" in a template unit's instance name, so a dash in the id of
      * `postgresql@<version>-<instance>.service` names a path under /etc/postgresql that can never
      * exist, and the instance never starts. The role asserts this as well.
      */
-    fun postgresInstanceId(entity: DeploymentEntity) = serviceResourceId(entity).replace('-', '_')
+    fun postgresInstanceResourceName(entity: DeploymentEntity) = serviceResourceName(entity).replace('-', '_')
 
     /**
      * The name a service answers under in the environment it is deployed into, relative to the
@@ -100,6 +152,13 @@ object ModelConstants {
     /** One label of a domain name, as dns allows it: letters, digits and inner hyphens. */
     private val DNS_LABEL = Regex("[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
 
+    /**
+     * What a machine is called where a person reads it: the pair it belongs to and the slot it
+     * fills. Stored on the server row, shown by the console and the API.
+     *
+     * Not what a provider is told. [serverResourceName] is the name the machine carries there, and
+     * the names of this one travel to the provider as labels instead.
+     */
     fun serverName(
         tenant: TenantName,
         environment: EnvironmentName,
@@ -108,19 +167,8 @@ object ModelConstants {
         index: Int = 0,
     ) = "${tenant.name}-${environment.name}-${service.name}-$role-$index"
 
-    /** The network an environment's servers share at their provider. */
-    fun networkName(entity: EnvironmentEntity) = "${entity.tenant.name.name}-${entity.name.name}"
-
-    /**
-     * The object storage bucket of an environment, and the name of the IAM user that writes to
-     * it. S3 bucket names are unique across all of AWS rather than per account, so two tenants of
-     * the same name in two installations want the same bucket and the second one loses - the
-     * apply then reports the bucket as missing on every run.
-     */
-    fun bucketName(entity: EnvironmentEntity) = bucketName(entity.toReference())
-
-    /** The same name from a reference, which is all a deployment carries of its environment. */
-    fun bucketName(entity: EnvironmentEntityReference) = "${entity.tenant.name.name}-${entity.name.name}"
+    // A provisioner resource group is a blcks concept and is never made at a provider, so its name
+    // belongs to neither family above: it names nothing outside blcks, and nothing chose it.
 
     fun resourceGroupName(entity: DeploymentEntity) = "deployment-${entity.resourceId}"
 

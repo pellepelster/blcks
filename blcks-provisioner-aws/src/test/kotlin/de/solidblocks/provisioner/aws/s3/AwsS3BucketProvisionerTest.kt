@@ -35,7 +35,7 @@ class AwsS3BucketProvisionerTest {
         // registered with the harness before it exists, so a failing assertion below still
         // leaves the bucket to be cleaned up rather than to be paid for
         val name = context.aws().trackBucket(testResourceName())
-        val resource = AwsS3Bucket(name, region)
+        val resource = AwsS3Bucket(name, region, labels = LABELS)
 
         runBlocking {
             // before create
@@ -71,6 +71,29 @@ class AwsS3BucketProvisionerTest {
                 provisioner.diff(resource, TEST_PROVISIONER_CONTEXT).diffData().status shouldBe ResourceDiffStatus.up_to_date
             }
 
+            // the tags the bucket was applied with are read back as they were written
+            eventually {
+                provisioner.lookup(resource.asLookup(), TEST_PROVISIONER_CONTEXT)?.labels shouldBe LABELS
+            }
+
+            // a tag that is taken out of the declaration is taken off the bucket, and the diff
+            // says so before the apply does it
+            val fewerLabels = AwsS3Bucket(name, region, labels = LABELS - EXTRA_LABEL_KEY)
+            eventually {
+                assertSoftly(provisioner.diff(fewerLabels, TEST_PROVISIONER_CONTEXT).diffData()) {
+                    it.status shouldBe ResourceDiffStatus.has_changes
+                    it.changes.map { change -> change.name } shouldBe listOf("label '$EXTRA_LABEL_KEY'")
+                }
+            }
+
+            provisioner
+                .apply(fewerLabels, TEST_PROVISIONER_CONTEXT)
+                .shouldBeTypeOf<Success<AwsS3BucketRuntime>>()
+            eventually {
+                provisioner.lookup(fewerLabels.asLookup(), TEST_PROVISIONER_CONTEXT)?.labels shouldBe fewerLabels.labels
+                provisioner.diff(fewerLabels, TEST_PROVISIONER_CONTEXT).diffData().status shouldBe ResourceDiffStatus.up_to_date
+            }
+
             // destroy
             provisioner.destroy(resource.asLookup(), TEST_PROVISIONER_CONTEXT) shouldBe true
 
@@ -81,6 +104,17 @@ class AwsS3BucketProvisionerTest {
             // destroying a bucket that is already gone reports that it had nothing to do
             provisioner.destroy(resource.asLookup(), TEST_PROVISIONER_CONTEXT) shouldBe false
         }
+    }
+
+    companion object {
+        /** The key the test takes back out of the declaration to see the tag removed again. */
+        private const val EXTRA_LABEL_KEY = "blcks.de/environment-name"
+
+        private val LABELS =
+            mapOf(
+                "blcks.de/tenant-name" to "acme",
+                EXTRA_LABEL_KEY to "default",
+            )
     }
 
     /**

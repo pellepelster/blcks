@@ -13,7 +13,13 @@ data class ServerResources(
 )
 
 data class ServerRequest(
+    /**
+     * What the machine is named at the provider - [de.solidblocks.cloud.model.ModelConstants.serverResourceName],
+     * made of resource ids. The readable name of the machine travels in [labels] instead.
+     */
     val name: String,
+    /** What the machine and everything made beside it is labeled with at the provider. */
+    val labels: Map<String, String>,
     /** The server entity the machine belongs to - what the applied runtime is written back to. */
     val serverId: ServerId,
     val serverType: ServerTypeEntity,
@@ -44,8 +50,16 @@ interface ServerResourcesFactory {
 
     fun lookup(name: String): BaseResourceLookup<out ServerResourceRuntime>
 
-    /** What the provider contributes for an environment's network; empty when it has no such thing. */
-    fun networkResources(name: String): List<BaseInfrastructureResource<*>>
+    /**
+     * What the provider contributes for an environment's network; empty when it has no such thing.
+     *
+     * [labels] travel with it, because [name] is made of resource ids and says nothing to whoever
+     * reads it at the provider.
+     */
+    fun networkResources(
+        name: String,
+        labels: Map<String, String>,
+    ): List<BaseInfrastructureResource<*>>
 
     /**
      * Whether the provider hosts dns, and so whether a service on one of its machines can be
@@ -68,5 +82,6 @@ interface ServerResourcesFactory {
         zone: String,
         recordName: String,
         serverName: String,
+        labels: Map<String, String>,
     ): List<BaseInfrastructureResource<*>>
 }
