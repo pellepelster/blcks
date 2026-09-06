@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.services.javaspring
 
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.service.ServiceService
@@ -8,9 +9,11 @@ import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.controller.testsupport.permissions
+import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.tenants.TenantEntity
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -80,14 +83,26 @@ class JavaSpringServiceCreateDefaultsTest
             serviceService.getConfiguration(service.id, tenant.permissions)!![JavaSpringServiceConfig.STRUCTURED_LOGGING] shouldBe true
         }
 
+        /**
+         * An update that posts an empty port list is refused rather than stored: a service listens
+         * on one port, and clearing the list would leave it listening nowhere. What the seeding
+         * does not do - resurrect a value the update posted - is not what keeps the port here; the
+         * refusal is, and the stored port is left as it was.
+         */
         @Test
-        fun `an update still clears an attribute it posts empty`() {
+        fun `an update that clears the ports is refused`() {
             val tenant = provisionTenant()
             val service = serviceService.create(tenant.id, JavaSpringService.TYPE, "app", emptyMap(), tenant.permissions)
 
-            serviceService.update(service.id, mapOf(JavaSpringServiceConfig.PORTS to emptyList<Map<String, Any>>()), tenant.permissions)
+            shouldThrow<ValidationErrorsException> {
+                serviceService.update(
+                    service.id,
+                    mapOf(JavaSpringServiceConfig.PORTS to emptyList<Map<String, Any>>()),
+                    tenant.permissions,
+                )
+            }.errors.map { it.code to it.field } shouldBe listOf(ErrorCodes.MIN to JavaSpringServiceConfig.PORTS)
 
             serviceService.getConfiguration(service.id, tenant.permissions)!![JavaSpringServiceConfig.PORTS] shouldBe
-                emptyList<Map<String, Any>>()
+                listOf(mapOf("port" to "8080", "protocol" to "http", "public" to true))
         }
     }

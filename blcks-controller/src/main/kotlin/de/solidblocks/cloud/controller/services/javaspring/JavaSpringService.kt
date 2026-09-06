@@ -117,8 +117,12 @@ class JavaSpringService(
                     ),
                 ),
             title = "Ports",
-            description = "The ports the application listens on.",
+            description =
+                "The port the application listens on. A service declares exactly one for now; " +
+                    "the list is what a service that listens on several will grow into.",
             summary = "{port}/{protocol}",
+            minItems = 1,
+            maxItems = 1,
         )
 
     private val structuredLoggingOption =
@@ -458,12 +462,25 @@ class JavaSpringService(
         return if (withPorts.containsKey(STRUCTURED_LOGGING)) withPorts else withPorts + (STRUCTURED_LOGGING to false)
     }
 
+    /**
+     * Every rule the editor declares, run here as well: the console is one client of the api, not
+     * a gate in front of it, so a port of `0` or a protocol of `foo` has to be refused whether it
+     * arrives from the form or from a bare `PUT`.
+     *
+     * The rules across the ports - no port twice, one public port at most - run beside the
+     * option's own rather than after them. A list that holds one port too many can also hold a
+     * duplicate or a second public port, and the caller is told both at once. A row that is not a
+     * port at all is dropped by [JavaSpringServiceConfig] rather than guessed at, so the option
+     * reports it and neither of the two reads it.
+     */
     override fun validateOnUpdate(
         existing: ServiceEntity,
         configuration: Map<String, Any>,
     ): List<ErrorMessage> {
         val config = JavaSpringServiceConfig.from(configuration)
-        return duplicatePorts(config) + publicPorts(config) + validateSelectedArtifact(existing, config) +
+        return frontendConfiguration.editor.validate(configuration, portsOption) +
+            duplicatePorts(config) + publicPorts(config) +
+            validateSelectedArtifact(existing, config) +
             (frontendConfiguration.editor.validate(configuration, linksOption).ifEmpty { validateLinks(existing, config) })
     }
 
@@ -545,6 +562,10 @@ class JavaSpringService(
      * A service is served under one domain, and one domain reaches one port - so a second public
      * port could never be served, and is refused rather than silently ignored. Only an http port
      * can be public: the web server in front speaks http, and would answer a tcp port as http.
+     *
+     * The port count refuses a second port of any kind first, so today a caller reading this rule
+     * is already being told the list is too long. It is a rule of its own all the same: lifting
+     * the count to let a service listen on several ports must not also let two of them be public.
      */
     private fun publicPorts(config: JavaSpringServiceConfig): List<ErrorMessage> {
         val public = config.ports.filter { it.public }
@@ -572,6 +593,10 @@ class JavaSpringService(
             }
     }
 
+    /**
+     * Like [publicPorts], a rule of its own rather than a consequence of the one-port count. A
+     * port is the pair of number and protocol: the same number on http and on tcp is two ports.
+     */
     private fun duplicatePorts(config: JavaSpringServiceConfig): List<ErrorMessage> =
         config.ports
             .map { "${it.port}/${it.protocol}" }

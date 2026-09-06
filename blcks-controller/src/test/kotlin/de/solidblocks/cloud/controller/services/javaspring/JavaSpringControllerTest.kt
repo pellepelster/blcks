@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.services.javaspring
 
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.deployment.DeploymentService
@@ -104,7 +105,7 @@ class JavaSpringControllerTest
         }
 
         @Test
-        fun `update replaces the ports and reads them back`() {
+        fun `update replaces the port and reads it back`() {
             val tenant = provisionTenant()
             val created = controller.create(tenantPrincipal(tenant), CreateJavaSpringRequest("ported"))
 
@@ -114,14 +115,13 @@ class JavaSpringControllerTest
                     UUID.fromString(created.id),
                     UpdateJavaSpringRequest(
                         artifact = null,
-                        ports = listOf(JavaSpringPortRequest(8080, "http"), JavaSpringPortRequest(9090, "tcp")),
+                        ports = listOf(JavaSpringPortRequest(9090, "tcp")),
                         structuredLogging = null,
                         links = null,
                     ),
                 )
 
-            updated.ports shouldBe
-                listOf(JavaSpringPortResponse(8080, "http", public = false), JavaSpringPortResponse(9090, "tcp", public = false))
+            updated.ports shouldBe listOf(JavaSpringPortResponse(9090, "tcp", public = false))
             controller.get(tenantPrincipal(tenant), UUID.fromString(created.id)).ports shouldBe updated.ports
         }
 
@@ -140,24 +140,68 @@ class JavaSpringControllerTest
             updated.ports shouldBe listOf(JavaSpringPortResponse(8080, "http", public = true))
         }
 
+        /**
+         * The rules the editor declares, reached through the api rather than through the console.
+         * The form is one client of the update, not a gate in front of it, so each of these has to
+         * be refused by the server on its own (issue #134).
+         */
         @Test
-        fun `update rejects a port listed twice`() {
+        fun `update rejects a port outside the range a port can hold`() {
             val tenant = provisionTenant()
-            val created = controller.create(tenantPrincipal(tenant), CreateJavaSpringRequest("doubled"))
+            val created = controller.create(tenantPrincipal(tenant), CreateJavaSpringRequest("out-of-range"))
 
-            shouldThrow<ValidationErrorsException> {
-                controller.update(
-                    tenantPrincipal(tenant),
-                    UUID.fromString(created.id),
-                    UpdateJavaSpringRequest(
-                        artifact = null,
-                        ports = listOf(JavaSpringPortRequest(8080, "http"), JavaSpringPortRequest(8080, "http")),
-                        structuredLogging = null,
-                        links = null,
-                    ),
-                )
-            }
+            updateErrors(tenant, created.id, listOf(JavaSpringPortRequest(0, "http"))).map { it.code to it.field } shouldBe
+                listOf(ErrorCodes.MIN to "ports[0].port")
+
+            updateErrors(tenant, created.id, listOf(JavaSpringPortRequest(70000, "http"))).map { it.code to it.field } shouldBe
+                listOf(ErrorCodes.MAX to "ports[0].port")
         }
+
+        @Test
+        fun `update rejects a protocol that is not one of the choices`() {
+            val tenant = provisionTenant()
+            val created = controller.create(tenantPrincipal(tenant), CreateJavaSpringRequest("odd-protocol"))
+
+            updateErrors(tenant, created.id, listOf(JavaSpringPortRequest(8080, "foo"))).map { it.code to it.field } shouldBe
+                listOf(ErrorCodes.INVALID_CHOICE to "ports[0].protocol")
+        }
+
+        @Test
+        fun `update rejects a service left with no port`() {
+            val tenant = provisionTenant()
+            val created = controller.create(tenantPrincipal(tenant), CreateJavaSpringRequest("portless"))
+
+            updateErrors(tenant, created.id, emptyList()).map { it.code to it.field } shouldBe listOf(ErrorCodes.MIN to "ports")
+
+            // a refused update leaves the stored port as it was
+            controller.get(tenantPrincipal(tenant), UUID.fromString(created.id)).ports shouldBe
+                listOf(JavaSpringPortResponse(8080, "http", public = true))
+        }
+
+        @Test
+        fun `update rejects a second port`() {
+            val tenant = provisionTenant()
+            val created = controller.create(tenantPrincipal(tenant), CreateJavaSpringRequest("two-ported"))
+
+            updateErrors(
+                tenant,
+                created.id,
+                listOf(JavaSpringPortRequest(8080, "http"), JavaSpringPortRequest(9090, "tcp")),
+            ).map { it.code to it.field } shouldBe listOf(ErrorCodes.MAX to "ports")
+        }
+
+        /** Posts [ports] to [id] and hands back what the update refused them with. */
+        private fun updateErrors(
+            tenant: TenantEntity,
+            id: String,
+            ports: List<JavaSpringPortRequest>,
+        ) = shouldThrow<ValidationErrorsException> {
+            controller.update(
+                tenantPrincipal(tenant),
+                UUID.fromString(id),
+                UpdateJavaSpringRequest(artifact = null, ports = ports, structuredLogging = null, links = null),
+            )
+        }.errors
 
         @Test
         fun `update turns structured logging on and reads it back`() {

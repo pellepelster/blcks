@@ -742,6 +742,8 @@ export const de: Messages = {
     noCustomControl: 'Für "{type}" ist kein Bedienelement registriert.',
     noItems: 'Noch keine Elemente.',
     invalidItem: 'Unvollständig - entfernen oder erneut hinzufügen.',
+    atMaxItems: 'Es können nicht mehr als {count} hinzugefügt werden.',
+    belowMinItems: 'Mindestens {count} müssen in der Liste sein, damit gespeichert werden kann.',
     removeEntry: 'Eintrag entfernen',
     removeItem: 'Element entfernen',
     artifact: {

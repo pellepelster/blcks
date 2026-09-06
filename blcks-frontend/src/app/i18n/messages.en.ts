@@ -794,6 +794,13 @@ export const en = {
     noItems: 'No items yet.',
     /** On an item card whose fields do not pass; the form cannot be saved while it stands. */
     invalidItem: 'Incomplete - remove it or add it again.',
+    /** Beside a disabled add button: the list holds as many items as the server takes. */
+    atMaxItems: 'No more than {count} can be added.',
+    /**
+     * The list holds fewer items than the server takes. Shown rather than blocking the delete
+     * button: with a maximum of one item, an item can only be replaced by removing it first.
+     */
+    belowMinItems: 'At least {count} must be in the list before this can be saved.',
     removeEntry: 'Remove entry',
     removeItem: 'Remove item',
     artifact: {

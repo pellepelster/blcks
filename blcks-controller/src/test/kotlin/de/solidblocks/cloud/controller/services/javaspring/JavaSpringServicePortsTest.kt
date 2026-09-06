@@ -13,7 +13,13 @@ import org.springframework.beans.factory.annotation.Autowired
 
 /**
  * The ports each stand or fall on the option's own rules (covered beside it); what a service adds
- * is the rule across them - a machine cannot listen twice on the same port and protocol.
+ * is the rules across them - a machine cannot listen twice on the same port and protocol, and one
+ * domain reaches one public port.
+ *
+ * A service declares exactly one port, so a list that shows a rule across two ports is refused for
+ * its length as well. The rules run beside the length rather than after it, so each is still what
+ * these tests read - they assert the code they are about is among the errors, not that it is the
+ * only one.
  */
 @BackendServiceTest
 @DisableJobs
@@ -33,21 +39,43 @@ class JavaSpringServicePortsTest
             )
 
         @Test
-        fun `distinct ports are accepted`(modelTestbed: ModelTestbed) {
+        fun `the one port a service declares is accepted`(modelTestbed: ModelTestbed) {
             val service = modelTestbed.serviceFixture().service
 
-            javaSpringService
-                .validateOnUpdate(service, ports("8080" to "tcp", "9090" to "tcp"))
-                .shouldBeEmpty()
+            javaSpringService.validateOnUpdate(service, ports("8080" to "tcp")).shouldBeEmpty()
+        }
+
+        /** One port for now; the list is what a service listening on several will grow into. */
+        @Test
+        fun `a second port is rejected`(modelTestbed: ModelTestbed) {
+            val service = modelTestbed.serviceFixture().service
+
+            val errors = javaSpringService.validateOnUpdate(service, ports("8080" to "tcp", "9090" to "tcp"))
+
+            errors shouldHaveSize 1
+            errors.first().code shouldBe ErrorCodes.MAX
+            errors.first().field shouldBe JavaSpringServiceConfig.PORTS
         }
 
         @Test
-        fun `the same port on both protocols is accepted`(modelTestbed: ModelTestbed) {
+        fun `a service left with no port at all is rejected`(modelTestbed: ModelTestbed) {
             val service = modelTestbed.serviceFixture().service
 
-            javaSpringService
-                .validateOnUpdate(service, ports("8080" to "tcp", "8080" to "udp"))
-                .shouldBeEmpty()
+            val errors = javaSpringService.validateOnUpdate(service, mapOf(JavaSpringServiceConfig.PORTS to emptyList<Any>()))
+
+            errors shouldHaveSize 1
+            errors.first().code shouldBe ErrorCodes.MIN
+            errors.first().field shouldBe JavaSpringServiceConfig.PORTS
+        }
+
+        /** The pair is the port: the same number on two protocols is two ports, not one twice. */
+        @Test
+        fun `the same port on both protocols is not a duplicate`(modelTestbed: ModelTestbed) {
+            val service = modelTestbed.serviceFixture().service
+
+            val errors = javaSpringService.validateOnUpdate(service, ports("8080" to "tcp", "8080" to "http"))
+
+            errors.map { it.code } shouldBe listOf(ErrorCodes.MAX)
         }
 
         @Test
@@ -56,9 +84,8 @@ class JavaSpringServicePortsTest
 
             val errors = javaSpringService.validateOnUpdate(service, ports("8080" to "tcp", "8080" to "tcp"))
 
-            errors shouldHaveSize 1
-            errors.first().code shouldBe ErrorCodes.DUPLICATE_VALUE
-            errors.first().field shouldBe JavaSpringServiceConfig.PORTS
+            errors.filter { it.code == ErrorCodes.DUPLICATE_VALUE } shouldHaveSize 1
+            errors.first { it.code == ErrorCodes.DUPLICATE_VALUE }.field shouldBe JavaSpringServiceConfig.PORTS
         }
 
         @Test
@@ -66,10 +93,8 @@ class JavaSpringServicePortsTest
             val service = modelTestbed.serviceFixture().service
 
             javaSpringService
-                .validateOnUpdate(
-                    service,
-                    publicPorts(Triple("8080", "http", true), Triple("9090", "http", false)),
-                ).shouldBeEmpty()
+                .validateOnUpdate(service, publicPorts(Triple("8080", "http", true)))
+                .shouldBeEmpty()
         }
 
         /** One domain reaches one port, so a second public port could never be served. */
@@ -83,9 +108,8 @@ class JavaSpringServicePortsTest
                     publicPorts(Triple("8080", "http", true), Triple("9090", "http", true)),
                 )
 
-            errors shouldHaveSize 1
-            errors.first().code shouldBe ErrorCodes.DUPLICATE_VALUE
-            errors.first().field shouldBe JavaSpringServiceConfig.PORTS
+            errors.filter { it.code == ErrorCodes.DUPLICATE_VALUE } shouldHaveSize 1
+            errors.first { it.code == ErrorCodes.DUPLICATE_VALUE }.field shouldBe JavaSpringServiceConfig.PORTS
         }
 
         /** The web server in front speaks http, and would answer a tcp port as http. */
@@ -110,8 +134,13 @@ class JavaSpringServicePortsTest
                 .public shouldBe false
         }
 
+        /**
+         * Absent is not empty. A configuration that names no ports says nothing about them - the
+         * update merges over the stored ones, which is how a caller selects a jar without
+         * repeating the port. An empty list, which says the service listens nowhere, is refused.
+         */
         @Test
-        fun `no ports at all are accepted`(modelTestbed: ModelTestbed) {
+        fun `a configuration that names no ports is accepted`(modelTestbed: ModelTestbed) {
             val service = modelTestbed.serviceFixture().service
 
             javaSpringService.validateOnUpdate(service, emptyMap()).shouldBeEmpty()
