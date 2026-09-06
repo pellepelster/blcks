@@ -210,10 +210,12 @@ class JavaSpringService(
     override val supportsHealthCheck = true
 
     /**
-     * Asks every http port of the application for its root, over a forwarded port. Any http answer
-     * means the application serves - a 404 from an application that maps nothing at `/` is still a
-     * running application - so this reports that the process is up, not that it works. A deeper
-     * check needs a path to ask for, which the editor does not offer yet.
+     * Asks every http port of the application for its root, over a forwarded port. Only a 2xx
+     * counts as healthy: a 503 from an application that took itself out of service, or a 500 from
+     * one that cannot serve, is not a healthy application, and the console shows this result as the
+     * health of the application. An application that maps nothing at `/` therefore has to serve a
+     * 2xx there; a path to ask for instead is what a deeper check needs, and the editor does not
+     * offer one yet.
      *
      * A tcp port is not probed: the forward accepts a local connection whatever listens at the
      * other end, so connecting to it would report every port as healthy. An application that
