@@ -91,13 +91,35 @@ class DeploymentSecretService(
      *
      * For a reader that needs the plaintext outside a resource group - a health probe, an export,
      * the variables handed to a service that links to this one.
+     *
+     * A pinned generation that resolves to nothing answers null, and not the active generation.
+     * This is how [de.solidblocks.core.lookup.SecretLookupProvider] resolves the same pin for a
+     * resource group. The active generation is the value a rotation minted after this deployment
+     * rolled out. To give it to a probe, an export or a linked service tells the reader that the
+     * running instance holds a secret that it was never given - the condition the pin prevents.
+     * The reader gets no secret instead, and the warning names the deployment and the generation.
+     *
+     * Every type a deployment pins retains its history
+     * ([de.solidblocks.cloud.model.secrets.SecretType.retainsHistory]), thus the pinned generation
+     * usually stays readable. That is a rule of the types, and not of this method, so the method
+     * does not rely on it.
+     *
+     * Only a deployment that pinned no generation reads the active generation - see [generation].
      */
     fun <ID : EntityId> secret(
         deployment: DeploymentId,
         type: SecretType<ID>,
         scope: ID,
-    ): String? =
-        generation(deployment, type)
-            ?.let { secretService.get(type, scope, it) }
-            ?: secretService.get(type, scope)
+    ): String? {
+        val generation = generation(deployment, type) ?: return secretService.get(type, scope)
+
+        return secretService.get(type, scope, generation).also {
+            if (it == null) {
+                logger.warn {
+                    "deployment ${deployment.uuid} pins generation $generation of secret " +
+                        "'${type.secretName}', which no longer exists"
+                }
+            }
+        }
+    }
 }
