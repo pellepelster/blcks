@@ -2,14 +2,10 @@ package de.solidblocks.cloud.controller.jobs
 
 import de.solidblocks.base.entities.Entity
 import de.solidblocks.base.entities.EntityId
-import de.solidblocks.base.entities.EntityResourceId
-import de.solidblocks.base.entities.ResourceEntity
 import de.solidblocks.cloud.backend.Constants.JOB_DATA_ENTITY_ID_KEY
 import de.solidblocks.cloud.backend.Constants.jobGroupName
 import de.solidblocks.cloud.backend.Constants.jobName
 import de.solidblocks.cloud.backend.Constants.triggerName
-import de.solidblocks.cloud.model.status.EntityStatusValue
-import de.solidblocks.cloud.model.status.HasEntityStatus
 import de.solidblocks.core.utils.isOpenApiProfile
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
@@ -88,13 +84,16 @@ class JobManager(
         existing.forEach(createJobs)
     }
 
+    /**
+     * Schedules [jobClazz] for [entity] on a repeating [interval], creating the job if the entity
+     * has none yet. Every recurring job goes through here, diff jobs included - a
+     * [BaseResourceGroupDiffJob] is a [BaseEntityJob], so it needs no scheduling path of its own.
+     */
     fun <T : Entity<ID>, ID : EntityId> createAndScheduleJob(
         entity: T,
         jobClazz: Class<out BaseEntityJob<T, ID>>,
         interval: Int,
     ) {
-        logger.info { "scheduling ${jobClazz.name} for ${entity.logText()}" }
-
         afterCommitOrNow {
             val trigger =
                 TriggerBuilder
@@ -323,29 +322,6 @@ class JobManager(
                     put(JOB_DATA_ENTITY_ID_KEY, entity.id.uuid.toString())
                 },
             ).build()
-    }
-
-    fun <T, ID, RESOURCE, S> createAndScheduleDiffJob(
-        entity: T,
-        jobClazz: Class<out BaseResourceGroupDiffJob<T, ID, RESOURCE, S>>,
-        interval: Int,
-    ) where T : ResourceEntity<ID, RESOURCE>,
-            T : HasEntityStatus<S>,
-            ID : EntityId,
-            RESOURCE : EntityResourceId,
-            S : Enum<S>,
-            S : EntityStatusValue {
-        logger.info { "scheduling ${jobClazz.name} for ${entity.logText()}" }
-
-        afterCommitOrNow {
-            val trigger =
-                TriggerBuilder
-                    .newTrigger()
-                    .withIdentity(jobName(jobClazz), jobGroupName(entity))
-                    .withSchedule(simpleSchedule().repeatForever().withIntervalInSeconds(interval))
-
-            scheduler.scheduleJobs(mapOf(ensureJob(jobClazz, entity) to setOf(trigger.build())), true)
-        }
     }
 
     companion object {

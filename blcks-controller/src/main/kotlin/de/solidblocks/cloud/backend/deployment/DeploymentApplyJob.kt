@@ -2,10 +2,7 @@ package de.solidblocks.cloud.backend.deployment
 
 import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.DeploymentResourceId
-import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.controller.jobs.BaseResourceGroupApplyJob
-import de.solidblocks.cloud.controller.providers.ProviderCredentialsService
-import de.solidblocks.cloud.controller.provisioner.AnsibleTarget
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
 import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
@@ -57,21 +54,9 @@ class DeploymentApplyJob(
     /** No provisioning onto a machine the server has not reconciled yet; serverless stays ungated. */
     override fun parentEntity(entity: DeploymentEntity): ParentStatusReference<*>? = entity.server?.asStatusParent()
 
-    override fun credentials(entity: DeploymentEntity) =
-        applicationContext.getBean(ProviderCredentialsService::class.java).forDeployment(entity)
+    override fun credentials(entity: DeploymentEntity) = service.credentials(entity)
 
-    /**
-     * The events of this deployment's run authenticate as its target server, so a deployment with
-     * no server has nothing to report and gets no target.
-     */
-    override fun ansibleTarget(entity: DeploymentEntity): AnsibleTarget? {
-        val server = entity.server ?: return null
-        val token =
-            applicationContext.getBean(ServerService::class.java).apiSecret(server.id, adminPermissions())
-                ?: throw IllegalStateException("server '${server.name.name}' has no api secret to report ansible events with")
-
-        return AnsibleTarget(entity.resourceId, token)
-    }
+    override fun ansibleTarget(entity: DeploymentEntity) = service.ansibleTarget(entity)
 
     override fun entityId(uuid: UUID) = DeploymentId(uuid)
 
