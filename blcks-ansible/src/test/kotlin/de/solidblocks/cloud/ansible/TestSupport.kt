@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.ansible
 
+import de.solidblocks.cloud.ansible.roles.JavaServiceRole
 import de.solidblocks.cloud.ansible.roles.PostgresStandaloneRole
 import de.solidblocks.cloud.ansible.roles.TypedRole
 import de.solidblocks.provisioner.libvirt.LibvirtWrapper
@@ -43,6 +44,20 @@ fun PostgresStandaloneRole.undeployed(): TypedRole =
     object : TypedRole {
         override val name = this@undeployed.name
         override val vars = this@undeployed.vars + ("postgres_standalone_undeploy" to "true")
+    }
+
+/**
+ * The same service, told it must be absent.
+ *
+ * The var is set here rather than on [JavaServiceRole], for the reason given above: the caller that
+ * will ask for an undeploy is not built yet. The artifact is left behind as well as the var added -
+ * a caller reconciling toward absent no longer holds one, and the role's undeploy path reads
+ * neither jar nor zip.
+ */
+fun JavaServiceRole.undeployed(): TypedRole =
+    object : TypedRole {
+        override val name = this@undeployed.name
+        override val vars = this@undeployed.vars + ("java_service_undeploy" to "true")
     }
 
 fun generateRandomString(length: Int = 12): String {
