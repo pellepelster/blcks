@@ -62,7 +62,7 @@ class DeploymentsRepository(
      * machine; a pair that is not there is refused, as `fk_deployments_service_environment` would.
      *
      * Refused, too, while the active deployment's undeploy was asked for: superseding it would
-     * strand the request on a row nothing reconciles, and the destroy would never run (ADR 0001).
+     * strand the request on a row nothing reconciles, and the destroy would never run.
      * `DeploymentService` refuses that first with its own error; this is the safety net.
      */
     @Transactional
@@ -392,12 +392,11 @@ class DeploymentsRepository(
     ): DeploymentEntity? = list(permissions, DEPLOYMENTS.SUPERSEDED_BY.eq(id.uuid)).singleOrNull()
 
     /**
-     * Records that a tenant asked for the deployment to be undeployed; the reconcile loop does
-     * the rest and sets `deleted` when it is done (ADR 0001). Only an active deployment holds
-     * resources, so only one is a candidate. Refused while a takeout of the deployment is pending
-     * or running - the export reads what the destroy would remove - and while another service's
-     * configuration version links to this deployment's service, the rule a service delete
-     * applies.
+     * Records that a tenant asked for the deployment to be undeployed; the reconcile loop does the
+     * rest and sets `deleted` when it is done. Only an active deployment holds resources, so only
+     * one is a candidate. Refused while a takeout of the deployment is pending or running - the
+     * export reads what the destroy would remove - and while another service's configuration
+     * version links to this deployment's service, the rule a service delete applies.
      *
      * Two rows are taken `FOR UPDATE` and held until commit, the service first and then the
      * deployment - the order [create] takes them in. The service is what a link being written

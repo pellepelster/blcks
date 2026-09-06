@@ -46,8 +46,7 @@ None open.
   `UnassignedServerEntity` says what it is, and `EnvironmentServersRepository
   .create` loses its cast.
 - **`deployments.deleted` is written by tests only.** The reconcile toward absent
-  that sets it (ADR 0001, step 3) is not built yet, so an undeploy is requested and
-  never completes. The ADR records this in its status line.
+  that sets it is not built yet, so an undeploy is requested and never completes.
 
 ## Dead code and small items
 

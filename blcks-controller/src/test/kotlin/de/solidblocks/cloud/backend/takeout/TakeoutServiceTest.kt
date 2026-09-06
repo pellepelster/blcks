@@ -145,7 +145,7 @@ class TakeoutServiceTest
             }
         }
 
-        /** The export would read what the undeploy is removing (ADR 0001). */
+        /** The export would read what the undeploy is removing. */
         @Test
         fun `a deployment being undeployed cannot be taken out`() {
             val deployment = pagesDeployment()

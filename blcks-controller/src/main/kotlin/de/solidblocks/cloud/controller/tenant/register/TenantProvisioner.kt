@@ -18,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional
  * The entry for the user is written here and not in [UserService], which is the service that owns
  * the user: [ActivityLogService] resolves the acting user through [UserService], so a user service
  * that writes entries makes a cycle that the container cannot build. This is the only place that
- * makes a user row, so the entry is still written where the row is made (see ADR 0004).
+ * makes a user row, so the entry is still written where the row is made.
  */
 @Component
 class TenantProvisioner(

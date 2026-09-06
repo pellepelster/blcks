@@ -842,9 +842,9 @@ class PostgresqlStandaloneService(
 
     /**
      * Rotating mints the next generation of every password of the pair. The instance still answers
-     * with the generation its deployment pinned (ADR 0005), so what makes the rotation effective is
-     * the deployment of the version the rotation wrote: the role applies the new superuser password
-     * and each user resource re-states its own.
+     * with the generation its deployment pinned, so what makes the rotation effective is the
+     * deployment of the version the rotation wrote: the role applies the new superuser password and
+     * each user resource re-states its own.
      */
     override val supportsSecretRotation = true
 

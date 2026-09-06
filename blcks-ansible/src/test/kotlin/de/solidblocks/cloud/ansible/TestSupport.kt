@@ -35,9 +35,9 @@ fun ssh(
 /**
  * The same role, told the instance must be absent.
  *
- * The var is set here rather than on [PostgresStandaloneRole], because the caller that will ask
- * for an undeploy - the deployment's reconcile toward absent of ADR 0001 - is not built yet. What
- * the role does with the var is what the tests using this are about.
+ * The var is set here rather than on [PostgresStandaloneRole], because the caller that will ask for
+ * an undeploy - the deployment's reconcile toward absent - is not built yet. What the role does
+ * with the var is what the tests using this are about.
  */
 fun PostgresStandaloneRole.undeployed(): TypedRole =
     object : TypedRole {

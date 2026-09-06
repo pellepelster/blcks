@@ -52,7 +52,8 @@ import java.util.UUID
  *
  * The activity log entries for an artifact are written here and not in [ArtifactService], which
  * owns the entity: that service is in `blcks-core`, which does not see [ActivityLogService]. This
- * is the only place that stores or removes an artifact (see ADR 0004).
+ * is the only place that stores or removes an artifact, so the entries are still written where the
+ * row is made.
  */
 @RestController
 @RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])

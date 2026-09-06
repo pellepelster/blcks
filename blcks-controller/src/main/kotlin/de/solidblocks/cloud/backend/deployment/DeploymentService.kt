@@ -171,7 +171,7 @@ class DeploymentService(
         // jobs and reprovision the machine, all to arrive where the environment already is.
         deploymentsRepository.activeDeployment(environment, service, permissions)?.let {
             // Superseding it would strand the request on a row nothing reconciles, and the destroy
-            // would never run (ADR 0001); the repository holds this against a race.
+            // would never run; the repository holds this against a race.
             if (it.deletionRequested != null) {
                 throw ValidationErrorsException(
                     listOf(
@@ -317,7 +317,7 @@ class DeploymentService(
      * Records the tenant's request to undeploy the deployment, and answers the row as it is now.
      * Null when [permissions] cannot see it. Each refusal of the repository is its own error;
      * asking twice is not one - the request stands, and the reader is told so by the row it gets
-     * back. The reconcile loop takes it from here (ADR 0001); nothing is scheduled by this call.
+     * back. The reconcile loop takes it from here; nothing is scheduled by this call.
      */
     fun requestDeletion(
         id: DeploymentId,

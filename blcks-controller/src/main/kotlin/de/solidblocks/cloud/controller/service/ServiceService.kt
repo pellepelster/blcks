@@ -166,11 +166,11 @@ class ServiceService(
      * and writes a configuration version that carries them.
      *
      * The version bump is the whole of what makes the rotation reachable. A deployment pins the
-     * generations it rolled out with (ADR 0005), so the running one keeps answering with the
-     * secrets its machine was given - which is what stops a rotation from reporting a healthy
-     * service broken. What rolls the new secrets out is the deployment of the version written
-     * here, and a redeploy of the version already running is refused, so without a version of its
-     * own a rotation would have no way to reach the machine at all.
+     * generations it rolled out with, so the running one keeps answering with the secrets its
+     * machine was given - which is what stops a rotation from reporting a healthy service broken.
+     * What rolls the new secrets out is the deployment of the version written here, and a redeploy
+     * of the version already running is refused, so without a version of its own a rotation would
+     * have no way to reach the machine at all.
      *
      * The document is the current one, written again: nothing about the configuration changed, and
      * a version is what a deployment can be pinned to. The references of that version are recorded
@@ -272,7 +272,7 @@ class ServiceService(
         }
 
         // The delete is a soft one, so the row the entry hangs off stays and the entry stays
-        // readable (ADR 0004). A deletion starts a loss, so it is a warning and not information.
+        // readable. A deletion starts a loss, so it is a warning and not information.
         activityLogService.log(service, ActivityLogSeverity.warning, "${service.logText()} deleted")
 
         jobManager.deleteAllJobsForEntity(service)

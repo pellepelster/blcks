@@ -95,7 +95,7 @@ class TakeoutsRepositoryTest
                 .shouldBeEmpty()
         }
 
-        /** Only the active deployment holds data; one being undeployed is about to lose it (ADR 0001). */
+        /** Only the active deployment holds data; one being undeployed is about to lose it. */
         @Test
         fun `create refuses a deployment that is not active or being undeployed`(modelTestbed: ModelTestbed) {
             val (fixture, first) = deployment(modelTestbed)

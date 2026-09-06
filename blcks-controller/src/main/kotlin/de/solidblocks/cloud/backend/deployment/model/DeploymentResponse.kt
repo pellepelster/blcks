@@ -23,7 +23,7 @@ data class DeploymentResponse(
     val health: String,
     val created: Instant,
     val supersededBy: String?,
-    /** When the tenant asked to undeploy it; null while nobody did. See ADR 0001. */
+    /** When the tenant asked to undeploy it; null while nobody did. */
     val deletionRequested: Instant?,
     /** When the undeploy was complete; a deployment with it set is history, like a superseded one. */
     val deleted: Instant?,
