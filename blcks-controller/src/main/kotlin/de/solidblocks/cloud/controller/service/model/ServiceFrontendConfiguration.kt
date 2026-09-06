@@ -59,11 +59,21 @@ sealed class ConfigurationOption(
         buildList {
             if (value.isEmptyConfigValue()) {
                 if (required) add(ErrorMessage(ErrorCodes.REQUIRED, attribute, "'$attribute' is required"))
-                return@buildList
+                // null is absent, and an absent option is left to `required` alone - only a value
+                // that was sent and is empty is one an option can have more to say about
+                if (value == null || !validatesEmptyValue) return@buildList
             }
             validators.orEmpty().forEach { it.validate(attribute, value)?.let(::add) }
             addAll(validateValue(value))
         }
+
+    /**
+     * Whether [validateValue] also sees a value that is present but empty - an empty list, an
+     * empty map. Off by default: for most options empty means unset, and [required] is the whole
+     * of what there is to say about it. An option with a rule about how many entries it takes
+     * turns this on, since an empty list is exactly the case that rule has to refuse.
+     */
+    protected open val validatesEmptyValue: Boolean = false
 
     protected open fun validateValue(value: Any?): List<ErrorMessage> = emptyList()
 }
@@ -291,6 +301,14 @@ class ChoiceConfigurationOption<out T> private constructor(
     }
 }
 
+/**
+ * A repeating group of options - one entry per port, per database, per user.
+ *
+ * [minItems] and [maxItems] bound how many entries the list takes, and null leaves that end
+ * unbounded. Both are served to the console, which stops offering the add dialog at the maximum
+ * and says what a short list is missing, but the rule itself is enforced here: the api is
+ * reachable without the console.
+ */
 class ListConfigurationOption(
     attribute: String,
     val options: List<SimpleConfigurationOption>,
@@ -300,26 +318,44 @@ class ListConfigurationOption(
     val summary: String? = null,
     @get:ArraySchema(schema = Schema(ref = "#/components/schemas/ListConfigurationOption"))
     val lists: List<ListConfigurationOption> = emptyList(),
+    val minItems: Int? = null,
+    val maxItems: Int? = null,
 ) : ConfigurationOption(attribute, required, title, description),
     Typed<List<Map<String, Any?>>> {
     override val type = "list"
+
+    /** An empty list is what [minItems] exists to refuse, so it has to reach [validateValue]. */
+    override val validatesEmptyValue = minItems != null
 
     override fun validateValue(value: Any?): List<ErrorMessage> {
         if (value !is List<*>) {
             return listOf(ErrorMessage(ErrorCodes.INVALID_VALUE, attribute, "'$attribute' must be a json array"))
         }
-        return value.flatMapIndexed { index, item ->
-            if (item !is Map<*, *>) {
-                listOf(ErrorMessage(ErrorCodes.INVALID_VALUE, attribute, "item ${index + 1} of '$attribute' must be a json object"))
-            } else {
-                val known = (options + lists).map { it.attribute }.toSet()
-                (options + lists).flatMap { option -> option.validate(item[option.attribute]).map { it.inItem(index) } } +
-                    item.keys.map { it.toString() }.filter { it !in known }.map {
-                        ErrorMessage(ErrorCodes.UNKNOWN_KEY, attribute, "'$it' is not a valid key for '$attribute'")
-                    }
+        return itemCount(value) +
+            value.flatMapIndexed { index, item ->
+                if (item !is Map<*, *>) {
+                    listOf(ErrorMessage(ErrorCodes.INVALID_VALUE, attribute, "item ${index + 1} of '$attribute' must be a json object"))
+                } else {
+                    val known = (options + lists).map { it.attribute }.toSet()
+                    (options + lists).flatMap { option -> option.validate(item[option.attribute]).map { it.inItem(index) } } +
+                        item.keys.map { it.toString() }.filter { it !in known }.map {
+                            ErrorMessage(ErrorCodes.UNKNOWN_KEY, attribute, "'$it' is not a valid key for '$attribute'")
+                        }
+                }
+            }
+    }
+
+    private fun itemCount(value: List<*>): List<ErrorMessage> =
+        buildList {
+            if (minItems != null && value.size < minItems) {
+                add(ErrorMessage(ErrorCodes.MIN, attribute, "'$attribute' must hold at least $minItems ${entries(minItems)}"))
+            }
+            if (maxItems != null && value.size > maxItems) {
+                add(ErrorMessage(ErrorCodes.MAX, attribute, "'$attribute' must hold at most $maxItems ${entries(maxItems)}"))
             }
         }
-    }
+
+    private fun entries(count: Int) = if (count == 1) "entry" else "entries"
 
     private fun ErrorMessage.inItem(index: Int) =
         ErrorMessage(code, "$attribute[$index].$field", "item ${index + 1} of '$attribute': $message")

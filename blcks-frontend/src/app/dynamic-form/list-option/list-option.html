@@ -4,13 +4,20 @@
     type="button"
     class="btn btn-sm btn-outline-primary"
     (click)="openModal()"
-    [disabled]="array().disabled"
+    [disabled]="array().disabled || atMaxItems()"
   >
     {{ t().common.add }}
   </button>
 </div>
 @if (option().description; as description) {
   <p class="text-muted small mb-2">{{ description }}</p>
+}
+@if (atMaxItems()) {
+  <p class="text-muted small mb-2">{{ atMaxItemsText() }}</p>
+}
+<!-- the server refuses a save from here, so the reason is said before the save is tried -->
+@if (belowMinItems()) {
+  <p class="text-danger small mb-2">{{ belowMinItemsText() }}</p>
 }
 
 @if (itemGroups().length === 0) {
