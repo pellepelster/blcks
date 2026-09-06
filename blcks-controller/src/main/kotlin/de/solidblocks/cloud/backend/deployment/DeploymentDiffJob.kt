@@ -32,6 +32,7 @@ class DeploymentDiffJob(
         DeploymentDiffJob::class,
         DeploymentStatus.idle,
         DeploymentStatus.pending,
+        DeploymentStatus.working,
         DeploymentStatus.error,
     ) {
     override fun createResourceGroup(entity: DeploymentEntity) = service.createResourceGroup(entity)
@@ -47,8 +48,10 @@ class DeploymentDiffJob(
 
     /**
      * Applies only what has not been applied before: a deployment that never reached a status, or
-     * one still pending its first successful apply. Anything further along - ok, working, error -
-     * is left to the next status change rather than reapplied under it.
+     * one still pending its first successful apply. Anything further along - idle or error - is
+     * left to the next status change rather than reapplied under it. A deployment that is `working`
+     * never gets here: the base class does not diff one, which is what keeps this diff off a
+     * deployment its own apply is halfway through.
      */
     override fun onDiff(
         entity: DeploymentEntity,

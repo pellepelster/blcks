@@ -22,9 +22,18 @@ import org.springframework.context.ApplicationContext
 import kotlin.reflect.KClass
 
 /**
- * The three statuses are taken as constructor arguments rather than derived from [S]'s tones: a
+ * The four statuses are taken as constructor arguments rather than derived from [S]'s tones: a
  * subclass that has not spelled them out is then a compile error instead of a boot-time surprise,
  * and an enum is free to carry more than one entry per tone.
+ *
+ * [workingStatus] is not diffed, only excluded: it is what the apply job of the same entity records
+ * while it runs, and a diff of a half-applied entity reports drift the apply is in the middle of
+ * removing. It would record that drift in the activity log and overwrite `working` with
+ * [pendingStatus], so the apply's own finish would then read as a change from pending that never
+ * happened. Both jobs of a server take one lock and could never overlap; a deployment's apply locks
+ * on the machine it provisions onto (see
+ * [de.solidblocks.cloud.backend.deployment.DeploymentApplyJob.lockName]) and its diff on the
+ * deployment, so for deployments this gate is what keeps the two apart.
  */
 abstract class BaseResourceGroupDiffJob<T, ID, RESOURCE, S>(
     applicationContext: ApplicationContext,
@@ -32,8 +41,15 @@ abstract class BaseResourceGroupDiffJob<T, ID, RESOURCE, S>(
     loggerName: KClass<*>,
     private val okStatus: S,
     private val pendingStatus: S,
+    workingStatus: S,
     errorStatus: S,
-) : BaseEntityStatusJob<T, ID, S>(applicationContext, repository, loggerName, errorStatus)
+) : BaseEntityStatusJob<T, ID, S>(
+        applicationContext,
+        repository,
+        loggerName,
+        errorStatus,
+        runOnStatuses = errorStatus.declaringJavaClass.enumConstants.toSet() - workingStatus,
+    )
     where T : ResourceEntity<ID, RESOURCE>,
           T : HasEntityStatus<S>,
           ID : EntityId,
@@ -41,6 +57,15 @@ abstract class BaseResourceGroupDiffJob<T, ID, RESOURCE, S>(
           S : Enum<S>,
           S : EntityStatusValue {
     private val activityLogService = applicationContext.getBean(ActivityLogService::class.java)
+
+    // Fails the Spring context rather than the first fire, as [BaseEntityStatusJob] does. A working
+    // status that is also one of the three this job reports would gate the job out of a status it
+    // is the only one to leave again.
+    init {
+        require(workingStatus !in setOf(okStatus, pendingStatus, errorStatus)) {
+            "'workingStatus' $workingStatus is also a status this diff reports, which it would then never run on again"
+        }
+    }
 
     // The status this diff found the entity in - handed down by the base class rather than read
     // again, so it stays the status from before this run whatever the run records. Both what is

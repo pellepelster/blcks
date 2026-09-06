@@ -29,6 +29,7 @@ class ServerDiffJob(
         ServerDiffJob::class,
         ServerStatus.idle,
         ServerStatus.pending,
+        ServerStatus.working,
         ServerStatus.error,
     ) {
     override fun createResourceGroup(entity: EnvironmentServerEntity) = service.createResourceGroup(entity)
@@ -42,8 +43,9 @@ class ServerDiffJob(
 
     /**
      * Applies only what has not been applied before: a server that never reached a status, or one
-     * still pending its first successful apply. Anything further along - ok, working, error - is
-     * left to the next status change rather than reapplied under it.
+     * still pending its first successful apply. Anything further along - idle or error - is left to
+     * the next status change rather than reapplied under it. A server that is `working` never gets
+     * here: the base class does not diff one.
      */
     override fun onDiff(
         entity: EnvironmentServerEntity,

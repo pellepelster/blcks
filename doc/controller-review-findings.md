@@ -17,10 +17,11 @@ range validator (PR #54). Remove an item when it is fixed.
 - **A long apply loses its lock.** `Constants.defaultLockConfig` gives every job
   a `lockAtMostFor` of 7 minutes, and an ansible apply can take longer. The lock
   then expires while the run continues. The diff job of the same entity takes
-  the lock, runs against the machine the apply still provisions, and writes its
-  own status over the `working` status of the apply. The entity then reads
-  `pending`, and one tick later the diff job starts a second apply. Fix: make
-  the value configurable, and set it above the longest apply. See
+  the lock and runs against the machine the apply still provisions. It no longer
+  writes its own status over the `working` status of the apply, because
+  `BaseResourceGroupDiffJob` does not run on that status (issue #136), but the
+  diff still reads a machine that is half applied. Fix: make the value
+  configurable, and set it above the longest apply. See
   [Multi-node scheduling](controller-scheduler-multi-node.md) for the value that
   more than one controller node needs.
 

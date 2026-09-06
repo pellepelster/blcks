@@ -4,6 +4,7 @@ import de.solidblocks.base.entities.TenantId
 import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.log.ActivityLogService
+import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.controller.provisioner.mock.DiffBehaviour
 import de.solidblocks.cloud.controller.provisioner.mock.Resource2
 import de.solidblocks.cloud.controller.provisioner.mock.Resource2Provisioner
@@ -16,10 +17,12 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminP
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.cloud.model.tenants.TenantStatus
 import de.solidblocks.cloud.model.tenants.TenantsRepository
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
 import org.quartz.JobDataMap
 import org.springframework.beans.factory.annotation.Autowired
@@ -43,6 +46,7 @@ class BaseResourceGroupDiffJobTest
         private val applicationContext: ApplicationContext,
         private val tenantsRepository: TenantsRepository,
         private val activityLogService: ActivityLogService,
+        private val entityStatusService: EntityStatusService,
         private val mockProvisioner: Resource2Provisioner,
     ) {
         @TestConfiguration
@@ -54,12 +58,14 @@ class BaseResourceGroupDiffJobTest
         /** A diff job over tenants, diffing whatever the test says a tenant is made of. */
         private inner class TestDiffJob(
             private val resources: List<Resource2>,
+            workingStatus: TenantStatus = TenantStatus.working,
         ) : BaseResourceGroupDiffJob<TenantEntity, TenantId, TenantResourceId, TenantStatus>(
                 applicationContext,
                 tenantsRepository,
                 TestDiffJob::class,
                 TenantStatus.ok,
                 TenantStatus.pending,
+                workingStatus,
                 TenantStatus.error,
             ) {
             override fun createResourceGroup(entity: TenantEntity) = ResourceGroup(entity.resourceId.id, resources)
@@ -188,6 +194,29 @@ class BaseResourceGroupDiffJobTest
 
             status shouldBe TenantStatus.pending
             entries.shouldBeEmpty()
+        }
+
+        /** The gate that keeps a diff off an entity its own apply job is halfway through. */
+        @Test
+        fun `an entity an apply is working on is not diffed at all`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+            entityStatusService.updateStatus(tenant, TenantStatus.working)
+
+            val entries =
+                recorded(tenant) {
+                    TestDiffJob(listOf(Resource2(randomName("resource"), DiffBehaviour.change_no_recreate)))
+                        .executeForEntity(tenant, JobDataMap()) shouldBe true
+                }
+
+            entries.shouldBeEmpty()
+            entityStatusService.latest(tenant)?.status shouldBe TenantStatus.working
+        }
+
+        @Test
+        fun `a working status the diff also reports is refused`() {
+            val exception = shouldThrow<IllegalArgumentException> { TestDiffJob(emptyList(), TenantStatus.pending) }
+
+            exception.message.toString() shouldContain "'workingStatus' pending is also a status this diff reports"
         }
 
         @Test

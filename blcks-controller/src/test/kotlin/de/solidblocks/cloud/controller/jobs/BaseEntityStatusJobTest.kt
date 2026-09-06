@@ -36,6 +36,8 @@ class BaseEntityStatusJobTest
             private val result: TenantStatus,
             runningStatus: TenantStatus? = null,
             runOnStatuses: Set<TenantStatus> = TenantStatus.entries.toSet(),
+            /** What happens to the entity while this run works, for the races the gate covers. */
+            private val duringRun: (() -> Unit)? = null,
         ) : BaseEntityStatusJob<TenantEntity, TenantId, TenantStatus>(
                 applicationContext,
                 tenantsRepository,
@@ -44,6 +46,7 @@ class BaseEntityStatusJobTest
                 runOnStatuses,
                 runningStatus,
             ) {
+            var ran = false
             var statusDuringRun: TenantStatus? = null
             var handedCurrentStatus: TenantStatus? = null
 
@@ -52,8 +55,10 @@ class BaseEntityStatusJobTest
                 currentStatus: TenantStatus?,
                 jobData: JobDataMap,
             ): TenantStatus {
+                ran = true
                 statusDuringRun = entityStatusService.latest(entity)?.status
                 handedCurrentStatus = currentStatus
+                duringRun?.invoke()
                 return result
             }
 
@@ -106,6 +111,35 @@ class BaseEntityStatusJobTest
 
             job.handedCurrentStatus.shouldBeNull()
             job.statusDuringRun shouldBe TenantStatus.working
+        }
+
+        @Test
+        fun `a job does not run for a status outside the ones it runs for`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+            entityStatusService.updateStatus(tenant, TenantStatus.working)
+
+            val job = TestStatusJob(TenantStatus.ok, runOnStatuses = TenantStatus.entries.toSet() - TenantStatus.working)
+            job.executeForEntity(tenant, JobDataMap()) shouldBe true
+
+            job.ran shouldBe false
+            entityStatusService.latest(tenant)?.status shouldBe TenantStatus.working
+        }
+
+        @Test
+        fun `a status is discarded when the entity moved out of those statuses while the job ran`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+            entityStatusService.updateStatus(tenant, TenantStatus.pending)
+
+            val job =
+                TestStatusJob(
+                    TenantStatus.ok,
+                    runOnStatuses = TenantStatus.entries.toSet() - TenantStatus.working,
+                    duringRun = { entityStatusService.updateStatus(tenant, TenantStatus.working) },
+                )
+            job.executeForEntity(tenant, JobDataMap()) shouldBe true
+
+            job.ran shouldBe true
+            entityStatusService.latest(tenant)?.status shouldBe TenantStatus.working
         }
 
         @Test
