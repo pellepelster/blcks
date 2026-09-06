@@ -127,6 +127,25 @@ class KeycloakManager(
             .firstOrNull()
             ?.id
 
+    /**
+     * The subject of the user registered under [email] while they still have to activate, and null
+     * when there is no such user or they have activated already. The login identity is the email,
+     * so that is what a user is searched by.
+     *
+     * This is what makes a resent registration email safe to offer to anyone who asks for one: an
+     * address that is not waiting for the link is never sent one, so the endpoint cannot be turned
+     * into a way to mail a stranger, and a user who has finished the flow cannot be sent back into
+     * it by somebody else.
+     */
+    fun findPendingActivation(email: String): String? =
+        keycloak
+            .realm(properties.realm)
+            .users()
+            .search(email, true)
+            .firstOrNull()
+            ?.takeIf { it.isEmailVerified != true || !it.requiredActions.isNullOrEmpty() }
+            ?.id
+
     fun createGroup(
         name: String,
         attributes: Map<String, String> = emptyMap(),

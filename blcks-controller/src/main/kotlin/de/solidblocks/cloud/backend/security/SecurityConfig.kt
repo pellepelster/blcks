@@ -27,7 +27,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource
 
 /**
  * Stateless OAuth2 resource server. The public endpoints (service info, the
- * whoami status probe, and sign-up) are open; every other endpoint requires
+ * whoami status probe, and the two of sign-up) are open; every other endpoint requires
  * either a valid Keycloak-issued JWT or the admin API token (see
  * [AdminApiTokenAuthenticationFilter]). The ansible events endpoint is the
  * exception: it accepts only a server's api secret (see
@@ -60,7 +60,8 @@ class SecurityConfig(
                     .permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/v1/info", "/api/v1/whoami")
                     .permitAll()
-                    .requestMatchers(HttpMethod.POST, "/api/v1/register")
+                    // both are rate limited by the controller that serves them
+                    .requestMatchers(HttpMethod.POST, "/api/v1/register", "/api/v1/register/resend")
                     .permitAll()
                     .requestMatchers("/v3/api-docs/**")
                     .permitAll()

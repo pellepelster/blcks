@@ -28,8 +28,16 @@ export class Register {
   protected readonly success = signal<RegisterResponse | null>(null);
   protected readonly errors = signal<ErrorMessageResponse[]>([]);
 
+  protected readonly resending = signal(false);
+  protected readonly resent = signal(false);
+
   protected registered(name: string, email: string): string {
     return this.translations.format(this.t().register.success, { name, email });
+  }
+
+  /** The account exists, but nobody has been told how to activate it - see {@link resend}. */
+  protected mailPending(name: string, email: string): string {
+    return this.translations.format(this.t().register.mailPending, { name, email });
   }
 
   protected submit(): void {
@@ -41,6 +49,7 @@ export class Register {
     this.submitting.set(true);
     this.success.set(null);
     this.errors.set([]);
+    this.resent.set(false);
 
     this.registerService.register(this.form.getRawValue()).subscribe({
       next: (response) => {
@@ -50,6 +59,30 @@ export class Register {
       error: (error: HttpErrorResponse) => {
         this.errors.set(toErrorMessages(error, this.t().register.failed));
         this.submitting.set(false);
+      },
+    });
+  }
+
+  /**
+   * Asks for the activation email again. Offered after every registration, not only after one
+   * whose email failed: an email that the backend handed to a mail server can still be lost on
+   * the way, and this is the one way back into the flow for an account that cannot log in yet.
+   *
+   * The answer says nothing about the address, so neither does what is shown.
+   */
+  protected resend(email: string): void {
+    this.resending.set(true);
+    this.resent.set(false);
+    this.errors.set([]);
+
+    this.registerService.resendActivationEmail({ email }).subscribe({
+      next: () => {
+        this.resent.set(true);
+        this.resending.set(false);
+      },
+      error: (error: HttpErrorResponse) => {
+        this.errors.set(toErrorMessages(error, this.t().register.resendFailed));
+        this.resending.set(false);
       },
     });
   }

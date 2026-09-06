@@ -135,4 +135,7 @@ enum class ErrorCodes {
 
     /** A service manager refused the value; used where the reason is the manager's own. */
     REJECTED,
+
+    /** The caller has made too many of these requests and has to wait; the response says how long. */
+    RATE_LIMITED,
 }

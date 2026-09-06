@@ -1,6 +1,8 @@
 package de.solidblocks.cloud.controller.testsupport
 
 import de.solidblocks.keycloak.KeycloakManager
+import org.mockito.Mockito.doNothing
+import org.mockito.Mockito.doThrow
 import org.mockito.Mockito.`when`
 import java.util.UUID
 
@@ -16,4 +18,17 @@ fun KeycloakManager.stubRegistration(subject: String = UUID.randomUUID().toStrin
     `when`(createActiveUser(anyArg(), anyArg(), anyArg(), anyArg())).thenReturn(subject)
     `when`(createGroup(anyArg(), anyArg())).thenReturn(UUID.randomUUID().toString())
     return subject
+}
+
+/** Sending the activation email fails the way it does when the mail server is down. */
+fun KeycloakManager.stubFailingRegistrationEmail() {
+    doThrow(RuntimeException("the mail server refused the connection")).`when`(this).sendRegistrationEmail(anyArg())
+}
+
+/**
+ * Sending the activation email succeeds, which is what an unstubbed mock does anyway. Undoes
+ * [stubFailingRegistrationEmail] on the mock the tests of a context share.
+ */
+fun KeycloakManager.stubWorkingRegistrationEmail() {
+    doNothing().`when`(this).sendRegistrationEmail(anyArg())
 }

@@ -170,7 +170,17 @@ export const en = {
   },
   register: {
     title: 'Register',
-    success: 'Registered {name} ({email}).',
+    success: 'Registered {name} ({email}). Follow the link in the email to set your password.',
+    // The account is there; only the email is not. Says what to do about it rather than
+    // reading as a failure, because registering again would only find the name taken.
+    mailPending:
+      'Registered {name} ({email}), but the email with the activation link could not be sent. Ask for it again below.',
+    noMail: 'No email? Ask for it again:',
+    resend: 'Send the email again',
+    resending: 'Sending…',
+    // Says nothing about whether the address is known here, which is what the endpoint answers.
+    resent: 'If the address is waiting for it, the activation link is on its way.',
+    resendFailed: 'The email could not be requested.',
     name: 'Name',
     email: 'Email',
     submit: 'Register',

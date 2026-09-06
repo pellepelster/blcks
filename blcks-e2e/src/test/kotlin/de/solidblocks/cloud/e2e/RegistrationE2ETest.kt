@@ -1,7 +1,9 @@
 package de.solidblocks.cloud.e2e
 
 import com.microsoft.playwright.Browser
+import com.microsoft.playwright.Page
 import com.microsoft.playwright.Playwright
+import com.microsoft.playwright.options.AriaRole
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotBeBlank
@@ -133,6 +135,45 @@ class RegistrationE2ETest {
 
         browser.newContext().use { context ->
             flows.loginIsRejected(context.newPage(), email, password)
+        }
+    }
+
+    /**
+     * The way back in for a registration whose email never arrived - the mail server was down when
+     * it was sent, or it was lost afterwards. Without it such an account is unreachable and its
+     * name and address are taken for good, which is what issue #137 was about.
+     */
+    @Test
+    fun `ask for the activation email again, and activate with the one that follows`() {
+        val suffix = System.currentTimeMillis().toString()
+        val name = "e2e-resend-$suffix"
+        val email = "e2e-resend-$suffix@blcks.local"
+        val password = "Sup3r-Secret-$suffix"
+
+        browser.newContext().use { context ->
+            val page = context.newPage()
+
+            page.navigate("$APP_URL/registration")
+            page.getByLabel("Name").fill(name)
+            page.getByLabel("Email").fill(email)
+            page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName("Register")).click()
+            page.getByText("Registered").waitFor()
+            mailpit.awaitMessageCount(email, 1)
+
+            screenshots.capture(page, "registered")
+            page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName("Send the email again")).click()
+            page.getByText("on its way").waitFor()
+            screenshots.capture(page, "activation-email-requested-again")
+
+            // two emails, and the activation still works from the one that came second
+            mailpit.awaitMessageCount(email, 2)
+            page.navigate(mailpit.awaitActionLink(email))
+            flows.clickProceedIfPresent(page, "resent-activation")
+            flows.submitNewPassword(page, password, "resent-activation")
+        }
+
+        browser.newContext().use { context ->
+            flows.login(context.newPage(), email, password)
         }
     }
 

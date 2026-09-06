@@ -3,9 +3,31 @@
     <h1 class="mb-3">{{ t().register.title }}</h1>
 
     @if (success(); as result) {
-      <div class="alert alert-success" role="alert">
-        {{ registered(result.name, result.email) }}
-      </div>
+      @if (result.activationEmailSent) {
+        <div class="alert alert-success" role="alert">
+          {{ registered(result.name, result.email) }}
+        </div>
+      } @else {
+        <div class="alert alert-warning" role="alert">
+          {{ mailPending(result.name, result.email) }}
+        </div>
+      }
+
+      @if (resent()) {
+        <div class="alert alert-info" role="alert">{{ t().register.resent }}</div>
+      }
+
+      <p class="mb-3">
+        {{ t().register.noMail }}
+        <button
+          type="button"
+          class="btn btn-link px-1"
+          [disabled]="resending()"
+          (click)="resend(result.email)"
+        >
+          {{ resending() ? t().register.resending : t().register.resend }}
+        </button>
+      </p>
     }
 
     <blcks-form-errors [errors]="errors()" />
