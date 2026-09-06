@@ -56,7 +56,7 @@ class JobManagerTest
                     adminPermissions(),
                     version = 0,
                 )
-            jobManager.createAndScheduleDiffJob(deployment, DeploymentDiffJob::class.java, interval = 3600)
+            jobManager.createAndScheduleJob(deployment, DeploymentDiffJob::class.java, interval = 3600)
             scheduler.getJobKeys(GroupMatcher.jobGroupEquals(jobGroupName(deployment))).shouldNotBeEmptyGroup()
 
             jobManager.deleteAllJobsFor(deployment.id.uuid)

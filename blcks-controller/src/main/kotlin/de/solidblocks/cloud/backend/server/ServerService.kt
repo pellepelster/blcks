@@ -299,7 +299,7 @@ class ServerService(
 
     private fun createJobs(entity: EnvironmentServerEntity) {
         logger.info { "creating jobs for ${entity.logText()}" }
-        jobManager.createAndScheduleDiffJob(entity, ServerDiffJob::class.java, serversConfiguration.diffCheckInterval)
+        jobManager.createAndScheduleJob(entity, ServerDiffJob::class.java, serversConfiguration.diffCheckInterval)
         jobManager.createAndScheduleJob(
             entity,
             ServerHealthCheckJob::class.java,

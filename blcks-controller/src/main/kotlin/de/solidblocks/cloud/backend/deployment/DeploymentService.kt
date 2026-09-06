@@ -17,6 +17,9 @@ import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.controller.jobs.JobManager
+import de.solidblocks.cloud.controller.providers.ProviderCredentialsService
+import de.solidblocks.cloud.controller.provisioner.AnsibleTarget
+import de.solidblocks.cloud.controller.provisioner.ProviderCredentials
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
 import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.service.model.DeploymentPlacement
@@ -74,6 +77,7 @@ class DeploymentService(
     private val serviceEnvironmentsRepository: ServiceEnvironmentsRepository,
     private val deploymentSecretService: DeploymentSecretService,
     private val deploymentsConfiguration: SolidblocksDeploymentsConfiguration,
+    private val providerCredentialsService: ProviderCredentialsService,
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -397,7 +401,7 @@ class DeploymentService(
 
     private fun createJobs(deployment: DeploymentEntity) {
         logger.info { "creating jobs for ${deployment.logText()}" }
-        jobManager.createAndScheduleDiffJob(deployment, DeploymentDiffJob::class.java, deploymentsConfiguration.diffCheckInterval)
+        jobManager.createAndScheduleJob(deployment, DeploymentDiffJob::class.java, deploymentsConfiguration.diffCheckInterval)
 
         // Only for a type that can answer: a health check job of a type without one would run
         // every few seconds to record that it knows nothing, and `unknown` runs at the faster
@@ -444,5 +448,30 @@ class DeploymentService(
                 ?: throw IllegalStateException("no manager for service type '${deployment.service.type}'")
 
         return manager.createResourceGroup(deployment)
+    }
+
+    /**
+     * The credentials a provisioning run of [deployment] needs; see
+     * [ProviderCredentialsService.forDeployment].
+     *
+     * Here rather than in the jobs: [DeploymentDiffJob] and [DeploymentApplyJob] provision the same
+     * deployment and must resolve the same credentials, so they share one answer.
+     */
+    fun credentials(deployment: DeploymentEntity): List<ProviderCredentials> = providerCredentialsService.forDeployment(deployment)
+
+    /**
+     * Where a provisioning run of [deployment] reports its ansible events to. The events
+     * authenticate as the target server, so a deployment with no server has nothing to report and
+     * gets no target.
+     *
+     * Shared by [DeploymentDiffJob] and [DeploymentApplyJob], like [credentials].
+     */
+    fun ansibleTarget(deployment: DeploymentEntity): AnsibleTarget? {
+        val server = deployment.server ?: return null
+        val token =
+            serverService.apiSecret(server.id, adminPermissions())
+                ?: throw IllegalStateException("server '${server.name.name}' has no api secret to report ansible events with")
+
+        return AnsibleTarget(deployment.resourceId, token)
     }
 }

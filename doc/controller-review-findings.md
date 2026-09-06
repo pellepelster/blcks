@@ -108,8 +108,6 @@ Nothing in `src/main` calls these. Delete them, or give them their caller.
 
 ## Duplication
 
-- `JobManager.createAndScheduleJob` and `JobManager.createAndScheduleDiffJob`
-  hold the same body under different type parameters.
 - `JobManager.afterCommitOrNow` and `PagesService.reconcileAfterCommit` do the
   same thing.
 - `ServicesController.status` and `TenantsController.status`, and their two
