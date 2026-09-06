@@ -11,10 +11,9 @@ import { Modal } from '../../shared';
  * is meant: the button opens a confirmation that says what is about to go - the service in this
  * environment, and the data it holds there - and asks for nothing until the reader confirms it.
  *
- * Confirming records the request; the deployment's own reconcile loop does the removal and the
- * view shows it as work in progress (ADR 0001). The backend answers the row with the request
- * recorded, and [requested] hands it to the host so the view reads what was written rather than
- * asking again.
+ * Confirming records the request; the deployment's own reconcile loop does the removal and the view
+ * shows it as work in progress. The backend answers the row with the request recorded, and
+ * [requested] hands it to the host so the view reads what was written rather than asking again.
  */
 @Component({
   selector: 'blcks-deployment-undeploy',

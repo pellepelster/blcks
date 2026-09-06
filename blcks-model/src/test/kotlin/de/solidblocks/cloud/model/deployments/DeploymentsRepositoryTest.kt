@@ -113,7 +113,7 @@ class DeploymentsRepositoryTest
             repository.requestDeletion(deployment.id, adminPermissions()) shouldBe DeploymentDeletionResult.Linked
         }
 
-        /** Superseding it would strand the request on a row nothing reconciles (ADR 0001). */
+        /** Superseding it would strand the request on a row nothing reconciles. */
         @Test
         fun `create refuses to supersede a deployment whose undeploy was requested`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()

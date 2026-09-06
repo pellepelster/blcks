@@ -101,8 +101,8 @@ class ServiceSecretRotationTest
 
         /**
          * What the rotation is allowed to leave alone. The deployment pins the generation it rolled
-         * out with (ADR 0005), so it keeps provisioning and probing with the secret its machine was
-         * given until the version the rotation wrote is deployed.
+         * out with, so it keeps provisioning and probing with the secret its machine was given
+         * until the version the rotation wrote is deployed.
          */
         @Test
         fun `rotate leaves the running deployment on the generation it rolled out with`(modelTestbed: ModelTestbed) {

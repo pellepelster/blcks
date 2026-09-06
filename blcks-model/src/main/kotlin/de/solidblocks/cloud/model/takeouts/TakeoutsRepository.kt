@@ -46,10 +46,10 @@ class TakeoutsRepository(
      * cannot both insert. Callers turn the violation into "here is the pending one".
      *
      * Only the active deployment holds data to export, and one whose undeploy was asked for is
-     * about to lose it (ADR 0001), so both are refused. The deployment row is held `FOR KEY SHARE`
-     * - the lock the insert takes through its foreign key anyway - which a deletion request's
-     * `FOR UPDATE` waits on, so the request cannot land between the check and the insert.
-     * `TakeoutService` refuses first with its own error; this is the safety net.
+     * about to lose it, so both are refused. The deployment row is held `FOR KEY SHARE` - the lock
+     * the insert takes through its foreign key anyway - which a deletion request's `FOR UPDATE`
+     * waits on, so the request cannot land between the check and the insert. `TakeoutService`
+     * refuses first with its own error; this is the safety net.
      */
     @Transactional
     fun create(

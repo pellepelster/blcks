@@ -251,7 +251,7 @@ class DeploymentServiceTest
                 .shouldBeNull()
         }
 
-        /** Superseding it would strand the request on a row nothing reconciles (ADR 0001). */
+        /** Superseding it would strand the request on a row nothing reconciles. */
         @Test
         fun `deploying over a deployment whose undeploy was requested is refused`(modelTestbed: ModelTestbed) {
             val fixture = fixture(modelTestbed)

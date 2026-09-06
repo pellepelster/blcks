@@ -111,7 +111,7 @@ class TakeoutService(
                 )
 
         // Only the active deployment holds data to export, and one whose undeploy was asked for is
-        // about to lose it (ADR 0001); the repository holds both against a race.
+        // about to lose it; the repository holds both against a race.
         if (!entity.isActive) {
             throw ValidationErrorsException(
                 listOf(

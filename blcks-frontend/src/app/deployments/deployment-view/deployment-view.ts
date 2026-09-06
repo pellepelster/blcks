@@ -16,11 +16,11 @@ import { deploymentTabsFor } from '../deployment-tabs';
 
 /**
  * Read-only shell for a deployment, like the domain view: title, the shared
- * {@link EntityOverviewPanel} summary card, then a secondary navigation whose tabs are
- * child routes. Which tabs a deployment carries is stated once, in deployment-tabs.ts, and both
- * the bar and the routes are built from it. A deployment carries its own status and health, so
- * there is no second request for them. The action bar holds the undeploy, and says "deleting" or
- * "deleted" once that is what the deployment is (ADR 0001).
+ * {@link EntityOverviewPanel} summary card, then a secondary navigation whose tabs are child
+ * routes. Which tabs a deployment carries is stated once, in deployment-tabs.ts, and both the bar
+ * and the routes are built from it. A deployment carries its own status and health, so there is no
+ * second request for them. The action bar holds the undeploy, and says "deleting" or "deleted"
+ * once that is what the deployment is.
  */
 @Component({
   selector: 'blcks-deployment-view',

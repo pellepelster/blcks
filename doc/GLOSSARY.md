@@ -128,7 +128,7 @@ stays as history, and nothing reconciles it again.
 **undeploy** - Remove the active deployment of a service from an environment. The
 deployment's own reconcile loop destroys its resources; the server stays. While
 the undeploy runs, the deployment takes no takeout, and no new deployment
-supersedes it. See [ADR 0001](adr/0001-undeploy-through-reconciliation.md).
+supersedes it.
 
 **deleted deployment** - A deployment whose undeploy is complete. It stays as
 history, like a superseded deployment, and the service can be deployed into the
@@ -333,7 +333,7 @@ hold their own secrets, so a rotation is always of one environment.
 out with. A deployment records it when it is made, in the same way that it
 records its configuration version. Everything that reads what a deployment runs
 reads the pinned generation, so a rotation does not reach a deployment that ran
-before it. See [ADR 0005](adr/0005-a-deployment-pins-the-secret-generations-it-rolled-out.md).
+before it.
 
 ## The provisioner
 

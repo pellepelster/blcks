@@ -33,11 +33,11 @@ export interface RotateChoice {
  * staging. An environment the service has never run in is shown and withdrawn, with the reason -
  * hiding it would leave the reader looking for it.
  *
- * Rotating rolls nothing out. A deployment keeps the secrets it was deployed with (ADR 0005), so
- * the service goes on running and answering as before, and the version the rotation writes is what
- * has to be deployed to put the new secrets in place. The dialog says so, because a reader who
- * stops after this button would otherwise believe the rotation is complete. The menu, the read
- * behind it and the dialog are {@link EnvironmentActionMenu}'s.
+ * Rotating rolls nothing out. A deployment keeps the secrets it was deployed with, so the service
+ * goes on running and answering as before, and the version the rotation writes is what has to be
+ * deployed to put the new secrets in place. The dialog says so, because a reader who stops after
+ * this button would otherwise believe the rotation is complete. The menu, the read behind it and
+ * the dialog are {@link EnvironmentActionMenu}'s.
  */
 @Component({
   selector: 'blcks-service-rotate-secrets',
