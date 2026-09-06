@@ -296,9 +296,11 @@ class PostgresqlStandaloneLibVirtIntegrationTest
 
             val deployed = deploy(api, registered.tenant, service, awaitBackupRepository(environment))
 
-            // the deployment landed in the added environment, and its machine is named after it
+            // the deployment landed in the added environment, and its machine is named after it -
+            // by the environment's resource id, which is what a provider is told rather than the
+            // name the console shows
             deployed.deployment.environment.name.name shouldBe environmentName
-            machineName(deployed) shouldContain environmentName
+            machineName(deployed) shouldContain deployed.deployment.environment.resourceId.id
 
             // the service now reports the machine its instance runs on, under the environment it
             // was deployed into - which is the machine the deployment created
@@ -751,7 +753,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
                 server,
                 // the unit is named for the instance, which carries the tenant and the environment
                 // as well as the service
-                unit = "postgresql@$VERSION-${ModelConstants.postgresInstanceId(deployment)}.service",
+                unit = "postgresql@$VERSION-${ModelConstants.postgresInstanceResourceName(deployment)}.service",
                 matching = { it.contains(READY_MESSAGE) },
                 // the severity postgres calls its ordinary one, arriving as a field rather than as
                 // text somebody has to scrape it back out of
@@ -865,7 +867,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
          */
         private fun takeBackup(deployed: Deployed) {
             val access = servers.sshAccess(deployed.server).shouldNotBeNull()
-            val stanza = ModelConstants.postgresInstanceId(deployed.deployment)
+            val stanza = ModelConstants.postgresInstanceResourceName(deployed.deployment)
 
             SSHClient(
                 access.host,
@@ -879,12 +881,14 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             }
         }
 
-        /** What the machine is called at the provider, which is what a destroy and a rebuild use. */
+        /**
+         * What the machine is called at its provider, which a destroy and a rebuild use. Made of
+         * resource ids, so it is not the readable name the console shows.
+         */
         private fun machineName(deployed: Deployed) =
-            ModelConstants.serverName(
-                deployed.deployment.environment.tenant.name,
-                deployed.deployment.environment.name,
-                deployed.deployment.service.name,
+            ModelConstants.serverResourceName(
+                deployed.deployment.environment,
+                deployed.deployment.server.shouldNotBeNull(),
             )
 
         /** A connection to the deployed instance; tls is off, the same way a client on the machine's network reaches it. */

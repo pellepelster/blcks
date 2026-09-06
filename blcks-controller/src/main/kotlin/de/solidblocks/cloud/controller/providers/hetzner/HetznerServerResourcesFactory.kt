@@ -35,11 +35,17 @@ class HetznerServerResourcesFactory(
     override val sshUser = "root"
 
     override fun create(request: ServerRequest): ServerResources {
-        val sshKey = HetznerSSHKey(request.name, request.sshPublicKey, emptyMap())
+        val sshKey = HetznerSSHKey(request.name, request.sshPublicKey, request.labels)
 
         // Every machine gets one, because every machine has a volume storage root: the data that
         // has to survive the machine cannot live on a disk that goes with it (see doc/architecture/STORAGE.md).
-        val volume = HetznerVolume(request.name, DEFAULT_LOCATION, ByteSize.fromGigabytes(DEFAULT_VOLUME_SIZE_GB))
+        val volume =
+            HetznerVolume(
+                request.name,
+                DEFAULT_LOCATION,
+                ByteSize.fromGigabytes(DEFAULT_VOLUME_SIZE_GB),
+                labels = request.labels,
+            )
 
         val server =
             HetznerServer(
@@ -56,6 +62,7 @@ class HetznerServerResourcesFactory(
                 sshKeys = setOf(sshKey.asLookup()),
                 volumes = setOf(volume.asLookup()),
                 dependsOn = setOf(sshKey, volume),
+                labels = request.labels,
                 // every apply reports the machine's address back to the entity it belongs to,
                 // which is what the health check and everything else reads it from
                 afterApplyCallback = { runtime ->
@@ -68,7 +75,10 @@ class HetznerServerResourcesFactory(
 
     override fun lookup(name: String) = HetznerServerLookup(name)
 
-    override fun networkResources(name: String) = listOf(HetznerNetwork(name, DEFAULT_NETWORK_IP_RANGE))
+    override fun networkResources(
+        name: String,
+        labels: Map<String, String>,
+    ) = listOf(HetznerNetwork(name, DEFAULT_NETWORK_IP_RANGE, labels))
 
     /** Hetzner serves the dns of a zone under the same token the machines come from. */
     override val hostsDns = true
@@ -82,7 +92,16 @@ class HetznerServerResourcesFactory(
         zone: String,
         recordName: String,
         serverName: String,
-    ) = listOf(HetznerDnsRecord(recordName, HetznerDnsZoneLookup(zone), listOf(HetznerServerLookup(serverName)), emptyList()))
+        labels: Map<String, String>,
+    ) = listOf(
+        HetznerDnsRecord(
+            recordName,
+            HetznerDnsZoneLookup(zone),
+            listOf(HetznerServerLookup(serverName)),
+            emptyList(),
+            labels = labels,
+        ),
+    )
 
     companion object {
         val DEFAULT_LOCATION = HetznerLocation.nbg1

@@ -3,6 +3,7 @@ package de.solidblocks.cloud.backend.environment
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.model.ModelConstants
+import de.solidblocks.cloud.model.ResourceLabels
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
@@ -50,9 +51,7 @@ class EnvironmentServiceResourceGroupTest
         }
 
         @Test
-        fun `an environment with a hetzner server provisions its network under the tenant and environment name`(
-            modelTestbed: ModelTestbed,
-        ) {
+        fun `an environment with a hetzner server provisions its network under its resource name`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
             val hetzner = modelTestbed.providersRepository.create("hetzner", "hetzner-cloud", adminPermissions())
             val serverType = modelTestbed.serverTypeFixture(hetzner).serverType
@@ -64,9 +63,13 @@ class EnvironmentServiceResourceGroupTest
             group.name shouldBe "environment-${fixture.environment.resourceId}"
             // one network for the provider, however many servers sit on it
             val network = group.resources.filterIsInstance<HetznerNetwork>().single()
-            network.name shouldBe ModelConstants.networkName(fixture.environment)
-            network.name shouldBe "${fixture.tenant.name.name}-${fixture.environment.name.name}"
+            network.name shouldBe ModelConstants.environmentResourceName(fixture.environment)
+            network.name shouldBe "${fixture.tenant.resourceId}-${fixture.environment.resourceId}"
             network.ipRange shouldBe "10.0.0.0/16"
+
+            // the name says nothing to whoever reads it at the provider, so the names travel
+            // beside it as labels
+            network.labels shouldBe ResourceLabels.environment(fixture.environment)
         }
 
         @Test
@@ -77,14 +80,20 @@ class EnvironmentServiceResourceGroupTest
             val group = environmentService.createResourceGroup(fixture.environment)
 
             val bucket = group.resources.filterIsInstance<AwsS3Bucket>().single()
-            bucket.name shouldBe ModelConstants.bucketName(fixture.environment)
-            bucket.name shouldBe "${fixture.tenant.name.name}-${fixture.environment.name.name}"
+            bucket.name shouldBe ModelConstants.environmentResourceName(fixture.environment)
+            bucket.name shouldBe "${fixture.tenant.resourceId}-${fixture.environment.resourceId}"
 
             val user = group.resources.filterIsInstance<AwsIamUser>().single()
             user.name shouldBe bucket.name
+            // an inline policy is a document below its user, and the pair is unique already
+            user.policyName shouldBe user.name
             // created after the bucket it is given access to, and given access to that one only
             user.dependsOn.map { it.name } shouldBe listOf(bucket.name)
             user.inlinePolicy shouldBe AwsIamPolicies.bucketWritePolicy(bucket.arn)
+
+            // both are tagged with what their name no longer says
+            bucket.labels shouldBe ResourceLabels.environment(fixture.environment)
+            user.labels shouldBe bucket.labels
         }
 
         @Test
@@ -106,7 +115,7 @@ class EnvironmentServiceResourceGroupTest
             val fixture = modelTestbed.tenantFixture()
             modelTestbed.providersRepository.create("aws-account", "aws", adminPermissions())
 
-            environmentService.backupBucket(fixture.environment)?.name shouldBe ModelConstants.bucketName(fixture.environment)
+            environmentService.backupBucket(fixture.environment)?.name shouldBe ModelConstants.environmentResourceName(fixture.environment)
         }
 
         /** No account, no bucket for any environment, so there is nothing to look up or to miss. */
@@ -144,7 +153,7 @@ class EnvironmentServiceResourceGroupTest
             secretService.create(SecretType.EnvironmentAwsAccessKeyId, fixture.environment.id, "AKIAEXAMPLE")
 
             environmentService.provisionedBackupBucket(fixture.environment)?.name shouldBe
-                ModelConstants.bucketName(fixture.environment)
+                ModelConstants.environmentResourceName(fixture.environment)
         }
 
         @Test

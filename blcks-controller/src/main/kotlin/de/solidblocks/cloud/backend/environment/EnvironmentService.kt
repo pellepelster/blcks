@@ -17,6 +17,7 @@ import de.solidblocks.cloud.controller.providers.aws.SolidblocksAwsConfiguration
 import de.solidblocks.cloud.controller.utils.throwIfInvalid
 import de.solidblocks.cloud.controller.utils.validateName
 import de.solidblocks.cloud.model.ModelConstants
+import de.solidblocks.cloud.model.ResourceLabels
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentsRepository
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
@@ -274,11 +275,12 @@ class EnvironmentService(
             throw IllegalStateException("${environment.logText()} has servers on more than one '$it' provider")
         }
 
-        val name = ModelConstants.networkName(environment)
+        val name = ModelConstants.environmentResourceName(environment)
+        val labels = ResourceLabels.environment(environment)
 
         return ResourceGroup(
             ModelConstants.resourceGroupName(environment),
-            providers.flatMap { serverResourcesFactoryRegistry.forProvider(it).networkResources(name) } +
+            providers.flatMap { serverResourcesFactoryRegistry.forProvider(it).networkResources(name, labels) } +
                 backupStorageResources(environment),
         )
     }
@@ -290,12 +292,20 @@ class EnvironmentService(
      * carry the same name.
      */
     private fun backupStorageResources(environment: EnvironmentEntity): List<BaseInfrastructureResource<*>> {
-        val bucket = backupBucket(environment)?.let { AwsS3Bucket(it.name, awsConfiguration.region) } ?: return emptyList()
+        val labels = ResourceLabels.environment(environment)
+        val bucket =
+            backupBucket(environment)?.let { AwsS3Bucket(it.name, awsConfiguration.region, labels = labels) }
+                ?: return emptyList()
         val name = bucket.name
 
         return listOf(
             bucket,
-            AwsIamUser(name, AwsIamPolicies.bucketWritePolicy(bucket.arn), dependsOn = setOf(bucket.asLookup())),
+            AwsIamUser(
+                name,
+                AwsIamPolicies.bucketWritePolicy(bucket.arn),
+                dependsOn = setOf(bucket.asLookup()),
+                labels = labels,
+            ),
         )
     }
 
@@ -310,7 +320,7 @@ class EnvironmentService(
      * as a loss.
      */
     fun backupBucket(environment: EnvironmentEntity): AwsS3BucketLookup? =
-        awsProviderService.provider()?.let { AwsS3BucketLookup(ModelConstants.bucketName(environment)) }
+        awsProviderService.provider()?.let { AwsS3BucketLookup(ModelConstants.environmentResourceName(environment)) }
 
     /**
      * The bucket [environment] was provisioned with, or null while it has none to lose.

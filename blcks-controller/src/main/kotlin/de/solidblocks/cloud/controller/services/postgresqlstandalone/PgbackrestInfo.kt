@@ -113,7 +113,7 @@ class PgbackrestInfo(
         private val mapper = ObjectMapper()
 
         /** The stanza of a deployment is the id its instance runs under on the server. */
-        fun stanza(deployment: DeploymentEntity) = ModelConstants.postgresInstanceId(deployment)
+        fun stanza(deployment: DeploymentEntity) = ModelConstants.postgresInstanceResourceName(deployment)
 
         /**
          * Reading the repository goes over the network to the blob store, so this is longer than

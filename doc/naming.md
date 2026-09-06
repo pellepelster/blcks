@@ -17,6 +17,7 @@ All the names below are made from one tenant, one environment and one service.
 | environment              | `default`     | `p8x4tw6c2nd5` |
 | service (`java-spring`)  | `shop`        | `r7yb1ks9mte4` |
 | deployment               | -             | `d2n5vq8hjw3x` |
+| server                   | `acme-default-shop-default-0` | `s5f1hd8pzq7r` |
 
 The root domain is `blcks.de` in prod and `blcks-test.de` in dev.
 
@@ -27,38 +28,62 @@ A name that a user types must have 3 to 64 characters, and must match
 `[a-z][a-z0-9-]*` (`NameValidators.kt`). The model accepts more characters
 (`EntityName.VALID_NAME`), because it must keep older rows readable.
 
+## Two families of name
+
+The suffix of the function says which family a name is in.
+
+- `<type>Name` is a name that a person reads. The console, the API and a log line
+  show it, and it is made of the names that a tenant gave.
+- `<type>ResourceName` is the name of a thing outside blcks: a bucket at AWS, a
+  server at hetzner, a linux account on a machine. It is made of resource ids only.
+  Thus it holds no name, and it does not change if a name changes.
+
+A resource id is a third thing, and `ModelConstants` does not make one.
+`blcks-base/src/main/kotlin/de/solidblocks/base/entities/ResourceIds.kt` gives one
+id to each entity, and `ModelConstants` only joins them.
+
+A name at a provider tells a person nothing. Thus each resource at AWS and at
+hetzner also carries [labels](#labels), which give the names.
+
 ## Where the names are made
 
 `blcks-model/src/main/kotlin/de/solidblocks/cloud/model/ModelConstants.kt` makes
 almost all of them. Do not assemble a name at a call site.
+`blcks-model/src/test/kotlin/de/solidblocks/cloud/model/ResourceNameTest.kt` holds
+each rule below with the name that it renders.
 
 | Function                          | Pattern                              | Example                                              |
 |-----------------------------------|--------------------------------------|------------------------------------------------------|
-| `environmentResourceId`           | `<tenant rid>-<env rid>`             | `k3m9qz1a7fv2-p8x4tw6c2nd5`                          |
-| `deploymentResourceId`            | `deployment-<env id>-<depl rid>`     | `deployment-k3m9qz1a7fv2-p8x4tw6c2nd5-d2n5vq8hjw3x`  |
-| `serviceResourceId`               | `<env rid>-<svc rid>`                | `p8x4tw6c2nd5-r7yb1ks9mte4`                          |
-| `postgresInstanceId`              | the same, with `_` in place of `-`   | `p8x4tw6c2nd5_r7yb1ks9mte4`                          |
+| `environmentResourceName`         | `<tenant rid>-<env rid>`             | `k3m9qz1a7fv2-p8x4tw6c2nd5`                          |
+| `serverResourceName`              | `<env resource name>-<server rid>`   | `k3m9qz1a7fv2-p8x4tw6c2nd5-s5f1hd8pzq7r`             |
+| `serviceResourceName`             | `<env rid>-<svc rid>`                | `p8x4tw6c2nd5-r7yb1ks9mte4`                          |
+| `postgresInstanceResourceName`    | the same, with `_` in place of `-`   | `p8x4tw6c2nd5_r7yb1ks9mte4`                          |
 | `serverName`                      | `<tenant>-<env>-<svc>-<role>-<index>`| `acme-default-shop-default-0`                        |
-| `networkName`                     | `<tenant>-<env>`                     | `acme-default`                                       |
-| `bucketName`                      | `<tenant>-<env>`                     | `acme-default`                                       |
-| `resourceGroupName(deployment)`   | `deployment-<rid>`                   | `deployment-d2n5vq8hjw3x`                            |
-| `resourceGroupName(environment)`  | `environment-<rid>`                  | `environment-p8x4tw6c2nd5`                           |
-| `resourceGroupName(server)`       | `server-<rid>`                       | `server-<server rid>`                                |
 | `serviceDomainName`               | `<svc>.<env>.<tenant>`               | `shop.default.acme`                                  |
 | `serviceDomain`                   | the same, with `.<root domain>`      | `shop.default.acme.blcks.de`                         |
 | `linkVariableName`                | `BLCKS_<TARGET>_[<SEGMENT>_]<VAR>`   | `BLCKS_SHOP_DB_ORDERS_PASSWORD`                      |
+| `resourceGroupName(deployment)`   | `deployment-<rid>`                   | `deployment-d2n5vq8hjw3x`                            |
+| `resourceGroupName(environment)`  | `environment-<rid>`                  | `environment-p8x4tw6c2nd5`                           |
+| `resourceGroupName(server)`       | `server-<rid>`                       | `server-<server rid>`                                |
 
-Two rules control the length and the characters:
+A provisioner resource group is a blcks thing, and no provider makes one. Thus
+`resourceGroupName` is in neither family.
 
-- `serviceResourceId` has two parts of 12 characters and one hyphen. Thus it has
+Three rules control the length and the characters:
+
+- A name at a provider starts with the tenant, because an S3 bucket name is unique
+  in all of AWS and not in one account. A name on a machine starts with the
+  environment, because it must stay short.
+- `serviceResourceName` has two parts of 12 characters and one hyphen. Thus it has
   25 characters, and it stays below the limit of 32 characters for a linux account
   name. The `java_service` role names the account after it.
-- `postgresInstanceId` uses `_`, because systemd changes a `-` in the instance part
-  of a template unit to a `/`. A `-` thus makes a path below `/etc/postgresql`
-  that cannot exist, and the instance does not start.
+- `postgresInstanceResourceName` uses `_`, because systemd changes a `-` in the
+  instance part of a template unit to a `/`. A `-` thus makes a path below
+  `/etc/postgresql` that cannot exist, and the instance does not start.
 
 `serviceDomainName` gives null if one of the three names is not a DNS label. blcks
-then deploys the service without a domain name.
+then deploys the service without a domain name. It stays a name and not a resource
+name, although a hetzner DNS record carries it: a tenant selects it and dials it.
 
 ## Host names
 
@@ -92,15 +117,99 @@ All three names can hold a `-`. Thus `pagesClaimingBucket` tries each `-` as the
 separator. blcks refuses a new page if any bucket that it would claim is not free.
 
 **Backup bucket and IAM user** of an environment at AWS
-(`EnvironmentService.backupStorageResources`):
+(`EnvironmentService.backupStorageResources`), from `environmentResourceName`:
 
 ```
-bucket      acme-default
-IAM user    acme-default
-IAM policy  acme-default-policy       (AwsIamUser.policyName)
+bucket      k3m9qz1a7fv2-p8x4tw6c2nd5
+IAM user    k3m9qz1a7fv2-p8x4tw6c2nd5
+IAM policy  k3m9qz1a7fv2-p8x4tw6c2nd5   (AwsIamUser.policyName)
 ```
 
-One writer belongs to one bucket. Thus the two have the same name.
+One writer belongs to one bucket, and one bucket belongs to one environment. Thus
+the three have the same name. The policy is an inline policy below its user, and
+the pair is unique. Thus the policy needs no suffix, and AWS cannot tag it - the
+tags of the user hold for it.
+
+## Machines at a provider
+
+A machine carries two names. `serverName` is the readable one, and the console,
+the API and a log line show it. `serverResourceName` is the one that a provider
+gets, and it holds resource ids only.
+
+```
+hetzner server    k3m9qz1a7fv2-p8x4tw6c2nd5-s5f1hd8pzq7r
+hetzner ssh key   the same name
+hetzner volume    the same name
+hetzner network   k3m9qz1a7fv2-p8x4tw6c2nd5   (environmentResourceName)
+
+libvirt domain    k3m9qz1a7fv2-p8x4tw6c2nd5-s5f1hd8pzq7r
+```
+
+The ssh key and the volume of a machine take the name of the machine. Hetzner
+installs a key only at the creation of a server, and each machine has one volume.
+
+`LibvirtWrapper` makes each other name on the host from the domain name:
+
+```
+overlay disk       <name>.qcow2
+data disk          <name>-data.qcow2
+cloud-init seed    <name>-seed.iso
+instance-id        <name>
+local-hostname     <name>
+```
+
+A provider makes this name the host name of the machine. The name has 38
+characters and is a DNS label, thus a host name can hold it.
+
+## Labels
+
+Each resource at AWS and at hetzner carries labels. AWS says tag and hetzner says
+label; the thing is the same, and both take the map that
+`blcks-model/src/main/kotlin/de/solidblocks/cloud/model/ResourceLabels.kt` renders.
+`ResourceLabelKeys` in `blcks-api` holds the keys.
+
+The name of a resource gives no name of an entity. The labels give them, each as
+the name that a person reads and as the resource id that blcks addresses it by.
+
+| Key                                | Value             |
+|------------------------------------|-------------------|
+| `blcks.de/tenant-name`             | `acme`            |
+| `blcks.de/tenant-resource-id`      | `k3m9qz1a7fv2`    |
+| `blcks.de/environment-name`        | `default`         |
+| `blcks.de/environment-resource-id` | `p8x4tw6c2nd5`    |
+| `blcks.de/service-name`            | `shop`            |
+| `blcks.de/service-resource-id`     | `r7yb1ks9mte4`    |
+| `blcks.de/deployment-resource-id`  | `d2n5vq8hjw3x`    |
+
+The keys that a resource carries follow the thing that makes it:
+
+| Resource                        | Made in                              | Keys                        |
+|---------------------------------|--------------------------------------|-----------------------------|
+| AWS bucket, AWS IAM user        | `EnvironmentService`                 | tenant, environment         |
+| hetzner network                 | `EnvironmentService`                 | tenant, environment         |
+| hetzner server, ssh key, volume | `ServerService`                      | tenant, environment, service|
+| hetzner DNS record              | `JavaSpringService`                  | tenant, environment, service, deployment |
+
+A machine gets no deployment key. A placement slot lives longer than a rollout.
+Thus a deployment id on a machine becomes old, and each rollout would report a
+change.
+
+A machine that fills no slot of a service - one that a tenant made outside a
+deployment - carries the keys of its environment only.
+
+A label value has a maximum of 63 characters and must not end with `-`, `.` or
+`_`. This is the hetzner limit, and it is lower than the AWS limit. A name in the
+model can have 255 characters. Thus `ResourceLabelKeys.labelValue` cuts a value.
+Two resources with the same cut value still have different names.
+
+A resource that gives no labels keeps the labels that it has. Thus a test that
+labels a bucket itself does not lose its labels to an apply.
+
+The two labels `blcks.de/ssh-keys` and `blcks.de/user-data` are different. The
+hetzner provisioner writes them for itself, to record what a server was made with.
+
+The libvirt provisioner has no labels. A libvirt domain thus carries the names in
+neither its name nor a label.
 
 ## Paths
 
@@ -129,7 +238,7 @@ A user downloads a takeout with the name
 
 ## Names on a machine
 
-**`java_service`** uses `serviceResourceId` as `java_service_id` for all of these:
+**`java_service`** uses `serviceResourceName` as `java_service_id` for all of these:
 
 ```
 linux user and group   p8x4tw6c2nd5-r7yb1ks9mte4
@@ -140,7 +249,7 @@ systemd unit           /etc/systemd/system/<id>.service
 caddy site             /etc/caddy/conf.d/<id>.caddy
 ```
 
-**`postgres_standalone`** uses `postgresInstanceId` as
+**`postgres_standalone`** uses `postgresInstanceResourceName` as
 `postgres_standalone_instance_id`:
 
 ```
@@ -230,10 +339,6 @@ answer below that node. Thus a tenant cannot have the name `internal`.
 
 ## Known risks
 
-- The backup bucket of an environment is `<tenant>-<environment>`, and it has no
-  prefix for the installation. An S3 bucket name is unique in all of AWS. Two
-  installations with a tenant of the same name thus want the same bucket, and the
-  second installation does not get it. `ModelConstants.bucketName` records this.
 - Two comments give an older form of the page bucket name, with two parts:
   `PageBucketAccessCallback.kt` and `PageBucketPathResolver.kt`. The code makes a
   name with three parts.

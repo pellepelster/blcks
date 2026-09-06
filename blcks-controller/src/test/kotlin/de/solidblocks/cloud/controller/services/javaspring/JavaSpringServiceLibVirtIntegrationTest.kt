@@ -393,7 +393,7 @@ class JavaSpringServiceLibVirtIntegrationTest
                 server,
                 // the unit the java_service role installs is named after the deployment, so it
                 // carries the environment as well as the service
-                unit = "${ModelConstants.serviceResourceId(deployment)}.service",
+                unit = "${ModelConstants.serviceResourceName(deployment)}.service",
             )
 
             metricsStore.verifyHostMetricsShipped(deployment, server)

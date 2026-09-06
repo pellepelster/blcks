@@ -15,6 +15,7 @@ import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.model.ModelConstants.serverName
+import de.solidblocks.cloud.model.ModelConstants.serverResourceName
 import de.solidblocks.cloud.model.ansible.AnsibleEventsRepository
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.deployments.DeploymentStatus
@@ -284,7 +285,10 @@ abstract class ServiceDeploymentIntegrationTestBase(
                 .get(DeploymentId(UUID.fromString(deployment["id"].asText())), adminPermissions())
                 .shouldNotBeNull()
         val machineName =
-            serverName(deploymentEntity.environment.tenant.name, deploymentEntity.environment.name, deploymentEntity.service.name)
+            serverResourceName(
+                deploymentEntity.environment,
+                deploymentEntity.server.shouldNotBeNull(),
+            )
         createdServers.add(machineName)
         createdDeployments.add(deploymentEntity)
 

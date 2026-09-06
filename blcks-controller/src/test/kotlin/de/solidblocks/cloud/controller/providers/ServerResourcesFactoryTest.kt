@@ -18,6 +18,7 @@ import de.solidblocks.provisioner.hetzner.cloud.dnsrecord.HetznerDnsRecord
 import de.solidblocks.provisioner.hetzner.cloud.network.HetznerNetwork
 import de.solidblocks.provisioner.hetzner.cloud.server.HetznerServer
 import de.solidblocks.provisioner.hetzner.cloud.ssh.HetznerSSHKey
+import de.solidblocks.provisioner.hetzner.cloud.volume.HetznerVolume
 import de.solidblocks.provisioner.libvirt.LibvirtVm
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -57,8 +58,10 @@ class ServerResourcesFactoryTest {
         name: String,
         typeName: String,
         providerType: String,
+        labels: Map<String, String> = LABELS,
     ) = ServerRequest(
         name,
+        labels,
         serverId,
         serverType(typeName, providerType),
         sshPublicKey = "ssh-ed25519 AAAA public",
@@ -136,7 +139,10 @@ class ServerResourcesFactoryTest {
 
     @Test
     fun `hetzner contributes a network for an environment`() {
-        val network = HetznerServerResourcesFactory(mock()).networkResources("tenant-default").filterIsInstance<HetznerNetwork>().single()
+        val network =
+            HetznerServerResourcesFactory(
+                mock(),
+            ).networkResources("tenant-default", LABELS).filterIsInstance<HetznerNetwork>().single()
 
         network.name shouldBe "tenant-default"
         network.ipRange shouldBe "10.0.0.0/16"
@@ -144,7 +150,7 @@ class ServerResourcesFactoryTest {
 
     @Test
     fun `libvirt contributes nothing for an environment's network`() {
-        LibvirtServerResourcesFactory(mock()).networkResources("tenant-default").shouldBeEmpty()
+        LibvirtServerResourcesFactory(mock()).networkResources("tenant-default", LABELS).shouldBeEmpty()
     }
 
     @Test
@@ -152,7 +158,7 @@ class ServerResourcesFactoryTest {
         val factory = HetznerServerResourcesFactory(mock())
         val record =
             factory
-                .dnsRecordResources("blcks.de", "app.default.acme", "machine")
+                .dnsRecordResources("blcks.de", "app.default.acme", "machine", LABELS)
                 .filterIsInstance<HetznerDnsRecord>()
                 .single()
 
@@ -174,7 +180,7 @@ class ServerResourcesFactoryTest {
 
     @Test
     fun `libvirt publishes no name for a machine that has no public address`() {
-        LibvirtServerResourcesFactory(mock()).dnsRecordResources("blcks.de", "app.default.acme", "machine").shouldBeEmpty()
+        LibvirtServerResourcesFactory(mock()).dnsRecordResources("blcks.de", "app.default.acme", "machine", LABELS).shouldBeEmpty()
     }
 
     @Test
@@ -182,6 +188,26 @@ class ServerResourcesFactoryTest {
         shouldThrow<IllegalArgumentException> {
             HetznerServerResourcesFactory(mock()).create(request("machine", "not-a-size", "hetzner-cloud"))
         }
+    }
+
+    @Test
+    fun `hetzner labels the machine and everything made beside it`() {
+        val resources = HetznerServerResourcesFactory(mock()).create(request("machine", "CX23", "hetzner-cloud"))
+
+        // the name at the provider is made of resource ids, so what a person reads is in the
+        // labels - and it is on every resource of the machine, not only on the machine
+        resources.resources
+            .filterIsInstance<HetznerServer>()
+            .single()
+            .labels shouldBe LABELS
+        resources.resources
+            .filterIsInstance<HetznerSSHKey>()
+            .single()
+            .labels shouldBe LABELS
+        resources.resources
+            .filterIsInstance<HetznerVolume>()
+            .single()
+            .labels shouldBe LABELS
     }
 
     @Test
@@ -195,5 +221,10 @@ class ServerResourcesFactoryTest {
         shouldThrow<IllegalStateException> {
             registry.forProvider(ProviderEntity(ProviderId(newId()), ProviderName("dns"), "dns-only"))
         }
+    }
+
+    companion object {
+        /** Stands for what `ResourceLabels` renders; this test is about what carries them. */
+        private val LABELS = mapOf("blcks.de/tenant-name" to "acme", "blcks.de/environment-name" to "default")
     }
 }

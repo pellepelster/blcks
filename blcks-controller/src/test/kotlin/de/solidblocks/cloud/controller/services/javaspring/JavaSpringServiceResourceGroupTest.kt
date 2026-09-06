@@ -108,9 +108,11 @@ class JavaSpringServiceResourceGroupTest
             storage.volumeDir shouldBe ModelConstants.storageRoot(StorageType.VOLUME)
             storage.localDir shouldBe ModelConstants.storageRoot(StorageType.LOCAL)
             applied.indexOf(storage) shouldBeLessThan applied.indexOfFirst { it is VectorServiceRole }
+            // the machine is looked up by the name the provider knows it under, which is made of
+            // resource ids - the same name the server's own group provisioned it with
             roles.server
                 .shouldBeInstanceOf<LibvirtVmLookup>()
-                .name shouldBe fixture.server.name.name
+                .name shouldBe ModelConstants.serverResourceName(fixture.server)
             // resolved when the roles run, not read while the group is built
             roles.sshPrivateKey.type shouldBe SecretType.ServerSshPrivateKey
             roles.sshPrivateKey.scope shouldBe fixture.server.id
@@ -590,7 +592,7 @@ class JavaSpringServiceResourceGroupTest
             // qualified by the environment's, so two services on one machine cannot claim the
             // same unit, account or /opt directory. Two segments of 12 and one separator: the
             // account it runs as is named the same, and linux caps that at 32 characters
-            vector.units shouldBe listOf("${ModelConstants.serviceResourceId(deployment)}.service")
+            vector.units shouldBe listOf("${ModelConstants.serviceResourceName(deployment)}.service")
             vector.units.single().removeSuffix(".service") shouldBe
                 "${fixture.environment.resourceId}-${fixture.service.resourceId}"
             vector.tenantResourceId shouldBe fixture.tenant.resourceId
