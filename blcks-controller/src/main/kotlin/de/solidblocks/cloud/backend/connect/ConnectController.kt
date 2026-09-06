@@ -60,9 +60,12 @@ class ConnectController(
         ApiResponse(responseCode = "200", description = "Where to connect, and whether the device is installed yet"),
         ApiResponse(
             responseCode = "400",
-            description = "The service is not deployed, the environment is ambiguous, or the key is not a wireguard key",
+            description =
+                "The service is not deployed, its type exports no ports, the environment is ambiguous or not one it " +
+                    "runs in, the deployment is not reachable yet, or the key is not a wireguard key",
             content = [Content(schema = Schema(implementation = ValidationErrorResponse::class))],
         ),
+        ApiResponse(responseCode = "404", description = "No such service", content = [Content()]),
     )
     fun connect(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,

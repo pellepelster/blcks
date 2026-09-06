@@ -22,22 +22,18 @@ class ApiExceptionHandler {
         ValidationErrorResponse(exception.errors.map { it.toResponse() })
 
     /**
-     * A rejected argument is a bad request, wherever it was raised - a service guard
-     * ("unknown server type '…'"), or a `require` in the model. Handled centrally so
-     * every endpoint answers the same way; without it each controller had to wrap its
-     * service calls to avoid a 500, and the ones that did not returned one.
+     * An entity a service resolved is not there, so the request is answered the way a controller
+     * answers one whose path names an entity it cannot see.
      *
-     * The message is not attributable to a request field, so it is reported unbound
-     * (empty `field`), the same shape [ValidationErrorsException] produces.
+     * There is deliberately no handler for `IllegalArgumentException`: one used to map every
+     * rejected argument to a 400 carrying its message, which turned a `require` guarding an
+     * internal invariant into a client error and made an unknown entity a 400 here and a 404
+     * everywhere else. Invalid input is reported as a [ValidationErrorsException] with a code, an
+     * unknown entity as an [EntityNotFoundException], and what is left is a bug and answers 500.
      */
-    @ExceptionHandler(IllegalArgumentException::class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    fun handleIllegalArgument(exception: IllegalArgumentException): ValidationErrorResponse =
-        ValidationErrorResponse(
-            listOf(
-                ErrorMessage(ErrorCodes.INVALID_REQUEST, "", exception.message ?: "invalid request").toResponse(),
-            ),
-        )
+    @ExceptionHandler(EntityNotFoundException::class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    fun handleNotFound(exception: EntityNotFoundException) = Unit
 
     // A conflict, not a bad request: the superseded deployment's run is still in flight and the
     // same call succeeds once it stopped.

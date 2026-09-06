@@ -68,17 +68,15 @@ range validator (PR #54). Remove an item when it is fixed.
   `applicationContext.getBean(...)` for each call in `credentials()`. The diff
   jobs carry `@Component` and the apply jobs do not, although Quartz builds both
   through the Spring job factory.
-- **`ApiExceptionHandler` answers 400 for every `IllegalArgumentException`**,
-  and puts its message in the response. A `require` in a library then reads as a
-  validation error of the request.
 - **`ServiceService.delete` reads a state out of a bare `IllegalStateException`**
   of the repository, and maps it to `SERVICE_DEPLOYED`.
 - **`JavaSpringService` names `PostgresqlStandaloneService.TYPE`** as the only
   target type a link can have. The registry knows which types offer link
   variable groups.
-- **The admin endpoints take names and types unchecked.**
+- **The admin endpoints take types unchecked.**
   `AdminController.createProvider` takes any `type`. A server type whose name is
-  not a `HetznerServerType` is accepted, and fails first in the apply job.
+  not a `HetznerServerType` is accepted, and fails first in the apply job. The
+  names themselves are checked.
 
 ## Dead code and small items
 

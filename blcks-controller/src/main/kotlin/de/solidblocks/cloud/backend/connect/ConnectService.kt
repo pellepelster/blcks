@@ -1,5 +1,7 @@
 package de.solidblocks.cloud.backend.connect
 
+import de.solidblocks.base.ErrorCodes
+import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.entities.ConnectDeviceId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantId
@@ -10,6 +12,10 @@ import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
 import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.service.model.ServiceConnectPort
+import de.solidblocks.cloud.controller.utils.EntityNotFoundException
+import de.solidblocks.cloud.controller.utils.ValidationErrorsException
+import de.solidblocks.cloud.controller.utils.throwIfInvalid
+import de.solidblocks.cloud.controller.utils.validateEntityName
 import de.solidblocks.cloud.model.connect.ConnectDeviceEntity
 import de.solidblocks.cloud.model.connect.ConnectDevicesRepository
 import de.solidblocks.cloud.model.connect.ConnectNetwork
@@ -182,27 +188,44 @@ class ConnectService(
         deviceName: String,
         permissions: ResourcePermissions,
     ): ConnectAccess {
-        WireguardKeys.requireValidKey(publicKey)
+        // The key is what the device says it is; a malformed one would otherwise be found by
+        // wg-quick on the machine long after the request that carried it. Reported without the key
+        // in it - the caller sent it and can see what it sent.
+        if (!WireguardKeys.isValidKey(publicKey)) {
+            throw invalid(ErrorCodes.INVALID_VALUE, PUBLIC_KEY_FIELD, "'publicKey' is not a wireguard key")
+        }
+
+        // The device names itself, and the name is stored as an entity name - so it is checked
+        // here rather than by the repository, where a refusal is a broken invariant.
+        validateEntityName(DEVICE_NAME_FIELD, deviceName).throwIfInvalid()
 
         val resolvedService =
             serviceService.get(service, permissions)
-                ?: throw IllegalArgumentException("unknown service '${service.uuid}'")
+                ?: throw EntityNotFoundException("unknown service '${service.uuid}'")
 
+        // The same answer [info] gives for it: a stored service whose type no manager claims is
+        // one nothing here can say anything about.
         val manager =
             serviceManagerRegistry.byType(resolvedService.type)
-                ?: throw IllegalArgumentException("service type '${resolvedService.type}' is not known here")
+                ?: throw EntityNotFoundException("service type '${resolvedService.type}' is not known here")
 
         // Before anything about machines: a type that exports nothing has no tunnel worth opening
         // however well it is deployed, and saying so beats blaming a machine it is never going to
         // have - `pages` serves through the ingress and owns none.
         val ports = manager.connectPorts(resolvedService, serviceService.getConfiguration(service, permissions).orEmpty())
         if (ports.isEmpty()) {
-            throw IllegalArgumentException("service type '${resolvedService.type}' exports no ports to connect to")
+            throw invalid(
+                ErrorCodes.CONNECT_NOT_SUPPORTED,
+                "",
+                "service type '${resolvedService.type}' exports no ports to connect to",
+            )
         }
 
         val deployments = deploymentService.listActive(service, permissions)
         if (deployments.isEmpty()) {
-            throw IllegalArgumentException(
+            throw invalid(
+                ErrorCodes.NO_ACTIVE_DEPLOYMENT,
+                "",
                 "${resolvedService.logText()} is not deployed anywhere, so there is nothing to connect to",
             )
         }
@@ -211,27 +234,39 @@ class ConnectService(
             when {
                 environmentName != null ->
                     deployments.firstOrNull { it.environment.name.name == environmentName }
-                        ?: throw IllegalArgumentException(
+                        ?: throw invalid(
+                            ErrorCodes.SERVICE_NOT_IN_ENVIRONMENT,
+                            ENVIRONMENT_FIELD,
                             "${resolvedService.logText()} is not deployed in environment '$environmentName', only in " +
                                 deployments.joinToString(", ") { "'${it.environment.name.name}'" },
                         )
 
                 deployments.size == 1 -> deployments.single()
 
+                // The environment is optional only while there is one to pick; with several it is
+                // a field the request left out rather than a value it got wrong.
                 else ->
-                    throw IllegalArgumentException(
+                    throw invalid(
+                        ErrorCodes.REQUIRED,
+                        ENVIRONMENT_FIELD,
                         "${resolvedService.logText()} is deployed in more than one environment, name one of " +
                             deployments.joinToString(", ") { "'${it.environment.name.name}'" },
                     )
             }
 
+        // What follows is the rollout on its way up rather than anything the request got wrong, so
+        // it reads as "not yet" and the same call succeeds once the machine is there.
         val serverReference =
             deployment.server
-                ?: throw IllegalArgumentException("${deployment.logText()} has no machine yet, try again once it is up")
+                ?: throw invalid(
+                    ErrorCodes.CONNECT_NOT_READY,
+                    "",
+                    "${deployment.logText()} has no machine yet, try again once it is up",
+                )
 
         val view =
             serverService.get(serverReference.id, permissions)
-                ?: throw IllegalArgumentException("${deployment.logText()} references a machine that is not visible")
+                ?: throw IllegalStateException("${deployment.logText()} references a machine that is not visible")
 
         val server =
             view.server as? EnvironmentServerEntity
@@ -239,12 +274,19 @@ class ConnectService(
 
         val endpointHost =
             server.ipAddressV4
-                ?: throw IllegalArgumentException("${server.logText()} has no address yet, try again once it is up")
+                ?: throw invalid(
+                    ErrorCodes.CONNECT_NOT_READY,
+                    "",
+                    "${server.logText()} has no address yet, try again once it is up",
+                )
 
         val serverPublicKey =
             serverService.wireguardPublicKey(server.id, permissions)
-                ?: throw IllegalArgumentException(
-                    "${server.logText()} has no wireguard key; it was created before connect existed",
+                ?: throw invalid(
+                    ErrorCodes.CONNECT_NOT_READY,
+                    "",
+                    "${server.logText()} has no wireguard key; it was created before connect existed, " +
+                        "so it takes a redeployment to get one",
                 )
 
         val known = repository.getByPublicKey(tenant, publicKey, permissions)
@@ -298,5 +340,18 @@ class ConnectService(
     ): Boolean {
         val applied = serverService.wireguardPeersApplied(server.id, permissions) ?: return false
         return !applied.isBefore(device.created)
+    }
+
+    /** One unbound or field-bound validation error, which is how [connect] refuses a request. */
+    private fun invalid(
+        code: ErrorCodes,
+        field: String,
+        message: String,
+    ) = ValidationErrorsException(listOf(ErrorMessage(code, field, message)))
+
+    companion object {
+        private const val PUBLIC_KEY_FIELD = "publicKey"
+        private const val ENVIRONMENT_FIELD = "environment"
+        private const val DEVICE_NAME_FIELD = "deviceName"
     }
 }

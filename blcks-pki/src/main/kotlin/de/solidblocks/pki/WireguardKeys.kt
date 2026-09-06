@@ -44,6 +44,18 @@ object WireguardKeys {
     }
 
     /**
+     * The same check as [requireValidKey], as an answer rather than as a throw. For a caller that
+     * takes the key from a request and has to report a bad one as invalid input of its own.
+     */
+    fun isValidKey(key: String): Boolean =
+        try {
+            requireValidKey(key)
+            true
+        } catch (e: IllegalArgumentException) {
+            false
+        }
+
+    /**
      * The bit pattern curve25519 requires of a scalar: the low three bits cleared so it is a
      * multiple of the cofactor, and the high bits fixed so every key is the same length. X25519
      * clamps a scalar as it reads it, so this changes no result - it makes the stored key the one

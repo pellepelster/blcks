@@ -112,6 +112,15 @@ enum class ErrorCodes {
     /** The service type has no takeout of its own. */
     TAKEOUT_NOT_SUPPORTED,
 
+    /** The service type exports no ports, so there is no tunnel to it worth opening. */
+    CONNECT_NOT_SUPPORTED,
+
+    /**
+     * The service is connectable, but its deployment is not reachable yet - it has no machine, the
+     * machine has no address, or the machine holds no wireguard identity.
+     */
+    CONNECT_NOT_READY,
+
     /** The service type keeps no secrets of its own, so there is nothing to rotate. */
     SECRET_ROTATION_NOT_SUPPORTED,
 
