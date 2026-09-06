@@ -49,6 +49,7 @@ abstract class BaseEntityStatusJob<T, ID, S>(
     ): Boolean {
         val current = entityStatusService.latest(entity)?.status
         if (current != null && current !in runOnStatuses) {
+            logger.debug { "not running for ${entity.logText()}, it is '$current'" }
             return true
         }
 
@@ -69,6 +70,20 @@ abstract class BaseEntityStatusJob<T, ID, S>(
                 logger.error(e) { "failed to execute job for ${entity.logText()}" }
                 errorStatus
             }
+
+        // Read again, because the work can take minutes: an entity that moved to a status this job
+        // does not run on meanwhile belongs to whoever moved it, and this run's result is about the
+        // state from before that. Writing it would undo the move - a diff that started just before
+        // an apply took the entity would overwrite 'working' with what it found half-applied.
+        // Cannot trip on this job's own [runningStatus], which init requires to be in the gate.
+        val latest = entityStatusService.latest(entity)?.status
+        if (latest != null && latest !in runOnStatuses) {
+            logger.info { "discarding '$status' for ${entity.logText()}, it moved to '$latest' while the job ran" }
+            // Including the follow-up the run handed over - a diff that is not recorded must not
+            // schedule the apply it would have asked for.
+            dropAfterUnlock()
+            return true
+        }
 
         if (current != status) {
             onStatusChange(entity, current, status, jobData)

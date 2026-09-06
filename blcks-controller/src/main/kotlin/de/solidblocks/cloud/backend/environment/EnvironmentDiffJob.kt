@@ -28,6 +28,7 @@ class EnvironmentDiffJob(
         EnvironmentDiffJob::class,
         EnvironmentStatus.ok,
         EnvironmentStatus.pending,
+        EnvironmentStatus.working,
         EnvironmentStatus.error,
     ) {
     override fun createResourceGroup(entity: EnvironmentEntity) = service.createResourceGroup(entity)

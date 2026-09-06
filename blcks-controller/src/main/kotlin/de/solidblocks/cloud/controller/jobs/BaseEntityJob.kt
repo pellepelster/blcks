@@ -173,6 +173,14 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
     }
 
     /**
+     * Drops what [afterUnlock] collected, for a run whose result is thrown away - the follow-up
+     * work was handed over on behalf of a result that is not going to be recorded.
+     */
+    protected fun dropAfterUnlock() {
+        afterUnlock.clear()
+    }
+
+    /**
      * Whether the parent's health lets this run start. A job that changes the entity needs a parent
      * that is healthy right now; [BaseHealthCheckJob] relaxes this to "was healthy at least once".
      * Logs its own reason, so a skipped run says what it looked at.
