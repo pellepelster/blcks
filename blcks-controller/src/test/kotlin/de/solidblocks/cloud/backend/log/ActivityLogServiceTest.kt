@@ -154,4 +154,19 @@ class ActivityLogServiceTest
 
             activityLogService.logs(adminPermissions(), tenant.id).entries.forEach { it.actor shouldBe user.id }
         }
+
+        @Test
+        fun `logs refuses a page out of range`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+
+            shouldThrow<IllegalArgumentException> {
+                activityLogService.logs(adminPermissions(), tenant.id, page = -1)
+            }
+            shouldThrow<IllegalArgumentException> {
+                activityLogService.logs(adminPermissions(), tenant.id, pageSize = 0)
+            }
+            shouldThrow<IllegalArgumentException> {
+                activityLogService.logs(adminPermissions(), tenant.id, pageSize = ActivityLogService.MAX_PAGE_SIZE + 1)
+            }
+        }
     }

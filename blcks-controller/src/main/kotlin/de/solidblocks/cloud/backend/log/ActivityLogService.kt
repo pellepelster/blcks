@@ -78,7 +78,13 @@ class ActivityLogService(
             result
         }
 
-    /** [environment] narrows the log to one environment; see `ActivityLogsRepository.list`. */
+    /**
+     * [environment] narrows the log to one environment; see `ActivityLogsRepository.list`.
+     *
+     * [page] is 0-based and [pageSize] is held to [MAX_PAGE_SIZE]: both go to the query as its
+     * offset and its limit, so an unbounded value is an unbounded read. A caller that hands over
+     * a value out of that range gets an [IllegalArgumentException]; the controller answers 400.
+     */
     fun logs(
         permissions: ResourcePermissions,
         id: EntityId,
@@ -86,7 +92,12 @@ class ActivityLogService(
         pageSize: Int = DEFAULT_PAGE_SIZE,
         since: Instant? = null,
         environment: EnvironmentId? = null,
-    ): ActivityLogPage = activityLogsRepository.list(permissions, id, page, pageSize, since, environment)
+    ): ActivityLogPage {
+        require(page >= 0) { "page must not be negative" }
+        require(pageSize in 1..MAX_PAGE_SIZE) { "page size must be between 1 and $MAX_PAGE_SIZE" }
+
+        return activityLogsRepository.list(permissions, id, page, pageSize, since, environment)
+    }
 
     private fun currentActor(): UserId? {
         val authentication = SecurityContextHolder.getContext().authentication ?: return null
@@ -96,6 +107,13 @@ class ActivityLogService(
 
     companion object {
         const val DEFAULT_PAGE = 0
+
         const val DEFAULT_PAGE_SIZE = 50
+
+        /**
+         * The most root entries one page holds. Lower than the deployment log's bound because a
+         * root entry brings its whole sub-entry tree with it, so a page is more rows than its size.
+         */
+        const val MAX_PAGE_SIZE = 200
     }
 }
