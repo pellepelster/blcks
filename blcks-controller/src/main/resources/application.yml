@@ -67,6 +67,16 @@ solidblocks:
     data-dir: ${BLCKS_S3_ROOT:/storage/volume/data}
     data-dir-web: ${BLCKS_S3_DATA_DIR_WEB:/storage/volume/data}
 
+# Deployed, this application is a container that only caddy can reach, so the peer of every
+# request is the proxy and not the caller. `native` makes tomcat replace the peer with the
+# address caddy forwards, which is what the sign-up rate limits count per. It is tomcat's own
+# valve rather than the framework filter on purpose: the valve reads a forwarded address only
+# when the peer is one of `server.tomcat.remoteip.internal-proxies` - private ranges and
+# loopback by default, which is every way this application is reached - while the filter would
+# believe a header from anyone. Also makes a request that arrived over https look like one.
+server:
+  forward-headers-strategy: native
+
 # Actuator on its own port (binds all interfaces): never proxied nor published,
 # so /actuator/health is reachable for caddy's upstream health checks over the
 # container network but not from the outside. 8090 avoids the local stack's

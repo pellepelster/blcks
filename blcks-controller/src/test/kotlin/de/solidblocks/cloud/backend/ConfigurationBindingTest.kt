@@ -3,13 +3,16 @@ package de.solidblocks.cloud.backend
 import de.solidblocks.base.SolidblocksAddressesConfiguration
 import de.solidblocks.base.SolidblocksApiAddresses
 import de.solidblocks.base.SolidblocksTakeoutConfiguration
+import de.solidblocks.cloud.backend.ratelimit.RateLimit
 import de.solidblocks.cloud.controller.jobs.DisableJobs
+import de.solidblocks.cloud.controller.tenant.register.RegistrationProperties
 import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.test.context.ActiveProfiles
+import java.time.Duration
 
 /**
  * The prefixes the addresses and takeout settings moved to, asserted against values only this
@@ -30,6 +33,8 @@ import org.springframework.test.context.ActiveProfiles
         "BLCKS_CONTROLLER_IP_ADDRESSES_V4=198.51.100.7",
         "solidblocks.takeout.interval=11",
         "solidblocks.takeout.retention-days=3",
+        "solidblocks.registration.rate-limit.register.capacity=7",
+        "solidblocks.registration.rate-limit.register.window=2h",
     ],
 )
 @ActiveProfiles(TEST_PROFILE)
@@ -40,6 +45,7 @@ class ConfigurationBindingTest
         private val addresses: SolidblocksAddressesConfiguration,
         private val apiAddresses: SolidblocksApiAddresses,
         private val takeout: SolidblocksTakeoutConfiguration,
+        private val registration: RegistrationProperties,
     ) {
         @Test
         fun `the addresses bind from the variables a deployed environment sets`() {
@@ -65,5 +71,16 @@ class ConfigurationBindingTest
             takeout.interval shouldBe 11
             takeout.retentionDays shouldBe 3
             takeout.staleMinutes shouldBe 60
+        }
+
+        /**
+         * A limit is two values under a name of its own, which is a shape a mistyped key binds
+         * nothing of - and a limit that binds nothing is not an error anywhere, it is the default.
+         * The local profile raises all five of them this way (application-local.yml).
+         */
+        @Test
+        fun `a registration limit binds under solidblocks registration rate-limit`() {
+            registration.rateLimit.register shouldBe RateLimit(7, Duration.ofHours(2))
+            registration.rateLimit.registerPerEmail shouldBe RegistrationProperties.RateLimits().registerPerEmail
         }
     }
