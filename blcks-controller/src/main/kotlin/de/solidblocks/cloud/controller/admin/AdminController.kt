@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.admin
 
+import de.solidblocks.base.entities.EntityName
 import de.solidblocks.base.entities.ProviderName
 import de.solidblocks.base.entities.ServerName
 import de.solidblocks.base.entities.ServerTypeName
@@ -96,7 +97,7 @@ class AdminController(
         @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
         @PathVariable name: String,
     ) {
-        if (!tenantService.delete(TenantName(name))) {
+        if (!tenantService.delete(named(name, ::TenantName))) {
             throw ResponseStatusException(HttpStatus.NOT_FOUND)
         }
     }
@@ -124,7 +125,7 @@ class AdminController(
         @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
         @PathVariable name: String,
     ): AdminProviderResponse =
-        providerService.getByName(ProviderName(name), adminPermissions())?.toResponse()
+        providerService.getByName(named(name, ::ProviderName), adminPermissions())?.toResponse()
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
     @Operation(operationId = "adminCreateServerType")
@@ -160,7 +161,7 @@ class AdminController(
         @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
         @PathVariable name: String,
     ): AdminServerTypeResponse =
-        serverTypeService.getByName(ServerTypeName(name), adminPermissions())?.toResponse()
+        serverTypeService.getByName(named(name, ::ServerTypeName), adminPermissions())?.toResponse()
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
     /**
@@ -174,7 +175,7 @@ class AdminController(
         @PathVariable name: String,
     ): AdminServerSshResponse {
         val server =
-            serverService.getByName(ServerName(name), adminPermissions())
+            serverService.getByName(named(name, ::ServerName), adminPermissions())
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         val access = serverService.sshAccess(server)
 
@@ -185,5 +186,19 @@ class AdminController(
             privateKey = access?.privateKey,
             hostPublicKey = access?.hostPublicKey,
         )
+    }
+
+    /**
+     * [name] as the entity name [build] makes, or a 404. These endpoints take the name straight
+     * out of the path, and a name the model would refuse is a name nothing is stored under - so it
+     * reads as "no such entity" rather than raising from the name's own guard.
+     */
+    private fun <T> named(
+        name: String,
+        build: (String) -> T,
+    ): T {
+        if (!EntityName.isValid(name)) throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+        return build(name)
     }
 }

@@ -19,6 +19,7 @@ import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.controller.testsupport.hasJob
 import de.solidblocks.cloud.controller.testsupport.jobKeyFor
 import de.solidblocks.cloud.controller.testsupport.seedBackupRepository
+import de.solidblocks.cloud.controller.utils.EntityNotFoundException
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.artifacts.ArtifactType
 import de.solidblocks.cloud.model.extension.ModelTestbed
@@ -568,30 +569,54 @@ class DeploymentServiceTest
         }
 
         @Test
-        fun `create rejects an unknown environment`(modelTestbed: ModelTestbed) {
+        fun `create answers an unknown environment as a not found`(modelTestbed: ModelTestbed) {
             val fixture = fixture(modelTestbed)
 
-            shouldThrow<IllegalArgumentException> {
+            shouldThrow<EntityNotFoundException> {
                 deploymentService.create(fixture.service, EnvironmentId(UUID.randomUUID()), null, adminPermissions())
             }
         }
 
         @Test
-        fun `create rejects an unknown configuration version`(modelTestbed: ModelTestbed) {
+        fun `create rejects an unknown configuration version as invalid input`(modelTestbed: ModelTestbed) {
             val fixture = fixture(modelTestbed)
 
-            shouldThrow<IllegalArgumentException> {
-                deploymentService.create(fixture.service, fixture.environment, 99, adminPermissions())
+            val error =
+                shouldThrow<ValidationErrorsException> {
+                    deploymentService.create(fixture.service, fixture.environment, 99, adminPermissions())
+                }
+
+            error.errors.single().code shouldBe ErrorCodes.INVALID_VALUE
+            error.errors.single().field shouldBe "version"
+        }
+
+        @Test
+        fun `create answers an unknown service as a not found`(modelTestbed: ModelTestbed) {
+            val fixture = fixture(modelTestbed)
+
+            shouldThrow<EntityNotFoundException> {
+                deploymentService.create(ServiceId(UUID.randomUUID()), fixture.environment, null, adminPermissions())
             }
         }
 
         @Test
-        fun `create rejects an unknown service`(modelTestbed: ModelTestbed) {
+        fun `create rejects an unknown server type as invalid input`(modelTestbed: ModelTestbed) {
             val fixture = fixture(modelTestbed)
 
-            shouldThrow<IllegalArgumentException> {
-                deploymentService.create(ServiceId(UUID.randomUUID()), fixture.environment, null, adminPermissions())
-            }
+            // refused before anything is made, rather than by the machine create it would reach
+            val error =
+                shouldThrow<ValidationErrorsException> {
+                    deploymentService.create(
+                        fixture.service,
+                        fixture.environment,
+                        null,
+                        adminPermissions(),
+                        ServerTypeId(UUID.randomUUID()),
+                    )
+                }
+
+            error.errors.single().code shouldBe ErrorCodes.INVALID_VALUE
+            error.errors.single().field shouldBe "serverType"
         }
 
         @Test

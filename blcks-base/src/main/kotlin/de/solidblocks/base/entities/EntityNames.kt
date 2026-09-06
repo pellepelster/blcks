@@ -32,6 +32,13 @@ open class EntityName(
             require(VALID_NAME.matches(name)) {
                 "invalid entity name '$name': must match ${VALID_NAME.pattern}"
             }
+
+        /**
+         * The same rule as [requireValid], as an answer rather than as a throw. For an endpoint
+         * that takes a name verbatim and has to report a bad one itself - as invalid input, or as
+         * the 404 a name nothing could be stored under deserves.
+         */
+        fun isValid(name: String) = VALID_NAME.matches(name)
     }
 }
 

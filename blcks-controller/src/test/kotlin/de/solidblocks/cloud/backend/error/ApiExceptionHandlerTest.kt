@@ -4,9 +4,16 @@ import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.cloud.backend.deployment.DeploymentBusyException
 import de.solidblocks.cloud.controller.utils.ApiExceptionHandler
+import de.solidblocks.cloud.controller.utils.EntityNotFoundException
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
+import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.ExceptionHandler
+import org.springframework.web.bind.annotation.ResponseStatus
+import kotlin.reflect.full.declaredMemberFunctions
+import kotlin.reflect.full.findAnnotation
 
 class ApiExceptionHandlerTest {
     private val handler = ApiExceptionHandler()
@@ -25,20 +32,29 @@ class ApiExceptionHandlerTest {
     }
 
     @Test
-    fun `a rejected argument is rendered as an unbound validation error`() {
-        val response = handler.handleIllegalArgument(IllegalArgumentException("unknown server type 'nope'"))
+    fun `an entity a service could not resolve is answered as a not found`() {
+        // the message names the entity for the log; the status the annotation carries is the
+        // whole answer, so no id reaches the caller through a body
+        handler.handleNotFound(EntityNotFoundException("unknown service 'nope'")) shouldBe Unit
 
-        // the response is the wire format, where the code is the enum's name
-        response.errors.single().code shouldBe ErrorCodes.INVALID_REQUEST.name
-        response.errors.single().field shouldBe ""
-        response.errors.single().message shouldBe "unknown server type 'nope'"
+        ApiExceptionHandler::handleNotFound
+            .findAnnotation<ResponseStatus>()!!
+            .value shouldBe HttpStatus.NOT_FOUND
     }
 
     @Test
-    fun `a rejected argument without a message still yields an error body`() {
-        val response = handler.handleIllegalArgument(IllegalArgumentException())
-
-        response.errors.single().message shouldBe "invalid request"
+    fun `a bare rejected argument has no handler, so it stays the server error it is`() {
+        // it used to be answered as a 400 carrying its message, which made a `require` guarding an
+        // internal invariant read as a validation error of the request
+        ApiExceptionHandler::class
+            .declaredMemberFunctions
+            .flatMap {
+                it
+                    .findAnnotation<ExceptionHandler>()
+                    ?.value
+                    ?.toList()
+                    .orEmpty()
+            }.shouldNotContain(IllegalArgumentException::class)
     }
 
     @Test

@@ -20,6 +20,7 @@ import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
 import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.service.model.DeploymentPlacement
+import de.solidblocks.cloud.controller.utils.EntityNotFoundException
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.controller.utils.throwIfInvalid
 import de.solidblocks.cloud.model.deployments.DeploymentDeletionResult
@@ -29,6 +30,7 @@ import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.providers.ProviderEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
 import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentEntity
 import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentsRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -80,6 +82,7 @@ class DeploymentService(
     companion object {
         /** The request field every server decision is reported against. */
         private const val SERVER_TYPE_FIELD = "serverType"
+        private const val VERSION_FIELD = "version"
     }
 
     fun list(permissions: ResourcePermissions): List<DeploymentEntity> = deploymentsRepository.list(permissions)
@@ -151,20 +154,38 @@ class DeploymentService(
     ): DeploymentEntity {
         val entity =
             serviceService.get(service, permissions)
-                ?: throw IllegalArgumentException("unknown service '${service.uuid}'")
+                ?: throw EntityNotFoundException("unknown service '${service.uuid}'")
 
         val environmentEntity =
             environmentService.get(environment, permissions)
-                ?: throw IllegalArgumentException("unknown environment '${environment.uuid}'")
+                ?: throw EntityNotFoundException("unknown environment '${environment.uuid}'")
 
         val effectiveVersion =
             if (version != null) {
                 if (version !in 0..entity.version) {
-                    throw IllegalArgumentException("service '${service.uuid}' has no configuration version '$version'")
+                    throw ValidationErrorsException(
+                        listOf(
+                            ErrorMessage(
+                                ErrorCodes.INVALID_VALUE,
+                                VERSION_FIELD,
+                                "service '${entity.name.name}' has no configuration version $version",
+                            ),
+                        ),
+                    )
                 }
                 version
             } else {
                 entity.version
+            }
+
+        // Resolved here rather than where the machine is made: it decides the provider the rollout
+        // lands at, so an unknown one has to be refused before anything is created.
+        val resolvedServerType =
+            serverType?.let {
+                serverTypeService.get(it, permissions)
+                    ?: throw ValidationErrorsException(
+                        listOf(ErrorMessage(ErrorCodes.INVALID_VALUE, SERVER_TYPE_FIELD, "unknown server type")),
+                    )
             }
 
         // Redeploying what is already running would supersede a healthy deployment, drain its
@@ -212,7 +233,12 @@ class DeploymentService(
         val placement =
             DeploymentPlacement(
                 environmentEntity,
-                provider(serviceEnvironmentsRepository.get(service, environment, permissions), requiresServer, serverType, permissions),
+                provider(
+                    serviceEnvironmentsRepository.get(service, environment, permissions),
+                    requiresServer,
+                    resolvedServerType,
+                    permissions,
+                ),
             )
 
         // What the service needs before it can run is the manager's to state, and the version the
@@ -365,12 +391,12 @@ class DeploymentService(
      *
      * Null is "no machine and so no provider": a type that runs on shared infrastructure, or a
      * first deployment that named no server type - which the machine decision below refuses on its
-     * own. A server type that is not known reads as null here for the same reason.
+     * own.
      */
     private fun provider(
         serviceEnvironment: ServiceEnvironmentEntity?,
         requiresServer: Boolean,
-        serverType: ServerTypeId?,
+        serverType: ServerTypeEntity?,
         permissions: ResourcePermissions,
     ): ProviderEntity? {
         if (!requiresServer) return null
@@ -379,7 +405,7 @@ class DeploymentService(
             return serverService.get(it.id, permissions)?.serverType?.provider
         }
 
-        return serverType?.let { serverTypeService.get(it, permissions)?.provider }
+        return serverType?.provider
     }
 
     /**

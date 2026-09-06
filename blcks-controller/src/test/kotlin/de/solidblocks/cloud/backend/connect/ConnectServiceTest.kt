@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.connect
 
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.ServiceId
@@ -22,6 +23,8 @@ import de.solidblocks.cloud.controller.testsupport.createPage
 import de.solidblocks.cloud.controller.testsupport.permissions
 import de.solidblocks.cloud.controller.testsupport.seedBackupRepository
 import de.solidblocks.cloud.controller.testsupport.seedServerType
+import de.solidblocks.cloud.controller.utils.EntityNotFoundException
+import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.connect.ConnectNetwork
 import de.solidblocks.cloud.model.randomName
@@ -142,12 +145,15 @@ class ConnectServiceTest
             deployAlsoInto(fixture, "staging")
 
             val error =
-                shouldThrow<IllegalArgumentException> {
+                shouldThrow<ValidationErrorsException> {
                     connectService.connect(fixture.tenant.id, fixture.service, null, KEY_ONE, "laptop", fixture.tenant.permissions)
                 }
 
-            error.message!! shouldContain "more than one environment"
-            error.message!! shouldContain "staging"
+            // the environment is a field the request left out, not one it got wrong
+            error.errors.single().code shouldBe ErrorCodes.REQUIRED
+            error.errors.single().field shouldBe "environment"
+            error.errors.single().message shouldContain "more than one environment"
+            error.errors.single().message shouldContain "staging"
         }
 
         @Test
@@ -166,11 +172,13 @@ class ConnectServiceTest
             val fixture = deployedPostgres()
 
             val error =
-                shouldThrow<IllegalArgumentException> {
+                shouldThrow<ValidationErrorsException> {
                     connectService.connect(fixture.tenant.id, fixture.service, "nowhere", KEY_ONE, "laptop", fixture.tenant.permissions)
                 }
 
-            error.message!! shouldContain "not deployed in environment 'nowhere'"
+            error.errors.single().code shouldBe ErrorCodes.SERVICE_NOT_IN_ENVIRONMENT
+            error.errors.single().field shouldBe "environment"
+            error.errors.single().message shouldContain "not deployed in environment 'nowhere'"
         }
 
         @Test
@@ -186,11 +194,12 @@ class ConnectServiceTest
                 )
 
             val error =
-                shouldThrow<IllegalArgumentException> {
+                shouldThrow<ValidationErrorsException> {
                     connectService.connect(tenant.id, service.id, null, KEY_ONE, "laptop", tenant.permissions)
                 }
 
-            error.message!! shouldContain "not deployed anywhere"
+            error.errors.single().code shouldBe ErrorCodes.NO_ACTIVE_DEPLOYMENT
+            error.errors.single().message shouldContain "not deployed anywhere"
         }
 
         @Test
@@ -202,28 +211,48 @@ class ConnectServiceTest
             val service = createPage(serviceService, tenant, "site")
 
             val error =
-                shouldThrow<IllegalArgumentException> {
+                shouldThrow<ValidationErrorsException> {
                     connectService.connect(tenant.id, service.id, null, KEY_ONE, "laptop", tenant.permissions)
                 }
 
-            error.message!! shouldContain "exports no ports"
-            error.message!! shouldContain PagesService.TYPE
+            error.errors.single().code shouldBe ErrorCodes.CONNECT_NOT_SUPPORTED
+            error.errors.single().message shouldContain "exports no ports"
+            error.errors.single().message shouldContain PagesService.TYPE
         }
 
         @Test
         fun `connect refuses a key that is not a wireguard key`() {
             val fixture = deployedPostgres()
 
-            shouldThrow<IllegalArgumentException> {
-                connectService.connect(fixture.tenant.id, fixture.service, null, "not-a-key", "laptop", fixture.tenant.permissions)
-            }
+            val error =
+                shouldThrow<ValidationErrorsException> {
+                    connectService.connect(fixture.tenant.id, fixture.service, null, "not-a-key", "laptop", fixture.tenant.permissions)
+                }
+
+            // bound to the field that carried it, and without the key itself in the message
+            error.errors.single().code shouldBe ErrorCodes.INVALID_VALUE
+            error.errors.single().field shouldBe "publicKey"
+        }
+
+        @Test
+        fun `connect refuses a device name the model could not store`() {
+            val fixture = deployedPostgres()
+
+            val error =
+                shouldThrow<ValidationErrorsException> {
+                    connectService.connect(fixture.tenant.id, fixture.service, null, KEY_ONE, "not a name", fixture.tenant.permissions)
+                }
+
+            error.errors.single().code shouldBe ErrorCodes.PATTERN
+            error.errors.single().field shouldBe "deviceName"
         }
 
         @Test
         fun `connect refuses an unknown service`() {
             val tenant = provisionTenant()
 
-            shouldThrow<IllegalArgumentException> {
+            // a service that is not there is a not found, the same as asking for it directly
+            shouldThrow<EntityNotFoundException> {
                 connectService.connect(tenant.id, ServiceId(newId()), null, KEY_ONE, "laptop", tenant.permissions)
             }
         }

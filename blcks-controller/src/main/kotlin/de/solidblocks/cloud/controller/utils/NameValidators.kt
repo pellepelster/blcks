@@ -1,6 +1,8 @@
 package de.solidblocks.cloud.controller.utils
 
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
+import de.solidblocks.base.entities.EntityName
 import de.solidblocks.cloud.controller.service.model.LengthValidator
 import de.solidblocks.cloud.controller.service.model.RegexValidator
 import de.solidblocks.cloud.controller.service.model.RequiredValidator
@@ -26,3 +28,19 @@ val nameValidators: List<Validator> =
     )
 
 fun validateName(name: String): List<ErrorMessage> = nameValidators.validate("name", name)
+
+/**
+ * The model's own name rule as a validation error on [field], for an endpoint that takes a name
+ * verbatim rather than through [nameValidators] - the admin endpoints, and the device name a
+ * machine proposes for itself. Without it the name is first refused on the write path, which is
+ * a broken invariant there and answers 500.
+ */
+fun validateEntityName(
+    field: String,
+    name: String,
+): List<ErrorMessage> =
+    if (EntityName.isValid(name)) {
+        emptyList()
+    } else {
+        listOf(ErrorMessage(ErrorCodes.PATTERN, field, "'$field' must match ${EntityName.VALID_NAME.pattern}"))
+    }

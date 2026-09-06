@@ -16,10 +16,13 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminP
 import de.solidblocks.cloud.model.status.StatusTone
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.cloud.model.tenants.TenantStatus
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.`when`
+import org.springframework.http.HttpStatus
+import org.springframework.web.server.ResponseStatusException
 import java.util.UUID
 
 class AdminControllerTest {
@@ -33,6 +36,18 @@ class AdminControllerTest {
             tenantService,
             mock(ServerService::class.java),
         )
+
+    @Test
+    fun `a name no entity could carry is a not found rather than a raised name guard`() {
+        // the name comes straight out of the path, and ':' is what the srn permission grammar
+        // reserves - so nothing is stored under it and nothing can be
+        val error =
+            shouldThrow<ResponseStatusException> {
+                controller.deleteTenant(SolidblocksAdminPrincipal, "not:a:name")
+            }
+
+        error.statusCode shouldBe HttpStatus.NOT_FOUND
+    }
 
     @Test
     fun `whoami returns the admin principal`() {

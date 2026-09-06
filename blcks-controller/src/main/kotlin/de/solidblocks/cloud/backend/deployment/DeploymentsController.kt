@@ -11,6 +11,7 @@ import de.solidblocks.cloud.backend.deployment.model.DeploymentResponse
 import de.solidblocks.cloud.backend.deployment.model.DeploymentServiceResponse
 import de.solidblocks.cloud.backend.deployment.model.toResponse
 import de.solidblocks.cloud.backend.metrics.MetricsRange
+import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
 import de.solidblocks.cloud.controller.service.model.toResponse
@@ -18,6 +19,8 @@ import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.victorialogs.VictoriaLogsException
 import de.solidblocks.victorialogs.VictoriaMetricsException
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.media.Content
+import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.responses.ApiResponses
 import org.springframework.context.annotation.Lazy
@@ -174,8 +177,24 @@ class DeploymentsController(
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         ).response()
 
+    /**
+     * Deploys a service into an environment. A service or environment the body names and this
+     * caller cannot see is a 404, the same as asking for it directly; everything the request got
+     * wrong - the configuration version, the server type, a redeploy of what already runs - comes
+     * back as a validation error with its own code.
+     */
     @Operation(operationId = "createDeployment")
     @PostMapping(value = ["/deployments"], consumes = [MediaType.APPLICATION_JSON_VALUE])
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "The deployment, recorded and scheduled"),
+        ApiResponse(
+            responseCode = "400",
+            description = "The request names a version or server type the service cannot take, or it already runs this version",
+            content = [Content(schema = Schema(implementation = ValidationErrorResponse::class))],
+        ),
+        ApiResponse(responseCode = "404", description = "No such service or environment", content = [Content()]),
+        ApiResponse(responseCode = "409", description = "The deployment it would supersede is still being applied", content = [Content()]),
+    )
     fun create(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @RequestBody request: CreateDeploymentRequest,
