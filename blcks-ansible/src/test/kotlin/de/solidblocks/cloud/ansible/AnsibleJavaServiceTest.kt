@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import de.solidblocks.cloud.ansible.extension.LibVirtVmExtension
 import de.solidblocks.cloud.ansible.roles.JavaServiceRole
 import de.solidblocks.cloud.ansible.roles.RoleFile
+import de.solidblocks.cloud.ansible.roles.TypedRole
 import de.solidblocks.infra.test.examples.JavaSpringExample
 import de.solidblocks.provisioner.libvirt.LibvirtWrapper
 import io.kotest.matchers.longs.shouldBeGreaterThan
@@ -28,7 +29,7 @@ class AnsibleJavaServiceTest {
 
     private fun apply(
         vm: LibvirtWrapper.LibVirtVm,
-        role: JavaServiceRole,
+        role: TypedRole,
     ) {
         Ansible().applyRoles(
             Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey),
@@ -104,6 +105,37 @@ class AnsibleJavaServiceTest {
 
         awaitVisitJson(vm.ip).shouldBeAVisitCountedInMemory()
         ssh(vm, "ps -o user= -C java") shouldBe "visits"
+    }
+
+    /**
+     * The undeploy stops the service and keeps everything it needs to run again: the caller that
+     * asks for it holds no artifact any more, so the role must take the service off the machine
+     * without one and start it again from what is still there.
+     */
+    @Test
+    fun `an undeploy stops and disables the service, and a later deploy starts it again`(vm: LibvirtWrapper.LibVirtVm) {
+        val role = JavaServiceRole("visits", jar = RoleFile.of(example.jar))
+        apply(vm, role)
+        awaitVisitJson(vm.ip).shouldBeAVisitCountedInMemory()
+
+        // `is-active` and `is-enabled` answer non-zero for a service that is neither, and the
+        // ssh helper asserts the exit code, so the state is read rather than exited on
+        apply(vm, role.undeployed())
+
+        ssh(vm, "systemctl is-active visits.service || true") shouldBe "inactive"
+        // stopped alone would leave the unit wanted by multi-user.target, and the next boot
+        // would start the service again
+        ssh(vm, "systemctl is-enabled visits.service || true") shouldBe "disabled"
+        ssh(vm, "ps -o user= -C java || true") shouldBe ""
+        // what makes the service startable again is still there: the application, its
+        // configuration and the unit
+        ssh(vm, "sudo test -f /opt/visits/service.jar && echo kept") shouldBe "kept"
+        ssh(vm, "sudo test -f /opt/visits/config/environment && echo kept") shouldBe "kept"
+
+        apply(vm, role)
+
+        awaitVisitJson(vm.ip).shouldBeAVisitCountedInMemory()
+        ssh(vm, "systemctl is-enabled visits.service") shouldBe "enabled"
     }
 
     @Test

@@ -1,4 +1,9 @@
 ---
+# Whether the service must be absent instead of converged. The unit is stopped and
+# disabled, and the caddy site is taken away. Nothing else is removed - the
+# application below /opt/<id>, its configuration and its account stay - so a run
+# with this back to false starts the service again.
+java_service_undeploy: false
 # What the service is called where a human reads it: the unit's description and
 # the comment on the account it runs as. Everything a machine keys off - the unit
 # file, the user, the directory - stays the id, which is short and unique.
