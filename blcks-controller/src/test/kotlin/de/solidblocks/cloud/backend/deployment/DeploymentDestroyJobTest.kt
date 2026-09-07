@@ -38,7 +38,7 @@ class DeploymentDestroyJobTest
             modelTestbed.deploymentsRepository.requestDeletion(deployment.id, adminPermissions())
             job.isRetired(reread(modelTestbed, deployment)) shouldBe false
 
-            modelTestbed.deploymentsRepository.markDeleted(deployment.id) shouldBe true
+            modelTestbed.deploymentsRepository.markDeleted(deployment.id).marked shouldBe true
 
             job.isRetired(reread(modelTestbed, deployment)) shouldBe true
         }

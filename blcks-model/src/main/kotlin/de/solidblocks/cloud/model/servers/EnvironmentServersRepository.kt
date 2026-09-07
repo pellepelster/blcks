@@ -58,6 +58,13 @@ class EnvironmentServersRepository(
         permissions: ResourcePermissions,
     ) = servers.get(id, permissions) as? EnvironmentServerEntity
 
+    /**
+     * The environment servers that still have their machine. A destroyed server reconciles nothing
+     * and holds nothing, so the jobs are re-created for these alone after a restart; one whose
+     * delete was only asked for is active and gets its destroy job back.
+     */
+    fun listActive(permissions: ResourcePermissions) = list(permissions, ServersRepository.ACTIVE)
+
     fun list(
         environment: EnvironmentId,
         permissions: ResourcePermissions,

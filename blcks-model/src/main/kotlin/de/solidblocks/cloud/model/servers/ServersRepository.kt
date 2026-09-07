@@ -184,6 +184,19 @@ class ServersRepository(
     ): ServerDeletionResult {
         get(id, permissions) ?: return ServerDeletionResult.NotFound
 
+        return requestDeletion(id)
+    }
+
+    /**
+     * [requestDeletion] without a visibility check, for a caller inside the model that reached the
+     * machine through a row it had already checked.
+     *
+     * [de.solidblocks.cloud.model.deployments.DeploymentsRepository.markDeleted] asks for the
+     * machines of a deployment whose undeploy is complete, and it reaches them through that
+     * deployment's own instances.
+     */
+    @Transactional
+    internal fun requestDeletion(id: ServerId): ServerDeletionResult {
         val row =
             dsl
                 .selectFrom(SERVERS)

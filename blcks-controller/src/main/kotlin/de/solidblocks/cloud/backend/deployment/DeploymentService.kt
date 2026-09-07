@@ -397,22 +397,34 @@ class DeploymentService(
     }
 
     /**
-     * Records that the delete went through. Called by [DeploymentDestroyJob] when every resource
-     * it could remove is gone. [skipped] names what stays behind, so the log does not report a
-     * clean removal that was not one. The destroy job then retires itself.
+     * Records that the delete went through and starts the destroy of the machines it leaves
+     * behind. Called by [DeploymentDestroyJob] when every resource it could remove is gone.
+     * [skipped] names what stays behind, so the log does not report a clean removal that was not
+     * one. The destroy job then retires itself.
      *
-     * The machines of the pair go with it, see [deleteServers].
+     * A machine is made for a deployment and named after it, so a service deleted from an
+     * environment leaves none behind to pay for. Only the slots stay: each waits for the machine
+     * the next deployment brings, and keeps the wireguard identity the connect devices trust. So a
+     * deployment after a delete asks for a server type again, like the first one did.
+     *
+     * The repository records the delete request on every machine this deployment leaves without
+     * one, in the transaction that closes the deployment, so a create cannot read the pair between
+     * the two and land a rollout on a machine that is about to go. A machine another deployment
+     * still runs on is not among them, and is left alone.
+     *
+     * Each of them is then handed to its own [de.solidblocks.cloud.backend.server.ServerDestroyJob].
+     * That happens outside the transaction, and reaches into the machine's job group rather than
+     * the deployment's own, so the destroy job that called this does not wait for itself.
      */
     fun markDeleted(
         deployment: DeploymentEntity,
         skipped: List<BaseInfrastructureResource<*>>,
     ) {
-        if (!deploymentsRepository.markDeleted(deployment.id)) {
+        val completion = deploymentsRepository.markDeleted(deployment.id)
+        if (!completion.marked) {
             logger.warn { "${deployment.logText()} was not marked deleted, it is not being deleted or is deleted already" }
             return
         }
-
-        deleteServers(deployment)
 
         if (skipped.isNotEmpty()) {
             activityLogService.log(
@@ -427,34 +439,17 @@ class DeploymentService(
             ActivityLogSeverity.info,
             "deployment of service '${deployment.service.name.name}' deleted from ${deployment.environment.logText()}",
         )
-    }
 
-    /**
-     * Asks for the machines the pair is placed on to be destroyed, once the deployment that
-     * brought them is deleted.
-     *
-     * A machine is made for a deployment and named after it, so a service deleted from an
-     * environment leaves none behind to pay for. Only the slots stay: each waits for the machine
-     * the next deployment brings, and keeps the wireguard identity the connect devices trust. So a
-     * deployment after a delete asks for a server type again, like the first one did.
-     *
-     * Called after the deployment is marked deleted, because the destroy that precedes it runs on
-     * these machines. A refusal is logged and not thrown: the delete of the deployment went
-     * through, and the tenant can still delete the machine itself.
-     */
-    private fun deleteServers(deployment: DeploymentEntity) {
-        val pair =
-            serviceEnvironmentsRepository.get(deployment.service.id, deployment.environment.id, adminPermissions())
-                ?: return
-
-        pair.servers.filterNot { it.vacant }.forEach { slot ->
-            try {
-                serverService.requestDeletion(slot.server.id, adminPermissions())
-            } catch (e: ValidationErrorsException) {
-                logger.warn(e) {
-                    "${slot.logText()} of ${deployment.logText()} stays: ${e.errors.joinToString { it.message }}"
-                }
+        completion.servers.forEach { server ->
+            serverService.get(server, adminPermissions())?.let {
+                activityLogService.log(
+                    it.server,
+                    ActivityLogSeverity.warning,
+                    "delete requested for ${it.server.logText()}, the last service deployed on it was undeployed",
+                )
             }
+
+            serverService.startDestroy(server)
         }
     }
 

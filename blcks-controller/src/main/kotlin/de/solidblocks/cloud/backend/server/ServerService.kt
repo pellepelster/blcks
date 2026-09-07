@@ -125,15 +125,27 @@ class ServerService(
         const val CONNECT_ROLES_SCOPE = "connect"
     }
 
+    /**
+     * The machines the tenant has, wherever they are assigned. Destroyed ones are left out: they
+     * hold no machine, so they have no status, no health and nothing left to report. One whose
+     * delete was only asked for is still there and is listed.
+     *
+     * The rows of destroyed servers stay, as the history a slot and an activity log point back to.
+     */
     fun list(
         tenant: TenantId,
         permissions: ResourcePermissions,
-    ): List<ServerView> = repository.listAll(tenant, permissions).map { it.toView(permissions) }
+    ): List<ServerView> = repository.listAll(tenant, permissions).filter { it.isActive }.map { it.toView(permissions) }
 
+    /** The machines of the environment; destroyed ones are left out, as in the listing above. */
     fun list(
         environment: EnvironmentId,
         permissions: ResourcePermissions,
-    ): List<ServerView> = environmentServersRepository.list(environment, permissions).map { it.toView(permissions) }
+    ): List<ServerView> =
+        environmentServersRepository
+            .list(environment, permissions)
+            .filter { it.isActive }
+            .map { it.toView(permissions) }
 
     fun get(
         id: ServerId,
@@ -283,11 +295,16 @@ class ServerService(
         return ServerView(server, resolvedServerType, resolvedEnvironment, ServerStatus.unknown, HealthStatus.unknown)
     }
 
+    /**
+     * Only active servers get their jobs back after a restart. A destroyed one holds no machine,
+     * and a destroy job for it would fire once and retire itself. A server with a delete request
+     * that did not go through is active and gets the destroy job again; see [createJobs].
+     */
     @PostConstruct
     fun createJobs() =
         jobManager.createJobsForExisting(
             "server",
-            { environmentServersRepository.list(adminPermissions()) },
+            { environmentServersRepository.listActive(adminPermissions()) },
             ::createJobs,
         )
 
@@ -337,15 +354,30 @@ class ServerService(
 
         activityLogService.log(server, ActivityLogSeverity.warning, "delete requested for ${server.logText()}")
 
-        // Only an environment server carries jobs.
-        (repository.get(id, permissions) as? EnvironmentServerEntity)?.let {
-            if (!jobManager.stopAndDeleteAllJobsForEntity(it)) {
-                logger.warn { "a job of ${it.logText()} outlived the stop, it retires itself on its next run" }
-            }
-            jobManager.createAndScheduleJob(it, ServerDestroyJob::class.java, serversConfiguration.diffCheckInterval)
-        }
+        startDestroy(id)
 
         return repository.get(id, permissions)
+    }
+
+    /**
+     * Hands the machine from its diff and health check jobs to [ServerDestroyJob], for a server
+     * whose delete request is already recorded.
+     *
+     * The request is written first, and in another transaction, so a failed stop cannot lose it.
+     * [requestDeletion] records a tenant's own; the one that closes an undeploy is recorded by
+     * [de.solidblocks.cloud.model.deployments.DeploymentsRepository.markDeleted] and brought here
+     * by [de.solidblocks.cloud.backend.deployment.DeploymentService].
+     *
+     * The stop is best effort, with [ServerDiffJob.isRetired] as the backstop. Only an environment
+     * server carries jobs, so a server in another assignment state is left alone.
+     */
+    fun startDestroy(id: ServerId) {
+        val server = environmentServersRepository.get(id, adminPermissions()) ?: return
+
+        if (!jobManager.stopAndDeleteAllJobsForEntity(server)) {
+            logger.warn { "a job of ${server.logText()} outlived the stop, it retires itself on its next run" }
+        }
+        jobManager.createAndScheduleJob(server, ServerDestroyJob::class.java, serversConfiguration.diffCheckInterval)
     }
 
     /**
@@ -646,14 +678,16 @@ class ServerService(
      * authenticates ansible event callbacks, which arrive before a tenant context exists - hence
      * the admin-scoped enumeration.
      *
-     * Environment servers only, because [create] mints a `ServerApiSecret` for those alone. The
-     * scan is linear and decrypts one secret per candidate: a keyed lookup needs a searchable
-     * column, which encrypted-at-rest storage does not have.
+     * Environment servers only, because [create] mints a `ServerApiSecret` for those alone, and
+     * only ones that still have their machine: a destroyed machine sends nothing, and its row
+     * keeps the secret it was reached with. The scan is linear and decrypts one secret per
+     * candidate: a keyed lookup needs a searchable column, which encrypted-at-rest storage does
+     * not have.
      */
     fun resolveApiSecret(candidate: String): BaseServerEntity? {
         val expected = candidate.toByteArray()
 
-        return environmentServersRepository.list(adminPermissions()).firstOrNull { server ->
+        return environmentServersRepository.listActive(adminPermissions()).firstOrNull { server ->
             secretService.get(SecretType.ServerApiSecret, server.id)?.let {
                 MessageDigest.isEqual(it.toByteArray(), expected)
             } ?: false

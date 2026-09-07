@@ -14,6 +14,7 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.tenantPermissions
 import de.solidblocks.cloud.model.resources.parsePermissions
+import de.solidblocks.cloud.model.servers.ServerDeletionResult
 import de.solidblocks.cloud.model.services.ServiceDeleteResult
 import de.solidblocks.cloud.model.status.EntityHealthRepository
 import de.solidblocks.cloud.model.status.EntityStatusRepository
@@ -200,7 +201,7 @@ class DeploymentsRepositoryTest
             val deployment = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
 
             // nobody asked: a destroy that fires on a deployment not being deleted marks nothing
-            repository.markDeleted(deployment.id) shouldBe false
+            repository.markDeleted(deployment.id).marked shouldBe false
             repository
                 .get(deployment.id, adminPermissions())
                 .shouldNotBeNull()
@@ -208,7 +209,7 @@ class DeploymentsRepositoryTest
                 .shouldBeNull()
 
             repository.requestDeletion(deployment.id, adminPermissions()) shouldBe DeploymentDeletionResult.Requested
-            repository.markDeleted(deployment.id) shouldBe true
+            repository.markDeleted(deployment.id).marked shouldBe true
             val deleted =
                 repository
                     .get(deployment.id, adminPermissions())
@@ -217,7 +218,7 @@ class DeploymentsRepositoryTest
                     .shouldNotBeNull()
 
             // a second run after the first went through leaves the timestamp where it is
-            repository.markDeleted(deployment.id) shouldBe false
+            repository.markDeleted(deployment.id).marked shouldBe false
             repository.get(deployment.id, adminPermissions()).shouldNotBeNull().deleted shouldBe deleted
         }
 
@@ -226,7 +227,7 @@ class DeploymentsRepositoryTest
             val fixture = modelTestbed.serviceFixture()
             val deployment = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
             repository.requestDeletion(deployment.id, adminPermissions()) shouldBe DeploymentDeletionResult.Requested
-            repository.markDeleted(deployment.id) shouldBe true
+            repository.markDeleted(deployment.id).marked shouldBe true
 
             repository.get(deployment.id, adminPermissions()).shouldNotBeNull().isActive shouldBe false
             repository.activeDeployment(fixture.environment.id, fixture.service.id, adminPermissions()).shouldBeNull()
@@ -241,19 +242,42 @@ class DeploymentsRepositoryTest
             val deployment =
                 repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
             repository.requestDeletion(deployment.id, adminPermissions())
-            repository.markDeleted(deployment.id) shouldBe true
+
+            // the machine goes with the deployment it was the last one on
+            repository.markDeleted(deployment.id).servers shouldContainExactly listOf(fixture.server.id)
+
+            // and the pair takes nothing while that machine is being destroyed
+            shouldThrow<IllegalStateException> {
+                repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+            }
+
+            modelTestbed.serversRepository.markDeleted(fixture.server.id) shouldBe true
 
             val next = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
 
-            // the deleted one is not superseded, and the machine of the new one comes from the
-            // pair's pin rather than from the deployment it follows
+            // the deleted one is not superseded, and the slot the machine left is vacant, so the
+            // rollout after the undeploy runs on none until a machine is placed in it again
             repository
                 .get(deployment.id, adminPermissions())
                 .shouldNotBeNull()
                 .supersededBy
                 .shouldBeNull()
-            next.server.shouldNotBeNull().id shouldBe fixture.server.id
+            next.server.shouldBeNull()
             repository.activeDeployment(fixture.environment.id, fixture.service.id, adminPermissions())?.id shouldBe next.id
+        }
+
+        /** The undeploy is over when the machine is gone, not when the deployment says deleted. */
+        @Test
+        fun `create refuses while a machine of the pair is being destroyed`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            modelTestbed.serversRepository.requestDeletion(fixture.server.id, adminPermissions()) shouldBe
+                ServerDeletionResult.Requested
+
+            shouldThrow<IllegalStateException> {
+                repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+            }
+
+            repository.activeDeployment(fixture.environment.id, fixture.service.id, adminPermissions()).shouldBeNull()
         }
 
         @Test
