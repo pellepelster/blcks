@@ -21,7 +21,7 @@ const PAGES = 'pages';
     @if (store.type === PAGES) {
       <blcks-page-metrics />
     } @else {
-      <blcks-service-metrics [serviceType]="store.type" />
+      <blcks-service-metrics />
     }
   `,
 })

@@ -84,6 +84,23 @@
   loop_control:
     label: "{{ item.key }}"
 
+# The role writes JAVA_TOOL_OPTIONS itself to attach the exporter, so an environment that
+# also sets it would put two lines of that name in one file and systemd would keep the
+# last. Refused here, where the caller can be told which variable is the problem.
+- name: Ensure the metrics settings of {{ java_service_id }} are usable
+  when: not (java_service_undeploy | bool)
+  ansible.builtin.assert:
+    that:
+      - java_service_metrics in ['', 'jmx_exporter']
+      - java_service_metrics | length == 0 or java_service_metrics_port | int > 0
+      - java_service_metrics | length == 0 or java_service_metrics_port | int <= 65535
+      - java_service_metrics | length == 0 or
+        'JAVA_TOOL_OPTIONS' not in java_service_environment_normalized
+    fail_msg: >-
+      java_service_metrics must be empty or "jmx_exporter", java_service_metrics_port
+      must be between 1 and 65535, and the environment must not set JAVA_TOOL_OPTIONS
+      itself - the role writes that variable to attach the exporter
+
 - name: Set up the {{ java_service_id }} service
   when: not (java_service_undeploy | bool)
   become: true
@@ -175,6 +192,46 @@
         group: "{{ java_service_id }}"
         mode: "0750"
 
+    # --- the readings of the java virtual machine ----------------------------
+    #
+    # Debian packages no JMX exporter, so the agent comes from the release of the
+    # project. get_url refuses a file whose digest is not the pinned one.
+    - name: Download the JMX exporter javaagent for {{ java_service_id }}
+      when: java_service_jmx_exporter_enabled | bool
+      ansible.builtin.get_url:
+        url: "{{ java_service_jmx_exporter_url }}"
+        dest: "{{ java_service_jmx_exporter_jar }}"
+        checksum: "{{ java_service_jmx_exporter_checksum }}"
+        owner: root
+        group: "{{ java_service_id }}"
+        # the permissions the application jar has: the service user runs the agent
+        # but must not be able to replace it
+        mode: "0640"
+      register: java_service_jmx_exporter_jar_download
+
+    - name: Write the JMX exporter configuration for {{ java_service_id }}
+      when: java_service_jmx_exporter_enabled | bool
+      ansible.builtin.template:
+        src: jmx-exporter.yaml.j2
+        dest: "{{ java_service_jmx_exporter_config }}"
+        owner: root
+        group: "{{ java_service_id }}"
+        mode: "0640"
+      register: java_service_jmx_exporter_configuration
+
+    # The same rule the properties file follows, from the other side: what the switch
+    # no longer asks for is taken off the machine, so a service that stops exporting
+    # keeps no agent it does not attach.
+    - name: Remove the JMX exporter from {{ java_service_id }}
+      when: not (java_service_jmx_exporter_enabled | bool)
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ java_service_jmx_exporter_jar }}"
+        - "{{ java_service_jmx_exporter_config }}"
+      register: java_service_jmx_exporter_removal
+
     # written whatever the switch is set to: a file only written when it is on would
     # leave the property behind on the run that turns it off
     - name: Write the {{ java_service_id }} application properties
@@ -223,6 +280,9 @@
               or java_service_zip_extract is changed
               or java_service_properties is changed
               or java_service_environment_file is changed
+              or java_service_jmx_exporter_jar_download is changed
+              or java_service_jmx_exporter_configuration is changed
+              or java_service_jmx_exporter_removal is changed
             else 'started'
           }}
 

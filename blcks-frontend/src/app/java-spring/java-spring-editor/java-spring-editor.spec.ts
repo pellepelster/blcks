@@ -140,6 +140,9 @@ describe('JavaSpringEditor', () => {
         { port: 9090, protocol: 'tcp', public: false },
       ],
       structuredLogging: false,
+      // nothing selected is posted as the empty string, not dropped: sent as undefined it would
+      // leave the stored choice alone, and the exporter could never be turned off
+      metrics: '',
       links: [],
     });
   });

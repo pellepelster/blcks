@@ -3,11 +3,13 @@ package de.solidblocks.cloud.backend.deployment
 import de.solidblocks.cloud.backend.metrics.MetricsRange
 import de.solidblocks.cloud.backend.metrics.TimeSeriesGrid
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
+import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.service.model.MetricChartDefinition
 import de.solidblocks.cloud.controller.service.model.MetricLineDefinition
 import de.solidblocks.cloud.controller.service.model.MetricsQueryContext
 import de.solidblocks.cloud.controller.service.model.MetricsUnit
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
+import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.victorialogs.MetricSeries
 import de.solidblocks.victorialogs.VictoriaMetricsManager
 import org.springframework.context.annotation.Lazy
@@ -55,6 +57,7 @@ class DeploymentMetricsService(
     // lazy: the registry holds the managers, and a manager reaches back into the services it
     // is registered beside
     @param:Lazy private val serviceManagerRegistry: ServiceManagerRegistry,
+    @param:Lazy private val serviceService: ServiceService,
 ) {
     fun metrics(
         deployment: DeploymentEntity,
@@ -77,14 +80,36 @@ class DeploymentMetricsService(
                 window = "${maxOf(range.step, MIN_RATE_WINDOW).seconds}s",
             )
 
-        // what the type adds, or nothing for a type no manager is registered for - a service of a
-        // type this controller no longer knows keeps the machine's charts rather than failing the tab
-        val definitions = HostMetricCharts.chartsOf(serviceManagerRegistry.byType(deployment.service.type))
+        val definitions = chartDefinitions(deployment)
 
         // the store answers a point per step from the start, so asked up to the last bucket's start
         // its points fall on the grid's buckets exactly; the grid's end is the exclusive one after
         return DeploymentMetrics(range, buckets, definitions.map { it.execute(context, grid.start, buckets.last(), range.step, buckets) })
     }
+
+    /**
+     * The charts this deployment's tab has: the machine's, then whatever its type adds for the
+     * configuration the deployment runs.
+     *
+     * Read by the config endpoint and by [metrics] alike, so the console is never told about a
+     * chart the data path does not answer. A type no manager is registered for - one this
+     * controller no longer knows - keeps the machine's charts rather than failing the tab.
+     */
+    fun chartDefinitions(deployment: DeploymentEntity): List<MetricChartDefinition> =
+        HostMetricCharts.chartsOf(serviceManagerRegistry.byType(deployment.service.type), configuration(deployment))
+
+    /**
+     * The configuration this deployment runs, at the version it pinned rather than the service's
+     * current one: the charts say what this machine reports, and a setting changed after the last
+     * deploy has not reached it. Null for a service that answers none, which asks the type what it
+     * offers in general.
+     */
+    private fun configuration(deployment: DeploymentEntity): Map<String, Any>? =
+        serviceService.getConfiguration(
+            deployment.service.id,
+            ResourcePermissions.tenantPermissions(deployment.service.resourceGroup.tenant.name),
+            deployment.version,
+        )
 
     private fun MetricChartDefinition.execute(
         context: MetricsQueryContext,

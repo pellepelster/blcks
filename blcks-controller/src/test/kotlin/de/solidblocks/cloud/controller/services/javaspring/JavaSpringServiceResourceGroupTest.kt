@@ -3,15 +3,19 @@ package de.solidblocks.cloud.controller.services.javaspring
 import com.nimbusds.jwt.SignedJWT
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.StorageType
+import de.solidblocks.base.entities.ServerResourceId
 import de.solidblocks.cloud.ansible.roles.CommonRole
 import de.solidblocks.cloud.ansible.roles.JavaServiceRole
 import de.solidblocks.cloud.ansible.roles.RoleMarkers
 import de.solidblocks.cloud.ansible.roles.StorageRole
+import de.solidblocks.cloud.ansible.roles.TypedRole
 import de.solidblocks.cloud.ansible.roles.VectorServiceRole
 import de.solidblocks.cloud.api.TestRuntimeContext
 import de.solidblocks.cloud.api.resources.ServerResourceRuntime
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.service.executableJarBytes
+import de.solidblocks.cloud.controller.service.model.MetricChartStyle
+import de.solidblocks.cloud.controller.service.model.MetricsQueryContext
 import de.solidblocks.cloud.controller.service.model.ServiceLinkConfigurationOption
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringPort
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig
@@ -39,6 +43,7 @@ import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -201,6 +206,115 @@ class JavaSpringServiceResourceGroupTest
             // told whether or not an application was selected: the shipper is applied either way,
             // and one reading json as text is worse than one reading text
             vector.structuredLogging shouldBe true
+        }
+
+        /**
+         * One switch, two roles: the application installs the exporter, and the shipper is told
+         * where to read it. Neither is any use without the other.
+         */
+        @Test
+        fun `the metrics switch installs the exporter and points the shipper at it`(modelTestbed: ModelTestbed) {
+            val roles = rolesFor(modelTestbed, JavaSpringServiceConfig.JMX_EXPORTER)
+
+            val java = roles.filterIsInstance<JavaServiceRole>().single()
+            java.metricsPort shouldBe JavaServiceRole.DEFAULT_METRICS_PORT
+
+            val vector = roles.filterIsInstance<VectorServiceRole>().single()
+            // the loopback: the shipper reads it from the machine it runs on
+            vector.scrapeEndpoints shouldBe listOf("http://localhost:${JavaServiceRole.DEFAULT_METRICS_PORT}/metrics")
+        }
+
+        /** Nothing selected does nothing: no agent on the machine, and the shipper scrapes none. */
+        @Test
+        fun `nothing selected installs no exporter and scrapes nothing`(modelTestbed: ModelTestbed) {
+            val roles = rolesFor(modelTestbed, "")
+
+            roles
+                .filterIsInstance<JavaServiceRole>()
+                .single()
+                .metricsPort
+                .shouldBeNull()
+            roles.filterIsInstance<VectorServiceRole>().single().scrapeEndpoints shouldBe emptyList()
+        }
+
+        /**
+         * The charts of the java virtual machine, and who gets them. They are only worth showing
+         * where something fills them, so they follow the exporter rather than the type.
+         */
+        @Test
+        fun `the machine charts appear only for a deployment that exports them`() {
+            // asked about no deployment at all, and asked about one that exports nothing
+            javaSpringService.metricCharts(null).shouldBeEmpty()
+            javaSpringService.metricCharts(mapOf(JavaSpringServiceConfig.METRICS to "")).shouldBeEmpty()
+
+            val charts =
+                javaSpringService.metricCharts(mapOf(JavaSpringServiceConfig.METRICS to JavaSpringServiceConfig.JMX_EXPORTER))
+
+            charts.map { it.id } shouldBe
+                listOf(
+                    JavaSpringService.HEAP_CHART,
+                    JavaSpringService.NON_HEAP_CHART,
+                    JavaSpringService.GC_CHART,
+                    JavaSpringService.THREADS_CHART,
+                    JavaSpringService.CLASSES_CHART,
+                )
+            // a reading of the machine is a level over time, so each is a line
+            charts.map { it.style }.toSet() shouldBe setOf(MetricChartStyle.line)
+
+            val context = MetricsQueryContext(ServerResourceId("srv000000001"), "{}", "120s")
+            charts.flatMap { it.lines(context) }.map { it.query }.forEach { query ->
+                query shouldContain """server_resource_id="srv000000001""""
+                // a server holds one reading per deployment it has run, so every query averages
+                // the duplicates away rather than adding them up
+                query shouldContain "avg"
+                query shouldNotContain "deployment_resource_id"
+            }
+        }
+
+        /** A service set to the exporter, deployed, and resolved into the roles it produces. */
+        private fun rolesFor(
+            modelTestbed: ModelTestbed,
+            metrics: String,
+        ): List<TypedRole> {
+            val fixture = modelTestbed.serviceFixture()
+            // the application role is only built for a service that has an application to run,
+            // and it is the role that installs the exporter
+            val artifact =
+                artifactService.store(
+                    ArtifactType.JavaSpringJar,
+                    fixture.service.id,
+                    "app.jar",
+                    "application/java-archive",
+                    adminPermissions(),
+                ) {
+                    ByteArrayInputStream(executableJarBytes())
+                }
+            val version =
+                modelTestbed.servicesRepository
+                    .update(
+                        fixture.service.id,
+                        mapOf(
+                            JavaSpringServiceConfig.ARTIFACT to artifact.id.uuid.toString(),
+                            JavaSpringServiceConfig.METRICS to metrics,
+                        ),
+                        adminPermissions(),
+                    )!!
+                    .configurationVersion!!
+
+            val deployment =
+                modelTestbed.deploymentsRepository.create(
+                    fixture.service.id,
+                    fixture.environment.id,
+                    adminPermissions(),
+                    version = version,
+                )
+
+            return javaSpringService
+                .createResourceGroup(deployment)
+                .resources
+                .single()
+                .shouldBeInstanceOf<AnsibleRoles>()
+                .roles(TestRuntimeContext(machineRuntime("/dev/vdb")))
         }
 
         /**

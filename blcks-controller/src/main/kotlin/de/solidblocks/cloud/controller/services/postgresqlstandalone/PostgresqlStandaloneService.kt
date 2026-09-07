@@ -384,7 +384,8 @@ class PostgresqlStandaloneService(
         serviceEnvironmentsRepository.get(deployment.service.id, deployment.environment.id, adminPermissions())
             ?: throw IllegalStateException("${deployment.logText()} has no service environment")
 
-    override fun metricCharts(): List<MetricChartDefinition> =
+    /** The same charts for every instance: an instance always runs the exporter beside it. */
+    override fun metricCharts(configuration: Map<String, Any>?): List<MetricChartDefinition> =
         listOf(
             MetricChartDefinition(CONNECTIONS_CHART, "Connections", MetricsUnit.count, MetricChartStyle.line) { context ->
                 // averaged, not summed: the shipper labels a reading with the deployment that

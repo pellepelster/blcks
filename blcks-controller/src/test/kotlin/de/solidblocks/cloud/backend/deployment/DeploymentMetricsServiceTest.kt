@@ -24,6 +24,7 @@ import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.cloud.backend.metrics.MetricsRange
 import de.solidblocks.cloud.controller.service.ServiceManager
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
+import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.service.model.MetricChartDefinition
 import de.solidblocks.cloud.controller.service.model.MetricLineDefinition
 import de.solidblocks.cloud.controller.service.model.MetricsQueryContext
@@ -39,6 +40,7 @@ import de.solidblocks.cloud.model.references.ResourceGroupEntityReference
 import de.solidblocks.cloud.model.references.ServerEntityReference
 import de.solidblocks.cloud.model.references.ServiceEntityReference
 import de.solidblocks.cloud.model.references.TenantEntityReference
+import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.victorialogs.MetricPoint
 import de.solidblocks.victorialogs.MetricSeries
 import de.solidblocks.victorialogs.VictoriaMetricsManager
@@ -66,7 +68,9 @@ class DeploymentMetricsServiceTest {
 
     private val registry = mock(ServiceManagerRegistry::class.java)
 
-    private val service = DeploymentMetricsService(manager, registry)
+    private val serviceService = mock(ServiceService::class.java)
+
+    private val service = DeploymentMetricsService(manager, registry, serviceService)
 
     @Test
     fun `every chart is asked for on the window the range describes`() {
@@ -284,7 +288,9 @@ class DeploymentMetricsServiceTest {
                 .AtomicReference<MetricsQueryContext>()
         `when`(registry.byType("java-spring")).thenReturn(contributor)
         `when`(contributor.requiresServer).thenReturn(true)
-        `when`(contributor.metricCharts()).thenReturn(
+        // whatever configuration is read: this is about where a type's charts land and on which
+        // window, not about what turns them on
+        `when`(contributor.metricCharts(anyConfiguration())).thenReturn(
             listOf(
                 MetricChartDefinition("connections", "Connections", MetricsUnit.count) { context ->
                     captured.set(context)
@@ -330,6 +336,42 @@ class DeploymentMetricsServiceTest {
         metrics.buckets.size shouldBe MetricsRange.LAST_7_DAYS.buckets
         verify(manager, never()).queryRange(anyString(), anyInstant(), anyInstant(), anyDuration())
     }
+
+    /**
+     * A type can report something only when the deployment was set up for it, so the charts are
+     * asked for with the configuration that deployment pinned rather than with the type alone.
+     */
+    @Test
+    fun `the configuration the deployment runs reaches the type`() {
+        `when`(manager.queryRange(anyString(), anyInstant(), anyInstant(), anyDuration())).thenReturn(emptyList())
+        val configuration = mapOf<String, Any>("metrics" to "jmx_exporter")
+        `when`(serviceService.getConfiguration(anyServiceId(), anyPermissions(), anyVersion())).thenReturn(configuration)
+
+        val contributor = mock(ServiceManager::class.java)
+        `when`(registry.byType("java-spring")).thenReturn(contributor)
+        `when`(contributor.requiresServer).thenReturn(true)
+        `when`(contributor.metricCharts(configuration)).thenReturn(
+            listOf(MetricChartDefinition("jvm", "Heap memory", MetricsUnit.bytes) { listOf(MetricLineDefinition("q", name = "used")) }),
+        )
+
+        val metrics = service.metrics(deployment(), MetricsRange.LAST_15_MINUTES, NOW)
+
+        metrics.charts.map { it.id }.last() shouldBe "jvm"
+    }
+
+    /**
+     * A configuration of any shape, null included. Mockito answers an empty map rather than null
+     * for a method that returns one, so a stub naming `null` would not match what the service
+     * reads out of the mocked repository.
+     */
+    private fun anyConfiguration(): Map<String, Any>? = any()
+
+    private fun anyServiceId(): ServiceId = any(ServiceId::class.java) ?: ServiceId(UUID.randomUUID())
+
+    private fun anyPermissions(): ResourcePermissions = any(ResourcePermissions::class.java) ?: ResourcePermissions.adminPermissions()
+
+    /** The pinned version, which is nullable on the way in, so a plain matcher does. */
+    private fun anyVersion(): Int? = any()
 
     /** Mockito's matchers answer null, which a non-null kotlin parameter refuses; the repo's idiom. */
     private fun anyInstant(): Instant = any(Instant::class.java) ?: NOW

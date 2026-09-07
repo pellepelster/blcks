@@ -14,6 +14,14 @@ data class JavaServiceRole(
     val zipBin: String? = null,
     /** Configure the application to write its console log as ECS json instead of plain text. */
     val structuredLogging: Boolean = false,
+    /**
+     * Port the Prometheus JMX exporter answers the readings of the java virtual machine on - heap,
+     * garbage collection, threads and classes - or null to attach no exporter at all.
+     *
+     * The exporter runs inside the application as a javaagent and listens on the loopback, because
+     * the only reader is the shipper on the same machine. [metricsUrl] is what to give the shipper.
+     */
+    val metricsPort: Int? = null,
     /** Environment variables the application starts with; what a link to another service hands over. */
     val environment: Map<String, String> = emptyMap(),
     /**
@@ -53,6 +61,16 @@ data class JavaServiceRole(
             require(port in 1..MAX_PORT) { "port $port is outside 1..$MAX_PORT" }
         }
         acmeEmail?.let { require(it.matches(EMAIL)) { "'$it' is not an email address" } }
+        metricsPort?.let {
+            require(it in 1..MAX_PORT) { "metricsPort $it is outside 1..$MAX_PORT" }
+            // both listen on this machine, and the second one to bind would not come up
+            require(it != port) { "metricsPort $it is the port the application listens on" }
+            // the role attaches the agent through this variable, so a second line of that name
+            // would decide which of the two systemd keeps
+            require(JAVA_TOOL_OPTIONS !in environment) {
+                "the environment sets $JAVA_TOOL_OPTIONS, which is what attaches the exporter"
+            }
+        }
     }
 
     override val name = "blcks.cloud.java_service"
@@ -74,7 +92,18 @@ data class JavaServiceRole(
             put("java_service_port", "$port")
             put("java_service_ssl", ssl.toString())
             put("java_service_acme_email", acmeEmail.orEmpty())
+            // same rule once more: stated empty rather than left out, so a service that stops
+            // exporting has the agent taken off the machine rather than left behind. The port is
+            // stated either way, because the role reads it only when the first says to.
+            put("java_service_metrics", if (metricsPort != null) METRICS_JMX_EXPORTER else "")
+            put("java_service_metrics_port", "${metricsPort ?: DEFAULT_METRICS_PORT}")
         }
+
+    /**
+     * Where a scraper reads the readings of the java virtual machine, or null when no exporter
+     * runs. Loopback, because that is where the exporter listens.
+     */
+    val metricsUrl: String? get() = metricsPort?.let { "http://localhost:$it/metrics" }
 
     override val files: Map<String, RoleFile> =
         buildMap {
@@ -97,6 +126,15 @@ data class JavaServiceRole(
         const val DEFAULT_PORT = 8080
 
         const val MAX_PORT = 65535
+
+        /** What the JMX exporter answers on unless the caller names another port. */
+        const val DEFAULT_METRICS_PORT = 9404
+
+        /** The one exporter this role knows, and the value the role reads it under. */
+        const val METRICS_JMX_EXPORTER = "jmx_exporter"
+
+        /** What the role attaches the agent with, so the caller must not set it. */
+        const val JAVA_TOOL_OPTIONS = "JAVA_TOOL_OPTIONS"
 
         private val DOMAIN = Regex("[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+")
 

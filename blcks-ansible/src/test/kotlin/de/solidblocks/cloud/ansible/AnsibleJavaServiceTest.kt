@@ -159,6 +159,45 @@ class AnsibleJavaServiceTest {
     }
 
     /**
+     * The exporter of the java virtual machine: attached to the running application, answering on
+     * the machine itself and nowhere else, and gone again when the switch is taken back.
+     */
+    @Test
+    fun `the metrics switch attaches the exporter on the loopback, and taking it back removes it`(vm: LibvirtWrapper.LibVirtVm) {
+        val port = JavaServiceRole.DEFAULT_METRICS_PORT
+
+        apply(vm, JavaServiceRole("visits", jar = RoleFile.of(example.jar), metricsPort = port))
+
+        awaitVisitJson(vm.ip).shouldBeAVisitCountedInMemory()
+
+        // the readings the charts are drawn from, out of the application that is running
+        val metrics = ssh(vm, "curl -sf http://localhost:$port/metrics")
+        metrics shouldContain "jvm_memory_used_bytes"
+        metrics shouldContain "jvm_gc_collection_seconds"
+        metrics shouldContain "jvm_threads_current"
+        metrics shouldContain "jvm_classes_currently_loaded"
+        // the empty list of rules keeps the readings to the machine's own: every MBean of the
+        // application would be three times the data for readings no chart shows
+        metrics shouldNotContain "java_lang_"
+
+        // Only the shipper on this machine reads it. Asserted by the failure of a call to the
+        // address another machine would use, the way the database exporter is checked.
+        ssh(vm, "curl -sf --max-time 5 http://${vm.ip}:$port/metrics >/dev/null 2>&1; echo $?") shouldNotBe "0"
+
+        // root-owned like the application jar: the account that runs the agent must not be able
+        // to replace it
+        ssh(vm, "sudo stat -c %U:%G:%a /opt/visits/jmx-exporter.jar") shouldBe "root:visits:640"
+
+        // the switch taken back takes the agent off the machine rather than leaving it behind
+        apply(vm, JavaServiceRole("visits", jar = RoleFile.of(example.jar)))
+
+        awaitVisitJson(vm.ip).shouldBeAVisitCountedInMemory()
+        ssh(vm, "test -e /opt/visits/jmx-exporter.jar && echo kept || echo gone") shouldBe "gone"
+        ssh(vm, "sudo cat /opt/visits/config/environment") shouldNotContain "JAVA_TOOL_OPTIONS"
+        ssh(vm, "curl -sf --max-time 5 http://localhost:$port/metrics >/dev/null 2>&1; echo $?") shouldNotBe "0"
+    }
+
+    /**
      * What a delete comes to on the machine, driven the way the destroy job drives it:
      * [Ansible.removeRoles] rather than a role told by hand to be absent. It reads
      * [JavaServiceRole.removalVars], so the role's own undeploy path runs.

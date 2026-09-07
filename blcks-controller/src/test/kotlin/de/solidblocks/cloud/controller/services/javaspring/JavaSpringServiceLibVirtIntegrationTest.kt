@@ -7,6 +7,7 @@ import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.server.ServerService
+import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService.Companion.CONNECTION_GROUP
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.testsupport.ApiClient
@@ -20,6 +21,7 @@ import de.solidblocks.cloud.controller.testsupport.labelValues
 import de.solidblocks.cloud.controller.testsupport.verifyHostMetricsShipped
 import de.solidblocks.cloud.controller.testsupport.verifyLogsShipped
 import de.solidblocks.cloud.controller.testsupport.verifyNoActivityLogErrors
+import de.solidblocks.cloud.controller.testsupport.verifyServiceMetricsShipped
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.ansible.AnsibleEventsRepository
 import de.solidblocks.cloud.model.artifacts.ArtifactType
@@ -258,6 +260,9 @@ class JavaSpringServiceLibVirtIntegrationTest
                         "/api/v1/services/java-spring/$serviceId",
                         mapOf(
                             "artifact" to uploaded["id"].asText(),
+                            // the readings of the java virtual machine, which the shipper reads off
+                            // the application and the metrics tab draws
+                            "metrics" to JavaSpringServiceConfig.JMX_EXPORTER,
                             "links" to
                                 listOf(
                                     mapOf(
@@ -380,8 +385,8 @@ class JavaSpringServiceLibVirtIntegrationTest
 
         /**
          * What this type's deployment shipped, in the two stores: spring logged its start-up to the
-         * journal of the unit the java_service role installed, and the shipper sampled the server.
-         * The application keeps no exporter, so the readings are the host's.
+         * journal of the unit the java_service role installed, and the shipper sampled the server
+         * and read the exporter the service asked for.
          */
         private fun verifyShipped(
             deployment: DeploymentEntity,
@@ -398,5 +403,18 @@ class JavaSpringServiceLibVirtIntegrationTest
 
             // the filesystem series are about the storage roots, which say a server is filling up
             metricsStore.labelValues("host_filesystem_free_bytes", server, "mountpoint").shouldContain("/")
+
+            // what the charts of this type are drawn from, read off the application itself. Later
+            // than the host's: the exporter has to be up and scraped once.
+            metricsStore.verifyServiceMetricsShipped(
+                deployment,
+                server,
+                listOf(
+                    "jvm_memory_used_bytes",
+                    "jvm_gc_collection_seconds_sum",
+                    "jvm_threads_current",
+                    "jvm_classes_currently_loaded",
+                ),
+            )
         }
     }

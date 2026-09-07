@@ -77,7 +77,7 @@ describe('DeploymentMetrics from a deployment', () => {
     httpTesting.expectOne((req) => req.url.endsWith('/deployments/dep-dev')).flush(DEPLOYMENT);
     fixture.detectChanges();
     httpTesting
-      .expectOne((req) => req.url.endsWith('/services/java-spring/metric/config'))
+      .expectOne((req) => req.url.endsWith('/deployments/dep-dev/metric/config'))
       .flush(CONFIG);
     fixture.detectChanges();
     httpTesting.expectOne((req) => req.url.includes('/deployments/dep-dev/metrics')).flush(METRICS);
@@ -110,7 +110,7 @@ describe('DeploymentMetrics from a deployment', () => {
     httpTesting.expectOne((req) => req.url.endsWith('/deployments/dep-dev')).flush(DEPLOYMENT);
     fixture.detectChanges();
     httpTesting
-      .expectOne((req) => req.url.endsWith('/services/java-spring/metric/config'))
+      .expectOne((req) => req.url.endsWith('/deployments/dep-dev/metric/config'))
       .flush(CONFIG);
     fixture.detectChanges();
     httpTesting

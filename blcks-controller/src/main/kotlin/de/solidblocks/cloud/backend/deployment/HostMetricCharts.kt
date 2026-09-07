@@ -48,9 +48,16 @@ object HostMetricCharts {
      *
      * A null [manager] is a type this controller no longer knows; its deployment still ran on a
      * server whose readings are worth a look.
+     *
+     * [configuration] is the configuration of the deployment the charts are read for, or null to
+     * ask what the type offers in general. A type that only reports something when it was turned
+     * on - the JVM readings of a java service - answers by it.
      */
-    fun chartsOf(manager: ServiceManager?): List<MetricChartDefinition> =
-        (if (manager?.requiresServer != false) charts else emptyList()) + manager?.metricCharts().orEmpty()
+    fun chartsOf(
+        manager: ServiceManager?,
+        configuration: Map<String, Any>? = null,
+    ): List<MetricChartDefinition> =
+        (if (manager?.requiresServer != false) charts else emptyList()) + manager?.metricCharts(configuration).orEmpty()
 
     val charts =
         listOf(

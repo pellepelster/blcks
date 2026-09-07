@@ -18,6 +18,7 @@ class JavaSpringServiceConfigTest {
             artifact = artifact,
             ports = listOf(JavaSpringPort(8080, "http", public = true), JavaSpringPort(9090, "tcp")),
             structuredLogging = true,
+            metrics = JavaSpringServiceConfig.JMX_EXPORTER,
             links = listOf(ServiceLinkConfiguration(target, setOf("connection", "admin"))),
         )
 
@@ -36,6 +37,7 @@ class JavaSpringServiceConfigTest {
                 mapOf("port" to "8080", "protocol" to "http", "public" to true),
                 mapOf("port" to "9090", "protocol" to "tcp", "public" to false),
             )
+        document[JavaSpringServiceConfig.METRICS] shouldBe JavaSpringServiceConfig.JMX_EXPORTER
         document[JavaSpringServiceConfig.LINKS] shouldBe
             listOf(
                 mapOf(
@@ -52,6 +54,8 @@ class JavaSpringServiceConfigTest {
         parsed.artifact.shouldBeNull()
         parsed.ports shouldBe emptyList()
         parsed.structuredLogging shouldBe false
+        // nothing selected in the dropdown, which installs no exporter
+        parsed.metrics shouldBe ""
         parsed.links shouldBe emptyList()
     }
 
@@ -63,12 +67,15 @@ class JavaSpringServiceConfigTest {
                 mapOf(
                     JavaSpringServiceConfig.ARTIFACT to "not-a-uuid",
                     JavaSpringServiceConfig.PORTS to listOf(mapOf("port" to "eighty"), "junk", mapOf("port" to "80", "protocol" to "http")),
+                    JavaSpringServiceConfig.METRICS to "an-exporter-nobody-has",
                     JavaSpringServiceConfig.LINKS to listOf(mapOf(ServiceLinkConfigurationOption.SERVICE to "nope")),
                 ),
             )
 
         parsed.artifact.shouldBeNull()
         parsed.ports shouldBe listOf(JavaSpringPort(80, "http"))
+        // an exporter this controller cannot install reads as none, not as one it would try to
+        parsed.metrics shouldBe ""
         parsed.links shouldBe emptyList()
     }
 }

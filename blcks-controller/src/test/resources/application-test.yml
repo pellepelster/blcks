@@ -53,6 +53,12 @@ solidblocks:
     # exists in a container
     data-dir-web: build/s3-data-test
 
+# The tests model an installation that collects metrics, so what a service asks to export is
+# actually installed. The controller installs no exporter where there is no store to read it,
+# and nothing here connects to this address - it only reaches the machines as a setting.
+victorialogs:
+  metrics-url: http://localhost:8428
+
 # No actuator in tests: the main config pins it to 8090, which a locally running stack
 # already holds, and a fixed port collides between parallel test jvms anyway.
 management:

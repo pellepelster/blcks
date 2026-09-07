@@ -10,6 +10,7 @@ import de.solidblocks.cloud.controller.services.javaspring.JavaSpringService
 import de.solidblocks.cloud.controller.services.javaspring.model.CreateJavaSpringRequest
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringPortRequest
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringPortResponse
+import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig
 import de.solidblocks.cloud.controller.services.javaspring.model.UpdateJavaSpringRequest
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
@@ -117,6 +118,7 @@ class JavaSpringControllerTest
                         artifact = null,
                         ports = listOf(JavaSpringPortRequest(9090, "tcp")),
                         structuredLogging = null,
+                        metrics = null,
                         links = null,
                     ),
                 )
@@ -134,7 +136,7 @@ class JavaSpringControllerTest
                 controller.update(
                     tenantPrincipal(tenant),
                     UUID.fromString(created.id),
-                    UpdateJavaSpringRequest(artifact = null, ports = null, structuredLogging = null, links = null),
+                    UpdateJavaSpringRequest(artifact = null, ports = null, structuredLogging = null, metrics = null, links = null),
                 )
 
             updated.ports shouldBe listOf(JavaSpringPortResponse(8080, "http", public = true))
@@ -199,7 +201,7 @@ class JavaSpringControllerTest
             controller.update(
                 tenantPrincipal(tenant),
                 UUID.fromString(id),
-                UpdateJavaSpringRequest(artifact = null, ports = ports, structuredLogging = null, links = null),
+                UpdateJavaSpringRequest(artifact = null, ports = ports, structuredLogging = null, metrics = null, links = null),
             )
         }.errors
 
@@ -214,7 +216,7 @@ class JavaSpringControllerTest
                 controller.update(
                     tenantPrincipal(tenant),
                     UUID.fromString(created.id),
-                    UpdateJavaSpringRequest(artifact = null, ports = null, structuredLogging = true, links = null),
+                    UpdateJavaSpringRequest(artifact = null, ports = null, structuredLogging = true, metrics = null, links = null),
                 )
 
             updated.structuredLogging shouldBe true
@@ -228,17 +230,82 @@ class JavaSpringControllerTest
             controller.update(
                 tenantPrincipal(tenant),
                 UUID.fromString(created.id),
-                UpdateJavaSpringRequest(artifact = null, ports = null, structuredLogging = true, links = null),
+                UpdateJavaSpringRequest(artifact = null, ports = null, structuredLogging = true, metrics = null, links = null),
             )
 
             val updated =
                 controller.update(
                     tenantPrincipal(tenant),
                     UUID.fromString(created.id),
-                    UpdateJavaSpringRequest(artifact = null, ports = null, structuredLogging = null, links = null),
+                    UpdateJavaSpringRequest(artifact = null, ports = null, structuredLogging = null, metrics = null, links = null),
                 )
 
             updated.structuredLogging shouldBe true
+        }
+
+        /**
+         * The whole way through: the editor posts what it chose, the service stores it, and a read
+         * says it back. A field the request drops never reaches the machine, so this is what says
+         * the exporter can be turned on at all.
+         */
+        @Test
+        fun `update turns the exporter on, reads it back, and turns it off again`() {
+            val tenant = provisionTenant()
+            val created = controller.create(tenantPrincipal(tenant), CreateJavaSpringRequest("measured"))
+
+            created.metrics shouldBe ""
+
+            val on =
+                controller.update(
+                    tenantPrincipal(tenant),
+                    UUID.fromString(created.id),
+                    UpdateJavaSpringRequest(
+                        artifact = null,
+                        ports = null,
+                        structuredLogging = null,
+                        metrics = JavaSpringServiceConfig.JMX_EXPORTER,
+                        links = null,
+                    ),
+                )
+
+            on.metrics shouldBe JavaSpringServiceConfig.JMX_EXPORTER
+            controller.get(tenantPrincipal(tenant), UUID.fromString(created.id)).metrics shouldBe JavaSpringServiceConfig.JMX_EXPORTER
+
+            // the empty string is a real answer, not "leave it alone": it has to turn the exporter off
+            val off =
+                controller.update(
+                    tenantPrincipal(tenant),
+                    UUID.fromString(created.id),
+                    UpdateJavaSpringRequest(artifact = null, ports = null, structuredLogging = null, metrics = "", links = null),
+                )
+
+            off.metrics shouldBe ""
+        }
+
+        @Test
+        fun `update without the metrics choice keeps the stored one`() {
+            val tenant = provisionTenant()
+            val created = controller.create(tenantPrincipal(tenant), CreateJavaSpringRequest("still-measured"))
+            controller.update(
+                tenantPrincipal(tenant),
+                UUID.fromString(created.id),
+                UpdateJavaSpringRequest(
+                    artifact = null,
+                    ports = null,
+                    structuredLogging = null,
+                    metrics = JavaSpringServiceConfig.JMX_EXPORTER,
+                    links = null,
+                ),
+            )
+
+            val updated =
+                controller.update(
+                    tenantPrincipal(tenant),
+                    UUID.fromString(created.id),
+                    UpdateJavaSpringRequest(artifact = null, ports = null, structuredLogging = null, metrics = null, links = null),
+                )
+
+            updated.metrics shouldBe JavaSpringServiceConfig.JMX_EXPORTER
         }
 
         @Test
@@ -253,6 +320,7 @@ class JavaSpringControllerTest
                     artifact = null,
                     ports = listOf(JavaSpringPortRequest(9090, "tcp")),
                     structuredLogging = null,
+                    metrics = null,
                     links = null,
                 ),
             )

@@ -14,6 +14,8 @@ import de.solidblocks.cloud.backend.metrics.MetricsRange
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
+import de.solidblocks.cloud.controller.service.model.ServiceMetricsConfigResponse
+import de.solidblocks.cloud.controller.service.model.metricsConfigResponse
 import de.solidblocks.cloud.controller.service.model.toResponse
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.victorialogs.VictoriaLogsException
@@ -120,6 +122,33 @@ class DeploymentsController(
         } catch (e: IOException) {
             throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "the log store is not reachable", e)
         }
+    }
+
+    /**
+     * What this deployment's metrics tab can draw, and over which windows. Read before the
+     * readings themselves, which carry chart ids and values alone.
+     *
+     * Answered for the deployment rather than for its type, because a type can report something
+     * only when the deployment was set up for it - the readings of the java virtual machine, which
+     * need an exporter the service has to ask for. The type-wide
+     * `/services/{type}/metric/config` answers what a type offers in general; it names no
+     * deployment and so cannot know.
+     */
+    @Operation(operationId = "getDeploymentMetricsConfig")
+    @GetMapping(value = ["/deployments/{id}/metric/config"])
+    fun metricsConfig(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+    ): ServiceMetricsConfigResponse {
+        val deployment =
+            deploymentService.get(DeploymentId(id), principal.permissions())
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+        // the windows are the type's, and every window the enum knows for a type this controller
+        // no longer has a manager for
+        val ranges = serviceManagerRegistry.byType(deployment.service.type)?.metricRanges() ?: MetricsRange.entries
+
+        return metricsConfigResponse(ranges, deploymentMetricsService.chartDefinitions(deployment))
     }
 
     /**
