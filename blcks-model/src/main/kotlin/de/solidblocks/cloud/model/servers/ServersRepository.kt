@@ -301,7 +301,10 @@ class ServersRepository(
         // idx_servers_tenant_name), not across them, and an unassigned server's not at all - so
         // a name-only lookup can match several, and that surfaces as an error rather than
         // singleOrNull's silent null.
-    ) = list(permissions, SERVERS.NAME.eq(name.name)).singleByName(name)
+        //
+        // Destroyed servers are left out, the way the indexes do: a name a destroyed server gave
+        // up is made again by the next server in its place, and the caller means that one.
+    ) = list(permissions, SERVERS.NAME.eq(name.name).and(ACTIVE)).singleByName(name)
 
     fun get(
         id: ServerResourceId,

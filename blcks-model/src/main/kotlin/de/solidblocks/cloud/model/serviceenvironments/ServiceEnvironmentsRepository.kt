@@ -94,11 +94,15 @@ class ServiceEnvironmentsRepository(
     }
 
     /**
-     * Adds the server its first deployment chose to the pair, as the slot [role]/[index].
+     * Puts the server a deployment brought into the slot [role]/[index] of the pair, and answers
+     * the slot.
      *
-     * A slot is filled once, because a service stays on the servers it has, so filling a slot the
-     * pair already has is refused, and so is placing a server that belongs to another pair. Both
-     * refusals come from the database, so two racing callers cannot both win.
+     * A slot a machine holds is filled once, because a service stays on the servers it has, so
+     * filling one the pair already has is refused, and so is placing a server that belongs to
+     * another pair. Both refusals come from the database, so two racing callers cannot both win.
+     *
+     * A slot whose machine was destroyed is vacant and is taken over rather than made again: the
+     * slot keeps its id, and with it the wireguard identity the connect devices of the pair trust.
      */
     @Transactional
     fun addServer(
@@ -107,11 +111,20 @@ class ServiceEnvironmentsRepository(
         role: String = ServiceEnvironmentServersRepository.DEFAULT_ROLE,
         index: Int = 0,
     ): ServiceEnvironmentServerId {
-        check(placement.list(id).none { it.role == role && it.index == index }) {
+        val existing = placement.list(id).singleOrNull { it.role == role && it.index == index }
+        check(existing == null || existing.vacant) {
             "service environment ${id.uuid} already has a server in slot $role/$index"
         }
 
-        val slot = placement.create(id, server, role, index)
+        val slot =
+            if (existing == null) {
+                placement.create(id, server, role, index)
+            } else {
+                check(placement.replaceServer(existing.id, existing.server.id, server)) {
+                    "vacant slot $role/$index of service environment ${id.uuid} took another server first"
+                }
+                existing.id
+            }
 
         dsl
             .update(SERVICE_ENVIRONMENTS)

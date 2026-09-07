@@ -105,6 +105,9 @@ enum class ErrorCodes {
     /** The deployment's undeploy was asked for and still runs: it takes no takeout, and no redeploy until it is deleted. */
     DEPLOYMENT_UNDEPLOYING,
 
+    /** The machine of the last deployment is still being destroyed; the next deployment waits for it. */
+    SERVER_DELETING,
+
     /** A takeout of the deployment is pending or running; it reads what an undeploy would remove. */
     TAKEOUT_PENDING,
 

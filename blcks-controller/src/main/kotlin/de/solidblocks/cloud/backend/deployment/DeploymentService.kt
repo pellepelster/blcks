@@ -53,7 +53,12 @@ import org.springframework.transaction.annotation.Transactional
  *
  * The placement lives there and nowhere else. The first deployment that needs a server creates it
  * and fills a slot of the pair; every later one reads the placement and writes one deployment
- * instance per slot. So a service returns to the servers it had, even after a gap.
+ * instance per slot. So a redeployment returns to the servers the pair has.
+ *
+ * An undeploy ends that: the delete takes the machines with it, and leaves the slots vacant. The
+ * deployment after it names a server type again and brings a machine of its own, which takes the
+ * vacant slot over - so the service is deployed the way it was the first time, and the wireguard
+ * identity the pair's connect devices trust stays with the slot.
  *
  * A pair fills one slot today, so a deployment has one instance. The schema holds more.
  *
@@ -219,17 +224,36 @@ class DeploymentService(
         // needed, because the server is pinned there.
         val requiresServer = serviceManagerRegistry.capabilities(entity.type).requiresServer
 
+        // The pair as it is now, before this deployment makes it. Its placement is what says
+        // whether a server is still to be brought.
+        val pair = serviceEnvironmentsRepository.get(service, environment, permissions)
+
+        // An undeploy takes the machine with it, and the pair keeps its slot until the machine is
+        // gone. Deploying meanwhile would land on a machine that is being destroyed, so the tenant
+        // waits for it; the next deployment then brings a machine of its own.
+        pair
+            ?.server
+            ?.let { serverService.get(it.id, permissions)?.server }
+            ?.takeIf { it.deletionRequested != null }
+            ?.let { going ->
+                throw ValidationErrorsException(
+                    listOf(
+                        ErrorMessage(
+                            ErrorCodes.SERVER_DELETING,
+                            "",
+                            "the server '${going.name.name}' of service '${entity.name.name}' in environment " +
+                                "'${environmentEntity.name.name}' is still being destroyed; deploy again once it is gone",
+                        ),
+                    ),
+                )
+            }
+
         // Where this deployment lands, answered before anything is made, so a refusal costs no
-        // server. The pair is only read here.
+        // server.
         val placement =
             DeploymentPlacement(
                 environmentEntity,
-                provider(
-                    serviceEnvironmentsRepository.get(service, environment, permissions),
-                    requiresServer,
-                    resolvedServerType,
-                    permissions,
-                ),
+                provider(pair, requiresServer, resolvedServerType, permissions),
             )
 
         // The manager states what the service needs, and the pinned version has to satisfy it.
@@ -238,7 +262,9 @@ class DeploymentService(
         // The pair before the server: the wireguard identity is scoped to the pair.
         val serviceEnvironment = serviceEnvironmentsRepository.create(service, environment, permissions)
 
-        val pinned = serviceEnvironment.server != null
+        // The pair's server, kept over every deployment of the pair; null while it has none.
+        val pinnedServer = serviceEnvironment.server
+        val pinned = pinnedServer != null
 
         val server =
             when {
@@ -256,14 +282,17 @@ class DeploymentService(
 
                 !requiresServer -> null
 
-                serverType != null && pinned ->
+                // A service stays on the machine it has, so a redeployment brings none: the machine
+                // is only chosen while the pair has no machine at all.
+                serverType != null && pinnedServer != null ->
                     throw ValidationErrorsException(
                         listOf(
                             ErrorMessage(
                                 ErrorCodes.ALREADY_DEPLOYED,
                                 SERVER_TYPE_FIELD,
-                                "service '${entity.name.name}' already runs in environment '${environmentEntity.name.name}', " +
-                                    "so it stays on the server it has",
+                                "service '${entity.name.name}' has the server " +
+                                    "'${pinnedServer.name.name}' in environment " +
+                                    "'${environmentEntity.name.name}', so this deployment goes on that server",
                             ),
                         ),
                     )
@@ -371,6 +400,8 @@ class DeploymentService(
      * Records that the delete went through. Called by [DeploymentDestroyJob] when every resource
      * it could remove is gone. [skipped] names what stays behind, so the log does not report a
      * clean removal that was not one. The destroy job then retires itself.
+     *
+     * The machines of the pair go with it, see [deleteServers].
      */
     fun markDeleted(
         deployment: DeploymentEntity,
@@ -380,6 +411,8 @@ class DeploymentService(
             logger.warn { "${deployment.logText()} was not marked deleted, it is not being deleted or is deleted already" }
             return
         }
+
+        deleteServers(deployment)
 
         if (skipped.isNotEmpty()) {
             activityLogService.log(
@@ -396,6 +429,35 @@ class DeploymentService(
         )
     }
 
+    /**
+     * Asks for the machines the pair is placed on to be destroyed, once the deployment that
+     * brought them is deleted.
+     *
+     * A machine is made for a deployment and named after it, so a service deleted from an
+     * environment leaves none behind to pay for. Only the slots stay: each waits for the machine
+     * the next deployment brings, and keeps the wireguard identity the connect devices trust. So a
+     * deployment after a delete asks for a server type again, like the first one did.
+     *
+     * Called after the deployment is marked deleted, because the destroy that precedes it runs on
+     * these machines. A refusal is logged and not thrown: the delete of the deployment went
+     * through, and the tenant can still delete the machine itself.
+     */
+    private fun deleteServers(deployment: DeploymentEntity) {
+        val pair =
+            serviceEnvironmentsRepository.get(deployment.service.id, deployment.environment.id, adminPermissions())
+                ?: return
+
+        pair.servers.filterNot { it.vacant }.forEach { slot ->
+            try {
+                serverService.requestDeletion(slot.server.id, adminPermissions())
+            } catch (e: ValidationErrorsException) {
+                logger.warn(e) {
+                    "${slot.logText()} of ${deployment.logText()} stays: ${e.errors.joinToString { it.message }}"
+                }
+            }
+        }
+    }
+
     private fun refuse(
         code: ErrorCodes,
         message: String,
@@ -405,8 +467,9 @@ class DeploymentService(
      * The provider of the server a deployment will run on, or null when it runs on none.
      *
      * A pair keeps the server its first deployment chose, so a redeploy reads the provider from
-     * that server whatever the request names; only a first deployment reads it from the requested
-     * server type. Neither branch makes anything.
+     * that server whatever the request names; a deployment that brings a machine - the first of the
+     * pair, or the first after an undeploy destroyed the machine it had - reads it from the
+     * requested server type. Neither branch makes anything.
      *
      * Null means no server: a type on shared infrastructure, or a first deployment that named no
      * server type, which the decision below refuses.

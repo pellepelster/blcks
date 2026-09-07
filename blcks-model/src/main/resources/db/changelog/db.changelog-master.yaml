@@ -766,14 +766,18 @@ databaseChangeLog:
         # A server name is unique inside its parent, like every other name. An unassigned
         # server has no parent and stays free; ServersRepository.get(name) still surfaces a
         # duplicate there as an error rather than a silent null.
+        #
+        # A destroyed server keeps its row as history but gives its name up: the name of a
+        # machine made for a deployment says which service and slot it belongs to, so the next
+        # deployment of that pair makes the same name again.
         - sql:
             sql: >-
               CREATE UNIQUE INDEX idx_servers_environment_name
-              ON servers (environment, name) WHERE environment IS NOT NULL
+              ON servers (environment, name) WHERE environment IS NOT NULL AND deleted IS NULL
         - sql:
             sql: >-
               CREATE UNIQUE INDEX idx_servers_tenant_name
-              ON servers (tenant, name) WHERE tenant IS NOT NULL
+              ON servers (tenant, name) WHERE tenant IS NOT NULL AND deleted IS NULL
         - sql:
             sql: >-
               ALTER TABLE servers ADD CONSTRAINT check_servers_deleted_requested

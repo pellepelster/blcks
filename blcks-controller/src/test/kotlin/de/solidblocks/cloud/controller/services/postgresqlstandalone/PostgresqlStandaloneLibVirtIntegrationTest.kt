@@ -637,8 +637,8 @@ class PostgresqlStandaloneLibVirtIntegrationTest
 
         /**
          * The delete, the way the console asks for it: the instance is stopped and disabled, so it
-         * accepts no connection. Its data stays - the role takes a last backup and keeps the data
-         * directory.
+         * accepts no connection. The role takes a last backup and keeps the data directory, and
+         * the machine that holds it is destroyed after the deployment is deleted.
          */
         private fun deleteAndAwaitStopped(
             api: ApiClient,

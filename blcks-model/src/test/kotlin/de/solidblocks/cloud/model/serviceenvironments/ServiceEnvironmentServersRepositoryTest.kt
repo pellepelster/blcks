@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.model.serviceenvironments
 
+import de.solidblocks.base.entities.ServerId
 import de.solidblocks.cloud.model.ModelTestConfiguration
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
@@ -119,6 +120,76 @@ class ServiceEnvironmentServersRepositoryTest
             val fixture = modelTestbed.serviceFixture(pinServer = false)
 
             repository.getByServer(fixture.server.id).shouldBeNull()
+        }
+
+        /**
+         * An undeploy destroys the machine and leaves the slot behind, so the pair is not placed
+         * on it and the next deployment brings one.
+         */
+        @Test
+        fun `a slot whose machine was destroyed is vacant`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+
+            destroy(modelTestbed, fixture.server.id)
+
+            repository.list(fixture.serviceEnvironment.id).single().vacant shouldBe true
+            modelTestbed.serviceEnvironmentsRepository
+                .get(fixture.serviceEnvironment.id, adminPermissions())
+                .shouldNotBeNull()
+                .server
+                .shouldBeNull()
+        }
+
+        /**
+         * The slot keeps its id, and with it the wireguard identity the connect devices of the pair
+         * are told to expect.
+         */
+        @Test
+        fun `the machine of the next deployment takes a vacant slot over`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val slot = repository.list(fixture.serviceEnvironment.id).single()
+            destroy(modelTestbed, fixture.server.id)
+            val replacement =
+                modelTestbed.environmentServersRepository.create(
+                    fixture.serverType.id,
+                    "test-server-again",
+                    fixture.environment.id,
+                    adminPermissions(),
+                )
+
+            val filled = modelTestbed.serviceEnvironmentsRepository.addServer(fixture.serviceEnvironment.id, replacement.id)
+
+            filled shouldBe slot.id
+            val slots = repository.list(fixture.serviceEnvironment.id)
+            slots shouldHaveSize 1
+            slots.single().server.id shouldBe replacement.id
+            slots.single().vacant shouldBe false
+        }
+
+        /** A machine that is still there holds its slot: a service stays on the servers it has. */
+        @Test
+        fun `a slot whose machine is still there cannot be taken over`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val another =
+                modelTestbed.environmentServersRepository.create(
+                    fixture.serverType.id,
+                    "another-server",
+                    fixture.environment.id,
+                    adminPermissions(),
+                )
+
+            shouldThrow<IllegalStateException> {
+                modelTestbed.serviceEnvironmentsRepository.addServer(fixture.serviceEnvironment.id, another.id)
+            }
+        }
+
+        /** Destroys the machine the way the reconcile loop records it. */
+        private fun destroy(
+            modelTestbed: ModelTestbed,
+            server: ServerId,
+        ) {
+            modelTestbed.serversRepository.requestDeletion(server, adminPermissions())
+            modelTestbed.serversRepository.markDeleted(server) shouldBe true
         }
 
         @Test

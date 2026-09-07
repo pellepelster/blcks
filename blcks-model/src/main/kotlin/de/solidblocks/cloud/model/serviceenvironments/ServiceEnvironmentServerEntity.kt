@@ -19,6 +19,9 @@ import java.time.Instant
  *
  * The wireguard identity is kept under the slot rather than the server, because a connect device is
  * told to expect it and a replacement server has to answer with the same one.
+ *
+ * A slot outlives its machine too: an undeploy destroys the machine and leaves the slot [vacant],
+ * and the next deployment of the pair takes the slot over with the machine it brings.
  */
 data class ServiceEnvironmentServerEntity(
     override val id: ServiceEnvironmentServerId,
@@ -26,8 +29,17 @@ data class ServiceEnvironmentServerEntity(
     val server: ServerEntityReference,
     val role: String,
     val index: Int,
+    /** When the machine in the slot was destroyed; null while the slot has a machine. */
+    val serverDeleted: Instant?,
     val created: Instant,
     val updated: Instant?,
 ) : Entity<ServiceEnvironmentServerId> {
+    /**
+     * Whether the slot waits for a machine. The pair is not placed on a vacant slot, so the next
+     * deployment brings a machine and takes the slot over - and with it the wireguard identity the
+     * connect devices of the pair already trust.
+     */
+    val vacant: Boolean get() = serverDeleted != null
+
     override fun logText() = "server '${server.name.name}' as slot $role/$index"
 }

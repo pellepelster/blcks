@@ -948,6 +948,7 @@ class LogTextTest {
                             server = SERVER_REFERENCE,
                             role = "default",
                             index = 0,
+                            serverDeleted = null,
                             created = TIMESTAMP,
                             updated = null,
                         ),

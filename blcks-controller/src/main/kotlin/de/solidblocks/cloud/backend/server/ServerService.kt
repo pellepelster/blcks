@@ -207,9 +207,14 @@ class ServerService(
         // Scoped to the slot: a device is told to expect this identity, so a replacement server
         // in the same slot must answer with it, and each slot of a pair needs its own. A server
         // created outside a deployment fills no slot and gets none.
-        val wireguardKey = WireguardKeys.generate()
-        secretService.create(SecretType.ServerWireguardPrivateKey, slot, wireguardKey.privateKey)
-        secretService.create(SecretType.ServerWireguardPublicKey, slot, wireguardKey.publicKey)
+        //
+        // A slot taken over from a machine an undeploy destroyed already has one, and keeps it:
+        // minting a second identity would leave every device that trusts the first one behind.
+        if (secretService.get(SecretType.ServerWireguardPrivateKey, slot) == null) {
+            val wireguardKey = WireguardKeys.generate()
+            secretService.create(SecretType.ServerWireguardPrivateKey, slot, wireguardKey.privateKey)
+            secretService.create(SecretType.ServerWireguardPublicKey, slot, wireguardKey.publicKey)
+        }
 
         return view
     }

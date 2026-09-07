@@ -19,8 +19,10 @@ import org.springframework.transaction.annotation.Transactional
 /**
  * The placement of a service/environment pair: which servers it runs on, and what part each plays.
  *
- * A pair holds one slot per server, and a slot outlives a deployment, so a redeploy lands on the
- * servers the pair already has. Every deployment writes one instance per slot.
+ * A pair holds one slot per server, and a slot outlives a deployment - and the machine in it, which
+ * an undeploy destroys - so a redeploy lands on the servers the pair already has, and a deployment
+ * after an undeploy takes the vacant slot over with the machine it brings. Every deployment writes
+ * one instance per slot.
  *
  * The repository takes no permissions: a slot is read through the pair or the server, and both of
  * those are permission-checked by their own repositories.
@@ -65,6 +67,29 @@ class ServiceEnvironmentServersRepository(
 
         return id
     }
+
+    /**
+     * Points the slot at [server], keeping the slot itself: the wireguard identity is scoped to the
+     * slot, so a machine that takes a vacant slot over answers with the identity the connect
+     * devices of the pair already trust.
+     *
+     * Only while the slot still holds [previous], so two deployments racing to fill one vacant slot
+     * cannot both win - the loser reads false and rolls its machine back, the way the unique index
+     * refuses the second machine of a slot that was never vacated.
+     */
+    @Transactional
+    fun replaceServer(
+        id: ServiceEnvironmentServerId,
+        previous: ServerId,
+        server: ServerId,
+    ): Boolean =
+        dsl
+            .update(SERVICE_ENVIRONMENT_SERVERS)
+            .set(SERVICE_ENVIRONMENT_SERVERS.SERVER, server.uuid)
+            .set(SERVICE_ENVIRONMENT_SERVERS.UPDATED, modelNow())
+            .where(SERVICE_ENVIRONMENT_SERVERS.ID.eq(id.uuid))
+            .and(SERVICE_ENVIRONMENT_SERVERS.SERVER.eq(previous.uuid))
+            .execute() == 1
 
     /** The slots of the pair, in the order their machines are counted. */
     fun list(serviceEnvironment: ServiceEnvironmentId): List<ServiceEnvironmentServerEntity> =
@@ -117,6 +142,7 @@ class ServiceEnvironmentServersRepository(
                         ),
                     role = it.get(SERVICE_ENVIRONMENT_SERVERS.ROLE)!!,
                     index = it.get(SERVICE_ENVIRONMENT_SERVERS.INDEX)!!,
+                    serverDeleted = it.get(SERVERS.DELETED)?.toInstant(),
                     created = it.get(SERVICE_ENVIRONMENT_SERVERS.CREATED)!!.toInstant(),
                     updated = it.get(SERVICE_ENVIRONMENT_SERVERS.UPDATED)?.toInstant(),
                 )
