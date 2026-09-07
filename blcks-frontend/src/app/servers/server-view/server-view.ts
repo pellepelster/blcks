@@ -3,7 +3,13 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
-import { EntityOverviewPanel, formatDisk, formatMemory, RequestState } from '../../shared';
+import {
+  EntityOverviewPanel,
+  formatDisk,
+  formatMemory,
+  OverviewField,
+  RequestState,
+} from '../../shared';
 import { ServerStore } from '../server-store';
 
 /**
@@ -13,7 +19,7 @@ import { ServerStore } from '../server-store';
  *
  * The {@link EntityOverviewPanel} carries what the server is doing: what the diff and apply jobs
  * last recorded, and its last health check. It shows no dates, because a server sends none. The
- * shape of the machine stays in the header's subtitle.
+ * shape of the machine - provider, type, cpu, memory and disk - is projected into the same panel.
  *
  * {@link ServerStore}, which this component provides, reads the server once, so the tabs render
  * from what the shell loaded.
@@ -26,6 +32,7 @@ import { ServerStore } from '../server-store';
     RouterOutlet,
     PageHeader,
     EntityOverviewPanel,
+    OverviewField,
     RequestState,
   ],
   templateUrl: './server-view.html',

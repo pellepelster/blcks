@@ -59,11 +59,6 @@ describe('EnvironmentList', () => {
     expect(link?.getAttribute('href')).toBe('/env-7');
   });
 
-  it('marks the public default environment', () => {
-    const el = render(() => flushList([environment({ publicDefault: true })]));
-    expect(el.textContent).toContain('Yes');
-  });
-
   // `ok` here means the diff found nothing to do, which the console paints quiet - green is
   // reserved for the health beside it, which is the one that says the environment answers.
   it('paints the status and the health of each environment', () => {
@@ -71,7 +66,7 @@ describe('EnvironmentList', () => {
       flushList([environment({ status: 'error', statusTone: 'error', health: 'unhealthy' })]),
     );
 
-    const cells = [...el.querySelectorAll('tbody tr td')].slice(3);
+    const cells = [...el.querySelectorAll('tbody tr td')].slice(2);
     expect(cells[0].textContent?.trim()).toBe('error');
     expect(cells[0].className).toContain('status-text-failed');
     expect(cells[1].textContent?.trim()).toBe('unhealthy');

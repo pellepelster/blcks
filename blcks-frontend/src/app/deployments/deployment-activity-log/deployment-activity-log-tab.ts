@@ -9,7 +9,7 @@ import { Translations } from '../../i18n';
  * that put it there, and everything recorded against it since.
  *
  * All this adds to the shared {@link ActivityLog} is the route's deployment as the scope, which
- * is what narrows the log from the workspace to this rollout.
+ * is what narrows the log from the tenant to this rollout.
  */
 @Component({
   selector: 'blcks-deployment-activity-log-tab',

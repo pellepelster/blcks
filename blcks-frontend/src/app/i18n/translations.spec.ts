@@ -20,12 +20,16 @@ describe('Translations', () => {
   afterEach(() => translations().setLocale('en'));
 
   it('serves the English catalog by default', () => {
-    expect(translations().messages().domains.view.subtitle).toBe('domain');
+    expect(translations().messages().domains.view.subtitle).toBe(
+      'Serves one service in one environment.',
+    );
   });
 
   it('serves the German catalog after switching the locale', () => {
     translations().setLocale('de');
-    expect(translations().messages().domains.view.subtitle).toBe('Domain');
+    expect(translations().messages().domains.view.subtitle).toBe(
+      'Verweist auf einen Service in einer Umgebung.',
+    );
   });
 
   it('keeps the document language attribute in sync with the locale', () => {
@@ -62,11 +66,11 @@ describe('Translations', () => {
     const fixture = TestBed.createComponent(TranslationsHost);
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.textContent).toContain('domain');
+    expect(element.textContent).toContain('Serves one service');
 
     translations().setLocale('de');
     await fixture.whenStable();
 
-    expect(element.textContent).toContain('Domain');
+    expect(element.textContent).toContain('Verweist auf');
   });
 });

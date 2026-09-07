@@ -7,7 +7,7 @@ import type { Messages } from './messages.en';
  * spelled out rather than left to the `other` fallback.
  *
  * The reader is addressed informally (`du`, `dein`), never with `Sie`. Infrastructure terms stay
- * English - Service, Deployment, Domain, Page, Workspace.
+ * English - Service, Deployment, Domain, Page. The tenant's own account is `Konto`.
  */
 export const de: Messages = {
   common: {
@@ -128,9 +128,9 @@ export const de: Messages = {
     loginText: 'Melde dich an, wenn du bereits ein Konto hast.',
   },
   home: {
-    title: 'Workspace',
+    title: 'Konto',
     subtitle:
-      'Dein Workspace auf einen Blick: die Services, die du betreibst, und die Domains, unter denen sie erreichbar sind.',
+      'Ein Service sagt, was läuft. Eine Umgebung sagt, wo es läuft. Ein Deployment bringt eine Version eines Services in eine Umgebung und hält sie in Betrieb.',
   },
   register: {
     title: 'Registrieren',
@@ -154,7 +154,7 @@ export const de: Messages = {
   activityLog: {
     list: {
       title: 'Protokoll',
-      subtitle: 'Verfolge, was sich in diesem Workspace geändert hat, neueste zuerst.',
+      subtitle: 'Verfolge, was sich in diesem Konto geändert hat, neueste zuerst.',
       errorText: 'Das Protokoll konnte nicht geladen werden.',
       emptyText: 'Noch keine Aktivitäten.',
       column: {
@@ -182,15 +182,23 @@ export const de: Messages = {
     },
   },
   environments: {
+    listOverview: {
+      title: 'Umgebungen',
+      subtitle: 'Orte, an denen deine Services laufen',
+      count: plural({ one: '{count} Umgebung', other: '{count} Umgebungen' }),
+      errorText: 'Umgebungen konnten nicht geladen werden.',
+      emptyText: 'Noch keine Umgebungen.',
+      action: 'Umgebung hinzufügen',
+    },
     list: {
       title: 'Umgebungen',
-      subtitle: 'Die Umgebungen, in die deine Services ausgerollt werden.',
+      subtitle:
+        'Ein Ort in deinem Konto, an dem Services laufen, zum Beispiel default oder staging. Jede Umgebung hat ihre eigenen Server, Backups, Secrets und Logs.',
       action: 'Umgebung anlegen',
       errorText: 'Umgebungen konnten nicht geladen werden.',
       emptyText: 'Noch keine Umgebungen.',
       column: {
         resourceId: 'Resource ID',
-        default: 'Standard',
       },
     },
     add: {
@@ -205,7 +213,8 @@ export const de: Messages = {
       failed: 'Die Umgebung konnte nicht angelegt werden.',
     },
     view: {
-      subtitle: 'Umgebung',
+      subtitle:
+        'Betreibe deine Services an einem eigenen Ort, mit eigenen Servern, Backups, Secrets und Logs.',
       errorText: 'Die Umgebung konnte nicht geladen werden.',
     },
   },
@@ -223,7 +232,7 @@ export const de: Messages = {
       deleted: 'gelöscht',
     },
     view: {
-      subtitle: 'Deployment',
+      subtitle: 'Eine Version eines Services, die in einer Umgebung läuft.',
       errorText: 'Das Deployment konnte nicht geladen werden.',
       tab: {
         logs: 'Logs',
@@ -250,10 +259,18 @@ export const de: Messages = {
         },
       },
     },
+    listOverview: {
+      title: 'Deployments',
+      subtitle: 'Service-Konfigurationen in Betrieb',
+      count: plural({ one: '{count} Deployment', other: '{count} Deployments' }),
+      errorText: 'Deployments konnten nicht geladen werden.',
+      emptyText: 'Noch keine Deployments. Erstelle dein erstes.',
+      action: 'Neues Deployment',
+    },
     list: {
       title: 'Deployments',
       subtitle:
-        'Rolle eine Service-Konfiguration in einer Umgebung aus, um sie in Betrieb zu nehmen.',
+        'Ein Rollout eines Services in eine Umgebung. Das Deployment hält die Konfigurationsversion, die du ausrollst, und bringt die Maschine, auf der sie läuft. Ein neueres Deployment desselben Services in derselben Umgebung ersetzt das vorherige, das als Historie bleibt.',
       errorText: 'Deployments konnten nicht geladen werden.',
       emptyText: 'Noch keine Deployments. Erstelle dein erstes.',
       action: 'Neues Deployment',
@@ -306,7 +323,7 @@ export const de: Messages = {
       count: plural({ one: '{count} Domain', other: '{count} Domains' }),
     },
     view: {
-      subtitle: 'Domain',
+      subtitle: 'Verweist auf einen Service in einer Umgebung.',
       errorText: 'Die Domain konnte nicht geladen werden.',
       tab: {
         configuration: 'Konfiguration',
@@ -543,7 +560,7 @@ export const de: Messages = {
       },
     },
     view: {
-      subtitle: 'Server',
+      subtitle: 'Die Maschine, auf der ein Deployment läuft.',
       errorText: 'Der Server konnte nicht geladen werden.',
       tab: {
         sbom: 'SBOM',
@@ -606,7 +623,8 @@ export const de: Messages = {
     },
     list: {
       title: 'Services',
-      subtitle: 'Alles, was du auf blcks betreibst, unabhängig vom Typ.',
+      subtitle:
+        'Was du betreibst: eine Anwendung, eine statische Website oder eine Datenbank. Ein Service hat weder eine eigene Maschine noch eine eigene Adresse.',
       errorText: 'Services konnten nicht geladen werden.',
       emptyText: 'Noch keine Services. Erstelle deinen ersten.',
       action: 'Neuer Service',

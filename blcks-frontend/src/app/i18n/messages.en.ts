@@ -157,9 +157,13 @@ export const en = {
     loginText: 'Log in if you already have an account.',
   },
   home: {
-    // Fallback only - the page is titled after the workspace once whoami answers.
-    title: 'Workspace',
-    subtitle: 'Your workspace at a glance: the services you run and the domains they answer on.',
+    // Fallback only - the page is titled after the tenant once whoami answers.
+    title: 'Account',
+    // Names the three things the page lists, in the order a reader meets them. The
+    // environment limit stays out of it: the backend owns it (MAX_ENVIRONMENTS_PER_TENANT),
+    // and a number repeated here would drift from the enforced one.
+    subtitle:
+      'A service says what to run. An environment says where it runs. A deployment puts one version of a service into one environment and keeps it running.',
   },
   register: {
     title: 'Register',
@@ -187,7 +191,7 @@ export const en = {
   activityLog: {
     list: {
       title: 'Activity log',
-      subtitle: 'Follow what changed in this workspace, newest first.',
+      subtitle: 'Follow what changed in this account, newest first.',
       errorText: 'Could not load the activity log.',
       emptyText: 'No activity yet.',
       column: {
@@ -217,15 +221,23 @@ export const en = {
     },
   },
   environments: {
+    listOverview: {
+      title: 'Environments',
+      subtitle: 'places your services run in',
+      count: plural({ one: '{count} environment', other: '{count} environments' }),
+      errorText: 'Could not load environments.',
+      emptyText: 'No environments yet.',
+      action: 'Add environment',
+    },
     list: {
       title: 'Environments',
-      subtitle: 'The environments your services are deployed into.',
+      subtitle:
+        'A place in your account where services run, for example default or staging. Each environment keeps its own servers, backups, secrets and logs.',
       action: 'Add environment',
       errorText: 'Could not load environments.',
       emptyText: 'No environments yet.',
       column: {
         resourceId: 'Resource ID',
-        default: 'Default',
       },
     },
     add: {
@@ -240,7 +252,8 @@ export const en = {
       failed: 'Could not add the environment.',
     },
     view: {
-      subtitle: 'environment',
+      subtitle:
+        'Run your services in a separate place, with its own servers, backups, secrets and logs.',
       errorText: 'Could not load the environment.',
     },
   },
@@ -259,7 +272,7 @@ export const en = {
       deleted: 'deleted',
     },
     view: {
-      subtitle: 'deployment',
+      subtitle: 'One version of a service, running in one environment.',
       errorText: 'Could not load the deployment.',
       tab: {
         logs: 'Logs',
@@ -287,9 +300,18 @@ export const en = {
         },
       },
     },
+    listOverview: {
+      title: 'Deployments',
+      subtitle: 'service configurations in operation',
+      count: plural({ one: '{count} deployment', other: '{count} deployments' }),
+      errorText: 'Could not load deployments.',
+      emptyText: 'No deployments yet. Create your first one.',
+      action: 'New deployment',
+    },
     list: {
       title: 'Deployments',
-      subtitle: 'Roll out a service configuration to an environment to put it into operation.',
+      subtitle:
+        'One rollout of a service into an environment. The deployment holds the configuration version that you roll out, and it brings the machine that runs it. A newer deployment of the same service and environment replaces the previous one, which stays as history.',
       errorText: 'Could not load deployments.',
       emptyText: 'No deployments yet. Create your first one.',
       action: 'New deployment',
@@ -341,7 +363,7 @@ export const en = {
       count: plural({ one: '{count} domain', other: '{count} domains' }),
     },
     view: {
-      subtitle: 'domain',
+      subtitle: 'Serves one service in one environment.',
       errorText: 'Could not load the domain.',
       tab: {
         configuration: 'Configuration',
@@ -583,7 +605,7 @@ export const en = {
       },
     },
     view: {
-      subtitle: 'server',
+      subtitle: 'The machine a deployment runs on.',
       errorText: 'Could not load the server.',
       tab: {
         sbom: 'SBOM',
@@ -646,7 +668,8 @@ export const en = {
     },
     list: {
       title: 'Services',
-      subtitle: 'Everything you run on blcks, whatever its type.',
+      subtitle:
+        'What you run: an application, a static site or a database. A service holds no machine and no address of its own.',
       errorText: 'Could not load services.',
       emptyText: 'No services yet. Create your first one.',
       action: 'New service',

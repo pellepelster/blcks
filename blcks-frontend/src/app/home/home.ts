@@ -1,6 +1,8 @@
 import { Component, computed, inject } from '@angular/core';
 
+import { DeploymentListOverview } from '../deployments/deployment-list-overview/deployment-list-overview';
 import { DomainListOverview } from '../domains/domain-list-overview/domain-list-overview';
+import { EnvironmentListOverview } from '../environments/environment-list-overview/environment-list-overview';
 import { Whoami } from '../whoami';
 import { Translations } from '../i18n';
 import { PageHeader } from '../page-header/page-header';
@@ -9,7 +11,14 @@ import { ServiceListOverview } from '../services/service-list-overview/service-l
 
 @Component({
   selector: 'blcks-home',
-  imports: [PageHeader, ServiceListOverview, DomainListOverview, ServerListOverview],
+  imports: [
+    PageHeader,
+    ServiceListOverview,
+    DeploymentListOverview,
+    EnvironmentListOverview,
+    DomainListOverview,
+    ServerListOverview,
+  ],
   templateUrl: './home.html',
 })
 export class Home {

@@ -7,6 +7,7 @@ export { ResourceListPage } from './resource-list/resource-list-page';
 export { ResourceListSection } from './resource-list/resource-list-section';
 export { Paginator } from './paginator/paginator';
 export { EntityOverviewPanel } from './entity-overview-panel/entity-overview-panel';
+export { OverviewField } from './entity-overview-panel/overview-field';
 export { CopyButton } from './copy-button/copy-button';
 export { SecretValue } from './secret-value/secret-value';
 export { WizardShell } from './wizard-shell/wizard-shell';

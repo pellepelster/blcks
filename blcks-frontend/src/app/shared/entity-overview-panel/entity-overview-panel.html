@@ -26,6 +26,9 @@
           <div class="font-mono fw-semibold" [class]="h | healthColor">{{ h | healthLabel }}</div>
         </div>
       }
+      <!-- The facts only one entity has, projected by its view as `blcks-overview-field`. -->
+      <ng-content />
+
       <!-- A panel that lists the environments below keeps its metadata up here: what the entity
            is and when it was last touched read as one line, and the block underneath is then
            about the rollouts alone. -->

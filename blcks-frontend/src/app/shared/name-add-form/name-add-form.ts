@@ -35,6 +35,9 @@ export interface NameAddTexts {
  * submit and the errors are the same for each; only the words, the pattern, the request and where
  * the reader lands belong to the feature.
  *
+ * The page header carries the title and the cancel action, and the form itself sits in a card with
+ * its submit in the card footer - the same shape the wizard shell gives a multi step create.
+ *
  * It validates the canonical form the backend stores, so input differing only in case or whitespace
  * is not flagged. The message is read when the control is validated, so it follows the locale.
  */
@@ -43,28 +46,32 @@ export interface NameAddTexts {
   imports: [ReactiveFormsModule, Input, RouterLink, FormErrors, PageHeader],
   template: `
     <div class="page page-narrow">
-      <form [formGroup]="form" (ngSubmit)="submit()" class="mb-3" novalidate>
-        <blcks-page-header [title]="texts().title">
-          <button type="button" [routerLink]="cancelRoute()" class="btn btn-link px-0">
-            × {{ t().common.cancel }}
-          </button>
-        </blcks-page-header>
-
-        <blcks-form-errors [errors]="errors()" />
-
-        <div class="mb-3">
-          <blcks-input
-            [label]="texts().label"
-            [description]="texts().description"
-            field="name"
-            formControlName="name"
-            [errors]="errors()"
-          />
-        </div>
-
-        <button type="submit" class="btn btn-primary" [disabled]="submitting()">
-          {{ submitting() ? texts().submitting : texts().submit }}
+      <blcks-page-header [title]="texts().title">
+        <button type="button" [routerLink]="cancelRoute()" class="btn btn-link px-0">
+          × {{ t().common.cancel }}
         </button>
+      </blcks-page-header>
+
+      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <div class="card">
+          <div class="card-body">
+            <blcks-form-errors [errors]="errors()" />
+
+            <blcks-input
+              [label]="texts().label"
+              [description]="texts().description"
+              field="name"
+              formControlName="name"
+              [errors]="errors()"
+            />
+          </div>
+
+          <div class="card-footer">
+            <button type="submit" class="btn btn-primary" [disabled]="submitting()">
+              {{ submitting() ? texts().submitting : texts().submit }}
+            </button>
+          </div>
+        </div>
       </form>
     </div>
   `,
