@@ -43,6 +43,7 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.longs.shouldBeLessThan
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotBeBlank
 import io.kotest.matchers.string.shouldNotContain
@@ -127,7 +128,10 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             /** What every instance writes once it is up; the record this test waits for. */
             private const val READY_MESSAGE = "ready to accept connections"
 
-            /** What the restore test writes before the server dies and reads after the rebuild. */
+            /**
+             * What a test writes before its instance goes and reads back after it returns: once
+             * after the machine is destroyed and rebuilt, once after a delete and a new deployment.
+             */
             private const val RESTORE_TABLE = "restore_marker"
 
             /** The databases the second test configures, with one user read on one, admin on the other. */
@@ -237,12 +241,18 @@ class PostgresqlStandaloneLibVirtIntegrationTest
         }
 
         /**
-         * The whole path, in an environment added through the api rather than the one the
-         * registration made. An environment carries the server name, its cluster's secrets and the
-         * bucket the repository lives in, so an added one has to carry all three.
+         * The whole path and the way back, in an environment added through the api rather than the
+         * one the registration made. An environment carries the server name, its cluster's secrets
+         * and the bucket the repository lives in, so an added one has to carry all three.
+         *
+         * The delete takes the machine, so the deployment after it is a first deployment again: it
+         * names a server type and brings a machine of its own. The instance comes up on that
+         * machine with the data it held, because the stanza is the pair's and the repository stays
+         * in the environment's bucket - the row written before the delete is in the final backup
+         * the undeploy took, and the role restores it.
          */
         @Test
-        fun `a postgresql-standalone service is created with a version and deployed into an added environment`() {
+        fun `a postgresql-standalone service is deployed into an added environment, and again after the delete`() {
             assumeTrue(BackupRepository.CONFIGURED, BackupRepository.REQUIREMENT)
 
             val registered = registerTrackedTenant()
@@ -318,10 +328,64 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             // and the server reported one SBOM in each format, with its api secret
             verifySbomReported(deployed.server, serverSyftReportsRepository)
 
+            // Written before the delete, so the final backup of the undeploy holds it. The
+            // deployment below is what reads it back.
+            val marker = randomName("marker")
+            connect(address, password).use { connection ->
+                connection.createStatement().use { statement ->
+                    statement.execute("CREATE TABLE $RESTORE_TABLE (marker text)")
+                    statement.execute("INSERT INTO $RESTORE_TABLE VALUES ('$marker')")
+                    // the row has to be in the write-ahead log the backup reads, not in a buffer
+                    statement.execute("CHECKPOINT")
+                }
+            }
+
             // Before the delete: taking the instance down records error transitions of its own.
             api.verifyNoActivityLogErrors()
 
             deleteAndAwaitStopped(api, deployed, address, password)
+
+            // And the way back. The delete took the machine, so this is a first deployment again:
+            // it names a server type and brings a machine of its own, into the slot the pair kept.
+            val redeployed = deploy(api, registered.tenant, service, environment)
+            redeployed.server.id shouldNotBe deployed.server.id
+            // a new machine under the name of the destroyed one: the name is made from the pair
+            // and its slot, so it is free again once the machine it named is gone
+            redeployed.server.name shouldBe deployed.server.name
+
+            val redeployedAddress = redeployed.server.ipAddressV4.shouldNotBeNull()
+            redeployedAddress shouldNotBe address
+
+            // the endpoint follows the new deployment, and the pair kept the superuser password
+            val redeployedEndpoint = endpoint(api, service)
+            redeployedEndpoint["host"].asText() shouldBe redeployedAddress
+            val redeployedPassword = redeployedEndpoint["password"].asText()
+
+            // the instance comes up again, at the version the service was created with
+            await atMost ofMinutes(5) withPollInterval ofSeconds(5) until {
+                runCatching { connect(redeployedAddress, redeployedPassword).use { true } }.getOrDefault(false)
+            }
+
+            connect(redeployedAddress, redeployedPassword).use { connection ->
+                connection.query("SELECT current_setting('is_superuser')") shouldBe "on"
+                connection.query("SELECT current_setting('server_version_num')::int / 10000") shouldBe "$VERSION"
+            }
+
+            // and it holds what the instance held before the delete: the role found the stanza of
+            // the pair in the environment's repository and restored the final backup into a
+            // cluster it did not initialise
+            await atMost ofMinutes(10) withPollInterval ofSeconds(15) until {
+                runCatching {
+                    connect(redeployedAddress, redeployedPassword).use {
+                        it.query("SELECT marker FROM $RESTORE_TABLE") == marker
+                    }
+                }.getOrDefault(false)
+            }
+
+            // the controller reaches the new machine the way its health check does
+            awaitDeploymentHealthy(redeployed)
+
+            // no log assertion after this: the delete above stays in the log
         }
 
         /**
