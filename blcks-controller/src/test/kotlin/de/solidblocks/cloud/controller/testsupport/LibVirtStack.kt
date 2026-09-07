@@ -4,13 +4,11 @@ import org.springframework.test.context.DynamicPropertyRegistry
 import java.net.ServerSocket
 
 /**
- * What a libvirt integration test has to know about the machine it runs on and the local stack
- * beside it: which addresses the two sides of the log store are reached at, and which properties
- * the controller has to be started with to use them.
+ * What a libvirt integration test has to know about the machine it runs on and the local stack:
+ * the addresses of the two sides of the log store, and the properties the controller needs.
  *
- * It lives here rather than in one test because every libvirt test needs the same answers, and
- * two tests deriving the gateway differently would ship to two different addresses - one of which
- * is nowhere.
+ * Here rather than in one test, because every libvirt test needs the same answers and two tests
+ * deriving the gateway differently would ship to two addresses.
  */
 object LibVirtStack {
     /** The provider such a test registers; `mise dev:seed` registers the same one. */
@@ -30,16 +28,14 @@ object LibVirtStack {
     private const val METRICS_STORE_PORT = 8429
 
     /**
-     * A port free now, claimed and released again. The machine has to be told where to post its
-     * ansible events before the context exists, so the port cannot be discovered afterwards; one
-     * free now is free a moment later on a machine running one test.
+     * A port free now, claimed and released again. The server is told where to post its ansible
+     * events before the context exists, so the port cannot be discovered afterwards.
      */
     fun freePort(): Int = ServerSocket(0).use { it.localPort }
 
     /**
      * Where the machine ships to. `localhost` inside the domain is the domain itself, so the store
-     * is named by the address the host answers on for the network the domain is attached to - read
-     * from libvirt rather than assumed.
+     * is named by the address the host answers on for that network, read from libvirt.
      */
     val ingestUrl: String by lazy {
         System.getenv("BLCKS_TEST_VICTORIALOGS_INGEST_URL") ?: "http://${gateway()}:$VMAUTH_PORT"
@@ -61,18 +57,15 @@ object LibVirtStack {
     }
 
     /**
-     * The properties the controller is started with for [serverPort]: where the api is reached,
-     * and the two sides of the log store, set apart the way the properties are - the controller
-     * reads over the host's own loopback, the machine writes over the bridge. Pinned rather than
-     * left to resolve, so the test names the gateway libvirt reports instead of whichever address
-     * the host routes out of.
+     * The properties the controller is started with for [serverPort]: where the api is reached, and
+     * the two sides of the log store - the controller reads over the host's loopback, the machine
+     * writes over the bridge. Pinned to the gateway libvirt reports rather than resolved.
      *
-     * The api is named by the gateway rather than the loopback because both sides have to reach
-     * it: the machine posts its sbom itself, over the bridge, and the control node posting the
-     * ansible events is this host, which answers on that address too.
+     * The api is named by the gateway, because both sides have to reach it: the machine posts its
+     * sbom over the bridge, and this host posts the ansible events.
      *
-     * The signing key and password are the local stack's own, so the machine's token is one its
-     * vmauth verifies and the records land in the deployment's tenant.
+     * The signing key and password are the local stack's own, so vmauth verifies the machine's
+     * token and the records land in the deployment's tenant.
      */
     fun properties(
         registry: DynamicPropertyRegistry,
@@ -90,8 +83,7 @@ object LibVirtStack {
 
     /**
      * The gateway of the libvirt network the domains are attached to, which is this host. Falls
-     * back to libvirt's own default for that network, which is what a machine with no answer from
-     * `virsh` would have anyway.
+     * back to libvirt's default for that network.
      */
     private fun gateway(): String {
         val xml =

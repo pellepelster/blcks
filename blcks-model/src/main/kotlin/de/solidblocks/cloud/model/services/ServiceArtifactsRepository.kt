@@ -11,13 +11,12 @@ import org.springframework.transaction.annotation.Transactional
 /**
  * Which artifacts a service's configuration version references.
  *
- * The reference itself lives in the configuration document, where the editor wrote it; these rows
- * carry the same fact in columns so a foreign key can hold it, which is what stops an artifact
- * being deleted while a version still names it. Nothing can constrain a value inside jsonb, so the
- * duplication is the price of the guarantee - `ServiceService` writes the document and these rows
- * in one transaction, so they cannot drift.
+ * The reference lives in the configuration document; these rows carry the same fact in columns, so
+ * a foreign key can stop an artifact being deleted while a version names it. Nothing constrains a
+ * value inside jsonb, so the duplication is the price. `ServiceService` writes both in one
+ * transaction.
  *
- * Rows are never updated: a configuration version is immutable, so its links are too.
+ * Rows are never updated, because a configuration version is immutable.
  */
 @Repository
 class ServiceArtifactsRepository(

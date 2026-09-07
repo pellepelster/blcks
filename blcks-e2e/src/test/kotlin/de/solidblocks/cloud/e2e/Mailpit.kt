@@ -25,10 +25,9 @@ class Mailpit(
     ): String = awaitLink(recipient, subject = null, "an action-token link", timeoutMillis)
 
     /**
-     * Polls until the forgot-password email for [recipient] is found, then
-     * returns its Keycloak action-token link. Filtered by subject because the
-     * reset link uses the same `action-token` path as the registration email,
-     * so matching by URL alone could return the stale registration token.
+     * Polls until the forgot-password email for [recipient] is found, then returns its Keycloak
+     * action-token link. Filtered by subject, because the reset link uses the same `action-token`
+     * path as the registration email.
      */
     fun awaitResetPasswordLink(
         recipient: String,
@@ -55,9 +54,9 @@ class Mailpit(
     }
 
     /**
-     * Polls until [recipient] holds at least [count] emails, and answers how many there are then.
-     * How a resent email is told from the first one: both carry the same subject and the same kind
-     * of link, so only their number says a second one arrived.
+     * Polls until [recipient] holds at least [count] emails, and answers how many there are then. A
+     * resent email carries the same subject and link as the first, so only the number says a second
+     * one arrived.
      */
     fun awaitMessageCount(
         recipient: String,

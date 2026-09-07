@@ -15,11 +15,11 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 
 /**
- * What a machine says about the roles applied to it - the markers a later diff reads back instead
- * of trusting a record kept beside the machine (see the `role_markers` role and [RoleMarkers]).
+ * What a machine says about the roles applied to it: the markers a later diff reads back instead of
+ * a record kept beside the machine (see the `role_markers` role and [RoleMarkers]).
  *
- * Every assertion here reads the markers the way the diff does: over ssh, as the login account,
- * without sudo. A marker the diff cannot read is a marker that does not exist.
+ * Every assertion reads them the way the diff does - over ssh, as the login account, without sudo -
+ * because a marker the diff cannot read does not exist.
  */
 @ExtendWith(LibVirtVmExtension::class)
 @Tag("integration")
@@ -126,9 +126,8 @@ class AnsibleRoleMarkersTest {
     }
 
     /**
-     * The case the markers exist for: a machine that was deleted and created again carries none of
-     * them, however cleanly the roles ran on the machine before it - so the diff sees the roles
-     * missing rather than a record saying they went through.
+     * The case the markers exist for: a machine deleted and created again carries none, however
+     * cleanly the roles ran on the one before it, so the diff sees the roles missing.
      */
     @Test
     fun `a machine created again carries no markers`(testbed: LibVirtVmTestbed) {
@@ -149,8 +148,7 @@ class AnsibleRoleMarkersTest {
 
     /**
      * A run that took the roles off the machine takes their markers too, so the next diff reads
-     * them as missing rather than as applied - and only this scope's: another deployment's
-     * markers on the same machine are its own.
+     * them as missing. Only this scope's: another deployment's markers are its own.
      */
     @Test
     fun `removing the roles takes the scope's markers with them`(testbed: LibVirtVmTestbed) {

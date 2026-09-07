@@ -11,11 +11,9 @@ data class WireguardKeyPair(
 )
 
 /**
- * The curve25519 keys a wireguard peer is identified by.
- *
- * This makes the key of a **server**. A device's key is made on the device and never travels, so
- * nothing here is ever used for one: two machines holding one key would fight over the endpoint a
- * server records for that peer, and neither tunnel would work.
+ * The curve25519 keys a wireguard peer is identified by. This makes a server's key. A device's key
+ * is made on the device and never travels: two machines holding one key would fight over the
+ * endpoint a server records for that peer.
  */
 object WireguardKeys {
     private val random = SecureRandom()
@@ -32,9 +30,9 @@ object WireguardKeys {
     fun publicKeyOf(privateKey: String): String = encode(publicKeyBytes(decode(privateKey)))
 
     /**
-     * Rejects anything that is not a wireguard key before it reaches the peer list of a machine.
-     * A key arrives from a device rather than from here, so it is input, and a malformed one would
-     * otherwise be found by wg-quick on the server long after the request that carried it.
+     * Rejects anything that is not a wireguard key before it reaches a peer list. A key arrives
+     * from a device, so it is input, and a malformed one would otherwise surface in wg-quick long
+     * after the request that carried it.
      */
     fun requireValidKey(key: String) {
         val decoded = decode(key)
@@ -56,10 +54,10 @@ object WireguardKeys {
         }
 
     /**
-     * The bit pattern curve25519 requires of a scalar: the low three bits cleared so it is a
-     * multiple of the cofactor, and the high bits fixed so every key is the same length. X25519
-     * clamps a scalar as it reads it, so this changes no result - it makes the stored key the one
-     * `wg genkey` would have written, rather than one that only behaves like it.
+     * The bit pattern curve25519 requires of a scalar: the low three bits cleared, so it is a
+     * multiple of the cofactor, and the high bits fixed, so every key is the same length. X25519
+     * clamps as it reads, so this changes no result; it makes the stored key the one `wg genkey`
+     * would have written.
      */
     private fun clamp(key: ByteArray) {
         key[0] = (key[0].toInt() and 248).toByte()

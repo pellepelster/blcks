@@ -1,28 +1,23 @@
 import { plural } from './message-format';
 
 /**
- * English catalog - the source of truth for the message shape. Every other locale is
+ * The English catalog, and the source of truth for the message shape. Every other locale is
  * declared `: Messages`, so a missing or misspelled key there is a compile error.
  *
- * Keys are `<feature>.<component>.<role>`: the feature folder under `src/app` (plus
- * one cross-cutting `common` for the shared shells and shared vocabulary), the
- * component within it, and the role the string plays - `title`, `errorText`, `count`
- * - never the English wording, so re-phrasing copy never renames a key. Reuse keys
- * within a feature, never across features: two nouns that share an English word
- * usually diverge in German. Vocabulary that is genuinely generic (table columns like
- * `Name`, the `Cancel` action) belongs under `common`.
+ * Keys are `<feature>.<component>.<role>`: the feature folder under `src/app`, plus one
+ * cross-cutting `common` for the shared shells and vocabulary; the component; and the role the
+ * string plays (`title`, `errorText`, `count`), never the English wording, so re-phrasing copy
+ * renames no key. Reuse a key within a feature, never across features. Generic vocabulary belongs
+ * under `common`.
  *
- * Messages hold words only. Decorative glyphs (`+`, `×`, `←`, `→`, `✎`) stay in the
- * template around the message, since they are the same in every language.
+ * Messages hold words only. A decorative glyph (`+`, `×`, `←`, `→`, `✎`) stays in the template.
  *
- * Counted messages are wrapped in `plural()` and read via `Translations.plural()`,
- * which picks the CLDR category for the active locale - never write `{count} things`
- * as a bare string. Messages carrying a placeholder go through
- * `Translations.format()`; keep the whole sentence in one message so a locale can put
- * the placeholder where its grammar needs it.
+ * A counted message is wrapped in `plural()` and read with `Translations.plural()`, which picks the
+ * CLDR category for the locale; never write `{count} things` as a bare string. A message with a
+ * placeholder goes through `Translations.format()`, and the whole sentence stays in one message, so
+ * a locale can put the placeholder where its grammar needs it.
  *
- * Do NOT add `as const`: it would infer literal types and make every translated
- * string unassignable to `Messages`.
+ * Do not add `as const`: it infers literal types and makes every string unassignable to `Messages`.
  */
 export const en = {
   common: {
@@ -50,10 +45,9 @@ export const en = {
       name: 'Name',
       status: 'Status',
       /**
-       * What the provisioner is doing to the thing, which is what `statusValue` names: `idle` is
-       * a resource nothing is being done to, not one that does nothing. Every reading of an
-       * entity's own status is labelled with this; plain `status` is for the others, such as a
-       * takeout's.
+       * What the provisioner is doing to the thing, which `statusValue` names: `idle` is a resource
+       * nothing is being done to. Every reading of an entity's own status is labelled with this;
+       * plain `status` is for the others, such as a takeout's.
        */
       provisionerStatus: 'Provisioner status',
       health: 'Health',
@@ -115,9 +109,8 @@ export const en = {
       expired: 'expired',
     },
     /**
-     * What a service type is called where a reader sees it. Keyed by the type itself, which stays
-     * the canonical term in urls, routes and configuration; these are the same words the
-     * navigation uses.
+     * What a service type is called where a reader sees it, keyed by the type, which stays the
+     * canonical term in urls, routes and configuration. The navigation uses the same words.
      */
     /** The heading of a service view; see `serviceTitle`. */
     serviceTitle: '{type} service {name} version {version}',

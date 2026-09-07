@@ -12,12 +12,10 @@ import java.sql.Connection
 import java.sql.DriverManager
 
 /**
- * Reaches the cluster through an ssh tunnel to the machine it runs on, and connects to the
- * forwarded port as if the cluster were local - which, to the cluster, it is: the role's
- * `pg_hba.conf` takes a password from `127.0.0.1` without tls and without a client certificate,
- * while everything arriving over the network has to present both. So the tunnel is not only how
- * the controller gets through to a machine it has no route to, it is also the one way in that
- * needs no certificate of its own.
+ * Reaches the cluster through an ssh tunnel to the machine it runs on and connects to the forwarded
+ * port, which to the cluster is local: the role's `pg_hba.conf` takes a password from `127.0.0.1`
+ * without tls or a client certificate, while everything over the network needs both. So the tunnel
+ * is both the route to a machine and the one way in that needs no certificate.
  */
 @Component
 class SshTunnelPostgresqlConnections : PostgresqlConnections {

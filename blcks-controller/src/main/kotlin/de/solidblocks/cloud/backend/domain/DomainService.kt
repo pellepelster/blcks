@@ -102,11 +102,10 @@ class DomainService(
     ): List<DomainEntity> = repository.list(service, environment, permissions)
 
     /**
-     * Serves the domain on [service] in [environment], replacing the assignment it has.
-     * Callers own the cross-entity validation (the service and the environment exist, the
-     * domain is free to assign); this only guards the single-assignment invariant, which the
-     * model's primary key on the domain enforces by construction. The environment does not
-     * have to be deployed - a domain is assigned before the first rollout.
+     * Serves the domain on [service] in [environment], replacing the assignment it has. Callers own
+     * the cross-entity validation; this guards the single-assignment invariant, which the primary
+     * key on the domain enforces. The environment need not be deployed, because a domain is
+     * assigned before the first deployment.
      */
     @Transactional
     fun assign(

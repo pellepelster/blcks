@@ -229,8 +229,8 @@ class PostgresqlStandaloneService(
             emptyList()
         }
 
-    // The version first, on its own: the contents check parses the document, and a document whose
-    // version is not one of ours is reported as that rather than failing the parse.
+    // The version first: the contents check parses the document, and an unknown version is
+    // reported as that rather than as a parse failure.
     override fun validateOnCreate(
         tenant: TenantEntityReference,
         name: String,
@@ -326,14 +326,8 @@ class PostgresqlStandaloneService(
 
     /**
      * What this environment's instance runs with: its superuser password, and one password per
-     * login role the configuration names.
-     *
-     * The set of role passwords follows the configuration, so it is the configuration of the
-     * version being deployed that decides which ones a deployment mints and pins - a role added
-     * later belongs to the version that added it, and to no rollout before that one.
-     *
-     * The instances of two environments are two clusters with two sets of roles, so none of these
-     * is shared between them.
+     * login role the configuration names. The deployed version decides which ones are minted and
+     * pinned. Two environments are two clusters, so nothing here is shared between them.
      */
     override fun secrets(
         serviceEnvironment: ServiceEnvironmentEntity,
@@ -343,17 +337,13 @@ class PostgresqlStandaloneService(
             PostgresqlStandaloneServiceConfig.from(configuration).roleNames().map { ServicePostgresqlUserPassword(it) }
 
     /**
-     * Mints the secrets that are not there yet.
+     * Mints the secrets that are not there yet. Every deployment of the pair runs this, and only
+     * the first has anything to create: a redeployment and a replacement server must come up with
+     * the password the clients hold. A role added later gets its password on the deployment that
+     * rolls the change out.
      *
-     * Every deployment of the pair runs this, and only the first has anything to create - a
-     * redeployment and a replacement machine both have to come up with the password the clients
-     * already hold. A role added to the configuration later gets its password on the deployment
-     * that rolls the change out, which is also when the instance learns about the role.
-     *
-     * The repository this type backs up to is not checked here. An environment that cannot back
-     * up is caught where it can also be recovered from: its own health check reports it, and the
-     * rollout fails on the bucket it cannot resolve and is tried again by the next reconcile
-     * cycle - see [pgbackrestConfig].
+     * The backup repository is not checked here; [pgbackrestConfig] fails the run instead, and the
+     * environment's own health check reports the loss.
      */
     override fun beforeDeploy(
         serviceEnvironment: ServiceEnvironmentEntity,
@@ -366,14 +356,9 @@ class PostgresqlStandaloneService(
     }
 
     /**
-     * The password of [role] as [deployment] rolled it out, and not whichever generation is active.
-     *
-     * Every password of this type is read through a deployment, because every reader of one is
-     * about a rollout: what the instance was given, what a client of that instance can connect
-     * with, what the console shows beside it. A rotation mints a generation the running instance
-     * has never been told, and it is the deployment of the next configuration version that gives
-     * it one - so reading the newest generation here would hand out a password that does not open
-     * the cluster it names.
+     * The password of [role] as [deployment] rolled it out, not the newest generation. A rotation
+     * mints a generation the running instance was never told, so the newest one would not open the
+     * cluster it names. Every password of this type is read through a deployment for that reason.
      */
     fun rolePassword(
         deployment: DeploymentEntity,
@@ -394,10 +379,7 @@ class PostgresqlStandaloneService(
         type: SecretType<ServiceEnvironmentId>,
     ): SecretLookup<ServiceEnvironmentId> = deploymentSecretService.lookup(deployment.id, type, serviceEnvironment(deployment).id)
 
-    /**
-     * The pair a deployment belongs to, which is the scope its passwords are kept under. Always
-     * there for a deployment: the deployment that created it created the pair first.
-     */
+    /** The pair a deployment belongs to, and the scope its passwords are kept under. Always there. */
     private fun serviceEnvironment(deployment: DeploymentEntity): ServiceEnvironmentEntity =
         serviceEnvironmentsRepository.get(deployment.service.id, deployment.environment.id, adminPermissions())
             ?: throw IllegalStateException("${deployment.logText()} has no service environment")
@@ -406,8 +388,7 @@ class PostgresqlStandaloneService(
         listOf(
             MetricChartDefinition(CONNECTIONS_CHART, "Connections", MetricsUnit.count, MetricChartStyle.line) { context ->
                 // averaged, not summed: the shipper labels a reading with the deployment that
-                // installed it, so a machine carries the same reading once per deployment it has
-                // run and summing them counts one database's backends twice
+                // installed it, so a server holds one reading per deployment it has run
                 listOf(MetricLineDefinition("""avg by (datname) (${METRIC_PREFIX}numbackends${scoped(context)})""", label = DATABASE_LABEL))
             },
             MetricChartDefinition(TRANSACTIONS_CHART, "Transactions", MetricsUnit.per_second, MetricChartStyle.line) { context ->
@@ -422,9 +403,8 @@ class PostgresqlStandaloneService(
                 listOf(MetricLineDefinition("100 * $hits / clamp_min($hits + $reads, 1)", name = "from cache"))
             },
             // What track_io_timing buys: how long the disk took, not only how often it was
-            // asked. Time spent per second rather than per block - pg_stat_database counts the
-            // blocks it read but not the ones it wrote, so per block would only be answerable
-            // for half of it, and two halves in different units are not one chart.
+            // asked. Per second, not per block: pg_stat_database counts blocks read but not
+            // blocks written, so per block is answerable for half of it only.
             MetricChartDefinition(IO_TIME_CHART, "I/O wait", MetricsUnit.milliseconds_per_second, MetricChartStyle.line) { context ->
                 listOf(
                     MetricLineDefinition(rate("${METRIC_PREFIX}blk_read_time", context), name = "reading"),
@@ -451,9 +431,8 @@ class PostgresqlStandaloneService(
 
     /**
      * The instance's rate of [name] over every database it holds. Averaged per database before
-     * they are added up: a machine carries the same reading once per deployment it has run - the
-     * shipper labels each with the deployment that installed it - and summing those would count
-     * one database's rate as many times as the service has been rolled out.
+     * they are added up, because a server holds one reading per deployment it has run - the
+     * shipper labels each with the deployment that installed it.
      */
     private fun rate(
         name: String,
@@ -514,9 +493,8 @@ class PostgresqlStandaloneService(
         val host =
             serverService.get(server.id, adminPermissions())?.server?.ipAddressV4
                 ?: throw IllegalStateException("${deployment.logText()} has no address to link to yet")
-        // The linked instance is the one in this deployment's environment, so the credentials
-        // handed over are that environment's - a service linked in staging never learns the
-        // production password.
+        // The linked instance is the one in this deployment's environment, so a service linked
+        // in staging never learns the production password.
         val password =
             password(deployment)
                 ?: throw IllegalStateException("${deployment.logText()} has no superuser password")
@@ -542,8 +520,8 @@ class PostgresqlStandaloneService(
     }
 
     /**
-     * The instance listens on one port, the same one [CONNECTION_GROUP] publishes to a linked
-     * service - so a tunnel and a link name the same number, from the same constant.
+     * The instance listens on one port, the one [CONNECTION_GROUP] publishes to a linked service,
+     * so a tunnel and a link name the same number from the same constant.
      */
     override fun connectPorts(
         service: ServiceEntity,
@@ -581,13 +559,10 @@ class PostgresqlStandaloneService(
                 val postgres = postgresRole(it, deployment, version(deployment))
 
                 listOfNotNull(
-                    // The server's own group applies this too, and that is where the machine's
-                    // storage belongs. It is applied here as well so the roots are mounted before
-                    // the cluster is initialised below them: the two groups are reconciled by
-                    // their own loops, so ordering only holds inside a group. Applying it twice
-                    // costs nothing - the role never reformats a device, and its mount is
-                    // idempotent - and initialising a cluster on an unmounted root would lose it
-                    // with the machine.
+                    // The server's own group applies this too, but each group is reconciled by
+                    // its own loop, so ordering holds inside a group only. Applied here as well,
+                    // so the roots are mounted before the cluster is initialised below them. The
+                    // role is idempotent, so applying it twice costs nothing.
                     StorageRole(it.ensureDataVolumeDevice(machine)),
                     postgres,
                     vectorServiceRole(deployment, server.resourceId, postgres),
@@ -679,9 +654,8 @@ class PostgresqlStandaloneService(
             password = password,
             port = PORT,
             version = version,
-            // No exporter when nothing on this installation collects metrics: what it answers
-            // would be read by nobody, and the credential it is written with would sit on the
-            // machine for nothing. One instance per machine, so it never contends for the unit.
+            // No exporter when nothing on this installation collects metrics: nobody would read
+            // it, and its secret would sit on the server for nothing.
             exporterPort =
                 victoriaLogsProperties.effectiveMetricsIngestUrl?.let {
                     PostgresStandaloneRole.DEFAULT_EXPORTER_PORT
@@ -693,28 +667,19 @@ class PostgresqlStandaloneService(
     /**
      * Where the instance backs up to. Every instance of this type has one.
      *
-     * The repository is the environment's own bucket, written with the environment's own IAM user
-     * - the key provisioned together with that bucket, and never the account credential the
-     * controller creates buckets with, which has no business on a tenant's machine. The key and
-     * the passphrase are read per environment, because one environment's backups are not
-     * another's: a repository is only as separate as the credential that reaches it.
+     * The repository is the environment's own bucket, written with the environment's own IAM user,
+     * never the account secret the controller creates buckets with. Key and passphrase are read
+     * per environment: a repository is only as separate as the secret that reaches it.
      *
-     * Throws when the environment has no bucket writer, no passphrase, or no bucket in the
-     * account - a repository is encrypted or it is not written, so a missing passphrase is as
-     * fatal as a missing bucket. This is where an environment that cannot back up is caught: the
-     * run fails, the instance keeps the configuration it has - which still backs up - and the
-     * next reconcile cycle tries again, by which time the environment's own apply may have put
-     * the repository back. The environment reports the same loss as its health, so a tenant is
-     * told before a rollout goes looking.
+     * Throws when the environment has no bucket writer, no passphrase or no bucket. The run then
+     * fails, the instance keeps the configuration it has, and the next reconcile cycle tries
+     * again - by which time the environment's own apply may have put the repository back. The
+     * environment reports the same loss as its health.
      *
-     * The path inside the bucket follows the tenant tree a machine's storage follows, so the
-     * instances sharing this bucket never write into each other's repository and a restore onto a
-     * replacement machine finds the repository the old one wrote. [version] is the last segment,
-     * because a backup restores only into the major version it was taken from - which the tenant
-     * tree the rest of the storage layout is filed by does not say. See
-     * [ModelConstants.pgbackrestRepositoryPath]. The role files the repository one segment below
-     * that, under a digest of the passphrase, so a rotated environment backup encryption key
-     * starts a repository of its own instead of colliding with one it cannot read.
+     * The path follows the tenant tree of the server's storage, so instances sharing a bucket
+     * never write into each other's repository and a replacement server finds the repository the
+     * old one wrote. [version] is the last segment, because a backup restores only into the major
+     * version it was taken from; see [ModelConstants.pgbackrestRepositoryPath].
      */
     private fun pgbackrestConfig(
         context: ProvisionerLookupContext,
@@ -729,10 +694,8 @@ class PostgresqlStandaloneService(
                     "${environment.logText()} has no encrypted object storage, so ${deployment.logText()} has nowhere to back up to",
                 )
 
-        // the bucket is looked up rather than named: a bucket that is not in the account resolves
-        // to nothing, which fails this run and leaves the instance the configuration it has - the
-        // next reconcile cycle tries again, by which time the environment's own apply has put the
-        // bucket back
+        // looked up rather than named: a bucket that is not in the account resolves to nothing
+        // and fails this run, leaving the instance the configuration it has
         val bucket = context.ensureLookup(AwsS3BucketLookup(ModelConstants.environmentResourceName(environment)))
 
         return PgbackrestS3Config(
@@ -747,9 +710,8 @@ class PostgresqlStandaloneService(
 
     /**
      * What reaches the environment's repository, or null when one of the three is missing. The
-     * bucket writer is provisioned with the bucket, so an installation with no aws provider has
-     * neither; the passphrase is minted with the environment, because a repository is encrypted or
-     * it is not written.
+     * bucket writer is provisioned with the bucket, so an installation without an aws provider has
+     * neither. The passphrase is minted with the environment.
      */
     private fun environmentAwsCredentials(environment: EnvironmentEntityReference): RepositoryCredentials? {
         val key = secretService.get(SecretType.EnvironmentAwsAccessKeyId, environment.id) ?: return null
@@ -774,8 +736,8 @@ class PostgresqlStandaloneService(
         val tenant = LogsTenant(service.resourceGroup.tenant.logsAccountId, deployment.environment.logsProjectId)
 
         return VectorServiceRole(
-            // the role's own id, not one rebuilt from the service: the unit the shipper reads
-            // and the unit the role installs cannot be allowed to drift
+            // the role's own id, so the unit the shipper reads cannot drift from the one the
+            // role installs
             units = listOf(unitName(postgres.id, postgres.version)),
             logFiles = listOf("${postgres.logDir}/*.json"),
             logFilesFormat = VectorFileFormat.postgres_json,
@@ -789,7 +751,7 @@ class PostgresqlStandaloneService(
             victoriaLogsToken = logsTokenMinter.mint(serverResourceId, tenant, service.resourceGroup.tenant.resourceId),
             dataDir = ModelConstants.deploymentDataDir(StorageType.LOCAL, deployment, StorageConstants.VECTOR_DIRECTORY),
             structuredLogging = false,
-            // where the machine's own cpu, memory and disk go; null ships none
+            // where the server's own cpu, memory and disk go; null ships none
             victoriaMetricsUrl = victoriaLogsProperties.effectiveMetricsIngestUrl,
             scrapeEndpoints = listOfNotNull(postgres.metricsUrl),
         )
@@ -798,20 +760,17 @@ class PostgresqlStandaloneService(
     override val supportsHealthCheck = true
 
     /**
-     * Connects to the instance over a forwarded port and asks it for a row. A cluster that
-     * completes the handshake, authenticates the superuser and answers a query is running - which
-     * a port that accepts a connection does not say, because the forward accepts one whatever
-     * listens at the other end.
+     * Connects to the instance over a forwarded port and asks it for a row. An accepted port says
+     * nothing, because the forward accepts one whatever listens at the other end.
      *
-     * An instance with no superuser password reports nothing rather than unhealthy: the secret
-     * went missing, and that is not a fault of the cluster.
+     * An instance with no superuser password reports nothing rather than unhealthy: a missing
+     * secret is not a fault of the cluster.
      */
     override fun healthCheck(context: DeploymentHealthContext): HealthStatus {
         val serviceEnvironment = serviceEnvironment(context.deployment)
 
-        // Through the context, so the probe uses the generation this deployment rolled out with:
-        // a rotated password belongs to the deployment that will roll it out, and logging in with
-        // it here would report a running instance broken for holding the one it was given.
+        // Through the context, so the probe uses the generation this deployment rolled out with.
+        // A rotated password would report a running instance broken.
         val password =
             context.secret(SecretType.ServicePostgresqlSuperuserPassword, serviceEnvironment.id) ?: run {
                 logger.info { "${serviceEnvironment.logText()} has no superuser password, reporting no health" }
@@ -834,26 +793,24 @@ class PostgresqlStandaloneService(
 
     /**
      * The timeouts are in the url, not in `DriverManager`, whose login timeout is global to the
-     * jvm. A probe that hangs holds the job, and the job holds the rollout that supersedes it.
+     * jvm. A probe that hangs holds the job, and the job holds the next deployment.
      */
     private fun healthProbeUrl(localPort: Int) =
         "jdbc:postgresql://localhost:$localPort/$MAINTENANCE_DATABASE" +
             "?connectTimeout=$PROBE_TIMEOUT_SECONDS&socketTimeout=$PROBE_TIMEOUT_SECONDS&loginTimeout=$PROBE_TIMEOUT_SECONDS"
 
     /**
-     * Rotating mints the next generation of every password of the pair. The instance still answers
-     * with the generation its deployment pinned, so what makes the rotation effective is the
-     * deployment of the version the rotation wrote: the role applies the new superuser password and
-     * each user resource re-states its own.
+     * Rotating mints the next generation of every password of the pair. The instance keeps the
+     * generation its deployment pinned, so the rotation takes effect with the deployment of the
+     * version it wrote: the role applies the new superuser password, and each user its own.
      */
     override val supportsSecretRotation = true
 
     override val supportsTakeout = true
 
     /**
-     * The export needs the superuser password to ask the cluster what there is to dump; the dumps
-     * themselves are authenticated by the machine. Reading the secret stays here, where the rest of
-     * this service's secrets are read.
+     * The export needs the superuser password to ask the cluster what there is to dump; the server
+     * authenticates the dumps themselves. The secret is read here, with this service's others.
      */
     override fun createTakeout(
         deployment: DeploymentEntity,

@@ -666,10 +666,9 @@ class LogTextTest {
     }
 
     /**
-     * Asserts one log text, and prints it as `<class>: <text>`. Running the class therefore leaves
-     * the whole vocabulary on stdout in one block, which is how a line that reads unlike its
-     * neighbours gets noticed - the assertions pin each line, reading them side by side is what
-     * says whether the set of them is worth pinning.
+     * Asserts one log text and prints it as `<class>: <text>`, so running the class leaves the whole
+     * vocabulary on stdout in one block. The assertions pin each line; reading them side by side
+     * says whether the set is worth pinning.
      */
     private infix fun Entity<*>.shouldBeAndPrint(expected: String) = printAndAssert(this, logText(), expected)
 

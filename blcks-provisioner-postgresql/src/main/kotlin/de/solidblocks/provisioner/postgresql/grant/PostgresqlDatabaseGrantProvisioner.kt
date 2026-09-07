@@ -53,11 +53,11 @@ class PostgresqlDatabaseGrantProvisioner(
     }
 
     /**
-     * Resets every privilege the role holds and grants back the configured ones, so a permission
-     * that was taken out of the configuration is really taken away rather than left behind.
+     * Resets every privilege the role holds and grants the configured ones back, so a permission
+     * taken out of the configuration is really taken away.
      *
-     * Each set is granted twice over: once on what is in the database now, and once as a default
-     * privilege of the owner, which is what covers the tables the owner creates afterwards.
+     * Each set is granted twice: once on what the database holds now, and once as a default
+     * privilege of the owner, which covers the tables it creates afterwards.
      */
     override suspend fun apply(
         resource: PostgresqlDatabaseGrant,
@@ -158,12 +158,12 @@ private fun changed(
 }
 
 /**
- * What the role is granted in the database this connection is on, or null when it has no grant
- * at all - which is a role that does not exist, or one that was never given `CONNECT`.
+ * What the role is granted in the database this connection is on, or null when it has no grant: a
+ * role that does not exist, or one never given `CONNECT`.
  *
- * Only privileges granted to the role by name are read. The `has_*_privilege` functions would
- * also report what the role inherits through `PUBLIC`, and a flag that is true for a grant nobody
- * made would never converge with what the configuration asks for.
+ * Only privileges granted to the role by name are read. The `has_*_privilege` functions also report
+ * what the role inherits through `PUBLIC`, and a flag true for a grant nobody made would never
+ * converge with the configuration.
  */
 private fun Connection.grant(
     user: String,

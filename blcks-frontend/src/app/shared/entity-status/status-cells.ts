@@ -4,13 +4,12 @@ import { StatusLabelPipe, HealthLabelPipe } from './status-label.pipe';
 import { EntityStatusTone, healthTone, statusTone } from './status-tone';
 
 /**
- * The status `<td>` every entity list row carries: the value as colored text, colored
- * by the tone the backend classified it as rather than by the value itself (status
- * values are per entity - see {@link EntityStatusTone}).
+ * The status `<td>` every entity list row carries: the value as coloured text, coloured by the tone
+ * the backend classified it as rather than by the value, because status values are per entity (see
+ * {@link EntityStatusTone}).
  *
- * An attribute selector on purpose: the `<td>` stays a direct child of its `<tr>`, so
- * Bootstrap's `.table > * > * > *` cell rules still reach it - a wrapper element would
- * take the padding and borders instead.
+ * An attribute selector, so the `<td>` stays a direct child of its `<tr>` and Bootstrap's
+ * `.table > * > * > *` rules reach it; a wrapper would take the padding and borders.
  */
 @Component({
   selector: 'td[blcksStatusCell]',

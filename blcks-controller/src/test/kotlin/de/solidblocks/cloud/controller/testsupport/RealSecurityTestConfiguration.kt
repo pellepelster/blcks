@@ -13,14 +13,12 @@ import org.springframework.context.annotation.Import
 
 /**
  * Restores the application's real security for one test context.
- * [de.solidblocks.cloud.backend.BackendServiceTestConfiguration] excludes the security package and
- * its auto-configuration, so nothing here is a stand-in: this imports the production
- * [SecurityConfig] with its own rules, converter and decoder, and only the beans it depends on are
- * declared, because the component scan will not pick them up.
+ * [de.solidblocks.cloud.backend.BackendServiceTestConfiguration] excludes the security package, so
+ * this imports the production [SecurityConfig] with its own rules, converter and decoder, and
+ * declares the beans the component scan will not pick up.
  *
- * Nothing about token validation is relaxed - the decoder still fetches keys, checks the signature,
- * the issuer and the audience. What makes it work without a keycloak is where the keys come from;
- * see [IntegrationAuth].
+ * Token validation is not relaxed: the decoder fetches keys and checks signature, issuer and
+ * audience. Only where the keys come from differs; see [IntegrationAuth].
  */
 @TestConfiguration
 @Import(SecurityConfig::class, SolidblocksJwtAuthenticationConverter::class, AdminApiConfig::class)

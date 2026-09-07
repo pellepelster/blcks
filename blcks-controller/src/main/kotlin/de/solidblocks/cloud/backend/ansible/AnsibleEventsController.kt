@@ -14,12 +14,10 @@ import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 
 /**
- * Receives event callbacks from the `http_notify` ansible plugin, authenticated
- * with the emitting server's api secret (see [SolidblocksServerPrincipal]). The
- * body is the plugin's own wire format, parsed by [AnsibleEventParser] instead of
- * a request DTO - the body is handed on as it arrived as well, because that is what
- * gets recorded. Hidden from the OpenAPI spec: this is a machine-to-machine endpoint
- * that no generated client should ever call.
+ * Receives event callbacks from the `http_notify` ansible plugin, authenticated with the emitting
+ * server's api secret (see [SolidblocksServerPrincipal]). The body is the plugin's own wire format,
+ * parsed by [AnsibleEventParser] rather than a request DTO, and handed on as it arrived, because
+ * that is what is recorded. Hidden from the OpenAPI spec, because no generated client calls it.
  */
 @Hidden
 @RestController

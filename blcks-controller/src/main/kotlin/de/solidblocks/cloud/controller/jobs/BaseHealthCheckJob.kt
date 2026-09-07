@@ -54,10 +54,10 @@ abstract class BaseHealthCheckJob<T : Entity<ID>, ID : EntityId>(
     }
 
     /**
-     * A health check waits for the parent's first healthy result instead of its current one. While
-     * the parent is provisioned for the first time the entity cannot answer yet, and a check running
-     * then records an unhealthy that says nothing about the entity. Once the parent has been healthy
-     * once the check keeps running, so a later parent outage still shows on the entity.
+     * A health check waits for the parent's first healthy result rather than its current one: while
+     * the parent is first provisioned the entity cannot answer, and a check then would record an
+     * unhealthy that says nothing. After that first result the check keeps running, so a later
+     * parent outage still shows.
      */
     override fun parentHealthAllowsRun(
         entity: T,

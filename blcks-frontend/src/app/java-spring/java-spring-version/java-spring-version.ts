@@ -17,16 +17,15 @@ import { newestVersion, sortedVersions } from '../../services/service-versions';
 import { EntityOverviewPanel, loadOn, serviceTitle } from '../../shared';
 
 /**
- * One stored configuration version of a java-spring service, read-only. The newest version
- * is what the service's own view already shows, so this page only ever renders an older one
- * and a request for the newest redirects there - otherwise one configuration would have two
- * URLs. There is no summary panel and no tab bar: status and health describe the service as
- * it is now, not as this version left it, and the configuration is all there is to show.
+ * One stored configuration version of a java-spring service, read-only. The service's own view
+ * shows the newest version, so this page renders an older one and a request for the newest
+ * redirects there. There is no summary panel and no tab bar, because status and health describe
+ * the service now rather than as this version left it.
  *
  * Back and forward walk the history, ending at the live view on the newest side.
  *
- * The service is read once, at the version the route names: its name titles the page, and the
- * read-only view renders it from that answer rather than asking again.
+ * The service is read once at the version the route names: its name titles the page, and the
+ * read-only view renders from that answer.
  */
 @Component({
   selector: 'blcks-java-spring-version',

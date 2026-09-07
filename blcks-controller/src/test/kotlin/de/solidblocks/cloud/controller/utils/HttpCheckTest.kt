@@ -8,11 +8,9 @@ import java.net.InetSocketAddress
 import java.net.ServerSocket
 
 /**
- * The probe a health check forwards a port to: whether an ok status answers http there.
- *
- * The servers below are real ones on a loopback port the kernel picks, because what is under test
- * is what an http exchange does - a status that is not 2xx has to read as unhealthy, and nothing
- * listening has to read as unhealthy rather than as an error.
+ * The probe a health check forwards a port to: whether an ok status answers http there. The servers
+ * below are real ones on a loopback port the kernel picks, because the http exchange is what is
+ * under test: a status that is not 2xx reads as unhealthy, and so does nothing listening.
  */
 class HttpCheckTest {
     @Test
@@ -64,9 +62,8 @@ class HttpCheckTest {
     }
 
     /**
-     * A socket that accepts the connection and closes it without writing a response - a process
-     * that holds the port but serves no http. The exchange dies rather than timing out, so this
-     * costs the test nothing.
+     * A socket that accepts the connection and closes it without a response: a process holding the
+     * port but serving no http. The exchange dies rather than timing out.
      */
     @Test
     fun `a port that accepts and answers nothing is unhealthy`() {

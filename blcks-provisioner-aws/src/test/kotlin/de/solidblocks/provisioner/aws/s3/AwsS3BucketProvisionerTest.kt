@@ -118,10 +118,9 @@ class AwsS3BucketProvisionerTest {
     }
 
     /**
-     * Retries [block] until it holds. S3 answers for a bucket it has only just created or deleted
-     * inconsistently - it takes an answer back moments after giving it - so an assertion that reads
-     * it once fails on a bucket that is in every way correct. The last attempt runs outside the
-     * retry so a failure surfaces as the assertion error it is, not as a timeout.
+     * Retries [block] until it holds. S3 answers inconsistently for a bucket it has just created or
+     * deleted, so an assertion that reads once fails on a correct bucket. The last attempt runs
+     * outside the retry, so a failure surfaces as the assertion error rather than a timeout.
      */
     private suspend fun eventually(block: suspend () -> Unit) {
         DEFAULT_WAIT.waitForConsecutive { runCatching { block() }.getOrNull() } ?: block()

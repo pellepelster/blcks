@@ -32,10 +32,9 @@ import org.springframework.web.server.ResponseStatusException
 import java.util.UUID
 
 /**
- * What a SBOM read is scoped to, and what a machine the caller cannot see answers.
- *
- * The stubs pass the permissions as a value rather than as a matcher: [SolidblocksJwtPrincipal]
- * derives them from the tenant name, and they are a data class, so two calls make equal ones.
+ * What a SBOM read is scoped to, and what a server the caller cannot see answers. The stubs pass
+ * the permissions as a value rather than a matcher, because [SolidblocksJwtPrincipal] derives them
+ * from the tenant name into a data class, so two calls make equal ones.
  */
 class ServersControllerTest {
     private val serverService = mock(ServerService::class.java)

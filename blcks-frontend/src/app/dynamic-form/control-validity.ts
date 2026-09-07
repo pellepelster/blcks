@@ -12,12 +12,12 @@ export interface ControlValidity {
 }
 
 /**
- * Wires a {@link ControlValueAccessor} component to its {@link NgControl} directly, instead of
- * registering an `NG_VALUE_ACCESSOR` provider (which would create a DI cycle when the same component
- * also injects `NgControl`).
+ * Wires a {@link ControlValueAccessor} component to its {@link NgControl} directly, rather than
+ * registering an `NG_VALUE_ACCESSOR` provider, which would be a DI cycle when the component also
+ * injects `NgControl`.
  *
  * Returns getters the template reads; zoneless change detection re-evaluates them on the input and
- * blur events that drive the control's value and touched state.
+ * blur events.
  */
 export function bindControlValidity(accessor: ControlValueAccessor): ControlValidity {
   const ngControl = inject(NgControl, { self: true, optional: true });

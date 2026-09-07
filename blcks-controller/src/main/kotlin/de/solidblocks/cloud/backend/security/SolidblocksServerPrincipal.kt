@@ -6,10 +6,9 @@ import org.springframework.security.authentication.AbstractAuthenticationToken
 import org.springframework.security.core.authority.SimpleGrantedAuthority
 
 /**
- * The authenticated caller when access is granted via the api secret of a server
- * (`Authorization: Server <token>`). Identifies the server whose secret was
- * presented, so what the machine reports - its ansible events, the SBOM of what it
- * has installed - is attributed to it. Controllers read it via
+ * The authenticated caller when access comes from the api secret of a server
+ * (`Authorization: Server <token>`). It names the server whose secret was presented, so what the
+ * machine reports is attributed to it. Controllers read it with
  * `@AuthenticationPrincipal SolidblocksServerPrincipal`.
  */
 data class SolidblocksServerPrincipal(
@@ -18,9 +17,9 @@ data class SolidblocksServerPrincipal(
 ) : SolidblocksPrincipal
 
 /**
- * Authentication backing [SolidblocksServerPrincipal]. Carries the `ROLE_SERVER`
- * authority, which grants access to the endpoints a machine reports on
- * (`ServerApiTokenAuthenticationFilter.SERVER_PATHS`) and to nothing else.
+ * Authentication backing [SolidblocksServerPrincipal]. Carries the `ROLE_SERVER` authority, which
+ * opens the endpoints a machine reports on (`ServerApiTokenAuthenticationFilter.SERVER_PATHS`) and
+ * nothing else.
  */
 class SolidblocksServerAuthenticationToken(
     private val principal: SolidblocksServerPrincipal,

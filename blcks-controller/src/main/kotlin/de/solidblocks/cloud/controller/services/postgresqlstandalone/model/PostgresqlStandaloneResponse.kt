@@ -25,23 +25,19 @@ data class PostgresqlStandaloneResponse(
     /** The superuser the role creates. Its password is per environment, in [endpoints]. */
     val superuser: String,
     /**
-     * The databases the instance holds, each owned by a role of the same name. What the service is
-     * configured to hold, so it reads the same wherever it runs; the passwords that go with them
-     * belong to one environment's instance and are in [endpoints].
+     * The databases the instance holds, each owned by a role of the same name. Configuration, so it
+     * reads the same wherever it runs; the passwords are per environment, in [endpoints].
      */
     val databases: List<PostgresqlDatabaseResponse>,
     /**
-     * Where the instance is reached, one entry per environment the service runs in. A service can
-     * run in several at once, and those are different machines with different addresses - so this
-     * is a list rather than the one address a reader would have to guess the origin of. Empty
-     * while the service is deployed nowhere.
+     * Where the instance is reached, one entry per environment the service runs in. A list, because
+     * several environments are several servers with several addresses. Empty while it runs nowhere.
      */
     val endpoints: List<PostgresqlEndpointResponse>,
     /**
      * What each environment this service runs in reports, by environment name; empty for a service
-     * that runs nowhere. The service's own status and health are a constant - the jobs behind them
-     * answer `ok` and `healthy` for every service whatever runs - so this is what a reader is shown
-     * instead. See [ServiceEnvironmentStatusResponse].
+     * that runs nowhere. The service's own status and health are constant, so a reader is shown
+     * this instead. See [ServiceEnvironmentStatusResponse].
      */
     val environmentStatus: List<ServiceEnvironmentStatusResponse>,
     /** What the type of this service can do; see [ServiceCapabilitiesResponse]. */
@@ -49,12 +45,11 @@ data class PostgresqlStandaloneResponse(
 )
 
 /**
- * One environment the instance runs in: the machine to reach it at, the deployment running there,
- * and the credentials of that machine's cluster.
+ * One environment the instance runs in: the server to reach it at, the deployment running there,
+ * and the secrets of that cluster.
  *
- * The passwords are here rather than on the service because each environment runs a cluster of its
- * own: two machines, two superusers, two sets of roles. Reading them per environment is what keeps
- * a staging credential from opening the production instance.
+ * The passwords are here rather than on the service, because each environment runs a cluster of its
+ * own. That is what keeps a staging password from opening the production instance.
  */
 data class PostgresqlEndpointResponse(
     val environmentId: String,
@@ -69,9 +64,9 @@ data class PostgresqlEndpointResponse(
 )
 
 /**
- * One database and the users that may reach it - what the service is configured to hold. The owner
- * role carries the database's own name, so only the roles have to be said. The passwords are per
- * environment: see [PostgresqlDatabaseCredentialsResponse].
+ * One database and the users that may reach it, as the service is configured. The owner role
+ * carries the database's own name. The passwords are per environment; see
+ * [PostgresqlDatabaseCredentialsResponse].
  */
 data class PostgresqlDatabaseResponse(
     val name: String,
@@ -90,9 +85,8 @@ data class PostgresqlDatabaseUserResponse(
 )
 
 /**
- * The credentials of one database on one environment's instance. A name under two databases is one
- * role of that cluster, so the password is the same in both - and different in every other
- * environment.
+ * The secrets of one database on one environment's instance. A name under two databases is one role
+ * of that cluster, so the password is the same in both and different in every other environment.
  */
 data class PostgresqlDatabaseCredentialsResponse(
     val name: String,

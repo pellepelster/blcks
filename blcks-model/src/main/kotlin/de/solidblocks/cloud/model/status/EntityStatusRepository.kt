@@ -14,9 +14,9 @@ import java.time.Instant
 import java.util.UUID
 
 /**
- * The one repository backing `entity_status` for every entity type - the status vocabulary is
- * per entity, the storage is not. Which enum a row belongs to is decided by the caller through
- * [HasEntityStatus]; this class only ever sees names.
+ * The one repository backing `entity_status` for every entity type: the status vocabulary is per
+ * entity, the storage is not. The caller decides which enum a row belongs to through
+ * [HasEntityStatus]; this class sees names only.
  */
 @Repository
 class EntityStatusRepository(
@@ -31,13 +31,12 @@ class EntityStatusRepository(
         "latest_status",
     ) {
     /**
-     * Maps the [latestFields] of a joined [record] to a [StatusEntity], falling back to
-     * [default] when the LEFT JOIN produced no matching row. The fallback is deterministic
-     * (entity-derived id, epoch timestamp) so re-reads of the same entity compare equal - the
-     * guarantee `ModelConstants.modelNow` exists for.
+     * Maps the [latestFields] of a joined [record] to a [StatusEntity], falling back to [default]
+     * when the LEFT JOIN found no row. The fallback is deterministic - entity-derived id, epoch
+     * timestamp - so re-reads of one entity compare equal.
      *
-     * A stored value [S] cannot parse also falls back to [default] rather than throwing: a list
-     * query must not take a whole page down over one stale row. [statusValueOf] logs it instead.
+     * A stored value [S] cannot parse falls back to [default] rather than throwing, so one stale
+     * row does not take a whole page down. [statusValueOf] logs it.
      */
     final inline fun <reified S> toStatusOrDefault(
         record: Record,
@@ -62,14 +61,12 @@ class EntityStatusRepository(
     ) where S : Enum<S>, S : EntityStatusValue = insert(id, status.name)
 
     /**
-     * Clears the table on boot: a status is an observation a job re-records on its next run, so
-     * keeping the old one would report the estate as it was before the restart.
+     * Clears the table on boot: a status is an observation a job re-records on its next run, so an
+     * old one would report the estate as it was before the restart.
      *
-     * A takeout is the exception, and the only one. Its status is the outcome of a one-shot
-     * export - no job can recompute it, and the sweeps that reclaim a stale run or expire a
-     * finished archive read it back long after the boot that would have dropped it. The
-     * exception is named here rather than left to each writer to remember: forgetting it at a
-     * call site would lose the history silently.
+     * A takeout is the only exception. Its status is the outcome of a one-shot export that no job
+     * recomputes, and the sweeps read it back long after a boot. Named here rather than left to
+     * each writer, because forgetting it at a call site would lose the history silently.
      */
     fun cleanupEphemeralData() {
         dsl

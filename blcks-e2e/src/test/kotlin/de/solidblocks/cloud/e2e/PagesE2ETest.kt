@@ -18,19 +18,17 @@ import org.junit.jupiter.api.TestInfo
 import java.util.regex.Pattern
 
 /**
- * The publishing journey against the running local stack: a registered tenant creates
- * a page, adds a domain, connects the two, publishes the example hugo site through the
- * S3 endpoint and finds it served by caddy - under the page's own host name and under
- * the connected domain.
+ * The publishing journey against the running local stack: a registered tenant creates a page, adds
+ * a domain, connects the two, publishes the example hugo site through the S3 endpoint and finds it
+ * served by caddy, under the page's own host name and under the domain.
  *
- * Beyond the stack [RegistrationE2ETest] needs, this drives the backend's S3 API on
- * :8080 and the caddy container on :8888, which serves the pages from the very
- * directory the S3 backend writes to. The backend therefore has to run from the
- * `blcks-controller` directory, since its local `s3.data-dir` is the relative
- * `build/s3-data` caddy bind-mounts.
+ * Beyond the stack [RegistrationE2ETest] needs, this drives the backend's S3 API on :8080 and the
+ * caddy container on :8888, which serves the pages from the directory the S3 backend writes to. So
+ * the backend has to run from the `blcks-controller` directory, whose relative `s3.data-dir` caddy
+ * bind-mounts.
  *
- * `*.blcks.local` resolves nowhere, so the browser is launched with a resolver rule
- * mapping it onto the loopback address caddy is published on (see [launch]).
+ * `*.blcks.local` resolves nowhere, so the browser gets a resolver rule mapping it onto the
+ * loopback address caddy is published on (see [launch]).
  */
 @Tag("e2e")
 class PagesE2ETest {
@@ -140,12 +138,11 @@ class PagesE2ETest {
     }
 
     /**
-     * Connects [domain] to the page in the editor: the domain selection is the page's,
-     * not the domain's, since a domain serves at most one service.
+     * Connects [domain] to the page in the editor. The selection is the page's, not the domain's,
+     * because a domain serves at most one service.
      *
-     * The page's domains are an `environmententitylist` option - a row per "this domain, in that
-     * environment" - so a row is added and both halves are picked by name (see the frontend's
-     * environment-entity-list-select component).
+     * The page's domains are an `environmententitylist` option, one row per domain and
+     * environment, so a row is added and both halves are picked by name.
      */
     private fun connectDomain(
         page: Page,
@@ -208,13 +205,10 @@ class PagesE2ETest {
     }
 
     /**
-     * Reads the bucket and the S3 credentials off the publish tab - the snippets a user
-     * copies are where the values are published, so this is where the test takes them
-     * from too.
+     * Reads the bucket and the S3 secrets off the publish tab, where a user copies them from.
      *
-     * The endpoint is the one exception: the advertised `s3.<root-domain>` has no local
-     * DNS, and a signature is bound to the host the request is sent to, so the upload
-     * has to be signed for the backend's own address instead.
+     * The endpoint is the exception: `s3.<root-domain>` has no local DNS, and a signature is bound
+     * to the host the request goes to, so the upload is signed for the backend's own address.
      */
     private fun readPublishTarget(
         page: Page,
@@ -241,9 +235,8 @@ class PagesE2ETest {
     }
 
     /**
-     * Waits for caddy to serve the deployed site under [host]. Retried rather than
-     * asserted once: the backend pushes its configuration on every page change, but a
-     * push that could not be delivered is only healed by the periodic reconcile.
+     * Waits for caddy to serve the deployed site under [host]. Retried, because a push that could
+     * not be delivered is only healed by the periodic reconcile.
      */
     private fun assertServes(
         page: Page,

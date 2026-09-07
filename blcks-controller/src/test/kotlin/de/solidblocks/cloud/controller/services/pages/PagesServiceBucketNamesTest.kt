@@ -24,10 +24,9 @@ import org.springframework.beans.factory.annotation.Autowired
 import java.util.UUID
 
 /**
- * A page's files live in a `<tenant name>-<environment name>-<page name>` bucket and that
- * name has to lead back to exactly one page, so a name whose bucket is already claimed is
- * refused on create. Two pages can reach for one bucket name from within a tenant or across
- * two, and both are covered here.
+ * A page's files live in a `<tenant name>-<environment name>-<page name>` bucket, and that name has
+ * to lead back to one page, so a name whose bucket is claimed is refused on create. Two pages can
+ * reach for one bucket name within a tenant or across two, and both are covered here.
  */
 @BackendServiceTest
 @DisableJobs
@@ -49,11 +48,9 @@ class PagesServiceBucketNamesTest
         }
 
         /**
-         * A tenant whose name TenantService.create refuses today, written straight to the
-         * model: the rule keeping tenant names out of each other's bucket namespace only
-         * binds names taken after it, so this is the pair that can still exist - and the
-         * one the create check has to catch. [environmentName] is the environment its pages
-         * publish through, which is the second half of the bucket name.
+         * A tenant whose name TenantService.create refuses today, written straight to the model.
+         * The rule binds names taken after it, so this pair can still exist and the create check
+         * has to catch it. [environmentName] is the second half of the bucket name.
          */
         private fun provisionLegacyTenantNamed(
             name: String,

@@ -12,13 +12,11 @@ import java.time.Instant
 /**
  * One machine a tenant reaches its services from, as a wireguard peer.
  *
- * The device generates its own key pair and sends only [publicKey], so nothing stored here can
- * open a tunnel: what identifies the device to a server is the half it kept. That is also why a
- * device is never handed a key by the controller - two machines sharing one would fight over the
- * endpoint the server records for that peer, and neither tunnel would work.
+ * The device generates its own key pair and sends only [publicKey], so nothing stored here opens a
+ * tunnel. The controller never hands a device a key: two machines sharing one would fight over the
+ * endpoint the server records for that peer.
  *
- * A device belongs to a tenant and to nothing smaller, because it is installed as a peer on every
- * server that tenant has.
+ * A device belongs to a tenant and nothing smaller, because it is a peer on every server it has.
  */
 data class ConnectDeviceEntity(
     override val id: ConnectDeviceId,

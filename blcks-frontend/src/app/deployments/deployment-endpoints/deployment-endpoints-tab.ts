@@ -16,18 +16,16 @@ const POSTGRESQL_STANDALONE = 'postgresql-standalone';
 const JAVA_SPRING = 'java-spring';
 
 /**
- * The "Endpoints" tab of a deployment's view: where this one rollout is reached.
+ * The "Endpoints" tab of a deployment's view: where this one deployment is reached.
  *
  * Two types answer that in their own words - a host, a port and an account for an instance, a url
  * for an application - and the tab is registered once, so this reads the deployment's type and
- * renders the one that belongs to it. Only the type's own service is read: the other request is
- * never made.
+ * renders the one that belongs to it. Only that type's service is read.
  *
- * The reader chooses nothing: a deployment runs in exactly one environment and its page already
- * says which, so the environment is handed down and both components show that one alone - the way
- * the log and metrics tabs work.
+ * The reader chooses nothing: a deployment runs in one environment and its page says which, so the
+ * environment is handed down, as in the log and metrics tabs.
  *
- * Which deployments carry this tab is stated once, in the registration; see deployment-tabs.ts.
+ * Which deployments carry this tab is stated once in the registration; see deployment-tabs.ts.
  */
 @Component({
   selector: 'blcks-deployment-endpoints-tab',

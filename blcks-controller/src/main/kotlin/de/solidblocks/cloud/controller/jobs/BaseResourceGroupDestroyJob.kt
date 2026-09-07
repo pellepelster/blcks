@@ -21,20 +21,18 @@ import kotlin.reflect.KClass
 
 /**
  * The counterpart of [BaseResourceGroupApplyJob]: takes down what [createResourceGroup] says the
- * entity is made of, and hands the entity to [afterDestroy] once nothing that could be removed is
- * left. The three statuses are spelled out for the same reason the apply job spells its out.
+ * entity is made of, and hands the entity to [afterDestroy] once nothing removable is left. The
+ * three statuses are spelled out, like the apply job's.
  *
- * Meant to recur until it went through: a removal at a provider fails as readily as a creation,
- * and a run that stopped at the first failure leaves the rest for the next one - what is already
- * gone is skipped, so a repeat costs nothing. It is the subclass that retires the job once
- * [afterDestroy] recorded the removal (see [BaseEntityJob.isRetired]); the base class does not
- * know what "recorded" is for its entity.
+ * Meant to recur until it goes through: a removal fails as readily as a creation, and a run that
+ * stopped at the first failure leaves the rest for the next. What is gone is skipped, so a repeat
+ * costs nothing. The subclass retires the job once [afterDestroy] recorded the removal (see
+ * [BaseEntityJob.isRetired]).
  *
- * A resource nobody can destroy is not a failure: the run says so in the activity log and goes on,
- * because no retry would close that gap. What stays behind is then a known one, named in the log.
+ * A resource nobody can destroy is not a failure: no retry would close that gap, so the run says so
+ * in the activity log and goes on.
  *
- * Every line goes to the entity's activity log, unbuffered: a destroy runs once per request, and
- * what it removed should show while it happens.
+ * Every line goes to the entity's activity log, unbuffered, because a destroy runs once per request.
  */
 abstract class BaseResourceGroupDestroyJob<T, ID, RESOURCE, S>(
     applicationContext: ApplicationContext,

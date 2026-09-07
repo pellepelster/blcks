@@ -48,11 +48,9 @@ class S3Configuration {
     fun s3ErrorAdvice() = S3ErrorAdvice()
 
     /**
-     * Dedicated filter chain for the `/s3` path tree. Ordered ahead of the application's
-     * default chain (which has no explicit order and therefore lowest precedence), so S3
-     * requests never reach the application's own authentication. The SigV4 filter is
-     * instantiated here instead of as a bean so Spring Boot does not also register it as
-     * a servlet filter for every request.
+     * A filter chain of its own for the `/s3` path tree, ordered ahead of the application's default
+     * chain, so an S3 request never reaches the application's authentication. The SigV4 filter is
+     * built here rather than as a bean, so Spring Boot does not register it for every request.
      */
     @Bean
     @Order(50)

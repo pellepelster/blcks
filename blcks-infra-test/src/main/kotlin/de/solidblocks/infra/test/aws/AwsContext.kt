@@ -108,11 +108,9 @@ class AwsTestContext(
     /**
      * Deletes [bucket] with whatever is still in it, or reports it gone.
      *
-     * Best effort, like [cleanIamUser]: this runs after a test that may have deleted the bucket
-     * itself, or whose subject deleted it - blcks removes an environment's bucket along with the
-     * tenant that owned it. A bucket that is not there any more has no virtual host either, and
-     * the sdk answers the existence check with an [UnknownHostException] rather than a 404, so
-     * that is read as the same answer instead of failing a test that had already passed.
+     * Best effort, like [cleanIamUser]: the test or its subject may have deleted the bucket
+     * already. A bucket that is gone has no virtual host, and the sdk answers the existence check
+     * with an [UnknownHostException] rather than a 404, which is read as the same answer.
      */
     fun clean(bucket: String) {
         logInfo("deleting S3 bucket '$bucket'")

@@ -19,13 +19,11 @@ import java.security.MessageDigest
 import java.util.UUID
 
 /**
- * Runs one takeout: asks the service's manager to write the archive, then records where
- * it landed.
+ * Runs one takeout: asks the service's manager to write the archive, then records where it landed.
  *
- * A status job rather than a sweeper, so the platform's own machinery carries the
- * outcome - [de.solidblocks.cloud.backend.status.EntityStatusService] writes the
- * activity log entry when the status changes, and the job stops once the takeout is no
- * longer pending.
+ * A status job rather than a sweeper, so
+ * [de.solidblocks.cloud.backend.status.EntityStatusService] writes the activity log entry on a
+ * status change and the job stops once the takeout is no longer pending.
  */
 @Component
 class TakeoutJob(
@@ -97,9 +95,8 @@ class TakeoutJob(
     private fun ByteArray.toHex() = joinToString("") { "%02x".format(it) }
 
     /**
-     * Exporting a service that is broken or still settling would archive a half-state, so
-     * the job waits for it. Note this gates on the service's condition - what keeps two
-     * exports of one service from running at once is [lockName].
+     * Exporting a service that is broken or still settling would archive a half-state, so the job
+     * waits for it. This gates on the service's condition; [lockName] keeps two exports apart.
      */
     override fun parentEntity(entity: TakeoutEntity): ParentStatusReference<*> = entity.service.asStatusParent()
 

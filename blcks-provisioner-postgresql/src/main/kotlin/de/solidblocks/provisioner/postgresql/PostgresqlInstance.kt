@@ -6,15 +6,12 @@ import de.solidblocks.core.lookup.SecretLookup
 
 /**
  * The cluster a database, a role or a grant is created in: the machine it runs on, the key that
- * opens that machine, and the superuser to do the work as.
+ * opens the machine, and the superuser to work as. The three resources point at one of these rather
+ * than repeat its parts, because a database is a database in a cluster.
  *
- * The three resources all point at one of these rather than repeating its five parts, because
- * none of them means anything on its own - a database is a database *in* a cluster.
- *
- * [server] is a lookup rather than a provider's own server type, the way `AnsibleRoles`
- * takes one: all that is needed of a libvirt domain or a hetzner server is the address its
- * runtime reports. [sshPrivateKey] comes with the instance rather than off the server for the
- * same reason it does there - which key opens a machine is a property of how it was created.
+ * [server] is a lookup rather than a provider's server type, like `AnsibleRoles` takes one: all
+ * that is needed is the address its runtime reports. [sshPrivateKey] comes with the instance,
+ * because which key opens a machine follows from how it was created.
  */
 class PostgresqlInstance(
     val server: BaseResourceLookup<out ServerResourceRuntime>,

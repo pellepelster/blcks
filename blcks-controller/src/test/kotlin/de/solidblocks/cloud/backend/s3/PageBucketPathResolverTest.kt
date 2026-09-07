@@ -43,10 +43,9 @@ class PageBucketPathResolverTest
         }
 
         /**
-         * A tenant whose name TenantService.create would refuse today, written straight to
-         * the model - the rule that keeps tenant names out of each other's bucket namespace
-         * only binds names taken after it, so this is what a pair registered before it looks
-         * like, and the case the resolver still has to hold up against.
+         * A tenant whose name TenantService.create would refuse today, written straight to the
+         * model. The rule binds names taken after it, so this is what an older pair looks like and
+         * what the resolver still has to hold up against.
          */
         private fun provisionLegacyTenantNamed(
             name: String,
@@ -61,9 +60,8 @@ class PageBucketPathResolverTest
         private fun defaultEnvironmentName(tenant: TenantEntity) = environmentService.getDefault(tenant.id, adminPermissions())!!.name.name
 
         /**
-         * A page whose bucket name is already claimed, which PagesService.validateOnCreate
-         * refuses today - written straight to the model to reproduce the pair that could
-         * still be created before that check existed.
+         * A page whose bucket name is already claimed, which PagesService.validateOnCreate refuses
+         * today. Written straight to the model to reproduce a pair made before that check.
          */
         private fun createLegacyPage(
             tenant: TenantEntity,
@@ -97,12 +95,10 @@ class PageBucketPathResolverTest
 
         @Test
         fun `a bucket name two tenants' pages claim resolves to no directory at all`() {
-            // every part of '<tenant>-<environment>-<page>' may contain dashes, so
-            // 'acme-default-mine-site' names tenant 'acme' environment 'default' page 'mine-site'
-            // just as well as tenant 'acme-default' environment 'mine' page 'site' - and a tenant
-            // name is chosen at registration, so the collision is anyone's to create. Resolving
-            // it to either page would put one tenant's uploads in the other's directory, so a
-            // contested name resolves to nothing.
+            // every part of '<tenant>-<environment>-<page>' may hold dashes, so
+            // 'acme-default-mine-site' names two different triples and a tenant chooses its name
+            // at registration. Resolving to either page would put one tenant's uploads in the
+            // other's directory, so a contested name resolves to nothing.
             val tenant = provisionTenant()
             val environment = defaultEnvironmentName(tenant)
             val other = provisionLegacyTenantNamed("${tenant.name.name}-$environment", "mine")

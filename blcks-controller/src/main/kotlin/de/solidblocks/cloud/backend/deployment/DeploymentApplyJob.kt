@@ -16,8 +16,8 @@ import java.util.UUID
 
 /**
  * Applies what a deployment provisions, scheduled as a one-shot by [DeploymentDiffJob]. Like the
- * diff job it only ever runs for the latest deployment of a service/environment pair, and [skip]
- * keeps a run that was already queued from reconciling a deployment that has since been superseded.
+ * diff job it runs only for the latest deployment of a pair, and [skip] keeps a queued run from
+ * reconciling a deployment that has since been superseded.
  */
 class DeploymentApplyJob(
     applicationContext: ApplicationContext,
@@ -34,9 +34,8 @@ class DeploymentApplyJob(
     override fun createResourceGroup(entity: DeploymentEntity) = service.createResourceGroup(entity)
 
     /**
-     * A deployment whose delete was asked for is [DeploymentDestroyJob]'s from then on. An apply
-     * that still fires on it - queued before the request, or left over by a stop that timed out -
-     * would put back what the destroy is taking down, so it removes itself instead.
+     * A deployment with a delete request belongs to [DeploymentDestroyJob]. An apply that still
+     * fires on it would put back what the destroy is taking down, so it removes itself.
      */
     override fun isRetired(entity: DeploymentEntity) = entity.deletionRequested != null
 
@@ -44,17 +43,13 @@ class DeploymentApplyJob(
      * The machine this deployment runs on, not the deployment itself.
      *
      * [de.solidblocks.cloud.backend.server.ServerApplyJob] applies roles to the same machine, and
-     * two ansible runs against one host fight over apt's dpkg lock: the loser fails the play, the
-     * run is retried, and the retry collides again. That job locks on the server, which is the
-     * machine, so naming the machine here puts both applies under one lock and shedlock runs one
-     * and skips the other until its next tick.
+     * two ansible runs against one host fight over apt's dpkg lock. That job locks on the server,
+     * so naming the machine here puts both applies under one lock and shedlock skips one.
      *
-     * Only the applies. The diff jobs read role markers over ssh and run no package manager, so
-     * they never collided - and holding the machine's lock for them starved the server's own diff,
-     * which is what notices a machine that has gone away and has to be rebuilt.
+     * Only the applies: the diff jobs read role markers over ssh and run no package manager, and
+     * holding the machine's lock for them starved the server's own diff.
      *
-     * A deployment with no machine - a service that provisions no server - has nothing to share
-     * and keeps a lock of its own.
+     * A deployment with no server keeps a lock of its own.
      */
     override fun lockName(entity: DeploymentEntity) = (entity.server?.id ?: entity.id).toString()
 

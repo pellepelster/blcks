@@ -26,13 +26,11 @@ import org.springframework.web.cors.CorsConfigurationSource
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource
 
 /**
- * Stateless OAuth2 resource server. The public endpoints (service info, the
- * whoami status probe, and the two of sign-up) are open; every other endpoint requires
- * either a valid Keycloak-issued JWT or the admin API token (see
- * [AdminApiTokenAuthenticationFilter]). The ansible events endpoint is the
- * exception: it accepts only a server's api secret (see
- * [ServerApiTokenAuthenticationFilter]). The OpenAPI docs are permitted so the
- * frontend client codegen (generateOpenApiDocs) can fetch the spec.
+ * Stateless OAuth2 resource server. The public endpoints - service info, the whoami probe and the
+ * two of sign-up - are open; every other one needs a Keycloak-issued JWT or the admin API token
+ * (see [AdminApiTokenAuthenticationFilter]). The ansible events endpoint takes only a server's api
+ * secret (see [ServerApiTokenAuthenticationFilter]). The OpenAPI docs are open so the frontend
+ * codegen can fetch the spec.
  */
 @Configuration
 @EnableWebSecurity
@@ -69,10 +67,9 @@ class SecurityConfig(
                     // served on the management port, which is never proxied nor published
                     .requestMatchers("/actuator/health", "/actuator/health/**")
                     .permitAll()
-                    // the console is a public static SPA; it authenticates its
-                    // API calls itself with Keycloak tokens. "/console/" is
-                    // listed on its own: path patterns treat the bare trailing
-                    // slash as neither "/console" nor a "/console/**" segment.
+                    // the console is a public static SPA and authenticates its own API calls
+                    // with Keycloak tokens. "/console/" is listed separately, because a path
+                    // pattern matches the bare trailing slash as neither of the other two.
                     .requestMatchers("/console", "/console/", "/console/**")
                     .permitAll()
                     .requestMatchers("/api/v1/admin/**")
@@ -94,10 +91,9 @@ class SecurityConfig(
     }
 
     /**
-     * The deployed console is a pure static host calling `api.<root-domain>` cross-origin,
-     * so the console origin (either scheme, for ssl-disabled environments) is allowed on
-     * the API. Auth is bearer tokens in the Authorization header - no cookies, so no
-     * credentialed CORS. Local development stays same-origin through the dev proxy.
+     * The deployed console is a static host calling `api.<root-domain>` cross-origin, so its origin
+     * is allowed on the API, in either scheme for ssl-disabled environments. Auth is a bearer token
+     * in the header, so there is no credentialed CORS. Local development stays same-origin.
      */
     @Bean
     fun corsConfigurationSource(): CorsConfigurationSource {
@@ -121,10 +117,9 @@ class SecurityConfig(
     }
 
     /**
-     * Validates bearer tokens against the realm JWKs and, beyond the default signature/expiry
-     * checks, enforces the issuer and the intended client. Built from the jwk-set-uri (not
-     * issuer-uri) so the JWKs are fetched lazily on first use - the app still boots for the
-     * OpenAPI dump without Keycloak running.
+     * Validates bearer tokens against the realm JWKs and, beyond signature and expiry, enforces the
+     * issuer and the intended client. Built from the jwk-set-uri rather than the issuer-uri, so the
+     * JWKs are fetched on first use and the app boots for the OpenAPI dump without Keycloak.
      */
     @Bean
     fun jwtDecoder(
@@ -147,12 +142,11 @@ class SecurityConfig(
 
     /**
      * Rejects tokens not issued for one of our clients. Keycloak names the requesting client in
-     * `azp` and only includes it in `aud` when an audience mapper is configured, so accept either -
-     * a token minted for a different client in the same realm then fails.
+     * `azp` and puts it in `aud` only with an audience mapper, so either is accepted; a token for
+     * another client in the same realm fails.
      *
-     * There is more than one of ours because the console and the CLI sign in differently: the CLI
-     * uses the device authorization grant, which the console's client does not offer, so it has a
-     * client of its own and its tokens name that one.
+     * There is more than one client, because the CLI uses the device authorization grant, which the
+     * console's client does not offer.
      */
     private fun audienceValidator(clientIds: Set<String>): OAuth2TokenValidator<Jwt> =
         OAuth2TokenValidator { jwt ->

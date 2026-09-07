@@ -45,10 +45,9 @@ import kotlin.reflect.KClass
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * A bucket exists or it does not, and its tags are the one part of it the diff compares. The
- * public access block below is applied on every run rather than compared, and a bucket's name is
- * its identity in AWS and cannot be changed, so there is nothing else an existing bucket could
- * drift into that re-applying would not put back.
+ * A bucket exists or it does not, and its tags are the one part the diff compares. The public
+ * access block is applied on every run rather than compared, and the name is the identity in AWS
+ * and cannot change.
  */
 class AwsS3BucketProvisioner(
     private val accessKeyId: String,
@@ -64,12 +63,10 @@ class AwsS3BucketProvisioner(
     /**
      * Answers on the first hit, and reports nothing only after a run of misses.
      *
-     * [apply] and [destroy] already count answers before they believe one; this is the third
-     * reader and it was believing the first. A bucket the account has just made can still answer
-     * 404, so a single miss here reported an environment's backup bucket lost moments after its
-     * own apply created it - see [de.solidblocks.cloud.backend.environment.EnvironmentHealthCheckJob].
-     *
-     * Only a miss pays the wait: a bucket that is there is returned by the first answer.
+     * A bucket the account has just made can still answer 404, so a single miss reported an
+     * environment's backup bucket lost moments after its own apply created it - see
+     * [de.solidblocks.cloud.backend.environment.EnvironmentHealthCheckJob]. [apply] and [destroy]
+     * count answers the same way. Only a miss pays the wait.
      */
     override suspend fun lookup(
         lookup: AwsS3BucketLookup,
@@ -88,9 +85,8 @@ class AwsS3BucketProvisioner(
         }
 
     /**
-     * A bucket exists or it does not, and its tags are the one thing about it that can drift: the
-     * name is the identity and cannot change, and the public access block is applied on every run
-     * rather than compared.
+     * A bucket exists or it does not, and its tags are the one thing that can drift: the name is
+     * the identity, and the public access block is applied on every run rather than compared.
      */
     override suspend fun diff(
         resource: AwsS3Bucket,
@@ -148,10 +144,9 @@ class AwsS3BucketProvisioner(
                 }
             }
 
-            // Applied on every run like the access block below, so a tag somebody removed by hand
-            // comes back. This call replaces the bucket's whole tag set, so a resource that
-            // declares tags declares all of them - and one that declares none leaves the bucket's
-            // tags alone rather than clearing what somebody else put there.
+            // Applied on every run, so a tag removed by hand comes back. The call replaces the
+            // whole tag set, so a resource declaring tags declares all of them; one declaring none
+            // leaves the bucket's tags alone.
             if (resource.labels.isNotEmpty()) {
                 client.putBucketTagging(
                     PutBucketTaggingRequest {
@@ -186,10 +181,8 @@ class AwsS3BucketProvisioner(
                 },
             )
 
-            // Waited for the same way the create above is: S3 takes an answer back moments after
-            // giving it, so a bucket that is in every way correct can answer one lookup with
-            // nothing - and read once, that nothing would fail the apply of a bucket that is
-            // there.
+            // Waited for like the create above: S3 takes an answer back moments after giving it,
+            // so one empty lookup would fail the apply of a bucket that is there.
             waitConfig
                 .waitForConsecutive(
                     CONSECUTIVE_ANSWERS,
@@ -201,18 +194,16 @@ class AwsS3BucketProvisioner(
         }
 
     /**
-     * Empties the bucket before deleting it - AWS refuses to delete a bucket holding anything,
-     * including the delete markers and old versions a versioned bucket keeps out of sight.
+     * Empties the bucket before deleting it: AWS refuses to delete one holding anything, including
+     * the delete markers and old versions a versioned bucket keeps out of sight.
      */
     override suspend fun destroy(
         lookup: AwsS3BucketLookup,
         context: ProvisionerDestroyContext,
     ): Boolean {
         s3Client().use { client ->
-            // No head first: a single miss is no proof that the bucket is gone, and skipping the
-            // destroy on one would leave a bucket behind and report that there was none. A bucket
-            // that really is not there answers the listing below with NoSuchBucket, which is
-            // caught and reported as nothing to do.
+            // No head first: a single miss is no proof, and skipping the destroy on one would
+            // leave a bucket behind. A bucket that is gone answers the listing with NoSuchBucket.
             try {
                 var truncated = true
                 while (truncated) {
@@ -268,7 +259,7 @@ class AwsS3BucketProvisioner(
 
     /**
      * The bucket's tags, or an empty map when it carries none. A bucket without a tag set answers
-     * `NoSuchTagSet` rather than an empty list, which is the same thing said as an error.
+     * `NoSuchTagSet` rather than an empty list.
      */
     private suspend fun S3Client.bucketTags(name: String) =
         try {
@@ -317,16 +308,14 @@ class AwsS3BucketProvisioner(
         private const val NO_SUCH_TAG_SET = "NoSuchTagSet"
 
         /**
-         * S3 answers for a bucket it has just created or deleted inconsistently, so neither a
-         * single hit nor a single miss is proof. A create and a delete flap the same way and
-         * are believed on the same evidence.
+         * S3 answers inconsistently for a bucket it has just created or deleted, so neither a
+         * single hit nor a single miss is proof.
          */
         private const val CONSECUTIVE_ANSWERS = 5
 
         /**
-         * What a lookup spends before it reports a bucket missing. Shorter than [DEFAULT_WAIT] on
-         * purpose: a diff of a bucket that is genuinely not there yet waits this out on every run
-         * until the apply makes it, and that is the ordinary path of a new environment.
+         * What a lookup spends before it reports a bucket missing. Shorter than [DEFAULT_WAIT],
+         * because a diff of a new environment waits this out on every run until the apply makes it.
          */
         private val LOOKUP_WAIT = WaitConfig(5, 2.seconds)
     }

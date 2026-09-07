@@ -15,15 +15,14 @@ const PAGE_SIZE = 25;
 const SEARCH_DEBOUNCE_MS = 300;
 
 /**
- * The "SBOM" tab of a server's view: the packages the machine has installed, as its newest scan
+ * The "SBOM" tab of a server's view: the packages the server has installed, as its newest scan
  * reports them, searchable and paged.
  *
- * Only the newest scan is read, which the backend decides - an older one says what the machine had
- * installed at some point in the past, and a reader here is asking what it has now.
+ * The backend reads the newest scan alone, because an older one says what the server had installed
+ * in the past and the reader is asking what it has now.
  *
- * The search is sent to the backend rather than applied to the page on screen: a machine holds
- * thousands of packages and only a page of them is ever here, so filtering locally would search
- * the 25 rows the reader can already see.
+ * The search goes to the backend rather than the page on screen: a server holds thousands of
+ * packages and only a page is here, so filtering locally would search the 25 visible rows.
  */
 @Component({
   selector: 'blcks-server-sbom-tab',

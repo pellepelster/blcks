@@ -8,32 +8,31 @@ import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * Which generation of each of its service's secrets a deployment rolled out with.
+ * Which generation of each of its service's secrets a deployment was made with.
  *
- * A deployment pins the configuration version it rolled out, and every reader of what a deployment
- * runs reads that version rather than the newest one. A secret cannot be carried by that version -
- * it is scoped to the service environment, not to the service - so these rows carry the same fact
- * for secrets, and a reader resolves the generation here instead of taking whichever one is active.
+ * A deployment pins its configuration version, and every reader of what it runs reads that version.
+ * A secret is scoped to the service environment, not to the service, so the version cannot carry
+ * it and these rows carry the same fact instead.
  *
- * Rows are never updated, like [de.solidblocks.cloud.model.services.ServiceArtifactsRepository]'s:
- * a deployment is one rollout, and what it rolled out does not change. The generation a row names
- * stays readable because the service-scoped secret types retain their history
- * ([de.solidblocks.cloud.model.secrets.SecretType.retainsHistory]).
+ * Rows are never updated, like
+ * [de.solidblocks.cloud.model.services.ServiceArtifactsRepository]'s: what a deployment ran with
+ * does not change. The pinned generation stays readable, because the service-scoped secret types
+ * retain their history ([de.solidblocks.cloud.model.secrets.SecretType.retainsHistory]).
  *
- * Secret *names* rather than types: the set of them is whatever the deployment's configuration
- * names, which for the postgresql role passwords is not a fixed list.
+ * Secret names rather than types, because the set is whatever the configuration names, which for
+ * the postgresql role passwords is not a fixed list.
  */
 @Repository
 class DeploymentSecretsRepository(
     private val dsl: DSLContext,
 ) {
     /**
-     * Records that [deployment] rolled out with [generations], keyed by secret name. A deployment
-     * of a type that keeps no secrets pins none.
+     * Records that [deployment] was made with [generations], keyed by secret name. A deployment of
+     * a type that keeps no secrets pins none.
      *
-     * Written once, when the deployment is created. A name that is already pinned keeps the
-     * generation it has: the pin is what the rollout carries, and a second write would move a
-     * running deployment onto a generation its machine never received.
+     * Written once, when the deployment is created. A name that is already pinned keeps its
+     * generation, because a second write would move a running deployment onto a generation its
+     * server never received.
      */
     @Transactional
     fun pin(

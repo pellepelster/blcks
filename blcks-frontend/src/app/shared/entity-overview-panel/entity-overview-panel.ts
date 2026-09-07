@@ -10,24 +10,17 @@ import { EntityStatusTone } from '../entity-status/status-tone';
 import { LocalDateTimePipe } from '../local-date-time.pipe';
 
 /**
- * The overview panel opening every entity view page: a summary card with name
- * and status/health as colored text (via the statusColor/healthColor pipes) on
- * the first line, and the created/updated metadata on a second line. The
- * metadata line renders once `created` is set - a missing `updated` then shows
- * as a dash (never updated) - and status/health render once loaded, so
- * consumers that load them from a separate endpoint can bind them
- * independently.
+ * The overview panel opening every entity view page: a summary card with the name and the status
+ * and health as coloured text on the first line, and the created and updated metadata on a second.
+ * The metadata line renders once `created` is set, a missing `updated` as a dash, and status and
+ * health render once loaded, so a consumer can bind them from a separate endpoint.
  *
- * `version` and `showUpdated` are for a page showing one stored version of
- * something rather than the thing itself: the version joins the first line, and
- * a row that is written once and never rewritten drops the updated cell rather
- * than carrying a dash that can never become a date.
+ * `version` and `showUpdated` are for a page showing one stored version rather than the thing
+ * itself: the version joins the first line, and a row written once drops the updated cell.
  *
- * `deployments` is for an entity whose state is not its own but its rollouts': a service is `ok`
- * and `healthy` as an entity whatever runs, so a service view passes the readings of the
- * deployment in each environment instead, one row each, every row naming the rollout it is
- * about. A view that passes them shows no status/health cell of its own - the pair on the first
- * line would answer for something the reader is not looking at.
+ * `deployments` is for an entity whose state is its deployments' rather than its own: a service is
+ * `ok` and `healthy` whatever runs, so a service view passes the readings of each environment's
+ * deployment, one row each. Such a view shows no status or health cell of its own.
  */
 @Component({
   selector: 'blcks-entity-overview-panel',

@@ -55,15 +55,13 @@ class DeploymentsRepository(
     /**
      * Creates a deployment of [service] into [environment] at [version].
      *
-     * The machine is not passed in: it is read from the service environment, which is where a pair
-     * is pinned to one and where that stays. `deployments.server` is the record of what this
-     * rollout ran on - written from the pin, never read back to decide it - so a superseded
-     * deployment still says which machine it used. A pair that is not pinned deploys onto no
-     * machine; a pair that is not there is refused, as `fk_deployments_service_environment` would.
+     * The server is not passed in: it comes from the service environment, which is where a pair is
+     * pinned. `deployments.server` records what this deployment ran on, written from the pin and
+     * never read back, so a superseded deployment still says which server it used. An unpinned
+     * pair deploys onto no server; a missing pair is refused.
      *
-     * Refused, too, while the active deployment's undeploy was asked for: superseding it would
-     * strand the request on a row nothing reconciles, and the destroy would never run.
-     * `DeploymentService` refuses that first with its own error; this is the safety net.
+     * Refused too while the active deployment's undeploy was asked for, because superseding it
+     * would strand the request. `DeploymentService` refuses that first; this is the safety net.
      */
     @Transactional
     fun create(
@@ -392,18 +390,14 @@ class DeploymentsRepository(
     ): DeploymentEntity? = list(permissions, DEPLOYMENTS.SUPERSEDED_BY.eq(id.uuid)).singleOrNull()
 
     /**
-     * Records that a tenant asked for the deployment to be undeployed; the reconcile loop does the
-     * rest and sets `deleted` when it is done. Only an active deployment holds resources, so only
-     * one is a candidate. Refused while a takeout of the deployment is pending or running - the
-     * export reads what the destroy would remove - and while another service's configuration
-     * version links to this deployment's service, the rule a service delete applies.
+     * Records that a tenant asked for the deployment to be undeployed; the reconcile loop sets
+     * `deleted` when it is done. Only an active deployment holds resources. Refused while a takeout
+     * is pending or running, and while another service's configuration version links to this one.
      *
-     * Two rows are taken `FOR UPDATE` and held until commit, the service first and then the
-     * deployment - the order [create] takes them in. The service is what a link being written
-     * waits on: it holds its target `FOR KEY SHARE` (see [ServicesRepository.lockCurrent]), and
-     * only `FOR UPDATE` conflicts with that. The deployment is what a takeout's insert and a
-     * superseding [create] wait on. So neither a link, a takeout nor a redeploy can arrive between
-     * the checks and the write.
+     * Two rows are taken `FOR UPDATE` until commit, the service then the deployment, the order
+     * [create] uses. A link being written waits on the service, which it holds `FOR KEY SHARE`
+     * (see [ServicesRepository.lockCurrent]); a takeout insert and a superseding [create] wait on
+     * the deployment. So none of them arrives between the checks and the write.
      */
     @Transactional
     fun requestDeletion(
@@ -448,10 +442,9 @@ class DeploymentsRepository(
     }
 
     /**
-     * Records that the undeploy is complete: every resource the deployment held is gone, and the
-     * row is history from here on. Only a deployment whose deletion was requested and is not yet
-     * marked deleted takes it - the destroy job is what calls this, and a second run of it after
-     * the first went through must not move the timestamp. Returns whether the row was marked.
+     * Records that the undeploy is complete and the row is history. Only a deployment with a
+     * deletion request that is not yet deleted takes it, so a second destroy run does not move the
+     * timestamp. Returns whether the row was marked.
      */
     fun markDeleted(id: DeploymentId): Boolean {
         val now = modelNow()
@@ -467,9 +460,8 @@ class DeploymentsRepository(
 
     companion object {
         /**
-         * The deployment a service runs in an environment now: not superseded by a newer one, and
-         * not deleted. A deployment merely requested for deletion is still active - it holds its
-         * resources until the destroy is complete.
+         * The deployment a service runs in an environment now: not superseded and not deleted. One
+         * merely requested for deletion is still active and holds its resources.
          */
         val ACTIVE: Condition = DEPLOYMENTS.SUPERSEDED_BY.isNull.and(DEPLOYMENTS.DELETED.isNull)
     }

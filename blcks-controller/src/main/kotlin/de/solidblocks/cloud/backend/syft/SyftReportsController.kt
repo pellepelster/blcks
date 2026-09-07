@@ -16,15 +16,13 @@ import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 
 /**
- * Takes the SBOM documents a machine reports after it installed its updates, authenticated with
- * the api secret of the reporting server (see [SolidblocksServerPrincipal]).
+ * Takes the SBOM documents a machine reports after it installed its updates, authenticated with the
+ * api secret of the reporting server (see [SolidblocksServerPrincipal]).
  *
- * One endpoint per format rather than one that reads whichever format arrived: the machine knows
- * which pass it ran, and a document that reaches the wrong endpoint is a fault of the reporter
- * that is better refused than quietly accepted.
+ * One endpoint per format: the machine knows which pass it ran, and a document at the wrong
+ * endpoint is a fault of the reporter and is refused.
  *
- * Hidden from the OpenAPI spec: this is a machine-to-machine endpoint that no generated client
- * should ever call.
+ * Hidden from the OpenAPI spec, because no generated client should call it.
  */
 @Hidden
 @RestController

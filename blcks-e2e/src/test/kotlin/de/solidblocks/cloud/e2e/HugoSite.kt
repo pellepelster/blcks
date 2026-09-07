@@ -18,14 +18,13 @@ data class PublishTarget(
 )
 
 /**
- * The repository's example site (contrib/pages/hugo), built and published to a page
- * service's bucket the way the console tells a user to: a `blcks` deployment target
- * plus the page's S3 credentials in the AWS environment.
+ * The repository's example site (contrib/pages/hugo), built and published to a page service's
+ * bucket the way the console tells a user to: a `blcks` deployment target and the page's S3 secrets
+ * in the AWS environment.
  *
- * The site is copied to a temporary directory rather than built in place, so a run
- * neither depends on nor leaves behind anything in the working copy. [title] is
- * written into both the site title and the home page's front matter, which makes it
- * the marker a test asserts on once the page is served.
+ * The site is copied to a temporary directory rather than built in place, so a run leaves nothing
+ * in the working copy. [title] goes into the site title and the home page's front matter, which
+ * makes it the marker a test asserts on.
  */
 class HugoSite(
     private val title: String,

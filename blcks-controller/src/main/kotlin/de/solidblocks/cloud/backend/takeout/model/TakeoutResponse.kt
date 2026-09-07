@@ -34,12 +34,10 @@ data class TakeoutResponse(
 
 /**
  * What to export: exactly one of the two. [service] exports what the service has deployed,
- * [deployment] exports that one rollout - a service page names an environment and hands
- * over the deployment running there, while a deployment page names itself.
+ * [deployment] exports that one deployment.
  *
- * [environment] goes with [service] only: a deployment already sits in one. It may be left
- * out when the service runs in a single environment; where it runs in several, each holds
- * data of its own, so the request has to say which one to export.
+ * [environment] goes with [service] only, because a deployment already sits in one. It may be left
+ * out when the service runs in a single environment; with several, the request says which.
  */
 data class CreateTakeoutRequest(
     val service: String? = null,

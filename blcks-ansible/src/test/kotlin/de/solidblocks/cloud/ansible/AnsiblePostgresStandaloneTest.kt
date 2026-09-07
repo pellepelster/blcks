@@ -243,10 +243,9 @@ class AnsiblePostgresStandaloneTest {
     }
 
     /**
-     * The server's own log, which is where everything it says goes: the journal only holds what
-     * systemd says around a start. One json document per record, so a shipper reads a level, a
-     * database and a SQLSTATE rather than a line of text, and readable by the postgres group,
-     * because the shipper does not run as postgres.
+     * The cluster's own log, which holds everything it says; the journal holds only what systemd
+     * says around a start. One json document per record, so a shipper reads a level, a database and
+     * a SQLSTATE rather than text, and readable by the postgres group.
      */
     @Test
     fun `writes its own log as json where a shipper can read it`(vm: LibvirtWrapper.LibVirtVm) {
@@ -286,8 +285,8 @@ class AnsiblePostgresStandaloneTest {
 
     /**
      * The exporter the role installs beside the instance. It is given no connection string: the
-     * role builds one from the superuser and the port it already holds, so a working `/metrics`
-     * is also what says the credential reached it intact.
+     * role builds one from the superuser and the port it holds, so a working `/metrics` also says
+     * the secret reached it intact.
      */
     @Test
     fun `runs an exporter that answers the instance's metrics on the loopback`(vm: LibvirtWrapper.LibVirtVm) {

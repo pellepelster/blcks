@@ -10,13 +10,12 @@ import java.util.UUID
 
 /**
  * The kinds of file the platform stores for an entity, in the shape
- * [de.solidblocks.cloud.model.secrets.SecretType] uses for secrets: [artifactName] and the
- * scope column together address an artifact, and [scopeId] types the owning entity so a
- * caller cannot hand a service id to a deployment scoped type.
+ * [de.solidblocks.cloud.model.secrets.SecretType] uses for secrets: [artifactName] and the scope
+ * column address an artifact, and [scopeId] types the owning entity, so a caller cannot hand a
+ * service id to a deployment scoped type.
  *
- * [retainsHistory] decides what happens to the previous generation when a new one is
- * uploaded: a type that retains it keeps every generation (and every deployment pinning
- * one), a type that does not keeps only the newest.
+ * [retainsHistory] decides what happens to the previous generation on a new upload: a type that
+ * retains it keeps every generation, one that does not keeps the newest.
  */
 sealed class ArtifactType<ID : EntityId>(
     val artifactName: String,
@@ -36,9 +35,8 @@ sealed class ArtifactType<ID : EntityId>(
         fun byName(name: String): ArtifactType<*>? = all.singleOrNull { it.artifactName == name }
 
         /**
-         * [byName] narrowed to the types a service owns - the only ones the service artifact
-         * endpoints can address. The cast is guarded by the scope column the type declares,
-         * which is what its type parameter is derived from.
+         * [byName] narrowed to the types a service owns, the only ones the service artifact
+         * endpoints address. The scope column the type declares guards the cast.
          */
         @Suppress("UNCHECKED_CAST")
         fun serviceScoped(name: String): ArtifactType<ServiceId>? =

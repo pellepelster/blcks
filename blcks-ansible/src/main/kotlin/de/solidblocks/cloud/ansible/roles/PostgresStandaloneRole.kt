@@ -8,31 +8,25 @@ data class PgbackrestS3Config(
     val bucket: String,
     val key: String,
     val keySecret: String,
-    // The passphrase belongs to the repository, not the host: restoring on a
-    // replacement host needs the same one. A rotated passphrase gets a
-    // repository of its own below [repoPath] - pgBackRest neither reads nor
-    // re-encrypts a repository written under the passphrase before it - so the
-    // instance keeps backing up, and only the retired passphrase reads what was
-    // written under it.
+    // The passphrase belongs to the repository, not the server: a replacement server needs the
+    // same one. A rotated passphrase gets a repository of its own below [repoPath], because
+    // pgBackRest cannot read one written under another passphrase.
     val cipherPass: String,
     val region: String = "eu-central-1",
     // AWS rejects the global s3.amazonaws.com endpoint for buckets outside
     // us-east-1 with a 307 redirect, so default to the region's endpoint.
     val endpoint: String = "s3.$region.amazonaws.com",
     val uriStyle: String = "host",
-    // Left unset the role derives /pgbackrest/<instance id>/<version>, which
-    // keeps instances sharing a bucket from writing into the same repository.
-    // The role appends a digest of [cipherPass] below whatever it is given, so
-    // the repositories of two passphrases of one instance never collide.
+    // Left unset, the role derives /pgbackrest/<instance id>/<version>, so instances sharing a
+    // bucket cannot write into one repository. The role appends a digest of [cipherPass] below
+    // whatever it is given.
     val repoPath: String? = null,
     val retentionFull: Int = 2,
     /** When the full backup runs. The early morning keeps it away from the busy hours. */
     val fullSchedule: Schedule = Schedule.Daily(LocalTime.of(2, 0)),
     /**
-     * When the incremental backup runs.
-     *
-     * Offset from the full backup, because the two share the lock of the repository: an
-     * incremental backup that starts while the full one still holds it fails.
+     * When the incremental backup runs. Offset from the full backup, because the two share the
+     * repository lock.
      */
     val incrSchedule: Schedule = Schedule.Hourly(minute = 30),
 )
@@ -49,11 +43,11 @@ data class PostgresStandaloneRole(
      * Port the Prometheus exporter answers the instance's metrics on, or null to run none.
      *
      * The role builds the exporter's connection string from the superuser and the port above, so
-     * nothing here restates the instance's credential. The exporter listens on the loopback and
-     * sends nothing anywhere; whoever ships metrics from this machine scrapes [metricsUrl].
+     * nothing here restates the secret. The exporter listens on the loopback only; a shipper
+     * scrapes [metricsUrl].
      *
-     * At most one instance per host may run one - the Debian package ships a single unit and a
-     * single environment file - and the role fails a play in which two instances ask for it.
+     * At most one instance per server may run one, because the Debian package ships a single unit,
+     * and the role fails a play in which two instances ask for it.
      */
     val exporterPort: Int? = null,
     val pgbackrest: PgbackrestS3Config? = null,
@@ -70,29 +64,22 @@ data class PostgresStandaloneRole(
         require(exporterPort == null || exporterPort in 1..MAX_PORT) { "exporterPort must be a port, got $exporterPort" }
     }
 
-    /**
-     * Where the instance's metrics are read from, for whoever scrapes them, or null when no
-     * exporter runs. On the loopback: the exporter answers there and nowhere else.
-     */
+    /** Where a scraper reads the instance's metrics, or null when no exporter runs. Loopback only. */
     val metricsUrl: String? get() = exporterPort?.let { "http://localhost:$it/metrics" }
 
     /**
      * The cluster's data directory. The role appends `<instance id>/<version>` to the base
-     * directory itself - a cluster restores only into its own major version, and two instances
-     * must not share a directory - and this says the same thing on this side, for the paths a
-     * caller has to know about.
+     * directory itself, because a cluster restores only into its own major version and two
+     * instances must not share a directory. Restated here for callers that need the path.
      */
     val dataDir: String get() = "$baseDataDir/$id/$version"
 
     /**
-     * Where the server writes its log, one json document per record.
+     * Where the cluster writes its log, one json document per record.
      *
-     * Beside the cluster's data directory rather than below it: initdb creates that directory as
-     * 0700, so nothing but the postgres user could enter it, and a log shipper does not run as
-     * postgres. It stays on the storage the data lives on all the same, so a log outlives the
-     * machine the way the data does.
-     *
-     * Whoever ships this log is given this path rather than building one of its own.
+     * Beside the data directory rather than below it, because initdb creates that as 0700 and a
+     * log shipper does not run as postgres. Still on the storage the data lives on, so the log
+     * outlives the server. A shipper is handed this path rather than building one.
      */
     val logDir: String get() = "$baseDataDir/$id/logs"
 
@@ -136,8 +123,8 @@ data class PostgresStandaloneRole(
         }
 
     /**
-     * The same role told the instance must be absent: it stops and disables the instance and takes
-     * a final backup, and keeps the data directory and the repository - see the role's
+     * The same role told the instance must be absent: it stops and disables the instance, takes a
+     * final backup, and keeps the data directory and the repository - see the role's
      * `undeploy.yml`. A removal is not a drop.
      */
     override val removalVars: Map<String, String> = vars + ("postgres_standalone_undeploy" to "true")

@@ -70,14 +70,13 @@ class DeploymentsController(
     private fun DeploymentEntity.response() = toResponse(serviceManagerRegistry.capabilities(service.type).toResponse())
 
     /**
-     * The journal of the deployment's machine, newest first. A page reads a window that ends at
-     * [until] - the first page answers the end it used as `windowEnd`, the following pages hand
-     * it back, so the offsets stay put while records arrive. [since] instead answers what came
-     * after a point in time, for a view that follows along; it does not page.
+     * The journal of the deployment's server, newest first. A page reads a window that ends at
+     * [until]: the first page answers the end it used as `windowEnd` and the following pages hand
+     * it back, so the offsets stay put while records arrive. [since] answers what came after a
+     * point in time and does not page.
      *
-     * [deploymentOnly] defaults to true, which is this deployment's own records. False widens the
-     * read to every deployment of the same service in the same environment, so a service's log
-     * can be followed across the rollouts it went through.
+     * [deploymentOnly] defaults to true, this deployment's own records. False widens the read to
+     * every deployment of the same service in the same environment.
      */
     @Operation(operationId = "getDeploymentLogs")
     @GetMapping(value = ["/deployments/{id}/logs"])
@@ -124,10 +123,9 @@ class DeploymentsController(
     }
 
     /**
-     * What the deployment's machine was doing over [range]: how hot, how full, how busy. The
-     * readings are the ones the machine's own shipper writes, so a deployment older than that
-     * shipper answers empty charts rather than an error - there is nothing to show, and that is
-     * not a failure.
+     * What the deployment's server was doing over [range]: how hot, how full, how busy. The
+     * readings come from the server's own shipper, so a deployment older than that shipper answers
+     * empty charts rather than an error.
      */
     @Operation(operationId = "getDeploymentMetrics")
     @GetMapping(value = ["/deployments/{id}/metrics"])
@@ -162,9 +160,9 @@ class DeploymentsController(
     }
 
     /**
-     * Asks for the deployment to be undeployed, and answers it with the request recorded. The
-     * refusals (superseded or deleted, a takeout in progress, a linked service) come back as
-     * validation errors with their own codes.
+     * Asks for the deployment to be undeployed, and answers it with the request recorded. Each
+     * refusal - superseded or deleted, a takeout in progress, a linked service - comes back as a
+     * validation error with its own code.
      */
     @Operation(operationId = "requestDeploymentDeletion")
     @DeleteMapping(value = ["/deployments/{id}"])
@@ -178,10 +176,9 @@ class DeploymentsController(
         ).response()
 
     /**
-     * Deploys a service into an environment. A service or environment the body names and this
-     * caller cannot see is a 404, the same as asking for it directly; everything the request got
-     * wrong - the configuration version, the server type, a redeploy of what already runs - comes
-     * back as a validation error with its own code.
+     * Deploys a service into an environment. A service or environment this caller cannot see is a
+     * 404, as it would be directly. Everything the request got wrong - the configuration version,
+     * the server type, a redeploy of what already runs - is a validation error with its own code.
      */
     @Operation(operationId = "createDeployment")
     @PostMapping(value = ["/deployments"], consumes = [MediaType.APPLICATION_JSON_VALUE])

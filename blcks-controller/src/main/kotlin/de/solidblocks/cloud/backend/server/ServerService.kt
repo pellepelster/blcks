@@ -70,12 +70,9 @@ data class ServerView(
     val serverType: ServerTypeEntity,
     val environment: EnvironmentEntity?,
     /**
-     * What the diff and apply jobs last recorded for this server, and whether it answered its last
-     * health check.
-     *
-     * Read here rather than off the entity: those jobs run for a server in an environment and
-     * write both against its id (see the note in [EnvironmentServerEntity]), so a server that is
-     * not in one has neither and reads as unknown.
+     * What the diff and apply jobs last recorded, and the last health check. Only a server in an
+     * environment has jobs, so a server without one reads as unknown - see
+     * [EnvironmentServerEntity].
      */
     val status: ServerStatus,
     val health: HealthStatus,
@@ -87,9 +84,8 @@ data class ServerSshAccess(
     val user: String,
     val privateKey: String,
     /**
-     * The identity the machine has to answer with, as the openssh public key line. It was minted
-     * with the server and installed on the machine's first boot, so a session that is offered
-     * anything else is not a session to this machine and is not opened.
+     * The identity the server has to answer with, as the openssh public key line. A session that
+     * is offered anything else is not opened.
      */
     val hostPublicKey: String,
 )
@@ -101,8 +97,7 @@ class ServerService(
     private val serverTypeService: ServerTypeService,
     private val environmentService: EnvironmentService,
     private val activityLogService: ActivityLogService,
-    // a server's status and health are recorded against its id by the jobs, not held on the
-    // entity, so the read model asks for them here - see [ServerView.status]
+    // status and health are recorded against the server id by its jobs - see [ServerView.status]
     private val entityStatusService: EntityStatusService,
     private val entityHealthService: EntityHealthService,
     private val serviceEnvironmentsRepository: ServiceEnvironmentsRepository,
@@ -110,11 +105,11 @@ class ServerService(
     private val secretService: SecretService,
     private val jobManager: JobManager,
     private val serversConfiguration: SolidblocksServersConfiguration,
-    // where a machine posts the sbom of what it has installed
+    // where a server posts the sbom of what it has installed
     private val apiAddresses: SolidblocksApiAddresses,
     // lazy: the factories report applied addresses back through this service
     @Lazy private val serverResourcesFactoryRegistry: ServerResourcesFactoryRegistry,
-    // lazy: connect resolves a machine through this service, and this service builds the
+    // lazy: connect resolves a server through this service, and this service builds the
     // wireguard peers out of the devices connect owns
     @Lazy private val connectService: ConnectService,
 ) {
@@ -122,8 +117,8 @@ class ServerService(
 
     companion object {
         /**
-         * The names the two role sets of a machine are told apart by - and with them, the marker
-         * scopes they are recorded under. See [AnsibleRoles] for what one shared name costs.
+         * The names the two role sets of a server are told apart by, and the marker scopes they
+         * are recorded under. See [AnsibleRoles] for what one shared name costs.
          */
         const val MACHINE_ROLES_SCOPE = "machine"
 
@@ -163,9 +158,8 @@ class ServerService(
     }
 
     /**
-     * A server under a name the caller chose, in the tenant's default environment. The name is
-     * held to the api's rules here, not in the create below: [createForDeployment] derives its
-     * name from three entity names and can legitimately be longer than a typed one may be.
+     * A server under a name the caller chose, in the tenant's default environment. The name rules
+     * are applied here, not in [create]: a name [createForDeployment] derives may be longer.
      */
     @Transactional
     fun create(
@@ -184,15 +178,11 @@ class ServerService(
     }
 
     /**
-     * Creates the machine [service] runs on in [environment] as the slot [role]/[index] of the
-     * pair, and places it there.
+     * Creates the server [service] runs on in [environment] as the slot [role]/[index] of the
+     * pair, and places it there. The name comes from [ModelConstants.serverName].
      *
-     * The name is what [ModelConstants.serverName] derives from the pair and the slot, so the name
-     * of a machine says which part of the service it is. The resource id is minted up front because
-     * the name is built from it; the user never chooses it.
-     *
-     * The machine, its slot and its wireguard identity are made together, in one transaction: the
-     * identity belongs to the slot, so there is no moment where a machine is placed without one.
+     * The server, its slot and its wireguard identity are made in one transaction: the identity
+     * belongs to the slot, so a placed server always has one.
      */
     @Transactional
     fun createForDeployment(
@@ -214,15 +204,9 @@ class ServerService(
 
         val slot = serviceEnvironmentsRepository.addServer(serviceEnvironment.id, view.server.id, role, index)
 
-        // Minted with the machine rather than when somebody first connects: a key made on demand
-        // would be a key the running configuration does not yet hold.
-        //
-        // Scoped to the slot, not to this machine and not to the pair. The identity is what a
-        // device is told to expect, so a machine that replaces the one in this slot has to answer
-        // with the same one or every device that already trusts it stops connecting; and a pair
-        // that fills several slots needs an identity per machine, not one they all share. A
-        // machine created outside a deployment fills no slot and gets none - nothing connects to
-        // it.
+        // Scoped to the slot: a device is told to expect this identity, so a replacement server
+        // in the same slot must answer with it, and each slot of a pair needs its own. A server
+        // created outside a deployment fills no slot and gets none.
         val wireguardKey = WireguardKeys.generate()
         secretService.create(SecretType.ServerWireguardPrivateKey, slot, wireguardKey.privateKey)
         secretService.create(SecretType.ServerWireguardPublicKey, slot, wireguardKey.publicKey)
@@ -271,9 +255,8 @@ class ServerService(
             SSHKeyUtils.ED25519.publicKeyToOpenSsh(sshKey.publicKey),
         )
 
-        // The machine's own identity, minted here rather than by the machine, so that the first
-        // connection to it already knows which key it has to answer with (see
-        // [SecretType.ServerSshHostPrivateKey]). It is installed by cloud-init on the first boot.
+        // The server's own identity, minted here so the first connection already knows which key
+        // to expect (see [SecretType.ServerSshHostPrivateKey]). cloud-init installs it on boot.
         val sshHostKey = SSHKeyUtils.ED25519.generate().toPem()
 
         secretService.create(
@@ -291,7 +274,7 @@ class ServerService(
         createJobs(server)
         environmentService.scheduleDiff(resolvedEnvironment)
 
-        // nothing has run against it yet, so it carries neither a status nor a health reading
+        // nothing has run against it yet, so it has no status and no health reading
         return ServerView(server, resolvedServerType, resolvedEnvironment, ServerStatus.unknown, HealthStatus.unknown)
     }
 
@@ -306,8 +289,7 @@ class ServerService(
     private fun createJobs(entity: EnvironmentServerEntity) {
         logger.info { "creating jobs for ${entity.logText()}" }
 
-        // Being deleted is what the server does now: reconciling it would build the machine the
-        // destroy removes, and a health check would only record that it is going away.
+        // While it is being deleted, a diff would rebuild what the destroy removes.
         if (entity.deletionRequested != null) {
             jobManager.createAndScheduleJob(entity, ServerDestroyJob::class.java, serversConfiguration.diffCheckInterval)
             return
@@ -322,14 +304,12 @@ class ServerService(
     }
 
     /**
-     * Records the tenant's request to destroy the machine, and answers the row as it is now. Null
-     * when [permissions] cannot see it. Each refusal of the repository is its own error; asking
-     * twice is not one - the request stands, and the reader is told so by the row it gets back.
+     * Records the request to destroy the server and answers the row as it is now. Null when
+     * [permissions] cannot see it. Asking twice is not an error; the request stands.
      *
-     * Refused while a service is deployed on the machine: the rollout would go with it, so the
-     * deployment is deleted first. Once recorded, the server changes hands - its diff, apply and
-     * health check jobs are stopped and [ServerDestroyJob] is scheduled in their place. The stop
-     * is best effort; the jobs' own [ServerDiffJob.isRetired] gate is the backstop.
+     * Refused while a service is deployed on the server: delete the deployment first. Once
+     * recorded, the diff, apply and health check jobs are stopped and [ServerDestroyJob] takes
+     * their place. The stop is best effort, with [ServerDiffJob.isRetired] as the backstop.
      */
     fun requestDeletion(
         id: ServerId,
@@ -352,8 +332,7 @@ class ServerService(
 
         activityLogService.log(server, ActivityLogSeverity.warning, "delete requested for ${server.logText()}")
 
-        // Only an environment server carries jobs; an unassigned or tenant-assigned one has none
-        // to hand over, and nothing reconciles it either.
+        // Only an environment server carries jobs.
         (repository.get(id, permissions) as? EnvironmentServerEntity)?.let {
             if (!jobManager.stopAndDeleteAllJobsForEntity(it)) {
                 logger.warn { "a job of ${it.logText()} outlived the stop, it retires itself on its next run" }
@@ -365,9 +344,9 @@ class ServerService(
     }
 
     /**
-     * Records that the destroy went through: called by [ServerDestroyJob] once every resource it
-     * could remove is gone. [skipped] names what it could not remove, so the log says what stays
-     * behind rather than reporting a clean removal that was not one.
+     * Records that the destroy went through. Called by [ServerDestroyJob] when every resource it
+     * could remove is gone. [skipped] names what stays behind, so the log does not report a clean
+     * removal that was not one.
      */
     fun markDeleted(
         server: EnvironmentServerEntity,
@@ -395,10 +374,8 @@ class ServerService(
     ): Nothing = throw ValidationErrorsException(listOf(ErrorMessage(code, "", message)))
 
     /**
-     * What the machine and everything made beside it is labeled with at the provider.
-     *
-     * The service comes from the slot the machine fills. A machine that fills none - one a tenant
-     * made outside a deployment - carries the labels of its environment alone.
+     * What the server and everything made beside it is labeled with at the provider. The service
+     * comes from the slot it fills; a server that fills none carries its environment's labels only.
      */
     private fun serverLabels(server: EnvironmentServerEntity) =
         ResourceLabels.service(
@@ -407,15 +384,11 @@ class ServerService(
         )
 
     /**
-     * The machine this server is at its provider - the group the server's own diff and apply jobs
-     * reconcile. A deployment landing on the server references the machine only through a lookup.
+     * The machine this server is at its provider - the group its diff and apply jobs reconcile.
      *
-     * The key pair was minted when the server was created: the public half goes to the provider so
-     * the machine comes up with it installed, the private half stays a lookup that is resolved by
-     * whatever connects later.
-     *
-     * What the provider is told the machine is called is [ModelConstants.serverResourceName], made
-     * of resource ids. The readable name goes with it as a label, not as the name.
+     * The public half of the key pair goes to the provider so the machine comes up with it
+     * installed; the private half stays a lookup. The provider is told
+     * [ModelConstants.serverResourceName]; the readable name travels as a label.
      */
     fun createResourceGroup(server: EnvironmentServerEntity): ResourceGroup {
         val serverType =
@@ -460,12 +433,9 @@ class ServerService(
     }
 
     /**
-     * Where this machine posts the SBOM of what it has installed, and with which secret, or null
-     * for a machine that has no api secret yet and therefore has nothing to report with.
-     *
-     * The same secret the machine reports its ansible events with: it is the one thing the machine
-     * is given to say who it is, and the controller resolves the server from it (see
-     * `ServerApiTokenAuthenticationFilter`).
+     * Where the server posts the SBOM of what it has installed, and with which secret. Null while
+     * it has no api secret. The same secret it reports ansible events with; the controller
+     * resolves the server from it (see `ServerApiTokenAuthenticationFilter`).
      */
     private fun sbomReport(server: EnvironmentServerEntity) =
         apiSecret(server.id, adminPermissions())?.let {
@@ -477,20 +447,13 @@ class ServerService(
         }
 
     /**
-     * What every machine has, whatever runs on it: the base packages and the storage roots.
+     * What every server has, whatever runs on it: the base packages and the storage roots. They
+     * belong to the server, not to a deployment - the volume is attached to the server, and a
+     * package upgrade is not a deployment's work.
      *
-     * These belong to the server rather than to a deployment. A machine's storage is the
-     * machine's - the volume is attached to it, not to what it happens to host - and the common
-     * role upgrades the machine's packages, which is not work a service rollout should do. A
-     * server with no deployment on it yet still needs both.
-     *
-     * Its own [AnsibleRoles] rather than part of [connectRoles], so it keeps its own marker scope:
-     * a device connecting reads these markers and finds them unchanged, instead of re-running an
-     * apt upgrade.
-     *
-     * A deployment applies the storage role again in its own group. That is deliberate - see the
-     * note where it does - and safe, because the role never reformats a device and its mount is
-     * idempotent.
+     * Its own [AnsibleRoles], so it keeps its own marker scope: a device that connects finds these
+     * markers unchanged instead of re-running an apt upgrade. A deployment applies the storage
+     * role again in its own group, which is safe because the role is idempotent.
      */
     private fun machineRoles(
         server: EnvironmentServerEntity,
@@ -510,30 +473,19 @@ class ServerService(
     )
 
     /**
-     * The wireguard server a machine runs, so the tenant's connect devices can reach what listens
-     * on it. Empty for a machine that fills no slot of a service: it has no wireguard identity,
-     * because nothing connects to it.
+     * The wireguard server a server runs, so the tenant's connect devices reach what listens on
+     * it. Empty for a server that fills no slot, which has no wireguard identity.
      *
-     * It belongs to the **server's** group rather than to a deployment's, for two reasons. Every
-     * machine a service runs on has one, whatever that service is, and this is the one place all
-     * of them go through. And the group is its own marker scope, so installing a device applies
-     * this role and nothing else
-     * - not the database, not the log shipper - which is what keeps a first connection to a few
-     * seconds rather than a full reconcile of the machine.
-     *
-     * The identity it installs is the pair's, not this machine's: see [SecretType.ServerWireguardPrivateKey].
-     *
-     * Keep this group minimal for that reason: another role added here is another role that runs
-     * every time somebody connects.
+     * In the server's group, not a deployment's: every server a service runs on has one. The
+     * group is its own marker scope, so installing a device applies this role alone and takes
+     * seconds instead of a full reconcile. Keep it minimal for that reason.
      */
     private fun connectRoles(
         server: EnvironmentServerEntity,
         machine: ServerResources,
     ): List<AnsibleRoles> {
-        // A machine that fills no slot of a service has no wireguard identity, because nothing
-        // connects to it - see createForDeployment. Its apply carries no connect roles at all
-        // rather than failing over the key it was never given, which would leave the machine
-        // without even the base roles the group beside this one installs.
+        // A server that fills no slot has no wireguard identity - see createForDeployment. It
+        // gets no connect roles rather than failing over the key it was never given.
         placementSlot(server.id) ?: return emptyList()
 
         return listOf(
@@ -591,11 +543,9 @@ class ServerService(
     ): BaseServerEntity? = repository.get(name, permissions)
 
     /**
-     * How to reach [server] over ssh, or null while something is missing: the machine has no
-     * address yet, its provider names no login, or no key was ever installed. A server created
-     * for a deployment carries its own key pair; older environment-scoped servers only have the
-     * environment's - whichever was installed on the machine is the one that opens it. The login
-     * is the provider's business: root on hetzner images, debian on the libvirt ones.
+     * How to reach [server] over ssh. Null while it has no address, no login or no key. A server
+     * created for a deployment has its own key pair; an older environment-scoped one only has the
+     * environment's. The login comes from the provider: root on hetzner, debian on libvirt.
      */
     fun sshAccess(server: BaseServerEntity): ServerSshAccess? {
         val host = server.ipAddressV4 ?: return null
@@ -610,16 +560,16 @@ class ServerService(
                 ?: (server as? EnvironmentServerEntity)?.let { secretService.get(SecretType.EnvironmentSshPrivateKey, it.environment.id) }
                 ?: return null
 
-        // No pinned identity means no session: a machine whose host key is unknown is one nothing
-        // here can tell apart from another machine answering on the same address.
+        // No pinned host key means no session: the machine cannot be told apart from another one
+        // answering on the same address.
         val hostPublicKey = secretService.get(SecretType.ServerSshHostPublicKey, server.id) ?: return null
 
         return ServerSshAccess(host, user, privateKey, hostPublicKey)
     }
 
     /**
-     * A secret of the server, or null when [id] is not visible with [permissions] - the
-     * visibility check is what the accessors below are for, so none of them may bypass it.
+     * A secret of the server, or null when [id] is not visible with [permissions]. The accessors
+     * below exist for this check; none of them may bypass it.
      */
     private fun secret(
         type: SecretType<ServerId>,
@@ -648,9 +598,8 @@ class ServerService(
     ): String? = secret(SecretType.ServerApiSecret, id, permissions)
 
     /**
-     * The half of the machine's wireguard identity a device is told to expect. The private half is
-     * deliberately not exposed here: only the role that configures the machine reads it, and it
-     * does so through a [SecretLookup] the provisioner resolves.
+     * The half of the server's wireguard identity a device is told to expect. The private half is
+     * not exposed here; only the role reads it, through a [SecretLookup].
      */
     fun wireguardPublicKey(
         id: ServerId,
@@ -661,13 +610,12 @@ class ServerService(
         }
 
     /**
-     * The placement slot the machine fills, and so the scope its wireguard identity is kept under.
-     * Null for a machine that fills no slot - one an environment owns rather than a deployment -
-     * which has no identity.
+     * The placement slot the server fills, which is the scope its wireguard identity is kept
+     * under. Null for a server that fills no slot and has no identity.
      */
     private fun placementSlot(server: ServerId): ServiceEnvironmentServerEntity? = serviceEnvironmentServersRepository.getByServer(server)
 
-    /** When this machine last had a connect peer list applied to it, or null if it never has. */
+    /** When the server last had a connect peer list applied, or null if it never has. */
     fun wireguardPeersApplied(
         id: ServerId,
         permissions: ResourcePermissions,
@@ -680,25 +628,22 @@ class ServerService(
     ) = repository.updateWireguardPeersApplied(id, applied)
 
     /**
-     * Reconciles [server] now rather than at the next scheduled diff.
-     *
-     * Installing a connect device is a change to a role variable, and waiting out the diff interval
-     * for it would mean a first connection sits there for minutes with nothing to show for it.
+     * Reconciles [server] now rather than at the next scheduled diff. Installing a connect device
+     * changes a role variable, and waiting out the diff interval would delay a first connection
+     * by minutes.
      */
     fun scheduleApply(server: EnvironmentServerEntity) {
         jobManager.scheduleOneShot(server, ServerApplyJob::class.java)
     }
 
     /**
-     * Resolves the server owning [candidate] as its api secret, or null if no server matches.
-     * Used to authenticate ansible event callbacks, which happens before any tenant context
-     * exists - hence the admin-scoped enumeration instead of a permissions parameter.
+     * Resolves the server owning [candidate] as its api secret, or null if none matches. It
+     * authenticates ansible event callbacks, which arrive before a tenant context exists - hence
+     * the admin-scoped enumeration.
      *
-     * Only environment servers are considered: [create] is the only thing minting a
-     * `ServerApiSecret`, and it only ever creates those, so every other server would cost a
-     * lookup that cannot match. The remaining scan is still linear in the number of servers
-     * and decrypts one secret per candidate - making it a keyed lookup needs a searchable
-     * column on the secret, which the encrypted-at-rest storage deliberately does not have.
+     * Environment servers only, because [create] mints a `ServerApiSecret` for those alone. The
+     * scan is linear and decrypts one secret per candidate: a keyed lookup needs a searchable
+     * column, which encrypted-at-rest storage does not have.
      */
     fun resolveApiSecret(candidate: String): BaseServerEntity? {
         val expected = candidate.toByteArray()

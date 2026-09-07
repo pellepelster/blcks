@@ -20,9 +20,9 @@ import java.util.*
 import kotlin.time.Duration.Companion.minutes
 
 /**
- * Passes writes through and turns [close] into a flush. sshd closes the streams it was handed
- * once a channel closes, and scp closes the one it downloads into - neither may close a stream
- * the caller is still assembling something in.
+ * Passes writes through and turns [close] into a flush. sshd closes the streams it was handed when
+ * a channel closes, and scp closes the one it downloads into; neither may close a stream the caller
+ * is still writing to.
  */
 private class NonClosingOutputStream(
     private val delegate: OutputStream,
@@ -42,8 +42,7 @@ private class NonClosingOutputStream(
 
 /**
  * Keeps the first [limit] bytes written and drops the rest. What a failing command says first is
- * what went wrong with it and the rest is fallout, so a command that fails while writing megabytes
- * to stderr cannot fill the heap on its way to reporting one error message.
+ * the error and the rest is fallout, so megabytes of stderr cannot fill the heap.
  */
 private class HeadOutputStream(
     private val limit: Int,
@@ -99,9 +98,8 @@ class SSHClient(
     }
 
     /**
-     * The verifier of a pinned session, which keeps the key it turned down so that the failure can
-     * be reported as [HostKeyMismatchException] rather than the library's generic one. Null when
-     * there is no identity to pin, which is the one case that verifies nothing.
+     * The verifier of a pinned session. It keeps the key it turned down, so the failure is reported
+     * as [HostKeyMismatchException]. Null when there is no identity to pin.
      */
     private val pinnedVerifier =
         when (hostVerification) {
@@ -133,10 +131,8 @@ class SSHClient(
                 }
             }
             it.keyIdentityProvider = KeyIdentityProvider.wrapKeyPairs(keyPair)
-            // A command that runs long and says nothing - a backup, a restore, an upgrade - makes
-            // the session look idle, and the default ten minutes would drop it out from under the
-            // command still running on it. [command] carries the deadline that matters, per call,
-            // so the session keeps no second one of its own.
+            // A long silent command - a backup, a restore, an upgrade - looks idle, and the
+            // default ten minutes would drop the session under it. [command] carries the deadline.
             CoreModuleProperties.IDLE_TIMEOUT.set(it, Duration.ZERO)
             it.start()
         }
@@ -198,11 +194,10 @@ class SSHClient(
 
     /**
      * Runs [command] and writes its stdout into [target] as it arrives, for output too large to
-     * hold - a database dump, an archive. The channel's window is what applies back pressure, so
-     * a [target] slower than the network slows the command down instead of buffering ahead of it.
+     * hold. The channel's window applies back pressure, so a slow [target] slows the command down.
      *
-     * stderr is kept, bounded, and handed back: it is what a failing command has to say for
-     * itself, and the caller needs it to explain a non-zero exit code.
+     * stderr is kept, bounded, and handed back, because the caller needs it to explain a non-zero
+     * exit code.
      */
     fun command(
         command: String,
@@ -246,10 +241,8 @@ class SSHClient(
     }
 
     /**
-     * Forwards [remotePort] for as long as [block] runs, and hands it the local port it landed on.
-     *
-     * Nothing is caught: a forward that cannot be set up and a [block] that fails through one are
-     * different stories, and the caller is told which of them happened.
+     * Forwards [remotePort] while [block] runs, and hands it the local port it landed on. Nothing
+     * is caught, so the caller is told whether the forward or [block] failed.
      */
     fun <T> forwardPort(
         remotePort: Int,
@@ -264,11 +257,8 @@ class SSHClient(
 
     /**
      * As [forwardPort], but [block] is handed a null port when the forward could not be set up, so
-     * a caller turning that into an error type of its own does not have to catch.
-     *
-     * Only setting the forward up is guarded: an exception out of [block] belongs to [block] and is
-     * passed on, because reporting it by calling [block] a second time would repeat whatever it had
-     * already done by then.
+     * a caller turning that into an error type of its own need not catch. Only the set-up is
+     * guarded; an exception out of [block] is passed on.
      */
     suspend fun <T> portForward(
         remotePort: Int,
@@ -291,11 +281,9 @@ class SSHClient(
     /**
      * The counterpart of the `start()` the client was created with, and it waits.
      *
-     * `close()` on either of these hands back a future rather than doing the work, so a caller
-     * that only calls it leaves the client's nio reader to finish a read whose executor is already
-     * gone - which surfaces, on a thread nobody is waiting on, as an `IllegalStateException:
-     * Executor has been shut down`. `stop()` is `close(true).await(...)`, so what it leaves behind
-     * is nothing.
+     * `close()` hands back a future rather than doing the work, which leaves the nio reader
+     * finishing a read whose executor is gone - an `IllegalStateException: Executor has been shut
+     * down` on a thread nobody waits on. `stop()` is `close(true).await(...)` and leaves nothing.
      */
     override fun close() {
         session.close(true).await(closeTimeout)

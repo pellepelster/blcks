@@ -120,10 +120,9 @@ export function defaultOptionValue(
 }
 
 /**
- * Validators for an option's control. A `required` option must hold a value:
- * `Validators.required` rejects empty strings and empty arrays alike, so it
- * covers text/number entry, a dropdown selection, multi/tag selections and a
- * non-empty list. The option's declared backend {@link Validator}s are mapped to
+ * Validators for an option's control. A `required` option has to hold a value, and
+ * `Validators.required` rejects empty strings and empty arrays alike, so it covers text entry, a
+ * selection and a non-empty list. The option's declared backend {@link Validator}s become
  * client-side validators (see {@link clientValidator}) for early feedback.
  */
 export function optionValidators(option: ConfigurationOption): ValidatorFn[] {
@@ -138,19 +137,17 @@ export function optionValidators(option: ConfigurationOption): ValidatorFn[] {
 }
 
 /**
- * The JSON result is decoupled from the ui structure: a component nests its
- * children under its `attribute` only when an `attribute` is set. Containers/
- * steps/sections without an `attribute` are layout-only and add no level - their
- * options are spread into the enclosing level. Options always carry an
- * `attribute`, so they always contribute a key. There is no fallback to `id`
- * (which only names ui elements).
+ * The JSON result is separate from the ui structure: a component nests its children under its
+ * `attribute` only when one is set. A container, step or section without one is layout-only and
+ * adds no level, so its options are spread into the enclosing level. An option always carries an
+ * `attribute` and so always contributes a key. There is no fallback to `id`, which names ui
+ * elements alone.
  */
 
 /**
- * A wizard step and an editor section are the same thing - an attributed (or
- * layout-only) group of containers. Normalizing both to {@link ConfigSection}
- * lets the form build / assemble / populate logic be shared instead of
- * duplicated per surface.
+ * A wizard step and an editor section are the same thing: an attributed or layout-only group of
+ * containers. Both become a {@link ConfigSection}, so the build, assemble and populate logic is
+ * shared rather than written per surface.
  */
 export interface ConfigSection {
   id: string;
@@ -182,10 +179,9 @@ export interface OptionValueEntry {
 }
 
 /**
- * Resolves each option's stored value within a section, following the same
- * nesting rules as {@link populateForm} (section attribute, then container
- * attribute, then the option's own attribute). Read-only counterpart of the
- * form-based flow.
+ * Resolves each option's stored value within a section, by the nesting rules of
+ * {@link populateForm}: section attribute, then container attribute, then the option's own. The
+ * read-only counterpart of the form-based flow.
  */
 export function sectionOptionValues(
   section: ConfigSection,
@@ -277,10 +273,9 @@ export function buildSectionGroup(
 }
 
 /**
- * Assembles one section's result: `{ <option>: <value> }` for the options of
- * layout-only containers, nested as `{ <attribute>: { <option>: <value> } }` for
- * containers that carry an `attribute`. List options carry an array of item
- * objects, each following the same `{ <sub>: <value> }` shape.
+ * Assembles one section's result: `{ <option>: <value> }` for the options of a layout-only
+ * container, and `{ <attribute>: { <option>: <value> } }` for one that carries an `attribute`. A
+ * list option carries an array of item objects in the same shape.
  */
 export function sectionToJson(
   containers: ConfigurationOptionContainer[],
@@ -454,10 +449,9 @@ export function buildListItemGroup(fb: FormBuilder, option: ListConfigurationOpt
 }
 
 /**
- * One list's items as json, reading each value back under the attribute the backend named it.
- * Not `FormArray.value`: that is keyed by {@link optionId}, which lowercases and collapses
- * whatever is not alphanumeric, so a `maxConnections` sub-option would arrive as
- * `maxconnections` and be refused as a key the option does not have.
+ * One list's items as json, each value under the attribute the backend named it. Not
+ * `FormArray.value`, which is keyed by {@link optionId}: that lowercases and collapses whatever is
+ * not alphanumeric, so `maxConnections` would arrive as `maxconnections` and be refused.
  */
 export function listItemsToJson(
   option: ListConfigurationOption,

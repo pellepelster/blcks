@@ -16,17 +16,15 @@ data class ServerSbomPackagePageResponse(
 )
 
 /**
- * One package a machine has installed, as the machine's newest SBOM reports it.
- *
- * The fields are the ones both SBOM formats can say, so a row reads the same whichever format the
- * machine posted last. A field is null or empty where the document does not hold it.
+ * One package a server has installed, as its newest SBOM reports it. The fields are what both SBOM
+ * formats can say, so a row reads the same whichever format the server posted last. A field is null
+ * or empty where the document does not hold it.
  */
 data class ServerSbomPackageResponse(
     /**
-     * What identifies this row in its page, so a table can track it.
-     *
-     * Built from the machine and from what names the package in its document. It is stable while
-     * the machine reports the same scan, and says nothing beyond that - do not parse it.
+     * What identifies this row in its page, so a table can track it. Built from the server and what
+     * names the package in its document, and stable while the server reports the same scan. Do not
+     * parse it.
      */
     val id: String,
     /** The machine that has the package installed. */

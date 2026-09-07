@@ -15,15 +15,12 @@ const val CONTAINER_STATIC_ROOT = "/srv/static"
 const val CADDY_ADMIN_PORT = 2019
 
 /**
- * A caddy that starts with nothing but its admin api enabled, so a test drives the whole
- * configuration through [de.solidblocks.cloud.backend.caddy.CaddyManager] the way the application
- * does. The admin api is bound to all interfaces (with the origin check relaxed) because it is
- * reached from outside the container.
+ * A caddy that starts with its admin api alone, so a test drives the whole configuration through
+ * [de.solidblocks.cloud.backend.caddy.CaddyManager] the way the application does. The admin api is
+ * bound to all interfaces, with the origin check relaxed, because it is reached from outside.
  *
- * [pagesRoot] is mounted read only: caddy serves what the storage backend wrote, and a test that
- * could write through the mount would prove nothing about the path the application takes.
- * [staticRoot], if given, is mounted the same way at [CONTAINER_STATIC_ROOT] - the platform's own
- * static files, which an environment puts there with the `blcks_static` ansible role.
+ * [pagesRoot] is mounted read only, so caddy serves what the storage backend wrote. [staticRoot],
+ * when given, is mounted the same way at [CONTAINER_STATIC_ROOT].
  */
 fun caddyContainer(
     pagesRoot: Path,

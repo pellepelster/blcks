@@ -15,11 +15,10 @@ import org.quartz.impl.matchers.GroupMatcher
 import org.springframework.beans.factory.annotation.Autowired
 
 /**
- * The wipe against a context whose scheduler is running, which is the state that made the
- * integration suite impossible to run twice: a run that ends badly leaves rows, the next run's
- * context creates jobs for them at boot, and those jobs write into the schema the first test is
- * emptying. The wipe is one transaction, so a single row written under it rolls the whole wipe
- * back and hands the run after that the same populated database.
+ * The wipe against a context whose scheduler is running, the state that made the integration suite
+ * impossible to run twice: a run that ends badly leaves rows, the next context creates jobs for
+ * them at boot, and those jobs write into the schema the first test is emptying. The wipe is one
+ * transaction, so one row written under it rolls the whole wipe back.
  */
 @BackendServiceTest
 class SchemaCleanupTest

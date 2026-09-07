@@ -77,21 +77,18 @@ import kotlin.time.Duration.Companion.minutes
 
 /**
  * The postgresql-standalone path on the libvirt provider: a service is created with a version, the
- * deployment boots a domain on this machine and the `postgres_standalone` role installs the
- * instance on it - and at the end of it the test connects to that instance and asks it what it is.
- * `mise dev:controller:test:integration:libvirt:postgresql` runs it.
+ * deployment boots a domain, the `postgres_standalone` role installs the instance, and the test
+ * connects to it. Run with `mise dev:controller:test:integration:libvirt:postgresql`.
  *
- * Tagged `integration` because it needs qemu and the local stack up
- * (`mise env:local:clean-start`), the latter because the deployment ships the instance's journal
- * to the stack's log store. It also needs an aws account: an instance of this type always backs
- * up, and the local stack holds no object storage for the repository - so without credentials
- * every test here is skipped.
+ * Tagged `integration`: it needs qemu and the local stack up (`mise env:local:clean-start`), which
+ * holds the log store the deployment ships to. It also needs an aws account for the backup
+ * repository; without one every test here is skipped.
  */
 @ActiveProfiles(TEST_PROFILE)
 @SpringBootTest(
     classes = [BackendServiceTestConfiguration::class],
-    // a fixed (but free) port rather than a random one: the machine has to be told where to post
-    // its ansible events before the context exists, so the port cannot be discovered afterwards
+    // fixed but free: the server is told where to post its ansible events before the context
+    // exists, so the port cannot be discovered afterwards
     webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT,
 )
 @Import(RealSecurityTestConfiguration::class)
@@ -107,10 +104,9 @@ class PostgresqlStandaloneLibVirtIntegrationTest
         entityHealthService: EntityHealthService,
         ansibleEventsRepository: AnsibleEventsRepository,
         keycloakManager: KeycloakManager,
-        // read directly, because the writer's key an environment's apply stores is not on any
-        // api - see [awaitBackupRepository]
+        // read directly: the writer's key is on no api - see [awaitBackupRepository]
         private val secretService: SecretService,
-        // what the machine reported of the packages it has, read back where it was filed
+        // what the server reported of the packages it has
         private val serverSyftReportsRepository: ServerSyftReportsRepository,
     ) : ServiceDeploymentIntegrationTestBase(
             port,
@@ -125,33 +121,27 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             /** Claimed before the context starts, so the ansible events url can name it. */
             private val serverPort = LibVirtStack.freePort()
 
-            /**
-             * Not the default: what the create asked for has to be what ends up installed, and a
-             * version that is also the default proves nothing about that.
-             */
+            /** Not the default, so the test proves the create decides the installed version. */
             private const val VERSION = 17
 
             /** What every instance writes once it is up; the record this test waits for. */
             private const val READY_MESSAGE = "ready to accept connections"
 
-            /** What the restore test writes before the machine dies and reads after it is rebuilt. */
+            /** What the restore test writes before the server dies and reads after the rebuild. */
             private const val RESTORE_TABLE = "restore_marker"
 
-            /**
-             * The databases the second test configures, and the user listed under both - with a
-             * read grant on one and an admin grant on the other.
-             */
+            /** The databases the second test configures, with one user read on one, admin on the other. */
             private const val DATABASE = "orders"
             private const val OTHER_DATABASE = "invoices"
             private const val READER = "reporting"
 
-            /** Where the takeout test restores its dump; a database of its own, so it proves one. */
+            /** Where the takeout test restores its dump: a database of its own. */
             private const val RESTORED_DATABASE = "orders_restored"
 
-            /** And where it runs the sql the dump renders to, which is a different claim. */
+            /** And where it runs the sql the dump renders to. */
             private const val SQL_DATABASE = "orders_sql"
 
-            /** Scratch on the machine, for handing the dump back to the pg_restore that reads it. */
+            /** Scratch on the server, for handing the dump to the pg_restore that reads it. */
             private const val REMOTE_DUMP = "/tmp/takeout.dump"
 
             private const val REMOTE_SQL = "/tmp/takeout.sql"
@@ -168,7 +158,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             }
         }
 
-        /** The base keeps its own; the takeout test needs one to open an ssh session of its own. */
+        /** The takeout test needs one to open an ssh session of its own. */
         private val servers = serverService
 
         private val libvirt = LibvirtWrapper()
@@ -182,9 +172,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
         override fun seedProvider(admin: ApiClient) {
             admin.post("/api/v1/admin/providers/libvirt", mapOf("name" to LibVirtStack.PROVIDER)).successful()
 
-            // What gives every environment the bucket and the writer a deployed instance backs up
-            // to. An instance of this type always backs up, so without an account there is nothing
-            // to deploy into and every test here is skipped instead.
+            // gives every environment the bucket and writer a deployed instance backs up to
             BackupRepository.seedProvider(admin)
         }
 
@@ -194,16 +182,15 @@ class PostgresqlStandaloneLibVirtIntegrationTest
 
         override fun machineExists(name: String) = libvirt.list().contains(name)
 
-        /** A domain left behind keeps its disk image and its name. */
+        /** A domain left behind keeps its disk image and name. */
         override fun destroyMachine(name: String) = libvirt.destroy(name)
 
         /** The tenant of the running test, whose object storage goes when the test is over. */
         private var tenantUnderTest: String? = null
 
         /**
-         * Every environment of that tenant that got a bucket, by name. Seeded with the default one
-         * the registration creates, and added to by [newEnvironment]: each environment has a
-         * bucket of its own, so each one has to be cleaned up.
+         * Every environment of that tenant that got a bucket, by name: the default one from the
+         * registration, plus what [newEnvironment] adds. Each has a bucket to clean up.
          */
         private val environmentsUnderTest = linkedSetOf<String>()
 
@@ -223,7 +210,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
 
         /**
          * Waits until [environment] holds the repository a deployment of this type needs, and
-         * returns it - so a deploy can be written as one call. See [BackupRepository.awaitOn].
+         * returns it. See [BackupRepository.awaitOn].
          */
         private fun awaitBackupRepository(environment: JsonNode) =
             environment.also {
@@ -231,13 +218,10 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             }
 
         /**
-         * Runs after every test, passed or failed: a bucket left behind is paid for, and every
-         * environment gets one while an object storage provider is registered.
+         * Runs after every test, passed or failed: a bucket left behind is paid for.
          *
-         * The tenant goes first and the bucket second, in that order and not the other way round:
-         * the environment's diff runs every few seconds under test, and it re-creates a bucket
-         * that is missing - so deleting the bucket under a live environment deletes nothing for
-         * longer than a moment. Removing the tenant takes its environment and its jobs with it.
+         * The tenant goes first and the bucket second: the environment's diff re-creates a missing
+         * bucket every few seconds, and removing the tenant takes its environment and jobs first.
          */
         @AfterEach
         fun deleteTenantAndItsObjectStorage() {
@@ -253,11 +237,9 @@ class PostgresqlStandaloneLibVirtIntegrationTest
         }
 
         /**
-         * The whole path, and it does not run in the environment the tenant was registered with:
-         * the environment is added through the api first, the way the console adds one, and the
-         * instance is deployed into that. An environment carries the machine's name, its own
-         * cluster's credentials and the bucket the repository lives in, so an added one has to
-         * carry all three as much as the default one does.
+         * The whole path, in an environment added through the api rather than the one the
+         * registration made. An environment carries the server name, its cluster's secrets and the
+         * bucket the repository lives in, so an added one has to carry all three.
          */
         @Test
         fun `a postgresql-standalone service is created with a version and deployed into an added environment`() {
@@ -269,8 +251,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             seedProvider(adminApi())
             seedServerTypes(adminApi())
 
-            // the name is all a tenant chooses, and the added environment is not the default one:
-            // the environment the registration made keeps that
+            // the name is all a tenant chooses; the registration's environment stays the default
             val environmentName = randomName("staging")
             val environment = newEnvironment(api, environmentName)
             environment["name"].asText() shouldBe environmentName
@@ -285,25 +266,21 @@ class PostgresqlStandaloneLibVirtIntegrationTest
                     ).successful()
                     .json()
             service["type"].asText() shouldBe PostgresqlStandaloneService.TYPE
-            // what the create asked for is the service, and it is there before anything is
-            // deployed; the credentials are not, because they belong to one environment's cluster
+            // the service holds what the create asked for, before anything is deployed
             service["version"].asInt() shouldBe VERSION
             service["port"].asInt() shouldBe PostgresqlStandaloneService.PORT
             service["superuser"].asText() shouldBe PostgresqlStandaloneService.SUPERUSER
-            // nothing is deployed yet, so there is nowhere to reach it and no cluster to hold a
-            // password
+            // nothing is deployed yet, so there is nowhere to reach it
             service["endpoints"].shouldBeEmpty()
 
             val deployed = deploy(api, registered.tenant, service, awaitBackupRepository(environment))
 
-            // the deployment landed in the added environment, and its machine is named after it -
-            // by the environment's resource id, which is what a provider is told rather than the
-            // name the console shows
+            // the deployment landed in the added environment, and its server is named by that
+            // environment's resource id, which is what a provider is told
             deployed.deployment.environment.name.name shouldBe environmentName
             machineName(deployed) shouldContain deployed.deployment.environment.resourceId.id
 
-            // the service now reports the machine its instance runs on, under the environment it
-            // was deployed into - which is the machine the deployment created
+            // the service reports the server its instance runs on, per environment
             val address = deployed.server.ipAddressV4.shouldNotBeNull()
             val endpoint = endpoint(api, service)
             endpoint["host"].asText() shouldBe address
@@ -313,10 +290,8 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             val password = endpoint["password"].asText()
             password.shouldNotBeBlank()
 
-            // The point of the whole path: the role did not just run, it left a database behind.
-            // The instance answers on its port, the superuser logs in with the password this
-            // environment's cluster was given, and the cluster is the major version that was
-            // chosen - not the role's own default.
+            // The role left a database behind: the instance answers, the superuser logs in with
+            // this environment's password, and the cluster is the chosen major version.
             await atMost ofMinutes(2) withPollInterval ofSeconds(5) until {
                 runCatching { connect(address, password).use { true } }.getOrDefault(false)
             }
@@ -326,43 +301,36 @@ class PostgresqlStandaloneLibVirtIntegrationTest
                 connection.query("SELECT current_setting('server_version_num')::int / 10000") shouldBe "$VERSION"
             }
 
-            // And the controller reaches the same cluster the way its own health check does -
-            // over an ssh session to the machine and a forwarded port, not over the address this
-            // test dials directly.
+            // and the controller reaches the same cluster over an ssh session and a forwarded
+            // port, the way its health check does
             awaitDeploymentHealthy(deployed)
 
-            // The role does not only install the cluster, it makes it recoverable: it creates the
-            // stanza in the environment's bucket and takes the first backup there and then,
-            // rather than leaving the instance with nothing until the nightly timer fires.
+            // the role also makes the cluster recoverable: it creates the stanza and takes the
+            // first backup at once, not at the nightly timer
             val backup = awaitFirstBackup(api, service, deployed).backups.first()
             backup["type"].asText() shouldBe "full"
             backup["error"].asBoolean() shouldBe false
-            // what it wrote is smaller than what it read: the repository is compressed
+            // smaller than what it read, because the repository is compressed
             backup["repositorySizeBytes"].asLong() shouldBeLessThan backup["databaseSizeBytes"].asLong()
 
             verifyShipped(deployed)
 
-            // and the machine reported what it has installed: one SBOM in each format, posted with
-            // the api secret of its server after the machine installed its updates
+            // and the server reported one SBOM in each format, with its api secret
             verifySbomReported(deployed.server, serverSyftReportsRepository)
 
-            // Asserted before the delete, not after: taking the instance down stops what the
-            // health check probes and what the provisioners reconcile, and both record that as an
-            // error transition - the induced failure this assertion is documented to precede.
+            // Before the delete: taking the instance down records error transitions of its own.
             api.verifyNoActivityLogErrors()
 
             deleteAndAwaitStopped(api, deployed, address, password)
         }
 
         /**
-         * The reason a backup exists at all: the machine is gone - its domain and both its disks -
-         * and what the instance held comes back on the machine that replaces it.
+         * The server is gone - its domain and both disks - and what the instance held comes back
+         * on the one that replaces it.
          *
-         * Nothing in the test rebuilds anything. The server's own diff finds no machine at the
-         * provider and makes one, the deployment's apply then runs the role on it, and the role
-         * finds a cluster it did not initialise the last time and restores the repository into it.
-         * The row this test writes before the machine dies is what proves it was the backup that
-         * came back, and not a cluster that was merely re-created empty.
+         * The test rebuilds nothing: the server's diff finds no machine and makes one, the
+         * deployment's apply runs the role, and the role restores the repository into a cluster it
+         * did not initialise. The row written before the death proves the backup came back.
          */
         @Test
         fun `an instance whose machine is destroyed is rebuilt and restored from its backup`() {
@@ -390,8 +358,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
                 runCatching { connect(address, password).use { true } }.getOrDefault(false)
             }
 
-            // the first backup is the deployment's own; the data below is written after it, so a
-            // restore of that one would not bring it back
+            // the deployment's own backup; the data below is written after it
             awaitFirstBackup(api, service, deployed)
 
             val marker = randomName("marker")
@@ -399,40 +366,34 @@ class PostgresqlStandaloneLibVirtIntegrationTest
                 connection.createStatement().use { statement ->
                     statement.execute("CREATE TABLE $RESTORE_TABLE (marker text)")
                     statement.execute("INSERT INTO $RESTORE_TABLE VALUES ('$marker')")
-                    // the row has to be in the write-ahead log the backup reads, not only in a
-                    // buffer the machine takes to its grave
+                    // the row has to be in the write-ahead log the backup reads, not in a buffer
                     statement.execute("CHECKPOINT")
                 }
             }
 
-            // A backup of the data, taken the way the machine's own timer takes one - the hourly
-            // one is too far off for a test, so this asks for it now.
+            // a backup of the data, taken the way the server's own timer does
             takeBackup(deployed)
-            // The data has to be in a backup of its own, which is the one the restore below comes
-            // back from. Waited for rather than read once: the endpoint answers with what the
-            // machine said up to a minute ago, so the backup just taken is not in the first answer.
+            // the restore below comes back from this one. Waited for, because the endpoint
+            // answers with what the server said up to a minute ago.
             await
                 .atMost(ofMinutes(3))
                 .pollInterval(ofSeconds(15))
                 .until({ backups(api, service, deployed).backups.size }, { it == 2 })
 
-            // Asserted here and not at the end: what follows destroys the machine on purpose, and
-            // an instance that lost its machine stops shipping and reports the very unhealthy
-            // transitions [verifyNoActivityLogErrors] asserts the absence of. This is the last
-            // moment the deployment is still the one the rollout made.
+            // Here and not at the end: what follows destroys the server on purpose, which stops
+            // the shipping and records unhealthy transitions.
             verifyShipped(deployed)
             api.verifyNoActivityLogErrors()
 
             val machine = machineName(deployed)
             withClue("the machine to destroy has to exist") { machineExists(machine) shouldBe true }
 
-            // the domain, its root disk and its data disk: nothing of the instance survives this
+            // the domain and both its disks: nothing of the instance survives
             libvirt.destroy(machine)
             machineExists(machine) shouldBe false
 
-            // The server's diff runs on its own interval and finds the machine missing; the
-            // deployment's apply follows once the new one answers. Both are slow, and the restore
-            // of the repository happens inside the second.
+            // the server's diff finds the machine missing, the deployment's apply follows, and
+            // the restore happens inside the second
             await atMost ofMinutes(20) withPollInterval ofSeconds(15) until { machineExists(machine) }
 
             val rebuilt =
@@ -446,23 +407,21 @@ class PostgresqlStandaloneLibVirtIntegrationTest
                 runCatching { connect(rebuilt, password).use { true } }.getOrDefault(false)
             }
 
-            // The whole point: the row written before the machine died is on the machine that
-            // replaced it, which it can only be by way of the repository.
+            // the row written before the death is on the replacement, by way of the repository
             await atMost ofMinutes(10) withPollInterval ofSeconds(15) until {
                 runCatching {
                     connect(rebuilt, password).use { it.query("SELECT marker FROM $RESTORE_TABLE") == marker }
                 }.getOrDefault(false)
             }
 
-            // no log assertion after this one: the machine's death above is in the log for good
+            // no log assertion after this: the death above stays in the log
             deleteAndAwaitStopped(api, deployed, rebuilt, password)
         }
 
         /**
-         * The other half of what a deployment provisions: the role installs the cluster, and the
-         * postgresql provisioners then reach into it over an ssh tunnel and create what the
-         * service says it holds. The point of the test is the last two blocks - the grant is not
-         * a row somewhere, it is what the reporting user may and may not do.
+         * The other half of what a deployment provisions: the role installs the cluster, then the
+         * postgresql provisioners reach into it over an ssh tunnel and create what the service
+         * says it holds. The last two blocks check the grants as what the user may do.
          */
         @Test
         fun `the databases and users a service is configured with are created inside the instance`() {
@@ -491,8 +450,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
                             "databases" to
                                 listOf(
                                     mapOf("name" to DATABASE, "users" to listOf(mapOf("name" to READER, "read" to true))),
-                                    // the same role again, so the apply has to create it once and
-                                    // grant it twice rather than build two roles of one name
+                                    // the same role again: created once, granted twice
                                     mapOf("name" to OTHER_DATABASE, "users" to listOf(mapOf("name" to READER, "admin" to true))),
                                 ),
                         ),
@@ -506,8 +464,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             val deployed = deploy(api, registered.tenant, service, awaitBackupRepository(defaultEnvironment(api)))
             val address = deployed.server.ipAddressV4.shouldNotBeNull()
 
-            // and the passwords are this environment's cluster's, so they are read once there is
-            // one - the deployment is what makes the pair that holds them
+            // the passwords belong to this environment's cluster, which the deployment made
             val credentials = endpoint(api, service)
             val superuserPassword = credentials["password"].asText()
             val database = credentials["databases"].single { it["name"].asText() == DATABASE }
@@ -534,8 +491,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
                 }
             }
 
-            // and the read grant is a read grant: the table was created after it was applied, so
-            // this is the default privileges the grant set doing their work
+            // the table was created after the grant, so this checks the default privileges
             connect(address, readerPassword, user = READER, database = DATABASE).use { connection ->
                 connection.query("SELECT count(*) FROM numbers") shouldBe "1"
                 shouldThrow<SQLException> {
@@ -543,8 +499,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
                 }
             }
 
-            // the same role in the other database, where it was given admin instead - which is
-            // the point of one role holding a grant per database rather than one grant
+            // the same role in the other database, where it is admin: one grant per database
             connect(address, readerPassword, user = READER, database = OTHER_DATABASE).use { connection ->
                 connection.createStatement().use { statement -> statement.execute("CREATE TABLE letters (letter TEXT)") }
             }
@@ -552,18 +507,15 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             verifyShipped(deployed)
             api.verifyNoActivityLogErrors()
 
-            // The way back. The databases and their roles are the instance's, and a delete keeps
-            // the instance's data: they are neither dropped nor reported as left behind. The log
-            // is asserted above rather than here - stopping the instance is an induced failure.
+            // A delete keeps the instance's data, so the databases and roles are neither dropped
+            // nor reported as left behind. The log is asserted above.
             deleteAndAwaitStopped(api, deployed, address, superuserPassword)
         }
 
         /**
-         * The takeout path, all of it: a deployed instance with a row in it is exported, the
-         * archive is downloaded over the api the way a tenant downloads it, and what came out of
-         * `pg_dump` is read back two ways - as the sql it renders to, run statement by statement,
-         * and as the archive it is, restored straight into a database. Nothing short of that says
-         * a dump is a backup rather than a file.
+         * The takeout path: a deployed instance with a row in it is exported, the archive is
+         * downloaded over the api, and the `pg_dump` output is read back two ways - as the sql it
+         * renders to, run statement by statement, and as an archive restored into a database.
          */
         @Test
         fun `a takeout of a deployed instance holds valid sql that restores into a working database`() {
@@ -596,7 +548,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             val deployed = deploy(api, registered.tenant, service, awaitBackupRepository(defaultEnvironment(api)))
             val address = deployed.server.ipAddressV4.shouldNotBeNull()
 
-            // the credentials of the cluster this environment got, which the deployment made
+            // the secrets of the cluster this environment got
             val credentials = endpoint(api, service)
             val superuserPassword = credentials["password"].asText()
             val ownerPassword = credentials["databases"].single { it["name"].asText() == DATABASE }["password"].asText()
@@ -625,7 +577,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
 
             val archive = api.getBytes("/api/v1/takeouts/$takeoutId").successful().bytes
 
-            // what the row promises about the archive is what the download is
+            // the download is the size the row promised
             archive.size.toLong() shouldBe finished["sizeBytes"].asLong()
             sha256(archive) shouldBe finished["sha256"].asText()
 
@@ -638,14 +590,12 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             manifest["databases"].single()["name"].asText() shouldBe DATABASE
             manifest["databases"].single()["dumpBytes"].asLong() shouldBe entries.getValue("data/$DATABASE.dump").size.toLong()
 
-            // sql, and all of it: pg_dumpall writes that last line once it has written everything
-            // before it, so a stream that broke half way cannot carry it
+            // pg_dumpall writes that last line last, so a broken stream cannot carry it
             val globals = String(entries.getValue("data/globals.sql"))
             globals shouldContain "CREATE ROLE"
             globals shouldContain DATABASE
             globals shouldContain "PostgreSQL database cluster dump complete"
-            // the passwords are blcks secrets; an archive anyone with the link holds is no place
-            // for the hashes of them
+            // an archive anyone with the link holds is no place for password hashes
             globals shouldNotContain "SCRAM-SHA-256"
 
             connect(address, superuserPassword).use { connection ->
@@ -656,25 +606,23 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             }
 
             onMachine(deployed, entries.getValue("data/$DATABASE.dump")) { ssh ->
-                // what the dump holds, written out as the sql that would recreate it. The
-                // identifiers are quoted because the dump was taken that way.
+                // the dump as the sql that recreates it; identifiers are quoted as dumped
                 val sql = ssh.execute("$AS_POSTGRES/pg_restore --file=- $REMOTE_DUMP")
                 sql shouldContain "CREATE TABLE \"public\".\"numbers\""
                 sql shouldContain "COPY \"public\".\"numbers\""
                 sql shouldContain "PostgreSQL database dump complete"
 
-                // and it is valid sql rather than sql-shaped text: postgres parses and runs every
-                // statement of it, and ON_ERROR_STOP makes the first one it cannot fail the run
+                // valid sql, not sql-shaped text: ON_ERROR_STOP fails on the first bad statement
                 ssh.execute("$AS_POSTGRES/pg_restore --file=$REMOTE_SQL $REMOTE_DUMP")
                 ssh.execute(
                     "$AS_POSTGRES/psql $SOCKET --dbname=$SQL_DATABASE --set=ON_ERROR_STOP=1 --quiet --file=$REMOTE_SQL",
                 )
 
-                // the archive also restores as an archive, which is how a tenant restores it
+                // and it restores as an archive, the way a tenant restores it
                 ssh.execute("$AS_POSTGRES/pg_restore $SOCKET --dbname=$RESTORED_DATABASE --exit-on-error $REMOTE_DUMP")
             }
 
-            // both ways round: the row is there, which is what all of it was for
+            // the row is there, both ways round
             listOf(SQL_DATABASE, RESTORED_DATABASE).forEach { database ->
                 connect(address, superuserPassword, database = database).use {
                     it.query("SELECT id FROM numbers") shouldBe "42"
@@ -688,10 +636,9 @@ class PostgresqlStandaloneLibVirtIntegrationTest
         }
 
         /**
-         * The delete, the way the console asks for it, and what it comes to on the machine: the
-         * instance is stopped and disabled, so it no longer accepts a connection. Its data stays -
-         * the role backs the instance up one last time and keeps the data directory - so nothing
-         * asks the machine whether the instance is gone.
+         * The delete, the way the console asks for it: the instance is stopped and disabled, so it
+         * accepts no connection. Its data stays - the role takes a last backup and keeps the data
+         * directory.
          */
         private fun deleteAndAwaitStopped(
             api: ApiClient,
@@ -712,12 +659,11 @@ class PostgresqlStandaloneLibVirtIntegrationTest
         ): JsonNode = api.get("/api/v1/takeouts/$takeoutId/status").successful().json()
 
         /**
-         * Hands [block] a session on the machine the archive came from, with [dump] put back on it
-         * - so what reads the dump is the same `pg_dump` build that wrote it, which is also what a
-         * tenant restoring elsewhere has to match.
+         * Hands [block] a session on the server the archive came from, with [dump] put back on it,
+         * so the same `pg_dump` build reads it.
          *
-         * The upload carries the local file's mode and a temporary file is created private to its
-         * owner, so without the chmod the postgres user could not read what it is handed.
+         * The upload carries the local file's mode, and a temporary file is private to its owner,
+         * so without the chmod the postgres user could not read it.
          */
         private fun <T> onMachine(
             deployed: Deployed,
@@ -767,16 +713,14 @@ class PostgresqlStandaloneLibVirtIntegrationTest
         private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
         /**
-         * What this type's rollout shipped, in the two stores.
+         * What this type's deployment shipped, in the two stores.
          *
-         * A PostgreSQL instance writes what it has to say to its own log file rather than to the
-         * journal, so the record waited for is the cluster saying it is up - the half of the
-         * shipping that the unit's journal alone would not cover. The level arrives as a field,
-         * because the shipper read the record as the json document postgres wrote.
+         * A PostgreSQL instance writes to its own log file, not the journal, so the record waited
+         * for is the cluster saying it is up. The level arrives as a field, because the shipper
+         * read the json document postgres wrote.
          *
-         * The readings are the instance's as well as the machine's: without the exporter's, the
-         * metrics tab of a postgresql service would show the machine and nothing of the database
-         * running on it.
+         * The readings are the instance's as well as the server's; without the exporter's, the
+         * metrics tab would show nothing of the database.
          */
         private fun verifyShipped(deployed: Deployed) {
             val deployment = deployed.deployment
@@ -785,12 +729,10 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             logStore.verifyLogsShipped(
                 deployment,
                 server,
-                // the unit is named for the instance, which carries the tenant and the environment
-                // as well as the service
+                // the unit is named for the instance: tenant, environment and service
                 unit = "postgresql@$VERSION-${ModelConstants.postgresInstanceResourceName(deployment)}.service",
                 matching = { it.contains(READY_MESSAGE) },
-                // the severity postgres calls its ordinary one, arriving as a field rather than as
-                // text somebody has to scrape it back out of
+                // postgres' ordinary severity, arriving as a field rather than as text
                 alsoContains = listOf("\"level\":\"LOG\""),
             )
 
@@ -810,20 +752,16 @@ class PostgresqlStandaloneLibVirtIntegrationTest
                     ),
             )
 
-            // an instance's readings are per database, which is what the connections chart draws a
-            // line each for
+            // readings are per database, one line each on the connections chart
             metricsStore
                 .labelValues(connections, server, "datname")
                 .shouldContain(PostgresqlStandaloneService.MAINTENANCE_DATABASE)
         }
 
         /**
-         * What the service reports for the one environment it runs in: where its instance is
-         * reached, and the credentials of that instance's cluster.
-         *
-         * The passwords belong to the service/environment pair rather than to the service, because
-         * each environment runs a cluster of its own - so they exist only once a deployment has
-         * made that pair, and every caller reads them after it deployed.
+         * What the service reports for the environment it runs in: where its instance is reached,
+         * and the secrets of that cluster. The passwords belong to the service/environment pair,
+         * so they exist only once a deployment has made it.
          */
         private fun endpoint(
             api: ApiClient,
@@ -844,8 +782,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             val environment =
                 deployed.deployment.environment.id.uuid
                     .toString()
-            // one entry per environment the service runs in, so the one this test deployed into
-            // has to be picked out rather than assumed to be the only one
+            // one entry per environment, so the deployed one is picked out
             val entry =
                 api
                     .get("/api/v1/services/postgresql-standalone/${service["id"].asText()}/backups")
@@ -854,12 +791,9 @@ class PostgresqlStandaloneLibVirtIntegrationTest
                     .firstOrNull { it["environmentId"].asText() == environment }
 
             return BackupsView(
-                // the value of the flag, not whether it is there: `error` is a non-null Boolean on
-                // the response, so it is always present and reading it for presence made an
-                // instance that answered look unreachable
+                // the value of the flag, not its presence: `error` is non-null on the response
                 reachable = entry != null && !entry["error"].asBoolean(),
-                // code 0 is a repository pgBackRest read and found in order; see
-                // PostgresqlBackupStatusResponse for the rest
+                // code 0 is a repository in order; see PostgresqlBackupStatusResponse
                 ok =
                     entry
                         ?.get("status")
@@ -880,9 +814,8 @@ class PostgresqlStandaloneLibVirtIntegrationTest
         )
 
         /**
-         * Waits until the repository holds a backup. The endpoint caches what the machine said for
-         * a minute, so a backup taken now is seen within that; the wait is long enough for the
-         * first one, which is taken by the deployment itself.
+         * Waits until the repository holds a backup. The endpoint caches what the server said for
+         * a minute, and the wait covers the first backup, which the deployment takes.
          */
         private fun awaitFirstBackup(
             api: ApiClient,
@@ -895,9 +828,8 @@ class PostgresqlStandaloneLibVirtIntegrationTest
                 .until({ backups(api, service, deployed) }, { it.reachable && it.ok && it.backups.isNotEmpty() })
 
         /**
-         * Takes a backup now, the way the machine's own timer does - as the postgres user, on the
-         * machine, into the same repository. The timers install a full at 02:00 and an incremental
-         * at half past, neither of which a test can wait for.
+         * Takes a backup now, the way the server's own timer does: as the postgres user, into the
+         * same repository. The timers run at 02:00 and 02:30, which a test cannot wait for.
          */
         private fun takeBackup(deployed: Deployed) {
             val access = servers.sshAccess(deployed.server).shouldNotBeNull()
@@ -915,17 +847,14 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             }
         }
 
-        /**
-         * What the machine is called at its provider, which a destroy and a rebuild use. Made of
-         * resource ids, so it is not the readable name the console shows.
-         */
+        /** What the server is called at its provider: resource ids, not the readable name. */
         private fun machineName(deployed: Deployed) =
             ModelConstants.serverResourceName(
                 deployed.deployment.environment,
                 deployed.deployment.server.shouldNotBeNull(),
             )
 
-        /** A connection to the deployed instance; tls is off, the same way a client on the machine's network reaches it. */
+        /** A connection to the deployed instance, without tls, as a client on its network reaches it. */
         private fun connect(
             host: String,
             password: String,

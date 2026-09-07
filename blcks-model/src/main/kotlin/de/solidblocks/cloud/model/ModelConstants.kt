@@ -25,8 +25,7 @@ import kotlin.random.Random
 object ModelConstants {
     private val resourceIdCharPool: List<Char> = ('a'..'z') + ('0'..'9')
 
-    // Truncated to microseconds - Postgres timestamptz precision - so in-memory
-    // entities compare equal to their re-read counterparts.
+    // Microsecond precision, like Postgres timestamptz, so a re-read entity compares equal.
     fun modelNow(): OffsetDateTime = OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS)
 
     fun newId(): UUID = UuidCreator.getTimeOrderedEpoch()
@@ -37,50 +36,36 @@ object ModelConstants {
 
     const val DEFAULT_RESOURCE_GROUP_NAME = "default"
 
-    // --- resource names --------------------------------------------------------------------
+    // --- resource names ---
     //
-    // Two families of name live in this file, and the suffix says which one a function belongs
-    // to. A `<type>Name` is read by a person: the console, the API and a log line show it, and it
-    // is made of the names a tenant chose. A `<type>ResourceName` is what something outside blcks
-    // is named - a bucket at AWS, a server at hetzner, a linux account on a machine - and it is
-    // made of resource ids only, so it never carries a name and never has to change.
+    // `<type>Name` is read by a person and is made of tenant-chosen names. `<type>ResourceName`
+    // names something outside blcks and is made of resource ids only, so it never changes.
+    // Resource ids come from `ResourceIds.kt`; this file only joins them.
     //
-    // A resource id is a different thing again, and it is not made here: `ResourceIds.kt` gives
-    // each entity one, and this file only joins them.
-    //
-    // The two families use different prefixes on purpose. A name at a provider starts with the
-    // tenant, because a bucket name is unique in all of AWS rather than in one account. A name on
-    // a machine starts with the environment, because it must stay short - see
-    // [serviceResourceName].
+    // A provider name starts with the tenant, because a bucket name is unique in all of AWS. A
+    // name on a server starts with the environment, to stay short - see [serviceResourceName].
 
     /**
-     * What an environment is named at a provider: `<tenant rid>-<env rid>`.
-     *
-     * One name for the whole environment, not one per resource type. The bucket of an environment,
-     * the IAM user that writes to it and the network its servers share are all the environment's
-     * own resource, and there is one of each, so they carry one name and cannot drift apart.
+     * What an environment is named at a provider: `<tenant rid>-<env rid>`. One name for the
+     * bucket, the IAM user and the network of the environment, so they cannot drift apart.
      */
     fun environmentResourceName(entity: EnvironmentEntity) = environmentResourceName(entity.toReference())
 
-    /** The same name from a reference, which is all a deployment carries of its environment. */
+    /** The same name from a reference. */
     fun environmentResourceName(entity: EnvironmentEntityReference) = "${entity.tenant.resourceId}-${entity.resourceId}"
 
     /**
-     * What a machine is named at a provider: `<environment resource name>-<server rid>`, for a
-     * hetzner server and the ssh key and volume beside it, and for a libvirt domain.
+     * What a server is named at a provider: `<environment resource name>-<server rid>`. Used for
+     * a hetzner server with its ssh key and volume, and for a libvirt domain.
      *
-     * The machine also carries a readable name ([serverName]), which is what the console shows.
-     * That name holds the service and the slot, and it is not what a provider is told - a provider
-     * gets resource ids only.
-     *
-     * 38 characters and a valid dns label, because a provider makes this the host name of the
-     * machine.
+     * 38 characters and a valid dns label, because a provider makes it the host name. The
+     * readable name the console shows is [serverName].
      */
     fun serverResourceName(server: EnvironmentServerEntity) = serverResourceName(server.environment, server.resourceId)
 
     /**
-     * The same name from what a deployment carries: its environment and a reference to the machine
-     * it landed on. A deployment looks the machine up by this name to hang its roles off.
+     * The same name from what a deployment carries. A deployment looks the server up by this
+     * name to hang its roles off.
      */
     fun serverResourceName(
         environment: EnvironmentEntityReference,
@@ -93,43 +78,28 @@ object ModelConstants {
     ) = "${environmentResourceName(environment)}-$server"
 
     /**
-     * What a service is named on the machine it is deployed to: `<env rid>-<svc rid>`.
+     * What a service is named on the server it is deployed to: `<env rid>-<svc rid>`.
      *
-     * What a role installs on a machine shares one namespace with everything else on it: a
-     * systemd unit, a linux user, a directory under /opt, a pgBackRest stanza. A bare service
-     * resource id leaves two services that land on the same machine free to claim the same names;
-     * qualifying it keeps them apart.
-     *
-     * Two segments of 12, so the name stays within the 32 characters a linux account name may
-     * have - the java_service role names the account it runs as after this. That is why this one
-     * starts with the environment and not, like [environmentResourceName], with the tenant.
+     * Qualified by the environment, because services on one server share a namespace: systemd
+     * unit, linux user, directory under /opt, pgBackRest stanza. Two segments of 12 keep it
+     * within the 32 characters a linux account name may have.
      */
     fun serviceResourceName(entity: DeploymentEntity) = "${entity.environment.resourceId}-${entity.service.resourceId}"
 
     /**
-     * The same name for a PostgreSQL instance, joined by "_" instead of "-".
-     *
-     * systemd unescapes "-" to "/" in a template unit's instance name, so a dash in the id of
-     * `postgresql@<version>-<instance>.service` names a path under /etc/postgresql that can never
-     * exist, and the instance never starts. The role asserts this as well.
+     * The same name for a PostgreSQL instance, joined by "_": systemd unescapes "-" to "/" in a
+     * template unit instance name, so a dash names a path under /etc/postgresql that cannot exist.
      */
     fun postgresInstanceResourceName(entity: DeploymentEntity) = serviceResourceName(entity).replace('-', '_')
 
     /**
-     * The name a service answers under in the environment it is deployed into, relative to the
-     * root domain: `<service>.<environment>.<tenant>`.
+     * The name a service answers under, relative to the root domain and lower-cased:
+     * `<service>.<environment>.<tenant>`. This is the record a provider publishes;
+     * [serviceDomain] is the same name as a client dials it.
      *
-     * This is the record a provider publishes, so it is written without the root domain - a dns
-     * record is named relative to the zone that holds it. [serviceDomain] is the same name as a
-     * client dials it.
-     *
-     * Names, not resource ids: this is what a person reads and types. A name is unique in its
-     * parent and does not change after the entity exists, so the domain of a service never moves.
-     * The names are lower-cased, which is the same name - dns does not tell case apart.
-     *
-     * Null when one of the three names is not a dns label. A name may hold more than a label may
-     * (see `EntityNames.VALID_NAME`), and a service whose name cannot be a domain is deployed
-     * without one rather than not deployed at all.
+     * Names, not resource ids, because a person reads it and a name never changes. Null when one
+     * name is not a dns label (see `EntityNames.VALID_NAME`); the service is then deployed
+     * without a domain.
      */
     fun serviceDomainName(entity: DeploymentEntity): String? =
         listOf(entity.service.name.name, entity.environment.name.name, entity.environment.tenant.name.name)
@@ -138,8 +108,8 @@ object ModelConstants {
             ?.joinToString(".")
 
     /**
-     * [serviceDomainName] under [rootDomain], fully qualified: what a certificate is issued for,
-     * and what a client dials. Null when the result is not a domain name, [rootDomain] included.
+     * [serviceDomainName] under [rootDomain], fully qualified: what a certificate is issued for.
+     * Null when the result is not a domain name.
      */
     fun serviceDomain(
         entity: DeploymentEntity,
@@ -153,11 +123,9 @@ object ModelConstants {
     private val DNS_LABEL = Regex("[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
 
     /**
-     * What a machine is called where a person reads it: the pair it belongs to and the slot it
-     * fills. Stored on the server row, shown by the console and the API.
-     *
-     * Not what a provider is told. [serverResourceName] is the name the machine carries there, and
-     * the names of this one travel to the provider as labels instead.
+     * What a server is called where a person reads it: the pair it belongs to and the slot it
+     * fills. Stored on the server row, shown by the console and the API. A provider is told
+     * [serverResourceName] instead, and gets these names as labels.
      */
     fun serverName(
         tenant: TenantName,
@@ -167,8 +135,7 @@ object ModelConstants {
         index: Int = 0,
     ) = "${tenant.name}-${environment.name}-${service.name}-$role-$index"
 
-    // A provisioner resource group is a blcks concept and is never made at a provider, so its name
-    // belongs to neither family above: it names nothing outside blcks, and nothing chose it.
+    // A resource group is a blcks concept, never made at a provider, so it is in neither family.
 
     fun resourceGroupName(entity: DeploymentEntity) = "deployment-${entity.resourceId}"
 
@@ -177,10 +144,9 @@ object ModelConstants {
     fun resourceGroupName(entity: BaseServerEntity) = "server-${entity.resourceId}"
 
     /**
-     * The environment variable a link hands the linking service: `BLCKS`, the target's name,
-     * the group's segment when it has one, then the variable, all upper-cased and joined by `_`.
-     * A service name is immutable, so a variable named after it never moves; every character a
-     * shell would not accept in a name becomes `_`.
+     * The environment variable a link hands the linking service: `BLCKS`, the target's name, the
+     * group's segment when it has one, then the variable, upper-cased and joined by `_`. Every
+     * character a shell would not accept becomes `_`.
      */
     fun linkVariableName(
         target: ServiceName,
@@ -192,24 +158,22 @@ object ModelConstants {
 
     private fun variableSegment(value: String) = value.uppercase().replace(Regex("[^A-Z0-9]"), "_")
 
-    // --- storage paths ---------------------------------------------------------------------
+    // --- storage paths ---
     //
-    // The only place a storage path is assembled. Every consumer - an ansible role variable,
-    // the root caddy is told to serve - takes a finished path from here, so a path cannot be
-    // half-built in one place and finished in another, and the two halves cannot drift onto
-    // different data. The directory names come from StorageConstants, which the blob store
-    // renders its addresses with too. See doc/architecture/STORAGE.md.
+    // The only place a storage path is assembled, so two halves cannot drift onto different data.
+    // Directory names come from StorageConstants, which the blob store renders addresses with.
+    // See doc/architecture/STORAGE.md.
 
     /**
-     * Mount point of a storage type: `/storage/<type>`. Rendered in `StorageConstants`, because
-     * the ansible role that prepares a root is handed it and cannot reach here.
+     * Mount point of a storage type: `/storage/<type>`. Rendered in `StorageConstants`, which the
+     * ansible role that prepares a root is handed.
      */
     fun storageRoot(type: StorageType) = StorageConstants.storageRoot(type)
 
-    /** Live data on a machine: `/storage/<type>/data`. */
+    /** Live data on a server: `/storage/<type>/data`. */
     fun dataRoot(type: StorageType) = "${storageRoot(type)}/${StorageConstants.DATA_DIRECTORY}"
 
-    /** Backup repositories on a machine: `/storage/<type>/backup`. */
+    /** Backup repositories on a server: `/storage/<type>/backup`. */
     fun backupRoot(type: StorageType) = "${storageRoot(type)}/${StorageConstants.BACKUP_DIRECTORY}"
 
     /**
@@ -225,9 +189,8 @@ object ModelConstants {
     }
 
     /**
-     * Data a [deployment] put on a machine. A deployment names both an environment and a
-     * service, so both are in the path; a service is never scoped to an environment on its
-     * own, and outside a deployment there is no environment to take.
+     * Data a [deployment] put on a server. A deployment names an environment and a service, so
+     * both are in the path.
      */
     fun deploymentDataDir(
         type: StorageType,
@@ -236,22 +199,13 @@ object ModelConstants {
     ) = absolutePath(dataRoot(type), deploymentPath(deployment, dataType))
 
     /**
-     * The pgBackRest repository of a [deployment], as a path inside the object storage bucket of
-     * the environment it runs in.
+     * The pgBackRest repository of a [deployment] inside the environment's bucket:
+     * `/tenants/<t>/environments/<e>/services/<s>/pgbackrest/<version>`. The tenant tree of
+     * [deploymentBackupDir] without the server's root, because a bucket is a root of its own.
      *
-     * The same tenant tree a machine's storage follows ([deploymentBackupDir]), minus the machine's
-     * root: a bucket is a root of its own. So the repository of one instance is
-     * `/tenants/<t>/environments/<e>/services/<s>/pgbackrest/<version>`, and two services sharing
-     * an environment's bucket can never write into one repository.
-     *
-     * [version] is the last segment blcks states, because a cluster restores only into its own
-     * major version - the machine's data directory is separated the same way, and a repository
-     * written by one major version must not be found by another.
-     *
-     * The role descends one segment below this on its own: the digest of the passphrase the
-     * repository is encrypted with. It is the role's invariant and not a part of the layout -
-     * pgBackRest neither reads nor re-encrypts a repository written under another passphrase, so
-     * a rotated backup encryption key has to start a repository of its own.
+     * [version] is the last segment blcks states: a cluster restores only into its own major
+     * version. The role adds one segment below it, the digest of the repository passphrase,
+     * because pgBackRest cannot read a repository written under another one.
      */
     fun pgbackrestRepositoryPath(
         deployment: DeploymentEntity,
@@ -280,13 +234,9 @@ object ModelConstants {
     }
 
     /**
-     * The directory a page's uploaded files live in below [root], which is the storage root as
-     * whoever reads them sees it - the controller's own for the storage that writes them, and
-     * caddy's mount for the web server that serves them. Rendered from the same segments the
-     * blob address is, so the served directory is the written one by construction.
-     *
-     * Scoped to an environment, like [deploymentDataDir]: a page runs in more than one, each
-     * with its own content, and the domains assigned to an environment serve that content.
+     * The directory a page's uploaded files live in below [root] - the controller's own storage
+     * root, or caddy's mount. Rendered from the segments the blob address uses, so the served
+     * directory is the written one. Scoped to an environment, like [deploymentDataDir].
      */
     fun pageDataDir(
         root: String,

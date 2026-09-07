@@ -14,15 +14,15 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlin.time.Duration
 
 /**
- * A [DeploymentHealthContext] that reaches the deployment's machine over ssh, the same way
- * [de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlDump] reaches it.
+ * A [DeploymentHealthContext] that reaches the deployment's machine over ssh, like
+ * [de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlDump].
  *
- * The session opens at the first use and [close] releases it, so a manager that probes nothing on
- * the machine opens no session. Everything that stops the machine from being reached is reported
- * as [DeploymentUnreachableException]: it says nothing about the deployment, and the job records
- * `unknown` for it rather than blaming the service.
+ * The session opens at the first use and [close] releases it, so a manager that probes nothing
+ * opens none. Anything that stops the machine being reached is a
+ * [DeploymentUnreachableException], which the job records as `unknown` rather than blaming the
+ * service.
  *
- * Internal on purpose: a service manager sees the interface, and a test gives it one of its own.
+ * Internal: a service manager sees the interface, and a test gives it one of its own.
  */
 internal class SshDeploymentHealthContext(
     override val deployment: DeploymentEntity,

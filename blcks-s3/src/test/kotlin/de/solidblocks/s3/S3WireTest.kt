@@ -32,10 +32,9 @@ import java.net.URI
 import java.nio.file.Files
 
 /**
- * End to end proof over the real wire format: a booted application serving the S3 API,
- * exercised with the genuine AWS SDK v2 client (the same client family hugo deploy /
- * gocloud.dev build on). The SDK's default checksum behavior drives the `aws-chunked`
- * decoding path on puts.
+ * End to end over the real wire format: a booted application serving the S3 API, exercised with the
+ * AWS SDK v2 client, the client family `hugo deploy` and gocloud.dev build on. The SDK's default
+ * checksum behaviour drives the `aws-chunked` decoding path on a put.
  */
 @SpringBootTest(classes = [S3WireTest.TestApplication::class], webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)

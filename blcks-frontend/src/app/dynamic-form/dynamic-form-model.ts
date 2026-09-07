@@ -1,13 +1,11 @@
 import { Signal } from '@angular/core';
 
 /**
- * DI context exposing the full configuration json assembled so far by the
- * surrounding dynamic form (the create wizard or the editor). Custom controls
- * receive it through {@link CustomControlHost} as their `model` input - e.g. to
- * fetch their choices from the backend based on the current state.
+ * A DI context exposing the configuration json the surrounding dynamic form assembled so far. A
+ * custom control receives it through {@link CustomControlHost} as its `model` input, to fetch its
+ * choices from the backend for the current state.
  *
- * The form host component provides it with
- * `{ provide: DynamicFormModel, useExisting: <component> }`.
+ * The form host provides it with `{ provide: DynamicFormModel, useExisting: <component> }`.
  */
 export abstract class DynamicFormModel {
   abstract readonly model: Signal<Record<string, unknown>>;

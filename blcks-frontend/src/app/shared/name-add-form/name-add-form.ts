@@ -30,14 +30,13 @@ export interface NameAddTexts {
 }
 
 /**
- * A create page whose one input is a name: a domain, an environment. The form, the format check
- * against the backend's own pattern, the lowercased and trimmed value the backend stores, the
- * submit and the errors are the same for each - only the words, the pattern, the request and
- * where the reader lands afterwards belong to the feature.
+ * A create page whose one input is a name, such as a domain or an environment. The form, the format
+ * check against the backend's pattern, the lowercased and trimmed value the backend stores, the
+ * submit and the errors are the same for each; only the words, the pattern, the request and where
+ * the reader lands belong to the feature.
  *
- * Validates the canonical form the backend stores, so input that only differs in case or
- * surrounding whitespace is not flagged; the message is read when the control is validated, so
- * it follows the locale.
+ * It validates the canonical form the backend stores, so input differing only in case or whitespace
+ * is not flagged. The message is read when the control is validated, so it follows the locale.
  */
 @Component({
   selector: 'blcks-name-add-form',

@@ -13,9 +13,8 @@ import org.springframework.stereotype.Component
 import java.util.UUID
 
 /**
- * Reconciles the network an environment's servers share at their provider. The group is empty
- * until the environment has a server on a provider that has networks, so an environment without
- * servers is simply ok.
+ * Reconciles the network an environment's servers share at their provider. The group is empty until
+ * a server sits on a provider that has networks, so an environment without servers is ok.
  */
 @Component
 class EnvironmentDiffJob(
@@ -34,10 +33,9 @@ class EnvironmentDiffJob(
     override fun createResourceGroup(entity: EnvironmentEntity) = service.createResourceGroup(entity)
 
     /**
-     * An environment whose delete was asked for is [EnvironmentDestroyJob]'s from then on: a diff
-     * would find what the destroy removed missing and create it again.
-     * [EnvironmentService.requestDeletion] stops this job; this is the backstop for a stop that
-     * missed it.
+     * An environment with a delete request belongs to [EnvironmentDestroyJob]: a diff would find
+     * what the destroy removed missing and create it again. [EnvironmentService.requestDeletion]
+     * stops this job; this is the backstop.
      */
     override fun isRetired(entity: EnvironmentEntity) = entity.deletionRequested != null
 
@@ -49,9 +47,9 @@ class EnvironmentDiffJob(
     override fun entityId(uuid: UUID) = EnvironmentId(uuid)
 
     /**
-     * Applies on every change, whatever the status: the group grows after the environment is
-     * already ok - its first server on a new provider brings a network to create - so gating on
-     * the first apply, as servers do, would leave that network unprovisioned.
+     * Applies on every change, whatever the status: the group grows after the environment is ok,
+     * because its first server on a new provider brings a network, so gating on the first apply
+     * would leave that network unprovisioned.
      */
     override fun onDiff(
         entity: EnvironmentEntity,

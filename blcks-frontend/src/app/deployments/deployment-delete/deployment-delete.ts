@@ -7,13 +7,13 @@ import { Translations } from '../../i18n';
 import { Modal } from '../../shared';
 
 /**
- * The "Delete…" action of a deployment view, one button of the view's action bar. The ellipsis
- * is meant: the button opens a confirmation that says what is about to go - the service in this
- * environment, and the data it holds there - and asks for nothing until the reader confirms it.
+ * The "Delete…" action of a deployment view, one button of the view's action bar. The ellipsis is
+ * meant: the button opens a confirmation that says what is about to go, and asks for nothing until
+ * the reader confirms.
  *
- * Confirming records the request; the deployment's own reconcile loop does the removal and the view
- * shows it as work in progress. The backend answers the row with the request recorded, and
- * [requested] hands it to the host so the view reads what was written rather than asking again.
+ * Confirming records the request, and the deployment's reconcile loop does the removal while the
+ * view shows work in progress. The backend answers the row with the request recorded, and
+ * [requested] hands it to the host, so the view reads what was written.
  */
 @Component({
   selector: 'blcks-deployment-delete',

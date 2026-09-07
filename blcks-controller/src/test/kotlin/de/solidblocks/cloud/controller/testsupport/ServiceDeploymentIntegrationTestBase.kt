@@ -61,17 +61,16 @@ import ch.qos.logback.classic.Logger as LogbackLogger
 
 /**
  * Everything a service type's deployment path needs that is not about the type: registering a
- * tenant, seeding a provider and its server types the way `mise dev:seed` does, rolling a service
- * out onto a real machine and waiting for it to come up, and destroying that machine afterwards.
- * What each type does before and after - what it uploads, what it asserts once the machine
- * answers - belongs to the subclass.
+ * tenant, seeding a provider and its server types the way `mise dev:seed` does, deploying onto a
+ * real machine, and destroying that machine afterwards. What each type uploads and asserts
+ * belongs to the subclass.
  *
- * Every call goes through the real security chain - the admin calls with the admin token, the
- * tenant calls with a signed bearer token whose keys come from a local jwk set (see
- * [IntegrationAuth]). No keycloak is involved, and nothing about token validation is relaxed.
+ * Every call goes through the real security chain: the admin token for admin calls, a signed
+ * bearer token from a local jwk set for tenant calls (see [IntegrationAuth]). No keycloak is
+ * involved, and token validation is not relaxed.
  *
- * The concrete test carries the spring test annotations and claims its own port: two tests in one
- * jvm are two contexts, and both would otherwise listen on the same one.
+ * The concrete test carries the spring test annotations and claims its own port, because two
+ * tests in one jvm are two contexts.
  */
 abstract class ServiceDeploymentIntegrationTestBase(
     private val port: Int,
@@ -80,8 +79,8 @@ abstract class ServiceDeploymentIntegrationTestBase(
     private val serverService: ServerService,
     private val entityHealthService: EntityHealthService,
     private val ansibleEventsRepository: AnsibleEventsRepository,
-    // the stand-in from BackendServiceTestConfiguration; registering only has to get a
-    // subject and a group id back, which is all of keycloak this path touches
+    // the stand-in from BackendServiceTestConfiguration: registering only needs a subject and a
+    // group id back
     private val keycloakManager: KeycloakManager,
 ) {
     companion object {
@@ -91,18 +90,17 @@ abstract class ServiceDeploymentIntegrationTestBase(
         @JvmStatic
         @DynamicPropertySource
         fun security(registry: DynamicPropertyRegistry) {
-            // the only thing standing in for keycloak: where the decoder fetches its keys
+            // the only stand-in for keycloak: where the decoder fetches its keys
             registry.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri") { IntegrationAuth.jwkSetUri() }
             registry.add("solidblocks.admin.token") { IntegrationAuth.ADMIN_TOKEN }
         }
 
         /**
          * Where the api answers, for the port a subclass claimed. The callback plugin runs on the
-         * control node - this machine, beside the test - not on the machine being provisioned, so
-         * localhost is right; what the default gets wrong here is only the port.
+         * control node beside the test, not on the provisioned machine, so localhost is right.
          *
-         * A test whose machine has to reach the api itself needs the address of a bridge instead
-         * (see `LibVirtStack.properties`), because localhost on that machine is that machine.
+         * A test whose machine has to reach the api itself needs a bridge address instead (see
+         * `LibVirtStack.properties`).
          */
         fun baseAddress(port: Int) = "localhost:$port"
 
@@ -121,27 +119,26 @@ abstract class ServiceDeploymentIntegrationTestBase(
     /** Registers the provider's server types, [serverTypeName] among them. */
     protected abstract fun seedServerTypes(admin: ApiClient)
 
-    /** Whether the machine called [name] exists at the provider. */
+    /** Whether the machine [name] exists at the provider. */
     protected abstract fun machineExists(name: String): Boolean
 
     /** Removes the machine called [name] and whatever was created beside it. */
     protected abstract fun destroyMachine(name: String)
 
     /**
-     * Removes what a rollout left at the provider besides its machine - a published name, say.
-     * Called for every deployment the test made, whether or not it came up, so a provider that
-     * has nothing of the kind can leave this alone.
+     * Removes what a deployment left at the provider besides its machine, a published name for
+     * example. Called for every deployment the test made, so a provider without any can skip it.
      */
     protected open fun destroyDeploymentResources(deployment: DeploymentEntity) {
     }
 
     /**
-     * Set as soon as a name is known, so cleanup runs even if the wait times out. A set rather
-     * than one name: a test that links two services deploys two machines, and both have to go.
+     * Set as soon as a name is known, so cleanup runs even if the wait times out. A set, because a
+     * test that links two services deploys two machines.
      */
     private val createdServers = linkedSetOf<String>()
 
-    /** The deployments the test made, for the same reason and at the same moment as the machines. */
+    /** The deployments the test made, tracked like the machines and for the same reason. */
     private val createdDeployments = mutableListOf<DeploymentEntity>()
 
     /** Every line the ansible provisioner logged, the playbook's own output included. */
@@ -152,12 +149,11 @@ abstract class ServiceDeploymentIntegrationTestBase(
     protected fun adminApi() = ApiClient(baseUrl(), "Admin ${IntegrationAuth.ADMIN_TOKEN}")
 
     /**
-     * The converter resolves the user by the token's subject and checks that it belongs to the
-     * tenant the groups name, so the token carries the very sub the tenant was registered with.
+     * The converter resolves the user by the token's subject and checks it against the tenant the
+     * groups name, so the token carries the sub the tenant was registered with.
      *
-     * Signed per request rather than once for the client: a deploy polls this client for as long
-     * as a machine takes to come up, which outlasts the token by a wide margin - one minted up
-     * front expires half way through the wait and turns the next poll into a 401.
+     * Signed per request, not once for the client: a deploy polls for as long as a machine takes
+     * to come up, and a token minted up front would expire half way through.
      */
     protected fun tenantApi(registered: RegisteredTenant): ApiClient =
         ApiClient(baseUrl()) {
@@ -174,7 +170,7 @@ abstract class ServiceDeploymentIntegrationTestBase(
         val subject: String,
     )
 
-    /** A service rolled out onto a machine that came up, as the api and the model see it. */
+    /** A service deployed onto a machine that came up, as the api and the model see it. */
     protected data class Deployed(
         /** The deployment response, for a caller asserting on what the api reported. */
         val response: JsonNode,
@@ -184,8 +180,7 @@ abstract class ServiceDeploymentIntegrationTestBase(
 
     /**
      * Registers through the admin API, the same call `blcks tenant register` makes. Keycloak is
-     * mocked, so this exercises everything below it: the user, the tenant, its default resource
-     * group and its default environment.
+     * mocked, so this covers the user, the tenant, its default resource group and environment.
      */
     protected fun registerTenant(): RegisteredTenant {
         val subject = keycloakManager.stubRegistration()
@@ -212,16 +207,14 @@ abstract class ServiceDeploymentIntegrationTestBase(
             .toList()
 
     /**
-     * The environment the tenant was registered with - the one every deployment lands in unless a
-     * test names another. Read by the flag rather than by being the only one, so it stays the
-     * right answer for a test that added an environment of its own.
+     * The environment the tenant was registered with, where every deployment lands unless a test
+     * names another. Read by the flag, so a test that added an environment still gets it.
      */
     protected fun defaultEnvironment(api: ApiClient): JsonNode = environments(api).single { it["publicDefault"].asBoolean() }
 
     /**
      * Adds an environment to the tenant through the api, the way the console does. Only the name
-     * is chosen; what the environment carries - its keys, its certificate authorities, its bucket
-     * and its jobs - the controller creates with it.
+     * is chosen; the controller creates the keys, certificate authorities, bucket and jobs.
      */
     protected fun createEnvironment(
         api: ApiClient,
@@ -230,12 +223,10 @@ abstract class ServiceDeploymentIntegrationTestBase(
 
     /**
      * Deploys [service] into [environment] onto a server of [serverTypeName], and returns once the
-     * machine is up, the roles have run and the controller can reach it. From the post on, the
-     * jobs take over: the deployment's diff finds the machine missing at the provider, schedules
-     * the apply, and the apply creates and boots it.
+     * machine is up, the roles have run and the controller can reach it. After the post, the jobs
+     * take over: the diff finds the machine missing and the apply creates and boots it.
      *
-     * [environment] defaults to the tenant's default one; a test that deploys somewhere else
-     * passes what [createEnvironment] returned.
+     * [environment] defaults to the tenant's default one.
      */
     protected fun deploy(
         api: ApiClient,
@@ -267,7 +258,7 @@ abstract class ServiceDeploymentIntegrationTestBase(
         deployment["service"]["id"].asText() shouldBe serviceId
         deployment["environment"]["id"].asText() shouldBe environment["id"].asText()
 
-        // the deployment owns its server, named after the pair it belongs to
+        // the deployment owns its server, named after its pair
         val server = deployment["server"].shouldNotBeNull()
         server["name"].asText() shouldBe
             serverName(
@@ -276,10 +267,8 @@ abstract class ServiceDeploymentIntegrationTestBase(
                 ServiceName(service["name"].asText()),
             )
 
-        // What the machine is called at its provider, from the one function that decides
-        // that - the api reports the display name, which is a different string. Registered
-        // for cleanup as soon as it is known, before the wait: the apply runs on its own
-        // schedule, so a failure below can still leave a machine behind.
+        // What the machine is called at its provider; the api reports the display name instead.
+        // Registered for cleanup before the wait, because a failure below can leave a machine.
         val deploymentEntity =
             deploymentService
                 .get(DeploymentId(UUID.fromString(deployment["id"].asText())), adminPermissions())
@@ -296,11 +285,9 @@ abstract class ServiceDeploymentIntegrationTestBase(
             machineExists(machineName)
         }
 
-        // The machine existing is not the service having been provisioned, and neither is the
-        // first recap to appear: the server's own apply runs the common role over ssh and
-        // upgrades the whole system, and only afterwards does the deployment's apply put the
-        // service's roles on the machine. What tells the two runs apart is the deployment's own
-        // status, which leaves `working` once its apply is through.
+        // An existing machine is not a provisioned service, and neither is the first recap: the
+        // server's apply upgrades the system first, and the deployment's apply follows. The
+        // deployment's status tells the two runs apart.
         val settled =
             await
                 .atMost(ofMinutes(15))
@@ -309,14 +296,12 @@ abstract class ServiceDeploymentIntegrationTestBase(
 
         settled shouldBe DeploymentStatus.idle
 
-        // Ansible's own recap of that run - the roles now diff against the recorded outcome of
-        // the previous run, but the recap is the primary evidence that they ran.
+        // ansible's own recap: the primary evidence that the roles ran
         val recap = ansibleRecap(machineName).shouldNotBeNull()
         recap shouldContain "unreachable=0"
         recap shouldContain "failed=0"
 
-        // The apply wrote the machine's address back to the server entity - which is where the
-        // health check and everything else learns how to reach it.
+        // the apply wrote the address back to the server entity, where readers find it
         val provisioned =
             serverService
                 .get(ServerId(UUID.fromString(server["id"].asText())), adminPermissions())
@@ -324,32 +309,30 @@ abstract class ServiceDeploymentIntegrationTestBase(
                 .server
         provisioned.ipAddressV4.shouldNotBeNull()
 
-        // And with the address known the health check can reach the machine - per-server key,
-        // the provider's login - which is the whole chain the write-back exists for.
+        // and with the address known the health check reaches the machine, with the per-server
+        // key and the provider's login
         await atMost ofMinutes(2) withPollInterval ofSeconds(5) until {
             entityHealthService.latest(provisioned.id)?.status == HealthStatus.healthy
         }
 
-        // The machine reported what it did back over the api, and the controller filed it: the
-        // callback authenticated as the server, the metadata named this deployment, and one
-        // run put everything under a single run id.
+        // the machine reported back over the api: the callback authenticated as the server, the
+        // metadata named this deployment, and one run holds one run id
         val recorded = ansibleEventsRepository.list(DeploymentResourceId(deployment["resourceId"].asText()))
         recorded.shouldNotBeEmpty()
         recorded.map { it.provisionerRunResourceId }.toSet() shouldHaveSize 1
-        // stored as it arrived, not as the parser understood it
+        // stored as it arrived, not as parsed
         recorded.map { it.event }.any { it.contains("play_start") } shouldBe true
 
         return Deployed(deployment, deploymentEntity, provisioned)
     }
 
     /**
-     * Asks for the deployment to be deleted, the way the console's Delete does, and waits until
-     * the controller says the delete went through: `deleted` set on the row, which the destroy
-     * job sets once every resource it could take down is gone. Returns the row as it is then.
+     * Asks for the deployment to be deleted, the way the console's Delete does, and waits for
+     * `deleted` on the row, which the destroy job sets once every resource it could take down is
+     * gone. Returns the row as it is then.
      *
-     * What the machine no longer answers with is the caller's to assert - it differs per service
-     * type - and so is the activity log: a test that induced a failure earlier cannot assert an
-     * empty one afterwards. The machine itself stays: it is the pair's, not the deployment's.
+     * What the machine no longer answers with is the caller's to assert, and so is the activity
+     * log. The machine stays: it belongs to the pair, not the deployment.
      */
     protected fun deleteDeployment(
         api: ApiClient,
@@ -361,9 +344,8 @@ abstract class ServiceDeploymentIntegrationTestBase(
         requested.hasNonNull("deletionRequested") shouldBe true
         requested.hasNonNull("deleted") shouldBe false
 
-        // The destroy job runs on the diff interval and takes as long as taking the roles off
-        // the machine does - a postgres instance backs itself up one last time before it is
-        // done, which is a full backup to the environment's bucket.
+        // the destroy job runs on the diff interval and takes as long as removing the roles - a
+        // postgres instance takes a last full backup first
         return await
             .atMost(ofMinutes(10))
             .pollInterval(ofSeconds(5))
@@ -371,13 +353,12 @@ abstract class ServiceDeploymentIntegrationTestBase(
     }
 
     /**
-     * Waits for the deployment's own health check to report healthy, which is the whole chain the
-     * check hangs off: the job was scheduled because the type declares a check, the machine had
-     * been healthy at least once so the parent gate let it run, the context opened an ssh session
-     * to the machine, and the type's probe reached the service through a forwarded port.
+     * Waits for the deployment's health check to report healthy, which covers the whole chain: the
+     * type declares a check, the parent gate let it run, the context opened an ssh session, and
+     * the probe reached the service through a forwarded port.
      *
-     * It is not immediate after the service answers: the check runs on its own interval, and a
-     * run that found the service still booting backs off to the failed interval before the next.
+     * Not immediate after the service answers: the check runs on its own interval and backs off to
+     * the failed interval after a run that found the service booting.
      */
     protected fun awaitDeploymentHealthy(deployed: Deployed) {
         await atMost ofMinutes(3) withPollInterval ofSeconds(5) until {
@@ -415,9 +396,8 @@ abstract class ServiceDeploymentIntegrationTestBase(
     )
 
     /**
-     * The playbook's own summary line for [server], from what the provisioner logged - the
-     * roles leave nothing queryable behind, so what ansible reported is the evidence that they
-     * ran. Null until a run finishes.
+     * The playbook's summary line for [server], from what the provisioner logged. The roles leave
+     * nothing queryable behind, so the recap is the evidence. Null until a run finishes.
      */
     private fun ansibleRecap(server: String): String? =
         runCatching { ansibleLog.list.toList() }
@@ -438,9 +418,8 @@ abstract class ServiceDeploymentIntegrationTestBase(
     }
 
     /**
-     * The apply creates a real machine, so it goes even when the test failed before asserting -
-     * one left behind bills or keeps its disk until somebody notices, and nothing else will
-     * clean it up.
+     * The apply creates a real machine, so it is removed even when the test failed early. Nothing
+     * else cleans it up, and one left behind keeps billing.
      */
     @AfterEach
     fun destroyCreatedServers() {
@@ -459,14 +438,11 @@ abstract class ServiceDeploymentIntegrationTestBase(
     }
 
     /**
-     * Makes the machine report the SBOM of what it has installed, and waits until both formats
-     * arrived.
+     * Makes the machine report the SBOM of what it has installed, and waits for both formats.
      *
-     * The report follows the update rather than a schedule of its own, so the update is what
-     * starts it here too: this runs the unattended-upgrades unit and lets its `OnSuccess` start
-     * the report, which is the path a machine takes on its own. Nothing is stubbed - the machine
-     * posts over the bridge to this controller, authenticated with the api secret of its server,
-     * and the rows come back out of the repository.
+     * The report follows the update, so this runs the unattended-upgrades unit and lets its
+     * `OnSuccess` start it - the path a machine takes on its own. Nothing is stubbed: the machine
+     * posts over the bridge with the api secret of its server.
      */
     protected fun verifySbomReported(
         server: BaseServerEntity,
@@ -480,8 +456,7 @@ abstract class ServiceDeploymentIntegrationTestBase(
             username = access.user,
         ).use { it.ensureCommand("sudo systemctl start apt-daily-upgrade.service") }
 
-        // syft reads the package database and posts twice, which takes seconds rather than the
-        // minutes a machine takes to come up - but the unit runs after the upgrade returns
+        // syft posts twice within seconds, but the unit runs only after the upgrade returns
         await atMost ofMinutes(5) withPollInterval ofSeconds(5) until {
             serverSyftReportsRepository.list(server.id).map { it.type }.toSet() ==
                 setOf(SyftReportType.CYCLONEDX, SyftReportType.SPDX)
@@ -489,8 +464,7 @@ abstract class ServiceDeploymentIntegrationTestBase(
 
         val reports = serverSyftReportsRepository.list(server.id).associateBy { it.type }
 
-        // each row holds the document the machine wrote, and each parses as the format it is filed
-        // under - so what was stored is a real SBOM and not whatever the machine happened to post
+        // each row parses as the format it is filed under, so what was stored is a real SBOM
         val cycloneDx =
             SbomParser.parse(reports.getValue(SyftReportType.CYCLONEDX).report).shouldBeInstanceOf<Sbom.CycloneDx>()
         cycloneDx.bom.allComponents.map { it.name } shouldContainAnyOf listOf("bash", "dpkg")
@@ -498,8 +472,8 @@ abstract class ServiceDeploymentIntegrationTestBase(
         val spdx = SbomParser.parse(reports.getValue(SyftReportType.SPDX).report).shouldBeInstanceOf<Sbom.Spdx>()
         spdx.document.packages.map { it.name } shouldContainAnyOf listOf("bash", "dpkg")
 
-        // the row is timed by the scan and not by the moment the controller wrote it. Compared by
-        // the second: postgres keeps microseconds, and what syft writes need not be that exact.
+        // timed by the scan, not by the write. Compared by the second, because postgres keeps
+        // microseconds and syft need not be that exact.
         reports.values.forEach {
             val scanned = SbomParser.parse(it.report).timestamp.shouldNotBeNull()
             it.reportCreated.truncatedTo(ChronoUnit.SECONDS) shouldBe scanned.truncatedTo(ChronoUnit.SECONDS)

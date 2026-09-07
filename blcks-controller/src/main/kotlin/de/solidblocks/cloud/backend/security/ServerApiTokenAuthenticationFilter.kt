@@ -8,17 +8,16 @@ import org.springframework.security.core.Authentication
 import org.springframework.stereotype.Component
 
 /**
- * Authenticates a machine that carries the api secret of its server under the `Server` scheme
- * (`Authorization: Server <token>`), mirroring [AdminApiTokenAuthenticationFilter].
+ * Authenticates a machine carrying the api secret of its server under the `Server` scheme
+ * (`Authorization: Server <token>`), like [AdminApiTokenAuthenticationFilter].
  *
  * The scheme names the caller, not what it sends: a machine reports with the one secret it has,
- * whether the report is an ansible event or the SBOM of what it has installed.
+ * whether that is an ansible event or an SBOM.
  *
- * The filter authenticates a POST to one of [SERVER_PATHS] and nothing else. The secret of a
- * server must not reach the rest of the api, and since the authorization rules let any
- * authenticated request through, this list is what enforces that: a request to any other path
- * leaves the context unauthenticated even when the secret is valid. The `hasRole("SERVER")` rule
- * on each of these endpoints is the complementary layer that keeps other callers out.
+ * Only a POST to one of [SERVER_PATHS] is authenticated. The authorization rules let any
+ * authenticated request through, so this list is what keeps a server's secret off the rest of the
+ * api: any other path leaves the context unauthenticated. The `hasRole("SERVER")` rule on each
+ * endpoint keeps other callers out.
  */
 @Component
 class ServerApiTokenAuthenticationFilter(
@@ -50,10 +49,8 @@ class ServerApiTokenAuthenticationFilter(
         const val SPDX_REPORT_PATH = SolidblocksApiAddresses.SPDX_REPORT_PATH
 
         /**
-         * Every path the api secret of a server opens, and the whole of what it opens.
-         *
-         * Add a path here only together with a rule in `SecurityConfig` that gives it the same
-         * role, and only where the caller is the machine itself.
+         * Every path the api secret of a server opens, and all of what it opens. Add one only with
+         * a matching rule in `SecurityConfig`, and only where the caller is the machine itself.
          */
         val SERVER_PATHS = setOf(EVENTS_PATH, CYCLONEDX_REPORT_PATH, SPDX_REPORT_PATH)
     }

@@ -20,17 +20,15 @@ class Ansible(
         val user: String,
         val openSshPrivateKey: Path,
         /**
-         * The identity the machine has to answer with, as the openssh public key line. Written
-         * into the run's own `known_hosts` file, so a run that reaches something else fails
-         * instead of configuring it.
+         * The identity the machine has to answer with, as the openssh public key line. Written into
+         * the run's own `known_hosts`, so a run that reaches something else fails.
          */
         val hostPublicKey: String,
     )
 
     /**
-     * [markerScope] is where this run records what it applied, so a later diff can read it back off
-     * the machine (see [RoleMarkers]). Null applies the roles and records nothing, which is what a
-     * run with nobody to answer to does.
+     * [markerScope] is where this run records what it applied, so a later diff reads it back off
+     * the machine (see [RoleMarkers]). Null applies the roles and records nothing.
      */
     fun applyRoles(
         vm: Host,
@@ -49,14 +47,12 @@ class Ansible(
     }
 
     /**
-     * Takes [roles] off [vm] again: every role that has [TypedRole.removalVars] runs with those,
-     * in the reverse of the order [applyRoles] installs in, so what was installed on top of
-     * something goes before it. A role without them is left as it is - it belongs to the
-     * machine, not to whoever applied it.
+     * Takes [roles] off [vm]: every role with [TypedRole.removalVars] runs with those, in the
+     * reverse of the order [applyRoles] installs in. A role without them is left as it is, because
+     * it belongs to the machine rather than to whoever applied it.
      *
-     * The markers of [markerScope] go last, only once every removal before them went through: a
-     * run that failed half way leaves them, and a later diff still reads the roles as applied
-     * rather than as gone. Null removes the roles and touches no markers.
+     * The markers of [markerScope] go last, once every removal went through, so a run that failed
+     * half way leaves them and a later diff still reads the roles as applied. Null touches none.
      */
     fun removeRoles(
         vm: Host,

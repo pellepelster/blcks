@@ -16,11 +16,10 @@ import java.time.Instant
 /**
  * What a service is doing, environment by environment, for everything that shows a service.
  *
- * A service entity carries a status and a health of its own and neither says anything: the jobs
- * behind them report `ok` and `healthy` for every service whatever runs (see `ServiceDiffJob` and
- * `ServiceHealthCheckJob`). What a reader means by "is my service alright" is what its deployments
- * report, and a deployment is always of one environment - so that is what every view and every
- * list is answered with, from here, and the service's own pair is exposed nowhere.
+ * A service entity carries a status and a health of its own that say nothing: the jobs behind them
+ * report `ok` and `healthy` for every service (see `ServiceDiffJob` and `ServiceHealthCheckJob`).
+ * What a reader wants is what the deployments report, and a deployment is always of one
+ * environment, so every view and list is answered from here and the service's own pair is hidden.
  */
 @Component
 class ServiceEnvironmentStatusService(
@@ -37,9 +36,8 @@ class ServiceEnvironmentStatusService(
     ): List<ServiceEnvironmentStatusResponse> = deploymentService.listActive(service, permissions).toResponses(now)
 
     /**
-     * The same for every service of a tenant, indexed by the service it belongs to: a list of any
-     * size costs this one read rather than a lookup per row. A service that runs nowhere is absent
-     * from the map, so callers read it as the empty list.
+     * The same for every service of a tenant, indexed by service, so a list of any size costs one
+     * read. A service that runs nowhere is absent from the map and reads as the empty list.
      */
     fun forTenant(
         tenant: TenantId,
@@ -66,9 +64,9 @@ class ServiceEnvironmentStatusService(
         }
 
     /**
-     * How old a health reading may be before it is reported as unknown: several rounds of the
-     * check that writes it, so a single missed run is not called a loss of contact, and a check
-     * that stopped for good does not leave its last answer standing.
+     * How old a health reading may be before it reads as unknown: several rounds of the check that
+     * writes it, so one missed run is not a loss of contact and a check that stopped for good does
+     * not leave its last answer standing.
      */
     private fun staleAfter(): Duration = Duration.ofSeconds(deploymentsConfiguration.healthCheckInterval.toLong() * STALE_HEALTH_INTERVALS)
 

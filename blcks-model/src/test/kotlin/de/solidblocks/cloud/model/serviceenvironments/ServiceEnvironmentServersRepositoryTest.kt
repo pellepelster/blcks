@@ -16,11 +16,9 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.dao.DataIntegrityViolationException
 
 /**
- * The placement of a pair: which machines it runs on, and what part each one plays.
- *
- * The rules the schema holds are what these tests are about. A pair fills a slot once, a machine
- * fills one slot, and the slots survive a rollout - the deployment reads them, and never writes
- * them.
+ * The placement of a pair: which servers it runs on, and what part each plays. These tests are
+ * about the rules the schema holds: a pair fills a slot once, a server fills one slot, and the
+ * slots survive a deployment, which reads them and never writes them.
  */
 @SpringBootTest(classes = [ModelTestConfiguration::class])
 @ExtendWith(ModelTestbedExtension::class)

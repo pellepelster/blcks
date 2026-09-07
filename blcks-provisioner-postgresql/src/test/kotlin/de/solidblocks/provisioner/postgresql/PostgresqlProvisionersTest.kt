@@ -36,11 +36,11 @@ import java.util.UUID
 
 /**
  * The three provisioners against a real cluster. What the ssh implementation reaches through a
- * tunnel this test reaches on a published port - the resources, the sql and the diffs are the
- * same either way, so nothing here has to stand in for a machine.
+ * tunnel this test reaches on a published port; the resources, the sql and the diffs are the same,
+ * so nothing stands in for a machine.
  *
  * Each test brings its own roles and databases, named after a fresh uuid, so one cluster serves
- * them all and no test depends on what another left behind.
+ * them all.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class PostgresqlProvisionersTest {
@@ -232,8 +232,7 @@ class PostgresqlProvisionersTest {
 
     /**
      * Every identifier is written through `enquoteIdentifier`, so a name postgres would refuse
-     * unquoted is still a name blcks can carry - which is what lets a database be called after
-     * the dash-separated thing that uses it.
+     * unquoted is still one blcks can carry, such as a dash-separated one.
      */
     @Test
     fun `a database and a role whose names carry dashes are created and granted`() {

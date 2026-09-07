@@ -5,17 +5,15 @@ import { ViewableService } from './service-type-view';
 
 /**
  * One tab of a service's view: where it sits, what it is called, what renders it, and which
- * services have it at all.
+ * services have it.
  *
- * The registrations below are the one list, the way `deployment-tabs.ts` is for a deployment:
- * the shell's tab bar is drawn from it and the routes under every type's `:id` are built from it,
- * so a tab cannot exist in the bar without a route or the other way round.
+ * The registrations below are the one list, as `deployment-tabs.ts` is for a deployment: the
+ * shell's tab bar and the routes under every type's `:id` are both built from it, so a tab cannot
+ * be in the bar without a route or the other way round.
  *
- * Two gates, because they are known at different moments. [types] is known from the route before
- * the service is read, so a tab gated on it is in the bar even while the read is on its way or
- * has failed - a reader can leave a failure behind through it. [requires] asks the service
- * itself, for a tab whose existence is the type's own answer (a capability), and such a tab
- * waits for the read.
+ * Two gates, because they are known at different moments. [types] comes from the route before the
+ * service is read, so a tab gated on it is in the bar even while the read is on its way or failed.
+ * [requires] asks the service itself, for a tab whose existence is a capability, and waits.
  */
 export interface ServiceTabRegistration {
   /** The segment under `/services/<type>/:id`; also what the tab bar links to. */

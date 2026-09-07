@@ -4,13 +4,13 @@ import { ActivatedRoute } from '@angular/router';
 import { DeploymentLogs, LogSource } from '../../deployments/deployment-logs/deployment-logs';
 
 /**
- * The "Logs" tab a service type's view hosts: what the service writes, read from the deployment
- * it currently runs as. A log belongs to the rollout that wrote it, so this is the same log - and
- * the same {@link DeploymentLogs} - the deployment's own page shows, reached here because "what is
- * my service saying" is a question about the service, not about a rollout the reader never named.
+ * The "Logs" tab a service type's view hosts: what the service writes, read from the deployment it
+ * runs as. A log belongs to the deployment that wrote it, so this is the same log and the same
+ * {@link DeploymentLogs} the deployment's own page shows, reached here because the question is
+ * about the service.
  *
- * All this adds is the route's service: the view takes it from there, offering the environment as
- * a choice because a service can run in more than one at once.
+ * All this adds is the route's service, and it offers the environment as a choice, because a
+ * service can run in several at once.
  */
 @Component({
   selector: 'blcks-service-logs',

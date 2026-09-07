@@ -15,9 +15,8 @@ import java.util.Collections
 import java.util.UUID
 
 /**
- * The S3 aspects - buckets, keys, etags, object metadata, multipart uploads and listings - on top
- * of a raw [BinaryStorage]. Where a bucket lives is decided by the [resolver]; inside a bucket's
- * path:
+ * The S3 aspects - buckets, keys, etags, object metadata, multipart uploads and listings - on top of
+ * a raw [BinaryStorage]. The [resolver] decides where a bucket lives; inside a bucket's path:
  *
  * ```
  * <bucket path>/data/<key…>        object bytes (keys with / become nested path segments)
@@ -25,9 +24,9 @@ import java.util.UUID
  * <bucket path>/uploads/<id>/      multipart state (meta.json, part-00001…, part-00001.md5)
  * ```
  *
- * Content is streamed through an MD5 digest into the storage, which writes atomically, so readers
- * never observe partial objects. The S3 corner case of `a` and `a/b` coexisting as keys is a
- * non-goal - impossible with this layout.
+ * Content is streamed through an MD5 digest into the storage, which writes atomically, so a reader
+ * never sees a partial object. The S3 corner case of `a` and `a/b` as keys at once is a non-goal
+ * and impossible with this layout.
  */
 class BinaryStorageS3Backend(
     private val storage: BinaryStorage,

@@ -71,22 +71,16 @@ class ModelTestbed(
     val tenantPurgeRepository = applicationContext.getBean(TenantPurgeRepository::class.java)
 
     /**
-     * Empties every table of the schema, leaving the liquibase changelog - the record of the
-     * schema itself, which a context booting later in the same jvm reads to find the changelog
-     * already applied.
+     * Empties every table of the schema, leaving the liquibase changelog, which a context booting
+     * later in the same jvm reads to find the changelog applied.
      *
-     * The tables come from the catalog and go in one `truncate`, which `mise run dev:data:restore`
-     * does for the same reason: one statement over all tables at once cannot trip over the foreign
-     * keys between them. So there is no deletion order to keep in step with the schema, and no
-     * table a hand-kept list can come to miss. A missed table is not a small failure - the wipe is
-     * one transaction, so a single row it cannot delete rolls the whole wipe back and hands the
-     * next run a fully populated database.
+     * The tables come from the catalog and go in one `truncate`, like `mise run dev:data:restore`:
+     * one statement over all tables cannot trip over the foreign keys between them, so there is no
+     * deletion order to keep in step and no table a hand-kept list can miss.
      *
-     * [BeforeSchemaCleanup] beans run first, so nothing this context started is still writing
-     * while the schema empties. `truncate` waits for the locks it needs rather than failing on
-     * them, which without that step would be a wait on a running job; [CLEANUP_LOCK_TIMEOUT]
-     * bounds the wait so a writer that never stops surfaces here as an error rather than as a
-     * hung test run.
+     * [BeforeSchemaCleanup] beans run first, so nothing this context started is still writing.
+     * `truncate` waits for its locks rather than failing, and [CLEANUP_LOCK_TIMEOUT] bounds that
+     * wait, so a writer that never stops surfaces as an error rather than a hung test run.
      */
     fun cleanAllTables() {
         applicationContext.getBeansOfType(BeforeSchemaCleanup::class.java).values.forEach {
@@ -157,10 +151,9 @@ class ModelTestbed(
         }
 
     /**
-     * A service with a machine and the pair that ties the two together. [pinServer] leaves the pair
-     * unpinned when false, which is the state of a service that runs on shared infrastructure or
-     * has never been rolled out - a deployment of it lands on no machine. [providerType] is where
-     * the machine comes from, which decides what a deployment onto it provisions.
+     * A service with a server and the pair that ties the two together. [pinServer] false leaves the
+     * pair unpinned, the state of a service on shared infrastructure or one never deployed.
+     * [providerType] is where the server comes from, which decides what a deployment provisions.
      */
     fun serviceFixture(
         pinServer: Boolean = true,
@@ -252,9 +245,8 @@ class ModelTestbed(
 
     companion object {
         /**
-         * The liquibase bookkeeping the wipe leaves alone: it describes the schema rather than
-         * holding any test's rows, and a context booting later in the same jvm reads it to find
-         * the changelog already applied.
+         * The liquibase bookkeeping the wipe leaves alone: it describes the schema, and a context
+         * booting later in the same jvm reads it to find the changelog applied.
          */
         private val LIQUIBASE_TABLES = setOf("databasechangelog", "databasechangeloglock")
 

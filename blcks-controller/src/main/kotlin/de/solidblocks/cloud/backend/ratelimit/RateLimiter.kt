@@ -5,23 +5,20 @@ import java.time.Duration
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * A bucket for each key that holds [RateLimit.capacity] attempts and refills evenly over
- * [RateLimit.window], held in one process and lost on a restart - the same terms every other cache
- * of this application has (see doc/architecture/CODE.md). The controller runs as a single node, so
- * one process is every request; a second node would give each its own buckets, and so a caller as
- * many attempts as there are nodes.
+ * A bucket per key that holds [RateLimit.capacity] attempts and refills evenly over
+ * [RateLimit.window], held in one process and lost on a restart, like every other cache of this
+ * application (see doc/architecture/CODE.md). The controller runs as a single node, so one process
+ * is every request; a second node would give each its own buckets.
  *
- * A bucket is kept as the time it would be empty until rather than as a number of tokens: the
- * arithmetic is then whole nanoseconds instead of a fraction that has to be rounded, and the
- * moment a refused caller is told to come back at is the exact moment they are let in.
+ * A bucket is kept as the time it would be empty until rather than as a number of tokens, so the
+ * arithmetic is whole nanoseconds and a refused caller is told the exact moment they are let in.
  *
- * Buckets are bounded twice, because the keys come from the outside and a map of them is itself a
- * way to fill the heap: an untouched key is dropped after [RateLimit.window] (by then it has
- * refilled to full, so dropping it and making it again are the same thing), and [maximumKeys] caps
- * how many are kept at once. Eviction under that cap forgets what a key has spent, which is why
- * the cap is far above the number of clients an endpoint sees in a window.
+ * Buckets are bounded twice, because the keys come from the outside: an untouched key is dropped
+ * after [RateLimit.window], by which time it has refilled to full, and [maximumKeys] caps how many
+ * are kept at once. Eviction under that cap forgets what a key spent, so the cap is far above the
+ * number of clients an endpoint sees in a window.
  *
- * Keys are opaque; the caller hashes what it is limiting on (see [RateLimitKeys]), so no address
+ * Keys are opaque: the caller hashes what it limits on (see [RateLimitKeys]), so no address
  * reaches this map.
  */
 class RateLimiter(

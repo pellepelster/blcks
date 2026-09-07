@@ -24,10 +24,9 @@ class PostgresqlDatabaseProvisioner(
     ResourceLookupProvider<PostgresqlDatabaseLookup, PostgresqlDatabaseRuntime>,
     ResourceProvisioner<PostgresqlDatabase, PostgresqlDatabaseRuntime, PostgresqlDatabaseLookup> {
     /**
-     * A database is either there or it is not. Its owner is read back and reported in the runtime
-     * but never diffed: `ALTER DATABASE ... OWNER TO` moves the database and leaves every object
-     * already inside it with the old owner, so an owner that drifted is a migration to be decided
-     * on rather than something an apply quietly reconciles.
+     * A database is there or it is not. Its owner is read back into the runtime but never diffed:
+     * `ALTER DATABASE ... OWNER TO` moves the database and leaves the objects inside it with the old
+     * owner, so a drifted owner is a migration to decide on rather than something an apply fixes.
      */
     override suspend fun diff(
         resource: PostgresqlDatabase,

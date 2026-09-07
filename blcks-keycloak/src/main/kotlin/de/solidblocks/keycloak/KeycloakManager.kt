@@ -42,9 +42,9 @@ class KeycloakManager(
         }
 
     /**
-     * The user is created without a password and with an unverified email: they must complete
-     * [REQUIRED_ACTIONS] via the link sent by [sendRegistrationEmail] before they can log in.
-     * The login identity is the [email]; [name] is only the display name.
+     * The user is created without a password and with an unverified email, so they complete
+     * [REQUIRED_ACTIONS] through the link [sendRegistrationEmail] sends before they can log in.
+     * The login identity is [email]; [name] is the display name.
      */
     fun createUser(
         name: String,
@@ -103,9 +103,8 @@ class KeycloakManager(
     }
 
     /**
-     * The id Keycloak assigned to what [create] created, or null when it answered `409 Conflict`
-     * - the one outcome both callers handle themselves, and differently. Any other non-created
-     * status is an error nobody can act on, so it throws, naming [what] was being created.
+     * The id Keycloak assigned to what [create] created, or null on `409 Conflict`, which both
+     * callers handle themselves. Any other non-created status throws, naming [what].
      */
     private fun createdId(
         what: String,
@@ -129,13 +128,10 @@ class KeycloakManager(
 
     /**
      * The subject of the user registered under [email] while they still have to activate, and null
-     * when there is no such user or they have activated already. The login identity is the email,
-     * so that is what a user is searched by.
+     * when there is no such user or they have activated. The email is the login identity.
      *
-     * This is what makes a resent registration email safe to offer to anyone who asks for one: an
-     * address that is not waiting for the link is never sent one, so the endpoint cannot be turned
-     * into a way to mail a stranger, and a user who has finished the flow cannot be sent back into
-     * it by somebody else.
+     * This makes a resent registration email safe to offer to anyone: an address that is not
+     * waiting for the link is never sent one, so the endpoint cannot mail a stranger.
      */
     fun findPendingActivation(email: String): String? =
         keycloak
@@ -168,9 +164,9 @@ class KeycloakManager(
             ?.id
 
     /**
-     * Compensates a registration that failed after the Keycloak objects were created: the DB side
-     * rolls back, so without this the email/name would stay stuck as "taken". Cleanup errors are
-     * logged, not thrown, so the original failure still surfaces to the caller.
+     * Compensates a registration that failed after the Keycloak objects were created. The database
+     * side rolls back, so without this the email and name would stay taken. Cleanup errors are
+     * logged, not thrown, so the original failure still reaches the caller.
      */
     fun deleteUserAndGroup(
         userId: String,
@@ -195,9 +191,9 @@ class KeycloakManager(
     }
 
     /**
-     * Idempotent, and failures are logged rather than thrown with every step still attempted, so a
-     * partial outage removes what it can. Returns whether nothing of the group is left behind - the
-     * wipe checks this before it deletes the database rows a retry would need.
+     * Idempotent. Failures are logged rather than thrown and every step is attempted, so a partial
+     * outage removes what it can. Returns whether nothing of the group is left behind, which the
+     * wipe checks before it deletes the rows a retry would need.
      */
     fun deleteGroupWithMembers(name: String): Boolean {
         val groupId = findGroupId(name)

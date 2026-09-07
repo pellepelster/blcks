@@ -46,9 +46,9 @@ data class LogRecord(
 )
 
 /**
- * Nothing here connects at construction time and nothing is scheduled, so the manager needs no
- * openapi-profile guard the way [de.solidblocks.caddy.CaddyManager]'s callers do. A warmup or
- * health ping added later would need one.
+ * Nothing here connects at construction time and nothing is scheduled, so this manager needs no
+ * openapi-profile guard, unlike [de.solidblocks.caddy.CaddyManager]'s callers. A warmup or health
+ * ping added later would need one.
  */
 class VictoriaLogsManager(
     url: String,
@@ -68,9 +68,9 @@ class VictoriaLogsManager(
         "Basic " + Base64.getEncoder().encodeToString("$username:$password".toByteArray(Charsets.UTF_8))
 
     /**
-     * Runs a LogsQL [query], which must carry a `stats` pipe, over `[start, end)` bucketed
-     * by [step]. Buckets without matching records are absent from the result rather than
-     * zero, so callers that need a dense grid fill the gaps themselves.
+     * Runs a LogsQL [query], which has to carry a `stats` pipe, over `[start, end)` bucketed by
+     * [step]. A bucket without matching records is absent rather than zero, so a caller that needs
+     * a dense grid fills the gaps.
      */
     fun statsQueryRange(
         query: String,
@@ -93,9 +93,9 @@ class VictoriaLogsManager(
         )
 
     /**
-     * The records a LogsQL [query] matches in `[start, end)`, in whatever order the query's own
-     * pipes leave them - the store sorts nothing on its own. [limit] and [offset] page through
-     * the result; either is left to the store's default when null.
+     * The records a LogsQL [query] matches in `[start, end)`, in the order the query's own pipes
+     * leave them, because the store sorts nothing. [limit] and [offset] page through the result,
+     * and either falls back to the store's default when null.
      */
     fun query(
         query: String,

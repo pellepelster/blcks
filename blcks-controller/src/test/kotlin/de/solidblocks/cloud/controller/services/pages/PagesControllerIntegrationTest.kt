@@ -48,12 +48,12 @@ import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 /**
- * End to end: a created page service is published with `hugo deploy` (installed via
- * mise, see mise.toml) through the S3 compatible API, landing in the filesystem
- * storage backend. Uses the production S3 wiring ([S3Configuration], including its
- * security chain for the `/s3` path tree) and the application's `PageBucketAccessCallback`,
- * so the `<tenant name>-<environment name>-<page service name>` bucket convention and the per-page
- * credentials created with the service are exercised for real.
+ * End to end: a created page service is published with `hugo deploy` (installed by mise, see
+ * mise.toml) through the S3 compatible API into the filesystem storage backend.
+ *
+ * Uses the production S3 wiring ([S3Configuration] with its security chain for `/s3`) and the
+ * application's `PageBucketAccessCallback`, so the bucket naming and the per-page secrets are
+ * exercised for real.
  */
 @Tag("integration")
 @Testcontainers

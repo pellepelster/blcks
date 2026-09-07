@@ -21,12 +21,11 @@ object TestDestroyContext : ProvisionerDestroyContext {
 }
 
 /**
- * Resolves every lookup to [runtime] - what a block that looks up the one machine it applies to
- * needs, without a lookup provider for that machine's type.
+ * Resolves every lookup to [runtime], which is what a block that looks up the one machine it
+ * applies to needs, without a lookup provider for that machine's type.
  *
  * [others] answers the lookup types a block resolves besides the machine, by the class of the
- * lookup it is handed. A class mapped to null resolves to nothing, which is how a test says that
- * the resource behind it is gone.
+ * lookup. A class mapped to null resolves to nothing, which says the resource is gone.
  */
 class TestRuntimeContext(
     private val runtime: Any,

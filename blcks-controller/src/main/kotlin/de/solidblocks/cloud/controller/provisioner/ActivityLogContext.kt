@@ -8,12 +8,10 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 
 /**
  * Writes what a provisioning run does into [entity]'s activity log: the orchestration's own lines
- * ("will create …", "applying …") and whatever the resource provisioners report through their
- * context.
+ * and whatever the resource provisioners report through their context.
  *
- * [indent] becomes the log's parent/child tree - an indented context's lines hang under the last
- * line its parent wrote - so a run reads as one nested entry rather than a flat list. There is no
- * indentation depth to carry: the tree is the nesting.
+ * [indent] becomes the log's parent and child tree, so an indented context's lines hang under the
+ * last line its parent wrote and a run reads as one nested entry.
  *
  * ```
  * planning changes for resource group app
@@ -23,11 +21,10 @@ import io.github.oshai.kotlinlogging.KotlinLogging
  *     waiting for creation of server 'tenant1-default-app-x1'
  * ```
  *
- * A recurring diff would otherwise fill the log with runs that found nothing to do, so a context
- * can be [buffered]: its lines are held until something worth recording appears - a warning, an
- * error, or an explicit [flush] once the diff found changes - and [discard]ed otherwise. The apply
- * phase logs unbuffered: it only runs when there are changes, and its progress should show while
- * it happens rather than after it finished.
+ * A recurring diff would fill the log with runs that found nothing, so a context can be
+ * [buffered]: its lines are held until a warning, an error or an explicit [flush] appears, and
+ * [discard]ed otherwise. The apply phase logs unbuffered, because it runs only when there are
+ * changes and its progress should show while it happens.
  *
  * Not thread safe: a run writes its lines in order, one after the other.
  */

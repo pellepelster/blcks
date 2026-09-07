@@ -12,10 +12,9 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Service
 
 /**
- * Receives the ansible events POSTed by the `http_notify` callback plugin during
- * provisioning runs. Every event is recorded raw against the deployment and run its metadata
- * names, and nowhere else: a run's play-by-play belongs to the run, not to the activity log,
- * which records what someone did to the environment.
+ * Receives the ansible events the `http_notify` callback plugin posts during a provisioning run.
+ * Every event is recorded raw against the deployment and run its metadata names. A run's
+ * play-by-play belongs to the run, not to the activity log.
  */
 @Service
 class AnsibleEventsService(
@@ -43,10 +42,9 @@ class AnsibleEventsService(
     }
 
     /**
-     * Whether the deployment's most recent recorded run went through: null when no run was ever
-     * recorded, false when its recap reported a failed or unreachable host - or when there is no
-     * recap at all, which is a run that died before finishing - and true only for a clean recap.
-     * A run with several plays has several recaps; all of them have to be clean.
+     * Whether the deployment's last recorded run went through: null when none was recorded, false
+     * when a recap reported a failed or unreachable host or when there is no recap, and true for a
+     * clean recap. A run with several plays has several recaps, and all have to be clean.
      */
     fun lastRunSuccessful(deploymentResourceId: DeploymentResourceId): Boolean? {
         val events = ansibleEventsRepository.listLatestRun(deploymentResourceId)
@@ -68,10 +66,9 @@ class AnsibleEventsService(
     }
 
     /**
-     * An event belongs to a run of a deployment, and the run says so in its metadata - under the
-     * keys [AnsibleRun] writes, so the two sides cannot drift. Without both ids there is nothing to
-     * file it under, so it is reported rather than stored: the run was built without a target,
-     * which is a fault in whatever built it.
+     * An event belongs to a run of a deployment, which the run says in its metadata under the keys
+     * [AnsibleRun] writes. Without both ids there is nothing to file it under, so it is reported
+     * rather than stored: the run was built without a target.
      */
     private fun record(
         serverName: ServerName,

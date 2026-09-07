@@ -12,11 +12,10 @@ import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter
 
 /**
- * Minimal real-HTTP security setup for the ansible events endpoint.
- * [de.solidblocks.cloud.backend.BackendServiceTestConfiguration] excludes all security
- * auto-configuration and the security package; `@EnableWebSecurity` here restores the
- * FilterChainProxy and the `@AuthenticationPrincipal` resolver for this test's context
- * only, so the real per-server api-secret filter is exercised over HTTP.
+ * A minimal real-HTTP security setup for the ansible events endpoint.
+ * [de.solidblocks.cloud.backend.BackendServiceTestConfiguration] excludes the security package, so
+ * `@EnableWebSecurity` here restores the FilterChainProxy and the `@AuthenticationPrincipal`
+ * resolver for this context alone, and the real per-server api-secret filter runs over HTTP.
  */
 @TestConfiguration
 @EnableWebSecurity

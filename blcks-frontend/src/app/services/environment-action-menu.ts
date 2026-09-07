@@ -10,14 +10,13 @@ import {
 } from '../api';
 
 /**
- * What every action that asks for its environment in its own menu shares (FRONTEND.md, "An
- * action asks for its environment in its own menu"): the menu that opens on the toggle and
- * closes on a click outside, the environments read when it opens, the entry the reader chose and
- * the dialog that confirms it, and the request that follows.
+ * What every action that asks for its environment in its own menu shares (FRONTEND.md, "An action
+ * asks for its environment in its own menu"): the menu that opens on the toggle and closes on a
+ * click outside, the environments read when it opens, the chosen entry and its dialog, and the
+ * request that follows.
  *
- * What differs is [C] - what the menu says about each environment - which the subclass builds in
- * {@link plan}, and the request itself. The host bindings stay on the component: a nested
- * `btn-group` so bootstrap joins the borders, a document click and Escape for the menu.
+ * What differs is [C], what the menu says about each environment, which the subclass builds in
+ * {@link plan}, and the request itself. The host bindings stay on the component.
  */
 @Directive()
 export abstract class EnvironmentActionMenu<C extends { environmentId: string }> {

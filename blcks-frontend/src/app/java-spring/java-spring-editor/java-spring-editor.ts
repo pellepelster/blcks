@@ -5,13 +5,12 @@ import { ServiceEditor } from '../../services/service-editor/service-editor';
 import { ServiceLoader, ServiceSaver } from '../../services/editable-service';
 
 /**
- * Editor for services of type `java-spring`: hosts the generic {@link ServiceEditor} scoped to
- * the type, reading and saving through the java-spring endpoints.
+ * The editor for services of type `java-spring`: it hosts the generic {@link ServiceEditor} scoped
+ * to the type, reading and saving through the java-spring endpoints.
  *
- * The jar selection, the ports, the logging switch and the links are editable - the name is
- * immutable. The
- * jar's bytes never travel through here: the artifact control uploads them to the artifacts
- * endpoint itself, and saving only records which of the stored generations the service runs.
+ * The jar selection, the ports, the logging switch and the links are editable; the name is not. The
+ * jar's bytes never travel through here: the artifact control uploads them itself, and saving
+ * records which stored generation the service runs.
  */
 @Component({
   selector: 'blcks-java-spring-editor',

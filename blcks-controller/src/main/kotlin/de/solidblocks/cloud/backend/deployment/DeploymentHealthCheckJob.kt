@@ -21,17 +21,16 @@ import org.springframework.stereotype.Component
 import java.util.UUID
 
 /**
- * Asks the service type whether what it rolled out answers. The check itself belongs to the
- * manager of the type - only it knows what a healthy instance of it says - so this job resolves
- * the manager, hands it a [SshDeploymentHealthContext], and records what it answers.
+ * Asks the service type whether what it deployed answers. The check belongs to the manager of the
+ * type, so this job resolves the manager, hands it a [SshDeploymentHealthContext] and records the
+ * answer.
  *
- * Whether the machine itself answers is a different question, and the one
- * [de.solidblocks.cloud.backend.server.ServerHealthCheckJob] answers. This job runs only after
- * that check reported the machine healthy at least once (see
- * [BaseHealthCheckJob.parentHealthAllowsRun]), so a machine that is still being provisioned does
- * not make its deployment look broken.
+ * Whether the machine answers is
+ * [de.solidblocks.cloud.backend.server.ServerHealthCheckJob]'s question. This job runs only after
+ * that check reported the machine healthy once (see [BaseHealthCheckJob.parentHealthAllowsRun]),
+ * so a machine still being provisioned does not make its deployment look broken.
  *
- * Only the types that say they have a health check get this job, see
+ * Only a type that declares a health check gets this job, see
  * [de.solidblocks.cloud.controller.service.ServiceManager.supportsHealthCheck].
  */
 @Component

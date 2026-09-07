@@ -123,10 +123,9 @@ class RegistrationServiceTest
         }
 
         /**
-         * The account is what the registration is for, and it is complete before the email is
-         * sent. A mail server that is down must therefore not cost the caller the name and the
-         * address they just took - which, before the resend existed, is exactly what it did: the
-         * registration answered with a 500 and left both taken for good.
+         * The account is what the registration is for, and it is complete before the email is sent,
+         * so a mail server that is down must not cost the caller the name and address they took.
+         * Before the resend existed, the registration answered 500 and left both taken for good.
          */
         @Test
         fun `register keeps the account when the activation email cannot be sent`() {

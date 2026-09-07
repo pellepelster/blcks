@@ -21,10 +21,7 @@ data class DeploymentLogLine(
     /** Best effort, from wherever the writer left one; null when nothing said. */
     val level: LogLevel?,
     val server: String?,
-    /**
-     * The service configuration version the record's deployment rolled out; null when the
-     * record names a deployment that is no longer there to ask.
-     */
+    /** The configuration version of the record's deployment; null when that deployment is gone. */
     val version: Int?,
 )
 
@@ -38,18 +35,17 @@ data class DeploymentLogPage(
 )
 
 /**
- * Reads the journal a deployment's machine shipped to the log store: the records the
- * vector_service role labelled with this deployment, filed under the tenant and environment the
- * machine's token names - the same pair [de.solidblocks.cloud.controller.services.javaspring.JavaSpringService]
- * mints that token for, never the root tenant the platform's own writers use.
+ * Reads the journal a deployment's server shipped to the log store: the records the vector_service
+ * role labelled with this deployment, filed under the tenant and environment the server's token
+ * names - the pair [JavaSpringService] mints it for - never the root tenant the platform's own
+ * writers use.
  *
- * A page is read newest first out of a window that ends at [page]'s `until`: the caller freezes
- * that end on its first page and hands it back for the following ones, so the offsets stay put
- * while new records arrive. [since] is the live counterpart, everything after a point in time.
+ * A page is read newest first out of a window that ends at [page]'s `until`. The caller freezes
+ * that end on its first page and hands it back, so the offsets stay put while new records arrive.
+ * [since] is the live counterpart.
  *
- * `deploymentOnly` narrows a read to the deployment asked for. Turned off, what is left is the
- * stream key - one service in one environment - so the service's log reads across the
- * deployments it went through rather than restarting at each rollout.
+ * `deploymentOnly` narrows a read to one deployment. Turned off, the stream key is left - one
+ * service in one environment - so the log reads across the deployments the service went through.
  */
 @Component
 class DeploymentLogsService(
@@ -59,14 +55,11 @@ class DeploymentLogsService(
     private val mapper = ObjectMapper()
 
     /**
-     * Which configuration version each deployment rolled out, filled as records name one - a
-     * page is a hundred records naming a handful of deployments, so it is read far more often
-     * than it misses.
+     * The configuration version of each deployment, filled as records name one. A page of a
+     * hundred records names a handful of deployments, so it hits far more often than it misses.
      *
-     * It needs no expiry: a deployment's version is written when it is created and never moves
-     * again, so a hit cannot be stale. What it needs is a bound, because the map would
-     * otherwise grow with every deployment this controller ever showed a log of; past
-     * [MAX_CACHED_VERSIONS] it is dropped whole and filled again.
+     * No expiry is needed, because a deployment's version never moves. A bound is: past
+     * [MAX_CACHED_VERSIONS] the map is dropped whole and filled again.
      */
     private val versions = ConcurrentHashMap<DeploymentResourceId, Int>()
 
@@ -128,13 +121,11 @@ class DeploymentLogsService(
         LogsTenant(deployment.service.resourceGroup.tenant.logsAccountId, deployment.environment.logsProjectId)
 
     /**
-     * The stream the machine writes into, then the deployment within it - the deployment is a
-     * plain field, one stream per deployment would multiply streams for nothing - and the
-     * search, the one part of a query that is not a generated id.
+     * The stream the server writes into, then the deployment within it as a plain field - one
+     * stream per deployment would multiply streams for nothing - and then the search.
      *
-     * Dropping the deployment is what widens the read to the whole stream, and the stream key is
-     * the guard: it names one service in one environment under one tenant, so a query without
-     * the deployment still cannot reach another service's records, let alone another tenant's.
+     * Dropping the deployment widens the read to the whole stream. The stream key is the guard: it
+     * names one service in one environment under one tenant.
      */
     private fun filter(
         deployment: DeploymentEntity,
@@ -176,11 +167,9 @@ class DeploymentLogsService(
     private fun LogRecord.deploymentResourceId() = fields[DEPLOYMENT_FIELD]?.takeIf { it.isNotBlank() }?.let(::DeploymentResourceId)
 
     /**
-     * The version [id] rolled out, from the cache or a lookup of that one deployment; null when
-     * it names nothing the reader may see - a record's deployment field is written by a machine,
-     * so the permissions, not the field, decide what a line may report.
-     *
-     * [deployment] is the one being read, whose version the caller already holds.
+     * The version of [id], from the cache or a lookup; null when it names nothing the reader may
+     * see. A record's deployment field is written by a server, so the permissions decide what a
+     * line may report. [deployment] is the one being read, whose version the caller holds.
      */
     private fun version(
         id: DeploymentResourceId,
@@ -196,10 +185,9 @@ class DeploymentLogsService(
     }
 
     /**
-     * Nobody agrees where a level goes, so all three places are tried in turn: a field the
-     * writer shipped, then a level inside a json message, then the journal's own priority -
-     * the only one a plain text line has. A source that says nothing is not an error, it is
-     * the next source's turn, and a record that carries none has no level.
+     * Nobody agrees where a level goes, so all three places are tried: a field the writer shipped,
+     * a level inside a json message, then the journal's priority, which is all a plain text line
+     * has. A record that carries none has no level.
      */
     private fun LogRecord.level(): LogLevel? =
         LEVEL_FIELDS.firstNotNullOfOrNull { fields[it]?.let(LogLevel::ofWord) }
@@ -208,8 +196,7 @@ class DeploymentLogsService(
 
     /**
      * A writer logging json puts the level in the message. The store flattens nested json on
-     * ingest, which is why the same dotted name is looked up both ways: as the key it became
-     * there, and as the path it still is here.
+     * ingest, so the dotted name is looked up both as a key and as a path.
      */
     private fun String.jsonLevel(): LogLevel? {
         if (!trimStart().startsWith("{")) return null

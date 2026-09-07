@@ -2,12 +2,10 @@
  * The hues a chart paints its series in, shared by every metrics tab.
  *
  * A canvas cannot read css custom properties, so these constants are the source of truth rather
- * than a mirror of a `--chart-*` variable that could drift, and the html legend beside a chart is
- * fed the same values - which is what keeps legend and canvas in step.
+ * than a mirror of a `--chart-*` variable, and the html legend gets the same values.
  *
- * They live here, and not beside one tab, because a machine's cpu modes and a page's client
- * families are the same problem: a fixed set of parts that each want a hue of their own. Two
- * copies of one validated palette can disagree; this one cannot.
+ * Here rather than beside one tab, because a server's cpu modes and a page's client families are
+ * the same problem: a fixed set of parts that each want a hue of their own.
  */
 
 /** A hue of the categorical palette, named by what it looks like rather than by what uses it. */

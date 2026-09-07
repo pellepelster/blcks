@@ -17,14 +17,13 @@ import java.time.OffsetDateTime
 import java.util.UUID
 
 /**
- * Shared storage shape of `entity_status` and `entity_health`: append-only
- * (id, entity, value, timestamp) rows, where reads only ever want an entity's newest
- * rows. Subclasses own the value vocabulary and the mapping to their entity type.
+ * The shared shape of `entity_status` and `entity_health`: append-only (id, entity, value,
+ * timestamp) rows, where a read wants an entity's newest rows. Subclasses own the value vocabulary
+ * and the mapping to their entity type.
  *
- * The public members are explicitly `open`: the subclasses are `@Repository` beans that
- * Spring wraps in CGLIB proxies, and the allopen(spring) plugin only opens members of
- * annotated classes - a final getter here would run on the uninitialized proxy instance
- * and return null instead of delegating to the target bean.
+ * The public members are explicitly `open`. The subclasses are `@Repository` beans Spring wraps in
+ * CGLIB proxies, and the allopen(spring) plugin opens members of annotated classes only, so a final
+ * getter here would run on the uninitialized proxy and return null.
  */
 abstract class TimelineRepository<R : Record>(
     open val dsl: DSLContext,
@@ -37,20 +36,18 @@ abstract class TimelineRepository<R : Record>(
 ) {
     /**
      * The alias [latestPerEntity] joins under, for reading its columns off a fetched record. The
-     * derived table carries this alias and the same column names, so a field taken from here
-     * resolves against the joined row.
+     * derived table carries this alias and the same column names.
      */
     open val latestFields: Table<R> = table.`as`(alias)
 
     /**
-     * Derived table holding exactly the newest row of the entity in [key], for repositories to
-     * LEFT JOIN in their list() queries instead of issuing a per-row lookup (N+1). Join it with
-     * `on(DSL.trueCondition())` - a lateral join carries its join key in the correlated `where`.
+     * A derived table holding the newest row of the entity in [key], to LEFT JOIN in a list()
+     * query instead of a per-row lookup. Join it with `on(DSL.trueCondition())`, because a lateral
+     * join carries its key in the correlated `where`.
      *
-     * Correlating on [key] is what keeps it cheap: Postgres runs the subselect once per outer row,
-     * walking idx_<table>_entity_timestamp_id down from that entity's newest row and stopping after
-     * one. A window function cannot take the outer key, so ranking the whole table was the only way
-     * it could answer, on every list and every get.
+     * Correlating on [key] keeps it cheap: Postgres runs the subselect once per outer row, walking
+     * idx_<table>_entity_timestamp_id down from that entity's newest row. A window function cannot
+     * take the outer key and would rank the whole table.
      */
     open fun latestPerEntity(key: Field<UUID?>): Table<*> =
         lateral(

@@ -19,16 +19,15 @@ export function toErrorMessages(
 }
 
 /**
- * Renders the general (non-field) errors of a form as a danger alert. Field
- * errors are surfaced inline by {@link Input}; everything else lands here.
+ * Renders the general errors of a form as a danger alert. {@link Input} surfaces the field errors
+ * inline; everything else lands here.
  *
- * A form without inputs - a wizard of choices - has nowhere to show a field error
- * inline, so it sets [includeFieldErrors] and every error lands here.
+ * A form without inputs, such as a wizard of choices, has nowhere to show a field error inline, so
+ * it sets [includeFieldErrors].
  *
- * A host that knows which fields it renders passes them as [inlineFields]. An error
- * naming any other field has nowhere to appear - the field is inside a list item, or
- * the whole list - and would otherwise be swallowed, leaving a refused save looking
- * like nothing happened. Left unset, every field error counts as rendered inline.
+ * A host that knows which fields it renders passes them as [inlineFields]. An error naming any
+ * other field has nowhere to appear and would be swallowed, leaving a refused save looking like
+ * nothing happened. Left unset, every field error counts as rendered inline.
  */
 @Component({
   selector: 'blcks-form-errors',

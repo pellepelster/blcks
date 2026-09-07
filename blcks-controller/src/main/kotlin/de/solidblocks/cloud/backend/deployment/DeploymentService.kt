@@ -44,32 +44,27 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * A deployment targets a service at one of its configuration versions into an environment, and runs
- * on the machines that environment's copy of the service is placed on.
+ * A deployment targets a service at one of its configuration versions into an environment, and
+ * runs on the servers the service/environment pair is placed on.
  *
- * The pair is a row of its own
- * ([de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentEntity]), created here by its
- * first deployment. It owns what outlives a single rollout - the placement, and the secrets the
- * service's clients already hold - so a redeployment finds them rather than making new ones.
+ * The pair ([de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentEntity]) is made by
+ * its first deployment and owns what outlives one deployment: the placement, and the secrets the
+ * service's clients hold. A redeployment finds them rather than making new ones.
  *
- * The placement is held there and nowhere else. The first deployment that needs a machine creates
- * it and fills a slot of the pair; every later rollout reads the placement, and writes one
- * deployment instance for each slot to record which machine it ran on. So a service stays on its
- * machines in an environment even across a gap - taken down and put back, it returns to the ones it
- * had rather than being given others.
+ * The placement lives there and nowhere else. The first deployment that needs a server creates it
+ * and fills a slot of the pair; every later one reads the placement and writes one deployment
+ * instance per slot. So a service returns to the servers it had, even after a gap.
  *
- * A pair fills exactly one slot today, so a deployment has one instance. The schema holds more.
+ * A pair fills one slot today, so a deployment has one instance. The schema holds more.
  *
- * The version is the whole of what a deployment says about the service: the settings and the
- * artifact both live in that version's configuration document, so there is nothing else to
- * reference.
+ * The version is all a deployment says about the service: settings and artifact both live in that
+ * version's configuration document.
  */
 @Service
 class DeploymentService(
     private val deploymentsRepository: DeploymentsRepository,
     private val serviceService: ServiceService,
-    // lazy: the registry holds the managers, and PagesService is one of them and depends on
-    // this service - eager injection would be a cycle
+    // lazy: PagesService is in the registry and depends on this service - a cycle if eager
     @param:Lazy private val serviceManagerRegistry: ServiceManagerRegistry,
     private val serverService: ServerService,
     private val serverTypeService: ServerTypeService,
@@ -99,8 +94,7 @@ class DeploymentService(
     ): List<DeploymentEntity> = deploymentsRepository.list(service, permissions)
 
     /**
-     * Every deployment that has not been superseded, i.e. the currently deployed state of
-     * each service. Callers needing this for many services at once should use it once and
+     * Every deployment that has not been superseded: what each service runs now. Call it once and
      * index the result rather than looking up per service.
      */
     fun listActive(permissions: ResourcePermissions): List<DeploymentEntity> = deploymentsRepository.activeDeployments(permissions)
@@ -111,10 +105,7 @@ class DeploymentService(
         permissions: ResourcePermissions,
     ): List<DeploymentEntity> = deploymentsRepository.activeDeployments(service, permissions)
 
-    /**
-     * Every deployment the tenant currently runs, whatever service it belongs to. One read for a
-     * caller that would otherwise look up a deployment per service of a list.
-     */
+    /** Every deployment the tenant runs now, whatever service it belongs to. One read for a list. */
     fun listActive(
         tenant: TenantId,
         permissions: ResourcePermissions,
@@ -126,10 +117,8 @@ class DeploymentService(
     ): DeploymentEntity? = deploymentsRepository.get(id, permissions)
 
     /**
-     * The service/environment pair, or null while the service has never been deployed into the
-     * environment. The pair owns what outlives a rollout - the placement and the secrets - and this
-     * service owns the row, so a caller that needs the pair asks here rather than for the
-     * repository.
+     * The service/environment pair, or null while the service was never deployed into the
+     * environment. Ask here rather than the repository; this service owns the row.
      */
     fun serviceEnvironment(
         service: ServiceId,
@@ -137,17 +126,16 @@ class DeploymentService(
         permissions: ResourcePermissions,
     ): ServiceEnvironmentEntity? = serviceEnvironmentsRepository.get(service, environment, permissions)
 
-    /** The deployment by the id it is known by outside the database; null when [permissions] cannot see it. */
+    /** The deployment by its resource id; null when [permissions] cannot see it. */
     fun get(
         id: DeploymentResourceId,
         permissions: ResourcePermissions,
     ): DeploymentEntity? = deploymentsRepository.get(id, permissions)
 
     /**
-     * Deploys the service into the environment, pinned to [version] - or, when none is given, to
-     * the service's current version. Versions are dense (a service is born at 0 and each saved
-     * update bumps by one), so validating against the service row suffices; the composite foreign
-     * key on the deployments table is the backstop.
+     * Deploys the service into the environment at [version], or at the service's current version.
+     * Versions are dense - 0 at creation, plus one per saved update - so the service row is enough
+     * to validate against; the composite foreign key is the backstop.
      */
     @Transactional
     fun create(
@@ -183,8 +171,7 @@ class DeploymentService(
                 entity.version
             }
 
-        // Resolved here rather than where the machine is made: it decides the provider the rollout
-        // lands at, so an unknown one has to be refused before anything is created.
+        // It decides the provider, so an unknown one is refused before anything is created.
         val resolvedServerType =
             serverType?.let {
                 serverTypeService.get(it, permissions)
@@ -193,11 +180,11 @@ class DeploymentService(
                     )
             }
 
-        // Redeploying what is already running would supersede a healthy deployment, drain its
-        // jobs and reprovision the machine, all to arrive where the environment already is.
+        // Redeploying what already runs would supersede a healthy deployment and reprovision its
+        // server, to arrive where the environment already is.
         deploymentsRepository.activeDeployment(environment, service, permissions)?.let {
-            // Superseding it would strand the request on a row nothing reconciles, and the destroy
-            // would never run; the repository holds this against a race.
+            // Superseding it would strand the delete request on a row nothing reconciles. The
+            // repository holds this against a race.
             if (it.deletionRequested != null) {
                 throw ValidationErrorsException(
                     listOf(
@@ -228,13 +215,12 @@ class DeploymentService(
         val manager = serviceManagerRegistry.byType(entity.type)
         val configuration = serviceService.getConfiguration(service, permissions, effectiveVersion).orEmpty()
 
-        // Whether a deployment of this type runs on a machine at all is the type's own answer, and
-        // the pair is what says whether it still needs one: the machine is pinned there, so a pair
-        // that has one takes no other, whatever its deployments did since.
+        // The type says whether a deployment runs on a server; the pair says whether one is still
+        // needed, because the server is pinned there.
         val requiresServer = serviceManagerRegistry.capabilities(entity.type).requiresServer
 
-        // Where this rollout lands, answered before anything is made, so a refusal on it costs no
-        // machine. The pair is only read here; the create below is what makes it.
+        // Where this deployment lands, answered before anything is made, so a refusal costs no
+        // server. The pair is only read here.
         val placement =
             DeploymentPlacement(
                 environmentEntity,
@@ -246,20 +232,17 @@ class DeploymentService(
                 ),
             )
 
-        // What the service needs before it can run is the manager's to state, and the version the
-        // deployment would pin is what has to satisfy it - not whatever was configured since.
+        // The manager states what the service needs, and the pinned version has to satisfy it.
         manager?.validateOnDeploy(entity, configuration, placement)?.throwIfInvalid()
 
-        // The pair before the machine: the machine's own wireguard identity is scoped to the pair,
-        // so there has to be one to scope it to.
+        // The pair before the server: the wireguard identity is scoped to the pair.
         val serviceEnvironment = serviceEnvironmentsRepository.create(service, environment, permissions)
 
         val pinned = serviceEnvironment.server != null
 
         val server =
             when {
-                // A machine for a type that serves through shared infrastructure would be booted,
-                // billed and never used, so it is refused rather than quietly created.
+                // A server for a type that uses shared infrastructure would be billed and unused.
                 !requiresServer && serverType != null ->
                     throw ValidationErrorsException(
                         listOf(
@@ -292,8 +275,7 @@ class DeploymentService(
 
                 pinned -> null
 
-                // Without one the deployment would provision nothing and report that it went
-                // well, which is the one outcome nobody can see.
+                // Without one the deployment would provision nothing and report success.
                 else ->
                     throw ValidationErrorsException(
                         listOf(
@@ -306,16 +288,14 @@ class DeploymentService(
                     )
             }
 
-        // Mints what the rollout needs and the pair keeps. Before the deployment row, so a failure
-        // here leaves no deployment behind, and inside this transaction either way.
+        // Mints what the deployment needs and the pair keeps. Before the deployment row, so a
+        // failure here leaves none behind.
         manager?.beforeDeploy(serviceEnvironment, configuration, permissions)
 
         val deployment = deploymentsRepository.create(service, environment, permissions, effectiveVersion)
 
-        // What the rollout carries, beside the configuration version the row itself pins: the
-        // generation each of the pair's secrets is at now. Everything that later reads what this
-        // deployment runs reads these, so a rotation leaves it provisioning, probing and linking
-        // with the secrets its machine was actually given.
+        // Beside the pinned configuration version, the generation each of the pair's secrets is
+        // at now. Readers use these, so a rotation does not change what this deployment runs with.
         manager?.let {
             deploymentSecretService.pin(deployment.id, serviceEnvironment.id, it.secrets(serviceEnvironment, configuration))
         }
@@ -326,12 +306,10 @@ class DeploymentService(
                 "(version ${deployment.version}) in ${deployment.environment.logText()}",
         )
 
-        // The jobs follow the service/environment pair, not the single deployment: the deployment
-        // this one supersedes hands them over, so exactly one diff job runs per pair and always on
-        // the latest deployment. The handover only happens when the old jobs really stopped - a
-        // run that outlives the drain would reconcile resources this deployment now owns, so the
-        // create is rolled back instead and the caller retries. A failed drain leaves the old
-        // jobs scheduled, so the deployment that stays active keeps being reconciled.
+        // The jobs follow the pair, not one deployment: the superseded deployment hands them
+        // over, so one diff job runs per pair, always on the latest deployment. A handover only
+        // happens once the old jobs stopped; otherwise the create is rolled back and the caller
+        // retries, leaving the old jobs to keep reconciling the deployment that stays active.
         deploymentsRepository.previousDeployment(deployment.id, permissions)?.let {
             if (!jobManager.stopAndDeleteAllJobsForEntity(it)) {
                 throw DeploymentBusyException(
@@ -345,17 +323,13 @@ class DeploymentService(
     }
 
     /**
-     * Records the tenant's request to delete the deployment, and answers the row as it is now.
-     * Null when [permissions] cannot see it. Each refusal of the repository is its own error;
-     * asking twice is not one - the request stands, and the reader is told so by the row it gets
-     * back.
+     * Records the request to delete the deployment and answers the row as it is now. Null when
+     * [permissions] cannot see it. Asking twice is not an error; the request stands.
      *
-     * Once recorded, the deployment changes hands: its diff, apply and health check jobs are
-     * stopped and [DeploymentDestroyJob] is scheduled in their place. The stop is best effort - a
-     * run that outlives the drain is left to retire itself on its next fire (see
+     * Once recorded, the diff, apply and health check jobs are stopped and [DeploymentDestroyJob]
+     * takes their place. The stop is best effort: a run that outlives it retires itself (see
      * [DeploymentDiffJob.isRetired]), and the destroy takes the apply's lock so the two never run
-     * beside each other on one machine. The request is committed before any of this, so a failed
-     * stop cannot lose it.
+     * together. The request is committed first, so a failed stop cannot lose it.
      */
     fun requestDeletion(
         id: DeploymentId,
@@ -394,11 +368,9 @@ class DeploymentService(
     }
 
     /**
-     * Records that the delete went through: called by [DeploymentDestroyJob] once every resource
-     * it could remove is gone. [skipped] names what it could not remove - a resource of a type no
-     * provisioner takes down - so the log says what stays behind rather than reporting a clean
-     * removal that was not one. The deployment is history from here on, and the destroy job
-     * retires itself on its next fire.
+     * Records that the delete went through. Called by [DeploymentDestroyJob] when every resource
+     * it could remove is gone. [skipped] names what stays behind, so the log does not report a
+     * clean removal that was not one. The destroy job then retires itself.
      */
     fun markDeleted(
         deployment: DeploymentEntity,
@@ -430,16 +402,14 @@ class DeploymentService(
     ): Nothing = throw ValidationErrorsException(listOf(ErrorMessage(code, "", message)))
 
     /**
-     * The provider of the machine a rollout will run on, or null when it runs on none.
+     * The provider of the server a deployment will run on, or null when it runs on none.
      *
-     * A pair keeps the machine its first deployment chose, so a redeploy reads the provider from
-     * that machine whatever the request names. Only a first deployment reads it from the server
-     * type of the request. Neither branch makes anything, so the answer is there while a refusal
-     * still costs nothing.
+     * A pair keeps the server its first deployment chose, so a redeploy reads the provider from
+     * that server whatever the request names; only a first deployment reads it from the requested
+     * server type. Neither branch makes anything.
      *
-     * Null is "no machine and so no provider": a type that runs on shared infrastructure, or a
-     * first deployment that named no server type - which the machine decision below refuses on its
-     * own.
+     * Null means no server: a type on shared infrastructure, or a first deployment that named no
+     * server type, which the decision below refuses.
      */
     private fun provider(
         serviceEnvironment: ServiceEnvironmentEntity?,
@@ -457,10 +427,9 @@ class DeploymentService(
     }
 
     /**
-     * Only the active deployments get their jobs back after a restart - a superseded one is
-     * history, and the unique index over the active row makes this one job per service and
-     * environment. A deployment whose delete was asked for is still active, and gets the destroy
-     * job back instead; see [createJobs].
+     * Only active deployments get their jobs back after a restart; the unique index over the
+     * active row makes that one job per service and environment. A deployment with a delete
+     * request is still active and gets the destroy job instead; see [createJobs].
      */
     @PostConstruct
     fun createJobs() =
@@ -473,8 +442,7 @@ class DeploymentService(
     private fun createJobs(deployment: DeploymentEntity) {
         logger.info { "creating jobs for ${deployment.logText()}" }
 
-        // Being deleted is what the deployment does now: reconciling it would put back what the
-        // destroy removes, and a health check of it would only record that it is going away.
+        // While it is being deleted, a diff would put back what the destroy removes.
         if (deployment.deletionRequested != null) {
             jobManager.createAndScheduleJob(deployment, DeploymentDestroyJob::class.java, deploymentsConfiguration.diffCheckInterval)
             return
@@ -482,9 +450,8 @@ class DeploymentService(
 
         jobManager.createAndScheduleJob(deployment, DeploymentDiffJob::class.java, deploymentsConfiguration.diffCheckInterval)
 
-        // Only for a type that can answer: a health check job of a type without one would run
-        // every few seconds to record that it knows nothing, and `unknown` runs at the faster
-        // failed interval.
+        // Only for a type that can answer: otherwise the job records `unknown` every few seconds,
+        // at the faster failed interval.
         if (serviceManagerRegistry.byType(deployment.service.type)?.supportsHealthCheck == true) {
             jobManager.createAndScheduleJob(
                 deployment,
@@ -495,10 +462,9 @@ class DeploymentService(
     }
 
     /**
-     * Applies every active deployment on [server] now, without waiting for its next diff tick.
-     * Called when the server's own apply succeeds; the apply job re-diffs and re-checks the
-     * parent gate itself, so a deployment that has nothing to do or a server not yet healthy
-     * stays untouched.
+     * Applies every active deployment on [server] now. Called when the server's own apply
+     * succeeds. The apply job re-diffs and re-checks the parent gate, so a deployment with
+     * nothing to do stays untouched.
      */
     fun scheduleApplies(server: ServerId) {
         deploymentsRepository.activeDeployments(server, adminPermissions()).forEach {
@@ -508,18 +474,16 @@ class DeploymentService(
     }
 
     /**
-     * Whether this deployment's most recent provisioning run went through, judged by the ansible
-     * events it reported; null when none was ever recorded. Answered through the events service,
-     * which owns the recorded runs - this is the deployment-side door to that question.
+     * Whether the last provisioning run of the deployment went through, judged by its ansible
+     * events. Null when none was recorded.
      */
     fun lastProvisionerRunSuccessful(deploymentResourceId: DeploymentResourceId): Boolean? =
         ansibleEventsService.lastRunSuccessful(deploymentResourceId)
 
     /**
-     * What the deployment provisions, which is whatever the manager of its service type says a
-     * deployment of that service needs. A manager gets the deployment and nothing else: it already
-     * carries the service reference, and reading the entity back from inside a manager would make
-     * the registry's own members depend on the service that owns the registry.
+     * What the deployment provisions, as the manager of its service type states it. A manager gets
+     * the deployment and nothing else: it carries the service reference, and reading the entity
+     * back inside a manager would make the registry's members depend on this service.
      */
     fun createResourceGroup(deployment: DeploymentEntity): ResourceGroup {
         val manager =
@@ -530,20 +494,16 @@ class DeploymentService(
     }
 
     /**
-     * The credentials a provisioning run of [deployment] needs; see
-     * [ProviderCredentialsService.forDeployment].
-     *
-     * Here rather than in the jobs: [DeploymentDiffJob] and [DeploymentApplyJob] provision the same
-     * deployment and must resolve the same credentials, so they share one answer.
+     * The secrets a provisioning run of [deployment] needs; see
+     * [ProviderCredentialsService.forDeployment]. Here, not in the jobs, so [DeploymentDiffJob]
+     * and [DeploymentApplyJob] resolve the same ones.
      */
     fun credentials(deployment: DeploymentEntity): List<ProviderCredentials> = providerCredentialsService.forDeployment(deployment)
 
     /**
-     * Where a provisioning run of [deployment] reports its ansible events to. The events
-     * authenticate as the target server, so a deployment with no server has nothing to report and
-     * gets no target.
-     *
-     * Shared by [DeploymentDiffJob] and [DeploymentApplyJob], like [credentials].
+     * Where a provisioning run of [deployment] reports its ansible events. The events authenticate
+     * as the target server, so a deployment without one gets no target. Shared by
+     * [DeploymentDiffJob] and [DeploymentApplyJob], like [credentials].
      */
     fun ansibleTarget(deployment: DeploymentEntity): AnsibleTarget? {
         val server = deployment.server ?: return null

@@ -35,11 +35,10 @@ class ScopedProvisioner(
 }
 
 /**
- * Builds the [Provisioner] a job works with. The provisioners registered as beans (libvirt, the
- * secret lookup) are always there; the ones whose construction needs a credential - a hetzner
- * provisioner carries its api token - exist per run, from whatever [ProviderCredentials] the job
- * resolved for its entity. Which is the point: the token belongs to the provider of the entity
- * under provisioning, so only the job knows it.
+ * Builds the [Provisioner] a job works with. The provisioners registered as beans are always there;
+ * the ones whose construction needs a secret, such as a hetzner api token, are built per run from
+ * the [ProviderCredentials] the job resolved. The token belongs to the entity's provider, so only
+ * the job knows it.
  */
 class ProvisionerFactory(
     private val lookupProviders: List<ResourceLookupProvider<*, *>>,
@@ -49,9 +48,8 @@ class ProvisionerFactory(
     private val lastRunSuccessful: (DeploymentResourceId) -> Boolean? = { null },
 ) {
     /**
-     * The provisioner for one run. [ansibleTarget] is what the ansible provisioner reports under:
-     * the run id is minted here, because "one run" is exactly the scope of this call - a second
-     * call gets a second id, and everything one run reports shares one.
+     * The provisioner for one run. [ansibleTarget] is what the ansible provisioner reports under.
+     * The run id is minted here, because one call is one run: a second call gets a second id.
      */
     fun provisioner(
         credentials: List<ProviderCredentials> = emptyList(),

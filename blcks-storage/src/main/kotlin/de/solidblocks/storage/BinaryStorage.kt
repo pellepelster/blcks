@@ -18,10 +18,10 @@ data class BlobListEntry(
 }
 
 /**
- * Raw tenant separated binary storage. All content is streamed - implementations must not
- * buffer whole blobs in memory - and writes are atomic: a reader never observes a partially
- * written blob. A write that returned is also durable: callers commit database rows referencing
- * the blob right after, so a crash must not be able to keep the row and lose the bytes.
+ * Raw tenant separated binary storage. All content is streamed, so an implementation must not
+ * buffer a whole blob in memory, and writes are atomic, so a reader never sees a partial blob. A
+ * write that returned is durable: callers commit rows referencing the blob right after, and a
+ * crash must not keep the row and lose the bytes.
  */
 interface BinaryStorage {
     fun write(
@@ -30,10 +30,9 @@ interface BinaryStorage {
     ): BlobInfo
 
     /**
-     * Writes whatever [content] pushes into the stream it is handed, for producers that write
-     * rather than read - an archive being assembled, say. The stream is closed by the
-     * implementation; a [content] that throws leaves no blob behind and the exception reaches
-     * the caller.
+     * Writes whatever [content] pushes into the stream it is handed, for a producer that writes
+     * rather than reads. The implementation closes the stream; a [content] that throws leaves no
+     * blob behind and the exception reaches the caller.
      */
     fun write(
         path: BlobPath,
@@ -44,13 +43,12 @@ interface BinaryStorage {
     fun open(path: BlobPath): InputStream?
 
     /**
-     * At most [length] bytes of the blob starting at [offset], for a reader that wants part of
-     * it - a download resumed after an interruption, say. Null when the blob does not exist.
+     * At most [length] bytes of the blob from [offset], for a reader that wants part of it, such as
+     * a resumed download. Null when the blob does not exist.
      *
-     * The range is clamped to what the blob holds, so a length reaching past its end reads to
-     * the end instead of failing, and an offset at or past the end yields an empty stream. A
-     * caller that has to tell those apart (an HTTP range request must answer 416) stats the
-     * blob first.
+     * The range is clamped to what the blob holds, so a length past the end reads to the end and an
+     * offset at or past it gives an empty stream. A caller that has to tell those apart, such as an
+     * HTTP range request answering 416, stats the blob first.
      */
     fun openRange(
         path: BlobPath,

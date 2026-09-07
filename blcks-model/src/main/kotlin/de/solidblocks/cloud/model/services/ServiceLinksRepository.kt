@@ -11,12 +11,11 @@ import org.springframework.transaction.annotation.Transactional
 /**
  * Which services a service's configuration version links to.
  *
- * The link itself lives in the configuration document, where the editor wrote it; these rows carry
- * the same fact in columns so a foreign key can hold it - which is what stops a linked service
- * being deleted, and what keeps a link inside one tenant. `ServiceService` writes the document and
- * these rows in one transaction, so they cannot drift.
+ * The link lives in the configuration document, where the editor wrote it; these rows carry the
+ * same fact in columns, so a foreign key can hold it. That is what stops a linked service being
+ * deleted and keeps a link inside one tenant. `ServiceService` writes both in one transaction.
  *
- * Rows are never updated: a configuration version is immutable, so its links are too.
+ * Rows are never updated, because a configuration version is immutable.
  */
 @Repository
 class ServiceLinksRepository(
@@ -26,10 +25,9 @@ class ServiceLinksRepository(
     /**
      * Records that [version] of [service] links to [targets]; a version with none links none.
      *
-     * A target has to be a current service: the foreign key cannot see `deleted`, so a link to a
-     * soft-deleted service would pass it. The targets are held open until the transaction ends
-     * (see [ServicesRepository.lockCurrent]), so a delete cannot slip in between this check and
-     * the rows below.
+     * A target has to be a current service, because the foreign key cannot see `deleted`. The
+     * targets are held open until the transaction ends (see [ServicesRepository.lockCurrent]), so a
+     * delete cannot slip between the check and the rows below.
      */
     @Transactional
     fun link(
@@ -75,9 +73,8 @@ class ServiceLinksRepository(
             .mapNotNull { it.value1()?.let(::ServiceId) }
 
     /**
-     * Whether a configuration version of some service still links to [target]; deleting one that
-     * is linked is refused, because the linking service would start without what it was configured
-     * with.
+     * Whether a configuration version still links to [target]. A linked service cannot be deleted,
+     * because the linking service would start without what it was configured with.
      */
     fun isReferenced(target: ServiceId) = dsl.fetchExists(SERVICE_LINKS, SERVICE_LINKS.TARGET.eq(target.uuid))
 }

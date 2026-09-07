@@ -14,12 +14,11 @@ class AwsIamUser(
     labels: Map<String, String> = emptyMap(),
 ) : BaseLabeledInfrastructureResource<AwsIamUserRuntime>(name, dependsOn, labels) {
     /**
-     * The user's one inline policy. It carries the name of the user, because an inline policy is
-     * a document under its user rather than an object of its own: the pair is unique already, and
-     * a suffix would only be a second name to keep.
+     * The user's one inline policy, named after the user: an inline policy is a document under its
+     * user rather than an object of its own, so the pair is already unique.
      *
-     * An inline policy cannot be tagged. It is reached through its user, so it is covered by the
-     * tags of the user.
+     * An inline policy cannot be tagged, and is reached through its user, so the user's tags cover
+     * it.
      */
     val policyName = name
 

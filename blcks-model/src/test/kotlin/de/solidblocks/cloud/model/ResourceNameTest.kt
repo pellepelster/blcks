@@ -47,10 +47,9 @@ import java.util.UUID
 /**
  * What blcks calls the things it makes outside its own database - see doc/naming.md.
  *
- * Two families, and the suffix of the function says which one it is in. A name at a provider is
- * made of resource ids and carries no name a tenant chose; what a person reads travels beside it
- * as a label. A rule that changes here renames live resources, so it is pinned rather than left to
- * the call sites.
+ * Two families, and the suffix of the function says which. A name at a provider is made of resource
+ * ids and carries no chosen name; what a person reads travels beside it as a label. A rule that
+ * changes here renames live resources, so it is pinned here rather than at the call sites.
  */
 class ResourceNameTest {
     @Test

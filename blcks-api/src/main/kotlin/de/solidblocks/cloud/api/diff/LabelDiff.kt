@@ -5,16 +5,13 @@ import de.solidblocks.cloud.api.resources.BaseLabeledInfrastructureResourceRunti
 
 /**
  * The difference between the labels a resource is declared with and the ones it carries at its
- * provider: one item per key that is not there yet, no longer wanted, or holds another value.
+ * provider: one item per key that is missing, no longer wanted, or holds another value. Every
+ * provider reports drift this way, so a hetzner label and an AWS tag read alike.
  *
- * Every provider that labels its resources reports drift the same way, so a label added to a
- * resource reads alike whether it is a hetzner label or an AWS tag.
+ * A key starting with one of [ignoredLabelPrefixes] is left out, for the labels a provisioner keeps
+ * for itself, which are not declared on the resource and would read as deleted on every run.
  *
- * A key that starts with one of [ignoredLabelPrefixes] is left out of the comparison. That is for
- * the labels a provisioner keeps for itself - the hashes hetzner records what a server was created
- * with - which are not declared on the resource and would otherwise read as deleted on every run.
- *
- * A label change never asks for a recreate: a label is set on a live resource.
+ * A label change never asks for a recreate, because a label is set on a live resource.
  */
 fun createLabelDiff(
     resource: BaseLabeledInfrastructureResource<*>,

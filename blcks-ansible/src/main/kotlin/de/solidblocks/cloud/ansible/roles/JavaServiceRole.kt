@@ -83,12 +83,12 @@ data class JavaServiceRole(
         }
 
     /**
-     * The same role told the service must be absent: it stops and disables the unit and takes the
-     * caddy site away, and keeps what the service needs to run again - the application, its
-     * configuration and its account - so a later deploy starts it from what is still there.
+     * The same role told the service must be absent: it stops and disables the unit, takes the
+     * caddy site away, and keeps the application, its configuration and its account, so a later
+     * deploy starts from what is there.
      *
-     * The artifact goes with the switch rather than beside it: a caller reconciling toward absent
-     * no longer holds one, and the role's undeploy path reads neither jar nor zip.
+     * The artifact goes with the switch: a caller reconciling toward absent holds none, and the
+     * role's undeploy path reads neither jar nor zip.
      */
     override val removalVars: Map<String, String> = vars + ("java_service_undeploy" to "true")
 

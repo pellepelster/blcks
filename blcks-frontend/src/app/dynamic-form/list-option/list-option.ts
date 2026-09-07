@@ -9,19 +9,16 @@ import { buildListItemGroup, optionId, optionTitle } from '../wizard-form';
 import { listItemSummary } from './list-summary';
 
 /**
- * Renders a list option as a stack of cards. Each card is one item (a group of
- * the option's sub-options); new items are added through a modal dialog and
- * removed via a per-card delete button.
+ * Renders a list option as a stack of cards, one card per item, which is a group of the option's
+ * sub-options. A modal dialog adds an item and a per-card button removes one.
  *
- * An item may carry lists of its own (`option.lists`), which render inside its card - a
- * database's users under the database. The dialog asks only for `option.options`, so adding
- * a database never opens a second dialog on top of the first: its users are added afterwards,
- * from the card.
+ * An item may carry lists of its own (`option.lists`), which render inside its card. The dialog
+ * asks for `option.options` alone, so adding a database opens no second dialog; its users are added
+ * from the card afterwards.
  *
- * `option.minItems` and `option.maxItems` bound how many items the server takes. A full list
- * does not offer the dialog, since adding could only fail. A short list keeps its delete
- * buttons and says what it is short of instead: where the maximum is one, removing the item
- * is the only way to replace it, and a blocked delete would leave the value unchangeable.
+ * `option.minItems` and `option.maxItems` bound how many items the server takes. A full list offers
+ * no dialog, because adding could only fail. A short list keeps its delete buttons and says what it
+ * is short of, because with a maximum of one, removing is the only way to replace.
  */
 @Component({
   selector: 'blcks-list-option',

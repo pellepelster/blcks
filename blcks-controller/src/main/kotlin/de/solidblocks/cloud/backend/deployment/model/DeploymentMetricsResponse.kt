@@ -4,10 +4,9 @@ import de.solidblocks.cloud.backend.deployment.DeploymentMetrics
 import java.time.Instant
 
 /**
- * What a deployment's machine was doing over one window. Every chart is on [buckets] - the start
- * of each, oldest first, on the grid a page's metrics share - so the view renders one axis for all
- * of them; [stepSeconds] is the bucket width, which is what picks the resolution of the labels on
- * it.
+ * What a deployment's server was doing over one window. Every chart is on [buckets], the start of
+ * each, oldest first, on the grid a page's metrics share, so the view renders one axis for all of
+ * them. [stepSeconds] is the bucket width, which picks the resolution of the labels.
  */
 data class DeploymentMetricsResponse(
     val range: String,

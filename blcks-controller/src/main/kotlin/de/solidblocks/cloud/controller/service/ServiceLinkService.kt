@@ -107,16 +107,15 @@ class ServiceLinkService(
     }
 
     /**
-     * The links of [service] that a rollout at [placement] could not resolve.
+     * The links of [service] that a deployment at [placement] could not resolve.
      *
-     * A link publishes the address of the target's machine (see `linkVariableValues`), and that
-     * address only routes from a machine in the same environment at the same provider: a private
-     * network belongs to one provider, and an environment does not reach into another. A link
-     * across either boundary gives the linking service a host that it cannot open.
+     * A link publishes the address of the target's server (see `linkVariableValues`), which routes
+     * only from a server in the same environment at the same provider. A link across either
+     * boundary gives the linking service a host it cannot open.
      *
-     * Neither condition is a property of a service. A service reaches an environment only through a
-     * deployment, so this is answered when a rollout says where it goes, and not when the link is
-     * configured. Every link is read, so one refusal names each link that is wrong.
+     * Neither condition is a property of a service, and a service reaches an environment only
+     * through a deployment, so this is answered when a deployment says where it goes. Every link is
+     * read, so one refusal names each wrong link.
      *
      * [attribute] is the configuration attribute the links come from, which the errors name.
      */

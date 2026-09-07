@@ -39,9 +39,8 @@ private class CountingOutputStream(
 }
 
 /**
- * Writes entries into an open archive. Content is streamed rather than handed over as
- * bytes, because a takeout is as large as the service's data and nothing here may sit in
- * memory.
+ * Writes entries into an open archive. Content is streamed rather than handed over as bytes,
+ * because a takeout is as large as the service's data.
  */
 class TakeoutZipSink internal constructor(
     private val zip: ZipOutputStream,
@@ -63,11 +62,10 @@ class TakeoutZipSink internal constructor(
 
     /**
      * Opens an entry and hands [content] the stream to fill it, for a producer that writes rather
-     * than reads - the output of a command arriving as it runs. Returns the bytes it wrote, which
-     * is the only place they can be counted: the archive knows the compressed size, not this one.
+     * than reads. Returns the bytes it wrote, the only place they can be counted, because the
+     * archive knows the compressed size.
      *
-     * [compress] off stores the entry as it arrives. Content a producer already compressed gains
-     * nothing from being deflated a second time, and pays for it in cpu on every byte.
+     * [compress] off stores the entry as it arrives, for content a producer already compressed.
      */
     fun stream(
         name: String,
@@ -106,9 +104,8 @@ class TakeoutZipSink internal constructor(
     }
 
     /**
-     * Entry names come from data the tenant uploaded, and an archive is extracted on
-     * someone else's machine - an absolute or climbing path is the zip-slip that writes
-     * outside the extraction directory.
+     * Entry names come from data the tenant uploaded, and an archive is extracted elsewhere. An
+     * absolute or climbing path is the zip-slip that writes outside the extraction directory.
      */
     private fun validName(name: String): String {
         require(name.isNotBlank()) { "zip entry name must not be blank" }
@@ -119,9 +116,9 @@ class TakeoutZipSink internal constructor(
 }
 
 /**
- * Assembles the archive into [target] and hands [block] a sink to fill it. Writing into a
- * stream rather than a file is what lets the archive go straight into the blob store, which
- * discards it if [block] fails - so nothing here has to clean up after a failure.
+ * Assembles the archive into [target] and hands [block] a sink to fill it. Writing into a stream
+ * rather than a file lets the archive go straight into the blob store, which discards it if [block]
+ * fails, so nothing here cleans up.
  */
 fun writeTakeoutZip(
     target: OutputStream,

@@ -77,10 +77,9 @@ class JobManagerTest
         }
 
         /**
-         * The drain pauses the group to empty it, and quartz remembers that against the group
-         * rather than against the jobs: a trigger scheduled into it afterwards is stored paused
-         * and never fires. That is what a deployment's destroy job is - scheduled into the group
-         * its diff job was just drained from - and a superseding deployment's diff job too.
+         * The drain pauses the group to empty it, and quartz holds that against the group rather
+         * than the jobs, so a trigger scheduled into it afterwards is stored paused and never
+         * fires. A deployment's destroy job and a superseding deployment's diff job are both that.
          */
         @Test
         fun `a job scheduled after a drain of the same group still runs`(modelTestbed: ModelTestbed) {

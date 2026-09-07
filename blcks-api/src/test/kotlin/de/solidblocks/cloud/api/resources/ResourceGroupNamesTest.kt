@@ -6,9 +6,8 @@ import org.junit.jupiter.api.Test
 
 /**
  * A resource is identified in its group by its type and its name: that is what a lookup resolves
- * against, and what a resource that scopes something by name - the ansible role markers on a
- * machine, for one - hands to whatever it scopes. Two resources of one type and name are
- * therefore not two resources at all, and a group that holds both is a bug where it is built.
+ * against, and what a resource that scopes something by name hands on. Two resources of one type
+ * and name are therefore one resource, and a group holding both is a bug where it is built.
  */
 class ResourceGroupNamesTest {
     private class MachineRuntime : BaseInfrastructureResourceRuntime()

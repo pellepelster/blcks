@@ -16,24 +16,20 @@ import org.springframework.stereotype.Component
 import java.util.UUID
 
 /**
- * Health check for environments: an environment is healthy while the bucket it backs up to is in
- * the account.
+ * An environment is healthy while the bucket it backs up to is in the account.
  *
- * The environment has no endpoint of its own to probe - its servers are checked individually -
- * but it does own one thing that can go missing behind the controller's back: the bucket its own
- * apply made. A service type that always backs up cannot run without it, so an environment that
- * lost it is not a working environment, and the entities under it wait for their parent's first
- * healthy result before they check themselves (see [BaseHealthCheckJob]).
+ * The environment has no endpoint to probe - its servers are checked individually - but the bucket
+ * its own apply made can go missing behind the controller's back. A service type that always backs
+ * up cannot run without it, and the entities under the environment wait for its first healthy
+ * result (see [BaseHealthCheckJob]).
  *
- * An installation with no AWS account registered provisions no bucket for any environment, so
- * there is nothing to miss and the environment is healthy. See [EnvironmentDiffJob] for the same
- * reasoning on status. An environment that has not been provisioned with its bucket yet is healthy
- * for the same reason - see [EnvironmentService.provisionedBackupBucket], which is what separates
- * that from the loss this check reports.
+ * An installation with no AWS account provisions no bucket, so there is nothing to miss and the
+ * environment is healthy; see [EnvironmentDiffJob] for the same reasoning on status. So is an
+ * environment not yet provisioned with its bucket - see
+ * [EnvironmentService.provisionedBackupBucket].
  *
- * A loss is reported on the second miss rather than the first. The bucket answers for itself, and
- * S3 takes an answer back moments after giving it, so one miss is `unknown` - a warning a tenant
- * is not asked to act on - and only a miss that survives the next check is `unhealthy`.
+ * A loss is reported on the second miss: S3 takes an answer back moments after giving it, so one
+ * miss is `unknown` and only a miss that survives the next check is `unhealthy`.
  */
 @Component
 class EnvironmentHealthCheckJob(
@@ -77,11 +73,9 @@ class EnvironmentHealthCheckJob(
             } else {
                 logger.info { "${entity.logText()} has no ${bucket.logText()}" }
 
-                // A bucket that really went missing stays missing, and this is the reading a
-                // tenant sees as an error - so the first miss says only that it could not be
-                // told, and the check runs again at the faster failed cadence a miss already
-                // schedules. A second one is the loss. The lookup itself confirms an absence
-                // before reporting one, so reaching here twice is not S3 flapping.
+                // A bucket that went missing stays missing, so the first miss reports only that
+                // it could not be told and the check runs again at the faster failed cadence. A
+                // second miss is the loss; the lookup confirms an absence before reporting one.
                 if (entityHealthService.latest(entity)?.status == HealthStatus.unknown) {
                     HealthStatus.unhealthy
                 } else {

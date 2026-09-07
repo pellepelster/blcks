@@ -7,15 +7,13 @@ import {
 } from '../../deployments/deployment-metrics/deployment-metrics';
 
 /**
- * The "Metrics" tab a service type's view hosts: what the machine running the service reports,
- * read from the deployment it currently runs as. The readings are the host's, so this is the same
- * chart set - and the same {@link DeploymentMetrics} - the deployment's own page shows, reached
- * here because "how is my service doing" is a question about the service, not about a rollout the
- * reader never named.
+ * The "Metrics" tab a service type's view hosts: what the server running the service reports, read
+ * from the deployment it runs as. The readings are the host's, so this is the same chart set and
+ * the same {@link DeploymentMetrics} the deployment's own page shows, reached here because the
+ * question is about the service.
  *
- * All this adds is the route's service and the type whose metric config is read: the view takes
- * them from there, offering the environment as a choice because a service can run in more than
- * one at once.
+ * All this adds is the route's service and the type whose metric config is read, and it offers the
+ * environment as a choice, because a service can run in several at once.
  */
 @Component({
   selector: 'blcks-service-metrics',

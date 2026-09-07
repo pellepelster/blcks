@@ -10,11 +10,8 @@ import org.springframework.stereotype.Component
 import java.util.UUID
 
 /**
- * The one service touching [EntityHealthRepository] for every entity type - like the status
- * it stores, health is the entity-agnostic concern, so the CLAUDE.md rule that a service owns
- * exactly one entity's repository does not apply.
- *
- * Unlike status, health rows survive a restart: nothing wipes them on boot.
+ * The one service touching [EntityHealthRepository] for every entity type, because health is the
+ * entity-agnostic concern. Unlike status, health rows survive a restart.
  */
 @Component
 class EntityHealthService(
@@ -37,9 +34,9 @@ class EntityHealthService(
     ) = repository.updateStatus(id, status)
 
     /**
-     * Records the health and, when it actually changed, appends an activity log entry - the
-     * counterpart of [de.solidblocks.cloud.backend.status.EntityStatusService.updateStatus].
-     * The first health of an entity is skipped: it is the check starting to run, not a change.
+     * Records the health and, when it changed, appends an activity log entry, like
+     * [de.solidblocks.cloud.backend.status.EntityStatusService.updateStatus]. The first health of
+     * an entity is skipped, because it is the check starting rather than a change.
      */
     fun updateStatus(
         entity: Entity<*>,

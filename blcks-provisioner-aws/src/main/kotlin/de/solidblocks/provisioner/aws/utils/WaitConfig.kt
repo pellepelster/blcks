@@ -10,17 +10,15 @@ data class WaitConfig(
 )
 
 /**
- * Long enough for a streak of answers to form even when S3 flaps in between - a run of
- * consecutive answers is out of reach in a handful of iterations, and the wait ends on the
- * answer rather than on the budget.
+ * Long enough for a streak of answers to form even when S3 flaps in between, so the wait ends on
+ * the answer rather than on the budget.
  */
 val DEFAULT_WAIT = WaitConfig(60, 2.seconds)
 
 /**
  * Waits until [callback] answered [consecutiveCount] times in a row, and returns its last answer.
- * S3 answers for a bucket it has only just created inconsistently - a lookup right after the
- * create can find it, the next one not - so a single hit is not yet proof the bucket is there.
- * Null when the answers never lined up within [WaitConfig.maxIterations].
+ * S3 answers inconsistently for a bucket it has just created, so a single hit is no proof. Null
+ * when the answers never lined up within [WaitConfig.maxIterations].
  */
 suspend fun <T> WaitConfig.waitForConsecutive(
     consecutiveCount: Int = 1,
@@ -52,10 +50,8 @@ suspend fun <T> WaitConfig.waitForConsecutive(
 }
 
 /**
- * The mirror of [waitForConsecutive] for something going away: waits until [callback] came up
- * empty [consecutiveCount] times in a row. Deletion is eventually consistent the same way a
- * create is, and waiting for the resource to keep answering would wait for the opposite of what
- * a destroy is after.
+ * The mirror of [waitForConsecutive] for something going away: waits until [callback] came up empty
+ * [consecutiveCount] times in a row. A deletion is eventually consistent like a create.
  */
 suspend fun <T> WaitConfig.waitForAbsence(
     consecutiveCount: Int = 1,

@@ -28,13 +28,12 @@ sealed interface RoleMarkerReadResult {
     data object Unreachable : RoleMarkerReadResult
 
     /**
-     * A machine answered on the address, with a host key other than the one pinned for this
-     * server: it is not the machine this server was provisioned as.
+     * A machine answered with a host key other than the one pinned for this server, so it is not
+     * the machine this server was provisioned as.
      *
-     * Kept apart from [Unreachable] because waiting does not fix it. A machine of that name that
-     * blcks did not create - one left behind by a server that was deleted, one made by hand -
-     * answers every probe and passes no check, and folding that into "could not ask" leaves the
-     * server to be judged by the run before it, which succeeded against a machine that is gone.
+     * Kept apart from [Unreachable], because waiting does not fix it. A machine of that name blcks
+     * did not create answers every probe and passes no check, and folding that into "could not
+     * ask" would leave the server judged by a run against a machine that is gone.
      */
     data class WrongHostIdentity(
         val host: String,
@@ -42,10 +41,8 @@ sealed interface RoleMarkerReadResult {
 }
 
 /**
- * Reads back what a machine says was applied to it - the markers of [RoleMarkers].
- *
- * Behind an interface for the same reason the postgresql connections are: the diff reaches a
- * machine over ssh, and a test of what the diff decides has no machine to reach.
+ * Reads back what a machine says was applied to it, the markers of [RoleMarkers]. Behind an
+ * interface, because the diff reaches a machine over ssh and a test of it has no machine to reach.
  */
 interface RoleMarkerReader {
     /** The markers of [scope] on [machine], or why they could not be read. */
@@ -117,14 +114,12 @@ class SshRoleMarkerReader : RoleMarkerReader {
         private const val CONNECT_TIMEOUT_MILLIS = 5_000
 
         /**
-         * How long the read itself may take, well short of [SSHClient]'s own default.
+         * How long the read may take, well short of [SSHClient]'s default.
          *
-         * The command lists a handful of small files and is done in milliseconds, so the only way
-         * to reach this is a machine that stops answering with the channel already open - and a
-         * diff that then waits a whole minute outlives the budget a job drain gives it to stop
-         * (`JobManager.DEFAULT_DRAIN_TIMEOUT`), because an ssh call in flight cannot be
-         * interrupted. A probe that is over long before that is what keeps a machine going away
-         * from stalling the drain.
+         * The command lists a few small files and is done in milliseconds, so only a machine that
+         * stops answering with the channel open reaches this. A diff waiting a minute would outlive
+         * the drain budget (`JobManager.DEFAULT_DRAIN_TIMEOUT`), because an ssh call in flight
+         * cannot be interrupted.
          */
         private val READ_TIMEOUT = 10.seconds
     }

@@ -85,10 +85,9 @@ class AdminApiConfigTest {
     }
 
     /**
-     * A deployed environment hands the token over in this variable, and nothing else in the
-     * repository reads the property - so the declaration looks unused and has been dropped once
-     * already. Without it the controller generates a token nobody knows and rejects every admin
-     * call, which is only visible as a warning in its log.
+     * A deployed environment hands the token over in this variable, and nothing else reads the
+     * property, so the declaration looks unused and was dropped once. Without it the controller
+     * generates a token nobody knows and rejects every admin call, with only a warning in the log.
      */
     @Test
     fun `the shipped configuration takes the admin token from the environment`() {

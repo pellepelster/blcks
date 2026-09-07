@@ -5,18 +5,14 @@ import java.time.DayOfWeek
 import java.time.LocalTime
 
 /**
- * The systemd `OnCalendar` expression of this schedule, in the form systemd.time(7) defines.
+ * The systemd `OnCalendar` expression of this schedule, as systemd.time(7) defines it. The only
+ * place that knows the syntax: a role puts the result in the var its timer reads.
  *
- * This is the only place that knows the syntax: a role puts the result in the var its timer reads,
- * and nothing else in the code writes a calendar expression.
+ * The expression always names UTC, because a timer with no zone runs in the machine's local time,
+ * so two machines in different timezones would run the job at different moments.
  *
- * The expression always names UTC, because a timer with no zone in it runs in the local time of
- * the machine. A machine that a provider hands over in a different timezone would otherwise run
- * the job at a different moment than its neighbour, and a timezone change would move every timer
- * on it.
- *
- * A timer this feeds keeps `Persistent=true`, so a machine that was off at the moment of a run
- * makes it up at the next start instead of losing it.
+ * A timer this feeds keeps `Persistent=true`, so a machine that was off makes the run up at its
+ * next start.
  */
 fun Schedule.onCalendar(): String =
     when (this) {
@@ -32,10 +28,8 @@ private fun LocalTime.hms() = "${twoDigits(hour)}:${twoDigits(minute)}:${twoDigi
 private fun twoDigits(value: Int) = value.toString().padStart(2, '0')
 
 /**
- * The day name systemd reads.
- *
- * Written out rather than taken from the locale data of the jdk: what systemd accepts must not
- * change with the locale of the machine that renders it, or with a jdk that ships different data.
+ * The day name systemd reads. Written out rather than taken from the jdk's locale data, because
+ * what systemd accepts must not change with a locale or a jdk.
  */
 private fun DayOfWeek.systemdName() =
     when (this) {

@@ -10,13 +10,11 @@ import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
 
 /**
- * Supplies the [AdminApiToken] that the admin api authenticates against.
+ * Supplies the [AdminApiToken] the admin api authenticates against.
  *
- * A deployed environment sets the token in `BLCKS_ADMIN_TOKEN`. If no token is configured, the
- * controller generates one, which is only usable by a local developer that can read it. The token
- * is a secret and must never go into the log, because the log goes to the log store. Thus the
- * token is written to [tokenPath], a file that only the process user can read, and the log gets no
- * more than that location.
+ * A deployed environment sets it in `BLCKS_ADMIN_TOKEN`. Without one the controller generates a
+ * token only a local developer can read. The token is a secret and never goes into the log, so it
+ * is written to [tokenPath], readable by the process user alone, and the log names that location.
  */
 @Configuration
 @EnableConfigurationProperties(SolidblocksAdminConfiguration::class)
@@ -37,9 +35,9 @@ class AdminApiConfig(
     }
 
     /**
-     * Writes the generated token to [tokenPath], with permissions for the owner only. A write that
-     * fails is not fatal: the controller starts, and admin calls fail until `BLCKS_ADMIN_TOKEN` is
-     * set. In all cases the token stays out of the log.
+     * Writes the generated token to [tokenPath], readable by the owner only. A failed write is not
+     * fatal: the controller starts and admin calls fail until `BLCKS_ADMIN_TOKEN` is set. The token
+     * stays out of the log either way.
      */
     private fun writeGeneratedToken(token: String) {
         val written =

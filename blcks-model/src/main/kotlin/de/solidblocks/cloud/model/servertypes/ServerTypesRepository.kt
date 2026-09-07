@@ -18,10 +18,9 @@ import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * Server types are a global catalog (not tenant-scoped), so lookups ignore the
- * [ResourcePermissions] tenant conditions the other named repositories apply and
- * every caller sees the same set. The permissions parameter is kept to satisfy
- * the [BaseNamedRepository] contract. Each server type belongs to a provider,
+ * Server types are a global catalog rather than tenant-scoped, so a lookup ignores the
+ * [ResourcePermissions] tenant conditions and every caller sees the same set. The permissions
+ * parameter satisfies the [BaseNamedRepository] contract. Each server type belongs to a provider,
  * which is joined in and hydrated onto the entity.
  */
 @Repository

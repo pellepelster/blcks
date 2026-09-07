@@ -119,9 +119,8 @@ import java.util.UUID
  * carry, the resources a provisioner takes and the lookups that address them.
  *
  * Every subject shares one uuid and one timestamp, so a test reading them side by side sees a
- * format rather than data - which is what [de.solidblocks.cloud.controller.LogTextTest] renders
- * them for, and why anything else asserting against a whole entity should take it from here
- * rather than building its own.
+ * format rather than data, which is what [de.solidblocks.cloud.controller.LogTextTest] renders them
+ * for. Anything asserting against a whole entity takes it from here.
  */
 object TestEntities {
     const val ENTITY_UUID = "0e6f7c2a-1b3d-4c5e-8f90-a1b2c3d4e5f6"

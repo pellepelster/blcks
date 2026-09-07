@@ -8,10 +8,9 @@ import java.util.HexFormat
 /**
  * Turns what a limit counts per - a client address, an email address - into an opaque key.
  *
- * Both are PII, and a bucket needs no more than "the same caller as before", so nothing beyond
- * this class holds the value: a heap dump, a thread dump or a log line of the limiter carries the
- * digest. The salt is new for every process, so a digest is comparable inside one run and means
- * nothing outside it - it cannot be looked up against a list of addresses.
+ * Both are PII, and a bucket needs no more than the same caller as before, so nothing beyond this
+ * class holds the value and a dump or a log line carries the digest. The salt is new for every
+ * process, so a digest is comparable inside one run and means nothing outside it.
  */
 class RateLimitKeys(
     private val salt: ByteArray = randomSalt(),
@@ -20,12 +19,11 @@ class RateLimitKeys(
     fun forEmail(email: String): String = digest("email:${email.trim().lowercase()}")
 
     /**
-     * IPv4 counts per address; IPv6 counts per /64, because a single client is usually given a
-     * whole prefix and would otherwise get a fresh bucket for every address in it.
+     * IPv4 counts per address, IPv6 per /64, because a client is usually given a whole prefix and
+     * would otherwise get a fresh bucket for every address in it.
      *
-     * [address] is what the servlet container reports as the peer, which is a literal and never a
-     * name. An address it cannot parse is still a key of its own - the caller keeps a limit rather
-     * than an exception.
+     * [address] is what the servlet container reports as the peer, always a literal. An address it
+     * cannot parse is still a key of its own, so the caller keeps a limit rather than an exception.
      */
     fun forAddress(address: String): String = digest("address:${normalizeAddress(address)}")
 
@@ -52,8 +50,7 @@ class RateLimitKeys(
     companion object {
         /**
          * Only a literal is handed to `InetAddress.getByName`, which asks a name server for
-         * anything else and would make a key cost a lookup. A dotted quad is one; so is anything
-         * holding a colon, which no hostname may.
+         * anything else. A dotted quad is one, and so is anything holding a colon.
          */
         private val IPV4_LITERAL = Regex("^\\d{1,3}(\\.\\d{1,3}){3}$")
         private val IPV6_LITERAL = Regex("^[0-9a-fA-F.:]*:[0-9a-fA-F.:]*$")

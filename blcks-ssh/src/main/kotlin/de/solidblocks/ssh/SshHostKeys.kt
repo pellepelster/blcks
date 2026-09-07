@@ -1,13 +1,11 @@
 package de.solidblocks.ssh
 
 /**
- * The ssh identity a machine answers with, as the two places it has to be written: into the
- * cloud-config that installs it on the machine's first boot, and into the `known_hosts` file the
- * ssh command line reads it back from.
+ * The ssh identity a machine answers with, in the two places it is written: the cloud-config that
+ * installs it on the first boot, and the `known_hosts` file the ssh command line reads.
  *
- * The identity is minted before the machine exists, so that a client knows which key to expect
- * from the very first connection and can refuse anything else. Only ed25519 keys are supported,
- * because that is the one type blcks mints.
+ * The identity is minted before the machine exists, so a client knows which key to expect from the
+ * first connection. Only ed25519 keys are supported, because that is what blcks mints.
  */
 object SshHostKeys {
     /** The key type of every host identity blcks mints, as ssh and cloud-init name it. */
@@ -15,12 +13,10 @@ object SshHostKeys {
 
     /**
      * The cloud-config keys that install [privateKey] as the machine's host key. `ssh_deletekeys`
-     * removes the keys the image generated for itself, so the machine is left with this identity
-     * only and cannot answer with one nobody knows. Publishing host keys is switched off: the
-     * identity is known already, and the console it would be published to is the provider's.
+     * removes the keys the image generated, so the machine answers with this identity alone.
+     * Publishing host keys is off, because the identity is known and the console is the provider's.
      *
-     * The result is a fragment, not a document: a caller that has more to say to cloud-init - a
-     * hostname, an account to create - puts the two together itself.
+     * A fragment, not a document: a caller with more to say to cloud-init joins the two itself.
      */
     fun cloudConfigFragment(
         privateKey: String,

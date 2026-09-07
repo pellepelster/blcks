@@ -14,11 +14,11 @@ import java.util.UUID
 /**
  * Status job for domains, reporting [DomainStatus.ok] unconditionally.
  *
- * A domain owns no provisioned infrastructure - whether its DNS actually points here is a
- * health question, answered by [DomainHealthCheckJob]. Without a status job at all it would
- * stay `unknown` forever, which reads as "broken" in the console.
+ * A domain owns no provisioned infrastructure, and whether its dns points here is
+ * [DomainHealthCheckJob]'s question. Without a status job it would stay `unknown`, which the
+ * console reads as broken.
  *
- * Runs on every status so it also recovers an entity from `error`.
+ * Runs on every status, so it also recovers an entity from `error`.
  */
 @Component
 class DomainDiffJob(

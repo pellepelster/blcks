@@ -3,10 +3,9 @@ package de.solidblocks.base.entities
 import java.util.UUID
 
 /**
- * Sealed, so the ids are a closed vocabulary: every one of them is declared in `EntityIds.kt` and
- * an id that identifies nothing in particular cannot be conjured up at a call site. Where the kind
- * genuinely is not known - an id read off a request path before anything resolved it - that is
- * [AnyEntityId], and it says so.
+ * Sealed, so the ids are a closed vocabulary: every one is declared in `EntityIds.kt`, and an id
+ * that identifies nothing cannot be made at a call site. Where the kind is genuinely unknown,
+ * such as an id read off a request path, that is [AnyEntityId].
  */
 sealed class EntityId(
     val uuid: UUID,

@@ -44,21 +44,17 @@ export type LogSource =
   | { readonly kind: 'service'; readonly serviceId: string };
 
 /**
- * The journal of the deployment's machine, newest first. A page reads a window the backend
- * froze on the first request (`windowEnd`, handed back as `until`), so the page numbers stay
- * put while the machine keeps writing; the refresh button and a new search freeze a new one.
- * Live mode instead asks every few seconds for what came after the newest line shown and puts
- * it on top - only on the first page, where "on top" is where new lines belong.
+ * The journal of the deployment's server, newest first. A page reads a window the backend froze on
+ * the first request (`windowEnd`, handed back as `until`), so the page numbers stay put while the
+ * server keeps writing; the refresh button and a new search freeze a new one. Live mode asks every
+ * few seconds for what came after the newest line and puts it on top, on the first page only.
  *
- * The second switch decides what is read at all: this deployment's own records, or those of
- * every deployment of the same service in the same environment. Only a deployment page offers
- * it - a service page is about the service rather than one of its rollouts, so it always reads
- * the wider set and asks nobody.
+ * The second switch decides what is read: this deployment's own records, or those of every
+ * deployment of the same service in the same environment. Only a deployment page offers it,
+ * because a service page always reads the wider set.
  *
- * Which deployment is read comes from [source]: a deployment page hands it the deployment, a
- * service page hands it the service. Only the second offers the environment picker, on the
- * toolbar line the search and the switches are on - a deployment runs in exactly one
- * environment, and its page already says which in the header.
+ * [source] says which deployment is read: a deployment page hands over the deployment, a service
+ * page the service. Only the second offers the environment picker.
  */
 @Component({
   selector: 'blcks-deployment-logs',
@@ -108,12 +104,9 @@ export class DeploymentLogs implements OnInit {
   /** What the switch is set to. Only read on a deployment page, which is the only one showing it. */
   private readonly deploymentOnlyChoice = signal(true);
   /**
-   * On, the default, reads this deployment's own records. Off widens the read to every
-   * deployment of the same service in the same environment, so a service's log can be followed
-   * across the rollouts it went through instead of restarting at each one.
-   *
-   * A service page is never on: the reader named a service and an environment, not a rollout,
-   * so its log is the whole service's in that environment.
+   * On, the default, reads this deployment's own records. Off widens the read to every deployment
+   * of the same service in the same environment, so a service's log reads across the deployments
+   * it went through. A service page is never on, because the reader named a service.
    */
   protected readonly deploymentOnly = computed(
     () => this.isDeployment() && this.deploymentOnlyChoice(),

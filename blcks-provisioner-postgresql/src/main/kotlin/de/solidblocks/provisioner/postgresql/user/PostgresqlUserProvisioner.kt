@@ -27,11 +27,9 @@ class PostgresqlUserProvisioner(
     ResourceLookupProvider<PostgresqlUserLookup, PostgresqlUserRuntime>,
     ResourceProvisioner<PostgresqlUser, PostgresqlUserRuntime, PostgresqlUserLookup> {
     /**
-     * Whether the role is there, and whether its password is still the configured one. The
-     * password cannot be read back - postgres keeps only its hash - so the only way to ask is to
-     * log in with it, and the one answer that means "changed" is `28P01`, invalid password.
-     * Anything else the cluster says is a cluster that cannot be diffed rather than a role that
-     * needs work.
+     * Whether the role is there, and whether its password is still the configured one. The password
+     * cannot be read back, because postgres keeps only its hash, so the only way to ask is to log
+     * in; `28P01` means changed. Anything else is a cluster that cannot be diffed.
      */
     override suspend fun diff(
         resource: PostgresqlUser,
@@ -61,9 +59,8 @@ class PostgresqlUserProvisioner(
     }
 
     /**
-     * The role, with its password asserted every time rather than only on create: the password is
-     * the one thing about a role that can drift, and re-stating it is what makes a rotated secret
-     * take effect on the next apply.
+     * The role, with its password asserted every time rather than on create alone: the password is
+     * the one thing that can drift, and re-stating it applies a rotated secret.
      */
     override suspend fun apply(
         resource: PostgresqlUser,

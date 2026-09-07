@@ -12,14 +12,13 @@ const JAVA_SPRING = 'java-spring';
 const POSTGRESQL_STANDALONE = 'postgresql-standalone';
 
 /**
- * The "Endpoints" tab of a service's view: where the service is reached, in the words of its
- * type - the addresses of a page per environment, the url of an application, the host and the
- * accounts of an instance. One registration in `service-tabs.ts`, so one component renders
- * whichever the service is of, the way the deployment's tab does.
+ * The "Endpoints" tab of a service's view: where the service is reached, in the words of its type -
+ * a page's addresses per environment, an application's url, an instance's host and accounts. One
+ * registration in `service-tabs.ts`, so one component renders whichever type the service is, as
+ * the deployment's tab does.
  *
- * Every environment is listed and, where the type offers one, the reader picks: a service runs
- * in several at once. The shell already read the service, so the state of that read is handed
- * down with it.
+ * Every environment is listed and, where the type offers one, the reader picks, because a service
+ * runs in several at once. The shell already read the service and hands the state down.
  */
 @Component({
   selector: 'blcks-service-endpoints-tab',

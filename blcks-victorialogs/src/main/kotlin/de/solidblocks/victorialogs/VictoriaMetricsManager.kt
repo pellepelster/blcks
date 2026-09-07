@@ -28,12 +28,12 @@ class VictoriaMetricsException(
 ) : RuntimeException(message)
 
 /**
- * Reads the machines' metrics back out of the store, through the same vmauth the log queries go
- * through and with the same account: one proxy in front of both stores, routing by path.
+ * Reads the servers' metrics back out of the store, through the vmauth the log queries use and with
+ * the same account: one proxy in front of both stores, routing by path.
  *
- * The controller queries for whatever tenant it was asked about, the way it does for logs - the
- * tenant label is what a *machine* is held to when writing, not what the controller is limited to
- * when reading. Whoever builds a query here is responsible for naming the deployment it is about.
+ * The controller queries for whatever tenant it was asked about, as it does for logs: the tenant
+ * label holds a server when writing, not the controller when reading. Whoever builds a query names
+ * the deployment it is about.
  */
 class VictoriaMetricsManager(
     url: String,
@@ -52,8 +52,8 @@ class VictoriaMetricsManager(
 
     /**
      * Runs a PromQL [query] over `[start, end]` bucketed by [step]. A bucket the query answers
-     * nothing for is absent rather than zero, so a caller that needs a dense grid fills the gaps
-     * itself - the same contract the log store's range query has.
+     * nothing for is absent rather than zero, so a caller that needs a dense grid fills the gaps,
+     * like the log store's range query.
      */
     fun queryRange(
         query: String,

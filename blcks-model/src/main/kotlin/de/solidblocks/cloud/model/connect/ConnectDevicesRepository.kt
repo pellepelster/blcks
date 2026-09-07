@@ -17,11 +17,9 @@ import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * The devices a tenant reaches its services from.
- *
- * Rows are listed in a stable order, which matters more here than it looks: the peer list becomes
- * a role variable, and a role variable that reads differently on every query would change the
- * fingerprint of the wireguard role on every diff and apply the roles again forever.
+ * The devices a tenant reaches its services from. Rows are listed in a stable order: the peer list
+ * becomes a role variable, and one that reads differently on every query would change the
+ * fingerprint of the wireguard role on every diff.
  */
 @Repository
 class ConnectDevicesRepository(
@@ -87,15 +85,13 @@ class ConnectDevicesRepository(
     /**
      * The device holding [publicKey], enrolling it if this tenant has never seen it.
      *
-     * Everything that can collide here is resolved rather than reported. Two machines proposing one
-     * name both get a device, the second under a numbered name - an implicit enrolment must not
-     * fail because two laptops have the same hostname. Two enrolments racing for one address make
-     * one of the inserts do nothing, and the loser picks the next free address instead. And a
-     * public key that is already enrolled returns its existing row, before and after the insert,
-     * so a race on that ends with one device rather than a failure.
+     * Every collision is resolved rather than reported. Two machines proposing one name both get a
+     * device, the second under a numbered name. Two enrolments racing for one address leave one
+     * insert doing nothing, and the loser picks the next free address. A public key that is already
+     * enrolled returns its existing row.
      *
-     * The insert does nothing on conflict rather than raising one: a constraint violation would
-     * abort the transaction, and there would be nothing left to retry in.
+     * The insert does nothing on conflict rather than raising one, because a constraint violation
+     * would abort the transaction and leave nothing to retry in.
      */
     @Transactional
     fun ensure(
@@ -142,9 +138,8 @@ class ConnectDevicesRepository(
     }
 
     /**
-     * [proposed] if nothing holds it, else the lowest numbered variant that is free. Names are
-     * unique within a tenant so that a device can be named in a command, and two machines called
-     * the same thing is ordinary rather than exceptional.
+     * [proposed] if nothing holds it, else the lowest free numbered variant. Names are unique within
+     * a tenant so a device can be named in a command, and two machines share a hostname often.
      */
     private fun freeName(
         proposed: String,

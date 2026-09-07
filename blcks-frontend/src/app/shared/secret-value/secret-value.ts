@@ -9,12 +9,11 @@ const MASK = '••••••••••••';
 /**
  * A secret as a value in a list: hidden until the reader asks for it, with the copy action beside
  * it. A password on screen is read by whoever is behind the reader or watching the shared screen,
- * and most of the time the reader wants it in the clipboard rather than in their eyes - so copying
- * works while it is still hidden.
+ * and most readers want it in the clipboard, so copying works while it is hidden.
  *
- * [label] names the secret for the two actions ("the password"), the way {@link CopyButton} takes
- * it. The element that holds the value is only offered to the copy action while it is shown: the
- * fallback of that action selects the text on screen, and selecting a row of dots hands over dots.
+ * [label] names the secret for the two actions, the way {@link CopyButton} takes it. The element
+ * holding the value is offered to the copy action while it is shown alone, because that action's
+ * fallback selects the text on screen and a row of dots would hand over dots.
  */
 @Component({
   selector: 'blcks-secret-value',

@@ -93,14 +93,13 @@ class FullIntegrationTest
 
             healthService.latest(server.server.id) shouldBe null
 
-            // A server provisions nothing of its own any more: the machine, its size and the roles
-            // applied to it belong to the deployment that runs on it, so the server's own job only
-            // reports the row as ok and there is no pending/apply cycle to wait through. What a
-            // deployment does to a real machine - ansible running, its events landing in the
-            // activity log - is covered by JavaSpringServiceIntegrationTest.
-            // Two minutes rather than one: the common role installs syft on a machine that has
-            // none, which is a download and an unpack the first apply of a machine now waits
-            // through. One minute was the time this took before that, with nothing to spare.
+            // A server provisions nothing of its own: the machine, its size and its roles belong
+            // to the deployment, so the server's job only reports the row as ok and there is no
+            // pending or apply cycle to wait through. JavaSpringServiceIntegrationTest covers what
+            // a deployment does to a real machine.
+            //
+            // Two minutes rather than one, because the common role downloads and unpacks syft on
+            // the first apply of a machine.
             await withPollInterval (ofSeconds(1)) atMost (ofMinutes(2)) until {
                 val status = statusService.latest(server.server.id, ServerStatus::class)?.status
                 println("${server.server.logText()}: $status")

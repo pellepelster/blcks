@@ -1,11 +1,10 @@
 import { DestroyRef, Directive, effect, ElementRef, inject, input } from '@angular/core';
 
 /**
- * Keyboard access for a menu the console opens itself - the environment menus of the action
- * bar, the tag picker's list. Bootstrap's dropdown script is not loaded, so without this a menu
- * opens to the mouse only: the first entry takes the focus when the menu opens, the arrow keys
- * walk the entries, Home and End jump to the ends. Closing is the host's, on Escape and on a
- * click outside; a disabled entry is skipped, the way a reader would skip it.
+ * Keyboard access for a menu the console opens itself, such as the environment menus of the action
+ * bar. Bootstrap's dropdown script is not loaded, so without this a menu opens to the mouse alone.
+ * The first entry takes the focus, the arrow keys walk the entries, Home and End jump to the ends,
+ * and a disabled entry is skipped. Closing is the host's, on Escape and on a click outside.
  *
  * Put it on the element that holds the entries and tell it when the host opened it:
  * `<ul class="dropdown-menu" blcksMenuKeyboard [open]="menuOpen()">`.

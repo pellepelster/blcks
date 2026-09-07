@@ -44,13 +44,12 @@ export type ServiceResolution =
   | { readonly kind: 'error' };
 
 /**
- * Loads a service and the frontend configurations in parallel and picks the
- * configuration describing the service's type, guarding [expectedType] so a view
- * scoped to one type does not render another.
+ * Loads a service and the frontend configurations in parallel and picks the configuration for the
+ * service's type, guarding [expectedType] so a view scoped to one type renders no other.
  *
- * `not-found` covers no configuration describing the type and a type that is not the expected
- * one - a 404 from the loader is a request that failed, and reads as `error` like any other:
- * the console cannot tell a service that was deleted from an api that is down.
+ * `not-found` covers a missing configuration and an unexpected type. A 404 from the loader is a
+ * failed request and reads as `error`, because the console cannot tell a deleted service from an
+ * api that is down.
  */
 export function resolveService(
   loader: ServiceLoader,

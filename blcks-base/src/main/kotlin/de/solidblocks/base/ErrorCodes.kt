@@ -1,10 +1,9 @@
 package de.solidblocks.base
 
 /**
- * Every code an [ErrorMessage] can carry. These reach the client as the `code` of a validation
- * error and are what it branches on to phrase a message, so a name here is a wire contract:
- * renaming one changes the api. Adding a code is free; removing one needs the frontend checked
- * for it first.
+ * Every code an [ErrorMessage] can carry. They reach the client as the `code` of a validation error
+ * and are what it branches on, so a name here is a wire contract: renaming one changes the api.
+ * Adding a code is free; removing one needs the frontend checked first.
  */
 enum class ErrorCodes {
     /** A required value was absent or blank. */
@@ -83,9 +82,9 @@ enum class ErrorCodes {
     INVALID_LINK,
 
     /**
-     * The link is correct, but the target is not where the rollout needs it: it does not run in the
-     * environment, or it runs at a different provider. A link publishes the address of the target's
-     * machine, and that address only routes in one environment at one provider.
+     * The link is correct, but the target does not run in the environment, or runs at a different
+     * provider. A link publishes the address of the target's server, which routes in one
+     * environment at one provider only.
      */
     LINK_NOT_IN_ENVIRONMENT,
     LINK_PROVIDER_MISMATCH,
@@ -116,8 +115,8 @@ enum class ErrorCodes {
     CONNECT_NOT_SUPPORTED,
 
     /**
-     * The service is connectable, but its deployment is not reachable yet - it has no machine, the
-     * machine has no address, or the machine holds no wireguard identity.
+     * The service is connectable, but its deployment is not reachable yet: no server, no address,
+     * or no wireguard identity.
      */
     CONNECT_NOT_READY,
 

@@ -22,18 +22,16 @@ import org.springframework.context.ApplicationContext
 import kotlin.reflect.KClass
 
 /**
- * The four statuses are taken as constructor arguments rather than derived from [S]'s tones: a
- * subclass that has not spelled them out is then a compile error instead of a boot-time surprise,
- * and an enum is free to carry more than one entry per tone.
+ * The four statuses are constructor arguments rather than derived from [S]'s tones, so a subclass
+ * that has not spelled them out is a compile error and an enum may carry more than one entry per
+ * tone.
  *
- * [workingStatus] is not diffed, only excluded: it is what the apply job of the same entity records
- * while it runs, and a diff of a half-applied entity reports drift the apply is in the middle of
- * removing. It would record that drift in the activity log and overwrite `working` with
- * [pendingStatus], so the apply's own finish would then read as a change from pending that never
- * happened. Both jobs of a server take one lock and could never overlap; a deployment's apply locks
- * on the machine it provisions onto (see
+ * [workingStatus] is excluded rather than diffed: the apply job records it while it runs, and a
+ * diff of a half-applied entity would report drift the apply is removing, log it, and overwrite
+ * `working` with [pendingStatus]. Both jobs of a server take one lock, but a deployment's apply
+ * locks on the machine (see
  * [de.solidblocks.cloud.backend.deployment.DeploymentApplyJob.lockName]) and its diff on the
- * deployment, so for deployments this gate is what keeps the two apart.
+ * deployment, so this gate is what keeps those two apart.
  */
 abstract class BaseResourceGroupDiffJob<T, ID, RESOURCE, S>(
     applicationContext: ApplicationContext,
@@ -115,14 +113,12 @@ abstract class BaseResourceGroupDiffJob<T, ID, RESOURCE, S>(
     }
 
     /**
-     * Records what the diff found in [entity]'s activity log: one entry per resource with
-     * something to do about it, its changes hanging under it.
+     * Records what the diff found in [entity]'s activity log: one entry per resource with something
+     * to do, its changes under it.
      *
-     * Only when this run is what moves the entity into [pendingStatus]. A diff runs every few
-     * seconds, so an entity carrying drift nothing applies - a server that is `ok`, whose
-     * `onDiff` declines to apply it - would otherwise repeat the same entries for as long as it
-     * stays that way. The cost is that a change set that shifts while the entity is already
-     * pending is not recorded again.
+     * Only when this run moves the entity into [pendingStatus]. A diff runs every few seconds, so
+     * drift nothing applies would otherwise repeat the same entries. The cost is that a change set
+     * that shifts while the entity is already pending is not recorded again.
      */
     private fun recordDiff(
         entity: T,
@@ -164,8 +160,8 @@ abstract class BaseResourceGroupDiffJob<T, ID, RESOURCE, S>(
 
     /**
      * Where an ansible run of this entity reports its events, and whose deployment they belong to.
-     * Null when the entity provisions nothing ansible touches; the run's own id is minted by the
-     * factory, so two runs of the same entity are still told apart.
+     * Null when the entity provisions nothing ansible touches. The factory mints the run id, so two
+     * runs of one entity are still told apart.
      */
     open fun ansibleTarget(entity: T): AnsibleTarget? = null
 

@@ -15,10 +15,9 @@ import org.jooq.impl.DSL
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * Typed view on the servers table for [EnvironmentServerEntity] only. Delegates all
- * querying to [ServersRepository] (shared joins, mapping and permission scoping) and
- * pins the assignment state in SQL, so lookups of servers in another state return
- * null/empty instead of a differently-typed entity.
+ * A typed view on the servers table for [EnvironmentServerEntity] alone. It delegates the querying
+ * to [ServersRepository] and pins the assignment state in SQL, so a server in another state reads
+ * as null or empty rather than as a differently typed entity.
  */
 @org.springframework.stereotype.Repository
 class EnvironmentServersRepository(

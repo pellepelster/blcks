@@ -30,10 +30,9 @@ private val SAFE_SEGMENT = Regex("[A-Za-z0-9._-]+")
 /**
  * Whether [segments] name the start script of a distribution, `<root>/bin/<name>`.
  *
- * The archive comes from the tenant, and the path becomes the `ExecStart` of the service's
- * systemd unit as it stands. So a segment that would leave `/opt/<id>` (`..`), or that systemd
- * would read as a further argument (a space) or as a specifier (`%`), names no start script -
- * the archive is then reported as unrunnable rather than deployed.
+ * The archive comes from the tenant and the path becomes the `ExecStart` of the systemd unit as it
+ * stands. A segment that would leave `/opt/<id>` (`..`), or that systemd reads as an argument (a
+ * space) or a specifier (`%`), names no start script, and the archive is reported as unrunnable.
  */
 private fun isUsableStartScript(segments: List<String>) =
     segments.size == 3 &&

@@ -9,15 +9,14 @@ import de.solidblocks.cloud.model.references.ServiceEntityReference
 import java.time.Instant
 
 /**
- * A service as it exists in one environment: the pair a deployment targets, and the owner of
- * everything about that pair which has to outlive a single rollout.
+ * A service as it exists in one environment: the pair a deployment targets, and the owner of what
+ * has to outlive a single deployment.
  *
- * A deployment is one rollout and the next supersedes it. The machine the pair runs on and the
- * secrets its clients already hold cannot be tied to that, so they hang here instead. Scoping them
- * to the service would be the other extreme, and was what the code did before: every environment of
- * a service then shared one superuser password, so a dev deployment held the prod credential.
+ * The next deployment supersedes this one, so the server the pair runs on and the secrets its
+ * clients hold cannot be tied to a deployment. Scoping them to the service is the other extreme:
+ * every environment would share one superuser password.
  *
- * The row is created by the first deployment of the pair and lives as long as the pair does.
+ * The row is created by the first deployment of the pair and lives as long as the pair.
  */
 data class ServiceEnvironmentEntity(
     override val id: ServiceEnvironmentId,
@@ -25,23 +24,17 @@ data class ServiceEnvironmentEntity(
     val service: ServiceEntityReference,
     val environment: EnvironmentEntityReference,
     /**
-     * The placement of the pair: the machines it runs on, and the part each one plays. Chosen by
-     * the first deployment and kept by every later one, so a redeploy lands on the machines the
-     * pair already has.
-     *
-     * Empty for a service type that runs on shared infrastructure, and until a first deployment
-     * picks a machine.
+     * The placement of the pair: the servers it runs on, and the part each plays. Chosen by the
+     * first deployment and kept by every later one, so a redeploy lands on the servers the pair
+     * has. Empty for a type on shared infrastructure, and until a first deployment picks a server.
      */
     val servers: List<ServiceEnvironmentServerEntity>,
     val created: Instant,
     val updated: Instant?,
 ) : ResourceEntity<ServiceEnvironmentId, ServiceEnvironmentResourceId> {
     /**
-     * The one machine this pair runs on, or null while it has none.
-     *
-     * A pair fills exactly one slot today, so this reads the only one there is. It is what every
-     * caller that assumes one machine per pair uses, and it is the thing that goes when a service
-     * can run on several machines.
+     * The one server this pair runs on, or null while it has none. A pair fills one slot today, so
+     * this reads the only one; it goes when a service can run on several servers.
      */
     val server: ServerEntityReference? get() = servers.firstOrNull()?.server
 

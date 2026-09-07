@@ -10,10 +10,8 @@ import java.time.Instant
 import java.util.Locale
 
 /**
- * One package a machine reported, with the machine and the scan it was read from.
- *
- * The scan is carried per row rather than per page because a page can hold the packages of several
- * machines, and each of them was scanned at its own moment.
+ * One package a server reported, with the server and the scan it was read from. The scan is per row
+ * rather than per page, because a page can hold the packages of several servers.
  */
 data class SbomPackageEntry(
     val server: BaseServerEntity,
@@ -36,15 +34,13 @@ data class SbomPackagePage(
 )
 
 /**
- * The packages the machines have installed, read out of the SBOMs they report.
+ * The packages the servers have installed, read out of the SBOMs they report.
  *
- * Only the newest report of each machine is read. An older report says what a machine had
- * installed at some point in the past, which is what a diff between two of them is for; a reader
- * asking what is installed wants what is installed now.
+ * Only the newest report of each server is read; comparing older ones is what a diff is for.
  *
- * The search and the paging happen here rather than in the database: a report is stored as the
- * whole document the machine wrote (see `ServerSyftReportsRepository`), so there is no package row
- * to select from. The parsing that this costs is paid once per report, by [SbomSnapshotCache].
+ * The search and the paging happen here rather than in the database, because a report is stored as
+ * the whole document the server wrote (see `ServerSyftReportsRepository`) and there is no package
+ * row to select from. [SbomSnapshotCache] pays the parsing once per report.
  */
 @Service
 class ServerSbomService(
@@ -56,18 +52,15 @@ class ServerSbomService(
     /**
      * The packages of [servers], newest report of each, as one list a reader pages through.
      *
-     * [search] keeps the packages whose name, version or package URL contain it, ignoring case
-     * and surrounding whitespace. Blank or absent, everything is kept. Only those three fields
-     * are matched: they are what names a package, and a reader looking for `openssl` does not
-     * want every package whose description happens to mention it.
+     * [search] keeps the packages whose name, version or package URL contain it, ignoring case and
+     * surrounding whitespace; blank or absent keeps everything. Only those three fields are
+     * matched, because they name a package.
      *
      * [page] is 0-based and [pageSize] is held to [MAX_PAGE_SIZE]. A page past the end is empty
-     * rather than an error - a reader whose search narrowed the list under the page they stood on
-     * is told there is nothing there, not refused.
+     * rather than an error.
      *
-     * The order is by package name, then version, then the name of the machine, so a package that
-     * two machines have reads as two rows next to each other, and so the same page holds the same
-     * rows when it is asked for twice.
+     * Ordered by package name, then version, then server name, so a package two servers have reads
+     * as two rows next to each other and a page holds the same rows twice.
      */
     fun packages(
         servers: List<BaseServerEntity>,
@@ -94,12 +87,10 @@ class ServerSbomService(
     }
 
     /**
-     * What [server] last reported, or nothing where it never reported or where what it reported
-     * does not parse.
+     * What [server] last reported, or nothing where it never reported or the report does not parse.
      *
-     * A document that does not parse is logged and left out rather than raised: it was parsed once
-     * before it was stored, so a row that no longer parses is a fault of this controller and not
-     * of the request, and one such row must not take the list away from every other machine.
+     * A document that does not parse is logged and left out rather than raised: it parsed once
+     * before it was stored, so one such row must not take the list away from every other server.
      */
     private fun entries(server: BaseServerEntity): List<SbomPackageEntry> {
         val report = serverSyftReportsRepository.latest(server.id) ?: return emptyList()
@@ -125,11 +116,9 @@ class ServerSbomService(
         const val DEFAULT_PAGE = 0
 
         /**
-         * The largest page anybody gets, and what a caller that names no size is given.
-         *
-         * A page is rendered as a table a reader scrolls, and every entry of it was read out of a
-         * parsed document held in memory, so the cap is what keeps one request from asking for a
-         * machine's whole package list.
+         * The largest page anybody gets, and what a caller that names no size is given. Every entry
+         * comes from a parsed document held in memory, so the cap keeps one request from asking for
+         * a server's whole package list.
          */
         const val MAX_PAGE_SIZE = 25
 

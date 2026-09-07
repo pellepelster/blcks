@@ -15,10 +15,9 @@ class KeycloakConfig {
     /**
      * The admin client every Keycloak call of the application goes through.
      *
-     * The timeouts are the point of building the http client by hand: without them a request waits
-     * for as long as Keycloak takes, and one Keycloak call - sending a registration email - waits
-     * for Keycloak's own smtp connection. A mail server that accepts the connection and then says
-     * nothing would otherwise hold a request thread of this application for as long as it likes.
+     * The timeouts are why the http client is built by hand: without them a request waits as long
+     * as Keycloak takes, and sending a registration email waits for Keycloak's own smtp connection.
+     * A mail server that says nothing would hold a request thread indefinitely.
      */
     @Bean
     fun keycloak(properties: KeycloakProperties): Keycloak {
@@ -51,9 +50,8 @@ class KeycloakConfig {
         private const val CONNECT_TIMEOUT_SECONDS = 5L
 
         /**
-         * The longest of these calls is the one that makes Keycloak send an email, and it answers
-         * only once its own smtp exchange is over. Long enough for a slow mail server, short
-         * enough that a request that waits for it still ends inside a browser's patience.
+         * The longest call makes Keycloak send an email and answers only once its smtp exchange is
+         * over. Long enough for a slow mail server, short enough for a browser's patience.
          */
         private const val READ_TIMEOUT_SECONDS = 15L
     }

@@ -9,13 +9,11 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Component
 
 /**
- * Cleanup of everything a tenant has stored - page data, takeout archives, uploaded artifacts -
- * which all live below the tenant's own directory (see [BlobPath]) precisely so this is one
- * delete rather than one per kind.
+ * Cleanup of everything a tenant has stored - page data, takeout archives, uploaded artifacts. All
+ * of it lives below the tenant's own directory (see [BlobPath]), so this is one delete.
  *
- * Belongs here rather than to any one of them because it has to outlive their rows: after a
- * tenant purge nothing resolves a bucket or a takeout any more, but the tenant's directory is
- * still addressable by its resource id alone.
+ * Here rather than with any of them, because it has to outlive their rows: after a purge nothing
+ * resolves a bucket or a takeout, but the tenant's directory is still addressable by resource id.
  */
 @Component
 class TenantStorageManager(
@@ -26,9 +24,9 @@ class TenantStorageManager(
     override val system = "tenant storage"
 
     /**
-     * Recursively deletes everything stored for a tenant; idempotent. Reports failure unless
-     * the directory is really empty afterwards - a partial delete must not be mistaken for a
-     * finished one, because the caller then drops the rows that could find this data again.
+     * Recursively deletes everything stored for a tenant, and is idempotent. Reports failure unless
+     * the directory is empty afterwards, because the caller then drops the rows that could find
+     * this data again.
      */
     override fun deleteTenantData(resourceId: TenantResourceId): Boolean {
         val tenant = BlobPath(resourceId)

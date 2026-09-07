@@ -9,16 +9,14 @@ import { ServiceEnvironment, serviceEnvironments } from '../service-environments
 
 /**
  * The "Activity log" tab a service type's view hosts: everything blcks recorded against the
- * service - its own changes and those of every rollout of it.
+ * service, its own changes and those of every deployment of it.
  *
- * Routed directly by each type's routes, the way {@link ServiceConnect} is: nothing here is
- * specific to a type, and the log of a service is the log of a service.
+ * Routed by each type's routes, like {@link ServiceConnect}, because nothing here is specific to a
+ * type.
  *
- * The environment is a choice, as it is on the logs and the metrics tab: a service runs in
- * several at once and each is a rollout of its own, so "what happened to my service" is a
- * question about one of them. Narrowing leaves the service's own lines out - a create or an
- * update happened to the service and in no environment - which is why the whole log stays
- * reachable until an environment is picked, and why the environments are read before it.
+ * The environment is a choice, as on the logs and metrics tabs, because a service runs in several
+ * at once. Narrowing leaves the service's own lines out, which happened in no environment, so the
+ * whole log stays reachable until an environment is picked.
  */
 @Component({
   selector: 'blcks-service-activity-log',

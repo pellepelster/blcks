@@ -26,14 +26,13 @@ interface ChoicesState {
 }
 
 /**
- * Control for an `environmententitylist` option: rows of "this entity, in that environment" -
- * the pages editor's domains, for example, each row a domain and the environment it is served
- * in. Both halves are generic: what is pickable comes from the {@link EntitySource} registered
- * for the option's `entity` key and from the one registered for `environments`, so a service
- * type gets this control by declaring the option and nothing else.
+ * Control for an `environmententitylist` option: rows of one entity in one environment, such as the
+ * pages editor's domains. Both halves are generic: what is pickable comes from the
+ * {@link EntitySource} registered for the option's `entity` key and the one for `environments`, so
+ * a service type gets this control by declaring the option.
  *
- * An entity is offered in one row only - the same domain cannot be served in two environments -
- * so the picker of a row leaves out what the other rows already took.
+ * An entity is offered in one row alone, because the same domain cannot be served in two
+ * environments, so a row's picker leaves out what the other rows took.
  */
 @Component({
   selector: 'blcks-environment-entity-list-select',

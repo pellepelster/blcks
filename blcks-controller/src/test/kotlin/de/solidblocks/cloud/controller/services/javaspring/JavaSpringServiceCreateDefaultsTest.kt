@@ -85,9 +85,8 @@ class JavaSpringServiceCreateDefaultsTest
 
         /**
          * An update that posts an empty port list is refused rather than stored: a service listens
-         * on one port, and clearing the list would leave it listening nowhere. What the seeding
-         * does not do - resurrect a value the update posted - is not what keeps the port here; the
-         * refusal is, and the stored port is left as it was.
+         * on one port, and clearing the list would leave it listening nowhere. The refusal is what
+         * keeps the port, not the seeding, and the stored port is left as it was.
          */
         @Test
         fun `an update that clears the ports is refused`() {

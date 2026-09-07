@@ -9,16 +9,13 @@ import kotlin.time.Duration
 
 /**
  * A [DeploymentHealthContext] with no machine behind it, which is what the interface exists for: a
- * health check is tested against something that answers on a local port, and never against a
- * provisioned server.
+ * health check is tested against something answering on a local port.
  *
- * [forwardTo] turns the port a manager asks for into the local port the test wants it to reach - a
- * local http server, a closed port, a container. Left out, a probe that forwards anything fails
- * the test, so a manager that was not supposed to reach the machine says so.
+ * [forwardTo] turns the port a manager asks for into the local port the test wants it to reach.
+ * Left out, a probe that forwards anything fails the test.
  *
- * [secrets] is what the deployment rolled out with, by secret name. A probe that asks for one the
- * test did not name gets null, which is a pair with no such secret - the case a manager reports
- * no health for.
+ * [secrets] is what the deployment was made with, by secret name. A probe that asks for one the
+ * test did not name gets null, the case a manager reports no health for.
  */
 class FakeDeploymentHealthContext(
     override val deployment: DeploymentEntity,

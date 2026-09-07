@@ -7,20 +7,17 @@ import { CopyButton, load, loadOn, LocalDateTimePipe } from '../../shared';
 import { EnvironmentPicker, PickableEnvironment } from '../environment-picker/environment-picker';
 
 /**
- * The "Connect" tab a service type's view hosts: how to reach a service that listens only on its
- * own machine, and which machines are allowed to.
+ * The "Connect" tab a service type's view hosts: how to reach a service that listens on its own
+ * server alone, and which machines may.
  *
- * The page hands out a command rather than a connection. A tunnel is opened by the CLI with a key
- * it makes and keeps on the machine it runs on, so the browser has nothing to enrol and nothing to
- * connect with - what the console can do is say what to type, and show which devices are already
- * enrolled so one can be taken away again.
+ * The page hands out a command rather than a connection. The CLI opens a tunnel with a key it makes
+ * and keeps on its own machine, so the browser has nothing to enrol. What the console can do is say
+ * what to type and show which devices are enrolled.
  *
- * A service type that exports no ports (`pages`, which serves through the ingress and owns no
- * machine) says so instead of offering a command that would fail.
+ * A type that exports no ports, such as `pages`, says so instead of offering a command that fails.
  *
- * A service's own view reaches it through the route, which names the service; a deployment's view
- * hands it the service the rollout is of and the one environment that rollout runs in, so there is
- * nothing to pick there - the same way its log and metrics tabs work.
+ * A service's own view reaches it through the route; a deployment's view hands it the service and
+ * the one environment the deployment runs in, as its log and metrics tabs do.
  */
 @Component({
   selector: 'blcks-service-connect',

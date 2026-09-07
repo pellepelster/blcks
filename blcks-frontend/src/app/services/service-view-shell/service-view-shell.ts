@@ -16,18 +16,17 @@ import { ServiceStore } from '../service-store';
 import { serviceTabsFor } from '../service-tabs';
 
 /**
- * The one shell every service type's view is: the title naming the kind of thing, its name and
- * its version; the action bar with the older-version navigation, the editor, the deploy and the
- * rotation; the shared {@link EntityOverviewPanel} with what the rollouts report; and a tab bar
- * drawn from `service-tabs.ts`, whose child routes render below. What differs by type comes from
- * the {@link ServiceTypeView} the route provides, and from the tabs' own gates.
+ * The one shell every service type's view is: the title with the kind, name and version; the action
+ * bar with the older-version navigation, the editor, the deploy and the rotation; the shared
+ * {@link EntityOverviewPanel} with what the deployments report; and a tab bar drawn from
+ * `service-tabs.ts`, whose child routes render below. What differs by type comes from the
+ * {@link ServiceTypeView} the route provides and from the tabs' own gates.
  *
- * The service is read once by {@link ServiceStore}, which this component provides, so the tabs
- * below render from what this shell already loaded.
+ * {@link ServiceStore}, which this component provides, reads the service once, so the tabs render
+ * from what the shell loaded.
  *
- * Spans the full width, because it is routed outside the section's container: a log tab is a
- * table of lines, and a line that wraps is a line that is read twice. Each tab still caps its
- * own content where reading it wide would not help.
+ * Spans the full width, because it is routed outside the section's container: a log tab is a table
+ * of lines, and a wrapped line is read twice. Each tab still caps its own content.
  */
 @Component({
   selector: 'blcks-service-view-shell',

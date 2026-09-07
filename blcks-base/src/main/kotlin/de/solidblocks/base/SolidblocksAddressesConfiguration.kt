@@ -14,11 +14,11 @@ data class SolidblocksAddressesConfiguration(
     val localAddress: String = "http://localhost:8080",
     /**
      * The host the api is reached at from outside this controller, with a port when it is not the
-     * scheme's: `api.example.com`, or `192.168.122.1:41234` for a test. Host only - the scheme
-     * comes from [SolidblocksBaseConfiguration.scheme].
+     * scheme's: `api.example.com`, or `192.168.122.1:41234` for a test. Host only; the scheme comes
+     * from [SolidblocksBaseConfiguration.scheme].
      *
-     * Null, the default, derives it from the root domain. [SolidblocksApiAddresses] resolves it
-     * and builds every url a machine or an ansible run is given from it.
+     * Null, the default, derives it from the root domain. [SolidblocksApiAddresses] resolves it and
+     * builds every url a machine or an ansible run is given.
      */
     val baseAddress: String? = null,
 ) {

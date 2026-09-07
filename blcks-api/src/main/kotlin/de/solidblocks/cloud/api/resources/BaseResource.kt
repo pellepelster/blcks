@@ -1,26 +1,22 @@
 package de.solidblocks.cloud.api.resources
 
 // TODO: resources compare by identity - no equals/hashCode - while everything that resolves them
-// matches on name and type (see InfrastructureResourceLookup.isLookupFor, and the registry's
-// dispatch on supportedLookupType). Two lookups for the same resource are therefore distinct to
-// `dependsOn`, which is a Set: build one twice and the graph carries both, and recursiveDependsOn
-// walks the same dependency more than once. Giving this value semantics on (name, type) would fix
-// that, but it also makes two resources of one name equal regardless of what they describe - a
-// HetznerServer of a different size among them - so it needs deciding rather than adding.
+// matches on name and type (see InfrastructureResourceLookup.isLookupFor). Two lookups for one
+// resource are therefore distinct to `dependsOn`, which is a Set, so the graph can carry both and
+// recursiveDependsOn walks the same dependency twice. Value semantics on (name, type) would fix
+// that, but would also make two resources of one name equal whatever they describe.
 abstract class BaseResource(
     val name: String,
     val dependsOn: Set<BaseResource>,
 ) {
     /**
-     * How the resource names itself wherever a person reads about it - a provisioning log line, an
-     * activity log entry, the diff of a resource group. Its kind, then its [name]: `volume 'data'`.
+     * How the resource names itself wherever a person reads about it: its kind, then its [name],
+     * as in `volume 'data'`.
      *
-     * Every leaf writes its own, because the kind is a word only the leaf knows: it is what the
-     * thing is called by whoever operates it, not what its class happens to be called. A lookup
-     * says the same word as the resource it stands for, so the two read alike in one log.
+     * Every leaf writes its own, because the kind is what whoever operates the thing calls it,
+     * not what its class is called. A lookup says the same word as the resource it stands for.
      *
-     * `ResourceLogTextTest` renders every implementation and fails when a resource is added
-     * without one.
+     * `ResourceLogTextTest` renders every implementation and fails on one without this.
      */
     abstract fun logText(): String
 

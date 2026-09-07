@@ -3,12 +3,11 @@ package de.solidblocks.cloud.controller.services.postgresqlstandalone.model
 import java.time.Instant
 
 /**
- * What pgBackRest says about the repository of one instance. This is read from the server, it is
- * not kept in the model - the repository is what holds the backups, and only the repository knows
- * what is in it.
+ * What pgBackRest says about the repository of one instance. Read from the server rather than kept
+ * in the model, because only the repository knows what is in it.
  *
- * A backup is not a takeout: pgBackRest makes the backups on a timer on the server, and a restore
- * reads them there. A takeout is the archive that a tenant asks for and downloads.
+ * A backup is not a takeout: pgBackRest makes backups on a timer on the server and a restore reads
+ * them there, while a takeout is the archive a tenant asks for and downloads.
  */
 data class PgbackrestStanza(
     /** The stanza, which is the id of the instance on its server. */
@@ -19,9 +18,8 @@ data class PgbackrestStanza(
 )
 
 /**
- * The state of the repository. Code 0 is ok, 1 is a stanza that was not created yet, 2 is a stanza
- * with no backup, and 99 is a repository that cannot be read. pgBackRest gives the message that
- * goes with the code.
+ * The state of the repository: 0 is ok, 1 is a stanza not created yet, 2 is a stanza with no backup,
+ * and 99 is a repository that cannot be read. pgBackRest gives the message with the code.
  */
 data class PgbackrestStatus(
     val code: Int,

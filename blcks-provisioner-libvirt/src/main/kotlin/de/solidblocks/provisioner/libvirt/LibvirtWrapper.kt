@@ -287,12 +287,11 @@ class LibvirtWrapper(
         return IPV4_WITH_PREFIX.find(result.stdout)?.groupValues?.get(1)
     }
 
-    // cloud-init creates the user, installs the authorized key and writes the host identity only
-    // after boot, so an obtained ip alone doesn't mean ssh will authenticate yet; poll a real
-    // key-based login. Until cloud-init has run, the domain still answers with the host key the
-    // image generated for itself, which is a rejected key rather than a refused login - so a
-    // mismatch inside the window is 'not ready yet' and only a mismatch that outlasts it is a
-    // failure, reported with what ssh last said.
+    // cloud-init creates the user, installs the authorized key and writes the host identity after
+    // boot, so an ip alone does not mean ssh authenticates yet; this polls a real key-based login.
+    // Until cloud-init has run the domain answers with the host key the image generated, which is a
+    // rejected key rather than a refused login, so a mismatch inside the window means not ready and
+    // only one that outlasts it is a failure.
     private fun waitForSsh(
         ip: String,
         user: String,

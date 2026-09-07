@@ -33,9 +33,9 @@ import org.springframework.beans.factory.annotation.Autowired
 import java.util.UUID
 
 /**
- * What a postgresql-standalone service is on create, and what stays that way afterwards: the
- * version is chosen once. The passwords are not part of that - they belong to the service in one
- * environment and are minted by the deployment that puts it there.
+ * What a postgresql-standalone service is on create, and what stays that way: the version is chosen
+ * once. The passwords are not part of it, because they belong to the service in one environment and
+ * are minted by the deployment that puts it there.
  */
 @BackendServiceTest
 @DisableJobs
@@ -51,9 +51,8 @@ class PostgresqlStandaloneServiceTest
         private val secretService: SecretService,
     ) {
         /**
-         * What the pair holds now, which is what minting is about. A reader of a *deployment* asks
-         * the manager, which answers the generation that deployment rolled out with; these tests
-         * are about the secret the pair was given, so they read it at the pair.
+         * What the pair holds now, which is what minting is about. A reader of a deployment asks
+         * the manager for the generation that deployment was made with; these tests read the pair.
          */
         private fun password(pair: ServiceEnvironmentEntity) = secretService.get(SecretType.ServicePostgresqlSuperuserPassword, pair.id)
 
@@ -75,8 +74,7 @@ class PostgresqlStandaloneServiceTest
 
         /**
          * The service in one environment, with the passwords its deployment mints. The hook is
-         * called directly rather than through a rollout: what is under test is what the minting
-         * does, not what else a deployment arranges.
+         * called directly, because the minting is under test and not what else a deployment does.
          */
         private fun deploy(
             tenant: TenantEntity,
@@ -180,9 +178,8 @@ class PostgresqlStandaloneServiceTest
         }
 
         /**
-         * The lock that holds whichever way in a caller found: the typed endpoint carries no
-         * version and the editor renders it readonly, but an update merges whatever is posted over
-         * the stored document.
+         * The lock holds whichever way a caller came in: the typed endpoint carries no version and
+         * the editor renders it readonly, but an update merges what is posted over the document.
          */
         @Test
         fun `an update changing the version is refused`() {
@@ -278,9 +275,8 @@ class PostgresqlStandaloneServiceTest
         }
 
         /**
-         * What the type declares is what a deployment mints, pins and later rotates, so the list
-         * has to name every password the instance runs with - the superuser's, and one per login
-         * role the configuration names.
+         * What the type declares is what a deployment mints, pins and rotates, so the list names
+         * every password the instance runs with: the superuser's, and one per login role.
          */
         @Test
         fun `secrets names the superuser password and one per role`() {

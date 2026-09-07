@@ -4,11 +4,9 @@ import java.security.SecureRandom
 import java.util.Base64
 
 /**
- * Random material for generated tokens and keys.
- *
- * One [SecureRandom] for the process: it is thread-safe, and seeding a fresh instance per call is
- * the expensive part. The default of 32 bytes is what every caller wants - enough entropy that the
- * value is not guessable, whatever it ends up encoded as.
+ * Random material for generated tokens and keys. One [SecureRandom] for the process, because it is
+ * thread-safe and seeding a fresh instance per call is the expensive part. The default of 32 bytes
+ * is enough entropy whatever the value is encoded as.
  */
 object RandomSecrets {
     private val random = SecureRandom()

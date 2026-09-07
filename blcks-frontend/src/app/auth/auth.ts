@@ -85,18 +85,13 @@ export class Auth {
 
   /**
    * Drops the local view of the session and bounces through Keycloak. Clearing
-   * {@link authenticated} un-renders the app chrome and makes `authGuard` stop
-   * admitting the user; silent SSO makes the redirect invisible when the SSO session
-   * itself is still alive.
+   * {@link authenticated} un-renders the app chrome and stops `authGuard` admitting the user;
+   * silent SSO makes the redirect invisible while the SSO session is alive.
    *
-   * Not every 401 is recoverable - a token rejected for a missing `email` claim or an
-   * unknown tenant comes back rejected again - so an automatic re-auth that is itself
-   * followed by a 401 within {@link REAUTH_LOOP_WINDOW_MS} stops instead of looping and
-   * sends the user to the landing page, where there is a working login button - the guards
-   * only run on navigation, so without it the user would stay on a page whose chrome just
-   * vanished. The marker is
-   * deliberately never cleared on a successful login: clearing it there would reset
-   * the guard on every bounce and let the loop run forever.
+   * Not every 401 is recoverable - a token rejected for a missing `email` claim comes back
+   * rejected - so a re-auth followed by another 401 within {@link REAUTH_LOOP_WINDOW_MS} stops and
+   * sends the user to the landing page, which has a working login button. The marker is never
+   * cleared on a successful login, because that would reset the guard on every bounce.
    */
   handleSessionExpired(): void {
     if (!this.authenticated()) {

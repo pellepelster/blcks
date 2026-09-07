@@ -45,9 +45,8 @@ import java.time.temporal.ChronoUnit
 private const val CA_VALIDITY_DAYS = 10L * 365
 
 /**
- * How many environments one tenant may hold, the tenant's own default counted. Every environment
- * carries a bucket, a network and a set of jobs of its own, so the number is capped rather than
- * open. Hardcoded for now: there is no per-tenant plan to read it from yet.
+ * How many environments one tenant may hold, its default counted. Every environment carries a
+ * bucket, a network and jobs of its own. Hardcoded: there is no per-tenant plan to read it from.
  */
 const val MAX_ENVIRONMENTS_PER_TENANT = 3
 
@@ -60,26 +59,22 @@ class EnvironmentService(
     private val environmentsConfiguration: SolidblocksEnvironmentsConfiguration,
     private val awsProviderService: AwsProviderService,
     private val awsConfiguration: SolidblocksAwsConfiguration,
-    // lazy: servers are created into environments, so the server service - and through the
-    // factories reporting addresses back to it, the registry - depends on this one
+    // lazy: servers are created into environments, so the server service depends on this one
     @Lazy private val serverResourcesFactoryRegistry: ServerResourcesFactoryRegistry,
     @Lazy private val serverService: ServerService,
 ) {
     private val logger = KotlinLogging.logger {}
 
     /**
-     * Whether the tenant may take one more environment called [name]: the tenant has to be below
-     * [MAX_ENVIRONMENTS_PER_TENANT], the name has to be a name, and it has to be free among the
-     * tenant's own.
+     * Whether the tenant may take one more environment called [name]: below
+     * [MAX_ENVIRONMENTS_PER_TENANT], a valid name, and free among the tenant's own.
      *
-     * The limit is read first and reported alone: a full tenant takes no environment whatever it
-     * is called, so a name error beside it only sends the reader back to the input for nothing.
-     * It names no field for the same reason - the limit is not a property of the name, and the
-     * console renders an unbound error above the form instead of under the input. This is the
-     * only place the limit is enforced; the console offers the action and reports what comes back.
+     * The limit is reported alone and names no field: a full tenant takes no environment whatever
+     * it is called, and the console renders an unbound error above the form. This is the only
+     * place the limit is enforced.
      *
-     * The two tenant-wide checks read the rows with admin permissions on purpose - a name is taken
-     * by an environment the caller cannot see just as much as by one it can, and so is a slot.
+     * The tenant-wide checks read with admin permissions: a name or a slot is taken by an
+     * environment the caller cannot see just as much as by one it can.
      */
     private fun validateCreate(
         tenant: TenantId,
@@ -157,9 +152,9 @@ class EnvironmentService(
     }
 
     /**
-     * A secret of the environment, or null when [id] is not visible with [permissions] - the
-     * visibility check is what every accessor below is for, so none of them may bypass it.
-     * [generation] selects a historic generation; the active one is used when it is null.
+     * A secret of the environment, or null when [id] is not visible with [permissions]. The
+     * accessors below exist for this check; none of them may bypass it. [generation] selects a
+     * historic generation; null takes the active one.
      */
     private fun secret(
         type: SecretType<EnvironmentId>,
@@ -214,18 +209,14 @@ class EnvironmentService(
     /**
      * Mints a new backup encryption key and retires the one before it.
      *
-     * The retired generations are kept, and they have to be: the key is the passphrase the
-     * pgBackRest repository of every postgresql instance in this environment is encrypted with. A
-     * rotation does not re-encrypt what a repository already holds, so an instance that takes the
-     * new key on its next deployment starts a repository of its own - it keeps backing up and
-     * stays restorable, but the backups it took under the old key are read only by the generation
-     * they were written under.
+     * Retired generations are kept, because the key is the passphrase every pgBackRest repository
+     * in this environment is encrypted with. A rotation re-encrypts nothing, so an instance that
+     * takes the new key on its next deployment starts a repository of its own; its older backups
+     * are read only under the generation they were written with.
      *
-     * An instance is restorable from the new repository from the moment its next deployment runs,
-     * because that run takes the first full backup into it. In the window between the rotation and
-     * that run the instance's backups are all the old key's, while a replacement server is handed
-     * the new one: it finds the new key's repository empty and comes up empty rather than
-     * restoring. So the instances of an environment are to be deployed after its key is rotated.
+     * That next deployment takes the first full backup into the new repository. Until it runs, a
+     * replacement server is handed the new key, finds an empty repository and comes up empty. So
+     * deploy the instances of an environment after its key is rotated.
      */
     fun rotateBackupEncryptionKey(
         id: EnvironmentId,
@@ -260,11 +251,10 @@ class EnvironmentService(
     ) = repository.list(tenant, permissions)
 
     /**
-     * The network the environment's servers share, one per provider those servers sit on - the
-     * group the environment's own diff and apply jobs reconcile. An environment has no provider
-     * of its own, so without servers there is nothing to provision, and the network appears with
-     * the first server whose provider has one. Two providers of the same type would each want
-     * the same network under the same name, which the provisioner cannot tell apart.
+     * The network the environment's servers share, one per provider they sit on, and the group the
+     * environment's diff and apply jobs reconcile. An environment has no provider of its own, so
+     * the network appears with the first server whose provider has one. Two providers of one type
+     * would want the same network under the same name, which the provisioner cannot tell apart.
      */
     fun createResourceGroup(environment: EnvironmentEntity): ResourceGroup {
         val providers =
@@ -288,10 +278,9 @@ class EnvironmentService(
     }
 
     /**
-     * The environment's own bucket and the IAM user that writes to it - nothing when no AWS
-     * account is registered. The user is given the bucket as a dependency so it is created after
-     * the bucket it is given access to, and named after it: one writer per bucket, so the two
-     * carry the same name.
+     * The environment's own bucket and the IAM user that writes to it; nothing when no AWS account
+     * is registered. The bucket is a dependency of the user, so the user is created after it and
+     * carries the same name - there is one writer per bucket.
      */
     private fun backupStorageResources(environment: EnvironmentEntity): List<BaseInfrastructureResource<*>> {
         val labels = ResourceLabels.environment(environment)
@@ -312,14 +301,11 @@ class EnvironmentService(
     }
 
     /**
-     * The bucket [environment] is named, or null when no AWS account is registered - the
-     * installation then makes no bucket for any environment, so there is none to look up either.
+     * The bucket [environment] is named, or null when no AWS account is registered.
      *
-     * Named is not yet made: this answers from the account alone, so it names a bucket for every
-     * environment from the moment one is registered. A deployment reads it to back up into and
-     * fails while the bucket is not there, which is what the next reconcile cycle recovers from.
-     * The health check reads [provisionedBackupBucket] instead, which does not report that window
-     * as a loss.
+     * Named is not yet made: this answers from the account alone. A deployment reads it and fails
+     * while the bucket is not there, which the next reconcile cycle recovers from. The health
+     * check reads [provisionedBackupBucket] instead, which does not report that window as a loss.
      */
     fun backupBucket(environment: EnvironmentEntity): AwsS3BucketLookup? =
         awsProviderService.provider()?.let { AwsS3BucketLookup(ModelConstants.environmentResourceName(environment)) }
@@ -327,15 +313,12 @@ class EnvironmentService(
     /**
      * The bucket [environment] was provisioned with, or null while it has none to lose.
      *
-     * [backupBucket] names the bucket an environment should have from the moment an account is
-     * registered, which is one apply before it has one - every environment of an installation that
-     * registers its first account is in that state until its own apply has run. The writer's key is
-     * written by that apply, after the bucket the writer is given access to, and it outlives the
-     * bucket: its presence is the mark of an environment that was provisioned with one, and its
-     * absence an environment that has not been yet rather than one whose bucket went missing.
+     * [backupBucket] names a bucket from the moment an account is registered, which is one apply
+     * before the environment has one. The writer's key is written by that apply and outlives the
+     * bucket, so its absence marks an environment that was never provisioned rather than one whose
+     * bucket went missing.
      *
-     * For the health check, which reports the loss. A deployment keeps reading [backupBucket] - it
-     * needs the bucket to exist now, and the reason it does not is the environment's own to report.
+     * For the health check, which reports the loss. A deployment reads [backupBucket] instead.
      */
     fun provisionedBackupBucket(environment: EnvironmentEntity): AwsS3BucketLookup? =
         backupBucket(environment)?.takeIf {
@@ -343,8 +326,8 @@ class EnvironmentService(
         }
 
     /**
-     * Diffs the environment now rather than at the next tick: a server just created may be the
-     * first on a provider with networks, and its network should not wait an interval.
+     * Diffs the environment now rather than at the next tick: a new server may be the first on a
+     * provider with networks, and its network should not wait an interval.
      */
     fun scheduleDiff(environment: EnvironmentEntity) = jobManager.scheduleOneShot(environment, EnvironmentDiffJob::class.java)
 
@@ -354,8 +337,7 @@ class EnvironmentService(
     private fun createJobs(entity: EnvironmentEntity) {
         logger.info { "creating jobs for ${entity.logText()}" }
 
-        // Being deleted is what the environment does now: reconciling it would create again what
-        // the destroy removes, and a health check would only record that it is going away.
+        // While it is being deleted, a diff would create again what the destroy removes.
         if (entity.deletionRequested != null) {
             jobManager.createAndScheduleJob(entity, EnvironmentDestroyJob::class.java, environmentsConfiguration.diffCheckInterval)
             return
@@ -370,16 +352,12 @@ class EnvironmentService(
     }
 
     /**
-     * Records the tenant's request to delete the environment, and answers the row as it is now.
-     * Null when [permissions] cannot see it. Each refusal of the repository is its own error;
-     * asking twice is not one - the request stands, and the reader is told so by the row it gets
-     * back.
+     * Records the request to delete the environment and answers the row as it is now. Null when
+     * [permissions] cannot see it. Asking twice is not an error; the request stands.
      *
-     * An environment is the last thing to go: every server in it and every service deployed into
-     * it has to be deleted first, which is what the repository refuses on. Once recorded, the
-     * environment changes hands - its diff and health check jobs are stopped and
-     * [EnvironmentDestroyJob] is scheduled in their place. The stop is best effort; the jobs'
-     * own [EnvironmentDiffJob.isRetired] gate is the backstop.
+     * An environment goes last: the repository refuses while it holds a server or a deployment.
+     * Once recorded, the diff and health check jobs are stopped and [EnvironmentDestroyJob] takes
+     * their place. The stop is best effort, with [EnvironmentDiffJob.isRetired] as the backstop.
      */
     fun requestDeletion(
         id: EnvironmentId,
@@ -420,9 +398,9 @@ class EnvironmentService(
     }
 
     /**
-     * Records that the delete went through: called by [EnvironmentDestroyJob] once every resource
-     * it could remove is gone. [skipped] names what it could not remove, so the log says what
-     * stays behind rather than reporting a clean removal that was not one.
+     * Records that the delete went through. Called by [EnvironmentDestroyJob] when every resource
+     * it could remove is gone. [skipped] names what stays behind, so the log does not report a
+     * clean removal that was not one.
      */
     fun markDeleted(
         environment: EnvironmentEntity,

@@ -19,13 +19,12 @@ import org.springframework.stereotype.Component
 import java.time.Instant
 
 /**
- * Request counts and served bytes for a page, computed from the caddy access logs the
- * log store holds. One query carries both aggregations, so the two charts always share
- * the same buckets.
+ * Request counts and served bytes for a page, computed from the caddy access logs in the log store.
+ * One query carries both aggregations, so the two charts share the same buckets.
  *
- * The status codes are folded into classes here rather than in the query: grouping by
- * class in LogsQL would throw the exact codes away, and the chart's tooltip needs them.
- * Codes are a small bounded set, so grouping by the raw value stays cheap.
+ * The status codes are folded into classes here rather than in the query, because grouping by class
+ * in LogsQL would throw the exact codes away and the tooltip needs them. Codes are a small set, so
+ * grouping by the raw value stays cheap.
  */
 @Component
 class PageMetricsService(
@@ -51,15 +50,13 @@ class PageMetricsService(
     }
 
     /**
-     * Who asked, bucketed on the same grid as the charts. A second query rather than
-     * another aggregation on the first: one `stats` pipe carries one grouping, and a
-     * `by (status, user_agent)` would multiply the chart's series by every distinct
-     * agent to get here.
+     * Who asked, bucketed on the same grid as the charts. A second query rather than another
+     * aggregation, because one `stats` pipe carries one grouping and `by (status, user_agent)`
+     * would multiply the chart's series by every agent.
      *
-     * VictoriaLogs does the counting and answers one series per distinct agent - a few
-     * hundred for a busy page - so the classification runs once per agent rather than
-     * once per request, and the totals are the buckets summed, which is what keeps the
-     * summary and the history from ever disagreeing.
+     * VictoriaLogs counts and answers one series per agent, so the classification runs once per
+     * agent rather than per request. The totals are the buckets summed, so the summary and the
+     * history cannot disagree.
      */
     private fun userAgents(
         page: ServiceEntity,
@@ -88,10 +85,9 @@ class PageMetricsService(
     }
 
     /**
-     * Largest first, and never more series than a legend can carry: what falls past the
-     * cap is added to [UserAgentGroup.OTHER] rather than dropped, so the summary still
-     * accounts for every request. Inert while the groups themselves number [MAX_SERIES],
-     * and the guard the chart needs if that list ever grows.
+     * Largest first, and never more series than a legend can carry. What falls past the cap is
+     * added to [UserAgentGroup.OTHER] rather than dropped, so the summary still accounts for every
+     * request. Inert while the groups number [MAX_SERIES].
      */
     private fun cap(
         summaries: List<PageUserAgentSummary>,
@@ -111,13 +107,11 @@ class PageMetricsService(
     }
 
     /**
-     * A stream filter is the fast path: the tenant, the service and the environment are all
-     * stream fields (see the `vector_controller` role), so whole streams are skipped without a
-     * record being read. Naming an environment is therefore as cheap as leaving it out.
+     * A stream filter is the fast path: tenant, service and environment are stream fields (see the
+     * `vector_controller` role), so whole streams are skipped without reading a record.
      *
-     * A record that predates caddy labelling its environment carries no such field and is in no
-     * environment's stream, so it counts towards the page as a whole and towards no single
-     * environment.
+     * A record that predates caddy labelling its environment is in no environment's stream, so it
+     * counts towards the page as a whole and towards no single environment.
      */
     private fun query(
         page: ServiceEntity,

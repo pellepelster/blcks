@@ -3,13 +3,12 @@ import { Component, inject, input } from '@angular/core';
 import { Translations } from '../../i18n';
 
 /**
- * The loading and the error state of one request, around whatever renders its answer. The two
- * states every view and every tab used to spell out for themselves - a muted "Loading…" line, a
- * danger alert naming what failed - so they read the same everywhere.
+ * The loading and the error state of one request, around whatever renders its answer: a muted
+ * "Loading…" line and a danger alert naming what failed, so they read the same everywhere.
  *
- * The content is projected, and Angular creates projected content whether or not it is shown:
- * a host still guards its own answer with `@if (x.value(); as v)` inside. What this takes off
- * the host is the two branches before that.
+ * The content is projected, and Angular creates projected content whether or not it is shown, so a
+ * host still guards its own answer with `@if (x.value(); as v)` inside. This takes the two branches
+ * before that off the host.
  *
  * The list counterpart is {@link ResourceListBody}, which adds the empty state and the table.
  */

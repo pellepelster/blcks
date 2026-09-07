@@ -34,9 +34,9 @@ class ConnectController(
     private val connectService: ConnectService,
 ) {
     /**
-     * What connecting to this service would involve: which ports it exports and which environments
-     * it runs in. Read-only, which is what the console needs - the POST below enrols a device, and
-     * a browser has no device key to enrol.
+     * What connecting to this service would involve: the ports it exports and the environments it
+     * runs in. Read-only, which is what the console needs, because the POST below enrols a device
+     * and a browser has no device key.
      */
     @Operation(operationId = "getServiceConnectInfo")
     @GetMapping(value = ["/services/{id}/connect"])
@@ -48,10 +48,8 @@ class ConnectController(
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
     /**
-     * Asks for access to a service from this machine.
-     *
-     * Also enrols the machine when its key is new, so there is no separate enrolment call. It is
-     * safe to repeat: a key already enrolled finds its own device rather than making a second, and
+     * Asks for access to a service from this machine, enrolling it when its key is new, so there is
+     * no separate enrolment call. Safe to repeat: an enrolled key finds its own device, and
      * repeating is how a caller waits out a `pending` answer.
      */
     @Operation(operationId = "connectToService")

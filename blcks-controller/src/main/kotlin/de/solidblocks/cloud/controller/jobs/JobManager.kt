@@ -41,9 +41,8 @@ class JobManager(
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             TransactionSynchronizationManager.registerSynchronization(
                 object : TransactionSynchronization {
-                    // Must not throw: the transaction is already committed, and an exception here
-                    // would surface to the caller as a failure of an operation that succeeded
-                    // (e.g. triggering registration compensation against a committed tenant).
+                    // Must not throw: the transaction is committed, so an exception here would
+                    // report an operation that succeeded as failed.
                     override fun afterCommit() {
                         try {
                             block()
@@ -59,12 +58,12 @@ class JobManager(
     }
 
     /**
-     * Re-creates the recurring jobs of everything that already exists, for a service to call from
-     * `@PostConstruct`. Quartz keeps its jobs in memory, so entities created before the last
-     * restart would otherwise never be scheduled again.
+     * Re-creates the recurring jobs of everything that exists, for a service to call from
+     * `@PostConstruct`. Quartz keeps its jobs in memory, so an entity created before the last
+     * restart would never be scheduled again.
      *
-     * Skipped under the openapi profile, which boots the app purely to dump the spec and has no
-     * database to list [entities] from - the check every caller used to repeat.
+     * Skipped under the openapi profile, which boots the app to dump the spec and has no database
+     * to list [entities] from.
      */
     fun <T : Entity<ID>, ID : EntityId> createJobsForExisting(
         label: String,
@@ -86,8 +85,7 @@ class JobManager(
 
     /**
      * Schedules [jobClazz] for [entity] on a repeating [interval], creating the job if the entity
-     * has none yet. Every recurring job goes through here, diff jobs included - a
-     * [BaseResourceGroupDiffJob] is a [BaseEntityJob], so it needs no scheduling path of its own.
+     * has none. Every recurring job goes through here, diff jobs included.
      */
     fun <T : Entity<ID>, ID : EntityId> createAndScheduleJob(
         entity: T,
@@ -106,10 +104,9 @@ class JobManager(
     }
 
     /**
-     * Points the repeating trigger of [jobClazz] for [entity] at a new [interval],
-     * with the next fire one new interval away. A no-op when there is no such
-     * trigger or it already runs at that cadence, so callers can invoke this after
-     * every run without resetting the fire time.
+     * Points the repeating trigger of [jobClazz] for [entity] at a new [interval], with the next
+     * fire one interval away. A no-op when there is no such trigger or it already runs at that
+     * cadence, so a caller may invoke it after every run.
      */
     fun <T : Entity<ID>, ID : EntityId> rescheduleJob(
         entity: T,
@@ -141,9 +138,9 @@ class JobManager(
     /**
      * Deletes every job scheduled for the entity with [id]; the tenant wipe only has raw ids.
      *
-     * Matched on the entity id every job carries in its data rather than on the group: a
-     * deployment's group is named after its service and environment (see [jobGroupName]), so a
-     * lookup by group would leave a purged deployment's jobs firing until the next restart.
+     * Matched on the entity id in the job data, not on the group: a deployment's group is named
+     * after its service and environment (see [jobGroupName]), so a lookup by group would leave a
+     * purged deployment's jobs firing until the next restart.
      */
     fun deleteAllJobsFor(id: UUID) {
         val entityId = id.toString()
@@ -161,25 +158,22 @@ class JobManager(
     }
 
     /**
-     * Removes every job of [entity] from the scheduler and waits for the runs still in flight to
-     * stop, returning whether the group was empty within [timeout]. A `false` means a run outlived
-     * the call and is still reconciling state the entity no longer owns.
+     * Removes every job of [entity] from the scheduler and waits for the runs in flight to stop.
+     * Returns whether the group was empty within [timeout]; `false` means a run outlived the call
+     * and still reconciles state the entity no longer owns.
      *
-     * Pausing a job only stops future fires, so the runs already started are interrupted through
+     * A pause stops future fires only, so started runs are interrupted through
      * [org.quartz.InterruptableJob], which every [BaseEntityJob] implements. Interruption is
-     * cooperative: a job stops at its next [BaseEntityJob.checkInterrupted], so how promptly it
-     * drains is a property of where those checks sit, not of this method.
+     * cooperative: a job stops at its next [BaseEntityJob.checkInterrupted].
      *
-     * Runs synchronously rather than after the current transaction commits: the drain is what
-     * makes the jobs gone, so the answer has to be available to the caller now. This is also why
-     * jobs no longer guard themselves against outliving their entity - a stopped job cannot race
-     * with the commit that retired it.
+     * Synchronous, not after the commit: the caller needs the answer now. That is also why a job
+     * no longer guards itself against outliving its entity.
      *
-     * The group is left unpaused either way, which is what lets the caller schedule into it
-     * again right afterwards; see the resume below for why that is not automatic.
+     * The group is left unpaused either way, so the caller can schedule into it again; see the
+     * resume below.
      *
-     * Must not be called from inside a job of [entity]'s own group: the drain would be waiting for
-     * its own caller and could only time out.
+     * Must not be called from inside a job of [entity]'s own group: the drain would wait for its
+     * own caller and time out.
      */
     fun <T : Entity<ID>, ID : EntityId> stopAndDeleteAllJobsForEntity(
         entity: T,
@@ -189,10 +183,9 @@ class JobManager(
 
         val group = jobGroupName(entity)
 
-        // Paused rather than deleted while the drain runs: nothing fires into the group while it
-        // empties, but a timed-out drain can hand the group back untouched. Deleting up front
-        // could not - a caller that aborts on `false` (a supersede that rolls back) would leave a
-        // still-active entity without its jobs, and nothing but a restart would bring them back.
+        // Paused, not deleted, while the drain runs: nothing fires while the group empties, and a
+        // timed-out drain hands it back untouched. Deleting up front would leave a caller that
+        // aborts on `false` with an active entity whose jobs only a restart brings back.
         scheduler.pauseJobs(GroupMatcher.jobGroupEquals(group))
 
         val deadline = Instant.now().plus(timeout)
@@ -200,18 +193,15 @@ class JobManager(
             val running = scheduler.currentlyExecutingJobs.filter { it.jobDetail.key.group == group }
             if (running.isEmpty()) {
                 deleteAllJobsInGroup(group)
-                // The pause is remembered against the group, not against the jobs that were in
-                // it: quartz stores every trigger scheduled into a paused job group as paused,
-                // so whatever is scheduled next would be created and never fire. The group is
-                // empty by now, so resuming starts nothing - it hands the name back. A group
-                // holds a whole service/environment pair (see [Constants.jobGroupName]), so what
-                // comes next is the deployment that supersedes this one, or its destroy job.
+                // The pause is held against the group, not the jobs: quartz stores a trigger
+                // scheduled into a paused group as paused, so what comes next would never fire.
+                // The group is empty by now, so the resume starts nothing and hands the name back
+                // to the next deployment of the pair, or to its destroy job.
                 scheduler.resumeJobs(GroupMatcher.jobGroupEquals(group))
                 return true
             }
 
-            // Re-interrupted every round so a run that started just before the pause is still
-            // caught; setting the flag again on an already interrupted run costs nothing.
+            // Re-interrupted every round, so a run that started just before the pause is caught.
             running.forEach { runCatching { scheduler.interrupt(it.fireInstanceId) } }
 
             if (Instant.now().isAfter(deadline)) {
@@ -232,8 +222,8 @@ class JobManager(
      * Removes every job from the scheduler and waits for the runs in flight to stop, so nothing
      * this manager scheduled is still writing when the call returns.
      *
-     * A scheduler that was never started is left stopped: it is one that was configured not to run
-     * (`spring.quartz.auto-startup=false`), and starting it here would set its jobs going instead.
+     * A scheduler that was never started stays stopped: it was configured not to run
+     * (`spring.quartz.auto-startup=false`), and starting it here would set its jobs going.
      */
     fun cancelAndRemoveAllJobs(timeout: Duration = DEFAULT_DRAIN_TIMEOUT) {
         // Read before the standby below, which makes isStarted false whatever it was.
@@ -259,9 +249,8 @@ class JobManager(
                 Thread.sleep(DRAIN_POLL_INTERVAL_MILLIS)
             }
         } finally {
-            // Never leave a running scheduler in standby - everything scheduled afterwards would
-            // silently never fire. isStarted is false while in standby, so the answer has to come
-            // from the value read before it.
+            // Never leave a running scheduler in standby: nothing scheduled afterwards would
+            // fire. isStarted is false in standby, so the answer comes from the value read before.
             if (wasStarted) {
                 scheduler.start()
             }
@@ -270,8 +259,8 @@ class JobManager(
 
     @PostConstruct
     fun cleanupEphemeralData() {
-        // The openapi profile boots the app purely to dump the OpenAPI spec, with no
-        // database/Liquibase, so there is no shedlock table or scheduler state to clean.
+        // The openapi profile boots the app to dump the spec, with no database, so there is no
+        // shedlock table or scheduler state to clean.
         if (environment.isOpenApiProfile()) {
             return
         }

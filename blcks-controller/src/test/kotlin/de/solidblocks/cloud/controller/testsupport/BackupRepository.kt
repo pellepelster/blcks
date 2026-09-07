@@ -14,15 +14,13 @@ import java.time.Duration.ofSeconds
 /**
  * The object storage a deployment integration test needs, for the service types that back up.
  *
- * A `postgresql-standalone` instance always backs up, and its repository is object storage the
- * local stack does not hold - so a test that deploys one, on its own or as the database another
- * service links to, needs a real aws account. Without one the rollout fails on the repository it
- * cannot resolve rather than coming up without backups
- * (`PostgresqlStandaloneService.pgbackrestConfig`), which is why [CONFIGURED] is a reason to skip
- * such a test rather than something to work around.
+ * A `postgresql-standalone` instance always backs up into object storage the local stack does not
+ * hold, so a test that deploys one needs a real aws account. Without one the deployment fails on
+ * the repository it cannot resolve (`PostgresqlStandaloneService.pgbackrestConfig`), so
+ * [CONFIGURED] is a reason to skip such a test.
  *
  * Shared rather than per test class: the account, the wait and the cleanup are the same wherever
- * an instance of that type is deployed, and a bucket left behind is paid for either way.
+ * such an instance is deployed.
  */
 object BackupRepository {
     private val accessKeyId: String? = System.getenv("AWS_ACCESS_KEY_ID")
@@ -39,9 +37,8 @@ object BackupRepository {
     const val PROVIDER = "aws-test"
 
     /**
-     * Registers the account as a provider, which is what gives every environment of the
-     * installation a bucket and an IAM user of its own to write it. Does nothing when no account
-     * is configured, so a caller seeds its providers the same way either way.
+     * Registers the account as a provider, which gives every environment a bucket and an IAM user
+     * to write it. Does nothing when no account is configured.
      */
     fun seedProvider(admin: ApiClient) {
         if (!CONFIGURED) return
@@ -58,17 +55,14 @@ object BackupRepository {
     }
 
     /**
-     * Waits until [environment] holds the repository a deployment that backs up needs - the
-     * bucket writer's key and the passphrase the repository is encrypted with.
+     * Waits until [environment] holds what a deployment that backs up needs: the bucket writer's
+     * key and the repository passphrase.
      *
-     * The bucket and its writer are provisioned by the environment's own apply, which runs on the
-     * diff's timer rather than with the request that created the environment. The environment a
-     * registration makes is older than the provider a test registers after it, so the first apply
-     * with a bucket in it is a later one still - and until it has run, a rollout fails on the
-     * repository it cannot resolve.
+     * The environment's own apply provisions the bucket and its writer, on the diff's timer rather
+     * than with the create request. Until it has run, a deployment fails on the repository it
+     * cannot resolve.
      *
-     * Read from the secrets directly because that is where the apply puts them; no api reports a
-     * bucket writer's key, and none should.
+     * Read from the secrets directly, because no api reports a bucket writer's key.
      */
     fun awaitOn(
         secretService: SecretService,
@@ -84,12 +78,10 @@ object BackupRepository {
     /**
      * Deletes the bucket and the writer each of [environments] of [tenant] was given.
      *
-     * The environments are named rather than looked up: the tenant is gone by the time this runs,
-     * and it has to be - the environment's diff re-creates a bucket that is missing, so deleting
-     * one under a live environment deletes nothing for longer than a moment.
+     * The environments are named rather than looked up, because the tenant is gone by then - the
+     * environment's diff re-creates a missing bucket within moments.
      *
-     * Best effort by way of [de.solidblocks.infra.test.aws.AwsTestContext], which is built for
-     * removing what a test did not create itself.
+     * Best effort by way of [de.solidblocks.infra.test.aws.AwsTestContext].
      */
     fun deleteObjectStorage(
         tenant: String,

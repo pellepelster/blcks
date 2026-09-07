@@ -32,16 +32,13 @@ import java.time.Instant
 import java.time.ZoneOffset
 
 /**
- * A server is in exactly one assignment state, mapped from the mutually exclusive
- * tenant/environment columns: unassigned ([ServerEntity]), tenant-assigned
- * ([TenantServerEntity]) or environment-assigned ([EnvironmentServerEntity], the
- * tenant is resolved through the environment). Lookups apply the standard
- * [ResourcePermissions] conditions: a tenant-scoped permission sees the tenant's
- * servers including those of its environments, so unassigned servers are visible
- * to wildcard/admin permissions only.
+ * A server is in one assignment state, from the mutually exclusive tenant and environment columns:
+ * unassigned ([ServerEntity]), tenant-assigned ([TenantServerEntity]) or environment-assigned
+ * ([EnvironmentServerEntity], whose tenant comes through the environment).
  *
- * Environment-server specific operations live in [EnvironmentServersRepository],
- * which delegates to this repository.
+ * Lookups apply the usual [ResourcePermissions] conditions: a tenant-scoped permission sees the
+ * tenant's servers and those of its environments, so an unassigned server needs admin permissions.
+ * Environment-server operations live in [EnvironmentServersRepository], which delegates here.
  */
 @Repository
 class ServersRepository(
@@ -173,14 +170,12 @@ class ServersRepository(
         }
 
     /**
-     * Records that a tenant asked for the machine to be destroyed; the reconcile loop does the rest
-     * and sets `deleted` when it is done. Refused while a service is deployed on the machine: the
-     * rollout would go with the machine, so the deployment is deleted first.
+     * Records that a tenant asked for the server to be destroyed; the reconcile loop sets `deleted`
+     * when it is done. Refused while a service is deployed on it, so the deployment goes first.
      *
-     * The server row is taken `FOR UPDATE` and held until commit. That is what a deployment landing
-     * on this machine waits on: `deployment_instances.server` references it, and the insert holds
-     * its target `FOR KEY SHARE`, which only `FOR UPDATE` conflicts with. So no rollout can arrive
-     * between the check and the write.
+     * The server row is taken `FOR UPDATE` until commit. A deployment landing on this server waits
+     * on that: `deployment_instances.server` references it, and the insert holds its target `FOR
+     * KEY SHARE`, which only `FOR UPDATE` conflicts with.
      */
     @Transactional
     fun requestDeletion(
@@ -224,10 +219,9 @@ class ServersRepository(
     }
 
     /**
-     * Records that the destroy went through: the machine is gone and the row is history from here
-     * on. Only a server whose deletion was requested and is not yet marked deleted takes it, so a
-     * second run of the destroy job after the first went through moves nothing. Returns whether
-     * the row was marked.
+     * Records that the destroy went through and the row is history. Only a server with a deletion
+     * request that is not yet deleted takes it, so a second destroy run moves nothing. Returns
+     * whether the row was marked.
      */
     fun markDeleted(id: ServerId): Boolean {
         val now = modelNow()
@@ -267,11 +261,8 @@ class ServersRepository(
     }
 
     /**
-     * When this machine last had a connect peer list applied to it, or null if it never has.
-     *
-     * Deliberately not a field on the entity, for the reason the status is not one either: it is
-     * what the apply job wrote about a reconcile, read by the one code path that needs it, rather
-     * than something the entity is about.
+     * When the server last had a connect peer list applied, or null if it never has. Not a field on
+     * the entity, like the status: it is what the apply job wrote about a reconcile.
      */
     fun wireguardPeersApplied(id: ServerId): Instant? =
         dsl
@@ -283,9 +274,8 @@ class ServersRepository(
             ?.toInstant()
 
     /**
-     * Records that the peer list was applied. The apply job states the time its run started, not
-     * the time it finished: a device enrolled while a run was already going may not be in what
-     * that run applied, and stamping the end would claim it was.
+     * Records that the peer list was applied. The apply job states when its run started, not when
+     * it finished: a device enrolled during a run may not be in what that run applied.
      */
     @Transactional
     fun updateWireguardPeersApplied(

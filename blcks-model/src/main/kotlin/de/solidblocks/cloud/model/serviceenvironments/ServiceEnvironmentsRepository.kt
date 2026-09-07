@@ -32,11 +32,10 @@ import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * The service/environment pairs, and with them the scope of everything a pair owns.
+ * The service/environment pairs, and the scope of everything a pair owns.
  *
- * A pair is not created on demand by whoever needs it: [create] is called by the first deployment
- * of the pair, so a pair exists exactly when the service has been rolled out into that environment
- * at least once. Reads use [get], and a missing row means the pair was never deployed.
+ * [create] is called by the first deployment of the pair, so a pair exists exactly when the service
+ * was deployed into that environment once. A missing row means it never was.
  */
 @Repository
 class ServiceEnvironmentsRepository(
@@ -44,9 +43,9 @@ class ServiceEnvironmentsRepository(
     private val placement: ServiceEnvironmentServersRepository,
 ) : BaseRepository<ServiceEnvironmentEntity, ServiceEnvironmentId>(dsl) {
     /**
-     * Creates the pair, or returns the one that is already there. The tenant is the environment's;
-     * `fk_service_environments_service_tenant` then holds the service to the same one, so a pair
-     * can never straddle two tenants - the same rule deployments follow.
+     * Creates the pair, or returns the one that is there. The tenant is the environment's, and
+     * `fk_service_environments_service_tenant` holds the service to the same one, so a pair cannot
+     * straddle two tenants.
      */
     @Transactional
     fun create(
@@ -95,12 +94,11 @@ class ServiceEnvironmentsRepository(
     }
 
     /**
-     * Adds the machine its first deployment chose to the pair, as the slot [role]/[index].
+     * Adds the server its first deployment chose to the pair, as the slot [role]/[index].
      *
-     * A slot is only ever filled once - a service stays on the machines it has - so a call that
-     * would fill a slot the pair already has is refused, and so is one that would place a machine
-     * that already belongs to another pair. Both refusals come from the database, so two callers
-     * racing cannot both win.
+     * A slot is filled once, because a service stays on the servers it has, so filling a slot the
+     * pair already has is refused, and so is placing a server that belongs to another pair. Both
+     * refusals come from the database, so two racing callers cannot both win.
      */
     @Transactional
     fun addServer(
@@ -218,9 +216,8 @@ class ServiceEnvironmentsRepository(
         ).singleOrNull()
 
     /**
-     * The pair a machine belongs to, or null when it belongs to none. A machine fills one slot of
-     * one pair (`idx_service_environment_servers_server`), so this is a single row by
-     * construction. It is what turns a machine-side caller back into the pair.
+     * The pair a server belongs to, or null when it belongs to none. A server fills one slot of one
+     * pair (`idx_service_environment_servers_server`), so this is a single row.
      */
     fun getByServer(
         server: ServerId,

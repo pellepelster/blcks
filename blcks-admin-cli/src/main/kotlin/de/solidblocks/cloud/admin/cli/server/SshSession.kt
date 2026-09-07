@@ -6,11 +6,10 @@ import java.nio.file.attribute.PosixFilePermissions
 import kotlin.io.path.deleteRecursively
 
 /**
- * The files an ssh session to a server needs, in a directory of their own that is removed when
- * the session closes: the private key, the identity the machine has to answer with, and a config
- * that names the host so plain `ssh <name>` reaches it. Nothing of it outlives the call - the key
- * never lands in the user's own ssh directory, and the `known_hosts` file is written per session
- * because a machine of the same name is regularly re-created with an identity of its own.
+ * The files an ssh session to a server needs, in a directory of their own that goes when the session
+ * closes: the private key, the identity the machine has to answer with, and a config that names the
+ * host so plain `ssh <name>` reaches it. Nothing outlives the call, and the `known_hosts` file is
+ * written per session, because a machine of the same name is re-created with a new identity.
  */
 class SshSession private constructor(
     private val directory: Path,

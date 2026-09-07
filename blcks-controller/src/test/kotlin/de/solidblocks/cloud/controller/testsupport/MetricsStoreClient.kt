@@ -11,8 +11,8 @@ import java.time.Duration.ofSeconds
 /**
  * Reads series back out of a VictoriaMetrics instance, for the integration tests that assert a
  * machine's shipper reached one. The sibling of [LogStoreClient], and past vmauth for the same
- * reason: vmauth is what turns a machine's token into the tenant label, and a test checking that
- * label has to be able to see every tenant's series.
+ * reason: vmauth turns a machine's token into the tenant label, and a test checking that label has
+ * to see every tenant's series.
  */
 class MetricsStoreClient(
     private val baseUrl: String,

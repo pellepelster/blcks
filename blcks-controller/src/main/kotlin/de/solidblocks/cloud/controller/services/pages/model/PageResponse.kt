@@ -16,26 +16,23 @@ data class PageDomainResponse(
 )
 
 /**
- * What the page is in one environment: the bucket a client publishes that environment's
- * content to, the addresses that environment is served at, and whether anything is rolled out
- * there yet. Each environment holds its own content, so there is a bucket per environment
- * rather than one for the page - and its own addresses, because a visitor reaches exactly one
- * environment's content by the name they typed.
+ * What the page is in one environment: the bucket a client publishes to, the addresses it is
+ * served at, and whether anything is deployed there yet. Each environment holds its own content,
+ * so it has a bucket and addresses of its own.
  */
 data class PageEnvironmentResponse(
     val environment: NamedResourceReferenceResponse,
     val bucket: String,
     /**
-     * Every address this environment answers at, the page's own host first where it has one.
-     * Empty for an environment that is neither the tenant's default nor has a domain connected
-     * to it: its bucket can be published to, but nothing routes to it yet.
+     * Every address this environment answers at, the page's own host first. Empty for an
+     * environment that is neither the default nor has a domain: its bucket takes a publish, but
+     * nothing routes to it.
      */
     val endpoints: List<String>,
     val deployed: Boolean,
     /**
-     * The keys that publish to this environment's bucket, and nothing else. Empty until the page
-     * has been deployed here once, which is when they are minted - there is no bucket to publish
-     * to before that.
+     * The keys that publish to this environment's bucket and nothing else. Empty until the page was
+     * deployed here once, which is when they are minted.
      */
     val accessKey: String,
     val secretKey: String,
@@ -56,9 +53,8 @@ data class PageResponse(
     val s3Endpoint: String,
     /**
      * What each environment this service runs in reports, by environment name; empty for a service
-     * that runs nowhere. The service's own status and health are a constant - the jobs behind them
-     * answer `ok` and `healthy` for every service whatever runs - so this is what a reader is shown
-     * instead. See [ServiceEnvironmentStatusResponse].
+     * that runs nowhere. The service's own status and health are constant, so a reader is shown
+     * this instead. See [ServiceEnvironmentStatusResponse].
      */
     val environmentStatus: List<ServiceEnvironmentStatusResponse>,
     /** What the type of this service can do; see [ServiceCapabilitiesResponse]. */
@@ -66,9 +62,9 @@ data class PageResponse(
 )
 
 /**
- * The domains and the environments are read by the caller: they come from services a page cannot
- * reach on its own. The s3 credentials ride along in the environments - one pair per environment
- * the page publishes to, so a key never reaches past the bucket it belongs to.
+ * The caller reads the domains and the environments, because they come from services a page cannot
+ * reach. The s3 secrets ride along in the environments, one pair each, so a key never reaches past
+ * its own bucket.
  */
 fun ServiceEntity.toResponse(
     domains: List<PageDomainResponse>,

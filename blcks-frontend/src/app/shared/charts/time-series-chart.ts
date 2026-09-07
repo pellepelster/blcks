@@ -29,15 +29,13 @@ import {
 export type SeriesSummary = 'total' | 'latest';
 
 /**
- * A stacked column chart over time buckets, with the html legend every chart in this app
- * ships. The legend is load-bearing rather than decoration - fills sit close enough under
- * colour blindness, and light enough against the paper surface, that a series must also
- * be named as text.
+ * A stacked column chart over time buckets, with the html legend every chart in this app ships. The
+ * legend is load-bearing rather than decoration: fills sit close enough under colour blindness that
+ * a series has to be named as text.
  *
- * The only component importing chart.js, which is what keeps the charting stack inside
- * the lazy chunks of the routes that use it. Do not re-export it from
- * `src/app/shared/index.ts`: that barrel is imported by eagerly reachable routes across
- * every feature, which would drag chart.js towards their chunks.
+ * The only component that imports chart.js, which keeps the charting stack inside the lazy chunks
+ * of the routes that use it. Do not re-export it from `src/app/shared/index.ts`, a barrel eagerly
+ * reachable routes import.
  */
 @Component({
   selector: 'blcks-time-series-chart',

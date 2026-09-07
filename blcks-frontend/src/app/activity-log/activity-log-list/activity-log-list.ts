@@ -6,12 +6,10 @@ import { PageHeader } from '../../page-header/page-header';
 
 /**
  * The workspace-wide activity log page: every entry recorded against this workspace, whichever
- * resource it was recorded against. The table itself is {@link ActivityLog}, the same one a
- * service's and a deployment's tab render - this adds only the page's own header, and asks for
- * no scope, which is what reads the whole workspace.
+ * resource it names. The table is {@link ActivityLog}, the one a service's and a deployment's tab
+ * render; this adds the page header and asks for no scope, which reads the whole workspace.
  *
- * Spans the full width: the message column is free text, and a message that wraps is a message
- * read twice.
+ * Spans the full width, because the message column is free text and a wrapped message is read twice.
  */
 @Component({
   selector: 'blcks-activity-log-list',
